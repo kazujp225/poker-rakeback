@@ -4,16 +4,16 @@
 
 | レイヤー | 技術 | 選定理由 |
 |---------|------|---------|
-| フレームワーク | Next.js 15 (App Router) | SSR/API Routes 内蔵、Vercel との親和性 |
+| フレームワーク | Next.js 15 (App Router) | SSR/API Routes 内蔵 |
 | 言語 | TypeScript | 型安全性、リファクタ耐性 |
 | スタイリング | Tailwind CSS v4 | DESIGN.md のトークンをCSS変数で管理 |
-| DB | PostgreSQL (Supabase) | リレーショナル、RLS による行レベルセキュリティ |
+| DB | PostgreSQL (Render) | Render の Managed PostgreSQL を利用 |
 | ORM | Prisma | 型安全なクエリ、マイグレーション管理 |
 | 認証 | NextAuth.js v5 | Credentials Provider + セッション管理 |
 | バリデーション | Zod | フォーム・API 双方で型安全なバリデーション |
 | UIコンポーネント | 自前（DESIGN.md 準拠） | デザインシステムに完全準拠 |
 | テスト | Vitest + Playwright | ユニット + E2E |
-| デプロイ | Vercel | ゼロコンフィグ、プレビュー環境 |
+| デプロイ | Render | Web Service + Managed PostgreSQL。Git push で自動デプロイ |
 
 ---
 
@@ -458,7 +458,7 @@ promotions         プロモーション
 - [ ] エラーハンドリング・バリデーションの網羅的チェック
 - [ ] E2E テスト（主要フロー: 登録→稼働開始→休憩→移動→終了→ポイント確認）
 - [ ] パフォーマンス確認（セッション一覧のページネーション等）
-- [ ] Vercel デプロイ設定
+- [ ] Render デプロイ設定（Web Service + Managed PostgreSQL）
 - [ ] 環境変数・シークレット管理
 - [ ] 本番DB セットアップ
 
