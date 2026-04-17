@@ -1,0 +1,307 @@
+"use client";
+
+import Link from "next/link";
+import { use, useMemo, useState } from "react";
+import { useMockStore } from "@/lib/mock-store/provider";
+import { PageContainer, PageHeader } from "@/components/ui/page";
+import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { StatusTag } from "@/components/ui/status-tag";
+import { Alert } from "@/components/ui/alert";
+import { ConfirmModal, Modal } from "@/components/ui/modal";
+import { FieldLabel, FormRow, Input } from "@/components/ui/input";
+import { toast } from "@/components/ui/toaster";
+import {
+  computePlayMinutes,
+  formatJst,
+  formatMinutes,
+  getPlayerById,
+  getSessionEvents,
+  getTableById,
+} from "@/lib/mock-store/selectors";
+import type { SessionEvent, SessionEventType, SessionStatus } from "@/lib/mock-store/types";
+
+const statusTone: Record<SessionStatus, "info" | "warning" | "success" | "danger"> = {
+  active: "info",
+  on_break: "warning",
+  completed: "success",
+  force_closed: "danger",
+};
+
+const statusLabel: Record<SessionStatus, string> = {
+  active: "稼働中",
+  on_break: "休憩中",
+  completed: "完了",
+  force_closed: "強制終了",
+};
+
+const eventLabel: Record<SessionEventType, string> = {
+  start: "開始",
+  break: "休憩",
+  resume: "復帰",
+  seat_change: "席変更",
+  transfer: "テーブル移動",
+  end: "終了",
+  force_end: "強制終了",
+};
+
+// ISO → datetime-local の value（"YYYY-MM-DDTHH:mm"）。ローカル時刻ベースで扱う
+function isoToLocalInput(iso: string): string {
+  const d = new Date(iso);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function localInputToIso(v: string): string {
+  // "YYYY-MM-DDTHH:mm" を new Date() で解釈（ローカル扱い）→ ISO
+  return new Date(v).toISOString();
+}
+
+export default function ShopSessionDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = use(params);
+  const { state, setState } = useMockStore();
+  const [endOpen, setEndOpen] = useState(false);
+  const [editTarget, setEditTarget] = useState<SessionEvent | null>(null);
+  const [editValue, setEditValue] = useState("");
+
+  if (state.auth.role !== "shop_staff") return null;
+  const roomId = state.auth.roomId;
+  const staffId = state.auth.staffId;
+
+  const session = state.sessions.find((s) => s.id === id);
+  const events = useMemo(() => getSessionEvents(state, id), [state, id]);
+
+  if (!session) {
+    return (
+      <PageContainer className="max-w-none px-4 md:px-6">
+        <PageHeader title="セッション詳細" />
+        <Alert tone="warning" title="セッションが見つかりません">
+          ID: {id} のセッションは存在しません。
+        </Alert>
+        <div className="mt-4">
+          <Link href="/shop/sessions">
+            <Button variant="secondary">一覧に戻る</Button>
+          </Link>
+        </div>
+      </PageContainer>
+    );
+  }
+
+  if (session.roomId !== roomId) {
+    return (
+      <PageContainer className="max-w-none px-4 md:px-6">
+        <PageHeader title="セッション詳細" />
+        <Alert tone="danger" title="アクセス権がありません">
+          このセッションは自店舗のものではありません。
+        </Alert>
+      </PageContainer>
+    );
+  }
+
+  const player = getPlayerById(state, session.playerId);
+  const isActiveLike = session.status === "active" || session.status === "on_break";
+  let playMin = session.totalPlayMinutes ?? 0;
+  let breakMin = session.totalBreakMinutes ?? 0;
+  if (isActiveLike) {
+    const computed = computePlayMinutes(state, session.id);
+    playMin = computed.playMinutes;
+    breakMin = computed.breakMinutes;
+  }
+
+  function forceEnd() {
+    const now = new Date().toISOString();
+    setState((prev) => ({
+      ...prev,
+      sessionEvents: [
+        ...prev.sessionEvents,
+        {
+          id: `se-${Math.random().toString(36).slice(2, 10)}`,
+          sessionId: session!.id,
+          eventType: "force_end",
+          occurredAt: now,
+          performedByActorType: "shop_staff",
+          performedByActorId: staffId,
+        },
+      ],
+      sessions: prev.sessions.map((s) =>
+        s.id === session!.id
+          ? {
+              ...s,
+              status: "force_closed",
+              endedAt: now,
+              endedByActorType: "shop_staff",
+              endedByActorId: staffId,
+            }
+          : s
+      ),
+    }));
+    toast("セッションを強制終了しました", "warning");
+    setEndOpen(false);
+  }
+
+  function openEdit(ev: SessionEvent) {
+    setEditTarget(ev);
+    setEditValue(isoToLocalInput(ev.occurredAt));
+  }
+
+  function saveEdit() {
+    if (!editTarget) return;
+    let nextIso: string;
+    try {
+      nextIso = localInputToIso(editValue);
+      if (isNaN(new Date(nextIso).getTime())) throw new Error("invalid date");
+    } catch {
+      toast("時刻の指定が不正です", "danger");
+      return;
+    }
+    const now = new Date().toISOString();
+    setState((prev) => ({
+      ...prev,
+      sessionEvents: prev.sessionEvents.map((e) =>
+        e.id === editTarget.id
+          ? {
+              ...e,
+              occurredAt: nextIso,
+              editedByActorType: "shop_staff",
+              editedByActorId: staffId,
+              editedAt: now,
+            }
+          : e
+      ),
+    }));
+    toast("イベント時刻を更新しました", "success");
+    setEditTarget(null);
+  }
+
+  return (
+    <PageContainer className="max-w-none px-4 md:px-6">
+      <PageHeader
+        title="セッション詳細"
+        description={`ID: ${session.id}`}
+        actions={
+          <div className="flex gap-2">
+            <Link href="/shop/sessions">
+              <Button variant="ghost" size="sm">一覧へ戻る</Button>
+            </Link>
+            {isActiveLike && (
+              <Button variant="danger" size="sm" onClick={() => setEndOpen(true)}>
+                強制終了
+              </Button>
+            )}
+          </div>
+        }
+      />
+
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-4">
+        <Card className="!p-3">
+          <div className="text-[11px] text-[#8c8989]">プレイヤー</div>
+          <div className="font-bold text-[16px]">{player?.screenName ?? "-"}</div>
+          <div className="text-[12px] text-[#8c8989]">{player?.realNameAlpha ?? ""}</div>
+        </Card>
+        <Card className="!p-3">
+          <div className="text-[11px] text-[#8c8989]">ステータス</div>
+          <div className="mt-1">
+            <StatusTag tone={statusTone[session.status]}>{statusLabel[session.status]}</StatusTag>
+          </div>
+          <div className="text-[12px] text-[#595959] mt-2">
+            開始: {formatJst(session.startedAt)}
+          </div>
+          {session.endedAt && (
+            <div className="text-[12px] text-[#595959]">
+              終了: {formatJst(session.endedAt)}
+            </div>
+          )}
+        </Card>
+        <Card className="!p-3">
+          <div className="text-[11px] text-[#8c8989]">合計時間</div>
+          <div className="font-bold text-[16px] tabular-nums">
+            稼働 {formatMinutes(playMin)} / 休憩 {formatMinutes(breakMin)}
+          </div>
+          <div className="text-[12px] text-[#595959] mt-1">
+            レート: {session.currentRateLabel ?? "-"}
+          </div>
+        </Card>
+      </div>
+
+      <Card>
+        <div className="flex items-center justify-between mb-3">
+          <h3 className="text-[16px] font-bold">タイムライン</h3>
+          <div className="text-[12px] text-[#8c8989]">行の「時刻編集」で記録時刻を修正できます</div>
+        </div>
+        <ol className="relative border-l-2 border-[#e7e7e7] pl-4 space-y-4">
+          {events.length === 0 && (
+            <li className="text-[14px] text-[#8c8989]">イベントはまだありません</li>
+          )}
+          {events.map((ev) => {
+            const table = ev.tableId ? getTableById(state, ev.tableId) : undefined;
+            return (
+              <li key={ev.id} className="relative">
+                <span className="absolute -left-[22px] top-1 h-3 w-3 rounded-full bg-[#2864f0] border-2 border-white shadow" />
+                <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-2">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="font-bold text-[#323232]">{eventLabel[ev.eventType]}</span>
+                      <span className="text-[12px] text-[#8c8989]">{formatJst(ev.occurredAt)}</span>
+                    </div>
+                    <div className="text-[12px] text-[#595959] mt-0.5">
+                      {table && <>卓: {table.name} </>}
+                      {ev.seatNo !== undefined && <>／ 席#{ev.seatNo} </>}
+                      {ev.rateLabel && <>／ {ev.rateLabel} </>}
+                      {ev.note && <>／ 備考: {ev.note}</>}
+                    </div>
+                    {ev.editedAt && (
+                      <div className="text-[11px] text-[#a86600] mt-0.5">
+                        編集済み（{formatJst(ev.editedAt)}）
+                      </div>
+                    )}
+                  </div>
+                  <div>
+                    <Button size="sm" variant="ghost" onClick={() => openEdit(ev)}>
+                      時刻編集
+                    </Button>
+                  </div>
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+      </Card>
+
+      <ConfirmModal
+        open={endOpen}
+        onClose={() => setEndOpen(false)}
+        onConfirm={forceEnd}
+        title="セッションを強制終了しますか？"
+        description="強制終了は取り消せません。稼働時間は現在時刻で確定します。"
+        confirmLabel="強制終了"
+        confirmVariant="danger"
+      />
+
+      <Modal
+        open={editTarget !== null}
+        onClose={() => setEditTarget(null)}
+        title="イベント時刻を編集"
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setEditTarget(null)}>キャンセル</Button>
+            <Button onClick={saveEdit}>保存</Button>
+          </>
+        }
+      >
+        <FormRow>
+          <FieldLabel required>発生時刻</FieldLabel>
+          <Input
+            type="datetime-local"
+            value={editValue}
+            onChange={(e) => setEditValue(e.target.value)}
+          />
+        </FormRow>
+        {editTarget && (
+          <div className="text-[12px] text-[#8c8989]">
+            対象: {eventLabel[editTarget.eventType]} / 元: {formatJst(editTarget.occurredAt)}
+          </div>
+        )}
+      </Modal>
+    </PageContainer>
+  );
+}

@@ -1,0 +1,385 @@
+"use client";
+
+import { useState } from "react";
+import { nanoid } from "nanoid";
+import { useMockStore } from "@/lib/mock-store/provider";
+import { PageContainer, PageHeader } from "@/components/ui/page";
+import { Button } from "@/components/ui/button";
+import { StatusTag } from "@/components/ui/status-tag";
+import { Modal, ConfirmModal } from "@/components/ui/modal";
+import { FieldLabel, FormRow, Input, Select, Textarea } from "@/components/ui/input";
+import { toast } from "@/components/ui/toaster";
+import { DataTable, EmptyRow, TBody, TD, TH, THead, TR } from "@/components/ui/table";
+import type { Promotion } from "@/lib/mock-store/types";
+
+type Kind = Promotion["kind"];
+type Placement = Promotion["placement"];
+type PromoStatus = Promotion["status"];
+
+export default function AdminPromotionsPage() {
+  const { state, setState } = useMockStore();
+  if (state.auth.role !== "admin") return null;
+
+  const [editing, setEditing] = useState<Promotion | null>(null);
+  const [addOpen, setAddOpen] = useState(false);
+  const [archiveTarget, setArchiveTarget] = useState<Promotion | null>(null);
+  const [filter, setFilter] = useState<"all" | Kind>("all");
+
+  const [kind, setKind] = useState<Kind>("promo");
+  const [title, setTitle] = useState("");
+  const [body, setBody] = useState("");
+  const [linkUrl, setLinkUrl] = useState("");
+  const [imageKey, setImageKey] = useState("");
+  const [sponsorName, setSponsorName] = useState("");
+  const [placement, setPlacement] = useState<Placement>("top_hero");
+  const [displayStart, setDisplayStart] = useState("");
+  const [displayEnd, setDisplayEnd] = useState("");
+  const [sortOrder, setSortOrder] = useState<number>(1);
+  const [status, setStatus] = useState<PromoStatus>("active");
+
+  function resetForm() {
+    setKind("promo");
+    setTitle("");
+    setBody("");
+    setLinkUrl("");
+    setImageKey("");
+    setSponsorName("");
+    setPlacement("top_hero");
+    setDisplayStart("");
+    setDisplayEnd("");
+    setSortOrder(state.promotions.length + 1);
+    setStatus("active");
+  }
+
+  function openAdd() {
+    resetForm();
+    setAddOpen(true);
+  }
+
+  function openEdit(p: Promotion) {
+    setEditing(p);
+    setKind(p.kind);
+    setTitle(p.title);
+    setBody(p.body ?? "");
+    setLinkUrl(p.linkUrl ?? "");
+    setImageKey(p.imageKey ?? "");
+    setSponsorName(p.sponsorName ?? "");
+    setPlacement(p.placement);
+    setDisplayStart(p.displayStart);
+    setDisplayEnd(p.displayEnd);
+    setSortOrder(p.sortOrder);
+    setStatus(p.status);
+  }
+
+  function validate(): string | null {
+    if (!title.trim()) return "タイトルを入力してください";
+    if (!displayStart || !displayEnd) return "表示期間を入力してください";
+    if (kind === "ad" && !sponsorName.trim()) return "広告枠はスポンサー名が必須です";
+    return null;
+  }
+
+  function addPromo() {
+    const err = validate();
+    if (err) {
+      toast(err, "warning");
+      return;
+    }
+    const now = new Date().toISOString();
+    const promo: Promotion = {
+      id: `pr-${nanoid(8)}`,
+      kind,
+      title: title.trim(),
+      body: body.trim() || undefined,
+      imageKey: imageKey.trim() || undefined,
+      linkUrl: linkUrl.trim() || undefined,
+      sponsorName: sponsorName.trim() || undefined,
+      placement,
+      displayStart,
+      displayEnd,
+      sortOrder,
+      status,
+      createdAt: now,
+    };
+    setState((prev) => ({ ...prev, promotions: [...prev.promotions, promo] }));
+    toast("登録しました", "success");
+    setAddOpen(false);
+    resetForm();
+  }
+
+  function saveEdit() {
+    if (!editing) return;
+    const err = validate();
+    if (err) {
+      toast(err, "warning");
+      return;
+    }
+    const id = editing.id;
+    setState((prev) => ({
+      ...prev,
+      promotions: prev.promotions.map((p) =>
+        p.id === id
+          ? {
+              ...p,
+              kind,
+              title: title.trim(),
+              body: body.trim() || undefined,
+              imageKey: imageKey.trim() || undefined,
+              linkUrl: linkUrl.trim() || undefined,
+              sponsorName: sponsorName.trim() || undefined,
+              placement,
+              displayStart,
+              displayEnd,
+              sortOrder,
+              status,
+            }
+          : p
+      ),
+    }));
+    toast("保存しました", "success");
+    setEditing(null);
+    resetForm();
+  }
+
+  function archive(p: Promotion) {
+    setState((prev) => ({
+      ...prev,
+      promotions: prev.promotions.map((x) =>
+        x.id === p.id ? { ...x, status: "archived" } : x
+      ),
+    }));
+    toast(`${p.title} をアーカイブしました`, "info");
+    setArchiveTarget(null);
+  }
+
+  const items = state.promotions
+    .filter((p) => (filter === "all" ? true : p.kind === filter))
+    .sort((a, b) => a.sortOrder - b.sortOrder);
+
+  return (
+    <PageContainer className="max-w-none px-4 md:px-6">
+      <PageHeader
+        title="プロモ・広告CMS"
+        description="自社プロモーションと広告枠を1画面で管理します（kindで区別）"
+        actions={
+          <div className="flex gap-2">
+            <Button
+              size="sm"
+              variant={filter === "all" ? "primary" : "secondary"}
+              onClick={() => setFilter("all")}
+            >
+              全件
+            </Button>
+            <Button
+              size="sm"
+              variant={filter === "promo" ? "primary" : "secondary"}
+              onClick={() => setFilter("promo")}
+            >
+              PROMO
+            </Button>
+            <Button
+              size="sm"
+              variant={filter === "ad" ? "primary" : "secondary"}
+              onClick={() => setFilter("ad")}
+            >
+              AD
+            </Button>
+            <Button onClick={openAdd}>＋ 追加</Button>
+          </div>
+        }
+      />
+
+      <DataTable>
+        <THead>
+          <TR>
+            <TH className="w-12 text-right">順</TH>
+            <TH>種別</TH>
+            <TH>タイトル</TH>
+            <TH>配置</TH>
+            <TH>スポンサー</TH>
+            <TH>表示期間</TH>
+            <TH>ステータス</TH>
+            <TH className="text-right">操作</TH>
+          </TR>
+        </THead>
+        <TBody>
+          {items.length === 0 && <EmptyRow colSpan={8} />}
+          {items.map((p) => (
+            <TR key={p.id}>
+              <TD className="text-right text-[12px] text-[#8c8989]">{p.sortOrder}</TD>
+              <TD>
+                {p.kind === "promo" ? (
+                  <StatusTag tone="success">PROMO</StatusTag>
+                ) : (
+                  <StatusTag tone="warning">AD</StatusTag>
+                )}
+              </TD>
+              <TD>
+                <div className="font-bold text-[#323232]">{p.title}</div>
+                <div className="text-[12px] text-[#8c8989]">{p.body ?? ""}</div>
+              </TD>
+              <TD className="text-[12px]">{p.placement}</TD>
+              <TD className="text-[12px]">{p.sponsorName ?? "-"}</TD>
+              <TD className="text-[12px]">
+                {p.displayStart}
+                <br />〜 {p.displayEnd}
+              </TD>
+              <TD>
+                {p.status === "active" && <StatusTag tone="success">公開中</StatusTag>}
+                {p.status === "draft" && <StatusTag tone="warning">下書き</StatusTag>}
+                {p.status === "archived" && <StatusTag tone="neutral">アーカイブ</StatusTag>}
+              </TD>
+              <TD className="text-right">
+                <div className="flex justify-end gap-2">
+                  <Button size="sm" variant="ghost" onClick={() => openEdit(p)}>
+                    編集
+                  </Button>
+                  {p.status !== "archived" && (
+                    <Button size="sm" variant="ghost" onClick={() => setArchiveTarget(p)}>
+                      アーカイブ
+                    </Button>
+                  )}
+                </div>
+              </TD>
+            </TR>
+          ))}
+        </TBody>
+      </DataTable>
+
+      <Modal
+        open={addOpen || editing !== null}
+        onClose={() => {
+          setAddOpen(false);
+          setEditing(null);
+          resetForm();
+        }}
+        title={editing ? "プロモ/広告を編集" : "プロモ/広告を追加"}
+        maxWidth="max-w-xl"
+        footer={
+          <>
+            <Button
+              variant="ghost"
+              onClick={() => {
+                setAddOpen(false);
+                setEditing(null);
+                resetForm();
+              }}
+            >
+              キャンセル
+            </Button>
+            <Button onClick={editing ? saveEdit : addPromo}>
+              {editing ? "保存" : "追加"}
+            </Button>
+          </>
+        }
+      >
+        <div className="grid grid-cols-2 gap-3">
+          <FormRow>
+            <FieldLabel required>種別</FieldLabel>
+            <Select value={kind} onChange={(e) => setKind(e.target.value as Kind)}>
+              <option value="promo">PROMO（自社プロモ）</option>
+              <option value="ad">AD（広告枠）</option>
+            </Select>
+          </FormRow>
+          <FormRow>
+            <FieldLabel required>ステータス</FieldLabel>
+            <Select value={status} onChange={(e) => setStatus(e.target.value as PromoStatus)}>
+              <option value="draft">下書き</option>
+              <option value="active">公開</option>
+              <option value="archived">アーカイブ</option>
+            </Select>
+          </FormRow>
+        </div>
+        <FormRow>
+          <FieldLabel required>タイトル</FieldLabel>
+          <Input value={title} onChange={(e) => setTitle(e.target.value)} />
+        </FormRow>
+        <FormRow>
+          <FieldLabel>本文</FieldLabel>
+          <Textarea value={body} onChange={(e) => setBody(e.target.value)} />
+        </FormRow>
+        <div className="grid grid-cols-2 gap-3">
+          <FormRow>
+            <FieldLabel>画像キー</FieldLabel>
+            <Input
+              value={imageKey}
+              onChange={(e) => setImageKey(e.target.value)}
+              placeholder="s3/public/promo/xxx.jpg"
+            />
+          </FormRow>
+          <FormRow>
+            <FieldLabel>リンクURL</FieldLabel>
+            <Input
+              value={linkUrl}
+              onChange={(e) => setLinkUrl(e.target.value)}
+              placeholder="https://..."
+            />
+          </FormRow>
+        </div>
+        <FormRow>
+          <FieldLabel required={kind === "ad"}>スポンサー名（広告枠は必須）</FieldLabel>
+          <Input
+            value={sponsorName}
+            onChange={(e) => setSponsorName(e.target.value)}
+            placeholder={kind === "ad" ? "例: JOPT" : "任意"}
+          />
+        </FormRow>
+        <div className="grid grid-cols-3 gap-3">
+          <FormRow>
+            <FieldLabel required>配置</FieldLabel>
+            <Select
+              value={placement}
+              onChange={(e) => setPlacement(e.target.value as Placement)}
+            >
+              <option value="top_hero">top_hero</option>
+              <option value="inline">inline</option>
+              <option value="sidebar">sidebar</option>
+            </Select>
+          </FormRow>
+          <FormRow>
+            <FieldLabel required>表示順</FieldLabel>
+            <Input
+              type="number"
+              min={1}
+              value={sortOrder}
+              onChange={(e) => setSortOrder(Number(e.target.value))}
+            />
+          </FormRow>
+          <FormRow>
+            <FieldLabel>-</FieldLabel>
+            <div className="text-[11px] text-[#8c8989] h-11 flex items-center">
+              kind={kind}
+            </div>
+          </FormRow>
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          <FormRow>
+            <FieldLabel required>表示開始</FieldLabel>
+            <Input
+              type="date"
+              value={displayStart}
+              onChange={(e) => setDisplayStart(e.target.value)}
+            />
+          </FormRow>
+          <FormRow>
+            <FieldLabel required>表示終了</FieldLabel>
+            <Input
+              type="date"
+              value={displayEnd}
+              onChange={(e) => setDisplayEnd(e.target.value)}
+            />
+          </FormRow>
+        </div>
+      </Modal>
+
+      <ConfirmModal
+        open={archiveTarget !== null}
+        onClose={() => setArchiveTarget(null)}
+        onConfirm={() => archiveTarget && archive(archiveTarget)}
+        title="アーカイブしますか？"
+        description={`${archiveTarget?.title ?? ""} を非公開にします。`}
+        confirmLabel="アーカイブ"
+        confirmVariant="danger"
+      />
+    </PageContainer>
+  );
+}

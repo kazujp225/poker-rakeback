@@ -1,0 +1,81 @@
+@import "tailwindcss";
+
+@theme {
+  /* Brand colors - DESIGN.md準拠 */
+  --color-primary: #2864f0;
+  --color-primary-hover: #285ac8;
+  --color-primary-active: #1e46aa;
+  --color-success: #00963c;
+  --color-warning: #ffb91e;
+  --color-danger: #dc1e32;
+
+  /* Neutral */
+  --color-text-primary: #323232;
+  --color-text-secondary: #595959;
+  --color-text-disabled: #8c8989;
+  --color-border: #d6d6d6;
+  --color-background: #f8f9fb;
+  --color-surface: #ffffff;
+  --color-subtle-surface: #f0f4fa;
+
+  /* Accent */
+  --color-promotion-accent: #06c755;
+
+  /* Seat status */
+  --color-seat-active: #2864f0;
+  --color-seat-break: #ffb91e;
+  --color-seat-empty: #f0f4fa;
+
+  /* Typography */
+  --font-family-sans:
+    -apple-system, BlinkMacSystemFont, "Helvetica Neue", "Hiragino Sans",
+    "Yu Gothic", YuGothic, "Meiryo", sans-serif;
+
+  /* Radius */
+  --radius-input: 8px;
+  --radius-card: 12px;
+
+  /* Shadows */
+  --shadow-level-1: 0 1px 3px rgba(0, 0, 0, 0.05);
+  --shadow-level-2: 0 2px 8px rgba(0, 0, 0, 0.06);
+  --shadow-level-3: 0 8px 24px rgba(0, 0, 0, 0.12);
+}
+
+html,
+body {
+  background-color: var(--color-background);
+  color: var(--color-text-primary);
+  font-family: var(--font-family-sans);
+  font-size: 16px;
+  line-height: 1.6;
+  letter-spacing: 0.01em;
+  -webkit-font-smoothing: antialiased;
+  font-feature-settings: "kern" 1;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  color: var(--color-text-primary);
+  letter-spacing: 0.01em;
+  line-height: 1.35;
+}
+
+/* tabular-nums for timers and numeric tables */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-thumb {
+  background: #d6d6d6;
+  border-radius: 4px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}

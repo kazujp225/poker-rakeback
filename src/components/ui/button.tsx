@@ -1,0 +1,42 @@
+import { forwardRef, type ButtonHTMLAttributes } from "react";
+import { cn } from "@/lib/cn";
+
+export type ButtonVariant = "primary" | "secondary" | "danger" | "ghost";
+export type ButtonSize = "sm" | "md" | "lg";
+
+export type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
+  variant?: ButtonVariant;
+  size?: ButtonSize;
+  fullWidth?: boolean;
+};
+
+const base =
+  "inline-flex items-center justify-center gap-2 rounded-[8px] font-bold transition-colors select-none disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-[#285ac8] focus-visible:ring-offset-2";
+
+const variants: Record<ButtonVariant, string> = {
+  primary:
+    "bg-[#2864f0] text-white border border-[#2864f0] hover:bg-[#285ac8] active:bg-[#1e46aa]",
+  secondary:
+    "bg-white text-[#2864f0] border border-[#2864f0] hover:bg-[#f0f4fa]",
+  danger: "bg-[#dc1e32] text-white border border-[#dc1e32] hover:opacity-90",
+  ghost: "bg-transparent text-[#323232] hover:bg-[#f0f4fa]",
+};
+
+const sizes: Record<ButtonSize, string> = {
+  sm: "h-9 px-3 text-[13px]",
+  md: "h-11 px-4 text-[14px]",
+  lg: "h-14 px-5 text-[15px]",
+};
+
+export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
+  { variant = "primary", size = "md", fullWidth, className, ...props },
+  ref
+) {
+  return (
+    <button
+      ref={ref}
+      className={cn(base, variants[variant], sizes[size], fullWidth && "w-full", className)}
+      {...props}
+    />
+  );
+});

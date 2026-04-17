@@ -1,0 +1,306 @@
+// モックストアの型定義。docs/system-design.md のデータモデルを TypeScript で表現。
+// バックエンド無しのためUUIDではなく nanoid を使用、日時は ISO 文字列。
+
+export type ActorType = "admin" | "shop_staff" | "player";
+export type Role = ActorType;
+
+export type RegistrationStage =
+  | "tier1"
+  | "tier2_applied"
+  | "tier2_approved"
+  | "tier3";
+
+export type Country = {
+  id: string;
+  code: string;
+  name: string;
+  timezone: string;
+  currencyCode: string;
+  status: "active" | "archived";
+};
+
+export type PokerRoom = {
+  id: string;
+  countryId: string;
+  name: string;
+  address?: string;
+  status: "active" | "archived";
+};
+
+export type PokerTable = {
+  id: string;
+  roomId: string;
+  name: string;
+  seatCount: number;
+  sortOrder: number;
+  status: "active" | "archived";
+};
+
+export type Player = {
+  id: string;
+  email: string;
+  realNameAlpha: string;
+  screenName: string;
+  phone?: string;
+  status: "active" | "suspended" | "deleted";
+  registrationStage: RegistrationStage;
+  lastActiveAt?: string;
+  createdAt: string;
+};
+
+export type Admin = {
+  id: string;
+  email: string;
+  name: string;
+  status: "active" | "suspended";
+  createdAt: string;
+};
+
+export type ShopStaff = {
+  id: string;
+  email: string;
+  name: string;
+  roomId: string;
+  mustChangePassword: boolean;
+  status: "active" | "suspended";
+  createdAt: string;
+};
+
+export type PromoApplication = {
+  id: string;
+  playerId: string;
+  countryId: string;
+  passportImageKey: string;
+  flightTicketImageKey: string;
+  visitStartDate: string;
+  visitEndDate: string;
+  adminStatus: "pending" | "approved" | "rejected";
+  adminReviewedAt?: string;
+  adminReviewedByAdminId?: string;
+  adminRejectReason?: string;
+  createdAt: string;
+};
+
+export type ShopApproval = {
+  id: string;
+  promoApplicationId: string;
+  roomId: string;
+  shopStatus: "pending" | "approved" | "rejected";
+  shopReviewedAt?: string;
+  shopReviewedByStaffId?: string;
+  rejectReason?: string;
+  createdAt: string;
+};
+
+export type PlayerCard = {
+  id: string;
+  playerId: string;
+  roomId: string;
+  cardNumber: string;
+  registeredByActorType: ActorType;
+  registeredByActorId: string;
+  createdAt: string;
+};
+
+export type TimeSlot = "morning" | "afternoon" | "evening" | "night";
+
+export type Availability = {
+  id: string;
+  playerId: string;
+  countryId: string;
+  startDate: string;
+  endDate: string;
+  timeSlot: TimeSlot;
+  createdAt: string;
+};
+
+export type SessionStatus =
+  | "active"
+  | "on_break"
+  | "completed"
+  | "force_closed";
+
+export type SessionEventType =
+  | "start"
+  | "break"
+  | "resume"
+  | "seat_change"
+  | "transfer"
+  | "end"
+  | "force_end";
+
+export type Session = {
+  id: string;
+  playerId: string;
+  roomId: string;
+  status: SessionStatus;
+  startedAt: string;
+  endedAt?: string;
+  totalPlayMinutes?: number;
+  totalBreakMinutes?: number;
+  endedByActorType?: ActorType;
+  endedByActorId?: string;
+  currentTableId?: string;
+  currentRateLabel?: string;
+  currentRateAmountMinor?: number;
+  currentCurrencyCode?: string;
+  currentSeatNo?: number;
+  createdAt: string;
+};
+
+export type SessionEvent = {
+  id: string;
+  sessionId: string;
+  eventType: SessionEventType;
+  occurredAt: string;
+  tableId?: string;
+  rateLabel?: string;
+  rateAmountMinor?: number;
+  currencyCode?: string;
+  seatNo?: number;
+  performedByActorType: ActorType;
+  performedByActorId: string;
+  editedByActorType?: ActorType;
+  editedByActorId?: string;
+  editedAt?: string;
+  note?: string;
+};
+
+export type ExchangeRate = {
+  id: string;
+  countryId: string;
+  currencyCode: string;
+  pointsPerCurrencyUnit: number;
+  effectiveFrom: string;
+  effectiveTo?: string;
+  createdByAdminId: string;
+  createdAt: string;
+};
+
+export type Campaign = {
+  id: string;
+  name: string;
+  description?: string;
+  startDate: string;
+  endDate: string;
+  status: "draft" | "active" | "ended";
+  createdAt: string;
+};
+
+export type PointRuleType = "continuous" | "achievement";
+
+export type PointRule = {
+  id: string;
+  campaignId: string;
+  type: PointRuleType;
+  targetRoomId?: string;
+  targetRateLabel?: string;
+  params:
+    | { minutesPerPoint: number; pointsPerUnit: number }
+    | { thresholdMinutes: number; bonusPoints: number };
+  status: "active" | "inactive";
+  createdAt: string;
+};
+
+export type LedgerEntryType =
+  | "grant"
+  | "grant_bonus"
+  | "expire"
+  | "exchange_reserve"
+  | "exchange_confirm"
+  | "exchange_cancel"
+  | "adjust";
+
+export type LedgerStatus = "pending" | "approved" | "rejected" | "applied";
+
+export type PointLedgerEntry = {
+  id: string;
+  playerId: string;
+  entryType: LedgerEntryType;
+  pointsDelta: number;
+  balanceAfter: number;
+  coolStartAt?: string;
+  relatedSessionId?: string;
+  relatedRuleId?: string;
+  relatedExchangeId?: string;
+  status: LedgerStatus;
+  approvedByActorType?: ActorType;
+  approvedByActorId?: string;
+  approvedAt?: string;
+  effectiveAt: string;
+  expiresAt?: string;
+  sourceCurrencyCode?: string;
+  sourceAmountMinor?: number;
+  appliedExchangeRate?: number;
+  note?: string;
+  createdAt: string;
+};
+
+export type ExchangeMenu = {
+  id: string;
+  name: string;
+  description?: string;
+  pricePoints: number;
+  category: "lodging" | "meal" | "other";
+  status: "active" | "archived";
+  sortOrder: number;
+  updatedAt: string;
+};
+
+export type PointExchangeRequest = {
+  id: string;
+  playerId: string;
+  menuId: string;
+  pointsUsed: number;
+  status: "requested" | "approved" | "rejected" | "completed" | "cancelled";
+  requestedAt: string;
+  processedAt?: string;
+  processedByAdminId?: string;
+  note?: string;
+};
+
+export type Promotion = {
+  id: string;
+  kind: "promo" | "ad";
+  title: string;
+  body?: string;
+  imageKey?: string;
+  linkUrl?: string;
+  sponsorName?: string;
+  placement: "top_hero" | "inline" | "sidebar";
+  displayStart: string;
+  displayEnd: string;
+  sortOrder: number;
+  status: "draft" | "active" | "archived";
+  createdAt: string;
+};
+
+// 認証モック（バックエンド無しのため、ロール+IDをlocalStorageに保持）
+export type AuthState =
+  | { role: "player"; playerId: string }
+  | { role: "admin"; adminId: string }
+  | { role: "shop_staff"; staffId: string; roomId: string }
+  | { role: null };
+
+export type MockState = {
+  countries: Country[];
+  rooms: PokerRoom[];
+  tables: PokerTable[];
+  players: Player[];
+  admins: Admin[];
+  shopStaffs: ShopStaff[];
+  promoApplications: PromoApplication[];
+  shopApprovals: ShopApproval[];
+  playerCards: PlayerCard[];
+  availabilities: Availability[];
+  sessions: Session[];
+  sessionEvents: SessionEvent[];
+  exchangeRates: ExchangeRate[];
+  campaigns: Campaign[];
+  pointRules: PointRule[];
+  ledger: PointLedgerEntry[];
+  exchangeMenus: ExchangeMenu[];
+  exchangeRequests: PointExchangeRequest[];
+  promotions: Promotion[];
+  auth: AuthState;
+};

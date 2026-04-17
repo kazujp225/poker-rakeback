@@ -1,0 +1,375 @@
+"use client";
+
+import { useState } from "react";
+import { nanoid } from "nanoid";
+import { useMockStore } from "@/lib/mock-store/provider";
+import { PageContainer, PageHeader } from "@/components/ui/page";
+import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { StatusTag } from "@/components/ui/status-tag";
+import { Modal, ConfirmModal } from "@/components/ui/modal";
+import { toast } from "@/components/ui/toaster";
+import { FieldLabel, FormRow, Input, Select } from "@/components/ui/input";
+import {
+  formatDuration,
+  formatJst,
+  getActiveSessionsInRoom,
+  getPlayerById,
+  getTablesInRoom,
+} from "@/lib/mock-store/selectors";
+import type { Session, SessionEvent } from "@/lib/mock-store/types";
+
+type SeatInfo = {
+  seatNo: number;
+  status: "active" | "on_break" | "empty";
+  session?: Session;
+  playerName?: string;
+};
+
+export default function ShopDashboardPage() {
+  const { state, setState } = useMockStore();
+  if (state.auth.role !== "shop_staff") return null;
+  const roomId = state.auth.roomId;
+  const staffId = state.auth.staffId;
+
+  const tables = getTablesInRoom(state, roomId);
+  const activeSessions = getActiveSessionsInRoom(state, roomId);
+  const [selectedTableId, setSelectedTableId] = useState<string>(tables[0]?.id ?? "");
+  const [picked, setPicked] = useState<{ tableId: string; seatNo: number; session?: Session } | null>(null);
+
+  const [transferOpen, setTransferOpen] = useState(false);
+  const [endOpen, setEndOpen] = useState(false);
+
+  const tableSeats = (tableId: string): SeatInfo[] => {
+    const t = tables.find((x) => x.id === tableId);
+    if (!t) return [];
+    const list: SeatInfo[] = [];
+    for (let i = 1; i <= t.seatCount; i++) {
+      const ses = activeSessions.find((s) => s.currentTableId === tableId && s.currentSeatNo === i);
+      if (ses) {
+        const player = getPlayerById(state, ses.playerId);
+        list.push({ seatNo: i, status: ses.status as "active" | "on_break", session: ses, playerName: player?.screenName });
+      } else {
+        list.push({ seatNo: i, status: "empty" });
+      }
+    }
+    return list;
+  };
+
+  const selectedSeats = tableSeats(selectedTableId);
+  const countActive = activeSessions.filter((s) => s.status === "active").length;
+  const countBreak = activeSessions.filter((s) => s.status === "on_break").length;
+  const totalSeats = tables.reduce((sum, t) => sum + t.seatCount, 0);
+  const emptySeats = totalSeats - activeSessions.length;
+
+  function appendEvent(sessionId: string, ev: Partial<SessionEvent> & { eventType: SessionEvent["eventType"] }) {
+    const now = new Date().toISOString();
+    setState((prev) => ({
+      ...prev,
+      sessionEvents: [
+        ...prev.sessionEvents,
+        {
+          id: `se-${nanoid(8)}`,
+          sessionId,
+          occurredAt: now,
+          performedByActorType: "shop_staff",
+          performedByActorId: staffId,
+          ...ev,
+        } as SessionEvent,
+      ],
+    }));
+  }
+
+  function forceBreak(session: Session) {
+    appendEvent(session.id, { eventType: "break" });
+    setState((prev) => ({
+      ...prev,
+      sessions: prev.sessions.map((s) => (s.id === session.id ? { ...s, status: "on_break" } : s)),
+    }));
+    toast(`${getPlayerById(state, session.playerId)?.screenName} を休憩扱いにしました`, "info");
+    setPicked(null);
+  }
+
+  function forceResume(session: Session) {
+    appendEvent(session.id, { eventType: "resume" });
+    setState((prev) => ({
+      ...prev,
+      sessions: prev.sessions.map((s) => (s.id === session.id ? { ...s, status: "active" } : s)),
+    }));
+    toast(`${getPlayerById(state, session.playerId)?.screenName} の復帰を記録しました`, "success");
+    setPicked(null);
+  }
+
+  function forceEnd(session: Session) {
+    const now = new Date().toISOString();
+    appendEvent(session.id, { eventType: "force_end" });
+    setState((prev) => ({
+      ...prev,
+      sessions: prev.sessions.map((s) =>
+        s.id === session.id
+          ? {
+              ...s,
+              status: "force_closed",
+              endedAt: now,
+              endedByActorType: "shop_staff",
+              endedByActorId: staffId,
+            }
+          : s
+      ),
+    }));
+    toast(`${getPlayerById(state, session.playerId)?.screenName} の稼働を強制終了しました`, "warning");
+    setPicked(null);
+    setEndOpen(false);
+  }
+
+  function transferSession(session: Session, tableId: string, seatNo: number, rateLabel: string, rateAmount: number) {
+    appendEvent(session.id, {
+      eventType: "transfer",
+      tableId,
+      rateLabel,
+      rateAmountMinor: rateAmount,
+      currencyCode: session.currentCurrencyCode,
+      seatNo,
+    });
+    setState((prev) => ({
+      ...prev,
+      sessions: prev.sessions.map((s) =>
+        s.id === session.id
+          ? {
+              ...s,
+              currentTableId: tableId,
+              currentSeatNo: seatNo,
+              currentRateLabel: rateLabel,
+              currentRateAmountMinor: rateAmount,
+            }
+          : s
+      ),
+    }));
+    toast("テーブル移動を記録しました", "success");
+    setTransferOpen(false);
+    setPicked(null);
+  }
+
+  return (
+    <PageContainer className="max-w-none px-4 md:px-6">
+      <PageHeader
+        title="席ダッシュボード"
+        description="卓タップで各席のステータスを確認・操作。5秒ごとに最新化します（本モックでは手動更新）"
+      />
+
+      <div className="grid grid-cols-3 gap-3 mb-4 max-w-[640px]">
+        <StatCard label="稼働中" value={countActive} tone="info" />
+        <StatCard label="休憩中" value={countBreak} tone="warning" />
+        <StatCard label="空席" value={emptySeats} tone="neutral" />
+      </div>
+
+      <div className="flex gap-4 flex-col lg:flex-row">
+        {/* テーブルリスト */}
+        <div className="lg:w-60 shrink-0 space-y-2">
+          {tables.map((t) => {
+            const active = t.id === selectedTableId;
+            const count = activeSessions.filter((s) => s.currentTableId === t.id).length;
+            return (
+              <button
+                key={t.id}
+                onClick={() => setSelectedTableId(t.id)}
+                className={
+                  "w-full text-left px-3 h-12 rounded-[8px] border flex items-center justify-between " +
+                  (active
+                    ? "bg-[#e3ecfd] border-[#2864f0] text-[#1e46aa] font-bold"
+                    : "bg-white border-[#e7e7e7] text-[#323232] hover:bg-[#f0f4fa]")
+                }
+              >
+                <span>{t.name}</span>
+                <span className="text-[12px] text-[#8c8989]">
+                  {count}/{t.seatCount}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* 席グリッド */}
+        <Card className="flex-1">
+          <div className="flex items-center justify-between mb-3">
+            <h3 className="text-[16px] font-bold">{tables.find((t) => t.id === selectedTableId)?.name ?? "-"}</h3>
+            <div className="text-[12px] text-[#8c8989]">席をタップして操作</div>
+          </div>
+          <div className="grid grid-cols-3 sm:grid-cols-3 md:grid-cols-3 gap-3">
+            {selectedSeats.map((s) => (
+              <SeatCell
+                key={s.seatNo}
+                info={s}
+                onClick={() => setPicked({ tableId: selectedTableId, seatNo: s.seatNo, session: s.session })}
+              />
+            ))}
+          </div>
+          <div className="flex items-center gap-3 mt-4 text-[12px] text-[#595959]">
+            <LegendDot className="bg-[#2864f0]" /> アクティブ
+            <LegendDot className="bg-[#ffb91e]" /> 休憩中
+            <LegendDot className="bg-[#f0f4fa] border border-dashed border-[#d6d6d6]" /> 空席
+          </div>
+        </Card>
+      </div>
+
+      {/* 席操作モーダル */}
+      <Modal
+        open={!!picked}
+        onClose={() => setPicked(null)}
+        title={picked ? `席 #${picked.seatNo} の操作` : ""}
+      >
+        {picked?.session ? (
+          <div className="space-y-3">
+            <div className="p-3 rounded-[8px] bg-[#f0f4fa]">
+              <div className="text-[12px] text-[#8c8989]">プレイヤー</div>
+              <div className="font-bold">{getPlayerById(state, picked.session.playerId)?.screenName}</div>
+              <div className="text-[12px] text-[#595959] mt-1">
+                {picked.session.currentRateLabel} ／ 経過: {formatDuration(Date.now() - new Date(picked.session.startedAt).getTime())}
+              </div>
+              <div className="text-[11px] text-[#8c8989]">開始 {formatJst(picked.session.startedAt)}</div>
+            </div>
+            {picked.session.status === "active" ? (
+              <Button fullWidth onClick={() => forceBreak(picked.session!)}>休憩にする</Button>
+            ) : (
+              <Button fullWidth onClick={() => forceResume(picked.session!)}>復帰させる</Button>
+            )}
+            <Button fullWidth variant="secondary" onClick={() => setTransferOpen(true)}>テーブル移動</Button>
+            <Button fullWidth variant="danger" onClick={() => setEndOpen(true)}>退出（強制終了）</Button>
+          </div>
+        ) : (
+          <p className="text-[14px] text-[#595959]">
+            この席は空席です。通常、プレイヤー自身が着席操作を行います。
+          </p>
+        )}
+      </Modal>
+
+      {picked?.session && (
+        <>
+          <TransferModal
+            open={transferOpen}
+            onClose={() => setTransferOpen(false)}
+            session={picked.session}
+            tables={tables}
+            onSubmit={(t, s, rl, ra) => transferSession(picked.session!, t, s, rl, ra)}
+          />
+          <ConfirmModal
+            open={endOpen}
+            onClose={() => setEndOpen(false)}
+            onConfirm={() => forceEnd(picked.session!)}
+            title="セッションを強制終了しますか？"
+            description={`${getPlayerById(state, picked.session.playerId)?.screenName} のセッションを終了します。稼働時間は現在までで確定します。`}
+            confirmLabel="強制終了"
+            confirmVariant="danger"
+          />
+        </>
+      )}
+    </PageContainer>
+  );
+}
+
+function StatCard({ label, value, tone }: { label: string; value: number; tone: "info" | "warning" | "neutral" }) {
+  const color = tone === "info" ? "text-[#1e46aa]" : tone === "warning" ? "text-[#a86600]" : "text-[#595959]";
+  return (
+    <Card className="!p-3">
+      <div className="text-[11px] text-[#8c8989]">{label}</div>
+      <div className={"text-[24px] font-bold tabular-nums " + color}>{value}</div>
+    </Card>
+  );
+}
+
+function LegendDot({ className }: { className: string }) {
+  return <span className={"inline-block h-3 w-3 rounded-full " + className}></span>;
+}
+
+function SeatCell({ info, onClick }: { info: SeatInfo; onClick: () => void }) {
+  const base = "aspect-square w-full min-h-[84px] rounded-[10px] flex flex-col items-center justify-center transition-all";
+  if (info.status === "active") {
+    return (
+      <button
+        onClick={onClick}
+        className={base + " bg-[#2864f0] text-white shadow-[0_2px_8px_rgba(40,100,240,0.25)] hover:brightness-110"}
+      >
+        <span className="text-[11px] opacity-80">#{info.seatNo}</span>
+        <span className="text-[13px] font-bold mt-0.5 text-center px-1 truncate max-w-full">{info.playerName ?? "-"}</span>
+        <span className="text-[10px] opacity-80 mt-0.5">アクティブ</span>
+      </button>
+    );
+  }
+  if (info.status === "on_break") {
+    return (
+      <button
+        onClick={onClick}
+        className={base + " bg-[#ffb91e] text-[#323232] hover:brightness-105"}
+      >
+        <span className="text-[11px] opacity-80">#{info.seatNo}</span>
+        <span className="text-[13px] font-bold mt-0.5 text-center px-1 truncate max-w-full">{info.playerName ?? "-"}</span>
+        <span className="text-[10px] opacity-80 mt-0.5">☕ 休憩中</span>
+      </button>
+    );
+  }
+  return (
+    <button
+      onClick={onClick}
+      className={base + " bg-[#f0f4fa] text-[#8c8989] border border-dashed border-[#d6d6d6] hover:bg-[#e3ecfd]"}
+    >
+      <span className="text-[11px]">#{info.seatNo}</span>
+      <span className="text-[10px] mt-1">空席</span>
+    </button>
+  );
+}
+
+function TransferModal({
+  open,
+  onClose,
+  session,
+  tables,
+  onSubmit,
+}: {
+  open: boolean;
+  onClose: () => void;
+  session: Session;
+  tables: { id: string; name: string; seatCount: number }[];
+  onSubmit: (tableId: string, seatNo: number, rateLabel: string, rateAmount: number) => void;
+}) {
+  const [tableId, setTableId] = useState(session.currentTableId ?? tables[0]?.id ?? "");
+  const [seatNo, setSeatNo] = useState(1);
+  const [rateLabel, setRateLabel] = useState(session.currentRateLabel ?? "");
+  const [rateAmount, setRateAmount] = useState(session.currentRateAmountMinor ?? 0);
+
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title="テーブル移動"
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose}>キャンセル</Button>
+          <Button onClick={() => onSubmit(tableId, seatNo, rateLabel, rateAmount)}>移動</Button>
+        </>
+      }
+    >
+      <FormRow>
+        <FieldLabel required>移動先テーブル</FieldLabel>
+        <Select value={tableId} onChange={(e) => setTableId(e.target.value)}>
+          {tables.map((t) => (
+            <option key={t.id} value={t.id}>{t.name}</option>
+          ))}
+        </Select>
+      </FormRow>
+      <div className="grid grid-cols-2 gap-3">
+        <FormRow>
+          <FieldLabel required>席番号</FieldLabel>
+          <Input type="number" min={1} max={10} value={seatNo} onChange={(e) => setSeatNo(Number(e.target.value))} />
+        </FormRow>
+        <FormRow>
+          <FieldLabel required>レート名</FieldLabel>
+          <Input value={rateLabel} onChange={(e) => setRateLabel(e.target.value)} />
+        </FormRow>
+      </div>
+      <FormRow>
+        <FieldLabel required>基準額（最小単位）</FieldLabel>
+        <Input type="number" min={0} value={rateAmount} onChange={(e) => setRateAmount(Number(e.target.value))} />
+      </FormRow>
+    </Modal>
+  );
+}
