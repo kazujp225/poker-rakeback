@@ -27,7 +27,7 @@ export default function AdminPlayersPage() {
   });
 
   return (
-    <PageContainer className="max-w-none px-4 md:px-6">
+    <PageContainer>
       <PageHeader
         title="プレイヤー管理"
         description="全プレイヤー横断で検索・詳細を閲覧します"

@@ -61,7 +61,7 @@ export default function ShopSessionsPage() {
   }, [state.sessions, roomId, statusFilter, dateFrom, dateTo]);
 
   return (
-    <PageContainer className="max-w-none px-4 md:px-6">
+    <PageContainer>
       <PageHeader
         title="稼働履歴"
         description="自店舗で発生したセッションの一覧。詳細からタイムライン確認・編集が可能です"

@@ -114,7 +114,7 @@ export default function ShopTablesPage() {
   }
 
   return (
-    <PageContainer className="max-w-none px-4 md:px-6">
+    <PageContainer>
       <PageHeader
         title="テーブルマスタ"
         description="自店舗のテーブル情報を管理します"

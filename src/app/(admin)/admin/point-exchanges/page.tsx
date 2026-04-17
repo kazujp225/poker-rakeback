@@ -97,7 +97,7 @@ export default function AdminPointExchangesPage() {
   }
 
   return (
-    <PageContainer className="max-w-none px-4 md:px-6">
+    <PageContainer>
       <PageHeader
         title="ポイント交換承認"
         description="プレイヤーからの交換リクエストを承認・却下します"

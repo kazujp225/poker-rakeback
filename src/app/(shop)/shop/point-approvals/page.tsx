@@ -149,7 +149,7 @@ export default function ShopPointApprovalsPage() {
   }
 
   return (
-    <PageContainer className="max-w-none px-4 md:px-6">
+    <PageContainer>
       <PageHeader
         title="ポイント承認"
         description="自店舗セッションに紐づく保留中のポイント付与を確認・承認します"

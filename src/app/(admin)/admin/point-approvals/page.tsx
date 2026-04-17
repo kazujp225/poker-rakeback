@@ -85,7 +85,7 @@ export default function AdminPointApprovalsPage() {
   }
 
   return (
-    <PageContainer className="max-w-none px-4 md:px-6">
+    <PageContainer>
       <PageHeader
         title="ポイント付与承認"
         description="全店舗横断でpending状態のポイント付与を承認します"

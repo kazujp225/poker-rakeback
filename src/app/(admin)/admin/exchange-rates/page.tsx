@@ -66,7 +66,7 @@ export default function AdminExchangeRatesPage() {
   }
 
   return (
-    <PageContainer className="max-w-none px-4 md:px-6">
+    <PageContainer>
       <PageHeader
         title="換算レート管理"
         description="国別の地域通貨→円建てポイントの換算レートを管理します"

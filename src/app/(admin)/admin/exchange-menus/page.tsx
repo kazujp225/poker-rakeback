@@ -130,7 +130,7 @@ export default function AdminExchangeMenusPage() {
   const sortedMenus = [...state.exchangeMenus].sort((a, b) => a.sortOrder - b.sortOrder);
 
   return (
-    <PageContainer className="max-w-none px-4 md:px-6">
+    <PageContainer>
       <PageHeader
         title="交換メニュー管理"
         description="宿泊・食事などの交換メニューを管理します"

@@ -196,7 +196,7 @@ export default function ShopBillingPage() {
   const grandTotal = billingRows.reduce((sum, r) => sum + r.totalAmountMinor, 0);
 
   return (
-    <PageContainer className="max-w-none px-4 md:px-6">
+    <PageContainer>
       <PageHeader
         title="支払金額"
         description="自店舗が管理側に支払うべき金額（地域通貨）。完了セッションを元に自動計算（モック）"

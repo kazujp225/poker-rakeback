@@ -30,16 +30,21 @@ test("ジャーニーB: 店舗スタッフ席操作 (Juan / Metro + Maria / Sola
   await expect(page.getByRole("heading", { name: "席ダッシュボード" })).toBeVisible();
 
   // 3. アクティブなプレイヤーの席バッジが表示されている
+  //    (テーブル名と定員表示が連結したaccessible nameになるので filter で指定)
   //    Metro Card Club: Table 2 → taro_poker (席#5 active)
-  await page.getByRole("button", { name: /^Table 2/ }).click();
+  const tableTab2 = page.locator("button").filter({ hasText: /^Table 2\s*\d+\/\d+$/ });
+  await tableTab2.scrollIntoViewIfNeeded();
+  await tableTab2.click();
   await expect(page.getByText("taro_poker").first()).toBeVisible();
 
   //    Table 1 → hanako_aces (席#2 on_break)
-  await page.getByRole("button", { name: /^Table 1\b/ }).click();
+  const tableTab1 = page.locator("button").filter({ hasText: /^Table 1\s*\d+\/\d+$/ });
+  await tableTab1.scrollIntoViewIfNeeded();
+  await tableTab1.click();
   await expect(page.getByText("hanako_aces").first()).toBeVisible();
 
-  // 4. 左サイドナビの「プロモ認証」が見える (Metro/Juanは pending=0なのでバッジは無いが、ナビ自体は存在)
-  const promoNav = page.getByRole("link", { name: /プロモ認証/ });
+  // 4. ボトムタブの「認証」が見える
+  const promoNav = page.getByRole("link").filter({ hasText: /^認証\d*$/ });
   await expect(promoNav).toBeVisible();
 
   // --- Maria (Solaire) フェーズ: pending を承認するため ---
@@ -51,8 +56,8 @@ test("ジャーニーB: 店舗スタッフ席操作 (Juan / Metro + Maria / Sola
   await mariaBtn.click();
   await page.waitForURL(/\/shop\/dashboard/, { timeout: 10_000 });
 
-  // Maria の左ナビ「プロモ認証」バッジ (Solaire向けのpending は 1件)
-  const mariaPromoNav = page.getByRole("link", { name: /プロモ認証/ });
+  // Maria のボトムタブ「認証」 (Solaire向けのpending は 1件)
+  const mariaPromoNav = page.getByRole("link").filter({ hasText: /^認証\d*$/ });
   await expect(mariaPromoNav).toBeVisible();
   await mariaPromoNav.click();
   await page.waitForURL(/\/shop\/promo-approvals/);

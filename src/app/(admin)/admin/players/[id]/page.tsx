@@ -48,7 +48,7 @@ export default function AdminPlayerDetailPage({
   const pendingPts = getPendingPointsOfPlayer(state, id);
 
   return (
-    <PageContainer className="max-w-none px-4 md:px-6">
+    <PageContainer>
       <PageHeader
         title={player.screenName}
         description={`${player.realNameAlpha} / ${player.email}`}

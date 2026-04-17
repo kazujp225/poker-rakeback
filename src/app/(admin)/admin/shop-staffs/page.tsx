@@ -56,7 +56,7 @@ export default function AdminShopStaffsPage() {
   }
 
   return (
-    <PageContainer className="max-w-none px-4 md:px-6">
+    <PageContainer>
       <PageHeader
         title="店舗スタッフ管理"
         description="店舗スタッフの作成と一覧。1スタッフにつき1店舗のみ所属できます"

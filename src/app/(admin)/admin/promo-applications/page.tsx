@@ -95,7 +95,7 @@ export default function AdminPromoApplicationsPage() {
   }
 
   return (
-    <PageContainer className="max-w-none px-4 md:px-6">
+    <PageContainer>
       <PageHeader
         title="プロモ申込承認"
         description="提出された書類を確認し、対象地域の店舗へ認証リクエストを配信します"
@@ -153,8 +153,8 @@ export default function AdminPromoApplicationsPage() {
                 </TD>
                 <TD>
                   <div className="flex flex-col gap-1">
-                    <StatusTag tone="neutral">📷 Passport</StatusTag>
-                    <StatusTag tone="neutral">✈️ Flight</StatusTag>
+                    <StatusTag tone="neutral">Passport</StatusTag>
+                    <StatusTag tone="neutral">Flight</StatusTag>
                   </div>
                 </TD>
                 <TD className="text-[12px] whitespace-nowrap">

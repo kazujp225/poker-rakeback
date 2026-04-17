@@ -69,7 +69,7 @@ export default function ShopPromoApprovalsPage() {
   }
 
   return (
-    <PageContainer className="max-w-none px-4 md:px-6">
+    <PageContainer>
       <PageHeader
         title="プロモ認証"
         description="管理者承認済のプレイヤーに対し、自店舗での受け入れを承認・却下します"
@@ -110,8 +110,8 @@ export default function ShopPromoApprovalsPage() {
                 <TD>{formatJstDate(app.visitStartDate)} 〜 {formatJstDate(app.visitEndDate)}</TD>
                 <TD>
                   <div className="flex gap-1">
-                    <StatusTag tone="neutral">📷 Passport</StatusTag>
-                    <StatusTag tone="neutral">✈️ Flight</StatusTag>
+                    <StatusTag tone="neutral">Passport</StatusTag>
+                    <StatusTag tone="neutral">Flight</StatusTag>
                   </div>
                 </TD>
                 <TD>

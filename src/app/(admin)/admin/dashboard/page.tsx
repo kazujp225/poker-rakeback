@@ -25,7 +25,7 @@ export default function AdminDashboardPage() {
     .slice(0, 5);
 
   return (
-    <PageContainer className="max-w-none px-4 md:px-6">
+    <PageContainer>
       <PageHeader title="ダッシュボード" description="全体サマリーと直近の動き" />
 
       <div className="grid gap-3 grid-cols-2 md:grid-cols-4 mb-8">

@@ -151,21 +151,18 @@ export default function ShopDashboardPage() {
   }
 
   return (
-    <PageContainer className="max-w-none px-4 md:px-6">
-      <PageHeader
-        title="席ダッシュボード"
-        description="卓タップで各席のステータスを確認・操作。5秒ごとに最新化します（本モックでは手動更新）"
-      />
+    <PageContainer>
+      <PageHeader title="席ダッシュボード" description="席をタップして操作します" />
 
-      <div className="grid grid-cols-3 gap-3 mb-4 max-w-[640px]">
+      <div className="grid grid-cols-3 gap-2 mb-4">
         <StatCard label="稼働中" value={countActive} tone="info" />
         <StatCard label="休憩中" value={countBreak} tone="warning" />
         <StatCard label="空席" value={emptySeats} tone="neutral" />
       </div>
 
-      <div className="flex gap-4 flex-col lg:flex-row">
-        {/* テーブルリスト */}
-        <div className="lg:w-60 shrink-0 space-y-2">
+      <div className="space-y-4">
+        {/* テーブルタブ（水平スクロール） */}
+        <div className="flex gap-2 overflow-x-auto pb-1 -mx-4 px-4">
           {tables.map((t) => {
             const active = t.id === selectedTableId;
             const count = activeSessions.filter((s) => s.currentTableId === t.id).length;
@@ -174,28 +171,25 @@ export default function ShopDashboardPage() {
                 key={t.id}
                 onClick={() => setSelectedTableId(t.id)}
                 className={
-                  "w-full text-left px-3 h-12 rounded-[8px] border flex items-center justify-between " +
+                  "flex-shrink-0 h-10 px-3 rounded-[8px] border text-[13px] whitespace-nowrap " +
                   (active
                     ? "bg-[#e3ecfd] border-[#2864f0] text-[#1e46aa] font-bold"
-                    : "bg-white border-[#e7e7e7] text-[#323232] hover:bg-[#f0f4fa]")
+                    : "bg-white border-[#e7e7e7] text-[#323232]")
                 }
               >
-                <span>{t.name}</span>
-                <span className="text-[12px] text-[#8c8989]">
-                  {count}/{t.seatCount}
-                </span>
+                {t.name}
+                <span className="ml-1.5 text-[11px] text-[#8c8989]">{count}/{t.seatCount}</span>
               </button>
             );
           })}
         </div>
 
         {/* 席グリッド */}
-        <Card className="flex-1">
+        <Card>
           <div className="flex items-center justify-between mb-3">
             <h3 className="text-[16px] font-bold">{tables.find((t) => t.id === selectedTableId)?.name ?? "-"}</h3>
-            <div className="text-[12px] text-[#8c8989]">席をタップして操作</div>
           </div>
-          <div className="grid grid-cols-3 sm:grid-cols-3 md:grid-cols-3 gap-3">
+          <div className="grid grid-cols-3 gap-2">
             {selectedSeats.map((s) => (
               <SeatCell
                 key={s.seatNo}
@@ -204,7 +198,7 @@ export default function ShopDashboardPage() {
               />
             ))}
           </div>
-          <div className="flex items-center gap-3 mt-4 text-[12px] text-[#595959]">
+          <div className="flex items-center gap-3 mt-4 text-[11px] text-[#595959]">
             <LegendDot className="bg-[#2864f0]" /> アクティブ
             <LegendDot className="bg-[#ffb91e]" /> 休憩中
             <LegendDot className="bg-[#f0f4fa] border border-dashed border-[#d6d6d6]" /> 空席
@@ -303,7 +297,7 @@ function SeatCell({ info, onClick }: { info: SeatInfo; onClick: () => void }) {
       >
         <span className="text-[11px] opacity-80">#{info.seatNo}</span>
         <span className="text-[13px] font-bold mt-0.5 text-center px-1 truncate max-w-full">{info.playerName ?? "-"}</span>
-        <span className="text-[10px] opacity-80 mt-0.5">☕ 休憩中</span>
+        <span className="text-[10px] opacity-80 mt-0.5">休憩中</span>
       </button>
     );
   }

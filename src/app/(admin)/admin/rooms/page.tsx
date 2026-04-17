@@ -70,7 +70,7 @@ export default function AdminRoomsPage() {
   }
 
   return (
-    <PageContainer className="max-w-none px-4 md:px-6">
+    <PageContainer>
       <PageHeader
         title="国・ルーム管理"
         description="国タブを切り替えてポーカールームを管理します"

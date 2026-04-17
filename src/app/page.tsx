@@ -19,8 +19,8 @@ export default function TopPage() {
     <div className="min-h-screen">
       {/* Header */}
       <header className="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-[#e7e7e7]">
-        <div className="max-w-[1200px] mx-auto px-4 md:px-6 h-14 flex items-center justify-between">
-          <Link href="/" className="font-bold text-[18px] text-[#323232]">
+        <div className="max-w-[560px] mx-auto px-4 h-14 flex items-center justify-between">
+          <Link href="/" className="font-bold text-[16px] text-[#323232]">
             Poker Rakeback
           </Link>
           <RoleSwitcher />
@@ -30,20 +30,20 @@ export default function TopPage() {
       {/* Hero */}
       {hero && (
         <section className="bg-gradient-to-br from-[#1e46aa] to-[#2864f0] text-white">
-          <div className="max-w-[1200px] mx-auto px-4 md:px-6 py-12 md:py-20 text-center">
+          <div className="max-w-[560px] mx-auto px-4 py-10 text-center">
             <div className="mb-4">
               <StatusTag tone="warning">PR / {hero.sponsorName ?? "Sponsor"}</StatusTag>
             </div>
-            <h1 className="text-[28px] md:text-[44px] font-bold mb-3">{hero.title}</h1>
-            <p className="text-[16px] md:text-[18px] opacity-90 mb-8">{hero.body}</p>
-            <div className="flex flex-wrap justify-center gap-3">
+            <h1 className="text-[24px] font-bold mb-3">{hero.title}</h1>
+            <p className="text-[14px] opacity-90 mb-6">{hero.body}</p>
+            <div className="flex flex-col gap-2">
               <Link href="/signup">
-                <Button size="lg" variant="primary" className="bg-white !text-[#1e46aa] border-white">
+                <Button fullWidth size="lg" variant="primary" className="bg-white !text-[#1e46aa] border-white">
                   新規登録して始める
                 </Button>
               </Link>
               <Link href="/login">
-                <Button size="lg" variant="secondary" className="bg-transparent border-white !text-white hover:bg-white/10">
+                <Button fullWidth size="lg" variant="secondary" className="bg-transparent border-white !text-white hover:bg-white/10">
                   ログイン
                 </Button>
               </Link>
@@ -54,20 +54,20 @@ export default function TopPage() {
 
       {/* 注目プロモーション */}
       {featured.length > 0 && (
-        <section className="max-w-[1200px] mx-auto px-4 md:px-6 py-8 md:py-12">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-[22px] font-bold text-[#323232]">注目のプロモーション</h2>
-            <span className="text-[13px] text-[#8c8989]">{featured.length}件</span>
+        <section className="max-w-[560px] mx-auto px-4 py-6">
+          <div className="flex items-center justify-between mb-3">
+            <h2 className="text-[18px] font-bold text-[#323232]">注目のプロモーション</h2>
+            <span className="text-[12px] text-[#8c8989]">{featured.length}件</span>
           </div>
-          <div className="grid gap-4 md:grid-cols-3">
+          <div className="grid gap-3">
             {featured.map((p) => (
               <Card key={p.id} className="flex flex-col">
                 <div className="mb-2">
                   <StatusTag tone="success">PROMOTION</StatusTag>
                 </div>
-                <h3 className="text-[18px] font-bold text-[#323232] mb-1">{p.title}</h3>
+                <h3 className="text-[16px] font-bold text-[#323232] mb-1">{p.title}</h3>
                 <p className="text-[13px] text-[#595959] flex-1">{p.body}</p>
-                <p className="text-[12px] text-[#8c8989] mt-3">
+                <p className="text-[11px] text-[#8c8989] mt-2">
                   {formatJstDate(p.displayStart)} 〜 {formatJstDate(p.displayEnd)}
                 </p>
               </Card>
@@ -78,19 +78,19 @@ export default function TopPage() {
 
       {/* Inline Ad */}
       {ads.length > 0 && (
-        <section className="max-w-[1200px] mx-auto px-4 md:px-6 pb-8 md:pb-12">
-          <h2 className="text-[22px] font-bold text-[#323232] mb-4">大型トーナメント情報</h2>
-          <div className="grid gap-4 md:grid-cols-2">
+        <section className="max-w-[560px] mx-auto px-4 pb-6">
+          <h2 className="text-[18px] font-bold text-[#323232] mb-3">大型トーナメント情報</h2>
+          <div className="grid gap-3">
             {ads.map((p) => (
-              <Card key={p.id} className="flex flex-col md:flex-row gap-4 items-start">
-                <div className="w-full md:w-40 h-24 md:h-28 bg-gradient-to-br from-[#1e46aa] to-[#2864f0] rounded-[8px] flex items-center justify-center text-white font-bold text-[14px]">
+              <Card key={p.id} className="flex flex-col gap-3">
+                <div className="w-full h-24 bg-gradient-to-br from-[#1e46aa] to-[#2864f0] rounded-[8px] flex items-center justify-center text-white font-bold text-[14px]">
                   {p.sponsorName ?? "SPONSOR"}
                 </div>
-                <div className="flex-1">
+                <div>
                   <div className="mb-2">
                     <StatusTag tone="warning">PR / {p.sponsorName}</StatusTag>
                   </div>
-                  <h3 className="text-[18px] font-bold text-[#323232] mb-1">{p.title}</h3>
+                  <h3 className="text-[16px] font-bold text-[#323232] mb-1">{p.title}</h3>
                   <p className="text-[13px] text-[#595959]">{p.body}</p>
                 </div>
               </Card>
@@ -101,20 +101,20 @@ export default function TopPage() {
 
       {/* ニュース */}
       <section className="bg-white border-t border-[#e7e7e7]">
-        <div className="max-w-[1200px] mx-auto px-4 md:px-6 py-8 md:py-12">
-          <h2 className="text-[22px] font-bold text-[#323232] mb-4">お知らせ</h2>
+        <div className="max-w-[560px] mx-auto px-4 py-6">
+          <h2 className="text-[18px] font-bold text-[#323232] mb-3">お知らせ</h2>
           <ul className="divide-y divide-[#e7e7e7]">
-            <li className="py-3 flex items-center gap-4">
-              <span className="text-[12px] text-[#8c8989] tabular-nums w-24">2026-04-15</span>
-              <span className="text-[14px] text-[#323232]">春キャンペーン「2/5 NLで通算10時間プレイ達成で500ボーナスポイント」を開始しました</span>
+            <li className="py-3">
+              <div className="text-[11px] text-[#8c8989] tabular-nums">2026-04-15</div>
+              <div className="text-[13px] text-[#323232] mt-0.5">春キャンペーン「2/5 NLで通算10時間プレイ達成で500ボーナスポイント」を開始しました</div>
             </li>
-            <li className="py-3 flex items-center gap-4">
-              <span className="text-[12px] text-[#8c8989] tabular-nums w-24">2026-04-10</span>
-              <span className="text-[14px] text-[#323232]">フィリピン・マニラの新規提携ポーカールームを追加</span>
+            <li className="py-3">
+              <div className="text-[11px] text-[#8c8989] tabular-nums">2026-04-10</div>
+              <div className="text-[13px] text-[#323232] mt-0.5">フィリピン・マニラの新規提携ポーカールームを追加</div>
             </li>
-            <li className="py-3 flex items-center gap-4">
-              <span className="text-[12px] text-[#8c8989] tabular-nums w-24">2026-04-01</span>
-              <span className="text-[14px] text-[#323232]">ポイント交換メニューを拡充しました</span>
+            <li className="py-3">
+              <div className="text-[11px] text-[#8c8989] tabular-nums">2026-04-01</div>
+              <div className="text-[13px] text-[#323232] mt-0.5">ポイント交換メニューを拡充しました</div>
             </li>
           </ul>
         </div>
@@ -122,23 +122,23 @@ export default function TopPage() {
 
       {/* CTA for guest */}
       {state.auth.role === null && (
-        <section className="max-w-[1200px] mx-auto px-4 md:px-6 py-8 md:py-12 text-center">
-          <h2 className="text-[22px] font-bold text-[#323232] mb-2">
+        <section className="max-w-[560px] mx-auto px-4 py-8 text-center">
+          <h2 className="text-[18px] font-bold text-[#323232] mb-2">
             アカウントを作ってポイントを貯めよう
           </h2>
-          <p className="text-[14px] text-[#595959] mb-6">
+          <p className="text-[13px] text-[#595959] mb-5">
             海外ポーカールームでのプレイ時間が円建てポイントになります。宿泊や食事券と交換できます。
           </p>
           <Link href="/signup">
-            <Button size="lg">新規登録する（無料）</Button>
+            <Button fullWidth size="lg">新規登録する（無料）</Button>
           </Link>
         </section>
       )}
 
       {/* Footer */}
       <footer className="bg-[#323232] text-white">
-        <div className="max-w-[1200px] mx-auto px-4 md:px-6 py-10 text-[13px] space-y-2">
-          <p className="font-bold">Poker Rakeback（モック環境）</p>
+        <div className="max-w-[560px] mx-auto px-4 py-8 text-[12px] space-y-2">
+          <p className="font-bold text-[13px]">Poker Rakeback（モック環境）</p>
           <p className="text-white/70">
             このアプリはバックエンドを持たないローカルモックです。データはブラウザのlocalStorageに保存されます。
           </p>

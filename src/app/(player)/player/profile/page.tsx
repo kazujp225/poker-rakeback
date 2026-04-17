@@ -196,7 +196,6 @@ function StepBadge({ label, active, done }: { label: string; active: boolean; do
           : "bg-[#f0f4fa] text-[#8c8989]")
       }
     >
-      {done ? "✓ " : ""}
       {label}
     </span>
   );
@@ -273,7 +272,7 @@ function Tier2Card({
           </div>
           <Alert tone={application.adminStatus === "approved" ? "success" : "warning"}>
             <div>
-              管理者承認: {application.adminStatus === "approved" ? "✓ 完了" : "⏳ 確認中"}　／
+              管理者承認: {application.adminStatus === "approved" ? "完了" : "確認中"}　／
               店舗認証: {approvedCount}/{totalCount} 店舗
             </div>
           </Alert>

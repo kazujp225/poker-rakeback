@@ -61,7 +61,7 @@ export default function ShopPlayersPage() {
   }, [relatedPlayers, query]);
 
   return (
-    <PageContainer className="max-w-none px-4 md:px-6">
+    <PageContainer>
       <PageHeader
         title="プレイヤー"
         description="自店舗で稼働履歴のある、または店舗認証リクエストのあるプレイヤーを表示します"

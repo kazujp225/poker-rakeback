@@ -156,7 +156,7 @@ export default function AdminPromotionsPage() {
     .sort((a, b) => a.sortOrder - b.sortOrder);
 
   return (
-    <PageContainer className="max-w-none px-4 md:px-6">
+    <PageContainer>
       <PageHeader
         title="プロモ・広告CMS"
         description="自社プロモーションと広告枠を1画面で管理します（kindで区別）"

@@ -73,7 +73,7 @@ export default function ShopSessionDetailPage({ params }: { params: Promise<{ id
 
   if (!session) {
     return (
-      <PageContainer className="max-w-none px-4 md:px-6">
+      <PageContainer>
         <PageHeader title="セッション詳細" />
         <Alert tone="warning" title="セッションが見つかりません">
           ID: {id} のセッションは存在しません。
@@ -89,7 +89,7 @@ export default function ShopSessionDetailPage({ params }: { params: Promise<{ id
 
   if (session.roomId !== roomId) {
     return (
-      <PageContainer className="max-w-none px-4 md:px-6">
+      <PageContainer>
         <PageHeader title="セッション詳細" />
         <Alert tone="danger" title="アクセス権がありません">
           このセッションは自店舗のものではありません。
@@ -174,7 +174,7 @@ export default function ShopSessionDetailPage({ params }: { params: Promise<{ id
   }
 
   return (
-    <PageContainer className="max-w-none px-4 md:px-6">
+    <PageContainer>
       <PageHeader
         title="セッション詳細"
         description={`ID: ${session.id}`}

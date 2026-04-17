@@ -53,16 +53,16 @@ export default function SignupPage() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col">
+    <div className="min-h-screen flex flex-col bg-[#f8f9fb]">
       <header className="bg-white border-b border-[#e7e7e7]">
-        <div className="max-w-[1200px] mx-auto px-4 md:px-6 h-14 flex items-center justify-between">
-          <Link href="/" className="font-bold text-[18px] text-[#323232]">
+        <div className="max-w-[560px] mx-auto px-4 h-14 flex items-center">
+          <Link href="/" className="font-bold text-[16px] text-[#323232]">
             Poker Rakeback
           </Link>
         </div>
       </header>
-      <PageContainer className="flex-1">
-        <div className="max-w-[520px] mx-auto">
+      <PageContainer className="flex-1 max-w-[560px] mx-auto w-full">
+        <div>
           <h1 className="text-[28px] font-bold mb-2">新規登録（①仮登録）</h1>
           <p className="text-[14px] text-[#595959] mb-6">
             プロモ利用前の第1段階の登録です。パスポート情報などはログイン後に追加できます。
