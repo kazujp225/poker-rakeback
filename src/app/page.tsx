@@ -143,6 +143,11 @@ export default function TopPage() {
             このアプリはバックエンドを持たないローカルモックです。データはブラウザのlocalStorageに保存されます。
           </p>
           <p className="text-white/70">公式LINE（モック表示）: @poker-rakeback</p>
+          <p className="pt-2">
+            <a href="/reference/index.html" className="text-white underline">
+              デザイン参考 (somuchpoker.com ベース) を見る
+            </a>
+          </p>
         </div>
       </footer>
     </div>
