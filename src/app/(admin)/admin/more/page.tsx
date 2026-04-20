@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useMockStore } from "@/lib/mock-store/provider";
 import { PageContainer, PageHeader } from "@/components/ui/page";
 import { Card } from "@/components/ui/card";
+import { MockResetButton } from "@/components/mock-reset-button";
 
 type Item = { href: string; label: string; description: string };
 
@@ -75,6 +76,10 @@ export default function AdminMorePage() {
             </div>
           </div>
         ))}
+      </div>
+
+      <div className="mt-8">
+        <MockResetButton />
       </div>
     </PageContainer>
   );

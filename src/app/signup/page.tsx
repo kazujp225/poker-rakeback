@@ -10,6 +10,21 @@ import { PageContainer } from "@/components/ui/page";
 import { useMockStore } from "@/lib/mock-store/provider";
 import { toast } from "@/components/ui/toaster";
 import { nanoid } from "nanoid";
+import { z } from "zod";
+import {
+  flatten,
+  zAlphaUpper,
+  zEmail,
+  zPassword,
+  zScreenName,
+} from "@/lib/validations/common";
+
+const signupSchema = z.object({
+  email: zEmail,
+  realName: zAlphaUpper,
+  screenName: zScreenName,
+  password: zPassword,
+});
 
 export default function SignupPage() {
   const router = useRouter();
@@ -23,13 +38,12 @@ export default function SignupPage() {
 
   function onSubmit(e: React.FormEvent) {
     e.preventDefault();
-    const err: Record<string, string> = {};
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) err.email = "メール形式が正しくありません";
-    if (!/^[A-Z ]{2,}$/.test(realName)) err.realName = "大文字の英字と半角スペースのみ（パスポート同一）";
-    if (screenName.trim().length < 2) err.screenName = "2文字以上のスクリーンネーム";
-    if (password.length < 6) err.password = "パスワードは6文字以上（モックでは任意）";
-    setErrors(err);
-    if (Object.keys(err).length > 0) return;
+    const parsed = signupSchema.safeParse({ email, realName, screenName, password });
+    if (!parsed.success) {
+      setErrors(flatten(parsed.error));
+      return;
+    }
+    setErrors({});
 
     const id = `p-${nanoid(8)}`;
     setState((prev) => ({

@@ -10,12 +10,26 @@ import { Button } from "@/components/ui/button";
 import { FieldHelp, FieldLabel, FormRow, Input, Select } from "@/components/ui/input";
 import { Alert } from "@/components/ui/alert";
 import { toast } from "@/components/ui/toaster";
+import { z } from "zod";
+import {
+  zRateAmount,
+  zRateLabel,
+  zSeatNo,
+} from "@/lib/validations/common";
 import {
   getActiveSessionOfPlayer,
   getApprovedRoomsForPlayer,
   getRoomsInCountry,
   getTablesInRoom,
 } from "@/lib/mock-store/selectors";
+
+const startSessionSchema = z.object({
+  roomId: z.string().min(1, "ルームを選択"),
+  tableId: z.string().min(1, "テーブルを選択"),
+  seatNo: zSeatNo,
+  rateLabel: zRateLabel,
+  rateAmount: zRateAmount,
+});
 
 export default function SessionStartPage() {
   const router = useRouter();
@@ -65,8 +79,16 @@ export default function SessionStartPage() {
       toast("既にアクティブなセッションがあります", "danger");
       return;
     }
-    if (!roomId || !tableId || !rateLabel) {
-      toast("すべての項目を入力してください", "danger");
+    const parsed = startSessionSchema.safeParse({
+      roomId,
+      tableId,
+      seatNo,
+      rateLabel,
+      rateAmount,
+    });
+    if (!parsed.success) {
+      const first = parsed.error.issues[0];
+      toast(first?.message ?? "入力内容に不備があります", "danger");
       return;
     }
     const now = new Date().toISOString();

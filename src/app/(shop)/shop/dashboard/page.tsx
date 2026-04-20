@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { nanoid } from "nanoid";
 import { useMockStore } from "@/lib/mock-store/provider";
 import { PageContainer, PageHeader } from "@/components/ui/page";
@@ -41,15 +41,37 @@ export default function ShopDashboardPage() {
   const [transferOpen, setTransferOpen] = useState(false);
   const [endOpen, setEndOpen] = useState(false);
 
+  // H-7: アクティブセッションを (tableId, seatNo) で索引化（席の総当たり検索を O(1) に）
+  const sessionByTableSeat = useMemo(() => {
+    const m = new Map<string, Session>();
+    for (const s of activeSessions) {
+      if (s.currentTableId && s.currentSeatNo !== undefined) {
+        m.set(`${s.currentTableId}::${s.currentSeatNo}`, s);
+      }
+    }
+    return m;
+  }, [activeSessions]);
+
+  // プレイヤーID→ScreenName もキャッシュ
+  const playerNameById = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const p of state.players) m.set(p.id, p.screenName);
+    return m;
+  }, [state.players]);
+
   const tableSeats = (tableId: string): SeatInfo[] => {
     const t = tables.find((x) => x.id === tableId);
     if (!t) return [];
     const list: SeatInfo[] = [];
     for (let i = 1; i <= t.seatCount; i++) {
-      const ses = activeSessions.find((s) => s.currentTableId === tableId && s.currentSeatNo === i);
+      const ses = sessionByTableSeat.get(`${tableId}::${i}`);
       if (ses) {
-        const player = getPlayerById(state, ses.playerId);
-        list.push({ seatNo: i, status: ses.status as "active" | "on_break", session: ses, playerName: player?.screenName });
+        list.push({
+          seatNo: i,
+          status: ses.status as "active" | "on_break",
+          session: ses,
+          playerName: playerNameById.get(ses.playerId),
+        });
       } else {
         list.push({ seatNo: i, status: "empty" });
       }

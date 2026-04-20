@@ -11,6 +11,8 @@ import { Button } from "@/components/ui/button";
 import { StatusTag } from "@/components/ui/status-tag";
 import { Alert } from "@/components/ui/alert";
 import { toast } from "@/components/ui/toaster";
+import { MockResetButton } from "@/components/mock-reset-button";
+import { zCardNumber } from "@/lib/validations/common";
 import type { Player, PromoApplication } from "@/lib/mock-store/types";
 import {
   getApprovedRoomsForPlayer,
@@ -170,6 +172,10 @@ export default function ProfilePage() {
           <Button variant="secondary">稼働可能日を管理する</Button>
         </Link>
       </Card>
+
+      <div className="mt-8">
+        <MockResetButton />
+      </div>
     </PageContainer>
   );
 }
@@ -338,10 +344,6 @@ function PlayerCardsCard({
   approvedRooms: Array<{ id: string; name: string }>;
   onRegister: (roomId: string, cardNumber: string) => void;
 }) {
-  const { state } = useMockStore();
-  const [roomId, setRoomId] = useState(approvedRooms[0]?.id ?? "");
-  const [cardNumber, setCardNumber] = useState("");
-
   const canRegister = approvedRooms.length > 0;
 
   return (
@@ -363,46 +365,59 @@ function PlayerCardsCard({
         </Alert>
       ) : (
         <div className="space-y-3">
-          {approvedRooms.map((room) => {
-            const existing = getPlayerCardForRoom(state, playerId, room.id);
-            return (
-              <div key={room.id} className="border border-[#e7e7e7] rounded-[8px] p-3">
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-[14px] font-bold">{room.name}</span>
-                  {existing && <StatusTag tone="success">登録済</StatusTag>}
-                </div>
-                <div className="flex gap-2">
-                  <Input
-                    placeholder="12345678"
-                    defaultValue={existing?.cardNumber ?? ""}
-                    onChange={(e) => {
-                      if (roomId === room.id) setCardNumber(e.target.value);
-                    }}
-                    onFocus={() => {
-                      setRoomId(room.id);
-                      setCardNumber(existing?.cardNumber ?? "");
-                    }}
-                  />
-                  <Button
-                    onClick={() => {
-                      if (cardNumber.trim().length === 0) {
-                        toast("カード番号を入力してください", "danger");
-                        return;
-                      }
-                      onRegister(room.id, cardNumber.trim());
-                      setCardNumber("");
-                    }}
-                    disabled={roomId !== room.id || cardNumber.trim().length === 0}
-                  >
-                    保存
-                  </Button>
-                </div>
-              </div>
-            );
-          })}
+          {approvedRooms.map((room) => (
+            <PlayerCardRow
+              key={room.id}
+              room={room}
+              playerId={playerId}
+              onRegister={onRegister}
+            />
+          ))}
         </div>
       )}
     </Card>
   );
 }
 
+function PlayerCardRow({
+  room,
+  playerId,
+  onRegister,
+}: {
+  room: { id: string; name: string };
+  playerId: string;
+  onRegister: (roomId: string, cardNumber: string) => void;
+}) {
+  const { state } = useMockStore();
+  const existing = getPlayerCardForRoom(state, playerId, room.id);
+  const [cardNumber, setCardNumber] = useState(existing?.cardNumber ?? "");
+
+  return (
+    <div className="border border-[#e7e7e7] rounded-[8px] p-3">
+      <div className="flex items-center justify-between mb-2">
+        <span className="text-[14px] font-bold">{room.name}</span>
+        {existing && <StatusTag tone="success">登録済</StatusTag>}
+      </div>
+      <div className="flex gap-2">
+        <Input
+          placeholder="12345678"
+          value={cardNumber}
+          onChange={(e) => setCardNumber(e.target.value)}
+        />
+        <Button
+          onClick={() => {
+            const parsed = zCardNumber.safeParse(cardNumber);
+            if (!parsed.success) {
+              toast(parsed.error.issues[0]?.message ?? "カード番号が不正です", "danger");
+              return;
+            }
+            onRegister(room.id, parsed.data);
+          }}
+          disabled={cardNumber.trim().length === 0 || cardNumber.trim() === existing?.cardNumber}
+        >
+          保存
+        </Button>
+      </div>
+    </div>
+  );
+}

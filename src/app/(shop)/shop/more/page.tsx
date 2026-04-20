@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useMockStore } from "@/lib/mock-store/provider";
 import { PageContainer, PageHeader } from "@/components/ui/page";
 import { Card } from "@/components/ui/card";
+import { MockResetButton } from "@/components/mock-reset-button";
 
 const items = [
   { href: "/shop/players", label: "プレイヤー", description: "自店舗のプレイヤー検索・詳細" },
@@ -48,6 +49,10 @@ export default function ShopMorePage() {
         <div className="text-[11px] text-[#8c8989] mt-4 px-1">
           プロモ認証の承認待ち: {pendingApprovals}件
         </div>
+      </div>
+
+      <div className="mt-8">
+        <MockResetButton />
       </div>
     </PageContainer>
   );
