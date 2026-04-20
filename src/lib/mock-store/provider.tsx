@@ -11,7 +11,7 @@ import {
 import type { AuthState, MockState } from "./types";
 import { buildSeed } from "./seed";
 
-const STORAGE_KEY = "poker-rakeback-mock-v2";
+const STORAGE_KEY = "poker-rakeback-mock-v3";
 
 type MockStoreContextValue = {
   state: MockState;

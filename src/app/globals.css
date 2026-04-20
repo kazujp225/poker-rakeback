@@ -67,6 +67,74 @@ h4 {
   font-variant-numeric: tabular-nums;
 }
 
+/* Pop animations for promo/ad cards */
+@keyframes popIn {
+  0%   { transform: translateY(8px) scale(0.96); opacity: 0; }
+  60%  { transform: translateY(-2px) scale(1.02); opacity: 1; }
+  100% { transform: translateY(0) scale(1); opacity: 1; }
+}
+@keyframes wiggle {
+  0%, 100% { transform: rotate(-2deg); }
+  50%      { transform: rotate(2deg); }
+}
+@keyframes floatY {
+  0%, 100% { transform: translateY(0); }
+  50%      { transform: translateY(-6px); }
+}
+@keyframes bounceSoft {
+  0%, 100% { transform: translateY(0); }
+  50%      { transform: translateY(-4px); }
+}
+@keyframes pulseGlow {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(255, 208, 0, 0.6); }
+  50%      { box-shadow: 0 0 0 10px rgba(255, 208, 0, 0); }
+}
+@keyframes shimmer {
+  0%   { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+@keyframes sway {
+  0%, 100% { transform: rotate(-3deg); }
+  50%      { transform: rotate(3deg); }
+}
+@keyframes marqueeX {
+  0%   { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
+}
+
+.pop-pop-card {
+  animation: popIn 0.45s cubic-bezier(0.2, 0.8, 0.2, 1.2) both;
+}
+.pop-wiggle { animation: wiggle 1.6s ease-in-out infinite; }
+.pop-float  { animation: floatY 3s ease-in-out infinite; }
+.pop-bounce { animation: bounceSoft 1.8s ease-in-out infinite; }
+.pop-sway   { animation: sway 2.4s ease-in-out infinite; }
+.pop-pulse  { animation: pulseGlow 2s ease-in-out infinite; }
+.pop-marquee-track { animation: marqueeX 22s linear infinite; }
+.pop-shimmer {
+  background-image: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.55) 50%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 2.8s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pop-pop-card,
+  .pop-wiggle,
+  .pop-float,
+  .pop-bounce,
+  .pop-sway,
+  .pop-pulse,
+  .pop-marquee-track,
+  .pop-shimmer {
+    animation: none !important;
+  }
+}
+
 /* Scrollbar */
 ::-webkit-scrollbar {
   width: 8px;

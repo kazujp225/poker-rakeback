@@ -229,6 +229,7 @@ export function buildSeed(): MockState {
         summary: "特定レート稼働で最大 +500pt。期間中に2/5 NLで通算10時間プレイ達成でボーナス加算。",
         body:
           "マニラ市内の提携ポーカールームでプレイした時間に応じて、円建てポイントを通常レートの最大1.5倍で付与します。期間中に2/5 NLを通算10時間プレイすると、追加で500ポイントのボーナスを獲得できます。\n\nポイントは宿泊や食事券との交換が可能で、最低交換単位は1,000ポイントです。プロモ申込の承認と現地のプレイヤーズカード登録が前提となります。",
+        imageKey: "/promo/manila-low-rate.jpeg",
         placement: "top_hero",
         displayStart: iso(daysAgo(30)).slice(0, 10),
         displayEnd: iso(daysFromNow(90)).slice(0, 10),
@@ -251,6 +252,7 @@ export function buildSeed(): MockState {
         summary: "往復航空券＋宿泊をポイントでプレゼント。韓国 Paradise Walkerhill で稼働開始。",
         body:
           "韓国・ソウルの提携ポーカールームで初プレイを行うプレイヤー向けの渡航支援プロモです。往復航空券と2泊分のホテルをポイントで交換できます。\n\n渡航前にプロモ申込を済ませ、ソウル現地で通算15時間のプレイを達成すると交換権が付与されます。",
+        imageKey: "/promo/newport-resort.jpeg",
         placement: "inline",
         displayStart: iso(daysAgo(10)).slice(0, 10),
         displayEnd: iso(daysFromNow(60)).slice(0, 10),
@@ -272,6 +274,7 @@ export function buildSeed(): MockState {
         summary: "2/5 NL以上で金〜日の稼働に対し、通常の1.3倍のレーキバックを還元。",
         body:
           "週末限定のレーキバック強化プロモ。金・土・日の稼働に対し、2/5 NL以上のレートなら通常の1.3倍のポイントを付与します。\n\n現地時間の金曜0時から日曜23時59分までの稼働が対象です。他のプロモとは併用不可で、より有利な方が自動的に適用されます。",
+        imageKey: "/promo/prime-poker-club.jpeg",
         placement: "inline",
         displayStart: iso(daysAgo(30)).slice(0, 10),
         displayEnd: iso(daysFromNow(180)).slice(0, 10),
@@ -314,6 +317,7 @@ export function buildSeed(): MockState {
         summary: "アジア最大級のライブトーナメントシリーズ JOPT Manila 2026 とのタイアップ広告枠。",
         body:
           "JOPT Manila 2026 のメインイベント開催にあわせたタイアップ広告。トップページのヒーロースロットで最大サイズ表示。出場予約・サテライト情報への外部リンクを設置できます。\n\n本モックではダミー表示ですが、実運用ではスポンサー入稿の画像と外部リンクを管理画面から差し替え可能です。",
+        imageKey: "/promo/monkey-jackpot.jpeg",
         sponsorName: "JOPT",
         placement: "top_hero",
         displayStart: iso(daysAgo(5)).slice(0, 10),
@@ -335,6 +339,7 @@ export function buildSeed(): MockState {
         summary: "アジアポーカーツアー台北大会の告知枠。サテライトへの導線を提供。",
         body:
           "APT Taipei 2026 の直前プロモーション枠。インラインバナーとしてプロモ一覧の間に表示され、Day1サテライトの申込ページへ誘導します。",
+        imageKey: "/promo/monkey-standup.jpeg",
         sponsorName: "APT",
         placement: "inline",
         displayStart: iso(daysAgo(3)).slice(0, 10),
