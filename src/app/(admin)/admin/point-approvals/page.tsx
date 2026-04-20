@@ -12,7 +12,6 @@ import { DataTable, EmptyRow, TBody, TD, TH, THead, TR } from "@/components/ui/t
 import {
   formatJst,
   getPlayerById,
-  getPlayerBalance,
   getRoomById,
 } from "@/lib/mock-store/selectors";
 import type { PointLedgerEntry } from "@/lib/mock-store/types";
@@ -38,24 +37,33 @@ export default function AdminPointApprovalsPage() {
 
   function approve(entry: PointLedgerEntry) {
     const now = new Date().toISOString();
-    const playerCurrent = getPlayerBalance(state, entry.playerId);
-    const nextBalance = playerCurrent + entry.pointsDelta;
-    setState((prev) => ({
-      ...prev,
-      ledger: prev.ledger.map((e) =>
-        e.id === entry.id
-          ? {
-              ...e,
-              status: "applied",
-              balanceAfter: nextBalance,
-              approvedByActorType: "admin",
-              approvedByActorId: adminId,
-              approvedAt: now,
-              effectiveAt: now,
-            }
-          : e
-      ),
-    }));
+    // balanceAfter は setState updater の prev から算出（連続承認時のレース防止）
+    setState((prev) => {
+      const latestApplied = prev.ledger
+        .filter((e) => e.playerId === entry.playerId && e.status === "applied")
+        .reduce<PointLedgerEntry | undefined>(
+          (acc, e) => (!acc || e.createdAt > acc.createdAt ? e : acc),
+          undefined
+        );
+      const currentBalance = latestApplied?.balanceAfter ?? 0;
+      const nextBalance = currentBalance + entry.pointsDelta;
+      return {
+        ...prev,
+        ledger: prev.ledger.map((e) =>
+          e.id === entry.id
+            ? {
+                ...e,
+                status: "applied",
+                balanceAfter: nextBalance,
+                approvedByActorType: "admin",
+                approvedByActorId: adminId,
+                approvedAt: now,
+                effectiveAt: now,
+              }
+            : e
+        ),
+      };
+    });
     toast(`+${entry.pointsDelta.toLocaleString()}pt を付与しました`, "success");
   }
 

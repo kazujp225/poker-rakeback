@@ -2,6 +2,7 @@
 
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useMemo,
@@ -57,26 +58,27 @@ export function MockStoreProvider({ children }: { children: React.ReactNode }) {
     if (hydrated) saveToStorage(state);
   }, [state, hydrated]);
 
-  const setState: MockStoreContextValue["setState"] = (updater) => {
+  // 関数は useCallback で参照安定化（H-1）
+  const setState = useCallback<MockStoreContextValue["setState"]>((updater) => {
     setStateRaw((prev) => updater(prev));
-  };
+  }, []);
 
-  const resetAll = () => {
+  const resetAll = useCallback(() => {
     setStateRaw(buildSeed());
     if (typeof window !== "undefined") window.localStorage.removeItem(STORAGE_KEY);
-  };
+  }, []);
 
-  const signInAs: MockStoreContextValue["signInAs"] = (auth) => {
+  const signInAs = useCallback<MockStoreContextValue["signInAs"]>((auth) => {
     setStateRaw((prev) => ({ ...prev, auth }));
-  };
+  }, []);
 
-  const signOut = () => {
+  const signOut = useCallback(() => {
     setStateRaw((prev) => ({ ...prev, auth: { role: null } }));
-  };
+  }, []);
 
   const value = useMemo(
     () => ({ state, setState, resetAll, signInAs, signOut }),
-    [state]
+    [state, setState, resetAll, signInAs, signOut]
   );
 
   return <MockStoreContext.Provider value={value}>{children}</MockStoreContext.Provider>;

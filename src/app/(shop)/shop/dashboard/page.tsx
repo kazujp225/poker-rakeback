@@ -11,6 +11,7 @@ import { Modal, ConfirmModal } from "@/components/ui/modal";
 import { toast } from "@/components/ui/toaster";
 import { FieldLabel, FormRow, Input, Select } from "@/components/ui/input";
 import {
+  computePlayMinutes,
   formatDuration,
   formatJst,
   getActiveSessionsInRoom,
@@ -102,6 +103,8 @@ export default function ShopDashboardPage() {
 
   function forceEnd(session: Session) {
     const now = new Date().toISOString();
+    const { playMinutes, breakMinutes } = computePlayMinutes(state, session.id);
+    const grantedPoints = Math.floor(playMinutes / 6);
     appendEvent(session.id, { eventType: "force_end" });
     setState((prev) => ({
       ...prev,
@@ -111,18 +114,54 @@ export default function ShopDashboardPage() {
               ...s,
               status: "force_closed",
               endedAt: now,
+              totalPlayMinutes: playMinutes,
+              totalBreakMinutes: breakMinutes,
               endedByActorType: "shop_staff",
               endedByActorId: staffId,
             }
           : s
       ),
+      // 強制終了でも稼働実績分は pending で付与して、承認フローに委ねる（H-6）
+      ledger: grantedPoints > 0
+        ? [
+            ...prev.ledger,
+            {
+              id: `le-${nanoid(8)}`,
+              playerId: session.playerId,
+              entryType: "grant",
+              pointsDelta: grantedPoints,
+              balanceAfter: 0,
+              relatedSessionId: session.id,
+              relatedRuleId: "pr-1",
+              status: "pending",
+              effectiveAt: now,
+              createdAt: now,
+            },
+          ]
+        : prev.ledger,
     }));
-    toast(`${getPlayerById(state, session.playerId)?.screenName} の稼働を強制終了しました`, "warning");
+    toast(
+      `${getPlayerById(state, session.playerId)?.screenName} の稼働を強制終了しました` +
+        (grantedPoints > 0 ? `（承認待ち ${grantedPoints}pt）` : ""),
+      "warning"
+    );
     setPicked(null);
     setEndOpen(false);
   }
 
   function transferSession(session: Session, tableId: string, seatNo: number, rateLabel: string, rateAmount: number) {
+    // 席衝突検出（H-10）: 同一テーブル・同一席の別アクティブセッションがあれば拒否
+    const conflict = activeSessions.find(
+      (s) =>
+        s.id !== session.id &&
+        s.currentTableId === tableId &&
+        s.currentSeatNo === seatNo
+    );
+    if (conflict) {
+      const conflictName = getPlayerById(state, conflict.playerId)?.screenName ?? "-";
+      toast(`席#${seatNo} は既に ${conflictName} が使用中です`, "danger");
+      return;
+    }
     appendEvent(session.id, {
       eventType: "transfer",
       tableId,
@@ -223,9 +262,9 @@ export default function ShopDashboardPage() {
               <div className="text-[11px] text-[#8c8989]">開始 {formatJst(picked.session.startedAt)}</div>
             </div>
             {picked.session.status === "active" ? (
-              <Button fullWidth onClick={() => forceBreak(picked.session!)}>休憩にする</Button>
+              <Button fullWidth onClick={() => picked?.session && forceBreak(picked.session)}>休憩にする</Button>
             ) : (
-              <Button fullWidth onClick={() => forceResume(picked.session!)}>復帰させる</Button>
+              <Button fullWidth onClick={() => picked?.session && forceResume(picked.session)}>復帰させる</Button>
             )}
             <Button fullWidth variant="secondary" onClick={() => setTransferOpen(true)}>テーブル移動</Button>
             <Button fullWidth variant="danger" onClick={() => setEndOpen(true)}>退出（強制終了）</Button>
@@ -237,26 +276,31 @@ export default function ShopDashboardPage() {
         )}
       </Modal>
 
-      {picked?.session && (
-        <>
-          <TransferModal
-            open={transferOpen}
-            onClose={() => setTransferOpen(false)}
-            session={picked.session}
-            tables={tables}
-            onSubmit={(t, s, rl, ra) => transferSession(picked.session!, t, s, rl, ra)}
-          />
-          <ConfirmModal
-            open={endOpen}
-            onClose={() => setEndOpen(false)}
-            onConfirm={() => forceEnd(picked.session!)}
-            title="セッションを強制終了しますか？"
-            description={`${getPlayerById(state, picked.session.playerId)?.screenName} のセッションを終了します。稼働時間は現在までで確定します。`}
-            confirmLabel="強制終了"
-            confirmVariant="danger"
-          />
-        </>
-      )}
+      {/* picked.session をローカル変数に束ねて参照、閉じる途中で null 化しても落ちないように H-5 */}
+      {(() => {
+        const pickedSession = picked?.session;
+        if (!pickedSession) return null;
+        return (
+          <>
+            <TransferModal
+              open={transferOpen}
+              onClose={() => setTransferOpen(false)}
+              session={pickedSession}
+              tables={tables}
+              onSubmit={(t, s, rl, ra) => transferSession(pickedSession, t, s, rl, ra)}
+            />
+            <ConfirmModal
+              open={endOpen}
+              onClose={() => setEndOpen(false)}
+              onConfirm={() => forceEnd(pickedSession)}
+              title="セッションを強制終了しますか？"
+              description={`${getPlayerById(state, pickedSession.playerId)?.screenName} のセッションを終了します。稼働時間は現在までで確定します。`}
+              confirmLabel="強制終了"
+              confirmVariant="danger"
+            />
+          </>
+        );
+      })()}
     </PageContainer>
   );
 }

@@ -12,6 +12,7 @@ import { FieldLabel, FormRow, Input, Select } from "@/components/ui/input";
 import { StatusTag } from "@/components/ui/status-tag";
 import { toast } from "@/components/ui/toaster";
 import { ConfirmModal, Modal } from "@/components/ui/modal";
+import type { SessionEvent, SessionEventType } from "@/lib/mock-store/types";
 import {
   computePlayMinutes,
   formatDuration,
@@ -61,11 +62,18 @@ export default function ActiveSessionPage() {
   const events = getSessionEvents(state, session.id);
   const { playMinutes, breakMinutes } = computePlayMinutes(state, session.id);
 
-  // 経過表示はplayMinutesのmsベースで加算
-  const displayMs = playMinutes * 60000 + (session.status === "active" ? (now - new Date(events[events.length - 1].occurredAt).getTime()) % 60000 : 0);
+  // 経過表示は playMinutes のmsベースで加算。events が空の場合はクラッシュしないよう防御。
+  const lastEvent = events.length > 0 ? events[events.length - 1] : undefined;
+  const displayMs =
+    playMinutes * 60000 +
+    (session.status === "active" && lastEvent
+      ? (now - new Date(lastEvent.occurredAt).getTime()) % 60000
+      : 0);
 
+  // eventType を必須にして start が暗黙生成されないように（C-5）。
   function appendEvent(
-    patch: Partial<import("@/lib/mock-store/types").SessionEvent>
+    eventType: SessionEventType,
+    patch: Omit<Partial<SessionEvent>, "eventType"> = {}
   ) {
     const nowIso = new Date().toISOString();
     const id = `se-${nanoid(8)}`;
@@ -76,18 +84,18 @@ export default function ActiveSessionPage() {
         {
           id,
           sessionId: session!.id,
-          eventType: "start",
+          eventType,
           occurredAt: nowIso,
           performedByActorType: "player",
           performedByActorId: playerId,
           ...patch,
-        } as import("@/lib/mock-store/types").SessionEvent,
+        } satisfies SessionEvent,
       ],
     }));
   }
 
   function onBreak() {
-    appendEvent({ eventType: "break" });
+    appendEvent("break");
     setState((prev) => ({
       ...prev,
       sessions: prev.sessions.map((s) => (s.id === session!.id ? { ...s, status: "on_break" } : s)),
@@ -96,7 +104,7 @@ export default function ActiveSessionPage() {
   }
 
   function onResume() {
-    appendEvent({ eventType: "resume" });
+    appendEvent("resume");
     setState((prev) => ({
       ...prev,
       sessions: prev.sessions.map((s) => (s.id === session!.id ? { ...s, status: "active" } : s)),
@@ -105,8 +113,7 @@ export default function ActiveSessionPage() {
   }
 
   function onTransfer(newTableId: string, newRateLabel: string, newRateAmount: number, newSeat: number) {
-    appendEvent({
-      eventType: "transfer",
+    appendEvent("transfer", {
       tableId: newTableId,
       rateLabel: newRateLabel,
       rateAmountMinor: newRateAmount,
@@ -131,7 +138,7 @@ export default function ActiveSessionPage() {
   }
 
   function onSeatChange(newSeat: number) {
-    appendEvent({ eventType: "seat_change", seatNo: newSeat });
+    appendEvent("seat_change", { seatNo: newSeat });
     setState((prev) => ({
       ...prev,
       sessions: prev.sessions.map((s) => (s.id === session!.id ? { ...s, currentSeatNo: newSeat } : s)),
@@ -142,7 +149,8 @@ export default function ActiveSessionPage() {
   function onEnd() {
     const nowIso = new Date().toISOString();
     const { playMinutes, breakMinutes } = computePlayMinutes(state, session!.id);
-    appendEvent({ eventType: "end" });
+    const grantedPoints = Math.floor(playMinutes / 6);
+    appendEvent("end");
     setState((prev) => ({
       ...prev,
       sessions: prev.sessions.map((s) =>
@@ -161,15 +169,15 @@ export default function ActiveSessionPage() {
       players: prev.players.map((p) =>
         p.id === playerId ? { ...p, lastActiveAt: nowIso } : p
       ),
-      // ポイント付与（継続付与型、1クール・承認省略。ここでは簡易に pending で台帳に1件積む）
+      // ポイント付与（継続付与型、pending。承認時に balanceAfter が正しく計算される）
       ledger: [
         ...prev.ledger,
         {
           id: `le-${nanoid(8)}`,
           playerId,
           entryType: "grant",
-          pointsDelta: Math.floor(playMinutes / 6),
-          balanceAfter: 0, // 承認時に再計算される設計想定
+          pointsDelta: grantedPoints,
+          balanceAfter: 0, // pending 時は未確定、承認時に再計算
           relatedSessionId: session!.id,
           relatedRuleId: "pr-1",
           status: "pending",
@@ -178,7 +186,7 @@ export default function ActiveSessionPage() {
         },
       ],
     }));
-    toast(`稼働を終了しました（${formatMinutes(playMinutes)} / 承認待ち ${Math.floor(playMinutes / 6)}pt）`, "success");
+    toast(`稼働を終了しました（${formatMinutes(playMinutes)} / 承認待ち ${grantedPoints}pt）`, "success");
     router.push("/player/session");
   }
 
@@ -291,7 +299,7 @@ export default function ActiveSessionPage() {
   );
 }
 
-function labelOf(t: import("@/lib/mock-store/types").SessionEventType) {
+function labelOf(t: SessionEventType) {
   switch (t) {
     case "start": return "開始";
     case "break": return "休憩";

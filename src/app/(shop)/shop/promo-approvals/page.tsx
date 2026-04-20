@@ -21,11 +21,17 @@ export default function ShopPromoApprovalsPage() {
   const [rejectTarget, setRejectTarget] = useState<string | null>(null);
   const [reason, setReason] = useState("");
 
-  const myApprovals = state.shopApprovals.filter(
-    (sa) => sa.roomId === roomId && (filter === "all" ? true : sa.shopStatus === "pending")
-  );
+  // admin承認済のプロモ申込に紐づく shopApprovals のみを扱う。
+  // admin承認前のものは店舗側にも出さない（要件通り）。
+  const myApprovals = state.shopApprovals.filter((sa) => {
+    if (sa.roomId !== roomId) return false;
+    const app = state.promoApplications.find((a) => a.id === sa.promoApplicationId);
+    if (app?.adminStatus !== "approved") return false;
+    return filter === "all" ? true : sa.shopStatus === "pending";
+  });
 
   function approve(id: string) {
+    // registrationStage の遷移は admin 承認時に実施済みのため、shop 承認では更新しない。
     setState((prev) => ({
       ...prev,
       shopApprovals: prev.shopApprovals.map((sa) =>
@@ -38,12 +44,6 @@ export default function ShopPromoApprovalsPage() {
             }
           : sa
       ),
-      players: prev.players.map((p) => {
-        const app = prev.promoApplications.find((a) => a.id === prev.shopApprovals.find((sa) => sa.id === id)?.promoApplicationId);
-        if (!app) return p;
-        if (p.id !== app.playerId) return p;
-        return p.registrationStage === "tier2_applied" ? { ...p, registrationStage: "tier2_approved" } : p;
-      }),
     }));
     toast("承認しました", "success");
   }

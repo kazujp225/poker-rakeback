@@ -99,7 +99,7 @@ export default function ProfilePage() {
         onSubmit={(countryId, visitStart, visitEnd) => {
           const appId = `pa-${nanoid(8)}`;
           const now = new Date().toISOString();
-          const rooms = state.rooms.filter((r) => r.countryId === countryId && r.status === "active");
+          // shopApprovals は admin 承認時に一斉生成する設計のため、ここでは作らない。
           setState((prev) => ({
             ...prev,
             players: prev.players.map((p) =>
@@ -118,16 +118,6 @@ export default function ProfilePage() {
                 adminStatus: "pending",
                 createdAt: now,
               },
-            ],
-            shopApprovals: [
-              ...prev.shopApprovals,
-              ...rooms.map((r) => ({
-                id: `sa-${nanoid(8)}`,
-                promoApplicationId: appId,
-                roomId: r.id,
-                shopStatus: "pending" as const,
-                createdAt: now,
-              })),
             ],
           }));
           toast("プロモ申込を送信しました。管理者承認をお待ちください。", "success");

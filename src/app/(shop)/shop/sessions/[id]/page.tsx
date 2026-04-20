@@ -110,6 +110,8 @@ export default function ShopSessionDetailPage({ params }: { params: Promise<{ id
 
   function forceEnd() {
     const now = new Date().toISOString();
+    const computed = computePlayMinutes(state, session!.id);
+    const grantedPoints = Math.floor(computed.playMinutes / 6);
     setState((prev) => ({
       ...prev,
       sessionEvents: [
@@ -129,13 +131,37 @@ export default function ShopSessionDetailPage({ params }: { params: Promise<{ id
               ...s,
               status: "force_closed",
               endedAt: now,
+              totalPlayMinutes: computed.playMinutes,
+              totalBreakMinutes: computed.breakMinutes,
               endedByActorType: "shop_staff",
               endedByActorId: staffId,
             }
           : s
       ),
+      // H-6: 強制終了でも稼働分は pending で付与
+      ledger: grantedPoints > 0
+        ? [
+            ...prev.ledger,
+            {
+              id: `le-${Math.random().toString(36).slice(2, 10)}`,
+              playerId: session!.playerId,
+              entryType: "grant",
+              pointsDelta: grantedPoints,
+              balanceAfter: 0,
+              relatedSessionId: session!.id,
+              relatedRuleId: "pr-1",
+              status: "pending",
+              effectiveAt: now,
+              createdAt: now,
+            },
+          ]
+        : prev.ledger,
     }));
-    toast("セッションを強制終了しました", "warning");
+    toast(
+      "セッションを強制終了しました" +
+        (grantedPoints > 0 ? `（承認待ち ${grantedPoints}pt）` : ""),
+      "warning"
+    );
     setEndOpen(false);
   }
 

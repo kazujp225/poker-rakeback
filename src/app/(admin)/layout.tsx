@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect } from "react";
 import { useMockStore } from "@/lib/mock-store/provider";
+import { useRequireRole } from "@/lib/mock-store/use-require-role";
 import { cn } from "@/lib/cn";
 
 const tabs = [
@@ -17,12 +17,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const router = useRouter();
   const pathname = usePathname();
   const { state, signOut } = useMockStore();
-
-  useEffect(() => {
-    if (state.auth.role !== null && state.auth.role !== "admin") {
-      router.replace("/login");
-    }
-  }, [state.auth.role, router]);
+  useRequireRole("admin");
 
   if (state.auth.role !== "admin") {
     return (

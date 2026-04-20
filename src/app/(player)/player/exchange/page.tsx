@@ -31,27 +31,54 @@ export default function ExchangePage() {
   function request(menuId: string) {
     const menu = menus.find((m) => m.id === menuId);
     if (!menu) return;
-    if (balance < menu.pricePoints) {
-      toast("ポイント残高が不足しています", "danger");
-      return;
-    }
     const now = new Date().toISOString();
-    setState((prev) => ({
-      ...prev,
-      exchangeRequests: [
-        ...prev.exchangeRequests,
-        {
-          id: `ex-${nanoid(8)}`,
-          playerId,
-          menuId,
-          pointsUsed: menu.pricePoints,
-          status: "requested",
-          requestedAt: now,
-        },
-      ],
-    }));
+    const exchangeId = `ex-${nanoid(8)}`;
+    const ledgerId = `le-${nanoid(8)}`;
+    setState((prev) => {
+      // 最新残高を setState updater 内で再計算（連打レース対策）
+      const currentBalance = prev.ledger
+        .filter((e) => e.playerId === playerId && e.status === "applied")
+        .reduce((acc, e) => (e.createdAt > acc.createdAt ? e : acc), {
+          createdAt: "",
+          balanceAfter: 0,
+        } as { createdAt: string; balanceAfter: number }).balanceAfter;
+      if (currentBalance < menu.pricePoints) {
+        return prev;
+      }
+      const balanceAfter = currentBalance - menu.pricePoints;
+      return {
+        ...prev,
+        exchangeRequests: [
+          ...prev.exchangeRequests,
+          {
+            id: exchangeId,
+            playerId,
+            menuId,
+            pointsUsed: menu.pricePoints,
+            status: "requested",
+            requestedAt: now,
+          },
+        ],
+        // 申請時に台帳で予約（applied で即座に残高を減算、承認/却下は後続でconfirm/cancelを追加）
+        ledger: [
+          ...prev.ledger,
+          {
+            id: ledgerId,
+            playerId,
+            entryType: "exchange_reserve",
+            pointsDelta: -menu.pricePoints,
+            balanceAfter,
+            relatedExchangeId: exchangeId,
+            status: "applied",
+            effectiveAt: now,
+            createdAt: now,
+            note: menu.name,
+          },
+        ],
+      };
+    });
     setSelected(null);
-    toast("交換リクエストを送信しました", "success");
+    toast("交換リクエストを送信しました（残高から予約差引）", "success");
   }
 
   return (

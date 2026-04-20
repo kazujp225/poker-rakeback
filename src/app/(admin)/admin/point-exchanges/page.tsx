@@ -13,7 +13,6 @@ import { DataTable, EmptyRow, TBody, TD, TH, THead, TR } from "@/components/ui/t
 import {
   formatJst,
   getPlayerById,
-  getPlayerBalance,
 } from "@/lib/mock-store/selectors";
 import type {
   PointExchangeRequest,
@@ -38,60 +37,85 @@ export default function AdminPointExchangesPage() {
     .sort((a, b) => (a.requestedAt < b.requestedAt ? 1 : -1));
 
   function approve(req: PointExchangeRequest) {
+    // 残高は申請時の exchange_reserve で既に差し引かれているため、
+    // 承認時は exchange_confirm(delta=0) を追加してステータスだけ更新する。
     const now = new Date().toISOString();
-    const playerBalance = getPlayerBalance(state, req.playerId);
-    const nextBalance = playerBalance - req.pointsUsed;
-    const ledgerEntry: PointLedgerEntry = {
-      id: `le-${nanoid(8)}`,
-      playerId: req.playerId,
-      entryType: "exchange_reserve",
-      pointsDelta: -req.pointsUsed,
-      balanceAfter: nextBalance,
-      relatedExchangeId: req.id,
-      status: "applied",
-      approvedByActorType: "admin",
-      approvedByActorId: adminId,
-      approvedAt: now,
-      effectiveAt: now,
-      createdAt: now,
-    };
-    setState((prev) => ({
-      ...prev,
-      exchangeRequests: prev.exchangeRequests.map((r) =>
-        r.id === req.id
-          ? {
-              ...r,
-              status: "approved",
-              processedAt: now,
-              processedByAdminId: adminId,
-            }
-          : r
-      ),
-      ledger: [...prev.ledger, ledgerEntry],
-    }));
+    setState((prev) => {
+      const latestApplied = prev.ledger
+        .filter((e) => e.playerId === req.playerId && e.status === "applied")
+        .reduce<PointLedgerEntry | undefined>(
+          (acc, e) => (!acc || e.createdAt > acc.createdAt ? e : acc),
+          undefined
+        );
+      const currentBalance = latestApplied?.balanceAfter ?? 0;
+      const confirmEntry: PointLedgerEntry = {
+        id: `le-${nanoid(8)}`,
+        playerId: req.playerId,
+        entryType: "exchange_confirm",
+        pointsDelta: 0,
+        balanceAfter: currentBalance,
+        relatedExchangeId: req.id,
+        status: "applied",
+        approvedByActorType: "admin",
+        approvedByActorId: adminId,
+        approvedAt: now,
+        effectiveAt: now,
+        createdAt: now,
+      };
+      return {
+        ...prev,
+        exchangeRequests: prev.exchangeRequests.map((r) =>
+          r.id === req.id
+            ? { ...r, status: "approved", processedAt: now, processedByAdminId: adminId }
+            : r
+        ),
+        ledger: [...prev.ledger, confirmEntry],
+      };
+    });
     toast("交換リクエストを承認しました", "success");
   }
 
   function submitReject() {
     if (!rejectTarget) return;
+    // 却下時は申請時に引いていた分を exchange_cancel で戻す。
     const now = new Date().toISOString();
     const id = rejectTarget.id;
     const note = reason;
-    setState((prev) => ({
-      ...prev,
-      exchangeRequests: prev.exchangeRequests.map((r) =>
-        r.id === id
-          ? {
-              ...r,
-              status: "rejected",
-              processedAt: now,
-              processedByAdminId: adminId,
-              note: note || r.note,
-            }
-          : r
-      ),
-    }));
-    toast("交換リクエストを却下しました", "info");
+    const req = rejectTarget;
+    setState((prev) => {
+      const latestApplied = prev.ledger
+        .filter((e) => e.playerId === req.playerId && e.status === "applied")
+        .reduce<PointLedgerEntry | undefined>(
+          (acc, e) => (!acc || e.createdAt > acc.createdAt ? e : acc),
+          undefined
+        );
+      const currentBalance = latestApplied?.balanceAfter ?? 0;
+      const cancelEntry: PointLedgerEntry = {
+        id: `le-${nanoid(8)}`,
+        playerId: req.playerId,
+        entryType: "exchange_cancel",
+        pointsDelta: req.pointsUsed,
+        balanceAfter: currentBalance + req.pointsUsed,
+        relatedExchangeId: req.id,
+        status: "applied",
+        approvedByActorType: "admin",
+        approvedByActorId: adminId,
+        approvedAt: now,
+        effectiveAt: now,
+        createdAt: now,
+        note: note || undefined,
+      };
+      return {
+        ...prev,
+        exchangeRequests: prev.exchangeRequests.map((r) =>
+          r.id === id
+            ? { ...r, status: "rejected", processedAt: now, processedByAdminId: adminId, note: note || r.note }
+            : r
+        ),
+        ledger: [...prev.ledger, cancelEntry],
+      };
+    });
+    toast("交換リクエストを却下しました（残高に戻しました）", "info");
     setRejectTarget(null);
     setReason("");
   }
