@@ -20,6 +20,7 @@
 | 1-3 | 新規登録（①仮登録） | `/signup` | 全員 | #1 認証・3段階登録 | ✅ Zod 検証付き（email / alphaUpper / screenName / password） |
 | 1-4 | デザイン参考（静的） | `/reference/index.html` | 全員 | ― | ✅ somuchpoker.com 参考のプロモ+広告CMS |
 | 1-5 | 参考 詳細ページ（プロモ/広告共通） | `/reference/items/[slug].html` | 全員 | ― | ✅ 8 項目（プロモ4 + 広告4）、同一テンプレート |
+| 1-6 | プロモ/広告 詳細 | `/promotions/[id]` | 全員 | #16 プロモーション・広告枠 | ✅ kind に応じた共通テンプレ（Hero/要約/メタ/本文/注意事項/固定CTA） |
 
 ---
 

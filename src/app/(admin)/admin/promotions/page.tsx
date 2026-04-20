@@ -27,6 +27,7 @@ export default function AdminPromotionsPage() {
 
   const [kind, setKind] = useState<Kind>("promo");
   const [title, setTitle] = useState("");
+  const [summary, setSummary] = useState("");
   const [body, setBody] = useState("");
   const [linkUrl, setLinkUrl] = useState("");
   const [imageKey, setImageKey] = useState("");
@@ -34,12 +35,16 @@ export default function AdminPromotionsPage() {
   const [placement, setPlacement] = useState<Placement>("top_hero");
   const [displayStart, setDisplayStart] = useState("");
   const [displayEnd, setDisplayEnd] = useState("");
+  const [period, setPeriod] = useState("");
+  const [rooms, setRooms] = useState("");
+  const [termsText, setTermsText] = useState("");
   const [sortOrder, setSortOrder] = useState<number>(1);
   const [status, setStatus] = useState<PromoStatus>("active");
 
   function resetForm() {
     setKind("promo");
     setTitle("");
+    setSummary("");
     setBody("");
     setLinkUrl("");
     setImageKey("");
@@ -47,6 +52,9 @@ export default function AdminPromotionsPage() {
     setPlacement("top_hero");
     setDisplayStart("");
     setDisplayEnd("");
+    setPeriod("");
+    setRooms("");
+    setTermsText("");
     setSortOrder(state.promotions.length + 1);
     setStatus("active");
   }
@@ -60,6 +68,7 @@ export default function AdminPromotionsPage() {
     setEditing(p);
     setKind(p.kind);
     setTitle(p.title);
+    setSummary(p.summary ?? "");
     setBody(p.body ?? "");
     setLinkUrl(p.linkUrl ?? "");
     setImageKey(p.imageKey ?? "");
@@ -67,6 +76,9 @@ export default function AdminPromotionsPage() {
     setPlacement(p.placement);
     setDisplayStart(p.displayStart);
     setDisplayEnd(p.displayEnd);
+    setPeriod(p.period ?? "");
+    setRooms(p.rooms ?? "");
+    setTermsText((p.terms ?? []).join("\n"));
     setSortOrder(p.sortOrder);
     setStatus(p.status);
   }
@@ -85,10 +97,15 @@ export default function AdminPromotionsPage() {
       return;
     }
     const now = new Date().toISOString();
+    const termsList = termsText
+      .split("\n")
+      .map((t) => t.trim())
+      .filter(Boolean);
     const promo: Promotion = {
       id: `pr-${nanoid(8)}`,
       kind,
       title: title.trim(),
+      summary: summary.trim() || undefined,
       body: body.trim() || undefined,
       imageKey: imageKey.trim() || undefined,
       linkUrl: linkUrl.trim() || undefined,
@@ -96,6 +113,9 @@ export default function AdminPromotionsPage() {
       placement,
       displayStart,
       displayEnd,
+      period: period.trim() || undefined,
+      rooms: rooms.trim() || undefined,
+      terms: termsList.length > 0 ? termsList : undefined,
       sortOrder,
       status,
       createdAt: now,
@@ -114,6 +134,10 @@ export default function AdminPromotionsPage() {
       return;
     }
     const id = editing.id;
+    const termsList = termsText
+      .split("\n")
+      .map((t) => t.trim())
+      .filter(Boolean);
     setState((prev) => ({
       ...prev,
       promotions: prev.promotions.map((p) =>
@@ -122,6 +146,7 @@ export default function AdminPromotionsPage() {
               ...p,
               kind,
               title: title.trim(),
+              summary: summary.trim() || undefined,
               body: body.trim() || undefined,
               imageKey: imageKey.trim() || undefined,
               linkUrl: linkUrl.trim() || undefined,
@@ -129,6 +154,9 @@ export default function AdminPromotionsPage() {
               placement,
               displayStart,
               displayEnd,
+              period: period.trim() || undefined,
+              rooms: rooms.trim() || undefined,
+              terms: termsList.length > 0 ? termsList : undefined,
               sortOrder,
               status,
             }
@@ -294,8 +322,42 @@ export default function AdminPromotionsPage() {
           <Input value={title} onChange={(e) => setTitle(e.target.value)} />
         </FormRow>
         <FormRow>
-          <FieldLabel>本文</FieldLabel>
+          <FieldLabel>要約（カード用 1-2行）</FieldLabel>
+          <Textarea
+            value={summary}
+            onChange={(e) => setSummary(e.target.value)}
+            placeholder="カード表示で使う短い紹介文"
+          />
+        </FormRow>
+        <FormRow>
+          <FieldLabel>本文（詳細ページ）</FieldLabel>
           <Textarea value={body} onChange={(e) => setBody(e.target.value)} />
+        </FormRow>
+        <FormRow>
+          <FieldLabel>開催期間（表示用）</FieldLabel>
+          <Input
+            value={period}
+            onChange={(e) => setPeriod(e.target.value)}
+            placeholder="例: 2026.04.20 〜 2026.06.15"
+          />
+        </FormRow>
+        {kind === "promo" && (
+          <FormRow>
+            <FieldLabel>対象店舗（任意）</FieldLabel>
+            <Input
+              value={rooms}
+              onChange={(e) => setRooms(e.target.value)}
+              placeholder="例: Solaire Poker Room / Metro Card Club"
+            />
+          </FormRow>
+        )}
+        <FormRow>
+          <FieldLabel>注意事項（1行1項目）</FieldLabel>
+          <Textarea
+            value={termsText}
+            onChange={(e) => setTermsText(e.target.value)}
+            placeholder="プロモ申込（管理者承認）が完了していること&#10;対象店舗でのプレイヤーズカード登録"
+          />
         </FormRow>
         <div className="grid grid-cols-2 gap-3">
           <FormRow>

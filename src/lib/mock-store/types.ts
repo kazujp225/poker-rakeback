@@ -263,13 +263,17 @@ export type Promotion = {
   id: string;
   kind: "promo" | "ad";
   title: string;
-  body?: string;
+  summary?: string;          // カード用の短文（body の要約）
+  body?: string;             // 詳細ページ本文（改行含む）
   imageKey?: string;
   linkUrl?: string;
   sponsorName?: string;
   placement: "top_hero" | "inline" | "sidebar";
   displayStart: string;
   displayEnd: string;
+  period?: string;           // 詳細ページに表示する開催期間（表示用文字列）
+  rooms?: string;            // 対象店舗（promo の場合）
+  terms?: string[];          // 注意事項（箇条書き）
   sortOrder: number;
   status: "draft" | "active" | "archived";
   createdAt: string;

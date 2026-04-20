@@ -109,14 +109,28 @@ export default function PlayerHomePage() {
       </div>
 
       <SectionHeader title="注目のプロモーション" />
-      <div className="grid gap-3 md:grid-cols-2 mb-8">
-        {state.promotions.filter((p) => p.kind === "promo" && p.status === "active").slice(0, 2).map((p) => (
-          <Card key={p.id}>
-            <div className="mb-2"><StatusTag tone="success">PROMOTION</StatusTag></div>
-            <h3 className="text-[16px] font-bold">{p.title}</h3>
-            <p className="text-[13px] text-[#595959]">{p.body}</p>
-          </Card>
-        ))}
+      <div className="grid gap-3 mb-8">
+        {state.promotions
+          .filter((p) => p.kind === "promo" && p.status === "active")
+          .sort((a, b) => a.sortOrder - b.sortOrder)
+          .slice(0, 3)
+          .map((p) => (
+            <Link key={p.id} href={`/promotions/${p.id}`}>
+              <Card className="!p-0 overflow-hidden hover:shadow-md transition-shadow">
+                <div
+                  className="h-20 flex items-center justify-center text-white font-bold uppercase tracking-wider text-[13px]"
+                  style={{ background: "linear-gradient(135deg,#2864f0,#1e46aa)" }}
+                >
+                  PROMOTION
+                </div>
+                <div className="p-3">
+                  <h3 className="text-[15px] font-bold text-[#323232] leading-tight">{p.title}</h3>
+                  <p className="text-[12px] text-[#595959] mt-1 line-clamp-2">{p.summary ?? p.body}</p>
+                  <p className="text-[11px] text-[#2864f0] font-bold mt-2 text-right">詳細を見る →</p>
+                </div>
+              </Card>
+            </Link>
+          ))}
       </div>
     </PageContainer>
   );
