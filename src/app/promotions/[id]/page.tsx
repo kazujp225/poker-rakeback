@@ -1,10 +1,9 @@
 "use client";
 
 // プロモ / 広告の詳細ページ。
-// - /promotions/[id] で state.promotions から該当アイテムを取り出し表示
-// - kind=promo / ad の共通テンプレート、色・eyebrow・CTAだけ kind で切替
-// - モバイル特化（max-w-[560px] の縦1カラム）
-// - 下部固定 CTA と被らないよう本文側に padding-bottom 180px
+// - antscr.co.jp デザイン言語: 白地 + warm black (#241916) + pink accent (#E4007F) + yellow (#FAEE00)
+// - Libre Franklin イタリック大見出しと tabular-nums のメタ
+// - 下部固定CTAは pink(promo) / dark(ad) で色を分ける
 
 import Link from "next/link";
 import Image from "next/image";
@@ -15,27 +14,36 @@ import type { Promotion } from "@/lib/mock-store/types";
 
 type MetaRow = { label: string; value: string };
 
-const INK = "#2B2118";
-const YELLOW_BG = "#FFF5CC";
-const YELLOW_DEEP = "#FFC107";
-const YELLOW_ACCENT = "#FF9F1C";
+const INK = "#241916";
+const PINK = "#e4007f";
+const YELLOW = "#faee00";
+
+const headingEn = {
+  fontFamily: '"Libre Franklin", sans-serif',
+  fontStyle: "italic" as const,
+  fontWeight: 900 as const,
+  letterSpacing: "-0.02em",
+  lineHeight: 0.95,
+} as const;
 
 function getKindConfig(kind: Promotion["kind"]) {
   if (kind === "promo") {
     return {
-      eyebrow: "PROMOTION",
-      heroGradient: `linear-gradient(135deg, ${YELLOW_DEEP}, ${YELLOW_ACCENT})`,
-      ctaLabel: "🍌 プロモに申し込む",
-      ctaColor: INK,
-      ctaTextColor: "#FFD84D",
+      eyebrow: "WORKS / PROMOTION",
+      indexLabel: "#01",
+      enTitle: "PROMO.",
+      ctaLabel: "ENTRY / プロモに申し込む",
+      ctaBg: PINK,
+      ctaFg: "#fff",
     } as const;
   }
   return {
-    eyebrow: "AD SLOT",
-    heroGradient: `linear-gradient(135deg, ${YELLOW_ACCENT}, #E76F51)`,
-    ctaLabel: "📨 広告主へ問い合わせる",
-    ctaColor: INK,
-    ctaTextColor: "#FFD84D",
+    eyebrow: "JOURNAL / AD",
+    indexLabel: "#02",
+    enTitle: "AD SLOT.",
+    ctaLabel: "CONTACT / 広告主へ問い合わせ",
+    ctaBg: INK,
+    ctaFg: YELLOW,
   } as const;
 }
 
@@ -51,11 +59,11 @@ const placementLabel: Record<Promotion["placement"], string> = {
 
 function buildMetaRows(item: Promotion): MetaRow[] {
   const rows: MetaRow[] = [];
-  if (item.period) rows.push({ label: "期間", value: item.period });
-  if (item.rooms) rows.push({ label: "対象店舗", value: item.rooms });
-  if (item.sponsorName) rows.push({ label: "スポンサー", value: item.sponsorName });
-  rows.push({ label: "配信面", value: placementLabel[item.placement] });
-  if (item.displayStart) rows.push({ label: "掲載日", value: formatJstDate(item.displayStart) });
+  if (item.period) rows.push({ label: "PERIOD", value: item.period });
+  if (item.rooms) rows.push({ label: "ROOMS", value: item.rooms });
+  if (item.sponsorName) rows.push({ label: "SPONSOR", value: item.sponsorName });
+  rows.push({ label: "PLACEMENT", value: placementLabel[item.placement] });
+  if (item.displayStart) rows.push({ label: "START", value: formatJstDate(item.displayStart) });
   return rows;
 }
 
@@ -71,49 +79,36 @@ export default function PromotionDetailPage({
 
   if (!item) {
     return (
-      <div
-        className="min-h-screen"
-        style={{ background: YELLOW_BG }}
-      >
-        <header
-          className="backdrop-blur"
-          style={{
-            backgroundColor: "rgba(255, 245, 204, 0.92)",
-            borderBottom: `3px solid ${INK}`,
-          }}
-        >
-          <div className="mx-auto max-w-[560px] px-4 h-14 flex items-center justify-between">
-            <Link href="/" className="text-[15px] font-black" style={{ color: INK }}>
-              🍌 Poker Rakeback
-            </Link>
-            <Link
-              href="/"
-              className="text-[12px] font-black hover:underline"
-              style={{ color: "#E76F51" }}
-            >
-              一覧へ戻る
-            </Link>
-          </div>
-        </header>
-
-        <main className="mx-auto max-w-[560px] px-4 py-10">
-          <h1 className="text-[20px] font-black mb-2" style={{ color: INK }}>
-            🙈 見つかりません
+      <div className="min-h-screen" style={{ background: "#fff", color: INK }}>
+        <HeaderBar />
+        <main className="mx-auto max-w-[640px] px-4 py-14">
+          <span
+            className="font-franklin tabular-nums text-[11px] tracking-widest"
+            style={{ color: PINK, fontWeight: 700 }}
+          >
+            404 — NOT FOUND
+          </span>
+          <h1 className="mt-2" style={{ ...headingEn, color: INK, fontSize: "clamp(44px, 14vw, 72px)" }}>
+            NOT
+            <br />FOUND.
           </h1>
-          <p className="text-[13px] leading-6 mb-6" style={{ color: "#6b4a1c" }}>
+          <p className="text-[13px] leading-7 mt-4 mb-6" style={{ color: INK, opacity: 0.8 }}>
             ID: {id} のプロモ / 広告は存在しません。すでに掲載終了している可能性があります。
           </p>
           <Link
             href="/"
-            className="inline-flex items-center justify-center h-11 px-4 rounded-[10px] text-[14px] font-black"
+            className="inline-flex h-12 items-center justify-between px-4 font-franklin italic font-black"
             style={{
-              background: YELLOW_DEEP,
-              color: INK,
-              border: `2px solid ${INK}`,
-              boxShadow: `3px 3px 0 ${INK}`,
+              background: INK,
+              color: YELLOW,
+              fontSize: 14,
+              letterSpacing: "0.04em",
+              minWidth: 240,
+              border: `1px solid ${INK}`,
             }}
           >
-            一覧に戻る
+            <span>← BACK TO TOP</span>
+            <span>→</span>
           </Link>
         </main>
       </div>
@@ -125,162 +120,118 @@ export default function PromotionDetailPage({
   const isPlayerLoggedIn = state.auth.role === "player";
   const ctaHref =
     item.kind === "promo" ? getPromoCtaHref(isPlayerLoggedIn) : "#";
+  const bg = item.kind === "promo" ? "#fff" : INK;
+  const fg = item.kind === "promo" ? INK : "#fff";
+  const accent = item.kind === "promo" ? PINK : YELLOW;
 
   return (
-    <div
-      className="min-h-screen"
-      style={{
-        background: `radial-gradient(circle at 30% 10%, #FFF0A3 0%, ${YELLOW_BG} 40%, #FFFDEB 100%)`,
-      }}
-    >
-      {/* ヘッダー */}
-      <header
-        className="sticky top-0 z-40 backdrop-blur"
-        style={{
-          backgroundColor: "rgba(255, 245, 204, 0.92)",
-          borderBottom: `3px solid ${INK}`,
-        }}
-      >
-        <div className="mx-auto max-w-[560px] px-4 h-14 flex items-center justify-between">
-          <Link
-            href="/"
-            className="text-[15px] font-black flex items-center gap-1"
-            style={{ color: INK }}
-          >
-            <span className="pop-sway inline-block">🍌</span>
-            Poker Rakeback
-          </Link>
-          <Link
-            href="/"
-            className="text-[12px] font-black hover:underline"
-            style={{ color: "#E76F51" }}
-          >
-            一覧へ戻る
-          </Link>
-        </div>
-      </header>
+    <div className="min-h-screen" style={{ background: bg, color: fg }}>
+      <HeaderBar invert={item.kind === "ad"} />
 
       {/* Hero */}
-      <div className="relative overflow-hidden" style={{ background: config.heroGradient }}>
-        {/* ドット背景 */}
-        <div
-          className="absolute inset-0 opacity-30 pointer-events-none"
-          style={{
-            backgroundImage:
-              "radial-gradient(circle, rgba(255,255,255,0.4) 1.5px, transparent 2px)",
-            backgroundSize: "18px 18px",
-          }}
-          aria-hidden
-        />
-        <div className="relative mx-auto max-w-[560px] px-4 py-7">
+      <section className="relative">
+        <div className="mx-auto max-w-[640px] px-4 pt-8 pb-6">
           <span
-            className="pop-pulse inline-block text-[11px] tracking-[0.12em] font-black px-3 py-1 rounded-full"
-            style={{
-              background: "#fff",
-              color: INK,
-              border: `2px solid ${INK}`,
-            }}
+            className="font-franklin tabular-nums text-[11px] tracking-widest"
+            style={{ color: accent, fontWeight: 700 }}
           >
-            {config.eyebrow}
-            {item.sponsorName ? ` / ${item.sponsorName}` : ""}
+            {config.indexLabel} — {config.eyebrow}
           </span>
           <h1
-            className="mt-3"
-            style={{
-              fontStyle: "italic",
-              fontWeight: 900,
-              textTransform: "uppercase",
-              fontSize: "22px",
-              lineHeight: 1.2,
-              color: INK,
-            }}
+            className="mt-2"
+            style={{ ...headingEn, color: fg, fontSize: "clamp(40px, 12vw, 68px)" }}
+          >
+            {config.enTitle}
+          </h1>
+          <h2
+            className="mt-3 text-[20px] font-bold leading-tight"
+            style={{ color: fg }}
           >
             {item.title}
-          </h1>
+          </h2>
+          {item.summary && (
+            <p
+              className="mt-3 text-[14px] leading-relaxed"
+              style={{ color: fg, opacity: 0.85 }}
+            >
+              {item.summary}
+            </p>
+          )}
 
           {item.imageKey && (
             <div
-              className="pop-pop-card relative mt-5 overflow-hidden rounded-[18px]"
+              className="relative mt-6 overflow-hidden"
               style={{
                 aspectRatio: "16 / 9",
-                border: `3px solid ${INK}`,
-                boxShadow: `6px 6px 0 ${INK}`,
-                transform: "rotate(-0.8deg)",
+                border: `1px solid ${fg}`,
               }}
             >
               <Image
                 src={item.imageKey}
                 alt={item.title}
                 fill
-                sizes="(max-width:560px) 100vw, 560px"
+                sizes="(max-width:640px) 100vw, 640px"
                 className="object-cover"
                 priority
-              />
-              <div
-                className="pop-shimmer absolute inset-0 pointer-events-none"
-                aria-hidden
               />
             </div>
           )}
         </div>
-      </div>
+      </section>
 
-      {/* 本文 */}
-      <article
-        className="mx-auto max-w-[560px] px-4 pt-5"
-        style={{ paddingBottom: 180 }}
-      >
-        {item.summary && (
-          <p className="text-[14px] leading-7 font-bold" style={{ color: INK }}>
-            {item.summary}
-          </p>
-        )}
-
-        {metaRows.length > 0 && (
-          <div
-            className="mt-4 bg-white rounded-[14px] p-4"
-            style={{
-              border: `2px solid ${INK}`,
-              boxShadow: `4px 4px 0 ${YELLOW_DEEP}`,
-            }}
-          >
-            <dl className="text-[13px]">
-              {metaRows.map((row, idx) => (
-                <div
-                  key={row.label}
-                  className={
-                    idx === 0
-                      ? "flex flex-col gap-1"
-                      : "mt-3 pt-3 flex flex-col gap-1"
-                  }
-                  style={idx === 0 ? {} : { borderTop: "1px dashed #e9d98a" }}
+      {/* Meta DL */}
+      {metaRows.length > 0 && (
+        <section
+          className="border-y"
+          style={{ borderColor: fg }}
+        >
+          <dl className="mx-auto max-w-[640px] px-4 py-4 divide-y" style={{ borderColor: fg }}>
+            {metaRows.map((row, idx) => (
+              <div
+                key={row.label}
+                className="grid grid-cols-[88px_1fr] gap-3 py-3"
+                style={{ borderTop: idx === 0 ? undefined : `1px dashed ${fg}` }}
+              >
+                <dt
+                  className="font-franklin tabular-nums text-[11px] tracking-widest"
+                  style={{ color: accent, fontWeight: 700 }}
                 >
-                  <dt
-                    className="text-[11px] font-black tracking-[0.04em]"
-                    style={{ color: YELLOW_ACCENT }}
-                  >
-                    {row.label}
-                  </dt>
-                  <dd
-                    className="text-[13px] leading-6 break-words"
-                    style={{ color: INK }}
-                  >
-                    {row.value}
-                  </dd>
-                </div>
-              ))}
-            </dl>
-          </div>
-        )}
+                  {row.label}
+                </dt>
+                <dd
+                  className="text-[13px] leading-6 break-words"
+                  style={{ color: fg }}
+                >
+                  {row.value}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      )}
 
+      {/* Body */}
+      <article
+        className="mx-auto max-w-[640px] px-4 pt-8"
+        style={{ paddingBottom: 160 }}
+      >
         {item.body && (
-          <section className="mt-6">
-            <h2 className="text-[17px] font-black mb-2 flex items-center gap-2" style={{ color: INK }}>
-              <span className="pop-bounce">📝</span>詳細
-            </h2>
+          <section>
+            <span
+              className="font-franklin tabular-nums text-[11px] tracking-widest"
+              style={{ color: accent, fontWeight: 700 }}
+            >
+              #A — DETAIL
+            </span>
+            <h3
+              className="mt-1 mb-3"
+              style={{ ...headingEn, color: fg, fontSize: 28 }}
+            >
+              ABOUT.
+            </h3>
             <p
-              className="text-[14px] leading-7"
-              style={{ whiteSpace: "pre-wrap", color: "#3a2a12" }}
+              className="text-[14px] leading-[1.9]"
+              style={{ whiteSpace: "pre-wrap", color: fg }}
             >
               {item.body}
             </p>
@@ -288,24 +239,29 @@ export default function PromotionDetailPage({
         )}
 
         {item.terms && item.terms.length > 0 && (
-          <section className="mt-6">
-            <h2 className="text-[17px] font-black mb-2 flex items-center gap-2" style={{ color: INK }}>
-              <span className="pop-wiggle">⚠️</span>注意事項
-            </h2>
-            <ul
-              className="rounded-[14px] p-4 space-y-2 text-[13px] leading-6"
-              style={{
-                background: "#fff",
-                border: `2px solid ${INK}`,
-                color: "#3a2a12",
-              }}
+          <section className="mt-10">
+            <span
+              className="font-franklin tabular-nums text-[11px] tracking-widest"
+              style={{ color: accent, fontWeight: 700 }}
             >
+              #B — TERMS
+            </span>
+            <h3
+              className="mt-1 mb-3"
+              style={{ ...headingEn, color: fg, fontSize: 28 }}
+            >
+              NOTES.
+            </h3>
+            <ul className="space-y-2 text-[13px] leading-7">
               {item.terms.map((term, idx) => (
-                <li key={idx} className="flex gap-2">
-                  <span style={{ color: YELLOW_ACCENT }} className="font-black">
-                    ●
+                <li key={idx} className="flex gap-3">
+                  <span
+                    className="font-franklin tabular-nums text-[11px] mt-[2px]"
+                    style={{ color: accent, fontWeight: 700 }}
+                  >
+                    {String(idx + 1).padStart(2, "0")}
                   </span>
-                  <span>{term}</span>
+                  <span style={{ color: fg }}>{term}</span>
                 </li>
               ))}
             </ul>
@@ -317,34 +273,70 @@ export default function PromotionDetailPage({
       <div
         className="fixed bottom-0 left-0 right-0"
         style={{
-          background: YELLOW_BG,
-          borderTop: `3px solid ${INK}`,
-          boxShadow: "0 -4px 12px rgba(255, 159, 28, 0.2)",
+          background: "#fff",
+          borderTop: `1px solid ${INK}`,
         }}
       >
-        <div className="mx-auto max-w-[560px] px-4 py-3 flex flex-col items-stretch gap-2">
+        <div className="mx-auto max-w-[640px] px-4 py-3 flex flex-col gap-2">
           <Link
             href={ctaHref}
-            className="inline-flex items-center justify-center h-12 rounded-[10px] text-[15px] font-black pop-pulse"
+            className="inline-flex h-12 items-center justify-between px-4 font-franklin italic font-black"
             style={{
-              backgroundColor: config.ctaColor,
-              color: config.ctaTextColor,
-              border: `2px solid ${INK}`,
-              boxShadow: `4px 4px 0 rgba(0,0,0,0.25)`,
-              letterSpacing: ".03em",
+              background: config.ctaBg,
+              color: config.ctaFg,
+              fontSize: 14,
+              letterSpacing: "0.04em",
+              border: `1px solid ${INK}`,
             }}
           >
-            {config.ctaLabel}
+            <span>{config.ctaLabel}</span>
+            <span>→</span>
           </Link>
           <Link
             href="/"
-            className="inline-flex items-center justify-center h-9 text-[12px] font-black hover:underline"
-            style={{ color: "#E76F51" }}
+            className="inline-flex h-9 items-center text-[12px] font-franklin italic font-bold"
+            style={{ color: INK }}
           >
-            ← 一覧に戻る
+            ← BACK TO TOP
           </Link>
         </div>
       </div>
     </div>
+  );
+}
+
+function HeaderBar({ invert = false }: { invert?: boolean }) {
+  const bg = invert ? INK : "rgba(255,255,255,0.96)";
+  const border = invert ? "#fff" : INK;
+  const fg = invert ? "#fff" : INK;
+  return (
+    <header
+      className="sticky top-0 z-40"
+      style={{
+        background: bg,
+        backdropFilter: "saturate(140%) blur(8px)",
+        borderBottom: `1px solid ${border}`,
+      }}
+    >
+      <div className="mx-auto max-w-[640px] px-4 h-14 flex items-center justify-between">
+        <Link
+          href="/"
+          className="flex items-center gap-2 font-franklin italic font-black text-[18px]"
+          style={{ color: fg, letterSpacing: "-0.02em" }}
+        >
+          <span className="ants-bob inline-block w-[26px] h-[26px] relative">
+            <Image src="/antscr/m-ant01.png" alt="" fill className="object-contain" />
+          </span>
+          rakeback
+        </Link>
+        <Link
+          href="/"
+          className="font-franklin italic font-bold text-[12px] tracking-widest"
+          style={{ color: invert ? YELLOW : PINK }}
+        >
+          ← BACK
+        </Link>
+      </div>
+    </header>
   );
 }

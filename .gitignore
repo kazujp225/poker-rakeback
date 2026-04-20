@@ -35,4 +35,5 @@ yarn-debug.log*
 # reference snapshot (巨大な元HTMLとライセンス不明画像は含めない)
 /reference/original.html
 /reference/images/
+/reference/antscr/
 .claude/

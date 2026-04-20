@@ -1,70 +1,56 @@
 "use client";
 
+// トップページ: antscr.co.jp のデザイン言語を踏襲した編集型モバイルUI。
+// - 清潔な白地 + 暖かい黒 (#241916) + ホットピンク(#E4007F) + イエロー(#FAEE00) の3色構成
+// - Libre Franklin イタリックの巨大見出し + Hiragino 日本語の明朝体的シルエット
+// - Works / Journal / News / CTA(recruit/contact) の5ブロック構成（モバイル縦1カラム）
+// - アントキャラクターを装飾要素として散りばめる
+
 import Link from "next/link";
 import Image from "next/image";
 import { useMockStore } from "@/lib/mock-store/provider";
-import { Button } from "@/components/ui/button";
 import { RoleSwitcher } from "@/components/nav/role-switcher";
 import { formatJstDate } from "@/lib/mock-store/selectors";
 import type { Promotion } from "@/lib/mock-store/types";
 
-// 日付を "YYYY.MM.DD" に整形（バッジ用）
-function formatBadgeDate(iso: string | undefined): string {
-  if (!iso) return "";
-  const jp = formatJstDate(iso);
-  return jp.replace(/[\/\-]/g, ".").replace(/\s/g, "");
-}
+const INK = "#241916";
+const PINK = "#e4007f";
+const YELLOW = "#faee00";
 
-const italicHeadingStyle = {
+const headingEn = {
+  fontFamily: '"Libre Franklin", sans-serif',
   fontStyle: "italic" as const,
   fontWeight: 900 as const,
-  textTransform: "uppercase" as const,
-  letterSpacing: ".01em",
-};
+  letterSpacing: "-0.02em",
+  lineHeight: 0.95,
+} as const;
 
-// カラーパレット（黄色基調）
-const YELLOW_BG = "#FFF5CC";
-const YELLOW_SOFT = "#FFE27A";
-const YELLOW_DEEP = "#FFC107";
-const YELLOW_ACCENT = "#FF9F1C";
-const INK = "#2B2118";
-const BRAND_DARK = "#3A2A12";
+function formatPostDate(iso: string | undefined): string {
+  if (!iso) return "";
+  return formatJstDate(iso).replace(/\//g, ".");
+}
 
-function PromoCard({
+// Works/Journal 風のポストカード。kind で色ラベルだけ切り替え。
+function PostCard({
   p,
-  variant,
-  index,
+  kind,
 }: {
   p: Promotion;
-  variant: "promo" | "ad";
-  index: number;
+  kind: "promo" | "ad";
 }) {
-  const label = variant === "promo" ? "PROMOTION" : "AD SLOT";
-  const tilt = index % 2 === 0 ? "rotate(-0.8deg)" : "rotate(0.8deg)";
-  const ringColor = variant === "promo" ? "#FFC107" : "#FF9F1C";
-  const badgeText =
-    variant === "promo" ? formatBadgeDate(p.displayStart) : "PR";
-
+  const cat = kind === "promo" ? "PROMOTION" : "AD";
+  const catColor = kind === "promo" ? PINK : INK;
   return (
     <Link
       href={`/promotions/${p.id}`}
-      className="pop-pop-card block relative bg-white rounded-[16px] overflow-hidden active:scale-[0.98] transition-transform will-change-transform"
-      style={{
-        transform: tilt,
-        boxShadow: `4px 4px 0 ${ringColor}, 0 6px 18px rgba(255, 159, 28, 0.18)`,
-        border: `2px solid ${INK}`,
-        animationDelay: `${index * 80}ms`,
-      }}
+      className="block group"
     >
-      {/* サムネイル */}
       <div
-        className="relative w-full flex items-center justify-center text-white overflow-hidden"
+        className="relative w-full overflow-hidden"
         style={{
           aspectRatio: "16 / 9",
-          background:
-            variant === "promo"
-              ? "linear-gradient(135deg, #FFD84D, #FF9F1C)"
-              : "linear-gradient(135deg, #FF9F1C, #E76F51)",
+          background: "#f4f4f4",
+          border: `1px solid ${INK}`,
         }}
       >
         {p.imageKey ? (
@@ -73,456 +59,504 @@ function PromoCard({
             alt={p.title}
             fill
             sizes="(max-width:560px) 100vw, 560px"
-            className="object-cover"
-            priority={index < 2}
+            className="object-cover transition-transform duration-500 group-hover:scale-[1.04]"
           />
         ) : (
-          <span
-            className="pop-wiggle"
-            style={{
-              fontWeight: 900,
-              textTransform: "uppercase",
-              letterSpacing: ".12em",
-              fontSize: "14px",
-              textShadow: "2px 2px 0 rgba(0,0,0,0.15)",
-            }}
+          <div
+            className="flex items-center justify-center w-full h-full font-franklin italic font-black"
+            style={{ color: INK, fontSize: 22, letterSpacing: "-0.02em" }}
           >
-            {label}
-          </span>
+            {cat}
+          </div>
         )}
-        {/* shimmer overlay */}
-        <div
-          className="pop-shimmer absolute inset-0 pointer-events-none"
-          aria-hidden
-        />
-        {variant === "ad" && p.sponsorName && (
+      </div>
+      <div className="pt-3 flex items-center gap-2 text-[11px]" style={{ color: INK }}>
+        <span
+          className="font-franklin italic font-black px-2 py-[2px]"
+          style={{
+            background: catColor,
+            color: catColor === PINK ? "#fff" : YELLOW,
+            letterSpacing: "0.04em",
+          }}
+        >
+          {cat}
+        </span>
+        <span className="font-franklin tabular-nums" style={{ opacity: 0.6 }}>
+          {formatPostDate(p.displayStart)}
+        </span>
+        {p.sponsorName && (
           <span
-            className="absolute top-2 right-2 bg-white/95 text-[#E76F51] text-[10px] font-extrabold px-2 py-1 rounded-full"
-            style={{
-              letterSpacing: ".08em",
-              border: `2px solid ${INK}`,
-              boxShadow: `2px 2px 0 ${INK}`,
-            }}
+            className="ml-auto text-[11px] font-bold truncate max-w-[40%]"
+            style={{ color: INK, opacity: 0.85 }}
           >
-            PR / {p.sponsorName}
+            {p.sponsorName}
           </span>
         )}
       </div>
-
-      {/* バッジ（付箋風） */}
-      <span
-        className="inline-block -mt-[14px] ml-3 px-3 py-1 rounded-[10px] text-[11px] font-black tabular-nums pop-bounce"
-        style={{
-          background: YELLOW_DEEP,
-          color: INK,
-          border: `2px solid ${INK}`,
-          boxShadow: `2px 2px 0 ${INK}`,
-          letterSpacing: ".05em",
-        }}
+      <h3
+        className="mt-1 text-[15px] font-bold leading-snug"
+        style={{ color: INK }}
       >
-        {badgeText}
-      </span>
+        {p.title}
+      </h3>
+      <p
+        className="mt-1 text-[12px] leading-relaxed line-clamp-2"
+        style={{ color: INK, opacity: 0.72 }}
+      >
+        {p.summary ?? p.body}
+      </p>
+    </Link>
+  );
+}
 
-      <div className="px-3.5 pt-2 pb-3.5">
-        <h3
-          className="text-[16px] font-black leading-[1.35] mb-1.5"
-          style={{ color: INK }}
+// セクション見出し（英大字＋日本語補助）
+function SectionHeading({
+  en,
+  jp,
+  indexLabel,
+}: {
+  en: string;
+  jp: string;
+  indexLabel?: string;
+}) {
+  return (
+    <div className="flex items-end justify-between gap-4 mb-4">
+      <div>
+        {indexLabel && (
+          <span
+            className="font-franklin tabular-nums text-[11px] tracking-widest"
+            style={{ color: PINK, fontWeight: 700 }}
+          >
+            {indexLabel}
+          </span>
+        )}
+        <h2
+          className="mt-1"
+          style={{ ...headingEn, color: INK, fontSize: "clamp(34px, 10vw, 52px)" }}
         >
-          {p.title}
-        </h3>
-        <p className="text-[12px] leading-[1.6] m-0" style={{ color: "#6b4a1c" }}>
-          {p.summary ?? p.body}
+          {en}
+        </h2>
+        <p className="text-[12px] mt-1" style={{ color: INK, opacity: 0.72 }}>
+          {jp}
         </p>
       </div>
-      <span
-        className="block text-right text-[12px] font-black px-3.5 pb-3"
-        style={{ color: "#E76F51" }}
-      >
-        詳細を見る →
-      </span>
-    </Link>
+    </div>
   );
 }
 
 export default function TopPage() {
   const { state } = useMockStore();
   const activePromotions = state.promotions.filter((p) => p.status === "active");
-  const hero = activePromotions.find(
-    (p) => p.kind === "ad" && p.placement === "top_hero"
-  );
   const featured = activePromotions
     .filter((p) => p.kind === "promo")
     .sort((a, b) => a.sortOrder - b.sortOrder);
   const ads = activePromotions
-    .filter((p) => p.kind === "ad" && p.placement !== "top_hero")
+    .filter((p) => p.kind === "ad")
     .sort((a, b) => a.sortOrder - b.sortOrder);
-
-  // ポップな装飾絵文字
-  const floatEmojis = ["🍌", "🎰", "♠", "♥", "★", "🎉"];
 
   return (
     <div
       className="min-h-screen"
-      style={{
-        background: `radial-gradient(circle at 20% 10%, #FFF0A3 0%, ${YELLOW_BG} 35%, #FFFDEB 100%)`,
-      }}
+      style={{ background: "#ffffff", color: INK }}
     >
-      {/* 浮遊装飾（背景レイヤー） */}
-      <div className="pointer-events-none fixed inset-0 overflow-hidden z-0" aria-hidden>
-        {floatEmojis.map((e, i) => (
+      {/* Header */}
+      <header
+        className="sticky top-0 z-40"
+        style={{
+          background: "rgba(255,255,255,0.96)",
+          backdropFilter: "saturate(140%) blur(8px)",
+          borderBottom: `1px solid ${INK}`,
+        }}
+      >
+        <div className="max-w-[640px] mx-auto px-4 h-14 flex items-center justify-between">
+          <Link
+            href="/"
+            className="flex items-center gap-2 font-franklin italic font-black text-[18px]"
+            style={{ color: INK, letterSpacing: "-0.02em" }}
+          >
+            <span className="ants-bob inline-block w-[26px] h-[26px] relative">
+              <Image src="/antscr/m-ant01.png" alt="" fill className="object-contain" />
+            </span>
+            rakeback
+          </Link>
+          <RoleSwitcher />
+        </div>
+      </header>
+
+      {/* Hero */}
+      <section className="relative overflow-hidden" style={{ background: "#fff" }}>
+        <div className="max-w-[640px] mx-auto px-4 pt-10 pb-8 relative">
+          {/* 背景の縦ライン装飾 */}
+          <div
+            className="absolute left-4 top-0 bottom-0 w-px opacity-20"
+            style={{ background: INK }}
+            aria-hidden
+          />
           <span
-            key={i}
-            className="pop-float absolute text-[28px] opacity-40 select-none"
+            className="font-franklin tabular-nums text-[11px] tracking-widest"
+            style={{ color: PINK, fontWeight: 700 }}
+          >
+            #00 — 2026
+          </span>
+          <h1
+            className="mt-3"
             style={{
-              left: `${(i * 17 + 5) % 90}%`,
-              top: `${(i * 23 + 10) % 90}%`,
-              animationDelay: `${i * 0.4}s`,
-              animationDuration: `${3 + (i % 3)}s`,
-              filter: "drop-shadow(2px 2px 0 rgba(0,0,0,0.08))",
+              ...headingEn,
+              color: INK,
+              fontSize: "clamp(48px, 16vw, 96px)",
             }}
           >
-            {e}
-          </span>
-        ))}
-      </div>
+            POKER
+            <br />
+            <span style={{ color: PINK }}>RAKE</span>
+            BACK.
+          </h1>
 
-      <div className="relative z-10">
-        {/* Header */}
-        <header
-          className="sticky top-0 z-40 backdrop-blur"
-          style={{
-            backgroundColor: "rgba(255, 245, 204, 0.92)",
-            borderBottom: `3px solid ${INK}`,
-          }}
-        >
-          <div className="max-w-[560px] mx-auto px-4 h-14 flex items-center justify-between">
-            <Link
-              href="/"
-              className="font-black text-[17px] flex items-center gap-1"
-              style={{ color: INK }}
-            >
-              <span className="pop-sway inline-block">🍌</span>
-              Poker Rakeback
-            </Link>
-            <RoleSwitcher />
+          <p
+            className="mt-5 text-[14px] leading-relaxed max-w-[480px]"
+            style={{ color: INK }}
+          >
+            海外ポーカールームでのプレイ時間が、
+            <br className="hidden sm:block" />
+            円建てポイントになる。宿泊・食事券と交換できるリワードプラットフォーム。
+          </p>
+
+          {/* 装飾の Ant たち */}
+          <div className="relative h-[140px] mt-6" aria-hidden>
+            <span className="ants-crawl absolute left-[4%] top-0 w-[56px] h-[72px] block" style={{ animationDuration: "3.6s" }}>
+              <Image src="/antscr/m-ant02.png" alt="" fill className="object-contain" />
+            </span>
+            <span className="ants-crawl absolute left-[36%] top-[12px] w-[64px] h-[82px] block" style={{ animationDuration: "4.2s", animationDelay: "0.4s" }}>
+              <Image src="/antscr/m-ant03.png" alt="" fill className="object-contain" />
+            </span>
+            <span className="ants-crawl absolute left-[68%] top-[4px] w-[60px] h-[78px] block" style={{ animationDuration: "3.9s", animationDelay: "0.8s" }}>
+              <Image src="/antscr/m-ant04.png" alt="" fill className="object-contain" />
+            </span>
+            <span className="ants-bob absolute right-[4%] bottom-0 w-[70px] h-[90px] block">
+              <Image src="/antscr/m-ant05.png" alt="" fill className="object-contain" />
+            </span>
           </div>
-        </header>
 
-        {/* Hero */}
-        {hero ? (
-          <section className="relative overflow-hidden">
-            <div
-              className="absolute inset-0"
+          <div className="mt-4 grid grid-cols-2 gap-3">
+            <Link
+              href="/signup"
+              className="inline-flex h-12 items-center justify-center font-franklin italic font-black text-[13px]"
               style={{
-                background: `linear-gradient(135deg, ${YELLOW_DEEP} 0%, ${YELLOW_ACCENT} 100%)`,
+                background: PINK,
+                color: "#fff",
+                letterSpacing: "0.04em",
+                border: `1px solid ${INK}`,
               }}
-            />
-            {/* ドット模様 */}
-            <div
-              className="absolute inset-0 opacity-30 pointer-events-none"
+            >
+              SIGN UP →
+            </Link>
+            <Link
+              href="/login"
+              className="inline-flex h-12 items-center justify-center font-franklin italic font-black text-[13px]"
               style={{
-                backgroundImage:
-                  "radial-gradient(circle, rgba(255,255,255,0.4) 1.5px, transparent 2px)",
-                backgroundSize: "18px 18px",
+                background: YELLOW,
+                color: INK,
+                letterSpacing: "0.04em",
+                border: `1px solid ${INK}`,
               }}
-              aria-hidden
-            />
-            <div className="relative max-w-[560px] mx-auto px-4 py-8 text-center">
-              {/* ヒーロー画像カード */}
-              {hero.imageKey && (
-                <div
-                  className="pop-pop-card relative mx-auto mb-5 overflow-hidden rounded-[20px]"
-                  style={{
-                    aspectRatio: "3/1",
-                    maxWidth: "100%",
-                    border: `3px solid ${INK}`,
-                    boxShadow: `6px 6px 0 ${INK}`,
-                    transform: "rotate(-1.2deg)",
-                  }}
-                >
-                  <Image
-                    src={hero.imageKey}
-                    alt={hero.title}
-                    fill
-                    sizes="(max-width:560px) 100vw, 560px"
-                    className="object-cover"
-                    priority
-                  />
-                  <div
-                    className="pop-shimmer absolute inset-0 pointer-events-none"
-                    aria-hidden
-                  />
-                </div>
-              )}
-
-              <div className="mb-3 flex items-center justify-center gap-2">
-                <span
-                  className="pop-pulse inline-block px-3 py-1 rounded-full text-[11px] font-black"
-                  style={{
-                    background: "#fff",
-                    color: INK,
-                    letterSpacing: ".1em",
-                    border: `2px solid ${INK}`,
-                  }}
-                >
-                  🎉 PR / {hero.sponsorName ?? "Sponsor"}
-                </span>
-              </div>
-
-              <h1
-                className="text-[30px] mb-3 leading-[1.15]"
-                style={{ ...italicHeadingStyle, color: INK }}
-              >
-                {hero.title}
-              </h1>
-              <p
-                className="text-[14px] mb-6 leading-[1.6]"
-                style={{ color: BRAND_DARK }}
-              >
-                {hero.summary ?? hero.body}
-              </p>
-              <div className="flex flex-col gap-2.5">
-                <Link href="/signup">
-                  <Button
-                    fullWidth
-                    size="lg"
-                    variant="primary"
-                    className="!bg-[#2B2118] !text-[#FFD84D] border-[#2B2118] hover:!bg-[#1a1109]"
-                    style={{
-                      boxShadow: `4px 4px 0 rgba(0,0,0,0.25)`,
-                      fontWeight: 900,
-                      letterSpacing: ".03em",
-                    }}
-                  >
-                    🚀 新規登録して始める
-                  </Button>
-                </Link>
-                <Link href="/login">
-                  <Button
-                    fullWidth
-                    size="lg"
-                    variant="secondary"
-                    className="!bg-white !text-[#2B2118] !border-[#2B2118] hover:!bg-[#fffbe7]"
-                    style={{
-                      boxShadow: `4px 4px 0 rgba(0,0,0,0.2)`,
-                      fontWeight: 900,
-                    }}
-                  >
-                    ログイン
-                  </Button>
-                </Link>
-              </div>
-            </div>
-          </section>
-        ) : (
-          // フォールバックHero
-          <section className="relative overflow-hidden">
-            <div
-              className="absolute inset-0"
-              style={{
-                background: `linear-gradient(135deg, ${YELLOW_DEEP}, ${YELLOW_ACCENT})`,
-              }}
-            />
-            <div className="relative max-w-[560px] mx-auto px-4 py-10 text-center">
-              <h1
-                className="text-[30px] mb-3 leading-[1.15]"
-                style={{ ...italicHeadingStyle, color: INK }}
-              >
-                🍌 Poker Rakeback
-              </h1>
-              <p
-                className="text-[14px] mb-6 leading-[1.6]"
-                style={{ color: BRAND_DARK }}
-              >
-                海外ポーカールームでのプレイ時間が、円建てポイントに。宿泊・食事券と交換できます。
-              </p>
-              <div className="flex flex-col gap-2.5">
-                <Link href="/signup">
-                  <Button
-                    fullWidth
-                    size="lg"
-                    variant="primary"
-                    className="!bg-[#2B2118] !text-[#FFD84D]"
-                    style={{ boxShadow: `4px 4px 0 rgba(0,0,0,0.25)` }}
-                  >
-                    🚀 新規登録して始める
-                  </Button>
-                </Link>
-                <Link href="/login">
-                  <Button
-                    fullWidth
-                    size="lg"
-                    variant="secondary"
-                    className="!bg-white !text-[#2B2118] !border-[#2B2118]"
-                  >
-                    ログイン
-                  </Button>
-                </Link>
-              </div>
-            </div>
-          </section>
-        )}
-
-        {/* スクロールするティッカー */}
-        <div
-          className="overflow-hidden border-y-2 py-2"
-          style={{
-            background: YELLOW_SOFT,
-            borderColor: INK,
-          }}
-        >
-          <div className="pop-marquee-track flex whitespace-nowrap gap-10 text-[12px] font-black" style={{ color: INK }}>
-            {Array.from({ length: 2 }).flatMap((_, round) =>
-              [
-                "🍌 プレイ時間がポイントに",
-                "🎰 宿泊・食事券と交換",
-                "♠ 3ロール切替でモック体験",
-                "🎉 新規登録ボーナス3000pt",
-                "★ マニラ・ソウル・台北対応",
-              ].map((t, i) => (
-                <span key={`${round}-${i}`}>{t}</span>
-              ))
-            )}
+            >
+              LOGIN →
+            </Link>
           </div>
         </div>
 
-        {/* プロモセクション */}
-        {featured.length > 0 && (
-          <section>
-            <div className="max-w-[560px] mx-auto px-4 py-6">
-              <div className="flex items-center justify-center py-3 gap-2">
-                <span className="pop-bounce text-[24px]">🎁</span>
-                <h2
-                  className="text-[26px]"
-                  style={{ ...italicHeadingStyle, color: INK }}
-                >
-                  プロモーション
-                </h2>
-                <span className="pop-bounce text-[24px]" style={{ animationDelay: "0.2s" }}>🎁</span>
-              </div>
-              <div className="grid gap-5">
-                {featured.map((p, i) => (
-                  <PromoCard key={p.id} p={p} variant="promo" index={i} />
-                ))}
-              </div>
-            </div>
-          </section>
-        )}
-
-        {/* 広告セクション */}
-        {ads.length > 0 && (
-          <section>
-            <div className="max-w-[560px] mx-auto px-4 py-6">
-              <div className="flex items-center justify-center py-3 gap-2">
-                <span className="pop-wiggle text-[24px]">📢</span>
-                <h2
-                  className="text-[26px]"
-                  style={{ ...italicHeadingStyle, color: "#E76F51" }}
-                >
-                  広告枠
-                </h2>
-                <span className="pop-wiggle text-[24px]" style={{ animationDelay: "0.3s" }}>📢</span>
-              </div>
-              <div className="grid gap-5">
-                {ads.map((p, i) => (
-                  <PromoCard key={p.id} p={p} variant="ad" index={i} />
-                ))}
-              </div>
-              <p
-                className="text-center text-[11px] mt-4 font-bold"
-                style={{ color: "#8a6a1c" }}
-              >
-                ※ プロモ/広告ともに同じ管理画面から入稿します
-              </p>
-            </div>
-          </section>
-        )}
-
-        {/* ニュース */}
-        <section
-          className="border-t-2"
-          style={{ background: "#FFFDEB", borderColor: INK }}
+        {/* 下段 Ticker */}
+        <div
+          className="overflow-hidden"
+          style={{
+            borderTop: `1px solid ${INK}`,
+            borderBottom: `1px solid ${INK}`,
+            background: INK,
+            color: YELLOW,
+          }}
         >
-          <div className="max-w-[560px] mx-auto px-4 py-6">
-            <h2
-              className="text-[18px] font-black mb-3 flex items-center gap-2"
-              style={{ color: INK }}
-            >
-              <span className="pop-bounce">📣</span>お知らせ
-            </h2>
-            <ul className="divide-y" style={{ borderColor: "#e9d98a" }}>
-              <li className="py-3">
-                <div className="text-[11px] font-black tabular-nums" style={{ color: YELLOW_ACCENT }}>
-                  2026-04-15
-                </div>
-                <div className="text-[13px] mt-0.5" style={{ color: INK }}>
-                  春キャンペーン「2/5 NLで通算10時間プレイ達成で500ボーナスポイント」を開始しました
-                </div>
-              </li>
-              <li className="py-3 border-t" style={{ borderColor: "#e9d98a" }}>
-                <div className="text-[11px] font-black tabular-nums" style={{ color: YELLOW_ACCENT }}>
-                  2026-04-10
-                </div>
-                <div className="text-[13px] mt-0.5" style={{ color: INK }}>
-                  フィリピン・マニラの新規提携ポーカールームを追加
-                </div>
-              </li>
-              <li className="py-3 border-t" style={{ borderColor: "#e9d98a" }}>
-                <div className="text-[11px] font-black tabular-nums" style={{ color: YELLOW_ACCENT }}>
-                  2026-04-01
-                </div>
-                <div className="text-[13px] mt-0.5" style={{ color: INK }}>
-                  ポイント交換メニューを拡充しました
-                </div>
-              </li>
-            </ul>
+          <div className="ants-ticker flex whitespace-nowrap gap-12 py-2 font-franklin italic font-black text-[13px]">
+            {Array.from({ length: 2 }).flatMap((_, round) =>
+              [
+                "MANILA — SEOUL — TAIPEI",
+                "PLAYTIME = POINTS",
+                "HOTEL & MEAL VOUCHERS",
+                "3-ROLE MOCK EXPERIENCE",
+                "REAL-TIME PROMO MATCHING",
+              ].map((t, i) => <span key={`${round}-${i}`}>✳ {t}</span>)
+            )}
+          </div>
+        </div>
+      </section>
+
+      {/* Works (プロモーション) */}
+      {featured.length > 0 && (
+        <section className="py-10" style={{ background: "#fff" }}>
+          <div className="max-w-[640px] mx-auto px-4">
+            <SectionHeading
+              en="WORKS."
+              jp="プロモーション一覧 — 期間・対象店舗は各詳細へ"
+              indexLabel="#01 PROMOTION"
+            />
+            <div className="grid grid-cols-1 gap-8">
+              {featured.map((p) => (
+                <PostCard key={p.id} p={p} kind="promo" />
+              ))}
+            </div>
           </div>
         </section>
+      )}
 
-        {/* ゲストCTA */}
-        {state.auth.role === null && (
-          <section className="max-w-[560px] mx-auto px-4 py-8 text-center">
-            <h2
-              className="text-[20px] font-black mb-2"
-              style={{ color: INK }}
-            >
-              <span className="pop-bounce inline-block">🍌</span> アカウントを作ってポイントを貯めよう
-            </h2>
-            <p className="text-[13px] mb-5" style={{ color: BRAND_DARK }}>
-              海外ポーカールームでのプレイ時間が円建てポイントになります。
-            </p>
-            <Link href="/signup">
-              <Button
-                fullWidth
-                size="lg"
-                className="!bg-[#2B2118] !text-[#FFD84D]"
-                style={{
-                  boxShadow: `4px 4px 0 rgba(0,0,0,0.25)`,
-                  fontWeight: 900,
-                }}
-              >
-                新規登録する（無料）
-              </Button>
-            </Link>
-          </section>
-        )}
+      {/* Journal (広告枠) */}
+      {ads.length > 0 && (
+        <section
+          className="py-10"
+          style={{
+            background: INK,
+            color: "#fff",
+            borderTop: `1px solid ${INK}`,
+          }}
+        >
+          <div className="max-w-[640px] mx-auto px-4">
+            <div className="flex items-end justify-between gap-4 mb-4">
+              <div>
+                <span
+                  className="font-franklin tabular-nums text-[11px] tracking-widest"
+                  style={{ color: YELLOW, fontWeight: 700 }}
+                >
+                  #02 AD SLOT
+                </span>
+                <h2
+                  className="mt-1"
+                  style={{ ...headingEn, color: "#fff", fontSize: "clamp(34px, 10vw, 52px)" }}
+                >
+                  JOURNAL.
+                </h2>
+                <p className="text-[12px] mt-1" style={{ color: "#fff", opacity: 0.72 }}>
+                  広告枠 — 同じ管理画面から入稿
+                </p>
+              </div>
+            </div>
 
-        {/* Footer */}
-        <footer style={{ background: INK, color: "#FFE27A" }}>
-          <div className="max-w-[560px] mx-auto px-4 py-8 text-[12px] space-y-2">
-            <p className="font-black text-[13px]">🍌 Poker Rakeback（モック環境）</p>
-            <p className="opacity-80">
-              このアプリはバックエンドを持たないローカルモックです。データはブラウザのlocalStorageに保存されます。
-            </p>
-            <p className="opacity-80">公式LINE（モック表示）: @poker-rakeback</p>
-            <p className="pt-2">
-              <a href="/reference/index.html" className="underline" style={{ color: "#FFD84D" }}>
-                デザイン参考 (somuchpoker.com ベース) を見る
-              </a>
-            </p>
+            <div className="grid grid-cols-1 gap-8">
+              {ads.map((p) => (
+                <Link key={p.id} href={`/promotions/${p.id}`} className="block group">
+                  <div
+                    className="relative w-full overflow-hidden"
+                    style={{
+                      aspectRatio: "16 / 9",
+                      background: "#1a1310",
+                      border: `1px solid #fff`,
+                    }}
+                  >
+                    {p.imageKey ? (
+                      <Image
+                        src={p.imageKey}
+                        alt={p.title}
+                        fill
+                        sizes="(max-width:560px) 100vw, 560px"
+                        className="object-cover transition-transform duration-500 group-hover:scale-[1.04]"
+                      />
+                    ) : (
+                      <div
+                        className="flex items-center justify-center w-full h-full font-franklin italic font-black"
+                        style={{ color: YELLOW, fontSize: 22, letterSpacing: "-0.02em" }}
+                      >
+                        AD
+                      </div>
+                    )}
+                  </div>
+                  <div className="pt-3 flex items-center gap-2 text-[11px]" style={{ color: "#fff" }}>
+                    <span
+                      className="font-franklin italic font-black px-2 py-[2px]"
+                      style={{
+                        background: YELLOW,
+                        color: INK,
+                        letterSpacing: "0.04em",
+                      }}
+                    >
+                      AD
+                    </span>
+                    <span
+                      className="font-franklin tabular-nums"
+                      style={{ opacity: 0.6 }}
+                    >
+                      {formatPostDate(p.displayStart)}
+                    </span>
+                    {p.sponsorName && (
+                      <span
+                        className="ml-auto text-[11px] font-bold truncate max-w-[40%]"
+                        style={{ color: "#fff", opacity: 0.9 }}
+                      >
+                        / {p.sponsorName}
+                      </span>
+                    )}
+                  </div>
+                  <h3
+                    className="mt-1 text-[15px] font-bold leading-snug"
+                    style={{ color: "#fff" }}
+                  >
+                    {p.title}
+                  </h3>
+                  <p
+                    className="mt-1 text-[12px] leading-relaxed line-clamp-2"
+                    style={{ color: "#fff", opacity: 0.7 }}
+                  >
+                    {p.summary ?? p.body}
+                  </p>
+                </Link>
+              ))}
+            </div>
           </div>
-        </footer>
-      </div>
+        </section>
+      )}
+
+      {/* News */}
+      <section className="py-10" style={{ background: "#fff" }}>
+        <div className="max-w-[640px] mx-auto px-4">
+          <SectionHeading en="NEWS." jp="お知らせ — 最新のアップデート" indexLabel="#03 NEWS" />
+          <ul className="divide-y" style={{ borderColor: INK }}>
+            {[
+              { date: "2026-04-15", body: "春キャンペーン「2/5 NLで通算10時間プレイ達成で500ボーナスポイント」を開始しました" },
+              { date: "2026-04-10", body: "フィリピン・マニラの新規提携ポーカールームを追加" },
+              { date: "2026-04-01", body: "ポイント交換メニューを拡充しました" },
+            ].map((n, i) => (
+              <li
+                key={i}
+                className="py-4"
+                style={{ borderTop: i === 0 ? `1px solid ${INK}` : undefined, borderBottomColor: INK }}
+              >
+                <span className="font-franklin tabular-nums text-[11px] tracking-wider" style={{ color: PINK, fontWeight: 700 }}>
+                  {n.date}
+                </span>
+                <p className="mt-1 text-[13px] leading-relaxed" style={{ color: INK }}>
+                  {n.body}
+                </p>
+              </li>
+            ))}
+          </ul>
+          <div
+            className="border-b"
+            style={{ borderColor: INK }}
+            aria-hidden
+          />
+        </div>
+      </section>
+
+      {/* CTA: Recruit (yellow) */}
+      <section
+        className="py-10"
+        style={{
+          background: YELLOW,
+          borderTop: `1px solid ${INK}`,
+          borderBottom: `1px solid ${INK}`,
+        }}
+      >
+        <div className="max-w-[640px] mx-auto px-4">
+          <span
+            className="font-franklin tabular-nums text-[11px] tracking-widest"
+            style={{ color: INK, fontWeight: 700 }}
+          >
+            #04 RECRUIT
+          </span>
+          <h2 className="mt-1" style={{ ...headingEn, color: INK, fontSize: "clamp(36px, 11vw, 60px)" }}>
+            BECOME
+            <br />A PLAYER.
+          </h2>
+          <p className="mt-3 text-[13px] leading-relaxed" style={{ color: INK }}>
+            いまのプレイ時間を、宿泊と食事に変える。仮登録 → プロモ申込 → 現地カード登録の3ステップで開始できます。
+          </p>
+          <Link
+            href="/signup"
+            className="mt-5 inline-flex h-12 items-center justify-between px-4 w-full font-franklin italic font-black"
+            style={{
+              background: INK,
+              color: YELLOW,
+              fontSize: 14,
+              letterSpacing: "0.04em",
+              border: `1px solid ${INK}`,
+            }}
+          >
+            <span>ENTRY / 新規登録</span>
+            <span>→</span>
+          </Link>
+        </div>
+      </section>
+
+      {/* CTA: Contact (pink) */}
+      <section
+        className="py-10"
+        style={{
+          background: PINK,
+          color: "#fff",
+        }}
+      >
+        <div className="max-w-[640px] mx-auto px-4">
+          <span
+            className="font-franklin tabular-nums text-[11px] tracking-widest"
+            style={{ color: YELLOW, fontWeight: 700 }}
+          >
+            #05 CONTACT
+          </span>
+          <h2 className="mt-1" style={{ ...headingEn, color: "#fff", fontSize: "clamp(36px, 11vw, 60px)" }}>
+            FOR
+            <br />PARTNERS.
+          </h2>
+          <p className="mt-3 text-[13px] leading-relaxed opacity-90">
+            店舗提携・スポンサー広告枠・API連携などのご相談は、公式LINE（モック表示 @poker-rakeback）までお気軽にどうぞ。
+          </p>
+          <a
+            href="#"
+            className="mt-5 inline-flex h-12 items-center justify-between px-4 w-full font-franklin italic font-black"
+            style={{
+              background: "#fff",
+              color: PINK,
+              fontSize: 14,
+              letterSpacing: "0.04em",
+              border: `1px solid #fff`,
+            }}
+          >
+            <span>CONTACT US →</span>
+            <span>@poker-rakeback</span>
+          </a>
+        </div>
+      </section>
+
+      {/* Footer */}
+      <footer style={{ background: "#fff", color: INK, borderTop: `1px solid ${INK}` }}>
+        <div className="max-w-[640px] mx-auto px-4 py-10">
+          <div className="flex items-end justify-between mb-6">
+            <span
+              className="font-franklin italic font-black"
+              style={{ fontSize: 52, letterSpacing: "-0.02em", lineHeight: 0.9 }}
+            >
+              rakeback<span style={{ color: PINK }}>.</span>
+            </span>
+            <span className="ants-bob inline-block w-[40px] h-[52px] relative">
+              <Image src="/antscr/m-ant02.png" alt="" fill className="object-contain" />
+            </span>
+          </div>
+
+          <ul className="grid grid-cols-2 gap-y-2 text-[12px] font-bold">
+            <li><Link href="/player/home" className="ants-uline">Player Home</Link></li>
+            <li><Link href="/shop/dashboard" className="ants-uline">Shop Dashboard</Link></li>
+            <li><Link href="/admin/dashboard" className="ants-uline">Admin Dashboard</Link></li>
+            <li><Link href="/reference/index.html" className="ants-uline">Design Reference</Link></li>
+          </ul>
+
+          <p className="mt-6 text-[11px] leading-relaxed" style={{ opacity: 0.7 }}>
+            このアプリはバックエンドを持たないローカルモックです。データはブラウザのlocalStorageに保存されます。
+            上部の RoleSwitcher から 3 ロールを切り替えてご体験ください。
+          </p>
+
+          <p
+            className="mt-6 font-franklin tabular-nums text-[10px] tracking-widest"
+            style={{ color: INK, opacity: 0.6 }}
+          >
+            © 2026 POKER RAKEBACK — MOCK ENVIRONMENT.
+          </p>
+        </div>
+      </footer>
     </div>
   );
 }
