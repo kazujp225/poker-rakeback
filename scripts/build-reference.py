@@ -348,13 +348,8 @@ def head(title: str, extra_css: str = "") -> str:
   }}
   /* ---- 詳細ページ ---- */
   .detail-hero {{
-    aspect-ratio: 16 / 9;
     color: #fff;
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    justify-content: flex-end;
-    padding: 20px;
+    padding: 14px 16px 16px;
     font-family: 'font-sans-condensed', sans-serif;
   }}
   .detail-hero.promo {{ background: linear-gradient(135deg, var(--primary), var(--primary-dark)); }}
@@ -363,16 +358,17 @@ def head(title: str, extra_css: str = "") -> str:
     font-size: 11px;
     letter-spacing: .12em;
     text-transform: uppercase;
-    opacity: .8;
-    margin-bottom: 6px;
+    opacity: .85;
+    margin: 0 0 6px;
   }}
   .detail-hero h1 {{
     margin: 0;
     font-weight: 900;
     font-style: italic;
-    font-size: 22px;
+    font-size: 20px;
     line-height: 1.2;
     text-transform: uppercase;
+    overflow-wrap: break-word;
   }}
   .detail-body {{
     padding: 18px 16px 180px; /* 下部の固定 CTA に隠れない余白 */
