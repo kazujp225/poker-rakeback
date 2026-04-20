@@ -175,7 +175,7 @@ export default function TopPage() {
             style={{ color: INK, letterSpacing: "-0.02em" }}
           >
             <span className="ants-bob inline-block w-[26px] h-[26px] relative">
-              <Image src="/antscr/m-ant01.png" alt="" fill className="object-contain" />
+              <Image src="/monkey/monkey-01.png" alt="" fill className="object-contain" />
             </span>
             rakeback
           </Link>
@@ -224,16 +224,16 @@ export default function TopPage() {
           {/* 装飾の Ant たち */}
           <div className="relative h-[140px] mt-6" aria-hidden>
             <span className="ants-crawl absolute left-[4%] top-0 w-[56px] h-[72px] block" style={{ animationDuration: "3.6s" }}>
-              <Image src="/antscr/m-ant02.png" alt="" fill className="object-contain" />
+              <Image src="/monkey/monkey-02.png" alt="" fill className="object-contain" />
             </span>
             <span className="ants-crawl absolute left-[36%] top-[12px] w-[64px] h-[82px] block" style={{ animationDuration: "4.2s", animationDelay: "0.4s" }}>
-              <Image src="/antscr/m-ant03.png" alt="" fill className="object-contain" />
+              <Image src="/monkey/monkey-03.png" alt="" fill className="object-contain" />
             </span>
             <span className="ants-crawl absolute left-[68%] top-[4px] w-[60px] h-[78px] block" style={{ animationDuration: "3.9s", animationDelay: "0.8s" }}>
-              <Image src="/antscr/m-ant04.png" alt="" fill className="object-contain" />
+              <Image src="/monkey/monkey-04.png" alt="" fill className="object-contain" />
             </span>
             <span className="ants-bob absolute right-[4%] bottom-0 w-[70px] h-[90px] block">
-              <Image src="/antscr/m-ant05.png" alt="" fill className="object-contain" />
+              <Image src="/monkey/monkey-05.png" alt="" fill className="object-contain" />
             </span>
           </div>
 
@@ -533,7 +533,7 @@ export default function TopPage() {
               rakeback<span style={{ color: PINK }}>.</span>
             </span>
             <span className="ants-bob inline-block w-[40px] h-[52px] relative">
-              <Image src="/antscr/m-ant02.png" alt="" fill className="object-contain" />
+              <Image src="/monkey/monkey-02.png" alt="" fill className="object-contain" />
             </span>
           </div>
 
