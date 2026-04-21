@@ -4,7 +4,7 @@ import { MockStoreProvider } from "@/lib/mock-store/provider";
 import { Toaster } from "@/components/ui/toaster";
 
 export const metadata: Metadata = {
-  title: "Poker Rakeback — 稼働管理システム",
+  title: "Poker Banana — 稼働管理システム",
   description: "海外ポーカールームでプレイする日本人プレイヤー向けの稼働・ポイント管理システム（モック）",
 };
 

@@ -88,7 +88,7 @@ export default function ExchangePage() {
       <Alert tone="info" className="mb-4">
         現在の残高: <strong className="text-[18px] tabular-nums">{balance.toLocaleString()}pt</strong>
         <br />
-        承認後の具体的なやり取りは公式LINE（モック: @poker-rakeback）で行います。
+        承認後の具体的なやり取りは公式LINE（モック: @poker-banana）で行います。
       </Alert>
 
       <div className="grid gap-4 md:grid-cols-2 mb-8">

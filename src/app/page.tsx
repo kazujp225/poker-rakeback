@@ -177,7 +177,7 @@ export default function TopPage() {
             <span className="ants-bob inline-block w-[26px] h-[26px] relative">
               <Image src="/monkey/monkey-01.png" alt="" fill className="object-contain" />
             </span>
-            rakeback
+            banana
           </Link>
           <RoleSwitcher />
         </div>
@@ -208,8 +208,7 @@ export default function TopPage() {
           >
             POKER
             <br />
-            <span style={{ color: PINK }}>RAKE</span>
-            BACK.
+            <span style={{ color: "#F5C518" }}>BANANA</span>.
           </h1>
 
           <p
@@ -503,7 +502,7 @@ export default function TopPage() {
             <br />PARTNERS.
           </h2>
           <p className="mt-3 text-[13px] leading-relaxed opacity-90">
-            店舗提携・スポンサー広告枠・API連携などのご相談は、公式LINE（モック表示 @poker-rakeback）までお気軽にどうぞ。
+            店舗提携・スポンサー広告枠・API連携などのご相談は、公式LINE（モック表示 @poker-banana）までお気軽にどうぞ。
           </p>
           <a
             href="#"
@@ -517,7 +516,7 @@ export default function TopPage() {
             }}
           >
             <span>CONTACT US →</span>
-            <span>@poker-rakeback</span>
+            <span>@poker-banana</span>
           </a>
         </div>
       </section>
@@ -530,7 +529,7 @@ export default function TopPage() {
               className="font-franklin italic font-black"
               style={{ fontSize: 52, letterSpacing: "-0.02em", lineHeight: 0.9 }}
             >
-              rakeback<span style={{ color: PINK }}>.</span>
+              banana<span style={{ color: "#F5C518" }}>.</span>
             </span>
             <span className="ants-bob inline-block w-[40px] h-[52px] relative">
               <Image src="/monkey/monkey-02.png" alt="" fill className="object-contain" />
@@ -553,7 +552,7 @@ export default function TopPage() {
             className="mt-6 font-franklin tabular-nums text-[10px] tracking-widest"
             style={{ color: INK, opacity: 0.6 }}
           >
-            © 2026 POKER RAKEBACK — MOCK ENVIRONMENT.
+            © 2026 POKER BANANA — MOCK ENVIRONMENT.
           </p>
         </div>
       </footer>

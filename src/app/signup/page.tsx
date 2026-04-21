@@ -71,7 +71,7 @@ export default function SignupPage() {
       <header className="bg-white border-b border-[#e7e7e7]">
         <div className="max-w-[560px] mx-auto px-4 h-14 flex items-center">
           <Link href="/" className="font-bold text-[16px] text-[#323232]">
-            Poker Rakeback
+            Poker Banana
           </Link>
         </div>
       </header>

@@ -327,7 +327,7 @@ function HeaderBar({ invert = false }: { invert?: boolean }) {
           <span className="ants-bob inline-block w-[26px] h-[26px] relative">
             <Image src="/antscr/m-ant01.png" alt="" fill className="object-contain" />
           </span>
-          rakeback
+          banana
         </Link>
         <Link
           href="/"

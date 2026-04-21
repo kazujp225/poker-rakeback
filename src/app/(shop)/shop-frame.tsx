@@ -43,7 +43,7 @@ export function ShopFrame({ children }: { children: React.ReactNode }) {
       <header className="sticky top-0 z-30 bg-white border-b border-[#e7e7e7]">
         <div className="max-w-[560px] mx-auto px-4 h-14 flex items-center justify-between">
           <Link href="/shop/dashboard" className="font-bold text-[15px] text-[#323232]">
-            Poker Rakeback
+            Poker Banana
           </Link>
           <button
             onClick={() => {
