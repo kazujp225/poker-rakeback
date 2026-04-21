@@ -40,6 +40,7 @@ export type Player = {
   id: string;
   email: string;
   realNameAlpha: string;
+  dateOfBirth: string; // YYYY-MM-DD（パスポート同一）
   screenName: string;
   phone?: string;
   status: "active" | "suspended" | "deleted";

@@ -79,6 +79,10 @@ export default function ProfilePage() {
             <Input defaultValue={player.realNameAlpha} disabled />
           </div>
           <div>
+            <FieldLabel>生年月日</FieldLabel>
+            <Input defaultValue={player.dateOfBirth} disabled />
+          </div>
+          <div>
             <FieldLabel>スクリーンネーム</FieldLabel>
             <Input defaultValue={player.screenName} disabled />
           </div>

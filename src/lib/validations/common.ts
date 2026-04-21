@@ -17,6 +17,23 @@ export const zAlphaUpper = z
   .max(64, "本名は64文字以内")
   .regex(/^[A-Z ]+$/, "大文字の英字と半角スペースのみ（パスポート同一）");
 
+/** パスポート同一の生年月日 YYYY-MM-DD */
+export const zDateOfBirth = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "YYYY-MM-DD 形式で入力してください")
+  .refine((v) => {
+    const d = new Date(v);
+    if (isNaN(d.getTime())) return false;
+    const today = new Date();
+    if (d > today) return false;
+    let age = today.getFullYear() - d.getFullYear();
+    const monthDiff = today.getMonth() - d.getMonth();
+    if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < d.getDate())) {
+      age--;
+    }
+    return age >= 18 && age <= 120;
+  }, "18歳以上の有効な生年月日を入力してください");
+
 export const zScreenName = z
   .string()
   .trim()
