@@ -5,11 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { nanoid } from "nanoid";
 import { useMockStore } from "@/lib/mock-store/provider";
-import { PageContainer } from "@/components/ui/page";
-import { Card } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { FieldLabel, FormRow, Input, Select } from "@/components/ui/input";
-import { StatusTag } from "@/components/ui/status-tag";
+import { INK, PINK, YELLOW, CREAM, headingEn } from "@/lib/theme";
 import { toast } from "@/components/ui/toaster";
 import { ConfirmModal, Modal } from "@/components/ui/modal";
 import type { SessionEvent, SessionEventType } from "@/lib/mock-store/types";
@@ -24,6 +20,8 @@ import {
   getTableById,
   getTablesInRoom,
 } from "@/lib/mock-store/selectors";
+
+const inputCls = "w-full rounded-[14px] border px-4 py-3 text-[14px] outline-none focus:ring-2 focus:ring-[#e4007f]/30";
 
 export default function ActiveSessionPage() {
   const router = useRouter();
@@ -42,17 +40,30 @@ export default function ActiveSessionPage() {
   const [endOpen, setEndOpen] = useState(false);
 
   if (auth.role !== "player") {
-    return <PageContainer><Card>プレイヤーとしてログインしてください。</Card></PageContainer>;
+    return (
+      <div className="min-h-screen px-4 py-10" style={{ background: "#fffdf7", color: INK }}>
+        <div className="rounded-[24px] border px-6 py-8" style={{ borderColor: INK, background: "#fff" }}>
+          プレイヤーとしてログインしてください。
+        </div>
+      </div>
+    );
   }
 
   if (!session) {
     return (
-      <PageContainer>
-        <Card>
-          <p className="mb-3">アクティブなセッションがありません。</p>
-          <Link href="/player/session/start"><Button>稼働を開始する</Button></Link>
-        </Card>
-      </PageContainer>
+      <div className="min-h-screen px-4 py-10 max-w-3xl mx-auto" style={{ background: "#fffdf7", color: INK }}>
+        <div className="rounded-[24px] border px-6 py-8" style={{ borderColor: INK, background: "#fff" }}>
+          <p className="mb-4">アクティブなセッションがありません。</p>
+          <Link href="/player/session/start">
+            <button
+              className="rounded-full border-2 px-6 py-3 text-[14px] font-bold transition-opacity hover:opacity-80"
+              style={{ borderColor: INK, background: PINK, color: "#fff" }}
+            >
+              稼働を開始する
+            </button>
+          </Link>
+        </div>
+      </div>
     );
   }
 
@@ -62,7 +73,6 @@ export default function ActiveSessionPage() {
   const events = getSessionEvents(state, session.id);
   const { playMinutes, breakMinutes } = computePlayMinutes(state, session.id);
 
-  // 経過表示は playMinutes のmsベースで加算。events が空の場合はクラッシュしないよう防御。
   const lastEvent = events.length > 0 ? events[events.length - 1] : undefined;
   const displayMs =
     playMinutes * 60000 +
@@ -70,7 +80,6 @@ export default function ActiveSessionPage() {
       ? (now - new Date(lastEvent.occurredAt).getTime()) % 60000
       : 0);
 
-  // eventType を必須にして start が暗黙生成されないように（C-5）。
   function appendEvent(
     eventType: SessionEventType,
     patch: Omit<Partial<SessionEvent>, "eventType"> = {}
@@ -169,7 +178,6 @@ export default function ActiveSessionPage() {
       players: prev.players.map((p) =>
         p.id === playerId ? { ...p, lastActiveAt: nowIso } : p
       ),
-      // ポイント付与（継続付与型、pending。承認時に balanceAfter が正しく計算される）
       ledger: [
         ...prev.ledger,
         {
@@ -177,7 +185,7 @@ export default function ActiveSessionPage() {
           playerId,
           entryType: "grant",
           pointsDelta: grantedPoints,
-          balanceAfter: 0, // pending 時は未確定、承認時に再計算
+          balanceAfter: 0,
           relatedSessionId: session!.id,
           relatedRuleId: "pr-1",
           status: "pending",
@@ -193,76 +201,134 @@ export default function ActiveSessionPage() {
   const isBreak = session.status === "on_break";
 
   return (
-    <div className={isBreak ? "bg-[#fff8e6] min-h-screen" : ""}>
-      <PageContainer>
-        <Card className={"mb-4 " + (isBreak ? "!bg-[#fff3cc]" : "")}>
-          <div className="flex items-center justify-between mb-2">
+    <div
+      className="min-h-screen px-4 py-10"
+      style={{ background: isBreak ? CREAM : "#fffdf7", color: INK }}
+    >
+      <div className="max-w-3xl mx-auto">
+        {/* Status + timer card */}
+        <div
+          className="rounded-[24px] border-2 px-6 py-8 mb-6"
+          style={{
+            borderColor: isBreak ? YELLOW : INK,
+            background: isBreak ? YELLOW : "#fff",
+          }}
+        >
+          {/* Status + seat */}
+          <div className="flex items-center justify-between mb-4">
             <div>
-              <div className="text-[12px] text-[#8c8989]">現在のステータス</div>
-              <div className="mt-1">
-                {isBreak ? (
-                  <StatusTag tone="warning">休憩中</StatusTag>
-                ) : (
-                  <StatusTag tone="info">稼働中</StatusTag>
-                )}
-              </div>
+              <p className="text-[10px] font-black tracking-[0.18em] mb-1" style={{ color: PINK }}>STATUS</p>
+              <span
+                className="inline-block rounded-full px-3 py-1 text-[11px] font-black tracking-[0.18em]"
+                style={
+                  isBreak
+                    ? { background: INK, color: YELLOW }
+                    : { background: PINK, color: "#fff" }
+                }
+              >
+                {isBreak ? "BREAK" : "ACTIVE"}
+              </span>
             </div>
             <div className="text-right">
-              <div className="text-[12px] text-[#8c8989]">席</div>
-              <div className="text-[24px] font-bold tabular-nums">#{session.currentSeatNo}</div>
+              <p className="text-[10px] font-black tracking-[0.18em] mb-1" style={{ color: PINK }}>SEAT</p>
+              <span className="text-[28px] font-bold tabular-nums" style={headingEn}>
+                #{session.currentSeatNo}
+              </span>
             </div>
           </div>
-          <div className="text-center my-4">
-            <div className="text-[12px] text-[#8c8989]">プレイ時間</div>
-            <div className="text-[48px] md:text-[56px] font-bold tabular-nums leading-none">
+
+          {/* Timer */}
+          <div className="text-center my-6">
+            <p className="text-[10px] font-black tracking-[0.18em] mb-2" style={{ color: PINK }}>PLAY TIME</p>
+            <div
+              className="text-[56px] md:text-[72px] tabular-nums leading-none"
+              style={headingEn}
+            >
               {formatDuration(displayMs)}
             </div>
-            <div className="text-[13px] text-[#595959] mt-2">
+            <p className="text-[13px] mt-3 opacity-50">
               休憩合計 {formatMinutes(breakMinutes)}
-            </div>
+            </p>
           </div>
+
+          {/* Room info */}
           <div className="text-center">
-            <p className="text-[14px] text-[#323232]">
+            <p className="text-[14px]">
               <strong>{room?.name}</strong> ／ {table?.name} ／ {session.currentRateLabel}
             </p>
-            <p className="text-[12px] text-[#8c8989] mt-1">開始: {formatJst(session.startedAt)}</p>
+            <p className="text-[12px] mt-1 opacity-50">開始: {formatJst(session.startedAt)}</p>
           </div>
-        </Card>
-
-        <div className="space-y-3 max-w-[520px] mx-auto mb-8">
-          {isBreak ? (
-            <Button size="lg" fullWidth onClick={onResume}>プレイを再開する</Button>
-          ) : (
-            <Button size="lg" variant="primary" fullWidth onClick={onBreak}>
-              休憩にする
-            </Button>
-          )}
-          <Button size="md" variant="secondary" fullWidth onClick={() => setSeatMoveOpen(true)} disabled={isBreak}>
-            席を移動
-          </Button>
-          <Button size="md" variant="secondary" fullWidth onClick={() => setTransferOpen(true)} disabled={isBreak}>
-            テーブル移動（レート変更）
-          </Button>
-          <Button size="lg" variant="danger" fullWidth onClick={() => setEndOpen(true)}>
-            稼働を終了する
-          </Button>
         </div>
 
-        <Card>
-          <h3 className="text-[15px] font-bold mb-2">イベント履歴</h3>
-          <ul className="text-[13px] divide-y divide-[#e7e7e7]">
+        {/* Action buttons */}
+        <div className="space-y-3 max-w-[520px] mx-auto mb-8">
+          {isBreak ? (
+            <button
+              className="w-full rounded-full border-2 px-6 py-4 text-[15px] font-bold transition-opacity hover:opacity-80"
+              style={{ borderColor: INK, background: PINK, color: "#fff" }}
+              onClick={onResume}
+            >
+              プレイを再開する
+            </button>
+          ) : (
+            <button
+              className="w-full rounded-full border-2 px-6 py-4 text-[15px] font-bold transition-opacity hover:opacity-80"
+              style={{ borderColor: INK, background: YELLOW, color: INK }}
+              onClick={onBreak}
+            >
+              休憩にする
+            </button>
+          )}
+          <button
+            className="w-full rounded-full border-2 px-6 py-3 text-[14px] font-bold transition-opacity hover:opacity-80 disabled:opacity-40"
+            style={{ borderColor: INK, background: "#fff", color: INK }}
+            onClick={() => setSeatMoveOpen(true)}
+            disabled={isBreak}
+          >
+            席を移動
+          </button>
+          <button
+            className="w-full rounded-full border-2 px-6 py-3 text-[14px] font-bold transition-opacity hover:opacity-80 disabled:opacity-40"
+            style={{ borderColor: INK, background: "#fff", color: INK }}
+            onClick={() => setTransferOpen(true)}
+            disabled={isBreak}
+          >
+            テーブル移動（レート変更）
+          </button>
+          <button
+            className="w-full rounded-full border-2 px-6 py-4 text-[15px] font-bold transition-opacity hover:opacity-80"
+            style={{ borderColor: "#c62828", background: "#fff", color: "#c62828" }}
+            onClick={() => setEndOpen(true)}
+          >
+            稼働を終了する
+          </button>
+        </div>
+
+        {/* Event history */}
+        <div
+          className="rounded-[24px] border px-6 py-6"
+          style={{ borderColor: INK, background: "#fff" }}
+        >
+          <p className="text-[10px] font-black tracking-[0.18em] mb-4" style={{ color: PINK }}>EVENT HISTORY</p>
+          <div className="space-y-2">
             {events.map((e) => (
-              <li key={e.id} className="py-2 flex items-center justify-between">
-                <span className="tabular-nums text-[#8c8989] w-[140px]">{formatJst(e.occurredAt)}</span>
-                <span className="flex-1 text-[#323232]">{labelOf(e.eventType)}</span>
-                <span className="text-[#595959] text-right">
+              <div
+                key={e.id}
+                className="rounded-[14px] border px-4 py-3 flex items-center justify-between"
+                style={{ borderColor: INK + "30", background: CREAM }}
+              >
+                <div className="flex items-center gap-3">
+                  <span className="tabular-nums text-[12px] opacity-50 shrink-0">{formatJst(e.occurredAt)}</span>
+                  <span className="text-[13px] font-bold">{labelOf(e.eventType)}</span>
+                </div>
+                <span className="text-[12px] opacity-60">
                   {e.rateLabel ? `${e.rateLabel} ／ 席#${e.seatNo ?? "-"}` : e.seatNo ? `席#${e.seatNo}` : ""}
                 </span>
-              </li>
+              </div>
             ))}
-          </ul>
-        </Card>
-      </PageContainer>
+          </div>
+        </div>
+      </div>
 
       <SeatMoveModal
         open={seatMoveOpen}
@@ -332,15 +398,37 @@ function SeatMoveModal({
       title="席を移動"
       footer={
         <>
-          <Button variant="ghost" onClick={onClose}>キャンセル</Button>
-          <Button onClick={() => onSubmit(seat)}>確定</Button>
+          <button
+            className="rounded-full border px-5 py-2 text-[13px] font-bold transition-opacity hover:opacity-80"
+            style={{ borderColor: INK, background: "#fff", color: INK }}
+            onClick={onClose}
+          >
+            キャンセル
+          </button>
+          <button
+            className="rounded-full border px-5 py-2 text-[13px] font-bold transition-opacity hover:opacity-80"
+            style={{ borderColor: INK, background: PINK, color: "#fff" }}
+            onClick={() => onSubmit(seat)}
+          >
+            確定
+          </button>
         </>
       }
     >
-      <FormRow>
-        <FieldLabel>新しい席番号</FieldLabel>
-        <Input type="number" min={1} max={10} value={seat} onChange={(e) => setSeat(Number(e.target.value))} />
-      </FormRow>
+      <div className="mb-1">
+        <label className="text-[10px] font-black tracking-[0.18em] mb-2 block" style={{ color: PINK }}>
+          新しい席番号
+        </label>
+        <input
+          type="number"
+          min={1}
+          max={10}
+          className={inputCls}
+          style={{ borderColor: INK, background: "#fff", color: INK }}
+          value={seat}
+          onChange={(e) => setSeat(Number(e.target.value))}
+        />
+      </div>
     </Modal>
   );
 }
@@ -372,33 +460,80 @@ function TransferModal({
       title="テーブル移動"
       footer={
         <>
-          <Button variant="ghost" onClick={onClose}>キャンセル</Button>
-          <Button onClick={() => onSubmit(tableId, rateLabel, rateAmount, seat)}>確定</Button>
+          <button
+            className="rounded-full border px-5 py-2 text-[13px] font-bold transition-opacity hover:opacity-80"
+            style={{ borderColor: INK, background: "#fff", color: INK }}
+            onClick={onClose}
+          >
+            キャンセル
+          </button>
+          <button
+            className="rounded-full border px-5 py-2 text-[13px] font-bold transition-opacity hover:opacity-80"
+            style={{ borderColor: INK, background: PINK, color: "#fff" }}
+            onClick={() => onSubmit(tableId, rateLabel, rateAmount, seat)}
+          >
+            確定
+          </button>
         </>
       }
     >
-      <FormRow>
-        <FieldLabel required>移動先テーブル</FieldLabel>
-        <Select value={tableId} onChange={(e) => setTableId(e.target.value)}>
-          {tables.map((t) => (
-            <option key={t.id} value={t.id}>{t.name}</option>
-          ))}
-        </Select>
-      </FormRow>
-      <div className="grid grid-cols-2 gap-3">
-        <FormRow>
-          <FieldLabel required>レート名</FieldLabel>
-          <Input value={rateLabel} onChange={(e) => setRateLabel(e.target.value)} />
-        </FormRow>
-        <FormRow>
-          <FieldLabel required>基準額（最小単位）</FieldLabel>
-          <Input type="number" min={0} value={rateAmount} onChange={(e) => setRateAmount(Number(e.target.value))} />
-        </FormRow>
+      <div className="space-y-4">
+        <div>
+          <label className="text-[10px] font-black tracking-[0.18em] mb-2 block" style={{ color: PINK }}>
+            移動先テーブル <span className="text-[#c62828]">*</span>
+          </label>
+          <select
+            className={inputCls + " appearance-none"}
+            style={{ borderColor: INK, background: "#fff", color: INK }}
+            value={tableId}
+            onChange={(e) => setTableId(e.target.value)}
+          >
+            {tables.map((t) => (
+              <option key={t.id} value={t.id}>{t.name}</option>
+            ))}
+          </select>
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <label className="text-[10px] font-black tracking-[0.18em] mb-2 block" style={{ color: PINK }}>
+              レート名 <span className="text-[#c62828]">*</span>
+            </label>
+            <input
+              className={inputCls}
+              style={{ borderColor: INK, background: "#fff", color: INK }}
+              value={rateLabel}
+              onChange={(e) => setRateLabel(e.target.value)}
+            />
+          </div>
+          <div>
+            <label className="text-[10px] font-black tracking-[0.18em] mb-2 block" style={{ color: PINK }}>
+              基準額（最小単位） <span className="text-[#c62828]">*</span>
+            </label>
+            <input
+              type="number"
+              min={0}
+              className={inputCls}
+              style={{ borderColor: INK, background: "#fff", color: INK }}
+              value={rateAmount}
+              onChange={(e) => setRateAmount(Number(e.target.value))}
+            />
+          </div>
+        </div>
+        <div>
+          <label className="text-[10px] font-black tracking-[0.18em] mb-2 block" style={{ color: PINK }}>
+            席番号 <span className="text-[#c62828]">*</span>
+          </label>
+          <input
+            type="number"
+            min={1}
+            max={10}
+            className={inputCls}
+            style={{ borderColor: INK, background: "#fff", color: INK }}
+            value={seat}
+            onChange={(e) => setSeat(Number(e.target.value))}
+          />
+        </div>
       </div>
-      <FormRow>
-        <FieldLabel required>席番号</FieldLabel>
-        <Input type="number" min={1} max={10} value={seat} onChange={(e) => setSeat(Number(e.target.value))} />
-      </FormRow>
     </Modal>
   );
 }

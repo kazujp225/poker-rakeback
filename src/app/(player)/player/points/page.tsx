@@ -2,22 +2,60 @@
 
 import Link from "next/link";
 import { useMockStore } from "@/lib/mock-store/provider";
-import { PageContainer, PageHeader } from "@/components/ui/page";
-import { Card } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { StatusTag } from "@/components/ui/status-tag";
-import { DataTable, EmptyRow, TBody, TD, TH, THead, TR } from "@/components/ui/table";
+import { INK, PINK, YELLOW, CREAM, headingEn } from "@/lib/theme";
 import {
   formatJst,
   getPendingPointsOfPlayer,
   getPlayerBalance,
 } from "@/lib/mock-store/selectors";
 
+function StatusPill({ status }: { status: string }) {
+  const map: Record<string, { text: string; bg: string; fg: string }> = {
+    applied: { text: "確定", bg: "#00963c", fg: "#fff" },
+    pending: { text: "承認待ち", bg: YELLOW, fg: INK },
+    approved: { text: "承認済", bg: PINK, fg: "#fff" },
+    rejected: { text: "却下", bg: "#c4233b", fg: "#fff" },
+  };
+  const s = map[status] ?? { text: status, bg: "rgba(36,25,22,0.08)", fg: INK };
+  return (
+    <span
+      className="inline-block rounded-full px-2.5 py-0.5 text-[10px] font-black tracking-[0.08em]"
+      style={{ background: s.bg, color: s.fg }}
+    >
+      {s.text}
+    </span>
+  );
+}
+
+function entryTypeLabel(entryType: string): string {
+  const labels: Record<string, string> = {
+    grant: "稼働ポイント付与",
+    grant_bonus: "達成報酬ボーナス",
+    expire: "有効期限切れ",
+    exchange_reserve: "ポイント交換",
+    exchange_confirm: "ポイント交換（確定）",
+    exchange_cancel: "ポイント交換（取消）",
+    adjust: "調整",
+  };
+  return labels[entryType] ?? entryType;
+}
+
 export default function PointsPage() {
   const { state } = useMockStore();
   const { auth } = state;
   if (auth.role !== "player") {
-    return <PageContainer><Card>プレイヤーとしてログインしてください。</Card></PageContainer>;
+    return (
+      <div className="min-h-screen" style={{ background: "#fffdf7", color: INK }}>
+        <div className="mx-auto max-w-[640px] px-4 pt-16 text-center">
+          <div
+            className="rounded-[24px] border p-8"
+            style={{ borderColor: INK, background: "#fff" }}
+          >
+            <p className="text-[14px] font-bold">プレイヤーとしてログインしてください。</p>
+          </div>
+        </div>
+      </div>
+    );
   }
   const playerId = auth.playerId;
   const balance = getPlayerBalance(state, playerId);
@@ -27,68 +65,136 @@ export default function PointsPage() {
     .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
 
   return (
-    <PageContainer>
-      <PageHeader
-        title="ポイント"
-        description="円建ての統一ポイント。最終稼働日から1年で有効期限が更新されます"
-        actions={<Link href="/player/exchange"><Button>ポイント交換へ</Button></Link>}
-      />
+    <div className="min-h-screen" style={{ background: "#fffdf7", color: INK }}>
+      <div className="mx-auto max-w-[640px] px-4 pt-8 pb-16">
+        {/* Header */}
+        <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <span
+              className="inline-block rounded-full px-3 py-1 text-[10px] font-black tracking-[0.18em]"
+              style={{ background: PINK, color: "#fff" }}
+            >
+              POINTS
+            </span>
+            <h1
+              className="mt-3"
+              style={{ ...headingEn, color: INK, fontSize: "clamp(32px, 10vw, 48px)" }}
+            >
+              Points.
+            </h1>
+            <p className="mt-2 text-[13px] leading-6" style={{ opacity: 0.72 }}>
+              円建ての統一ポイント。最終稼働日から1年で有効期限が更新されます
+            </p>
+          </div>
+          <Link
+            href="/player/exchange"
+            className="inline-flex h-11 items-center justify-center rounded-full border px-6 text-[12px] font-black tracking-[0.1em]"
+            style={{ background: PINK, color: "#fff", borderColor: INK }}
+          >
+            EXCHANGE
+          </Link>
+        </div>
 
-      <div className="grid gap-4 md:grid-cols-3 mb-6">
-        <Card>
-          <p className="text-[12px] text-[#8c8989] mb-1">現在残高</p>
-          <p className="text-[32px] font-bold tabular-nums">{balance.toLocaleString()}<span className="text-[14px] font-normal">pt</span></p>
-        </Card>
-        <Card>
-          <p className="text-[12px] text-[#8c8989] mb-1">承認待ち</p>
-          <p className="text-[32px] font-bold tabular-nums">{pending.toLocaleString()}<span className="text-[14px] font-normal">pt</span></p>
-        </Card>
-        <Card>
-          <p className="text-[12px] text-[#8c8989] mb-1">有効期限</p>
-          <p className="text-[20px] font-bold text-[#323232]">
-            {ledger.find((e) => e.expiresAt) ? formatJst(ledger.find((e) => e.expiresAt)!.expiresAt) : "-"}
-          </p>
-        </Card>
+        {/* Stats */}
+        <div className="grid gap-3 md:grid-cols-3 mb-8">
+          <div
+            className="rounded-[24px] border p-5"
+            style={{ borderColor: INK, background: "#fff" }}
+          >
+            <div className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>
+              BALANCE
+            </div>
+            <p className="mt-2 text-[32px] font-black tabular-nums">
+              {balance.toLocaleString()}
+              <span className="text-[13px] font-bold" style={{ opacity: 0.5 }}>pt</span>
+            </p>
+          </div>
+          <div
+            className="rounded-[24px] border p-5"
+            style={{ borderColor: INK, background: "#fff" }}
+          >
+            <div className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>
+              PENDING
+            </div>
+            <p className="mt-2 text-[32px] font-black tabular-nums">
+              {pending.toLocaleString()}
+              <span className="text-[13px] font-bold" style={{ opacity: 0.5 }}>pt</span>
+            </p>
+          </div>
+          <div
+            className="rounded-[24px] border p-5"
+            style={{ borderColor: INK, background: "#fff" }}
+          >
+            <div className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>
+              EXPIRES
+            </div>
+            <p className="mt-2 text-[18px] font-black">
+              {ledger.find((e) => e.expiresAt) ? formatJst(ledger.find((e) => e.expiresAt)!.expiresAt) : "-"}
+            </p>
+          </div>
+        </div>
+
+        {/* Ledger History (card-based list) */}
+        <div className="mb-4">
+          <span
+            className="inline-block rounded-full px-3 py-1 text-[10px] font-black tracking-[0.18em]"
+            style={{ background: PINK, color: "#fff" }}
+          >
+            HISTORY
+          </span>
+          <h2
+            className="mt-3"
+            style={{ ...headingEn, color: INK, fontSize: "clamp(22px, 7vw, 32px)" }}
+          >
+            Ledger.
+          </h2>
+        </div>
+
+        <div
+          className="overflow-hidden rounded-[24px] border"
+          style={{ borderColor: INK, background: "#fff" }}
+        >
+          {ledger.length === 0 ? (
+            <div className="p-6 text-center">
+              <p className="text-[13px] font-bold" style={{ opacity: 0.5 }}>
+                履歴がありません
+              </p>
+            </div>
+          ) : (
+            <div className="divide-y" style={{ borderColor: "rgba(36,25,22,0.1)" }}>
+              {ledger.map((e) => (
+                <div key={e.id} className="px-4 py-3.5">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="text-[13px] font-black">
+                          {entryTypeLabel(e.entryType)}
+                        </span>
+                        <StatusPill status={e.status} />
+                      </div>
+                      {e.note && (
+                        <p className="mt-0.5 text-[11px]" style={{ opacity: 0.5 }}>
+                          {e.note}
+                        </p>
+                      )}
+                      <p className="mt-1 text-[11px]" style={{ opacity: 0.4 }}>
+                        {formatJst(e.createdAt)}
+                      </p>
+                    </div>
+                    <span
+                      className="text-[16px] font-black tabular-nums whitespace-nowrap"
+                      style={{ color: e.pointsDelta >= 0 ? "#00772f" : "#c4233b" }}
+                    >
+                      {e.pointsDelta >= 0 ? "+" : ""}
+                      {e.pointsDelta.toLocaleString()}
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
-
-      <DataTable>
-        <THead>
-          <TR>
-            <TH>日時</TH>
-            <TH>内容</TH>
-            <TH className="text-right">ポイント</TH>
-            <TH>ステータス</TH>
-          </TR>
-        </THead>
-        <TBody>
-          {ledger.length === 0 && <EmptyRow colSpan={4}>履歴がありません</EmptyRow>}
-          {ledger.map((e) => (
-            <TR key={e.id}>
-              <TD>{formatJst(e.createdAt)}</TD>
-              <TD>
-                {e.entryType === "grant" && "稼働ポイント付与"}
-                {e.entryType === "grant_bonus" && "達成報酬ボーナス"}
-                {e.entryType === "expire" && "有効期限切れ"}
-                {e.entryType === "exchange_reserve" && "ポイント交換"}
-                {e.entryType === "exchange_confirm" && "ポイント交換（確定）"}
-                {e.entryType === "exchange_cancel" && "ポイント交換（取消）"}
-                {e.entryType === "adjust" && "調整"}
-                {e.note && <span className="text-[12px] text-[#8c8989] block">{e.note}</span>}
-              </TD>
-              <TD className={"text-right tabular-nums font-bold " + (e.pointsDelta >= 0 ? "text-[#00772f]" : "text-[#a51826]")}>
-                {e.pointsDelta >= 0 ? "+" : ""}
-                {e.pointsDelta.toLocaleString()}
-              </TD>
-              <TD>
-                {e.status === "applied" && <StatusTag tone="success">確定</StatusTag>}
-                {e.status === "pending" && <StatusTag tone="warning">承認待ち</StatusTag>}
-                {e.status === "approved" && <StatusTag tone="info">承認済</StatusTag>}
-                {e.status === "rejected" && <StatusTag tone="danger">却下</StatusTag>}
-              </TD>
-            </TR>
-          ))}
-        </TBody>
-      </DataTable>
-    </PageContainer>
+    </div>
   );
 }

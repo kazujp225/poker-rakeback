@@ -3,15 +3,45 @@
 import { useState } from "react";
 import { nanoid } from "nanoid";
 import { useMockStore } from "@/lib/mock-store/provider";
-import { PageContainer, PageHeader } from "@/components/ui/page";
-import { Card } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { StatusTag } from "@/components/ui/status-tag";
-import { Alert } from "@/components/ui/alert";
+import { INK, PINK, YELLOW, CREAM, headingEn } from "@/lib/theme";
 import { toast } from "@/components/ui/toaster";
 import { ConfirmModal } from "@/components/ui/modal";
-import { DataTable, EmptyRow, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { formatJst, getPlayerBalance } from "@/lib/mock-store/selectors";
+
+function StatusPill({ status, label }: { status: string; label: string }) {
+  const map: Record<string, { bg: string; fg: string }> = {
+    requested: { bg: YELLOW, fg: INK },
+    approved: { bg: PINK, fg: "#fff" },
+    rejected: { bg: "#c4233b", fg: "#fff" },
+    completed: { bg: "#00963c", fg: "#fff" },
+    cancelled: { bg: "rgba(36,25,22,0.08)", fg: INK },
+  };
+  const s = map[status] ?? { bg: "rgba(36,25,22,0.08)", fg: INK };
+  return (
+    <span
+      className="inline-block rounded-full px-2.5 py-0.5 text-[10px] font-black tracking-[0.08em]"
+      style={{ background: s.bg, color: s.fg }}
+    >
+      {label}
+    </span>
+  );
+}
+
+function CategoryPill({ category }: { category: string }) {
+  const map: Record<string, { text: string; bg: string; fg: string }> = {
+    lodging: { text: "宿泊", bg: PINK, fg: "#fff" },
+    meal: { text: "食事", bg: YELLOW, fg: INK },
+  };
+  const s = map[category] ?? { text: "その他", bg: "rgba(36,25,22,0.08)", fg: INK };
+  return (
+    <span
+      className="inline-block rounded-full px-2.5 py-0.5 text-[10px] font-black tracking-[0.08em]"
+      style={{ background: s.bg, color: s.fg }}
+    >
+      {s.text}
+    </span>
+  );
+}
 
 export default function ExchangePage() {
   const { state, setState } = useMockStore();
@@ -19,7 +49,18 @@ export default function ExchangePage() {
   const [selected, setSelected] = useState<string | null>(null);
 
   if (auth.role !== "player") {
-    return <PageContainer><Card>プレイヤーとしてログインしてください。</Card></PageContainer>;
+    return (
+      <div className="min-h-screen" style={{ background: "#fffdf7", color: INK }}>
+        <div className="mx-auto max-w-[640px] px-4 pt-16 text-center">
+          <div
+            className="rounded-[24px] border p-8"
+            style={{ borderColor: INK, background: "#fff" }}
+          >
+            <p className="text-[14px] font-bold">プレイヤーとしてログインしてください。</p>
+          </div>
+        </div>
+      </div>
+    );
   }
   const playerId = auth.playerId;
   const balance = getPlayerBalance(state, playerId);
@@ -82,73 +123,156 @@ export default function ExchangePage() {
   }
 
   return (
-    <PageContainer>
-      <PageHeader title="ポイント交換" description="宿泊・食事券などへの交換リクエスト" />
+    <div className="min-h-screen" style={{ background: "#fffdf7", color: INK }}>
+      <div className="mx-auto max-w-[640px] px-4 pt-8 pb-16">
+        {/* Header */}
+        <div className="mb-8">
+          <span
+            className="inline-block rounded-full px-3 py-1 text-[10px] font-black tracking-[0.18em]"
+            style={{ background: PINK, color: "#fff" }}
+          >
+            EXCHANGE
+          </span>
+          <h1
+            className="mt-3"
+            style={{ ...headingEn, color: INK, fontSize: "clamp(32px, 10vw, 48px)" }}
+          >
+            Exchange.
+          </h1>
+          <p className="mt-2 text-[13px] leading-6" style={{ opacity: 0.72 }}>
+            宿泊・食事券などへの交換リクエスト
+          </p>
+        </div>
 
-      <Alert tone="info" className="mb-4">
-        現在の残高: <strong className="text-[18px] tabular-nums">{balance.toLocaleString()}pt</strong>
-        <br />
-        承認後の具体的なやり取りは公式LINE（モック: @poker-banana）で行います。
-      </Alert>
+        {/* Balance Alert */}
+        <div
+          className="mb-6 rounded-[24px] border p-5"
+          style={{ borderColor: INK, background: CREAM }}
+        >
+          <div className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>
+            YOUR BALANCE
+          </div>
+          <p className="mt-2 text-[28px] font-black tabular-nums">
+            {balance.toLocaleString()}
+            <span className="text-[13px] font-bold" style={{ opacity: 0.5 }}>pt</span>
+          </p>
+          <p className="mt-1 text-[12px] leading-5" style={{ opacity: 0.6 }}>
+            承認後の具体的なやり取りは公式LINE（モック: @poker-banana）で行います。
+          </p>
+        </div>
 
-      <div className="grid gap-4 md:grid-cols-2 mb-8">
-        {menus.map((m) => {
-          const canRequest = balance >= m.pricePoints;
-          return (
-            <Card key={m.id} className={canRequest ? "" : "opacity-60"}>
-              <div className="flex items-start justify-between mb-2">
-                <div>
-                  <StatusTag tone={m.category === "lodging" ? "info" : m.category === "meal" ? "warning" : "neutral"}>
-                    {m.category === "lodging" ? "宿泊" : m.category === "meal" ? "食事" : "その他"}
-                  </StatusTag>
-                  <h3 className="text-[16px] font-bold mt-2">{m.name}</h3>
-                  <p className="text-[13px] text-[#595959] mt-1">{m.description}</p>
-                </div>
-                <div className="text-right">
-                  <div className="text-[22px] font-bold tabular-nums">{m.pricePoints.toLocaleString()}<span className="text-[12px] font-normal">pt</span></div>
-                </div>
-              </div>
-              <div className="flex justify-end">
-                <Button disabled={!canRequest} onClick={() => setSelected(m.id)}>
-                  {canRequest ? "交換を申請" : "残高不足"}
-                </Button>
-              </div>
-            </Card>
-          );
-        })}
-      </div>
-
-      <h2 className="text-[18px] font-bold mb-3">申請履歴</h2>
-      <DataTable>
-        <THead>
-          <TR>
-            <TH>申請日時</TH>
-            <TH>メニュー</TH>
-            <TH className="text-right">使用pt</TH>
-            <TH>ステータス</TH>
-          </TR>
-        </THead>
-        <TBody>
-          {myRequests.length === 0 && <EmptyRow colSpan={4}>まだ申請がありません</EmptyRow>}
-          {myRequests.map((r) => {
-            const menu = state.exchangeMenus.find((m) => m.id === r.menuId);
+        {/* Exchange Menus */}
+        <div className="grid gap-3 md:grid-cols-2 mb-8">
+          {menus.map((m) => {
+            const canRequest = balance >= m.pricePoints;
             return (
-              <TR key={r.id}>
-                <TD>{formatJst(r.requestedAt)}</TD>
-                <TD>{menu?.name ?? "-"}</TD>
-                <TD className="text-right tabular-nums">{r.pointsUsed.toLocaleString()}pt</TD>
-                <TD>
-                  {r.status === "requested" && <StatusTag tone="warning">申請中</StatusTag>}
-                  {r.status === "approved" && <StatusTag tone="info">承認済</StatusTag>}
-                  {r.status === "rejected" && <StatusTag tone="danger">却下</StatusTag>}
-                  {r.status === "completed" && <StatusTag tone="success">完了</StatusTag>}
-                  {r.status === "cancelled" && <StatusTag tone="neutral">取消</StatusTag>}
-                </TD>
-              </TR>
+              <div
+                key={m.id}
+                className="rounded-[24px] border p-5 transition-opacity"
+                style={{
+                  borderColor: INK,
+                  background: "#fff",
+                  opacity: canRequest ? 1 : 0.5,
+                }}
+              >
+                <div className="flex items-start justify-between gap-3 mb-3">
+                  <div>
+                    <CategoryPill category={m.category} />
+                    <h3 className="mt-2 text-[15px] font-black">{m.name}</h3>
+                    <p className="mt-1 text-[12px] leading-5" style={{ opacity: 0.6 }}>
+                      {m.description}
+                    </p>
+                  </div>
+                  <div className="text-right whitespace-nowrap">
+                    <span className="text-[22px] font-black tabular-nums">
+                      {m.pricePoints.toLocaleString()}
+                    </span>
+                    <span className="text-[11px] font-bold" style={{ opacity: 0.5 }}>pt</span>
+                  </div>
+                </div>
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    disabled={!canRequest}
+                    onClick={() => setSelected(m.id)}
+                    className="inline-flex h-10 items-center justify-center rounded-full border px-5 text-[11px] font-black tracking-[0.1em] transition-colors disabled:cursor-not-allowed"
+                    style={{
+                      background: canRequest ? INK : "rgba(36,25,22,0.06)",
+                      color: canRequest ? "#fff" : INK,
+                      borderColor: INK,
+                      opacity: canRequest ? 1 : 0.4,
+                    }}
+                  >
+                    {canRequest ? "交換を申請" : "残高不足"}
+                  </button>
+                </div>
+              </div>
             );
           })}
-        </TBody>
-      </DataTable>
+        </div>
+
+        {/* Request History */}
+        <div className="mb-4">
+          <span
+            className="inline-block rounded-full px-3 py-1 text-[10px] font-black tracking-[0.18em]"
+            style={{ background: PINK, color: "#fff" }}
+          >
+            HISTORY
+          </span>
+          <h2
+            className="mt-3"
+            style={{ ...headingEn, color: INK, fontSize: "clamp(22px, 7vw, 32px)" }}
+          >
+            Requests.
+          </h2>
+        </div>
+
+        <div
+          className="overflow-hidden rounded-[24px] border"
+          style={{ borderColor: INK, background: "#fff" }}
+        >
+          {myRequests.length === 0 ? (
+            <div className="p-6 text-center">
+              <p className="text-[13px] font-bold" style={{ opacity: 0.5 }}>
+                まだ申請がありません
+              </p>
+            </div>
+          ) : (
+            <div className="divide-y" style={{ borderColor: "rgba(36,25,22,0.1)" }}>
+              {myRequests.map((r) => {
+                const menu = state.exchangeMenus.find((m) => m.id === r.menuId);
+                const statusLabels: Record<string, string> = {
+                  requested: "申請中",
+                  approved: "承認済",
+                  rejected: "却下",
+                  completed: "完了",
+                  cancelled: "取消",
+                };
+                return (
+                  <div key={r.id} className="px-4 py-3.5">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="text-[13px] font-black">
+                            {menu?.name ?? "-"}
+                          </span>
+                          <StatusPill status={r.status} label={statusLabels[r.status] ?? r.status} />
+                        </div>
+                        <p className="mt-1 text-[11px]" style={{ opacity: 0.4 }}>
+                          {formatJst(r.requestedAt)}
+                        </p>
+                      </div>
+                      <span className="text-[15px] font-black tabular-nums whitespace-nowrap">
+                        {r.pointsUsed.toLocaleString()}pt
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </div>
 
       <ConfirmModal
         open={selected !== null}
@@ -158,6 +282,6 @@ export default function ExchangePage() {
         description={`このリクエストは管理者の承認後、公式LINEで個別にやり取りします。残高から ${selected ? menus.find((m) => m.id === selected)?.pricePoints.toLocaleString() : ""} pt 差し引きます。`}
         confirmLabel="申請する"
       />
-    </PageContainer>
+    </div>
   );
 }

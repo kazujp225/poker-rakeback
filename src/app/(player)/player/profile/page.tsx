@@ -4,12 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { nanoid } from "nanoid";
 import { useMockStore } from "@/lib/mock-store/provider";
-import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { PageContainer, PageHeader } from "@/components/ui/page";
-import { FieldHelp, FieldLabel, FormRow, Input, Select } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
-import { StatusTag } from "@/components/ui/status-tag";
-import { Alert } from "@/components/ui/alert";
+import { INK, PINK, YELLOW, CREAM, headingEn } from "@/lib/theme";
 import { toast } from "@/components/ui/toaster";
 import { MockResetButton } from "@/components/mock-reset-button";
 import { zCardNumber } from "@/lib/validations/common";
@@ -20,15 +15,19 @@ import {
   getShopApprovalsForApplication,
 } from "@/lib/mock-store/selectors";
 
+const inputCls = "w-full rounded-[14px] border px-4 py-3 text-[14px] outline-none focus:ring-2 focus:ring-[#e4007f]/30";
+
 export default function ProfilePage() {
   const { state, setState } = useMockStore();
   const { auth } = state;
 
   if (auth.role !== "player") {
     return (
-      <PageContainer>
-        <Card><p>プレイヤーとしてログインしてください。</p></Card>
-      </PageContainer>
+      <div className="min-h-screen px-4 py-10" style={{ background: "#fffdf7", color: INK }}>
+        <div className="rounded-[24px] border px-6 py-8" style={{ borderColor: INK, background: "#fff" }}>
+          <p>プレイヤーとしてログインしてください。</p>
+        </div>
+      </div>
     );
   }
 
@@ -41,63 +40,77 @@ export default function ProfilePage() {
   const approvedRooms = getApprovedRoomsForPlayer(state, playerId);
 
   return (
-    <PageContainer>
-      <PageHeader title="マイページ" description="3段階登録の進捗と各種設定" />
+    <div className="min-h-screen px-4 py-10 max-w-3xl mx-auto" style={{ background: "#fffdf7", color: INK }}>
+      {/* Header */}
+      <div className="mb-8">
+        <h1 className="text-[40px] md:text-[56px] leading-none" style={headingEn}>My Page</h1>
+        <p className="text-[13px] mt-2 opacity-60">3段階登録の進捗と各種設定</p>
+      </div>
 
-      {/* 進捗ステップ（軽量版: テキストベース） */}
-      <Card className="mb-4">
-        <h3 className="text-[15px] font-bold mb-3">登録ステータス</h3>
+      {/* Step progress */}
+      <div
+        className="rounded-[24px] border px-6 py-5 mb-6"
+        style={{ borderColor: INK, background: "#fff" }}
+      >
+        <p className="text-[10px] font-black tracking-[0.18em] mb-3" style={{ color: PINK }}>REGISTRATION STATUS</p>
         <div className="flex items-center gap-2 flex-wrap">
-          <StepBadge label="①仮登録" active done />
-          <span className="text-[#d6d6d6]">→</span>
+          <StepBadge label="1. 仮登録" active done />
+          <span className="text-[12px] opacity-30">&rarr;</span>
           <StepBadge
-            label="②プロモ申込"
+            label="2. プロモ申込"
             active={player.registrationStage !== "tier1"}
             done={player.registrationStage === "tier2_approved" || player.registrationStage === "tier3"}
           />
-          <span className="text-[#d6d6d6]">→</span>
+          <span className="text-[12px] opacity-30">&rarr;</span>
           <StepBadge
-            label="③プレイヤーズカード"
+            label="3. プレイヤーズカード"
             active={player.registrationStage === "tier2_approved" || player.registrationStage === "tier3"}
             done={player.registrationStage === "tier3"}
           />
         </div>
-      </Card>
+      </div>
 
-      {/* ①仮登録 カード */}
-      <Card className="mb-4">
-        <CardHeader>
-          <div className="flex items-center justify-between">
-            <CardTitle>①仮登録情報</CardTitle>
-            <StatusTag tone="success">完了</StatusTag>
-          </div>
-          <CardDescription>登録時に入力した基本情報</CardDescription>
-        </CardHeader>
+      {/* Stage 1: Basic info */}
+      <div
+        className="rounded-[24px] border px-6 py-6 mb-6"
+        style={{ borderColor: INK, background: "#fff" }}
+      >
+        <div className="flex items-center justify-between mb-1">
+          <p className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>STEP 1</p>
+          <span
+            className="inline-block rounded-full px-3 py-0.5 text-[10px] font-black tracking-[0.18em]"
+            style={{ background: "#e6f9ec", color: "#00772f" }}
+          >
+            完了
+          </span>
+        </div>
+        <h3 className="text-[18px] font-bold mb-1">仮登録情報</h3>
+        <p className="text-[13px] opacity-50 mb-4">登録時に入力した基本情報</p>
         <div className="grid md:grid-cols-2 gap-4">
           <div>
-            <FieldLabel>本名（アルファベット）</FieldLabel>
-            <Input defaultValue={player.realNameAlpha} disabled />
+            <label className="text-[10px] font-black tracking-[0.18em] mb-2 block" style={{ color: PINK }}>本名（アルファベット）</label>
+            <input className={inputCls + " disabled:opacity-50"} style={{ borderColor: INK, background: CREAM, color: INK }} defaultValue={player.realNameAlpha} disabled />
           </div>
           <div>
-            <FieldLabel>生年月日</FieldLabel>
-            <Input defaultValue={player.dateOfBirth} disabled />
+            <label className="text-[10px] font-black tracking-[0.18em] mb-2 block" style={{ color: PINK }}>生年月日</label>
+            <input className={inputCls + " disabled:opacity-50"} style={{ borderColor: INK, background: CREAM, color: INK }} defaultValue={player.dateOfBirth} disabled />
           </div>
           <div>
-            <FieldLabel>スクリーンネーム</FieldLabel>
-            <Input defaultValue={player.screenName} disabled />
+            <label className="text-[10px] font-black tracking-[0.18em] mb-2 block" style={{ color: PINK }}>スクリーンネーム</label>
+            <input className={inputCls + " disabled:opacity-50"} style={{ borderColor: INK, background: CREAM, color: INK }} defaultValue={player.screenName} disabled />
           </div>
           <div>
-            <FieldLabel>メール</FieldLabel>
-            <Input defaultValue={player.email} disabled />
+            <label className="text-[10px] font-black tracking-[0.18em] mb-2 block" style={{ color: PINK }}>メール</label>
+            <input className={inputCls + " disabled:opacity-50"} style={{ borderColor: INK, background: CREAM, color: INK }} defaultValue={player.email} disabled />
           </div>
           <div>
-            <FieldLabel>電話番号（任意）</FieldLabel>
-            <Input defaultValue={player.phone ?? ""} disabled />
+            <label className="text-[10px] font-black tracking-[0.18em] mb-2 block" style={{ color: PINK }}>電話番号（任意）</label>
+            <input className={inputCls + " disabled:opacity-50"} style={{ borderColor: INK, background: CREAM, color: INK }} defaultValue={player.phone ?? ""} disabled />
           </div>
         </div>
-      </Card>
+      </div>
 
-      {/* ②プロモ申込 カード */}
+      {/* Stage 2: Promo application */}
       <Tier2Card
         player={player}
         application={application}
@@ -105,7 +118,6 @@ export default function ProfilePage() {
         onSubmit={(countryId, visitStart, visitEnd) => {
           const appId = `pa-${nanoid(8)}`;
           const now = new Date().toISOString();
-          // shopApprovals は admin 承認時に一斉生成する設計のため、ここでは作らない。
           setState((prev) => ({
             ...prev,
             players: prev.players.map((p) =>
@@ -130,7 +142,7 @@ export default function ProfilePage() {
         }}
       />
 
-      {/* ③プレイヤーズカード カード */}
+      {/* Stage 3: Player cards */}
       <PlayerCardsCard
         playerId={playerId}
         approvedRooms={approvedRooms}
@@ -166,35 +178,38 @@ export default function ProfilePage() {
         }}
       />
 
-      {/* 稼働可能日 */}
-      <Card className="mb-4">
-        <CardHeader>
-          <CardTitle>稼働可能日</CardTitle>
-          <CardDescription>プレイ予定の期間と時間帯を登録</CardDescription>
-        </CardHeader>
+      {/* Availability link */}
+      <div
+        className="rounded-[24px] border px-6 py-6 mb-6"
+        style={{ borderColor: INK, background: "#fff" }}
+      >
+        <p className="text-[10px] font-black tracking-[0.18em] mb-1" style={{ color: PINK }}>AVAILABILITY</p>
+        <h3 className="text-[18px] font-bold mb-1">稼働可能日</h3>
+        <p className="text-[13px] opacity-50 mb-4">プレイ予定の期間と時間帯を登録</p>
         <Link href="/player/availability">
-          <Button variant="secondary">稼働可能日を管理する</Button>
+          <button
+            className="rounded-full border-2 px-6 py-3 text-[14px] font-bold transition-opacity hover:opacity-80"
+            style={{ borderColor: INK, background: "#fff", color: INK }}
+          >
+            稼働可能日を管理する
+          </button>
         </Link>
-      </Card>
+      </div>
 
       <div className="mt-8">
         <MockResetButton />
       </div>
-    </PageContainer>
+    </div>
   );
 }
 
 function StepBadge({ label, active, done }: { label: string; active: boolean; done: boolean }) {
+  const bg = done ? PINK : active ? YELLOW : "#f0f0f0";
+  const fg = done ? "#fff" : active ? INK : "#999";
   return (
     <span
-      className={
-        "inline-flex items-center h-7 px-2 rounded-[6px] text-[12px] font-bold " +
-        (done
-          ? "bg-[#dff5e6] text-[#00772f]"
-          : active
-          ? "bg-[#fff4d6] text-[#a86600]"
-          : "bg-[#f0f4fa] text-[#8c8989]")
-      }
+      className="inline-flex items-center h-7 px-3 rounded-full text-[11px] font-black tracking-[0.08em]"
+      style={{ background: bg, color: fg }}
     >
       {label}
     </span>
@@ -247,95 +262,167 @@ function Tier2Card({
     setFlight("");
   }
 
+  const statusBadge = hasActive
+    ? application?.adminStatus === "approved"
+      ? { text: "管理者承認済", bg: "#e6f9ec", fg: "#00772f" }
+      : { text: "管理者承認待ち", bg: YELLOW, fg: INK }
+    : { text: "未申込", bg: "#f0f0f0", fg: "#999" };
+
   return (
-    <Card className="mb-4">
-      <CardHeader>
-        <div className="flex items-center justify-between">
-          <CardTitle>②プロモ申込</CardTitle>
-          {hasActive ? (
-            application?.adminStatus === "approved" ? (
-              <StatusTag tone="success">管理者承認済</StatusTag>
-            ) : (
-              <StatusTag tone="warning">管理者承認待ち</StatusTag>
-            )
-          ) : (
-            <StatusTag tone="neutral">未申込</StatusTag>
-          )}
-        </div>
-        <CardDescription>パスポート・フライトチケット画像を提出し、管理者承認と対象店舗の認証を受けます</CardDescription>
-      </CardHeader>
+    <div
+      className="rounded-[24px] border px-6 py-6 mb-6"
+      style={{ borderColor: INK, background: "#fff" }}
+    >
+      <div className="flex items-center justify-between mb-1">
+        <p className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>STEP 2</p>
+        <span
+          className="inline-block rounded-full px-3 py-0.5 text-[10px] font-black tracking-[0.18em]"
+          style={{ background: statusBadge.bg, color: statusBadge.fg }}
+        >
+          {statusBadge.text}
+        </span>
+      </div>
+      <h3 className="text-[18px] font-bold mb-1">プロモ申込</h3>
+      <p className="text-[13px] opacity-50 mb-4">パスポート・フライトチケット画像を提出し、管理者承認と対象店舗の認証を受けます</p>
 
       {hasActive && application ? (
-        <div className="space-y-3">
-          <div className="text-[14px] text-[#323232]">
+        <div className="space-y-4">
+          <div className="text-[14px]">
             訪問予定: <strong>{application.visitStartDate} 〜 {application.visitEndDate}</strong>
           </div>
-          <Alert tone={application.adminStatus === "approved" ? "success" : "warning"}>
-            <div>
+          <div
+            className="rounded-[14px] border px-4 py-3"
+            style={{
+              borderColor: application.adminStatus === "approved" ? "#00772f" : YELLOW,
+              background: application.adminStatus === "approved" ? "#e6f9ec" : CREAM,
+            }}
+          >
+            <p className="text-[13px]">
               管理者承認: {application.adminStatus === "approved" ? "完了" : "確認中"}　／
               店舗認証: {approvedCount}/{totalCount} 店舗
-            </div>
-          </Alert>
+            </p>
+          </div>
           <div>
-            <h4 className="text-[13px] font-bold mb-2 text-[#595959]">店舗別の認証状況</h4>
-            <ul className="divide-y divide-[#e7e7e7] border border-[#e7e7e7] rounded-[8px]">
+            <p className="text-[10px] font-black tracking-[0.18em] mb-2" style={{ color: PINK }}>SHOP APPROVALS</p>
+            <div className="rounded-[14px] border overflow-hidden" style={{ borderColor: INK + "30" }}>
               {shopApprovals.map((sa) => {
                 const room = state.rooms.find((r) => r.id === sa.roomId);
+                const badge =
+                  sa.shopStatus === "approved"
+                    ? { text: "承認", bg: "#e6f9ec", fg: "#00772f" }
+                    : sa.shopStatus === "pending"
+                    ? { text: "認証待ち", bg: YELLOW, fg: INK }
+                    : { text: `却下${sa.rejectReason ? `（${sa.rejectReason}）` : ""}`, bg: "#fce4ec", fg: "#c62828" };
                 return (
-                  <li key={sa.id} className="flex items-center justify-between px-3 h-11">
-                    <span className="text-[14px] text-[#323232]">{room?.name ?? sa.roomId}</span>
-                    {sa.shopStatus === "approved" ? (
-                      <StatusTag tone="success">承認</StatusTag>
-                    ) : sa.shopStatus === "pending" ? (
-                      <StatusTag tone="warning">認証待ち</StatusTag>
-                    ) : (
-                      <StatusTag tone="danger">却下{sa.rejectReason ? `（${sa.rejectReason}）` : ""}</StatusTag>
-                    )}
-                  </li>
+                  <div
+                    key={sa.id}
+                    className="flex items-center justify-between px-4 py-3 border-b last:border-b-0"
+                    style={{ borderColor: INK + "15" }}
+                  >
+                    <span className="text-[14px]">{room?.name ?? sa.roomId}</span>
+                    <span
+                      className="inline-block rounded-full px-3 py-0.5 text-[10px] font-black tracking-[0.18em]"
+                      style={{ background: badge.bg, color: badge.fg }}
+                    >
+                      {badge.text}
+                    </span>
+                  </div>
                 );
               })}
               {shopApprovals.length === 0 && (
-                <li className="px-3 py-3 text-center text-[#8c8989] text-[13px]">対象店舗がありません</li>
+                <div className="px-4 py-4 text-center text-[13px] opacity-50">対象店舗がありません</div>
               )}
-            </ul>
+            </div>
           </div>
         </div>
       ) : (
-        <form onSubmit={handleSubmit} className="space-y-3">
-          <FormRow>
-            <FieldLabel required>訪問予定国</FieldLabel>
-            <Select value={countryId} onChange={(e) => setCountryId(e.target.value)}>
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div>
+            <label className="text-[10px] font-black tracking-[0.18em] mb-2 block" style={{ color: PINK }}>
+              訪問予定国 <span className="text-[#c62828]">*</span>
+            </label>
+            <select
+              className={inputCls + " appearance-none"}
+              style={{ borderColor: INK, background: "#fff", color: INK }}
+              value={countryId}
+              onChange={(e) => setCountryId(e.target.value)}
+            >
               {state.countries.filter((c) => c.status === "active").map((c) => (
                 <option key={c.id} value={c.id}>{c.name}</option>
               ))}
-            </Select>
-          </FormRow>
-          <div className="grid grid-cols-2 gap-3">
-            <FormRow>
-              <FieldLabel required>訪問開始日</FieldLabel>
-              <Input type="date" value={visitStart} onChange={(e) => setVisitStart(e.target.value)} />
-            </FormRow>
-            <FormRow>
-              <FieldLabel required>訪問終了日</FieldLabel>
-              <Input type="date" value={visitEnd} onChange={(e) => setVisitEnd(e.target.value)} />
-            </FormRow>
+            </select>
           </div>
-          <FormRow>
-            <FieldLabel required>パスポート顔写真</FieldLabel>
-            <Input type="file" accept="image/*" onChange={(e) => handleFile(e, setPassport)} />
-            <FieldHelp>{passport ? `選択中: ${passport}` : "JPEG/PNG/WebP、最大10MB"}</FieldHelp>
-          </FormRow>
-          <FormRow>
-            <FieldLabel required>フライトチケット画像</FieldLabel>
-            <Input type="file" accept="image/*" onChange={(e) => handleFile(e, setFlight)} />
-            <FieldHelp>{flight ? `選択中: ${flight}` : "JPEG/PNG/WebP、最大10MB"}</FieldHelp>
-          </FormRow>
-          <Button type="submit" size="lg" fullWidth disabled={player.registrationStage === "tier2_applied"}>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="text-[10px] font-black tracking-[0.18em] mb-2 block" style={{ color: PINK }}>
+                訪問開始日 <span className="text-[#c62828]">*</span>
+              </label>
+              <input
+                type="date"
+                className={inputCls}
+                style={{ borderColor: INK, background: "#fff", color: INK }}
+                value={visitStart}
+                onChange={(e) => setVisitStart(e.target.value)}
+              />
+            </div>
+            <div>
+              <label className="text-[10px] font-black tracking-[0.18em] mb-2 block" style={{ color: PINK }}>
+                訪問終了日 <span className="text-[#c62828]">*</span>
+              </label>
+              <input
+                type="date"
+                className={inputCls}
+                style={{ borderColor: INK, background: "#fff", color: INK }}
+                value={visitEnd}
+                onChange={(e) => setVisitEnd(e.target.value)}
+              />
+            </div>
+          </div>
+          <div>
+            <label className="text-[10px] font-black tracking-[0.18em] mb-2 block" style={{ color: PINK }}>
+              パスポート顔写真 <span className="text-[#c62828]">*</span>
+            </label>
+            <div
+              className="rounded-[14px] border-2 border-dashed px-4 py-6 text-center"
+              style={{ borderColor: INK + "40", background: CREAM }}
+            >
+              <input
+                type="file"
+                accept="image/*"
+                className="text-[13px]"
+                onChange={(e) => handleFile(e, setPassport)}
+              />
+            </div>
+            <p className="text-[12px] mt-1 opacity-50">{passport ? `選択中: ${passport}` : "JPEG/PNG/WebP、最大10MB"}</p>
+          </div>
+          <div>
+            <label className="text-[10px] font-black tracking-[0.18em] mb-2 block" style={{ color: PINK }}>
+              フライトチケット画像 <span className="text-[#c62828]">*</span>
+            </label>
+            <div
+              className="rounded-[14px] border-2 border-dashed px-4 py-6 text-center"
+              style={{ borderColor: INK + "40", background: CREAM }}
+            >
+              <input
+                type="file"
+                accept="image/*"
+                className="text-[13px]"
+                onChange={(e) => handleFile(e, setFlight)}
+              />
+            </div>
+            <p className="text-[12px] mt-1 opacity-50">{flight ? `選択中: ${flight}` : "JPEG/PNG/WebP、最大10MB"}</p>
+          </div>
+          <button
+            type="submit"
+            className="w-full rounded-full border-2 px-6 py-4 text-[15px] font-bold transition-opacity hover:opacity-80 disabled:opacity-40"
+            style={{ borderColor: INK, background: PINK, color: "#fff" }}
+            disabled={player.registrationStage === "tier2_applied"}
+          >
             プロモ申込を送信する
-          </Button>
+          </button>
         </form>
       )}
-    </Card>
+    </div>
   );
 }
 
@@ -350,23 +437,34 @@ function PlayerCardsCard({
 }) {
   const canRegister = approvedRooms.length > 0;
 
+  const statusBadge = canRegister
+    ? { text: "登録可", bg: PINK, fg: "#fff" }
+    : { text: "STEP 2 承認後に利用可", bg: "#f0f0f0", fg: "#999" };
+
   return (
-    <Card className="mb-4">
-      <CardHeader>
-        <div className="flex items-center justify-between">
-          <CardTitle>③プレイヤーズカード番号</CardTitle>
-          {canRegister ? (
-            <StatusTag tone="info">登録可</StatusTag>
-          ) : (
-            <StatusTag tone="neutral">②承認後に利用可</StatusTag>
-          )}
-        </div>
-        <CardDescription>承認された店舗ごとにカード番号を登録</CardDescription>
-      </CardHeader>
+    <div
+      className="rounded-[24px] border px-6 py-6 mb-6"
+      style={{ borderColor: INK, background: "#fff" }}
+    >
+      <div className="flex items-center justify-between mb-1">
+        <p className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>STEP 3</p>
+        <span
+          className="inline-block rounded-full px-3 py-0.5 text-[10px] font-black tracking-[0.18em]"
+          style={{ background: statusBadge.bg, color: statusBadge.fg }}
+        >
+          {statusBadge.text}
+        </span>
+      </div>
+      <h3 className="text-[18px] font-bold mb-1">プレイヤーズカード番号</h3>
+      <p className="text-[13px] opacity-50 mb-4">承認された店舗ごとにカード番号を登録</p>
+
       {!canRegister ? (
-        <Alert tone="info">
-          まだ承認された店舗がありません。②プロモ申込の承認が完了するとこの項目が有効になります。
-        </Alert>
+        <div
+          className="rounded-[14px] border px-4 py-3"
+          style={{ borderColor: INK + "30", background: CREAM }}
+        >
+          <p className="text-[13px]">まだ承認された店舗がありません。プロモ申込の承認が完了するとこの項目が有効になります。</p>
+        </div>
       ) : (
         <div className="space-y-3">
           {approvedRooms.map((room) => (
@@ -379,7 +477,7 @@ function PlayerCardsCard({
           ))}
         </div>
       )}
-    </Card>
+    </div>
   );
 }
 
@@ -397,18 +495,32 @@ function PlayerCardRow({
   const [cardNumber, setCardNumber] = useState(existing?.cardNumber ?? "");
 
   return (
-    <div className="border border-[#e7e7e7] rounded-[8px] p-3">
-      <div className="flex items-center justify-between mb-2">
+    <div
+      className="rounded-[14px] border px-4 py-4"
+      style={{ borderColor: INK + "30", background: CREAM }}
+    >
+      <div className="flex items-center justify-between mb-3">
         <span className="text-[14px] font-bold">{room.name}</span>
-        {existing && <StatusTag tone="success">登録済</StatusTag>}
+        {existing && (
+          <span
+            className="inline-block rounded-full px-3 py-0.5 text-[10px] font-black tracking-[0.18em]"
+            style={{ background: "#e6f9ec", color: "#00772f" }}
+          >
+            登録済
+          </span>
+        )}
       </div>
       <div className="flex gap-2">
-        <Input
+        <input
           placeholder="12345678"
+          className={inputCls}
+          style={{ borderColor: INK, background: "#fff", color: INK }}
           value={cardNumber}
           onChange={(e) => setCardNumber(e.target.value)}
         />
-        <Button
+        <button
+          className="shrink-0 rounded-full border-2 px-5 py-3 text-[13px] font-bold transition-opacity hover:opacity-80 disabled:opacity-40"
+          style={{ borderColor: INK, background: PINK, color: "#fff" }}
           onClick={() => {
             const parsed = zCardNumber.safeParse(cardNumber);
             if (!parsed.success) {
@@ -420,7 +532,7 @@ function PlayerCardRow({
           disabled={cardNumber.trim().length === 0 || cardNumber.trim() === existing?.cardNumber}
         >
           保存
-        </Button>
+        </button>
       </div>
     </div>
   );

@@ -1,16 +1,17 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import { useMockStore } from "@/lib/mock-store/provider";
 import { useRequireRole } from "@/lib/mock-store/use-require-role";
-import { cn } from "@/lib/cn";
+import { INK, PINK, YELLOW, headingEn } from "@/lib/theme";
 
 const tabs = [
-  { href: "/shop/dashboard", label: "席" },
-  { href: "/shop/promo-approvals", label: "認証" },
-  { href: "/shop/sessions", label: "履歴" },
-  { href: "/shop/more", label: "その他" },
+  { href: "/shop/dashboard", label: "席", labelEn: "SEAT" },
+  { href: "/shop/promo-approvals", label: "認証", labelEn: "AUTH" },
+  { href: "/shop/sessions", label: "履歴", labelEn: "LOG" },
+  { href: "/shop/more", label: "その他", labelEn: "MORE" },
 ];
 
 export function ShopFrame({ children }: { children: React.ReactNode }) {
@@ -21,10 +22,10 @@ export function ShopFrame({ children }: { children: React.ReactNode }) {
 
   if (state.auth.role !== "shop_staff") {
     return (
-      <div className="min-h-screen bg-[#f8f9fb]">
-        <div className="max-w-[560px] mx-auto p-6">
-          <p className="text-[14px] text-[#323232] mb-3">店舗スタッフとしてログインしてください。</p>
-          <Link href="/login" className="text-[#2864f0] underline">ログインへ</Link>
+      <div className="min-h-screen" style={{ background: "#fffdf7", color: INK }}>
+        <div className="mx-auto max-w-[560px] p-6">
+          <p className="text-[14px]">店舗スタッフとしてログインしてください。</p>
+          <Link href="/login" className="mt-2 inline-block font-bold" style={{ color: PINK }}>ログインへ</Link>
         </div>
       </div>
     );
@@ -39,33 +40,47 @@ export function ShopFrame({ children }: { children: React.ReactNode }) {
   ).length;
 
   return (
-    <div className="min-h-screen pb-20 bg-[#f8f9fb]">
-      <header className="sticky top-0 z-30 bg-white border-b border-[#e7e7e7]">
-        <div className="max-w-[560px] mx-auto px-4 h-14 flex items-center justify-between">
-          <Link href="/shop/dashboard" className="font-bold text-[15px] text-[#323232]">
-            Poker Banana
+    <div className="min-h-screen pb-[72px]" style={{ background: "#fffdf7", color: INK }}>
+      <header
+        className="sticky top-0 z-30 border-b"
+        style={{ borderColor: INK, background: "rgba(255,253,247,0.92)", backdropFilter: "blur(14px)" }}
+      >
+        <div className="mx-auto flex h-14 max-w-[560px] items-center justify-between px-4">
+          <Link href="/shop/dashboard" className="flex items-center gap-2.5">
+            <span className="relative block h-7 w-7 rounded-full border" style={{ borderColor: INK, background: YELLOW }}>
+              <span className="ants-bob absolute inset-0 block">
+                <Image src="/monkey/monkey-01.png" alt="" fill className="object-contain p-0.5" />
+              </span>
+            </span>
+            <div>
+              <div className="text-[8px] font-black tracking-[0.18em]" style={{ color: PINK }}>POKER BANANA</div>
+              <div style={{ ...headingEn, color: INK, fontSize: 15 }}>shop.</div>
+            </div>
           </Link>
-          <button
-            onClick={() => {
-              signOut();
-              router.push("/login");
-            }}
-            className="text-[13px] text-[#2864f0] font-bold"
-          >
-            ログアウト
-          </button>
-        </div>
-        <div className="max-w-[560px] mx-auto px-4 pb-2 flex items-center gap-2 text-[12px]">
-          <span className="inline-block px-2 h-5 rounded-[4px] bg-[#f0f4fa] text-[#1e46aa] font-bold leading-5">店舗</span>
-          <span className="text-[#595959] truncate">{room?.name}</span>
-          <span className="text-[#8c8989] ml-auto">{staff?.name}</span>
+          <div className="flex items-center gap-3">
+            <div className="text-right">
+              <div className="text-[10px] font-black" style={{ color: PINK }}>{room?.name ?? "—"}</div>
+              <div className="text-[10px]" style={{ opacity: 0.5 }}>{staff?.name}</div>
+            </div>
+            <button
+              type="button"
+              onClick={() => { signOut(); router.push("/login"); }}
+              className="rounded-full border px-3 py-1 text-[10px] font-black tracking-[0.08em]"
+              style={{ borderColor: "rgba(36,25,22,0.2)", color: INK }}
+            >
+              OUT
+            </button>
+          </div>
         </div>
       </header>
 
-      <main className="max-w-[560px] mx-auto">{children}</main>
+      <main className="mx-auto max-w-[560px]">{children}</main>
 
-      <nav className="fixed bottom-0 left-0 right-0 bg-white border-t border-[#e7e7e7] z-40">
-        <div className="max-w-[560px] mx-auto grid grid-cols-4">
+      <nav
+        className="fixed bottom-0 left-0 right-0 z-40 border-t"
+        style={{ borderColor: INK, background: "#fffdf7" }}
+      >
+        <div className="mx-auto grid max-w-[560px] grid-cols-4">
           {tabs.map((t) => {
             const active = pathname?.startsWith(t.href);
             const badge = t.href === "/shop/promo-approvals" && pendingApprovals > 0 ? pendingApprovals : null;
@@ -73,16 +88,23 @@ export function ShopFrame({ children }: { children: React.ReactNode }) {
               <Link
                 key={t.href}
                 href={t.href}
-                className={cn(
-                  "flex items-center justify-center h-16 text-[13px] border-t-2 relative",
-                  active
-                    ? "text-[#2864f0] font-bold border-[#2864f0]"
-                    : "text-[#595959] border-transparent"
-                )}
+                className="relative flex flex-col items-center justify-center py-2.5"
+                style={{ borderTop: active ? `2px solid ${PINK}` : "2px solid transparent" }}
               >
-                {t.label}
+                <span
+                  className="text-[9px] font-black tracking-[0.12em]"
+                  style={{ color: active ? PINK : "rgba(36,25,22,0.35)" }}
+                >
+                  {t.labelEn}
+                </span>
+                <span
+                  className="mt-0.5 text-[11px] font-bold"
+                  style={{ color: active ? INK : "rgba(36,25,22,0.45)" }}
+                >
+                  {t.label}
+                </span>
                 {badge !== null && (
-                  <span className="absolute top-2 right-4 text-[10px] font-bold bg-[#dc1e32] text-white rounded-full h-4 min-w-4 px-1 flex items-center justify-center">
+                  <span className="absolute right-3 top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#dc1e32] px-1 text-[10px] font-bold text-white">
                     {badge}
                   </span>
                 )}

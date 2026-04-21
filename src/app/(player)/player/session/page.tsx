@@ -2,20 +2,7 @@
 
 import Link from "next/link";
 import { useMockStore } from "@/lib/mock-store/provider";
-import { PageContainer, PageHeader } from "@/components/ui/page";
-import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Alert } from "@/components/ui/alert";
-import { StatusTag } from "@/components/ui/status-tag";
-import {
-  DataTable,
-  EmptyRow,
-  TBody,
-  TD,
-  TH,
-  THead,
-  TR,
-} from "@/components/ui/table";
+import { INK, PINK, YELLOW, CREAM, headingEn } from "@/lib/theme";
 import {
   formatJst,
   formatMinutes,
@@ -28,9 +15,11 @@ export default function SessionIndexPage() {
   const { auth } = state;
   if (auth.role !== "player") {
     return (
-      <PageContainer>
-        <Card><p>プレイヤーとしてログインしてください。</p></Card>
-      </PageContainer>
+      <div className="min-h-screen px-4 py-10" style={{ background: "#fffdf7", color: INK }}>
+        <div className="rounded-[24px] border px-6 py-8" style={{ borderColor: INK, background: "#fff" }}>
+          <p>プレイヤーとしてログインしてください。</p>
+        </div>
+      </div>
     );
   }
   const playerId = auth.playerId;
@@ -40,66 +29,112 @@ export default function SessionIndexPage() {
     .sort((a, b) => (a.startedAt < b.startedAt ? 1 : -1));
 
   return (
-    <PageContainer>
-      <PageHeader title="稼働" description="稼働の開始・再開・履歴" />
+    <div className="min-h-screen px-4 py-10 max-w-3xl mx-auto" style={{ background: "#fffdf7", color: INK }}>
+      {/* Header */}
+      <div className="mb-8">
+        <h1 className="text-[40px] md:text-[56px] leading-none" style={headingEn}>Session</h1>
+        <p className="text-[13px] mt-2 opacity-60">稼働の開始・再開・履歴</p>
+      </div>
 
+      {/* Active session card */}
       {active ? (
-        <Card className="mb-4 bg-[#e3ecfd] !border-[#2864f0]/40">
-          <div className="flex items-center justify-between mb-2">
-            <StatusTag tone="info">
-              {active.status === "active" ? "稼働中" : "休憩中"}
-            </StatusTag>
-            <span className="text-[12px] text-[#8c8989]">開始: {formatJst(active.startedAt)}</span>
+        <div
+          className="rounded-[24px] border-2 px-6 py-6 mb-6"
+          style={{ borderColor: YELLOW, background: CREAM }}
+        >
+          <div className="flex items-center justify-between mb-3">
+            <span
+              className="inline-block rounded-full px-3 py-1 text-[11px] font-black tracking-[0.18em]"
+              style={{ background: PINK, color: "#fff" }}
+            >
+              {active.status === "active" ? "ACTIVE" : "BREAK"}
+            </span>
+            <span className="text-[12px] opacity-50">開始: {formatJst(active.startedAt)}</span>
           </div>
-          <h2 className="text-[18px] font-bold mb-1">{getRoomById(state, active.roomId)?.name}</h2>
-          <p className="text-[14px] text-[#595959] mb-3">
+          <h2 className="text-[20px] font-bold mb-1">{getRoomById(state, active.roomId)?.name}</h2>
+          <p className="text-[14px] opacity-60 mb-4">
             {active.currentRateLabel} ／ 席#{active.currentSeatNo}
           </p>
-          <Link href="/player/session/active"><Button>稼働画面へ</Button></Link>
-        </Card>
+          <Link href="/player/session/active">
+            <button
+              className="rounded-full border-2 px-6 py-3 text-[14px] font-bold transition-opacity hover:opacity-80"
+              style={{ borderColor: INK, background: PINK, color: "#fff" }}
+            >
+              稼働画面へ
+            </button>
+          </Link>
+        </div>
       ) : (
-        <Alert tone="info" title="稼働を開始できます">
-          承認済みの店舗を選んでセッションを開始してください。
-        </Alert>
+        <div
+          className="rounded-[24px] border px-6 py-5 mb-6"
+          style={{ borderColor: INK, background: CREAM }}
+        >
+          <p className="text-[10px] font-black tracking-[0.18em] mb-1" style={{ color: PINK }}>INFO</p>
+          <p className="text-[14px]">承認済みの店舗を選んでセッションを開始してください。</p>
+        </div>
       )}
 
-      <div className="flex justify-end my-4">
+      {/* Start button */}
+      <div className="flex justify-end mb-8">
         <Link href="/player/session/start">
-          <Button disabled={!!active}>新しい稼働を開始</Button>
+          <button
+            className="rounded-full border-2 px-6 py-3 text-[14px] font-bold transition-opacity hover:opacity-80 disabled:opacity-40"
+            style={{ borderColor: INK, background: PINK, color: "#fff" }}
+            disabled={!!active}
+          >
+            新しい稼働を開始
+          </button>
         </Link>
       </div>
 
-      <DataTable>
-        <THead>
-          <TR>
-            <TH>開始日時</TH>
-            <TH>店舗</TH>
-            <TH>レート</TH>
-            <TH className="text-right">実稼働</TH>
-            <TH className="text-right">休憩</TH>
-            <TH>ステータス</TH>
-          </TR>
-        </THead>
-        <TBody>
-          {history.length === 0 && <EmptyRow colSpan={6}>まだ稼働履歴がありません</EmptyRow>}
+      {/* History */}
+      <div className="mb-4">
+        <p className="text-[10px] font-black tracking-[0.18em] mb-4" style={{ color: PINK }}>HISTORY</p>
+      </div>
+
+      {history.length === 0 ? (
+        <div
+          className="rounded-[24px] border px-6 py-8 text-center"
+          style={{ borderColor: INK, background: "#fff" }}
+        >
+          <p className="text-[14px] opacity-50">まだ稼働履歴がありません</p>
+        </div>
+      ) : (
+        <div className="space-y-3">
           {history.map((s) => (
-            <TR key={s.id}>
-              <TD>{formatJst(s.startedAt)}</TD>
-              <TD>{getRoomById(state, s.roomId)?.name}</TD>
-              <TD>{s.currentRateLabel ?? "-"}</TD>
-              <TD className="text-right tabular-nums">{formatMinutes(s.totalPlayMinutes ?? 0)}</TD>
-              <TD className="text-right tabular-nums">{formatMinutes(s.totalBreakMinutes ?? 0)}</TD>
-              <TD>
+            <div
+              key={s.id}
+              className="rounded-[24px] border px-5 py-4"
+              style={{ borderColor: INK, background: "#fff" }}
+            >
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-[12px] opacity-50 tabular-nums">{formatJst(s.startedAt)}</span>
                 {s.status === "completed" ? (
-                  <StatusTag tone="success">完了</StatusTag>
+                  <span
+                    className="inline-block rounded-full px-3 py-0.5 text-[10px] font-black tracking-[0.18em]"
+                    style={{ background: "#e6f9ec", color: "#00772f" }}
+                  >
+                    完了
+                  </span>
                 ) : (
-                  <StatusTag tone="danger">強制終了</StatusTag>
+                  <span
+                    className="inline-block rounded-full px-3 py-0.5 text-[10px] font-black tracking-[0.18em]"
+                    style={{ background: "#fce4ec", color: "#c62828" }}
+                  >
+                    強制終了
+                  </span>
                 )}
-              </TD>
-            </TR>
+              </div>
+              <p className="text-[15px] font-bold mb-1">{getRoomById(state, s.roomId)?.name}</p>
+              <div className="flex items-center gap-4 text-[13px] opacity-60">
+                <span>{s.currentRateLabel ?? "-"}</span>
+                <span className="tabular-nums">稼働 {formatMinutes(s.totalPlayMinutes ?? 0)}</span>
+                <span className="tabular-nums">休憩 {formatMinutes(s.totalBreakMinutes ?? 0)}</span>
+              </div>
+            </div>
           ))}
-        </TBody>
-      </DataTable>
-    </PageContainer>
+        </div>
+      )}
+    </div>
   );
 }

@@ -3,13 +3,8 @@
 import { useState } from "react";
 import { nanoid } from "nanoid";
 import { useMockStore } from "@/lib/mock-store/provider";
-import { PageContainer, PageHeader } from "@/components/ui/page";
-import { Card } from "@/components/ui/card";
-import { FieldLabel, FormRow, Input, Select } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
-import { StatusTag } from "@/components/ui/status-tag";
+import { INK, PINK, YELLOW, CREAM, headingEn } from "@/lib/theme";
 import { toast } from "@/components/ui/toaster";
-import { DataTable, EmptyRow, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { getCountryById, formatJstDate } from "@/lib/mock-store/selectors";
 import type { TimeSlot } from "@/lib/mock-store/types";
 
@@ -29,7 +24,18 @@ export default function AvailabilityPage() {
   const [slots, setSlots] = useState<Record<TimeSlot, boolean>>({ morning: false, afternoon: false, evening: true, night: false });
 
   if (auth.role !== "player") {
-    return <PageContainer><Card>プレイヤーとしてログインしてください。</Card></PageContainer>;
+    return (
+      <div className="min-h-screen" style={{ background: "#fffdf7", color: INK }}>
+        <div className="mx-auto max-w-[640px] px-4 pt-16 text-center">
+          <div
+            className="rounded-[24px] border p-8"
+            style={{ borderColor: INK, background: "#fff" }}
+          >
+            <p className="text-[14px] font-bold">プレイヤーとしてログインしてください。</p>
+          </div>
+        </div>
+      </div>
+    );
   }
   const playerId = auth.playerId;
   const mine = state.availabilities.filter((a) => a.playerId === playerId);
@@ -72,72 +78,181 @@ export default function AvailabilityPage() {
   }
 
   return (
-    <PageContainer>
-      <PageHeader title="稼働可能日" description="訪問予定の日程と時間帯を登録" />
+    <div className="min-h-screen" style={{ background: "#fffdf7", color: INK }}>
+      <div className="mx-auto max-w-[640px] px-4 pt-8 pb-16">
+        {/* Header */}
+        <div className="mb-8">
+          <span
+            className="inline-block rounded-full px-3 py-1 text-[10px] font-black tracking-[0.18em]"
+            style={{ background: PINK, color: "#fff" }}
+          >
+            SCHEDULE
+          </span>
+          <h1
+            className="mt-3"
+            style={{ ...headingEn, color: INK, fontSize: "clamp(32px, 10vw, 48px)" }}
+          >
+            Availability.
+          </h1>
+          <p className="mt-2 text-[13px] leading-6" style={{ opacity: 0.72 }}>
+            訪問予定の日程と時間帯を登録
+          </p>
+        </div>
 
-      <Card className="mb-6 max-w-[640px]">
-        <form onSubmit={add}>
-          <FormRow>
-            <FieldLabel required>訪問国</FieldLabel>
-            <Select value={countryId} onChange={(e) => setCountryId(e.target.value)}>
-              {state.countries.filter((c) => c.status === "active").map((c) => (
-                <option key={c.id} value={c.id}>{c.name}</option>
-              ))}
-            </Select>
-          </FormRow>
-          <div className="grid grid-cols-2 gap-3">
-            <FormRow>
-              <FieldLabel required>開始日</FieldLabel>
-              <Input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
-            </FormRow>
-            <FormRow>
-              <FieldLabel required>終了日</FieldLabel>
-              <Input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} />
-            </FormRow>
+        {/* Form Card */}
+        <div
+          className="mb-8 rounded-[24px] border p-5"
+          style={{ borderColor: INK, background: "#fff" }}
+        >
+          <div className="text-[10px] font-black tracking-[0.18em] mb-4" style={{ color: PINK }}>
+            NEW ENTRY
           </div>
-          <FormRow>
-            <FieldLabel required>時間帯（複数選択可）</FieldLabel>
-            <div className="flex flex-wrap gap-2">
-              {(Object.keys(SLOT_LABEL) as TimeSlot[]).map((s) => (
-                <label key={s} className={"inline-flex items-center gap-1 px-3 h-10 rounded-[8px] border cursor-pointer " + (slots[s] ? "border-[#2864f0] bg-[#e3ecfd] text-[#1e46aa] font-bold" : "border-[#d6d6d6] text-[#595959]")}>
-                  <input
-                    type="checkbox"
-                    checked={slots[s]}
-                    onChange={(e) => setSlots((prev) => ({ ...prev, [s]: e.target.checked }))}
-                    className="sr-only"
-                  />
-                  <span>{SLOT_LABEL[s]}</span>
+          <form onSubmit={add}>
+            {/* Country Select */}
+            <div className="mb-4">
+              <label className="block text-[12px] font-black mb-1.5">
+                訪問国 <span style={{ color: PINK }}>*</span>
+              </label>
+              <select
+                value={countryId}
+                onChange={(e) => setCountryId(e.target.value)}
+                className="w-full h-11 rounded-full border px-4 text-[13px] font-bold appearance-none"
+                style={{ borderColor: INK, background: "#fffdf7", color: INK }}
+              >
+                {state.countries.filter((c) => c.status === "active").map((c) => (
+                  <option key={c.id} value={c.id}>{c.name}</option>
+                ))}
+              </select>
+            </div>
+
+            {/* Date Range */}
+            <div className="grid grid-cols-2 gap-3 mb-4">
+              <div>
+                <label className="block text-[12px] font-black mb-1.5">
+                  開始日 <span style={{ color: PINK }}>*</span>
                 </label>
+                <input
+                  type="date"
+                  value={startDate}
+                  onChange={(e) => setStartDate(e.target.value)}
+                  className="w-full h-11 rounded-full border px-4 text-[13px] font-bold"
+                  style={{ borderColor: INK, background: "#fffdf7", color: INK }}
+                />
+              </div>
+              <div>
+                <label className="block text-[12px] font-black mb-1.5">
+                  終了日 <span style={{ color: PINK }}>*</span>
+                </label>
+                <input
+                  type="date"
+                  value={endDate}
+                  onChange={(e) => setEndDate(e.target.value)}
+                  className="w-full h-11 rounded-full border px-4 text-[13px] font-bold"
+                  style={{ borderColor: INK, background: "#fffdf7", color: INK }}
+                />
+              </div>
+            </div>
+
+            {/* Time Slots */}
+            <div className="mb-5">
+              <label className="block text-[12px] font-black mb-2">
+                時間帯（複数選択可） <span style={{ color: PINK }}>*</span>
+              </label>
+              <div className="flex flex-wrap gap-2">
+                {(Object.keys(SLOT_LABEL) as TimeSlot[]).map((s) => (
+                  <label
+                    key={s}
+                    className="inline-flex items-center gap-1.5 rounded-full border px-4 h-10 cursor-pointer transition-colors"
+                    style={{
+                      borderColor: slots[s] ? PINK : "rgba(36,25,22,0.2)",
+                      background: slots[s] ? PINK : "transparent",
+                      color: slots[s] ? "#fff" : INK,
+                    }}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={slots[s]}
+                      onChange={(e) => setSlots((prev) => ({ ...prev, [s]: e.target.checked }))}
+                      className="sr-only"
+                    />
+                    <span className="text-[12px] font-black">{SLOT_LABEL[s]}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              className="inline-flex h-11 items-center justify-center rounded-full border px-6 text-[12px] font-black tracking-[0.1em] transition-colors"
+              style={{ background: INK, color: "#fff", borderColor: INK }}
+            >
+              追加する
+            </button>
+          </form>
+        </div>
+
+        {/* Availability List */}
+        <div className="mb-4">
+          <span
+            className="inline-block rounded-full px-3 py-1 text-[10px] font-black tracking-[0.18em]"
+            style={{ background: PINK, color: "#fff" }}
+          >
+            REGISTERED
+          </span>
+          <h2
+            className="mt-3"
+            style={{ ...headingEn, color: INK, fontSize: "clamp(22px, 7vw, 32px)" }}
+          >
+            Your Schedule.
+          </h2>
+        </div>
+
+        <div
+          className="overflow-hidden rounded-[24px] border"
+          style={{ borderColor: INK, background: "#fff" }}
+        >
+          {mine.length === 0 ? (
+            <div className="p-6 text-center">
+              <p className="text-[13px] font-bold" style={{ opacity: 0.5 }}>
+                まだ登録がありません
+              </p>
+            </div>
+          ) : (
+            <div className="divide-y" style={{ borderColor: "rgba(36,25,22,0.1)" }}>
+              {mine.map((a) => (
+                <div key={a.id} className="px-4 py-3.5">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="text-[13px] font-black">
+                          {getCountryById(state, a.countryId)?.name ?? "-"}
+                        </span>
+                        <span
+                          className="inline-block rounded-full px-2.5 py-0.5 text-[10px] font-black tracking-[0.08em]"
+                          style={{ background: PINK, color: "#fff" }}
+                        >
+                          {SLOT_LABEL[a.timeSlot]}
+                        </span>
+                      </div>
+                      <p className="mt-1 text-[12px]" style={{ opacity: 0.5 }}>
+                        {formatJstDate(a.startDate)} 〜 {formatJstDate(a.endDate)}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => remove(a.id)}
+                      className="rounded-full border px-3 py-1 text-[11px] font-black transition-colors"
+                      style={{ borderColor: "rgba(36,25,22,0.2)", color: INK }}
+                    >
+                      削除
+                    </button>
+                  </div>
+                </div>
               ))}
             </div>
-          </FormRow>
-          <Button type="submit">追加する</Button>
-        </form>
-      </Card>
-
-      <DataTable>
-        <THead>
-          <TR>
-            <TH>国</TH>
-            <TH>期間</TH>
-            <TH>時間帯</TH>
-            <TH className="text-right">操作</TH>
-          </TR>
-        </THead>
-        <TBody>
-          {mine.length === 0 && <EmptyRow colSpan={4}>まだ登録がありません</EmptyRow>}
-          {mine.map((a) => (
-            <TR key={a.id}>
-              <TD>{getCountryById(state, a.countryId)?.name ?? "-"}</TD>
-              <TD>{formatJstDate(a.startDate)} 〜 {formatJstDate(a.endDate)}</TD>
-              <TD><StatusTag tone="info">{SLOT_LABEL[a.timeSlot]}</StatusTag></TD>
-              <TD className="text-right">
-                <Button size="sm" variant="ghost" onClick={() => remove(a.id)}>削除</Button>
-              </TD>
-            </TR>
-          ))}
-        </TBody>
-      </DataTable>
-    </PageContainer>
+          )}
+        </div>
+      </div>
+    </div>
   );
 }

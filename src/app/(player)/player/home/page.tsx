@@ -2,10 +2,7 @@
 
 import Link from "next/link";
 import { useMockStore } from "@/lib/mock-store/provider";
-import { Card } from "@/components/ui/card";
-import { PageContainer, PageHeader, SectionHeader } from "@/components/ui/page";
-import { StatusTag } from "@/components/ui/status-tag";
-import { Button } from "@/components/ui/button";
+import { INK, PINK, YELLOW, CREAM, headingEn } from "@/lib/theme";
 import {
   formatJst,
   getActiveSessionOfPlayer,
@@ -21,12 +18,23 @@ export default function PlayerHomePage() {
 
   if (auth.role !== "player") {
     return (
-      <PageContainer>
-        <Card>
-          <p>プレイヤーとしてログインしてください。</p>
-          <Link href="/login" className="text-[#2864f0] underline">ログインへ</Link>
-        </Card>
-      </PageContainer>
+      <div className="min-h-screen" style={{ background: "#fffdf7", color: INK }}>
+        <div className="mx-auto max-w-[640px] px-4 pt-16 text-center">
+          <div
+            className="rounded-[24px] border p-8"
+            style={{ borderColor: INK, background: "#fff" }}
+          >
+            <p className="text-[14px] font-bold mb-4">プレイヤーとしてログインしてください。</p>
+            <Link
+              href="/login"
+              className="inline-flex h-11 items-center justify-center rounded-full border px-6 text-[12px] font-black tracking-[0.1em]"
+              style={{ background: PINK, color: "#fff", borderColor: INK }}
+            >
+              LOGIN
+            </Link>
+          </div>
+        </div>
+      </div>
     );
   }
 
@@ -74,64 +82,153 @@ export default function PlayerHomePage() {
   }
 
   return (
-    <PageContainer>
-      <PageHeader title={`こんにちは、${player.screenName}さん`} description="現在の状況と次の行動" />
-
-      <Card className="mb-6 bg-[#e3ecfd] !border-[#2864f0]/40">
-        <div className="flex items-center gap-2 mb-2">
-          <StatusTag tone="info">次の行動</StatusTag>
+    <div className="min-h-screen" style={{ background: "#fffdf7", color: INK }}>
+      <div className="mx-auto max-w-[640px] px-4 pt-8 pb-16">
+        {/* Header */}
+        <div className="mb-8">
+          <span
+            className="inline-block rounded-full px-3 py-1 text-[10px] font-black tracking-[0.18em]"
+            style={{ background: PINK, color: "#fff" }}
+          >
+            HOME
+          </span>
+          <h1
+            className="mt-3"
+            style={{ ...headingEn, color: INK, fontSize: "clamp(32px, 10vw, 48px)" }}
+          >
+            Hello,
+          </h1>
+          <p className="mt-2 text-[15px] font-bold" style={{ opacity: 0.72 }}>
+            {player.screenName}さん、お帰りなさい
+          </p>
         </div>
-        <h2 className="text-[18px] font-bold text-[#1e46aa] mb-1">{nextTitle}</h2>
-        <p className="text-[14px] text-[#323232] mb-3">{nextBody}</p>
-        {nextCta && (
-          <Link href={nextCta.href}>
-            <Button>{nextCta.label}</Button>
-          </Link>
-        )}
-      </Card>
 
-      <div className="grid gap-4 md:grid-cols-3 mb-6">
-        <Card>
-          <p className="text-[12px] text-[#8c8989] mb-1">ポイント残高</p>
-          <p className="text-[28px] font-bold tabular-nums text-[#323232]">{balance.toLocaleString()}pt</p>
-          {pendingPts > 0 && (
-            <p className="text-[12px] text-[#a86600] mt-1">承認待ち +{pendingPts.toLocaleString()}pt</p>
-          )}
-        </Card>
-        <Card>
-          <p className="text-[12px] text-[#8c8989] mb-1">認証済の店舗</p>
-          <p className="text-[28px] font-bold tabular-nums text-[#323232]">{approvedRooms.length}<span className="text-[14px] font-normal">店舗</span></p>
-        </Card>
-        <Card>
-          <p className="text-[12px] text-[#8c8989] mb-1">最終稼働</p>
-          <p className="text-[18px] font-bold text-[#323232]">{formatJst(player.lastActiveAt)}</p>
-        </Card>
-      </div>
-
-      <SectionHeader title="注目のプロモーション" />
-      <div className="grid gap-3 mb-8">
-        {state.promotions
-          .filter((p) => p.kind === "promo" && p.status === "active")
-          .sort((a, b) => a.sortOrder - b.sortOrder)
-          .slice(0, 3)
-          .map((p) => (
-            <Link key={p.id} href={`/promotions/${p.id}`}>
-              <Card className="!p-0 overflow-hidden hover:shadow-md transition-shadow">
-                <div
-                  className="h-20 flex items-center justify-center text-white font-bold uppercase tracking-wider text-[13px]"
-                  style={{ background: "linear-gradient(135deg,#2864f0,#1e46aa)" }}
-                >
-                  PROMOTION
-                </div>
-                <div className="p-3">
-                  <h3 className="text-[15px] font-bold text-[#323232] leading-tight">{p.title}</h3>
-                  <p className="text-[12px] text-[#595959] mt-1 line-clamp-2">{p.summary ?? p.body}</p>
-                  <p className="text-[11px] text-[#2864f0] font-bold mt-2 text-right">詳細を見る →</p>
-                </div>
-              </Card>
+        {/* Next Action Card */}
+        <div
+          className="mb-6 rounded-[24px] border p-5"
+          style={{ borderColor: INK, background: YELLOW }}
+        >
+          <div className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>
+            NEXT ACTION
+          </div>
+          <h2 className="mt-2 text-[18px] font-black">{nextTitle}</h2>
+          <p className="mt-1 text-[13px] leading-6" style={{ opacity: 0.78 }}>
+            {nextBody}
+          </p>
+          {nextCta && (
+            <Link
+              href={nextCta.href}
+              className="mt-4 inline-flex h-11 items-center justify-center rounded-full border px-6 text-[12px] font-black tracking-[0.1em] transition-colors"
+              style={{ background: INK, color: "#fff", borderColor: INK }}
+            >
+              {nextCta.label}
             </Link>
-          ))}
+          )}
+        </div>
+
+        {/* Stats Grid */}
+        <div className="grid gap-3 md:grid-cols-3 mb-6">
+          <div
+            className="rounded-[24px] border p-5"
+            style={{ borderColor: INK, background: "#fff" }}
+          >
+            <div className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>
+              BALANCE
+            </div>
+            <p className="mt-2 text-[28px] font-black tabular-nums">
+              {balance.toLocaleString()}
+              <span className="text-[13px] font-bold" style={{ opacity: 0.5 }}>pt</span>
+            </p>
+            {pendingPts > 0 && (
+              <p className="mt-1 text-[12px] font-bold" style={{ color: PINK }}>
+                承認待ち +{pendingPts.toLocaleString()}pt
+              </p>
+            )}
+          </div>
+          <div
+            className="rounded-[24px] border p-5"
+            style={{ borderColor: INK, background: "#fff" }}
+          >
+            <div className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>
+              ROOMS
+            </div>
+            <p className="mt-2 text-[28px] font-black tabular-nums">
+              {approvedRooms.length}
+              <span className="text-[13px] font-bold" style={{ opacity: 0.5 }}>店舗</span>
+            </p>
+          </div>
+          <div
+            className="rounded-[24px] border p-5"
+            style={{ borderColor: INK, background: "#fff" }}
+          >
+            <div className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>
+              LAST ACTIVE
+            </div>
+            <p className="mt-2 text-[18px] font-black">
+              {formatJst(player.lastActiveAt)}
+            </p>
+          </div>
+        </div>
+
+        {/* Promotions */}
+        <div className="mb-8">
+          <div className="mb-4">
+            <span
+              className="inline-block rounded-full px-3 py-1 text-[10px] font-black tracking-[0.18em]"
+              style={{ background: PINK, color: "#fff" }}
+            >
+              PICK UP
+            </span>
+            <h2
+              className="mt-3"
+              style={{ ...headingEn, color: INK, fontSize: "clamp(24px, 8vw, 36px)" }}
+            >
+              Promotions.
+            </h2>
+          </div>
+          <div className="grid gap-3">
+            {state.promotions
+              .filter((p) => p.kind === "promo" && p.status === "active")
+              .sort((a, b) => a.sortOrder - b.sortOrder)
+              .slice(0, 3)
+              .map((p) => (
+                <Link key={p.id} href={`/promotions/${p.id}`}>
+                  <div
+                    className="overflow-hidden rounded-[24px] border transition-shadow hover:shadow-md"
+                    style={{ borderColor: INK, background: "#fff" }}
+                  >
+                    <div
+                      className="flex h-16 items-center px-5"
+                      style={{ background: CREAM }}
+                    >
+                      <span
+                        className="text-[10px] font-black tracking-[0.18em]"
+                        style={{ color: PINK }}
+                      >
+                        PROMOTION
+                      </span>
+                    </div>
+                    <div className="p-4">
+                      <h3 className="text-[15px] font-black leading-tight">{p.title}</h3>
+                      <p
+                        className="mt-1 text-[12px] leading-5 line-clamp-2"
+                        style={{ opacity: 0.6 }}
+                      >
+                        {p.summary ?? p.body}
+                      </p>
+                      <p
+                        className="mt-3 text-[11px] font-black tracking-[0.1em] text-right"
+                        style={{ color: PINK }}
+                      >
+                        READ MORE →
+                      </p>
+                    </div>
+                  </div>
+                </Link>
+              ))}
+          </div>
+        </div>
       </div>
-    </PageContainer>
+    </div>
   );
 }

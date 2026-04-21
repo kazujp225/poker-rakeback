@@ -4,11 +4,7 @@ import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { nanoid } from "nanoid";
 import { useMockStore } from "@/lib/mock-store/provider";
-import { PageContainer, PageHeader } from "@/components/ui/page";
-import { Card } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { FieldHelp, FieldLabel, FormRow, Input, Select } from "@/components/ui/input";
-import { Alert } from "@/components/ui/alert";
+import { INK, PINK, CREAM, headingEn } from "@/lib/theme";
 import { toast } from "@/components/ui/toaster";
 import { z } from "zod";
 import {
@@ -31,6 +27,14 @@ const startSessionSchema = z.object({
   rateAmount: zRateAmount,
 });
 
+const selectStyle = {
+  borderColor: INK,
+  background: "#fff",
+  color: INK,
+} as const;
+
+const inputCls = "w-full rounded-[14px] border px-4 py-3 text-[14px] outline-none focus:ring-2 focus:ring-[#e4007f]/30";
+
 export default function SessionStartPage() {
   const router = useRouter();
   const { state, setState } = useMockStore();
@@ -39,7 +43,6 @@ export default function SessionStartPage() {
   const approvedRooms = auth.role === "player" ? getApprovedRoomsForPlayer(state, auth.playerId) : [];
   const active = auth.role === "player" ? getActiveSessionOfPlayer(state, auth.playerId) : undefined;
 
-  // 承認済の中から選択。デフォルトは最初の1つ
   const defaultCountry = approvedRooms[0]
     ? state.rooms.find((r) => r.id === approvedRooms[0].id)?.countryId ?? ""
     : "";
@@ -59,17 +62,24 @@ export default function SessionStartPage() {
   const country = state.countries.find((c) => c.id === (room?.countryId ?? countryId));
 
   if (auth.role !== "player") {
-    return <PageContainer><Card>プレイヤーとしてログインしてください。</Card></PageContainer>;
+    return (
+      <div className="min-h-screen px-4 py-10" style={{ background: "#fffdf7", color: INK }}>
+        <div className="rounded-[24px] border px-6 py-8" style={{ borderColor: INK, background: "#fff" }}>
+          プレイヤーとしてログインしてください。
+        </div>
+      </div>
+    );
   }
 
   if (approvedRooms.length === 0) {
     return (
-      <PageContainer>
-        <PageHeader title="稼働を開始" />
-        <Alert tone="warning" title="承認済みの店舗がありません">
-          プロモ申込を送信し、管理者承認と店舗認証を受けてください。
-        </Alert>
-      </PageContainer>
+      <div className="min-h-screen px-4 py-10 max-w-3xl mx-auto" style={{ background: "#fffdf7", color: INK }}>
+        <h1 className="text-[40px] md:text-[56px] leading-none mb-6" style={headingEn}>Start</h1>
+        <div className="rounded-[24px] border px-6 py-5" style={{ borderColor: INK, background: CREAM }}>
+          <p className="text-[10px] font-black tracking-[0.18em] mb-1" style={{ color: PINK }}>WARNING</p>
+          <p className="text-[14px]">承認済みの店舗がありません。プロモ申込を送信し、管理者承認と店舗認証を受けてください。</p>
+        </div>
+      </div>
     );
   }
 
@@ -135,63 +145,131 @@ export default function SessionStartPage() {
   }
 
   return (
-    <PageContainer>
-      <PageHeader title="稼働を開始" description="店舗・テーブル・レート・席を入力" />
-      <Card className="max-w-[560px]">
-        <form onSubmit={submit}>
-          <FormRow>
-            <FieldLabel required>訪問国</FieldLabel>
-            <Select value={countryId} onChange={(e) => { setCountryId(e.target.value); setRoomId(""); setTableId(""); }}>
+    <div className="min-h-screen px-4 py-10 max-w-3xl mx-auto" style={{ background: "#fffdf7", color: INK }}>
+      <div className="mb-8">
+        <h1 className="text-[40px] md:text-[56px] leading-none" style={headingEn}>Start</h1>
+        <p className="text-[13px] mt-2 opacity-60">店舗・テーブル・レート・席を入力</p>
+      </div>
+
+      <div
+        className="rounded-[24px] border px-6 py-8 max-w-[560px]"
+        style={{ borderColor: INK, background: "#fff" }}
+      >
+        <form onSubmit={submit} className="space-y-5">
+          {/* 訪問国 */}
+          <div>
+            <label className="text-[10px] font-black tracking-[0.18em] mb-2 block" style={{ color: PINK }}>
+              訪問国 <span className="text-[#c62828]">*</span>
+            </label>
+            <select
+              className={inputCls + " appearance-none"}
+              style={selectStyle}
+              value={countryId}
+              onChange={(e) => { setCountryId(e.target.value); setRoomId(""); setTableId(""); }}
+            >
               <option value="">選択してください</option>
               {state.countries.filter((c) => c.status === "active").map((c) => (
                 <option key={c.id} value={c.id}>{c.name}</option>
               ))}
-            </Select>
-          </FormRow>
-          <FormRow>
-            <FieldLabel required>ポーカールーム（承認済のみ）</FieldLabel>
-            <Select value={roomId} onChange={(e) => { setRoomId(e.target.value); setTableId(""); }}>
+            </select>
+          </div>
+
+          {/* ポーカールーム */}
+          <div>
+            <label className="text-[10px] font-black tracking-[0.18em] mb-2 block" style={{ color: PINK }}>
+              ポーカールーム（承認済のみ） <span className="text-[#c62828]">*</span>
+            </label>
+            <select
+              className={inputCls + " appearance-none"}
+              style={selectStyle}
+              value={roomId}
+              onChange={(e) => { setRoomId(e.target.value); setTableId(""); }}
+            >
               <option value="">選択してください</option>
               {selectableRooms.map((r) => (
                 <option key={r.id} value={r.id}>{r.name}</option>
               ))}
-            </Select>
+            </select>
             {selectableRooms.length === 0 && countryId && (
-              <FieldHelp error>この国に承認済みの店舗がありません</FieldHelp>
+              <p className="text-[12px] mt-1" style={{ color: "#c62828" }}>この国に承認済みの店舗がありません</p>
             )}
-          </FormRow>
-          <FormRow>
-            <FieldLabel required>テーブル</FieldLabel>
-            <Select value={tableId} onChange={(e) => setTableId(e.target.value)} disabled={!roomId}>
+          </div>
+
+          {/* テーブル */}
+          <div>
+            <label className="text-[10px] font-black tracking-[0.18em] mb-2 block" style={{ color: PINK }}>
+              テーブル <span className="text-[#c62828]">*</span>
+            </label>
+            <select
+              className={inputCls + " appearance-none disabled:opacity-40"}
+              style={selectStyle}
+              value={tableId}
+              onChange={(e) => setTableId(e.target.value)}
+              disabled={!roomId}
+            >
               <option value="">選択してください</option>
               {selectableTables.map((t) => (
                 <option key={t.id} value={t.id}>{t.name}</option>
               ))}
-            </Select>
-          </FormRow>
-          <div className="grid grid-cols-2 gap-3">
-            <FormRow>
-              <FieldLabel required>席番号</FieldLabel>
-              <Input type="number" min={1} max={10} value={seatNo} onChange={(e) => setSeatNo(Number(e.target.value))} />
-            </FormRow>
-            <FormRow>
-              <FieldLabel required>レート名</FieldLabel>
-              <Input value={rateLabel} onChange={(e) => setRateLabel(e.target.value)} placeholder="1/2 NL" />
-            </FormRow>
+            </select>
           </div>
-          <FormRow>
-            <FieldLabel required>レート基準額（{country?.currencyCode ?? "通貨"}、最小単位）</FieldLabel>
-            <Input
+
+          {/* 席番号 + レート名 */}
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="text-[10px] font-black tracking-[0.18em] mb-2 block" style={{ color: PINK }}>
+                席番号 <span className="text-[#c62828]">*</span>
+              </label>
+              <input
+                type="number"
+                min={1}
+                max={10}
+                className={inputCls}
+                style={selectStyle}
+                value={seatNo}
+                onChange={(e) => setSeatNo(Number(e.target.value))}
+              />
+            </div>
+            <div>
+              <label className="text-[10px] font-black tracking-[0.18em] mb-2 block" style={{ color: PINK }}>
+                レート名 <span className="text-[#c62828]">*</span>
+              </label>
+              <input
+                className={inputCls}
+                style={selectStyle}
+                value={rateLabel}
+                onChange={(e) => setRateLabel(e.target.value)}
+                placeholder="1/2 NL"
+              />
+            </div>
+          </div>
+
+          {/* レート基準額 */}
+          <div>
+            <label className="text-[10px] font-black tracking-[0.18em] mb-2 block" style={{ color: PINK }}>
+              レート基準額（{country?.currencyCode ?? "通貨"}、最小単位） <span className="text-[#c62828]">*</span>
+            </label>
+            <input
               type="number"
               min={0}
+              className={inputCls}
+              style={selectStyle}
               value={rateAmount}
               onChange={(e) => setRateAmount(Number(e.target.value))}
             />
-            <FieldHelp>店舗側の集計に使われる地域通貨での時間あたりの目安額</FieldHelp>
-          </FormRow>
-          <Button type="submit" size="lg" fullWidth>稼働を開始する</Button>
+            <p className="text-[12px] mt-1 opacity-50">店舗側の集計に使われる地域通貨での時間あたりの目安額</p>
+          </div>
+
+          {/* Submit */}
+          <button
+            type="submit"
+            className="w-full rounded-full border-2 px-6 py-4 text-[15px] font-bold transition-opacity hover:opacity-80"
+            style={{ borderColor: INK, background: PINK, color: "#fff" }}
+          >
+            稼働を開始する
+          </button>
         </form>
-      </Card>
-    </PageContainer>
+      </div>
+    </div>
   );
 }
