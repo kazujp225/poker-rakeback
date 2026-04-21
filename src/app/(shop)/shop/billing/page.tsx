@@ -113,7 +113,10 @@ function computeRateBuckets(
     const key = `${seg.rateLabel}__${seg.rateAmountMinor}`;
     const existing = bucketMap.get(key);
     if (existing) {
-      existing.minutes += minutes;
+      bucketMap.set(key, {
+        ...existing,
+        minutes: existing.minutes + minutes,
+      });
     } else {
       bucketMap.set(key, {
         rateLabel: seg.rateLabel,
@@ -169,17 +172,24 @@ export default function ShopBillingPage() {
       if (amount <= 0) continue;
       const existing = perPlayer.get(s.playerId);
       if (existing) {
-        existing.totalAmountMinor += amount;
-        for (const b of buckets) {
-          const idx = existing.buckets.findIndex(
+        const mergedBuckets = buckets.reduce<RateBucket[]>((acc, b) => {
+          const idx = acc.findIndex(
             (x) => x.rateLabel === b.rateLabel && x.rateAmountMinor === b.rateAmountMinor
           );
-          if (idx >= 0) existing.buckets[idx] = {
-            ...existing.buckets[idx],
-            minutes: existing.buckets[idx].minutes + b.minutes,
-          };
-          else existing.buckets.push(b);
-        }
+          if (idx >= 0) {
+            return [
+              ...acc.slice(0, idx),
+              { ...acc[idx], minutes: acc[idx].minutes + b.minutes },
+              ...acc.slice(idx + 1),
+            ];
+          }
+          return [...acc, b];
+        }, existing.buckets);
+        perPlayer.set(s.playerId, {
+          ...existing,
+          totalAmountMinor: existing.totalAmountMinor + amount,
+          buckets: mergedBuckets,
+        });
       } else {
         const player = getPlayerById(state, s.playerId);
         perPlayer.set(s.playerId, {

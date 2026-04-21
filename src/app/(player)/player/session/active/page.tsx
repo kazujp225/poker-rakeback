@@ -9,6 +9,7 @@ import { INK, PINK, YELLOW, CREAM, headingEn } from "@/lib/theme";
 import { toast } from "@/components/ui/toaster";
 import { ConfirmModal, Modal } from "@/components/ui/modal";
 import type { SessionEvent, SessionEventType } from "@/lib/mock-store/types";
+import { calculateSessionPoints } from "@/lib/points/calculate";
 import {
   computePlayMinutes,
   formatDuration,
@@ -158,7 +159,7 @@ export default function ActiveSessionPage() {
   function onEnd() {
     const nowIso = new Date().toISOString();
     const { playMinutes, breakMinutes } = computePlayMinutes(state, session!.id);
-    const grantedPoints = Math.floor(playMinutes / 6);
+    const grantedPoints = calculateSessionPoints(state, playMinutes, session!.id);
     appendEvent("end");
     setState((prev) => ({
       ...prev,
@@ -185,6 +186,7 @@ export default function ActiveSessionPage() {
           playerId,
           entryType: "grant",
           pointsDelta: grantedPoints,
+          // pending ステータスのため balanceAfter は承認時に確定する（ここでは暫定値 0）
           balanceAfter: 0,
           relatedSessionId: session!.id,
           relatedRuleId: "pr-1",

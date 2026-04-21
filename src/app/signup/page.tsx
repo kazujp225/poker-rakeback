@@ -16,19 +16,7 @@ import {
   zPassword,
   zScreenName,
 } from "@/lib/validations/common";
-
-const INK = "#241916";
-const PINK = "#e4007f";
-const YELLOW = "#faee00";
-const CREAM = "#fff8df";
-
-const headingEn = {
-  fontFamily: '"Libre Franklin", sans-serif',
-  fontStyle: "italic" as const,
-  fontWeight: 900 as const,
-  letterSpacing: "-0.03em",
-  lineHeight: 0.92,
-} as const;
+import { INK, PINK, YELLOW, CREAM, headingEn } from "@/lib/theme";
 
 const signupSchema = z.object({
   email: zEmail,
@@ -58,7 +46,7 @@ const FIELDS: FieldConfig[] = [
 
 export default function SignupPage() {
   const router = useRouter();
-  const { signInAs, setState } = useMockStore();
+  const { state, signInAs, setState } = useMockStore();
 
   const [values, setValues] = useState({ email: "", realName: "", dateOfBirth: "", screenName: "", password: "" });
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -80,6 +68,12 @@ export default function SignupPage() {
     const parsed = signupSchema.safeParse(values);
     if (!parsed.success) {
       setErrors(flatten(parsed.error));
+      return;
+    }
+    // Check for duplicate email
+    const existingEmail = state.players.find((p) => p.email === values.email);
+    if (existingEmail) {
+      setErrors({ email: "このメールアドレスは既に登録されています" });
       return;
     }
     setErrors({});

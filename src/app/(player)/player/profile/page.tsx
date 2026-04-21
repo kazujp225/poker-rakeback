@@ -7,7 +7,7 @@ import { useMockStore } from "@/lib/mock-store/provider";
 import { INK, PINK, YELLOW, CREAM, headingEn } from "@/lib/theme";
 import { toast } from "@/components/ui/toaster";
 import { MockResetButton } from "@/components/mock-reset-button";
-import { zCardNumber } from "@/lib/validations/common";
+import { zCardNumber, zIsoDate } from "@/lib/validations/common";
 import type { Player, PromoApplication } from "@/lib/mock-store/types";
 import {
   getApprovedRoomsForPlayer,
@@ -246,6 +246,16 @@ function Tier2Card({
   function handleFile(e: React.ChangeEvent<HTMLInputElement>, setter: (s: string) => void) {
     const file = e.target.files?.[0];
     if (!file) return;
+    const MAX_FILE_SIZE = 10 * 1024 * 1024;
+    const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp"];
+    if (file.size > MAX_FILE_SIZE) {
+      toast("ファイルは10MB以下にしてください", "danger");
+      return;
+    }
+    if (!ALLOWED_TYPES.includes(file.type)) {
+      toast("JPEG / PNG / WebP のみ対応しています", "danger");
+      return;
+    }
     setter(file.name);
   }
 
@@ -253,6 +263,19 @@ function Tier2Card({
     e.preventDefault();
     if (!visitStart || !visitEnd || !passport || !flight) {
       toast("すべての項目を入力してください", "danger");
+      return;
+    }
+    if (!zIsoDate.safeParse(visitStart).success || !zIsoDate.safeParse(visitEnd).success) {
+      toast("日付形式が正しくありません", "danger");
+      return;
+    }
+    if (visitEnd <= visitStart) {
+      toast("終了日は開始日より後にしてください", "danger");
+      return;
+    }
+    const today = new Date().toISOString().slice(0, 10);
+    if (visitStart < today) {
+      toast("訪問予定日は今日以降を指定してください", "danger");
       return;
     }
     onSubmit(countryId, visitStart, visitEnd);

@@ -6,19 +6,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useMockStore } from "@/lib/mock-store/provider";
 import { toast } from "@/components/ui/toaster";
-
-const INK = "#241916";
-const PINK = "#e4007f";
-const YELLOW = "#faee00";
-const CREAM = "#fff8df";
-
-const headingEn = {
-  fontFamily: '"Libre Franklin", sans-serif',
-  fontStyle: "italic" as const,
-  fontWeight: 900 as const,
-  letterSpacing: "-0.03em",
-  lineHeight: 0.92,
-} as const;
+import { INK, PINK, YELLOW, CREAM, headingEn } from "@/lib/theme";
 
 type Role = "player" | "admin" | "shop_staff";
 
@@ -260,7 +248,7 @@ export default function LoginPage() {
             className="text-[12px] font-bold"
             style={{ color: PINK }}
           >
-            ← ト���プページへ戻る
+            ← トップページへ戻る
           </Link>
         </div>
       </div>

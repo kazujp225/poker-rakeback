@@ -19,6 +19,7 @@ import {
   getTablesInRoom,
 } from "@/lib/mock-store/selectors";
 import type { Session, SessionEvent } from "@/lib/mock-store/types";
+import { calculateSessionPoints, getCurrentBalance } from "@/lib/points/calculate";
 
 type SeatInfo = {
   seatNo: number;
@@ -126,7 +127,7 @@ export default function ShopDashboardPage() {
   function forceEnd(session: Session) {
     const now = new Date().toISOString();
     const { playMinutes, breakMinutes } = computePlayMinutes(state, session.id);
-    const grantedPoints = Math.floor(playMinutes / 6);
+    const grantedPoints = calculateSessionPoints(state, playMinutes, session.id);
     appendEvent(session.id, { eventType: "force_end" });
     setState((prev) => ({
       ...prev,
@@ -152,7 +153,8 @@ export default function ShopDashboardPage() {
               playerId: session.playerId,
               entryType: "grant",
               pointsDelta: grantedPoints,
-              balanceAfter: 0,
+              // pending エントリのため balanceAfter は承認時に確定する
+              balanceAfter: getCurrentBalance(prev, session.playerId),
               relatedSessionId: session.id,
               relatedRuleId: "pr-1",
               status: "pending",
