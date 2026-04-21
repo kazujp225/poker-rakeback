@@ -185,20 +185,20 @@ Do not apply `palt` globally to all body text.
 
 ### Container
 
-- Desktop content max width: `1200px`
-- Standard page horizontal padding: `16px` mobile, `24px` desktop
+- Content max width: `560px` (all roles, mobile-first center layout)
+- Standard page horizontal padding: `16px`
 
 ### Grid
 
-- Desktop: 12-column flexible layout
-- Tablet: reduced multi-column layout
-- Mobile: single-column priority layout
+- All roles: single-column vertical layout (smartphone-first)
+- Tablet/PC: same single-column layout, centered with max-width constraint
 
 ### Layout Guidance
 
-- Prioritize vertical flow for player-side mobile usage
-- Prioritize table/list visibility for admin-side desktop usage
+- **All roles are smartphone-first** — design for 375px viewport, scale up gracefully
+- Prioritize vertical flow and single-column layout for all screens
 - Keep critical action buttons visible without excessive scrolling
+- Bottom tab navigation for all roles (no sidebar navigation)
 
 ---
 
@@ -249,16 +249,14 @@ Prefer borders and spacing first.
 
 - Minimum interactive target: `44px x 44px`
 
-### Mobile Behavior
+### Smartphone-First Behavior (All Roles)
 
-- Player screens should be mobile-first
-- Main actions should be large and easy to tap
-- Long tables should collapse into cards or stacked rows where needed
-
-### Desktop Behavior
-
-- Admin screens may use tables, side navigation, and multi-column panels
-- Keep filtering and summary information visible
+- **All screens are smartphone-first** — player, shop staff, and admin alike
+- Main actions should be large and easy to tap with one hand
+- Long tables should collapse into cards or stacked rows
+- Use bottom tab navigation (not sidebar) for all roles
+- Admin screens use the same single-column mobile layout — no multi-column panels
+- Filtering uses bottom sheet or accordion, not sidebar filters
 
 ---
 
@@ -284,8 +282,8 @@ Radius: 8px buttons/inputs, 12px cards
 ### Implementation Guidance for AI Agents
 
 When generating UI:
-- prioritize mobile usability for player flows
-- prioritize information clarity for admin flows
+- **smartphone-first for ALL roles** (player, shop staff, admin)
+- single-column layout, bottom tab navigation, max-width 560px
 - use a SmartHR/freee-inspired Japanese SaaS feel
 - avoid overdesign
 - keep typography readable in Japanese
