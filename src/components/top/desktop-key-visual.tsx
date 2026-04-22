@@ -61,21 +61,15 @@ export function DesktopKeyVisual({
           <div className="absolute inset-x-14 bottom-[-10px] h-[220px] rounded-t-[50%]" style={{ background: "rgba(118,141,115,0.76)" }} />
 
           {/* Monkey row */}
-          <div className="absolute inset-x-6 top-[12%] z-10 flex items-end justify-center gap-4" aria-hidden>
-            <span className="ants-bob relative block h-[100px] w-[100px] shrink-0">
-              <Image src="/monkey/monkey-02.png" alt="" fill unoptimized className="object-contain" />
-            </span>
+          <div className="absolute inset-x-6 top-[12%] z-10 flex items-end justify-center gap-6" aria-hidden>
             <span className="ants-bob relative block h-[120px] w-[120px] shrink-0 rotate-[7deg]" style={{ animationDuration: "1.5s" }}>
               <Image src="/monkey/monkey-05.png" alt="" fill unoptimized className="object-contain" />
             </span>
-            <span className="ants-crawl relative block h-[130px] w-[130px] shrink-0" style={{ animationDuration: "3.8s" }}>
+            <span className="ants-crawl relative block h-[140px] w-[140px] shrink-0" style={{ animationDuration: "3.8s" }}>
               <Image src="/monkey/monkey-03.png" alt="" fill unoptimized className="object-contain" />
             </span>
             <span className="ants-bob relative block h-[120px] w-[120px] shrink-0" style={{ animationDuration: "1.3s" }}>
               <Image src="/monkey/monkey-04.png" alt="" fill unoptimized className="object-contain" />
-            </span>
-            <span className="ants-bob relative block h-[100px] w-[100px] shrink-0 -rotate-[12deg]">
-              <Image src="/monkey/monkey-01.png" alt="" fill unoptimized className="object-contain" />
             </span>
           </div>
 
