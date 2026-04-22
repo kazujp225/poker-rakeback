@@ -165,6 +165,7 @@ export function MainColumn({
           body="現地店舗や提携先を見せる区画。画像付き記事カードを横に流して、実在感をここで出す。"
           accent={YELLOW}
           background={INK}
+          dark
           monkey="/monkey/monkey-04.png"
           monkeyStyle={{ right: 14, top: 22, width: 76, height: 76 }}
         >
