@@ -188,6 +188,22 @@ h4 {
   }
 }
 
+/* Tailwind v4 beta fallback: hidden/block responsive utilities */
+.hidden {
+  display: none !important;
+}
+@media (min-width: 1024px) {
+  .lg\:hidden {
+    display: none !important;
+  }
+  .lg\:block {
+    display: block !important;
+  }
+  .lg\:grid {
+    display: grid !important;
+  }
+}
+
 /* Scrollbar */
 ::-webkit-scrollbar {
   width: 8px;
