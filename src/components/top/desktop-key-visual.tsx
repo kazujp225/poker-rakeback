@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { INK, PINK, YELLOW, CREAM, SOFT_PINK, headingEn } from "@/lib/theme";
 import { formatJstDate } from "@/lib/mock-store/selectors";
 import type { Promotion } from "@/lib/mock-store/types";
-import { BrandMark } from "./brand-mark";
+
 
 function formatPostDate(iso: string | undefined): string {
   if (!iso) return "";
@@ -48,14 +48,7 @@ export function DesktopKeyVisual({
     <div className="sticky top-0 flex min-h-screen items-stretch border-r" style={{ borderColor: "rgba(36,25,22,0.18)" }}>
       <div className="relative flex-1 overflow-hidden" style={{ background: `linear-gradient(180deg, #f6d6c8 0%, ${CREAM} 42%, #dde6d1 100%)` }}>
         <div className="absolute inset-x-0 top-0 h-[92px]" style={{ background: "radial-gradient(circle at 50% 0%, rgba(228,0,127,0.24), rgba(228,0,127,0) 72%)" }} />
-        <div className="absolute left-8 top-8 z-20 rounded-[24px] border bg-white/75 px-5 py-4 backdrop-blur-sm" style={{ borderColor: INK }}>
-          <BrandMark />
-          <p className="mt-2 max-w-[16rem] text-[12px] leading-6" style={{ color: INK, opacity: 0.76 }}>
-            広告枠つきのキービジュアルです。
-          </p>
-        </div>
-
-        <div className="absolute inset-x-8 bottom-8 top-32 overflow-hidden rounded-[36px] border" style={{ borderColor: INK, background: "rgba(255,255,255,0.32)" }}>
+        <div className="absolute inset-x-8 bottom-8 top-8 overflow-hidden rounded-[36px] border" style={{ borderColor: INK, background: "rgba(255,255,255,0.32)" }}>
           <div className="absolute inset-0" style={{ background: "radial-gradient(circle at 50% 30%, rgba(255,255,255,0.95), rgba(255,255,255,0.48) 45%, rgba(255,255,255,0.14) 100%)" }} />
           <div className="absolute inset-x-8 top-10 h-[180px] rounded-[50%]" style={{ background: "rgba(118,141,115,0.32)" }} />
           <div className="absolute inset-x-14 bottom-[-10px] h-[220px] rounded-t-[50%]" style={{ background: "rgba(118,141,115,0.76)" }} />
