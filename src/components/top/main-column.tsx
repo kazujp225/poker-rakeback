@@ -44,10 +44,7 @@ export function MainColumn({
                 </span>
               </span>
 
-              <p className="relative z-10 text-[10px] font-black tracking-[0.22em]" style={{ color: PINK }}>
-                1ST STRUCTURE / MOBILE FIRST
-              </p>
-              <h1 className="relative z-10 mt-3 text-[clamp(52px,18vw,104px)]" style={{ ...headingEn, color: INK }}>
+              <h1 className="relative z-10 text-[clamp(52px,18vw,104px)]" style={{ ...headingEn, color: INK }}>
                 POKER
                 <br />
                 BANANA.
