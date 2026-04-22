@@ -119,10 +119,8 @@ export function MainColumn({
 
         <FramedSection
           id="topics"
-          label="TOPICS"
           title="TOPICS."
           body="中央から下は画像つき記事を横スクロールで読ませる構造へ。主役プロモをカルーセル化して一覧しやすくした。"
-          accent={PINK}
           background={CREAM}
           monkey="/monkey/monkey-05.png"
           monkeyStyle={{ right: 18, top: 18, width: 84, height: 84, transform: "rotate(8deg)" }}
@@ -138,10 +136,8 @@ export function MainColumn({
 
         <FramedSection
           id="campaign"
-          label="SNS CAMPAIGN"
           title="CAMPAIGN."
           body="拡散、登録促進、配布企画みたいな軽めの記事群をまとめて横に流せるようにした。"
-          accent={PINK}
           background={SOFT_PINK}
           monkey="/monkey/monkey-03.png"
           monkeyStyle={{ right: 18, top: 18, width: 78, height: 78 }}
@@ -157,10 +153,8 @@ export function MainColumn({
 
         <FramedSection
           id="event"
-          label="EVENT"
           title="EVENT."
           body="現地店舗や提携先を見せる区画。画像付き記事カードを横に流して、実在感をここで出す。"
-          accent={YELLOW}
           background={INK}
           dark
           monkey="/monkey/monkey-04.png"

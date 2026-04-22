@@ -10,21 +10,10 @@ import Image from "next/image";
 import { use } from "react";
 import { useMockStore } from "@/lib/mock-store/provider";
 import { formatJstDate } from "@/lib/mock-store/selectors";
+import { INK, PINK, YELLOW, headingEn } from "@/lib/theme";
 import type { Promotion } from "@/lib/mock-store/types";
 
 type MetaRow = { label: string; value: string };
-
-const INK = "#241916";
-const PINK = "#e4007f";
-const YELLOW = "#faee00";
-
-const headingEn = {
-  fontFamily: '"Libre Franklin", sans-serif',
-  fontStyle: "italic" as const,
-  fontWeight: 900 as const,
-  letterSpacing: "-0.02em",
-  lineHeight: 0.95,
-} as const;
 
 function getKindConfig(kind: Promotion["kind"]) {
   if (kind === "promo") {

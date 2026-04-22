@@ -188,30 +188,17 @@ h4 {
   }
 }
 
-/* Tailwind v4 beta fallback: responsive display utilities */
+/* TODO(tailwind-v4-stable): remove fallbacks when Tailwind v4 generates these */
 .hidden { display: none; }
 .block { display: block; }
+.lg\:hidden { display: block; }
 
 @media (min-width: 1024px) {
   .lg\:hidden { display: none; }
   .lg\:block { display: block; }
   .lg\:grid { display: grid; }
-}
-
-/* hidden + lg:block = hidden on mobile, block on lg */
-@media (min-width: 1024px) {
   .hidden.lg\:block { display: block; }
   .hidden.lg\:grid { display: grid; }
-}
-
-/* lg:hidden = visible by default, hidden on lg */
-.lg\:hidden { display: block; }
-@media (min-width: 1024px) {
-  .lg\:hidden { display: none; }
-}
-
-/* Tailwind v4 missing utilities */
-@media (min-width: 1024px) {
   .lg\:min-h-screen { min-height: 100vh; }
   .lg\:max-w-\[1600px\] { max-width: 1600px; }
   .lg\:grid-cols-\[minmax\(280px\,0\.86fr\)_minmax\(520px\,640px\)_minmax\(220px\,280px\)\] {

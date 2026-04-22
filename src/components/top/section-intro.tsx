@@ -1,18 +1,14 @@
-import { INK, PINK, YELLOW, headingEn } from "@/lib/theme";
+import { INK, YELLOW, headingEn } from "@/lib/theme";
 
 export function SectionIntro({
   id,
-  label,
   title,
   body,
-  accent = PINK,
   dark = false,
 }: {
   id: string;
-  label: string;
   title: string;
   body: string;
-  accent?: string;
   dark?: boolean;
 }) {
   const fg = dark ? "#fff" : INK;

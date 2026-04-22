@@ -5,10 +5,8 @@ import { SectionIntro } from "./section-intro";
 
 export function FramedSection({
   id,
-  label,
   title,
   body,
-  accent,
   background,
   children,
   monkey,
@@ -16,10 +14,8 @@ export function FramedSection({
   dark = false,
 }: {
   id: string;
-  label: string;
   title: string;
   body: string;
-  accent: string;
   background: string;
   children: ReactNode;
   monkey?: string;
@@ -39,7 +35,7 @@ export function FramedSection({
             </span>
           </span>
         )}
-        <SectionIntro id={id} label={label} title={title} body={body} accent={accent} dark={dark} />
+        <SectionIntro id={id} title={title} body={body} dark={dark} />
         <div className="px-5 pb-6">{children}</div>
       </div>
     </section>
