@@ -65,7 +65,7 @@ export default function LoginPage() {
           <Link href="/" className="flex items-center gap-2.5">
             <span className="relative block h-8 w-8 rounded-full border" style={{ borderColor: INK, background: YELLOW }}>
               <span className="ants-bob absolute inset-0 block">
-                <Image src="/monkey/monkey-01.png" alt="" fill className="object-contain p-0.5" />
+                <Image src="/monkey/monkey-01.png" alt="" fill unoptimized className="object-contain p-0.5" />
               </span>
             </span>
             <div>
@@ -215,11 +215,11 @@ export default function LoginPage() {
         {/* Monkey decoration */}
         <div className="mt-6 flex items-center justify-center gap-3">
           <span className="ants-bob relative block h-[48px] w-[48px]">
-            <Image src="/monkey/monkey-03.png" alt="" fill className="object-contain" />
+            <Image src="/monkey/monkey-03.png" alt="" fill unoptimized className="object-contain" />
           </span>
           <span className="text-[12px] font-bold" style={{ opacity: 0.4 }}>or</span>
           <span className="ants-bob relative block h-[48px] w-[48px]" style={{ animationDelay: "0.4s" }}>
-            <Image src="/monkey/monkey-05.png" alt="" fill className="object-contain" />
+            <Image src="/monkey/monkey-05.png" alt="" fill unoptimized className="object-contain" />
           </span>
         </div>
 

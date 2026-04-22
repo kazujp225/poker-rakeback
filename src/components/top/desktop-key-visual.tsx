@@ -62,27 +62,27 @@ export function DesktopKeyVisual({
 
           <span className="absolute left-[8%] top-[10%] block h-[108px] w-[108px]" aria-hidden>
             <span className="ants-bob relative block h-full w-full">
-              <Image src="/monkey/monkey-02.png" alt="" fill className="object-contain" />
+              <Image src="/monkey/monkey-02.png" alt="" fill unoptimized className="object-contain" />
             </span>
           </span>
           <span className="absolute right-[10%] top-[8%] block h-[132px] w-[132px] rotate-[7deg]" aria-hidden>
             <span className="ants-bob relative block h-full w-full" style={{ animationDuration: "1.5s" }}>
-              <Image src="/monkey/monkey-05.png" alt="" fill className="object-contain" />
+              <Image src="/monkey/monkey-05.png" alt="" fill unoptimized className="object-contain" />
             </span>
           </span>
           <span className="absolute left-[22%] top-[23%] block h-[152px] w-[152px]" aria-hidden>
             <span className="ants-crawl relative block h-full w-full" style={{ animationDuration: "3.8s" }}>
-              <Image src="/monkey/monkey-03.png" alt="" fill className="object-contain" />
+              <Image src="/monkey/monkey-03.png" alt="" fill unoptimized className="object-contain" />
             </span>
           </span>
           <span className="absolute right-[18%] top-[28%] block h-[132px] w-[132px]" aria-hidden>
             <span className="ants-bob relative block h-full w-full" style={{ animationDuration: "1.3s" }}>
-              <Image src="/monkey/monkey-04.png" alt="" fill className="object-contain" />
+              <Image src="/monkey/monkey-04.png" alt="" fill unoptimized className="object-contain" />
             </span>
           </span>
           <span className="absolute left-[10%] top-[44%] block h-[110px] w-[110px] -rotate-[12deg]" aria-hidden>
             <span className="ants-bob relative block h-full w-full">
-              <Image src="/monkey/monkey-01.png" alt="" fill className="object-contain" />
+              <Image src="/monkey/monkey-01.png" alt="" fill unoptimized className="object-contain" />
             </span>
           </span>
 

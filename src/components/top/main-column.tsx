@@ -35,12 +35,12 @@ export function MainColumn({
             <div className="relative overflow-hidden rounded-[28px] px-4 pb-5 pt-4" style={{ background: `linear-gradient(180deg, ${YELLOW} 0%, #fff4a3 100%)`, border: `1px solid ${INK}` }}>
               <span className="absolute -right-2 top-3 block h-[72px] w-[72px] rotate-[8deg]" aria-hidden>
                 <span className="ants-bob relative block h-full w-full">
-                  <Image src="/monkey/monkey-02.png" alt="" fill className="object-contain" />
+                  <Image src="/monkey/monkey-02.png" alt="" fill unoptimized className="object-contain" />
                 </span>
               </span>
               <span className="absolute left-2 top-[22%] block h-[58px] w-[58px] -rotate-[10deg]" aria-hidden>
                 <span className="ants-crawl relative block h-full w-full" style={{ animationDuration: "3.8s" }}>
-                  <Image src="/monkey/monkey-03.png" alt="" fill className="object-contain" />
+                  <Image src="/monkey/monkey-03.png" alt="" fill unoptimized className="object-contain" />
                 </span>
               </span>
 
@@ -183,7 +183,7 @@ export function MainColumn({
           <div className="relative border-b px-5 py-6" style={{ borderColor: INK, background: `linear-gradient(180deg, ${SOFT_PINK} 0%, #fff 100%)` }}>
             <span className="absolute right-5 top-3 block h-[82px] w-[82px] rotate-[8deg]" aria-hidden>
               <span className="ants-bob relative block h-full w-full">
-                <Image src="/monkey/monkey-05.png" alt="" fill className="object-contain" />
+                <Image src="/monkey/monkey-05.png" alt="" fill unoptimized className="object-contain" />
               </span>
             </span>
             <p className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>OFFICIAL SHARE</p>

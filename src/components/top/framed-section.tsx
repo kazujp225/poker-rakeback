@@ -33,7 +33,7 @@ export function FramedSection({
         {monkey && (
           <span className="pointer-events-none absolute z-20 block" style={monkeyStyle} aria-hidden>
             <span className="ants-bob relative block h-full w-full">
-              <Image src={monkey} alt="" fill className="object-contain" />
+              <Image src={monkey} alt="" fill unoptimized className="object-contain" />
             </span>
           </span>
         )}

@@ -108,7 +108,7 @@ export default function SignupPage() {
           <Link href="/" className="flex items-center gap-2.5">
             <span className="relative block h-8 w-8 rounded-full border" style={{ borderColor: INK, background: YELLOW }}>
               <span className="ants-bob absolute inset-0 block">
-                <Image src="/monkey/monkey-01.png" alt="" fill className="object-contain p-0.5" />
+                <Image src="/monkey/monkey-01.png" alt="" fill unoptimized className="object-contain p-0.5" />
               </span>
             </span>
             <div>
@@ -178,7 +178,7 @@ export default function SignupPage() {
                 </div>
               </div>
               <span className="ants-bob relative block h-[40px] w-[40px]">
-                <Image src="/monkey/monkey-02.png" alt="" fill className="object-contain" />
+                <Image src="/monkey/monkey-02.png" alt="" fill unoptimized className="object-contain" />
               </span>
             </div>
 
@@ -239,7 +239,7 @@ export default function SignupPage() {
         {/* Monkey */}
         <div className="mt-6 flex items-center justify-center">
           <span className="ants-bob relative block h-[56px] w-[56px]">
-            <Image src="/monkey/monkey-04.png" alt="" fill className="object-contain" />
+            <Image src="/monkey/monkey-04.png" alt="" fill unoptimized className="object-contain" />
           </span>
         </div>
 

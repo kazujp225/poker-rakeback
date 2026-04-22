@@ -34,7 +34,7 @@ export function PlayerFrame({ children }: { children: React.ReactNode }) {
           <Link href="/player/home" className="flex items-center gap-2.5">
             <span className="relative block h-7 w-7 rounded-full border" style={{ borderColor: INK, background: YELLOW }}>
               <span className="ants-bob absolute inset-0 block">
-                <Image src="/monkey/monkey-01.png" alt="" fill className="object-contain p-0.5" />
+                <Image src="/monkey/monkey-01.png" alt="" fill unoptimized className="object-contain p-0.5" />
               </span>
             </span>
             <div>

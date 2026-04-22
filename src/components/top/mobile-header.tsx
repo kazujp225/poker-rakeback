@@ -23,7 +23,7 @@ export function MobileHeader({
         <Link href="/" className="flex items-center gap-3" onClick={() => setMenuOpen(false)}>
           <span className="relative block h-9 w-9 rounded-full border" style={{ borderColor: INK, background: YELLOW }}>
             <span className="ants-bob absolute inset-0 block">
-              <Image src="/monkey/monkey-01.png" alt="" fill className="object-contain p-1" />
+              <Image src="/monkey/monkey-01.png" alt="" fill unoptimized className="object-contain p-1" />
             </span>
           </span>
           <div>
