@@ -5,6 +5,7 @@ import { formatJstDate } from "@/lib/mock-store/selectors";
 import type { Promotion } from "@/lib/mock-store/types";
 import { FramedSection } from "./framed-section";
 import { SwipeCarousel } from "./carousel";
+import { MobileAdBanner } from "./mobile-ad-banner";
 
 function formatPostDate(iso: string | undefined): string {
   if (!iso) return "";
@@ -113,6 +114,11 @@ export function MainColumn({
             </div>
           </div>
         </section>
+
+        {/* Mobile Ad Banner (desktop has DesktopKeyVisual instead) */}
+        <div className="lg:hidden">
+          <MobileAdBanner ads={adPromotions} />
+        </div>
 
         <FramedSection
           id="topics"
