@@ -51,7 +51,7 @@ export function MainColumn({
               </h1>
               <p className="relative z-10 mt-4 max-w-[24rem] text-[13px] leading-7" style={{ color: INK }}>
                 海外ポーカールームでのプレイ時間を、円建てポイントへ。
-                下部は画像付き記事を横スクロールで読めるカルーセル構造に組み替えたで。
+                画像付き記事を横スクロールで閲覧できるカルーセル構成でお届けします。
               </p>
 
               <div className="relative z-10 mt-5 grid grid-cols-2 gap-3">
@@ -96,7 +96,7 @@ export function MainColumn({
                       {heroPromotion?.title ?? "プレイ時間を宿泊と食事に変える、新しいリワード導線"}
                     </h2>
                     <p className="mt-2 text-[13px] leading-6" style={{ color: INK, opacity: 0.74 }}>
-                      {heroPromotion?.summary ?? "登録、参加、現地利用までを1画面の導線で整理して、申込率を上げる構造に寄せてる。"}
+                      {heroPromotion?.summary ?? "登録から現地利用までをワンストップでご案内いたします。"}
                     </p>
                   </div>
                   <Link
@@ -120,7 +120,7 @@ export function MainColumn({
         <FramedSection
           id="topics"
           title="TOPICS."
-          body="中央から下は画像つき記事を横スクロールで読ませる構造へ。主役プロモをカルーセル化して一覧しやすくした。"
+          body="注目のプロモーションをカルーセル形式でご紹介しています。横スクロールでご覧ください。"
           background={CREAM}
           monkey="/monkey/monkey-05.png"
           monkeyStyle={{ right: 18, top: 18, width: 84, height: 84, transform: "rotate(8deg)" }}
@@ -129,7 +129,7 @@ export function MainColumn({
             <SwipeCarousel items={spotlightPromotions} label="TOPICS" accent={PINK} />
           ) : (
             <div className="rounded-[24px] border bg-white p-5" style={{ borderColor: INK }}>
-              <p className="text-[15px] font-black" style={{ color: INK }}>現在公開中のプロモーションは準備中やで。</p>
+              <p className="text-[15px] font-black" style={{ color: INK }}>現在公開中のプロモーションはございません。</p>
             </div>
           )}
         </FramedSection>
@@ -137,7 +137,7 @@ export function MainColumn({
         <FramedSection
           id="campaign"
           title="CAMPAIGN."
-          body="拡散、登録促進、配布企画みたいな軽めの記事群をまとめて横に流せるようにした。"
+          body="SNSキャンペーンや登録促進企画をまとめてご紹介しています。"
           background={SOFT_PINK}
           monkey="/monkey/monkey-03.png"
           monkeyStyle={{ right: 18, top: 18, width: 78, height: 78 }}
@@ -146,7 +146,7 @@ export function MainColumn({
             <SwipeCarousel items={campaignPromotions} label="SHARE" accent={PINK} />
           ) : (
             <div className="rounded-[24px] border bg-white p-5" style={{ borderColor: INK }}>
-              <p className="text-[15px] font-black" style={{ color: INK }}>SNSキャンペーンは準備中やで。</p>
+              <p className="text-[15px] font-black" style={{ color: INK }}>SNSキャンペーンは現在準備中です。</p>
             </div>
           )}
         </FramedSection>
@@ -154,7 +154,7 @@ export function MainColumn({
         <FramedSection
           id="event"
           title="EVENT."
-          body="現地店舗や提携先を見せる区画。画像付き記事カードを横に流して、実在感をここで出す。"
+          body="提携店舗やイベント情報をご紹介しています。"
           background={INK}
           dark
           monkey="/monkey/monkey-04.png"
@@ -164,7 +164,7 @@ export function MainColumn({
             <SwipeCarousel items={adPromotions} label="EVENT" accent={YELLOW} dark />
           ) : (
             <div className="rounded-[24px] border p-5" style={{ borderColor: "rgba(255,255,255,0.22)", background: "rgba(255,255,255,0.06)", color: "#fff" }}>
-              提携店舗情報は準備中やで。
+              提携店舗情報は現在準備中です。
             </div>
           )}
         </FramedSection>
@@ -185,7 +185,7 @@ export function MainColumn({
               CONNECTED.
             </h2>
             <p className="mt-3 max-w-[28rem] text-[13px] leading-7" style={{ color: INK, opacity: 0.78 }}>
-              新着プロモ、提携店舗、イベント情報をまとめて追えるように、下部はシェアと公式導線をまとめたで。
+              新着プロモ、提携店舗、イベント情報をまとめてお届けしています。
             </p>
           </div>
 

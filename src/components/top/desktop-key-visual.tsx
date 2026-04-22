@@ -51,7 +51,7 @@ export function DesktopKeyVisual({
         <div className="absolute left-8 top-8 z-20 rounded-[24px] border bg-white/75 px-5 py-4 backdrop-blur-sm" style={{ borderColor: INK }}>
           <BrandMark />
           <p className="mt-2 max-w-[16rem] text-[12px] leading-6" style={{ color: INK, opacity: 0.76 }}>
-            左側は広告枠つきのキービジュアル。動くオブジェクトは上側に集めて整理した。
+            広告枠つきのキービジュアルです。
           </p>
         </div>
 
