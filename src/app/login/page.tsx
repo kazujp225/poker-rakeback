@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useMockStore } from "@/lib/mock-store/provider";
@@ -63,10 +62,8 @@ export default function LoginPage() {
       <header className="border-b" style={{ borderColor: INK, background: "rgba(255,253,247,0.92)", backdropFilter: "blur(14px)" }}>
         <div className="mx-auto flex h-14 max-w-[560px] items-center justify-between px-4">
           <Link href="/" className="flex items-center gap-2.5">
-            <span className="relative block h-8 w-8 rounded-full border" style={{ borderColor: INK, background: YELLOW }}>
-              <span className="ants-bob absolute inset-0 block">
-                <Image src="/monkey/monkey-01.png" alt="" fill unoptimized className="object-contain p-0.5" />
-              </span>
+            <span className="flex h-8 w-8 items-center justify-center rounded-full border text-[10px] font-bold tracking-[0.08em]" style={{ borderColor: INK, background: YELLOW, color: INK }}>
+              PB
             </span>
             <div>
               <div className="text-[9px] font-black tracking-[0.18em]" style={{ color: PINK }}>POKER BANANA</div>
@@ -210,17 +207,6 @@ export default function LoginPage() {
               </button>
             ))}
           </div>
-        </div>
-
-        {/* Monkey decoration */}
-        <div className="mt-6 flex items-center justify-center gap-3">
-          <span className="ants-bob relative block h-[48px] w-[48px]">
-            <Image src="/monkey/monkey-03.png" alt="" fill unoptimized className="object-contain" />
-          </span>
-          <span className="text-[12px] font-bold" style={{ opacity: 0.4 }}>or</span>
-          <span className="ants-bob relative block h-[48px] w-[48px]" style={{ animationDelay: "0.4s" }}>
-            <Image src="/monkey/monkey-05.png" alt="" fill unoptimized className="object-contain" />
-          </span>
         </div>
 
         {/* Sign up CTA */}

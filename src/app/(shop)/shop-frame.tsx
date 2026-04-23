@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import { useMockStore } from "@/lib/mock-store/provider";
 import { useRequireRole } from "@/lib/mock-store/use-require-role";
@@ -47,10 +46,8 @@ export function ShopFrame({ children }: { children: React.ReactNode }) {
       >
         <div className="mx-auto flex h-14 max-w-[560px] items-center justify-between px-4">
           <Link href="/shop/dashboard" className="flex items-center gap-2.5">
-            <span className="relative block h-7 w-7 rounded-full border" style={{ borderColor: INK, background: YELLOW }}>
-              <span className="ants-bob absolute inset-0 block">
-                <Image src="/monkey/monkey-01.png" alt="" fill unoptimized className="object-contain p-0.5" />
-              </span>
+            <span className="flex h-7 w-7 items-center justify-center rounded-full border text-[9px] font-bold tracking-[0.08em]" style={{ borderColor: INK, background: YELLOW, color: INK }}>
+              PB
             </span>
             <div>
               <div className="text-[8px] font-black tracking-[0.18em]" style={{ color: PINK }}>POKER BANANA</div>

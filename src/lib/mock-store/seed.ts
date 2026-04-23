@@ -321,7 +321,7 @@ export function buildSeed(): MockState {
         summary: "アジア最大級のライブトーナメントシリーズ JOPT Manila 2026 とのタイアップ広告枠。",
         body:
           "JOPT Manila 2026 のメインイベント開催にあわせたタイアップ広告。トップページのヒーロースロットで最大サイズ表示。出場予約・サテライト情報への外部リンクを設置できます。\n\n本モックではダミー表示ですが、実運用ではスポンサー入稿の画像と外部リンクを管理画面から差し替え可能です。",
-        imageKey: "/promo/monkey-jackpot.jpeg",
+        imageKey: "",
         sponsorName: "JOPT",
         placement: "top_hero",
         displayStart: iso(daysAgo(5)).slice(0, 10),
@@ -343,7 +343,7 @@ export function buildSeed(): MockState {
         summary: "アジアポーカーツアー台北大会の告知枠。サテライトへの導線を提供。",
         body:
           "APT Taipei 2026 の直前プロモーション枠。インラインバナーとしてプロモ一覧の間に表示され、Day1サテライトの申込ページへ誘導します。",
-        imageKey: "/promo/monkey-standup.jpeg",
+        imageKey: "",
         sponsorName: "APT",
         placement: "inline",
         displayStart: iso(daysAgo(3)).slice(0, 10),

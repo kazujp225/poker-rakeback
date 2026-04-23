@@ -32,18 +32,7 @@ export function MainColumn({
       <main>
         <section className="relative overflow-hidden px-4 pb-6 pt-5 lg:px-3 lg:pb-5 lg:pt-6">
           <div className="mx-auto max-w-[820px] rounded-[32px] border px-5 pb-6 pt-6" style={{ borderColor: INK, background: `linear-gradient(180deg, ${CREAM} 0%, #fff 100%)` }}>
-            <div className="relative overflow-hidden rounded-[28px] px-4 pb-5 pt-4" style={{ background: `linear-gradient(180deg, ${YELLOW} 0%, #fff4a3 100%)`, border: `1px solid ${INK}` }}>
-              <span className="absolute -right-2 top-3 block h-[72px] w-[72px] rotate-[8deg]" aria-hidden>
-                <span className="ants-bob relative block h-full w-full">
-                  <Image src="/monkey/monkey-02.png" alt="" fill unoptimized className="object-contain" />
-                </span>
-              </span>
-              <span className="absolute left-2 top-[22%] block h-[58px] w-[58px] -rotate-[10deg]" aria-hidden>
-                <span className="ants-crawl relative block h-full w-full" style={{ animationDuration: "3.8s" }}>
-                  <Image src="/monkey/monkey-03.png" alt="" fill unoptimized className="object-contain" />
-                </span>
-              </span>
-
+            <div className="relative overflow-hidden rounded-[28px] px-4 pb-5 pt-4" style={{ background: `linear-gradient(180deg, ${YELLOW} 0%, #EDE6D6 100%)`, border: `1px solid ${INK}` }}>
               <h1 className="relative z-10 text-[clamp(52px,18vw,104px)]" style={{ ...headingEn, color: INK }}>
                 POKER
                 <br />
@@ -56,19 +45,19 @@ export function MainColumn({
 
               <div className="relative z-10 mt-5 grid grid-cols-2 gap-3">
                 <Link
-                  href={promotionHref(heroPromotion)}
+                  href="/signup"
                   className="flex h-12 items-center justify-center rounded-full border text-[12px] font-black tracking-[0.12em]"
                   style={{ background: PINK, color: "#fff", borderColor: INK }}
                 >
-                  START NOW
+                  SIGN UP / 新規登録
                 </Link>
-                <a
-                  href="#topics"
+                <Link
+                  href="/login"
                   className="flex h-12 items-center justify-center rounded-full border text-[12px] font-black tracking-[0.12em]"
                   style={{ background: "#fff", color: INK, borderColor: INK }}
                 >
-                  CONTENTS
-                </a>
+                  LOGIN / ログイン
+                </Link>
               </div>
 
               <div className="relative z-10 mt-6 rounded-[24px] border bg-white/85 p-3" style={{ borderColor: INK }}>
@@ -122,8 +111,6 @@ export function MainColumn({
           title="TOPICS."
           body="注目のプロモーションをカルーセル形式でご紹介しています。横スクロールでご覧ください。"
           background={CREAM}
-          monkey="/monkey/monkey-05.png"
-          monkeyStyle={{ right: 18, top: 18, width: 84, height: 84, transform: "rotate(8deg)" }}
         >
           {spotlightPromotions.length > 0 ? (
             <SwipeCarousel items={spotlightPromotions} label="TOPICS" accent={PINK} />
@@ -139,8 +126,6 @@ export function MainColumn({
           title="CAMPAIGN."
           body="SNSキャンペーンや登録促進企画をまとめてご紹介しています。"
           background={SOFT_PINK}
-          monkey="/monkey/monkey-03.png"
-          monkeyStyle={{ right: 18, top: 18, width: 78, height: 78 }}
         >
           {campaignPromotions.length > 0 ? (
             <SwipeCarousel items={campaignPromotions} label="SHARE" accent={PINK} />
@@ -157,8 +142,6 @@ export function MainColumn({
           body="提携店舗やイベント情報をご紹介しています。"
           background={INK}
           dark
-          monkey="/monkey/monkey-04.png"
-          monkeyStyle={{ right: 14, top: 22, width: 76, height: 76 }}
         >
           {adPromotions.length > 0 ? (
             <SwipeCarousel items={adPromotions} label="EVENT" accent={YELLOW} dark />
@@ -173,11 +156,6 @@ export function MainColumn({
       <footer id="contact" className="px-4 pb-10 pt-5 lg:px-3">
         <div className="mx-auto max-w-[820px] overflow-hidden rounded-[32px] border" style={{ borderColor: INK, background: "#fff" }}>
           <div className="relative border-b px-5 py-6" style={{ borderColor: INK, background: `linear-gradient(180deg, ${SOFT_PINK} 0%, #fff 100%)` }}>
-            <span className="absolute right-5 top-3 block h-[82px] w-[82px] rotate-[8deg]" aria-hidden>
-              <span className="ants-bob relative block h-full w-full">
-                <Image src="/monkey/monkey-05.png" alt="" fill unoptimized className="object-contain" />
-              </span>
-            </span>
             <p className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>OFFICIAL SHARE</p>
             <h2 className="mt-2 text-[clamp(32px,10vw,46px)]" style={{ ...headingEn, color: INK }}>
               STAY

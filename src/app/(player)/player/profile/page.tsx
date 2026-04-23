@@ -15,7 +15,7 @@ import {
   getShopApprovalsForApplication,
 } from "@/lib/mock-store/selectors";
 
-const inputCls = "w-full rounded-[14px] border px-4 py-3 text-[14px] outline-none focus:ring-2 focus:ring-[#e4007f]/30";
+const inputCls = "w-full rounded-[14px] border px-4 py-3 text-[14px] outline-none focus:ring-2 focus:ring-[#B8945F]/30";
 
 export default function ProfilePage() {
   const { state, setState } = useMockStore();

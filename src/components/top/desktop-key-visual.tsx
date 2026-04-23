@@ -46,25 +46,10 @@ export function DesktopKeyVisual({
 
   return (
     <div className="sticky top-0 flex min-h-screen items-stretch border-r" style={{ borderColor: "rgba(36,25,22,0.18)" }}>
-      <div className="relative flex-1 overflow-hidden" style={{ background: `linear-gradient(180deg, #f6d6c8 0%, ${CREAM} 42%, #dde6d1 100%)` }}>
-        <div className="absolute inset-x-0 top-0 h-[92px]" style={{ background: "radial-gradient(circle at 50% 0%, rgba(228,0,127,0.24), rgba(228,0,127,0) 72%)" }} />
-        <div className="absolute inset-x-8 bottom-8 top-8 overflow-hidden rounded-[36px] border" style={{ borderColor: INK, background: "rgba(255,255,255,0.32)" }}>
+      <div className="relative flex-1 overflow-hidden" style={{ background: `linear-gradient(180deg, ${CREAM} 0%, #F3EFE8 50%, ${CREAM} 100%)` }}>
+        <div className="absolute inset-x-0 top-0 h-[92px]" style={{ background: "radial-gradient(circle at 50% 0%, rgba(184,148,95,0.12), rgba(184,148,95,0) 72%)" }} />
+        <div className="absolute inset-x-8 bottom-8 top-8 overflow-hidden rounded-[36px] border" style={{ borderColor: INK, background: "rgba(255,255,255,0.42)" }}>
           <div className="absolute inset-0" style={{ background: "radial-gradient(circle at 50% 30%, rgba(255,255,255,0.95), rgba(255,255,255,0.48) 45%, rgba(255,255,255,0.14) 100%)" }} />
-          <div className="absolute inset-x-8 top-10 h-[180px] rounded-[50%]" style={{ background: "rgba(118,141,115,0.32)" }} />
-          <div className="absolute inset-x-14 bottom-[-10px] h-[220px] rounded-t-[50%]" style={{ background: "rgba(118,141,115,0.76)" }} />
-
-          {/* Monkey row */}
-          <div className="absolute inset-x-6 top-[12%] z-10 flex items-end justify-center gap-6" aria-hidden>
-            <span className="ants-bob relative block h-[120px] w-[120px] shrink-0 rotate-[7deg]" style={{ animationDuration: "1.5s" }}>
-              <Image src="/monkey/monkey-05.png" alt="" fill unoptimized className="object-contain" />
-            </span>
-            <span className="ants-crawl relative block h-[140px] w-[140px] shrink-0" style={{ animationDuration: "3.8s" }}>
-              <Image src="/monkey/monkey-03.png" alt="" fill unoptimized className="object-contain" />
-            </span>
-            <span className="ants-bob relative block h-[120px] w-[120px] shrink-0" style={{ animationDuration: "1.3s" }}>
-              <Image src="/monkey/monkey-04.png" alt="" fill unoptimized className="object-contain" />
-            </span>
-          </div>
 
           <div className="absolute inset-x-8 bottom-40 z-20 rounded-[28px] border bg-white/82 p-5 backdrop-blur-sm" style={{ borderColor: INK }}>
             <div className="text-[10px] font-black tracking-[0.2em]" style={{ color: PINK }}>
@@ -80,18 +65,18 @@ export function DesktopKeyVisual({
             </p>
           </div>
 
-          <div className="absolute inset-x-8 bottom-8 z-20 rounded-[24px] border bg-white/88 p-4 backdrop-blur-sm" style={{ borderColor: INK }}>
-            <div className="flex items-center justify-between gap-3">
+          <div className="absolute inset-x-8 bottom-8 z-20 flex flex-col gap-3">
+            <div className="flex items-center justify-between gap-3 rounded-[16px] border bg-white/88 px-4 py-2.5 backdrop-blur-sm" style={{ borderColor: INK }}>
               <div>
                 <div className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>AD SPACE</div>
-                <div className="mt-1 text-[15px] font-black" style={{ color: INK }}>スポンサー広告枠</div>
+                <div className="mt-0.5 text-[13px] font-black" style={{ color: INK }}>スポンサー広告枠</div>
               </div>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   aria-label="Previous ad"
                   onClick={() => moveAd("prev")}
-                  className="flex h-8 w-8 items-center justify-center rounded-full border text-[14px] font-black"
+                  className="flex h-7 w-7 items-center justify-center rounded-full border text-[12px] font-black"
                   style={{ borderColor: INK, background: "#fff", color: INK }}
                 >
                   ←
@@ -100,50 +85,59 @@ export function DesktopKeyVisual({
                   type="button"
                   aria-label="Next ad"
                   onClick={() => moveAd("next")}
-                  className="flex h-8 w-8 items-center justify-center rounded-full border text-[14px] font-black"
+                  className="flex h-7 w-7 items-center justify-center rounded-full border text-[12px] font-black"
                   style={{ borderColor: INK, background: "#fff", color: INK }}
                 >
                   →
                 </button>
-                <span className="rounded-full px-3 py-1 text-[10px] font-black tracking-[0.14em]" style={{ background: YELLOW, color: INK }}>AUTO 4S</span>
+                <span className="rounded-full px-2.5 py-0.5 text-[9px] font-black tracking-[0.14em]" style={{ background: YELLOW, color: INK }}>AUTO 4S</span>
               </div>
             </div>
-            <Link
-              href={currentAd?.linkUrl ?? promotionHref(currentAd)}
-              className="mt-3 block overflow-hidden rounded-[18px] border"
-              style={{ borderColor: INK, background: SOFT_PINK }}
-            >
-              <div className="relative aspect-[6/5]">
-                {currentAd?.imageKey ? (
-                  <Image src={currentAd.imageKey} alt={currentAd.title} fill className="object-cover opacity-90" sizes="300px" />
-                ) : (
-                  <div className="flex h-full items-center justify-center" style={{ ...headingEn, color: INK, fontSize: 24 }}>AD</div>
-                )}
-              </div>
-              <div className="border-t px-3 py-3" style={{ borderColor: INK, background: "rgba(255,255,255,0.88)" }}>
-                <div className="text-[10px] font-black tracking-[0.14em]" style={{ color: PINK }}>
-                  {formatPostDate(currentAd?.displayStart)}
-                </div>
-                <div className="mt-1 text-[14px] font-black leading-5" style={{ color: INK }}>
-                  {currentAd?.title ?? "スポンサー広告"}
-                </div>
-                <div className="mt-1 text-[12px] leading-5" style={{ color: INK, opacity: 0.72 }}>
-                  {currentAd?.summary ?? "4秒ごとに自動で記事が切り替わる広告枠。"}
-                </div>
-                <div className="mt-3 flex gap-1.5">
-                  {adCarouselItems.map((item, index) => (
-                    <span
-                      key={item.id}
-                      className="block h-1.5 rounded-full transition-all"
-                      style={{
-                        width: index === adIndex ? 22 : 8,
-                        background: index === adIndex ? PINK : "rgba(36,25,22,0.18)",
-                      }}
-                    />
-                  ))}
-                </div>
-              </div>
-            </Link>
+
+            {[0, 1].map((offset) => {
+              const idx = (adIndex + offset) % Math.max(adCarouselItems.length, 1);
+              const ad = adCarouselItems[idx] ?? heroPromotion;
+              return (
+                <Link
+                  key={ad?.id ?? offset}
+                  href={ad?.linkUrl ?? promotionHref(ad)}
+                  className="block overflow-hidden rounded-[16px] border bg-white/88 backdrop-blur-sm transition-shadow hover:shadow-md"
+                  style={{ borderColor: INK }}
+                >
+                  <div className="relative aspect-[5/3]" style={{ background: SOFT_PINK }}>
+                    {ad?.imageKey ? (
+                      <Image src={ad.imageKey} alt={ad.title} fill className="object-cover opacity-90" sizes="300px" />
+                    ) : (
+                      <div className="flex h-full items-center justify-center" style={{ ...headingEn, color: INK, fontSize: 20 }}>AD</div>
+                    )}
+                  </div>
+                  <div className="border-t px-3 py-2.5" style={{ borderColor: INK, background: "rgba(255,255,255,0.88)" }}>
+                    <div className="text-[9px] font-black tracking-[0.14em]" style={{ color: PINK }}>
+                      {formatPostDate(ad?.displayStart)}
+                    </div>
+                    <div className="mt-1 text-[13px] font-black leading-5 line-clamp-1" style={{ color: INK }}>
+                      {ad?.title ?? "スポンサー広告"}
+                    </div>
+                    <div className="mt-0.5 text-[11px] leading-4 line-clamp-1" style={{ color: INK, opacity: 0.65 }}>
+                      {ad?.summary ?? ""}
+                    </div>
+                  </div>
+                </Link>
+              );
+            })}
+
+            <div className="flex justify-center gap-1.5">
+              {adCarouselItems.map((item, index) => (
+                <span
+                  key={item.id}
+                  className="block h-1.5 rounded-full transition-all"
+                  style={{
+                    width: index === adIndex ? 22 : 8,
+                    background: index === adIndex ? PINK : "rgba(255,255,255,0.4)",
+                  }}
+                />
+              ))}
+            </div>
           </div>
         </div>
       </div>

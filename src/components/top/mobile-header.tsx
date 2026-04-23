@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import Image from "next/image";
 import { INK, PINK, YELLOW } from "@/lib/theme";
 import { BrandMark } from "./brand-mark";
 
@@ -21,10 +20,8 @@ export function MobileHeader({
     >
       <div className="mx-auto flex h-16 max-w-[820px] items-center justify-between px-4">
         <Link href="/" className="flex items-center gap-3" onClick={() => setMenuOpen(false)}>
-          <span className="relative block h-9 w-9 rounded-full border" style={{ borderColor: INK, background: YELLOW }}>
-            <span className="ants-bob absolute inset-0 block">
-              <Image src="/monkey/monkey-01.png" alt="" fill unoptimized className="object-contain p-1" />
-            </span>
+          <span className="flex h-9 w-9 items-center justify-center rounded-full border text-[11px] font-bold tracking-[0.08em]" style={{ borderColor: INK, background: YELLOW, color: INK }}>
+            PB
           </span>
           <div>
             <BrandMark />
@@ -64,6 +61,24 @@ export function MobileHeader({
                 </a>
               ))}
             </nav>
+            <div className="mt-4 grid grid-cols-2 gap-2">
+              <Link
+                href="/login"
+                onClick={() => setMenuOpen(false)}
+                className="flex h-12 items-center justify-center rounded-full border text-[12px] font-black tracking-[0.1em]"
+                style={{ borderColor: INK, background: "#fff", color: INK }}
+              >
+                LOGIN
+              </Link>
+              <Link
+                href="/signup"
+                onClick={() => setMenuOpen(false)}
+                className="flex h-12 items-center justify-center rounded-full border text-[12px] font-black tracking-[0.1em]"
+                style={{ borderColor: INK, background: PINK, color: "#fff" }}
+              >
+                SIGN UP
+              </Link>
+            </div>
           </div>
         </div>
       )}

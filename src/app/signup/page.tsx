@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useMockStore } from "@/lib/mock-store/provider";
@@ -106,10 +105,8 @@ export default function SignupPage() {
       <header className="border-b" style={{ borderColor: INK, background: "rgba(255,253,247,0.92)", backdropFilter: "blur(14px)" }}>
         <div className="mx-auto flex h-14 max-w-[560px] items-center justify-between px-4">
           <Link href="/" className="flex items-center gap-2.5">
-            <span className="relative block h-8 w-8 rounded-full border" style={{ borderColor: INK, background: YELLOW }}>
-              <span className="ants-bob absolute inset-0 block">
-                <Image src="/monkey/monkey-01.png" alt="" fill unoptimized className="object-contain p-0.5" />
-              </span>
+            <span className="flex h-8 w-8 items-center justify-center rounded-full border text-[10px] font-bold tracking-[0.08em]" style={{ borderColor: INK, background: YELLOW, color: INK }}>
+              PB
             </span>
             <div>
               <div className="text-[9px] font-black tracking-[0.18em]" style={{ color: PINK }}>POKER BANANA</div>
@@ -177,9 +174,6 @@ export default function SignupPage() {
                   必須項目をすべて入力してください
                 </div>
               </div>
-              <span className="ants-bob relative block h-[40px] w-[40px]">
-                <Image src="/monkey/monkey-02.png" alt="" fill unoptimized className="object-contain" />
-              </span>
             </div>
 
             <div className="px-4 pb-5">
@@ -206,7 +200,7 @@ export default function SignupPage() {
                       className="w-full rounded-[14px] border px-4 py-3 text-[15px] font-bold outline-none transition-colors"
                       style={{
                         borderColor: hasError ? "#dc1e32" : isFocused ? PINK : "rgba(36,25,22,0.18)",
-                        background: hasError ? "rgba(220,30,50,0.03)" : isFocused ? "rgba(228,0,127,0.02)" : "rgba(255,253,247,0.6)",
+                        background: hasError ? "rgba(220,30,50,0.03)" : isFocused ? "rgba(184,148,95,0.04)" : "rgba(255,253,247,0.6)",
                         color: INK,
                       }}
                     />
@@ -235,13 +229,6 @@ export default function SignupPage() {
             SIGN UP / 登録する
           </button>
         </form>
-
-        {/* Monkey */}
-        <div className="mt-6 flex items-center justify-center">
-          <span className="ants-bob relative block h-[56px] w-[56px]">
-            <Image src="/monkey/monkey-04.png" alt="" fill unoptimized className="object-contain" />
-          </span>
-        </div>
 
         {/* Login CTA */}
         <div

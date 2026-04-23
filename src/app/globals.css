@@ -1,31 +1,31 @@
-@import url("https://fonts.googleapis.com/css2?family=Libre+Franklin:ital,wght@0,400;0,700;0,900;1,700;1,900&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600;700&display=swap");
 @import "tailwindcss";
 
 @theme {
-  /* Brand colors - DESIGN.md準拠 */
-  --color-primary: #2864f0;
-  --color-primary-hover: #285ac8;
-  --color-primary-active: #1e46aa;
-  --color-success: #00963c;
-  --color-warning: #ffb91e;
-  --color-danger: #dc1e32;
+  /* Brand colors */
+  --color-primary: #B8945F;
+  --color-primary-hover: #A6824E;
+  --color-primary-active: #94703D;
+  --color-success: #5A7A5A;
+  --color-warning: #D4C5A0;
+  --color-danger: #A04040;
 
   /* Neutral */
-  --color-text-primary: #323232;
-  --color-text-secondary: #595959;
-  --color-text-disabled: #8c8989;
-  --color-border: #d6d6d6;
-  --color-background: #f8f9fb;
-  --color-surface: #ffffff;
-  --color-subtle-surface: #f0f4fa;
+  --color-text-primary: #1A1A1A;
+  --color-text-secondary: #6B6560;
+  --color-text-disabled: #9A9490;
+  --color-border: #E5E0DB;
+  --color-background: #FAF9F6;
+  --color-surface: #FFFFFF;
+  --color-subtle-surface: #F3EFE8;
 
   /* Accent */
-  --color-promotion-accent: #06c755;
+  --color-promotion-accent: #B8945F;
 
   /* Seat status */
-  --color-seat-active: #2864f0;
-  --color-seat-break: #ffb91e;
-  --color-seat-empty: #f0f4fa;
+  --color-seat-active: #B8945F;
+  --color-seat-break: #D4C5A0;
+  --color-seat-empty: #F3EFE8;
 
   /* Typography */
   --font-family-sans:
@@ -37,9 +37,9 @@
   --radius-card: 12px;
 
   /* Shadows */
-  --shadow-level-1: 0 1px 3px rgba(0, 0, 0, 0.05);
-  --shadow-level-2: 0 2px 8px rgba(0, 0, 0, 0.06);
-  --shadow-level-3: 0 8px 24px rgba(0, 0, 0, 0.12);
+  --shadow-level-1: 0 1px 3px rgba(26, 26, 26, 0.04);
+  --shadow-level-2: 0 2px 8px rgba(26, 26, 26, 0.06);
+  --shadow-level-3: 0 8px 24px rgba(26, 26, 26, 0.10);
 }
 
 html,
@@ -70,14 +70,14 @@ h4 {
 
 /* antscr reference: brand tokens & motion */
 :root {
-  --ants-pink: #e4007f;
-  --ants-yellow: #faee00;
-  --ants-ink: #241916;
-  --ants-line: #241916;
+  --ants-pink: #B8945F;
+  --ants-yellow: #D4C5A0;
+  --ants-ink: #1A1A1A;
+  --ants-line: #1A1A1A;
 }
 
 .font-franklin {
-  font-family: "Libre Franklin", -apple-system, "Helvetica Neue", sans-serif;
+  font-family: "Cormorant Garamond", serif;
 }
 
 @keyframes antCrawl {
@@ -139,8 +139,8 @@ h4 {
   50%      { transform: translateY(-4px); }
 }
 @keyframes pulseGlow {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(255, 208, 0, 0.6); }
-  50%      { box-shadow: 0 0 0 10px rgba(255, 208, 0, 0); }
+  0%, 100% { box-shadow: 0 0 0 0 rgba(184, 148, 95, 0.5); }
+  50%      { box-shadow: 0 0 0 10px rgba(184, 148, 95, 0); }
 }
 @keyframes shimmer {
   0%   { background-position: -200% 0; }
@@ -216,7 +216,7 @@ h4 {
   height: 8px;
 }
 ::-webkit-scrollbar-thumb {
-  background: #d6d6d6;
+  background: #E5E0DB;
   border-radius: 4px;
 }
 ::-webkit-scrollbar-track {
