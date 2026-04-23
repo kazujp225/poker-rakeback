@@ -22,7 +22,7 @@ import {
   getTablesInRoom,
 } from "@/lib/mock-store/selectors";
 
-const inputCls = "w-full rounded-[14px] border px-4 py-3 text-[14px] outline-none focus:ring-2 focus:ring-[#B8945F]/30";
+const inputCls = "w-full rounded-[3px] border px-4 py-3 text-[14px] outline-none focus:ring-2 focus:ring-[#B8945F]/30";
 
 export default function ActiveSessionPage() {
   const router = useRouter();
@@ -43,7 +43,7 @@ export default function ActiveSessionPage() {
   if (auth.role !== "player") {
     return (
       <div className="min-h-screen px-4 py-10" style={{ background: "#fffdf7", color: INK }}>
-        <div className="rounded-[24px] border px-6 py-8" style={{ borderColor: INK, background: "#fff" }}>
+        <div className="rounded-[6px] border px-6 py-8" style={{ borderColor: INK, background: "#fff" }}>
           プレイヤーとしてログインしてください。
         </div>
       </div>
@@ -53,7 +53,7 @@ export default function ActiveSessionPage() {
   if (!session) {
     return (
       <div className="min-h-screen px-4 py-10 max-w-3xl mx-auto" style={{ background: "#fffdf7", color: INK }}>
-        <div className="rounded-[24px] border px-6 py-8" style={{ borderColor: INK, background: "#fff" }}>
+        <div className="rounded-[6px] border px-6 py-8" style={{ borderColor: INK, background: "#fff" }}>
           <p className="mb-4">アクティブなセッションがありません。</p>
           <Link href="/player/session/start">
             <button
@@ -210,7 +210,7 @@ export default function ActiveSessionPage() {
       <div className="max-w-3xl mx-auto">
         {/* Status + timer card */}
         <div
-          className="rounded-[24px] border-2 px-6 py-8 mb-6"
+          className="rounded-[6px] border-2 px-6 py-8 mb-6"
           style={{
             borderColor: isBreak ? YELLOW : INK,
             background: isBreak ? YELLOW : "#fff",
@@ -308,7 +308,7 @@ export default function ActiveSessionPage() {
 
         {/* Event history */}
         <div
-          className="rounded-[24px] border px-6 py-6"
+          className="rounded-[6px] border px-6 py-6"
           style={{ borderColor: INK, background: "#fff" }}
         >
           <p className="text-[10px] font-black tracking-[0.18em] mb-4" style={{ color: PINK }}>EVENT HISTORY</p>
@@ -316,7 +316,7 @@ export default function ActiveSessionPage() {
             {events.map((e) => (
               <div
                 key={e.id}
-                className="rounded-[14px] border px-4 py-3 flex items-center justify-between"
+                className="rounded-[3px] border px-4 py-3 flex items-center justify-between"
                 style={{ borderColor: INK + "30", background: CREAM }}
               >
                 <div className="flex items-center gap-3">

@@ -119,7 +119,7 @@ export default function LoginPage() {
 
         {/* Account List */}
         <div
-          className="overflow-hidden rounded-[24px] border"
+          className="overflow-hidden rounded-[6px] border"
           style={{ borderColor: INK, background: "#fff" }}
         >
           <div className="px-4 pt-4 pb-2">
@@ -137,7 +137,7 @@ export default function LoginPage() {
                 key={p.id}
                 type="button"
                 onClick={() => quickSignIn(p.id)}
-                className="mt-2 w-full rounded-[16px] border p-3.5 text-left transition-colors first:mt-0"
+                className="mt-2 w-full rounded-[4px] border p-3.5 text-left transition-colors first:mt-0"
                 style={{ borderColor: "rgba(36,25,22,0.14)", background: "rgba(255,253,247,0.6)" }}
               >
                 <div className="flex items-center justify-between gap-3">
@@ -159,7 +159,7 @@ export default function LoginPage() {
                   key={s.id}
                   type="button"
                   onClick={() => quickSignIn(s.id)}
-                  className="mt-2 w-full rounded-[16px] border p-3.5 text-left transition-colors first:mt-0"
+                  className="mt-2 w-full rounded-[4px] border p-3.5 text-left transition-colors first:mt-0"
                   style={{ borderColor: "rgba(36,25,22,0.14)", background: "rgba(255,253,247,0.6)" }}
                 >
                   <div className="flex items-center justify-between gap-3">
@@ -187,7 +187,7 @@ export default function LoginPage() {
                 key={a.id}
                 type="button"
                 onClick={() => quickSignIn(a.id)}
-                className="mt-2 w-full rounded-[16px] border p-3.5 text-left transition-colors first:mt-0"
+                className="mt-2 w-full rounded-[4px] border p-3.5 text-left transition-colors first:mt-0"
                 style={{ borderColor: "rgba(36,25,22,0.14)", background: "rgba(255,253,247,0.6)" }}
               >
                 <div className="flex items-center justify-between gap-3">
@@ -211,7 +211,7 @@ export default function LoginPage() {
 
         {/* Sign up CTA */}
         <div
-          className="mt-4 rounded-[24px] border p-5 text-center"
+          className="mt-4 rounded-[6px] border p-5 text-center"
           style={{ borderColor: INK, background: CREAM }}
         >
           <div className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>

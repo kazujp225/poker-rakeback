@@ -33,8 +33,8 @@
     "Yu Gothic", YuGothic, "Meiryo", sans-serif;
 
   /* Radius */
-  --radius-input: 8px;
-  --radius-card: 12px;
+  --radius-input: 2px;
+  --radius-card: 3px;
 
   /* Shadows */
   --shadow-level-1: 0 1px 3px rgba(26, 26, 26, 0.04);

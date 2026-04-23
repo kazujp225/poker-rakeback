@@ -15,7 +15,7 @@ import {
   getShopApprovalsForApplication,
 } from "@/lib/mock-store/selectors";
 
-const inputCls = "w-full rounded-[14px] border px-4 py-3 text-[14px] outline-none focus:ring-2 focus:ring-[#B8945F]/30";
+const inputCls = "w-full rounded-[3px] border px-4 py-3 text-[14px] outline-none focus:ring-2 focus:ring-[#B8945F]/30";
 
 export default function ProfilePage() {
   const { state, setState } = useMockStore();
@@ -24,7 +24,7 @@ export default function ProfilePage() {
   if (auth.role !== "player") {
     return (
       <div className="min-h-screen px-4 py-10" style={{ background: "#fffdf7", color: INK }}>
-        <div className="rounded-[24px] border px-6 py-8" style={{ borderColor: INK, background: "#fff" }}>
+        <div className="rounded-[6px] border px-6 py-8" style={{ borderColor: INK, background: "#fff" }}>
           <p>プレイヤーとしてログインしてください。</p>
         </div>
       </div>
@@ -49,7 +49,7 @@ export default function ProfilePage() {
 
       {/* Step progress */}
       <div
-        className="rounded-[24px] border px-6 py-5 mb-6"
+        className="rounded-[6px] border px-6 py-5 mb-6"
         style={{ borderColor: INK, background: "#fff" }}
       >
         <p className="text-[10px] font-black tracking-[0.18em] mb-3" style={{ color: PINK }}>REGISTRATION STATUS</p>
@@ -72,7 +72,7 @@ export default function ProfilePage() {
 
       {/* Stage 1: Basic info */}
       <div
-        className="rounded-[24px] border px-6 py-6 mb-6"
+        className="rounded-[6px] border px-6 py-6 mb-6"
         style={{ borderColor: INK, background: "#fff" }}
       >
         <div className="flex items-center justify-between mb-1">
@@ -180,7 +180,7 @@ export default function ProfilePage() {
 
       {/* Availability link */}
       <div
-        className="rounded-[24px] border px-6 py-6 mb-6"
+        className="rounded-[6px] border px-6 py-6 mb-6"
         style={{ borderColor: INK, background: "#fff" }}
       >
         <p className="text-[10px] font-black tracking-[0.18em] mb-1" style={{ color: PINK }}>AVAILABILITY</p>
@@ -293,7 +293,7 @@ function Tier2Card({
 
   return (
     <div
-      className="rounded-[24px] border px-6 py-6 mb-6"
+      className="rounded-[6px] border px-6 py-6 mb-6"
       style={{ borderColor: INK, background: "#fff" }}
     >
       <div className="flex items-center justify-between mb-1">
@@ -314,7 +314,7 @@ function Tier2Card({
             訪問予定: <strong>{application.visitStartDate} 〜 {application.visitEndDate}</strong>
           </div>
           <div
-            className="rounded-[14px] border px-4 py-3"
+            className="rounded-[3px] border px-4 py-3"
             style={{
               borderColor: application.adminStatus === "approved" ? "#00772f" : YELLOW,
               background: application.adminStatus === "approved" ? "#e6f9ec" : CREAM,
@@ -327,7 +327,7 @@ function Tier2Card({
           </div>
           <div>
             <p className="text-[10px] font-black tracking-[0.18em] mb-2" style={{ color: PINK }}>SHOP APPROVALS</p>
-            <div className="rounded-[14px] border overflow-hidden" style={{ borderColor: INK + "30" }}>
+            <div className="rounded-[3px] border overflow-hidden" style={{ borderColor: INK + "30" }}>
               {shopApprovals.map((sa) => {
                 const room = state.rooms.find((r) => r.id === sa.roomId);
                 const badge =
@@ -406,7 +406,7 @@ function Tier2Card({
               パスポート顔写真 <span className="text-[#c62828]">*</span>
             </label>
             <div
-              className="rounded-[14px] border-2 border-dashed px-4 py-6 text-center"
+              className="rounded-[3px] border-2 border-dashed px-4 py-6 text-center"
               style={{ borderColor: INK + "40", background: CREAM }}
             >
               <input
@@ -423,7 +423,7 @@ function Tier2Card({
               フライトチケット画像 <span className="text-[#c62828]">*</span>
             </label>
             <div
-              className="rounded-[14px] border-2 border-dashed px-4 py-6 text-center"
+              className="rounded-[3px] border-2 border-dashed px-4 py-6 text-center"
               style={{ borderColor: INK + "40", background: CREAM }}
             >
               <input
@@ -466,7 +466,7 @@ function PlayerCardsCard({
 
   return (
     <div
-      className="rounded-[24px] border px-6 py-6 mb-6"
+      className="rounded-[6px] border px-6 py-6 mb-6"
       style={{ borderColor: INK, background: "#fff" }}
     >
       <div className="flex items-center justify-between mb-1">
@@ -483,7 +483,7 @@ function PlayerCardsCard({
 
       {!canRegister ? (
         <div
-          className="rounded-[14px] border px-4 py-3"
+          className="rounded-[3px] border px-4 py-3"
           style={{ borderColor: INK + "30", background: CREAM }}
         >
           <p className="text-[13px]">まだ承認された店舗がありません。プロモ申込の承認が完了するとこの項目が有効になります。</p>
@@ -519,7 +519,7 @@ function PlayerCardRow({
 
   return (
     <div
-      className="rounded-[14px] border px-4 py-4"
+      className="rounded-[3px] border px-4 py-4"
       style={{ borderColor: INK + "30", background: CREAM }}
     >
       <div className="flex items-center justify-between mb-3">

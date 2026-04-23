@@ -278,7 +278,7 @@ export default function ShopBillingPage() {
                   {r.buckets.map((b, i) => (
                     <span
                       key={`${r.playerId}-${i}`}
-                      className="inline-flex items-center gap-1 text-[12px] bg-[#f0f4fa] text-[#1e46aa] rounded-[6px] px-2 h-6"
+                      className="inline-flex items-center gap-1 text-[12px] bg-[#f0f4fa] text-[#1e46aa] rounded-[1px] px-2 h-6"
                     >
                       <span className="font-bold">{b.rateLabel || "-"}</span>
                       <span>×</span>

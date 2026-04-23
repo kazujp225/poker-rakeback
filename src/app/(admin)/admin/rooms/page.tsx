@@ -89,7 +89,7 @@ export default function AdminRoomsPage() {
                 key={c.id}
                 onClick={() => setSelectedCountry(c.id)}
                 className={cn(
-                  "px-4 h-10 rounded-[8px] border text-[14px] font-bold flex items-center gap-2",
+                  "px-4 h-10 rounded-[2px] border text-[14px] font-bold flex items-center gap-2",
                   active
                     ? "bg-[#e3ecfd] border-[#2864f0] text-[#1e46aa]"
                     : "bg-white border-[#e7e7e7] text-[#323232] hover:bg-[#f0f4fa]"

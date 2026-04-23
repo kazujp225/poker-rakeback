@@ -234,7 +234,7 @@ export default function ShopDashboardPage() {
                 key={t.id}
                 onClick={() => setSelectedTableId(t.id)}
                 className={
-                  "flex-shrink-0 h-10 px-3 rounded-[8px] border text-[13px] whitespace-nowrap " +
+                  "flex-shrink-0 h-10 px-3 rounded-[2px] border text-[13px] whitespace-nowrap " +
                   (active
                     ? "bg-[#e3ecfd] border-[#2864f0] text-[#1e46aa] font-bold"
                     : "bg-white border-[#e7e7e7] text-[#323232]")
@@ -277,7 +277,7 @@ export default function ShopDashboardPage() {
       >
         {picked?.session ? (
           <div className="space-y-3">
-            <div className="p-3 rounded-[8px] bg-[#f0f4fa]">
+            <div className="p-3 rounded-[2px] bg-[#f0f4fa]">
               <div className="text-[12px] text-[#8c8989]">プレイヤー</div>
               <div className="font-bold">{getPlayerById(state, picked.session.playerId)?.screenName}</div>
               <div className="text-[12px] text-[#595959] mt-1">
@@ -344,7 +344,7 @@ function LegendDot({ className }: { className: string }) {
 }
 
 function SeatCell({ info, onClick }: { info: SeatInfo; onClick: () => void }) {
-  const base = "aspect-square w-full min-h-[84px] rounded-[10px] flex flex-col items-center justify-center transition-all";
+  const base = "aspect-square w-full min-h-[84px] rounded-[2px] flex flex-col items-center justify-center transition-all";
   if (info.status === "active") {
     return (
       <button

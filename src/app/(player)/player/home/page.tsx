@@ -21,7 +21,7 @@ export default function PlayerHomePage() {
       <div className="min-h-screen" style={{ background: "#fffdf7", color: INK }}>
         <div className="mx-auto max-w-[640px] px-4 pt-16 text-center">
           <div
-            className="rounded-[24px] border p-8"
+            className="rounded-[6px] border p-8"
             style={{ borderColor: INK, background: "#fff" }}
           >
             <p className="text-[14px] font-bold mb-4">プレイヤーとしてログインしてください。</p>
@@ -105,7 +105,7 @@ export default function PlayerHomePage() {
 
         {/* Next Action Card */}
         <div
-          className="mb-6 rounded-[24px] border p-5"
+          className="mb-6 rounded-[6px] border p-5"
           style={{ borderColor: INK, background: YELLOW }}
         >
           <div className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>
@@ -129,7 +129,7 @@ export default function PlayerHomePage() {
         {/* Stats Grid */}
         <div className="grid gap-3 md:grid-cols-3 mb-6">
           <div
-            className="rounded-[24px] border p-5"
+            className="rounded-[6px] border p-5"
             style={{ borderColor: INK, background: "#fff" }}
           >
             <div className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>
@@ -146,7 +146,7 @@ export default function PlayerHomePage() {
             )}
           </div>
           <div
-            className="rounded-[24px] border p-5"
+            className="rounded-[6px] border p-5"
             style={{ borderColor: INK, background: "#fff" }}
           >
             <div className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>
@@ -158,7 +158,7 @@ export default function PlayerHomePage() {
             </p>
           </div>
           <div
-            className="rounded-[24px] border p-5"
+            className="rounded-[6px] border p-5"
             style={{ borderColor: INK, background: "#fff" }}
           >
             <div className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>
@@ -194,7 +194,7 @@ export default function PlayerHomePage() {
               .map((p) => (
                 <Link key={p.id} href={`/promotions/${p.id}`}>
                   <div
-                    className="overflow-hidden rounded-[24px] border transition-shadow hover:shadow-md"
+                    className="overflow-hidden rounded-[6px] border transition-shadow hover:shadow-md"
                     style={{ borderColor: INK, background: "#fff" }}
                   >
                     <div

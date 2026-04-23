@@ -20,7 +20,7 @@ export function FramedSection({
   return (
     <section className="relative px-4 py-4">
       <div
-        className="relative mx-auto max-w-[760px] overflow-hidden rounded-[28px] border"
+        className="relative mx-auto max-w-[760px] overflow-hidden rounded-[7px] border"
         style={{ background, borderColor: dark ? "rgba(255,255,255,0.18)" : INK, boxShadow: "0 10px 30px rgba(26,26,26,0.06)" }}
       >
         <SectionIntro id={id} title={title} body={body} dark={dark} />

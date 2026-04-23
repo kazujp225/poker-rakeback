@@ -33,7 +33,7 @@ const selectStyle = {
   color: INK,
 } as const;
 
-const inputCls = "w-full rounded-[14px] border px-4 py-3 text-[14px] outline-none focus:ring-2 focus:ring-[#B8945F]/30";
+const inputCls = "w-full rounded-[3px] border px-4 py-3 text-[14px] outline-none focus:ring-2 focus:ring-[#B8945F]/30";
 
 export default function SessionStartPage() {
   const router = useRouter();
@@ -64,7 +64,7 @@ export default function SessionStartPage() {
   if (auth.role !== "player") {
     return (
       <div className="min-h-screen px-4 py-10" style={{ background: "#fffdf7", color: INK }}>
-        <div className="rounded-[24px] border px-6 py-8" style={{ borderColor: INK, background: "#fff" }}>
+        <div className="rounded-[6px] border px-6 py-8" style={{ borderColor: INK, background: "#fff" }}>
           プレイヤーとしてログインしてください。
         </div>
       </div>
@@ -75,7 +75,7 @@ export default function SessionStartPage() {
     return (
       <div className="min-h-screen px-4 py-10 max-w-3xl mx-auto" style={{ background: "#fffdf7", color: INK }}>
         <h1 className="text-[40px] md:text-[56px] leading-none mb-6" style={headingEn}>Start</h1>
-        <div className="rounded-[24px] border px-6 py-5" style={{ borderColor: INK, background: CREAM }}>
+        <div className="rounded-[6px] border px-6 py-5" style={{ borderColor: INK, background: CREAM }}>
           <p className="text-[10px] font-black tracking-[0.18em] mb-1" style={{ color: PINK }}>WARNING</p>
           <p className="text-[14px]">承認済みの店舗がありません。プロモ申込を送信し、管理者承認と店舗認証を受けてください。</p>
         </div>
@@ -152,7 +152,7 @@ export default function SessionStartPage() {
       </div>
 
       <div
-        className="rounded-[24px] border px-6 py-8 max-w-[560px]"
+        className="rounded-[6px] border px-6 py-8 max-w-[560px]"
         style={{ borderColor: INK, background: "#fff" }}
       >
         <form onSubmit={submit} className="space-y-5">

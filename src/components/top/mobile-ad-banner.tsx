@@ -24,7 +24,7 @@ export function MobileAdBanner({ ads }: { ads: Promotion[] }) {
   return (
     <section className="px-4 py-3">
       <div
-        className="mx-auto max-w-[820px] overflow-hidden rounded-[24px] border"
+        className="mx-auto max-w-[820px] overflow-hidden rounded-[6px] border"
         style={{ borderColor: INK, background: "#fff" }}
       >
         <div className="flex items-center justify-between px-4 pt-3 pb-2">
@@ -72,7 +72,7 @@ export function MobileAdBanner({ ads }: { ads: Promotion[] }) {
           href={current.linkUrl ?? `/promotions/${current.id}`}
           className="block px-3 pb-3"
         >
-          <div className="overflow-hidden rounded-[18px] border" style={{ borderColor: "rgba(36,25,22,0.12)" }}>
+          <div className="overflow-hidden rounded-[4px] border" style={{ borderColor: "rgba(36,25,22,0.12)" }}>
             <div className="relative aspect-[2/1]">
               {current.imageKey ? (
                 <Image

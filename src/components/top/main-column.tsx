@@ -31,8 +31,8 @@ export function MainColumn({
     <>
       <main>
         <section className="relative overflow-hidden px-4 pb-6 pt-5 lg:px-3 lg:pb-5 lg:pt-6">
-          <div className="mx-auto max-w-[820px] rounded-[32px] border px-5 pb-6 pt-6" style={{ borderColor: INK, background: `linear-gradient(180deg, ${CREAM} 0%, #fff 100%)` }}>
-            <div className="relative overflow-hidden rounded-[28px] px-4 pb-5 pt-4" style={{ background: `linear-gradient(180deg, ${YELLOW} 0%, #EDE6D6 100%)`, border: `1px solid ${INK}` }}>
+          <div className="mx-auto max-w-[820px] rounded-[8px] border px-5 pb-6 pt-6" style={{ borderColor: INK, background: `linear-gradient(180deg, ${CREAM} 0%, #fff 100%)` }}>
+            <div className="relative overflow-hidden rounded-[7px] px-4 pb-5 pt-4" style={{ background: `linear-gradient(180deg, ${YELLOW} 0%, #EDE6D6 100%)`, border: `1px solid ${INK}` }}>
               <h1 className="relative z-10 text-[clamp(52px,18vw,104px)]" style={{ ...headingEn, color: INK }}>
                 POKER
                 <br />
@@ -60,12 +60,12 @@ export function MainColumn({
                 </Link>
               </div>
 
-              <div className="relative z-10 mt-6 rounded-[24px] border bg-white/85 p-3" style={{ borderColor: INK }}>
+              <div className="relative z-10 mt-6 rounded-[6px] border bg-white/85 p-3" style={{ borderColor: INK }}>
                 <div className="flex items-center justify-between gap-3 text-[10px] font-black tracking-[0.16em]" style={{ color: PINK }}>
                   <span>HOME</span>
                   <span style={{ color: INK, opacity: 0.65 }}>SMARTPHONE LP</span>
                 </div>
-                <div className="mt-3 relative overflow-hidden rounded-[20px] border" style={{ borderColor: INK, background: SOFT_PINK }}>
+                <div className="mt-3 relative overflow-hidden rounded-[5px] border" style={{ borderColor: INK, background: SOFT_PINK }}>
                   <div className="relative aspect-[16/10]">
                     {heroPromotion?.imageKey ? (
                       <Image src={heroPromotion.imageKey} alt={heroPromotion.title} fill className="object-cover" sizes="100vw" />
@@ -115,7 +115,7 @@ export function MainColumn({
           {spotlightPromotions.length > 0 ? (
             <SwipeCarousel items={spotlightPromotions} label="TOPICS" accent={PINK} />
           ) : (
-            <div className="rounded-[24px] border bg-white p-5" style={{ borderColor: INK }}>
+            <div className="rounded-[6px] border bg-white p-5" style={{ borderColor: INK }}>
               <p className="text-[15px] font-black" style={{ color: INK }}>現在公開中のプロモーションはございません。</p>
             </div>
           )}
@@ -130,7 +130,7 @@ export function MainColumn({
           {campaignPromotions.length > 0 ? (
             <SwipeCarousel items={campaignPromotions} label="SHARE" accent={PINK} />
           ) : (
-            <div className="rounded-[24px] border bg-white p-5" style={{ borderColor: INK }}>
+            <div className="rounded-[6px] border bg-white p-5" style={{ borderColor: INK }}>
               <p className="text-[15px] font-black" style={{ color: INK }}>SNSキャンペーンは現在準備中です。</p>
             </div>
           )}
@@ -146,7 +146,7 @@ export function MainColumn({
           {adPromotions.length > 0 ? (
             <SwipeCarousel items={adPromotions} label="EVENT" accent={YELLOW} dark />
           ) : (
-            <div className="rounded-[24px] border p-5" style={{ borderColor: "rgba(255,255,255,0.22)", background: "rgba(255,255,255,0.06)", color: "#fff" }}>
+            <div className="rounded-[6px] border p-5" style={{ borderColor: "rgba(255,255,255,0.22)", background: "rgba(255,255,255,0.06)", color: "#fff" }}>
               提携店舗情報は現在準備中です。
             </div>
           )}
@@ -154,7 +154,7 @@ export function MainColumn({
       </main>
 
       <footer id="contact" className="px-4 pb-10 pt-5 lg:px-3">
-        <div className="mx-auto max-w-[820px] overflow-hidden rounded-[32px] border" style={{ borderColor: INK, background: "#fff" }}>
+        <div className="mx-auto max-w-[820px] overflow-hidden rounded-[8px] border" style={{ borderColor: INK, background: "#fff" }}>
           <div className="relative border-b px-5 py-6" style={{ borderColor: INK, background: `linear-gradient(180deg, ${SOFT_PINK} 0%, #fff 100%)` }}>
             <p className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>OFFICIAL SHARE</p>
             <h2 className="mt-2 text-[clamp(32px,10vw,46px)]" style={{ ...headingEn, color: INK }}>

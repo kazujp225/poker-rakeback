@@ -5,7 +5,7 @@ export function DesktopSidebar({ navItems }: { navItems: { href: string; label: 
   return (
     <aside className="sticky top-0 hidden h-screen self-start border-l lg:block" style={{ borderColor: "rgba(36,25,22,0.18)", background: SAGE }}>
       <div className="flex h-screen flex-col px-6 py-8 text-white">
-        <div className="rounded-[24px] border px-4 py-4" style={{ borderColor: "rgba(255,255,255,0.28)", background: "rgba(255,255,255,0.08)" }}>
+        <div className="rounded-[6px] border px-4 py-4" style={{ borderColor: "rgba(255,255,255,0.28)", background: "rgba(255,255,255,0.08)" }}>
           <div className="text-[10px] font-black tracking-[0.2em]" style={{ color: YELLOW }}>OFFICIAL MENU</div>
           <div className="mt-3 text-[28px]" style={{ ...headingEn, color: "#fff" }}>MENU.</div>
         </div>
@@ -15,7 +15,7 @@ export function DesktopSidebar({ navItems }: { navItems: { href: string; label: 
             <a
               key={item.href}
               href={item.href}
-              className="rounded-[18px] border px-4 py-4 transition-colors hover:bg-white/10"
+              className="rounded-[4px] border px-4 py-4 transition-colors hover:bg-white/10"
               style={{ borderColor: "rgba(255,255,255,0.22)", background: "rgba(255,255,255,0.04)" }}
             >
               <span className="flex items-center gap-3">
@@ -26,7 +26,7 @@ export function DesktopSidebar({ navItems }: { navItems: { href: string; label: 
           ))}
         </nav>
 
-        <div className="mt-auto rounded-[24px] border p-4" style={{ borderColor: "rgba(255,255,255,0.22)", background: "rgba(255,255,255,0.08)" }}>
+        <div className="mt-auto rounded-[6px] border p-4" style={{ borderColor: "rgba(255,255,255,0.22)", background: "rgba(255,255,255,0.08)" }}>
           <div className="text-[10px] font-black tracking-[0.2em]" style={{ color: YELLOW }}>START</div>
           <Link
             href="/signup"

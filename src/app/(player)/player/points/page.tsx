@@ -48,7 +48,7 @@ export default function PointsPage() {
       <div className="min-h-screen" style={{ background: "#fffdf7", color: INK }}>
         <div className="mx-auto max-w-[640px] px-4 pt-16 text-center">
           <div
-            className="rounded-[24px] border p-8"
+            className="rounded-[6px] border p-8"
             style={{ borderColor: INK, background: "#fff" }}
           >
             <p className="text-[14px] font-bold">プレイヤーとしてログインしてください。</p>
@@ -98,7 +98,7 @@ export default function PointsPage() {
         {/* Stats */}
         <div className="grid gap-3 md:grid-cols-3 mb-8">
           <div
-            className="rounded-[24px] border p-5"
+            className="rounded-[6px] border p-5"
             style={{ borderColor: INK, background: "#fff" }}
           >
             <div className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>
@@ -110,7 +110,7 @@ export default function PointsPage() {
             </p>
           </div>
           <div
-            className="rounded-[24px] border p-5"
+            className="rounded-[6px] border p-5"
             style={{ borderColor: INK, background: "#fff" }}
           >
             <div className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>
@@ -122,7 +122,7 @@ export default function PointsPage() {
             </p>
           </div>
           <div
-            className="rounded-[24px] border p-5"
+            className="rounded-[6px] border p-5"
             style={{ borderColor: INK, background: "#fff" }}
           >
             <div className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>
@@ -151,7 +151,7 @@ export default function PointsPage() {
         </div>
 
         <div
-          className="overflow-hidden rounded-[24px] border"
+          className="overflow-hidden rounded-[6px] border"
           style={{ borderColor: INK, background: "#fff" }}
         >
           {ledger.length === 0 ? (

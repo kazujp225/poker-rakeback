@@ -26,7 +26,7 @@ export function CarouselCard({
   return (
     <Link
       href={promotion.linkUrl ?? `/promotions/${promotion.id}`}
-      className="group block min-w-[280px] max-w-[320px] snap-start overflow-hidden rounded-[24px] border"
+      className="group block min-w-[280px] max-w-[320px] snap-start overflow-hidden rounded-[6px] border"
       style={{
         borderColor: dark ? "rgba(255,255,255,0.24)" : INK,
         background: dark ? "rgba(255,255,255,0.08)" : "#fff",

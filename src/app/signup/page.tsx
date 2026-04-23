@@ -162,7 +162,7 @@ export default function SignupPage() {
         {/* Form Card */}
         <form onSubmit={onSubmit} noValidate>
           <div
-            className="overflow-hidden rounded-[24px] border"
+            className="overflow-hidden rounded-[6px] border"
             style={{ borderColor: INK, background: "#fff" }}
           >
             <div className="flex items-center justify-between px-5 pt-5 pb-2">
@@ -197,7 +197,7 @@ export default function SignupPage() {
                       onFocus={() => setFocusedField(field.key)}
                       onBlur={() => setFocusedField(null)}
                       placeholder={field.placeholder}
-                      className="w-full rounded-[14px] border px-4 py-3 text-[15px] font-bold outline-none transition-colors"
+                      className="w-full rounded-[3px] border px-4 py-3 text-[15px] font-bold outline-none transition-colors"
                       style={{
                         borderColor: hasError ? "#dc1e32" : isFocused ? PINK : "rgba(36,25,22,0.18)",
                         background: hasError ? "rgba(220,30,50,0.03)" : isFocused ? "rgba(184,148,95,0.04)" : "rgba(255,253,247,0.6)",
@@ -232,7 +232,7 @@ export default function SignupPage() {
 
         {/* Login CTA */}
         <div
-          className="mt-4 rounded-[24px] border p-5 text-center"
+          className="mt-4 rounded-[6px] border p-5 text-center"
           style={{ borderColor: INK, background: CREAM }}
         >
           <div className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>

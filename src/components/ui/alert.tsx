@@ -23,7 +23,7 @@ export function Alert({
   return (
     <div
       className={cn(
-        "border-l-[3px] rounded-[8px] p-3 text-[14px]",
+        "border-l-[3px] rounded-[2px] p-3 text-[14px]",
         tones[tone],
         className
       )}

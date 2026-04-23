@@ -53,7 +53,7 @@ export function MobileHeader({
                   key={item.href}
                   href={item.href}
                   onClick={() => setMenuOpen(false)}
-                  className="flex items-center justify-between rounded-[18px] border px-4 py-4 text-[14px] font-bold"
+                  className="flex items-center justify-between rounded-[4px] border px-4 py-4 text-[14px] font-bold"
                   style={{ borderColor: INK, background: "#fff" }}
                 >
                   <span>{item.label}</span>

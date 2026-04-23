@@ -35,7 +35,7 @@ export function Modal({
       onClick={onClose}
     >
       <div
-        className={`w-full ${maxWidth} bg-white rounded-[12px] shadow-[0_8px_24px_rgba(0,0,0,0.12)] p-6`}
+        className={`w-full ${maxWidth} bg-white rounded-[3px] shadow-[0_8px_24px_rgba(0,0,0,0.12)] p-6`}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between mb-4">

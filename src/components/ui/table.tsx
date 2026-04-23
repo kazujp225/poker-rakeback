@@ -3,7 +3,7 @@ import type { HTMLAttributes, TdHTMLAttributes, ThHTMLAttributes } from "react";
 
 export function DataTable({ className, ...props }: HTMLAttributes<HTMLTableElement>) {
   return (
-    <div className="overflow-x-auto border border-[#e7e7e7] rounded-[12px] bg-white">
+    <div className="overflow-x-auto border border-[#e7e7e7] rounded-[3px] bg-white">
       <table className={cn("w-full text-[14px]", className)} {...props} />
     </div>
   );
