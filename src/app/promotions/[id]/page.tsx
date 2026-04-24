@@ -170,11 +170,12 @@ export default function PromotionDetailPage({
 
       {/* Meta DL */}
       {metaRows.length > 0 && (
-        <section
-          className="border-y"
-          style={{ borderColor: "rgba(255,248,246,0.08)" }}
-        >
-          <dl className="mx-auto max-w-[640px] px-4 py-4 divide-y" style={{ borderColor: "rgba(255,248,246,0.08)" }}>
+        <section className="mx-auto max-w-[640px] px-4">
+          <div
+            className="border-y py-4"
+            style={{ borderColor: "rgba(255,248,246,0.08)" }}
+          >
+          <dl className="divide-y" style={{ borderColor: "rgba(255,248,246,0.08)" }}>
             {metaRows.map((row, idx) => (
               <div
                 key={row.label}
@@ -196,6 +197,7 @@ export default function PromotionDetailPage({
               </div>
             ))}
           </dl>
+          </div>
         </section>
       )}
 
