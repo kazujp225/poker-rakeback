@@ -237,7 +237,7 @@ export default function ShopDashboardPage() {
                   "flex-shrink-0 h-10 px-3 rounded-[2px] border text-[13px] whitespace-nowrap " +
                   (active
                     ? "bg-[#1E2A4A] border-[#3B72E8] text-[#93B5FF] font-bold"
-                    : "bg-[#1A1D24] border-[#2A2E36] text-[#E5E7EB]")
+                    : "bg-transparent border-[#2A2E36] text-[#E5E7EB]")
                 }
               >
                 {t.name}

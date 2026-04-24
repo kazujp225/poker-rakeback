@@ -43,7 +43,7 @@ export default function ActiveSessionPage() {
   if (auth.role !== "player") {
     return (
       <div className="min-h-screen px-4 py-10" style={{ background: "#0B0E11", color: INK }}>
-        <div className="rounded-[6px] border px-6 py-8" style={{ borderColor: BORDER, background: "#1A1D24" }}>
+        <div className="rounded-[6px] border px-6 py-8" style={{ borderColor: BORDER, background: "transparent" }}>
           プレイヤーとしてログインしてください。
         </div>
       </div>
@@ -53,7 +53,7 @@ export default function ActiveSessionPage() {
   if (!session) {
     return (
       <div className="min-h-screen px-4 py-10 max-w-3xl mx-auto" style={{ background: "#0B0E11", color: INK }}>
-        <div className="rounded-[6px] border px-6 py-8" style={{ borderColor: BORDER, background: "#1A1D24" }}>
+        <div className="rounded-[6px] border px-6 py-8" style={{ borderColor: BORDER, background: "transparent" }}>
           <p className="mb-4">アクティブなセッションがありません。</p>
           <Link href="/player/session/start">
             <button
@@ -283,7 +283,7 @@ export default function ActiveSessionPage() {
           )}
           <button
             className="w-full rounded-full border-2 px-6 py-3 text-[14px] font-bold transition-opacity hover:opacity-80 disabled:opacity-40"
-            style={{ borderColor: BORDER, background: "#1A1D24", color: INK }}
+            style={{ borderColor: BORDER, background: "transparent", color: INK }}
             onClick={() => setSeatMoveOpen(true)}
             disabled={isBreak}
           >
@@ -291,7 +291,7 @@ export default function ActiveSessionPage() {
           </button>
           <button
             className="w-full rounded-full border-2 px-6 py-3 text-[14px] font-bold transition-opacity hover:opacity-80 disabled:opacity-40"
-            style={{ borderColor: BORDER, background: "#1A1D24", color: INK }}
+            style={{ borderColor: BORDER, background: "transparent", color: INK }}
             onClick={() => setTransferOpen(true)}
             disabled={isBreak}
           >
@@ -299,7 +299,7 @@ export default function ActiveSessionPage() {
           </button>
           <button
             className="w-full rounded-full border-2 px-6 py-4 text-[15px] font-bold transition-opacity hover:opacity-80"
-            style={{ borderColor: "#c62828", background: "#1A1D24", color: "#c62828" }}
+            style={{ borderColor: "#c62828", background: "transparent", color: "#c62828" }}
             onClick={() => setEndOpen(true)}
           >
             稼働を終了する
@@ -309,7 +309,7 @@ export default function ActiveSessionPage() {
         {/* Event history */}
         <div
           className="rounded-[6px] border px-6 py-6"
-          style={{ borderColor: BORDER, background: "#1A1D24" }}
+          style={{ borderColor: BORDER, background: "transparent" }}
         >
           <p className="text-[10px] font-black tracking-[0.18em] mb-4" style={{ color: PINK }}>EVENT HISTORY</p>
           <div className="space-y-2">
@@ -317,7 +317,7 @@ export default function ActiveSessionPage() {
               <div
                 key={e.id}
                 className="rounded-[3px] border px-4 py-3 flex items-center justify-between"
-                style={{ borderColor: BORDER + "30", background: CREAM }}
+                style={{ borderColor: BORDER + "30", background: "transparent" }}
               >
                 <div className="flex items-center gap-3">
                   <span className="tabular-nums text-[12px] opacity-50 shrink-0">{formatJst(e.occurredAt)}</span>
@@ -402,7 +402,7 @@ function SeatMoveModal({
         <>
           <button
             className="rounded-full border px-5 py-2 text-[13px] font-bold transition-opacity hover:opacity-80"
-            style={{ borderColor: BORDER, background: "#1A1D24", color: INK }}
+            style={{ borderColor: BORDER, background: "transparent", color: INK }}
             onClick={onClose}
           >
             キャンセル
@@ -426,7 +426,7 @@ function SeatMoveModal({
           min={1}
           max={10}
           className={inputCls}
-          style={{ borderColor: BORDER, background: "#1A1D24", color: INK }}
+          style={{ borderColor: BORDER, background: "transparent", color: INK }}
           value={seat}
           onChange={(e) => setSeat(Number(e.target.value))}
         />
@@ -464,7 +464,7 @@ function TransferModal({
         <>
           <button
             className="rounded-full border px-5 py-2 text-[13px] font-bold transition-opacity hover:opacity-80"
-            style={{ borderColor: BORDER, background: "#1A1D24", color: INK }}
+            style={{ borderColor: BORDER, background: "transparent", color: INK }}
             onClick={onClose}
           >
             キャンセル
@@ -486,7 +486,7 @@ function TransferModal({
           </label>
           <select
             className={inputCls + " appearance-none"}
-            style={{ borderColor: BORDER, background: "#1A1D24", color: INK }}
+            style={{ borderColor: BORDER, background: "transparent", color: INK }}
             value={tableId}
             onChange={(e) => setTableId(e.target.value)}
           >
@@ -502,7 +502,7 @@ function TransferModal({
             </label>
             <input
               className={inputCls}
-              style={{ borderColor: BORDER, background: "#1A1D24", color: INK }}
+              style={{ borderColor: BORDER, background: "transparent", color: INK }}
               value={rateLabel}
               onChange={(e) => setRateLabel(e.target.value)}
             />
@@ -515,7 +515,7 @@ function TransferModal({
               type="number"
               min={0}
               className={inputCls}
-              style={{ borderColor: BORDER, background: "#1A1D24", color: INK }}
+              style={{ borderColor: BORDER, background: "transparent", color: INK }}
               value={rateAmount}
               onChange={(e) => setRateAmount(Number(e.target.value))}
             />
@@ -530,7 +530,7 @@ function TransferModal({
             min={1}
             max={10}
             className={inputCls}
-            style={{ borderColor: BORDER, background: "#1A1D24", color: INK }}
+            style={{ borderColor: BORDER, background: "transparent", color: INK }}
             value={seat}
             onChange={(e) => setSeat(Number(e.target.value))}
           />

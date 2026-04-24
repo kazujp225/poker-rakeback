@@ -22,7 +22,7 @@ export default function PlayerHomePage() {
         <div className="mx-auto max-w-[640px] px-4 pt-16 text-center">
           <div
             className="rounded-[6px] border p-8"
-            style={{ borderColor: BORDER, background: "#1A1D24" }}
+            style={{ borderColor: BORDER, background: "transparent" }}
           >
             <p className="text-[14px] font-bold mb-4">プレイヤーとしてログインしてください。</p>
             <Link
@@ -130,7 +130,7 @@ export default function PlayerHomePage() {
         <div className="grid gap-3 md:grid-cols-3 mb-6">
           <div
             className="rounded-[6px] border p-5"
-            style={{ borderColor: BORDER, background: "#1A1D24" }}
+            style={{ borderColor: BORDER, background: "transparent" }}
           >
             <div className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>
               BALANCE
@@ -147,7 +147,7 @@ export default function PlayerHomePage() {
           </div>
           <div
             className="rounded-[6px] border p-5"
-            style={{ borderColor: BORDER, background: "#1A1D24" }}
+            style={{ borderColor: BORDER, background: "transparent" }}
           >
             <div className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>
               ROOMS
@@ -159,7 +159,7 @@ export default function PlayerHomePage() {
           </div>
           <div
             className="rounded-[6px] border p-5"
-            style={{ borderColor: BORDER, background: "#1A1D24" }}
+            style={{ borderColor: BORDER, background: "transparent" }}
           >
             <div className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>
               LAST ACTIVE
@@ -195,11 +195,11 @@ export default function PlayerHomePage() {
                 <Link key={p.id} href={`/promotions/${p.id}`}>
                   <div
                     className="overflow-hidden rounded-[6px] border transition-shadow hover:shadow-md"
-                    style={{ borderColor: BORDER, background: "#1A1D24" }}
+                    style={{ borderColor: BORDER, background: "transparent" }}
                   >
                     <div
                       className="flex h-16 items-center px-5"
-                      style={{ background: CREAM }}
+                      style={{ background: "transparent" }}
                     >
                       <span
                         className="text-[10px] font-black tracking-[0.18em]"

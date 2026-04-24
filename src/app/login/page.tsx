@@ -120,7 +120,7 @@ export default function LoginPage() {
         {/* Account List */}
         <div
           className="overflow-hidden rounded-[6px] border"
-          style={{ borderColor: BORDER, background: "#1A1D24" }}
+          style={{ borderColor: BORDER, background: "transparent" }}
         >
           <div className="px-4 pt-4 pb-2">
             <div className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>
@@ -212,7 +212,7 @@ export default function LoginPage() {
         {/* Sign up CTA */}
         <div
           className="mt-4 rounded-[6px] border p-5 text-center"
-          style={{ borderColor: BORDER, background: CREAM }}
+          style={{ borderColor: BORDER, background: "transparent" }}
         >
           <div className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>
             NEW HERE?

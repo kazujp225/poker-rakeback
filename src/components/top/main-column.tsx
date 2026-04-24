@@ -54,13 +54,13 @@ export function MainColumn({
                 <Link
                   href="/login"
                   className="flex h-12 items-center justify-center rounded-full border text-[12px] font-black tracking-[0.12em]"
-                  style={{ background: "#1A1D24", color: INK, borderColor: BORDER }}
+                  style={{ background: "transparent", color: INK, borderColor: BORDER }}
                 >
                   LOGIN / ログイン
                 </Link>
               </div>
 
-              <div className="relative z-10 mt-6 rounded-[6px] border bg-[#1A1D24] p-3" style={{ borderColor: BORDER }}>
+              <div className="relative z-10 mt-6 rounded-[6px] border bg-transparent p-3" style={{ borderColor: BORDER }}>
                 <div className="flex items-center justify-between gap-3 text-[10px] font-black tracking-[0.16em]" style={{ color: PINK }}>
                   <span>HOME</span>
                   <span style={{ color: INK, opacity: 0.65 }}>SMARTPHONE LP</span>
@@ -115,7 +115,7 @@ export function MainColumn({
           {spotlightPromotions.length > 0 ? (
             <SwipeCarousel items={spotlightPromotions} label="TOPICS" accent={PINK} />
           ) : (
-            <div className="rounded-[6px] border bg-[#1A1D24] p-5" style={{ borderColor: BORDER }}>
+            <div className="rounded-[6px] border bg-transparent p-5" style={{ borderColor: BORDER }}>
               <p className="text-[15px] font-black" style={{ color: INK }}>現在公開中のプロモーションはございません。</p>
             </div>
           )}
@@ -130,7 +130,7 @@ export function MainColumn({
           {campaignPromotions.length > 0 ? (
             <SwipeCarousel items={campaignPromotions} label="SHARE" accent={PINK} />
           ) : (
-            <div className="rounded-[6px] border bg-[#1A1D24] p-5" style={{ borderColor: BORDER }}>
+            <div className="rounded-[6px] border bg-transparent p-5" style={{ borderColor: BORDER }}>
               <p className="text-[15px] font-black" style={{ color: INK }}>SNSキャンペーンは現在準備中です。</p>
             </div>
           )}
@@ -154,7 +154,7 @@ export function MainColumn({
       </main>
 
       <footer id="contact" className="px-4 pb-10 pt-5 lg:px-3">
-        <div className="mx-auto max-w-[820px] overflow-hidden rounded-[8px] border" style={{ borderColor: BORDER, background: "#1A1D24" }}>
+        <div className="mx-auto max-w-[820px] overflow-hidden rounded-[8px] border" style={{ borderColor: BORDER, background: "transparent" }}>
           <div className="relative border-b px-5 py-6" style={{ borderColor: BORDER, background: `linear-gradient(180deg, ${SOFT_PINK} 0%, #1A1D24 100%)` }}>
             <p className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>OFFICIAL SHARE</p>
             <h2 className="mt-2 text-[clamp(32px,10vw,46px)]" style={{ ...headingEn, color: INK }}>

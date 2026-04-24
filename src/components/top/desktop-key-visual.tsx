@@ -51,7 +51,7 @@ export function DesktopKeyVisual({
         <div className="absolute inset-x-8 bottom-8 top-8 overflow-hidden rounded-[9px]" style={{ background: "rgba(255,255,255,0.02)" }}>
           <div className="absolute inset-0" style={{ background: "radial-gradient(circle at 50% 30%, rgba(255,255,255,0.03), rgba(255,255,255,0.02) 45%, transparent 100%)" }} />
 
-          <div className="absolute inset-x-8 bottom-40 z-20 rounded-[7px] border bg-[#1A1D24] p-5" style={{ borderColor: BORDER }}>
+          <div className="absolute inset-x-8 bottom-40 z-20 rounded-[7px] border bg-transparent p-5" style={{ borderColor: BORDER }}>
             <div className="text-[10px] font-black tracking-[0.2em]" style={{ color: PINK }}>
               KEY VISUAL
             </div>
@@ -66,7 +66,7 @@ export function DesktopKeyVisual({
           </div>
 
           <div className="absolute inset-x-8 bottom-8 z-20 flex flex-col gap-3">
-            <div className="flex items-center justify-between gap-3 rounded-[4px] border bg-[#1A1D24] px-4 py-2.5" style={{ borderColor: BORDER }}>
+            <div className="flex items-center justify-between gap-3 rounded-[4px] border bg-transparent px-4 py-2.5" style={{ borderColor: BORDER }}>
               <div>
                 <div className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>AD SPACE</div>
                 <div className="mt-0.5 text-[13px] font-black" style={{ color: INK }}>スポンサー広告枠</div>
@@ -77,7 +77,7 @@ export function DesktopKeyVisual({
                   aria-label="Previous ad"
                   onClick={() => moveAd("prev")}
                   className="flex h-7 w-7 items-center justify-center rounded-full border text-[12px] font-black"
-                  style={{ borderColor: BORDER, background: "#1A1D24", color: INK }}
+                  style={{ borderColor: BORDER, background: "transparent", color: INK }}
                 >
                   ←
                 </button>
@@ -86,7 +86,7 @@ export function DesktopKeyVisual({
                   aria-label="Next ad"
                   onClick={() => moveAd("next")}
                   className="flex h-7 w-7 items-center justify-center rounded-full border text-[12px] font-black"
-                  style={{ borderColor: BORDER, background: "#1A1D24", color: INK }}
+                  style={{ borderColor: BORDER, background: "transparent", color: INK }}
                 >
                   →
                 </button>
@@ -101,7 +101,7 @@ export function DesktopKeyVisual({
                 <Link
                   key={ad?.id ?? offset}
                   href={ad?.linkUrl ?? promotionHref(ad)}
-                  className="block overflow-hidden rounded-[4px] border bg-[#1A1D24] transition-shadow hover:shadow-md"
+                  className="block overflow-hidden rounded-[4px] border bg-transparent transition-shadow hover:shadow-md"
                   style={{ borderColor: BORDER }}
                 >
                   <div className="relative aspect-[5/3]" style={{ background: SOFT_PINK }}>

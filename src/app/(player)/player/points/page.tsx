@@ -49,7 +49,7 @@ export default function PointsPage() {
         <div className="mx-auto max-w-[640px] px-4 pt-16 text-center">
           <div
             className="rounded-[6px] border p-8"
-            style={{ borderColor: BORDER, background: "#1A1D24" }}
+            style={{ borderColor: BORDER, background: "transparent" }}
           >
             <p className="text-[14px] font-bold">プレイヤーとしてログインしてください。</p>
           </div>
@@ -99,7 +99,7 @@ export default function PointsPage() {
         <div className="grid gap-3 md:grid-cols-3 mb-8">
           <div
             className="rounded-[6px] border p-5"
-            style={{ borderColor: BORDER, background: "#1A1D24" }}
+            style={{ borderColor: BORDER, background: "transparent" }}
           >
             <div className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>
               BALANCE
@@ -111,7 +111,7 @@ export default function PointsPage() {
           </div>
           <div
             className="rounded-[6px] border p-5"
-            style={{ borderColor: BORDER, background: "#1A1D24" }}
+            style={{ borderColor: BORDER, background: "transparent" }}
           >
             <div className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>
               PENDING
@@ -123,7 +123,7 @@ export default function PointsPage() {
           </div>
           <div
             className="rounded-[6px] border p-5"
-            style={{ borderColor: BORDER, background: "#1A1D24" }}
+            style={{ borderColor: BORDER, background: "transparent" }}
           >
             <div className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>
               EXPIRES
@@ -152,7 +152,7 @@ export default function PointsPage() {
 
         <div
           className="overflow-hidden rounded-[6px] border"
-          style={{ borderColor: BORDER, background: "#1A1D24" }}
+          style={{ borderColor: BORDER, background: "transparent" }}
         >
           {ledger.length === 0 ? (
             <div className="p-6 text-center">

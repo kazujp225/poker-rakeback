@@ -29,7 +29,7 @@ export default function AvailabilityPage() {
         <div className="mx-auto max-w-[640px] px-4 pt-16 text-center">
           <div
             className="rounded-[6px] border p-8"
-            style={{ borderColor: BORDER, background: "#1A1D24" }}
+            style={{ borderColor: BORDER, background: "transparent" }}
           >
             <p className="text-[14px] font-bold">プレイヤーとしてログインしてください。</p>
           </div>
@@ -102,7 +102,7 @@ export default function AvailabilityPage() {
         {/* Form Card */}
         <div
           className="mb-8 rounded-[6px] border p-5"
-          style={{ borderColor: BORDER, background: "#1A1D24" }}
+          style={{ borderColor: BORDER, background: "transparent" }}
         >
           <div className="text-[10px] font-black tracking-[0.18em] mb-4" style={{ color: PINK }}>
             NEW ENTRY
@@ -209,7 +209,7 @@ export default function AvailabilityPage() {
 
         <div
           className="overflow-hidden rounded-[6px] border"
-          style={{ borderColor: BORDER, background: "#1A1D24" }}
+          style={{ borderColor: BORDER, background: "transparent" }}
         >
           {mine.length === 0 ? (
             <div className="p-6 text-center">

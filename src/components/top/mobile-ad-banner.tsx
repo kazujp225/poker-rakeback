@@ -25,7 +25,7 @@ export function MobileAdBanner({ ads }: { ads: Promotion[] }) {
     <section className="px-4 py-3">
       <div
         className="mx-auto max-w-[820px] overflow-hidden rounded-[6px] border"
-        style={{ borderColor: BORDER, background: "#1A1D24" }}
+        style={{ borderColor: BORDER, background: "transparent" }}
       >
         <div className="flex items-center justify-between px-4 pt-3 pb-2">
           <div className="flex items-center gap-2">

@@ -54,7 +54,7 @@ export function MobileHeader({
                   href={item.href}
                   onClick={() => setMenuOpen(false)}
                   className="flex items-center justify-between rounded-[4px] border px-4 py-4 text-[14px] font-bold"
-                  style={{ borderColor: BORDER, background: "#1A1D24" }}
+                  style={{ borderColor: BORDER, background: "transparent" }}
                 >
                   <span>{item.label}</span>
                   <span style={{ color: PINK }}>→</span>
@@ -66,7 +66,7 @@ export function MobileHeader({
                 href="/login"
                 onClick={() => setMenuOpen(false)}
                 className="flex h-12 items-center justify-center rounded-full border text-[12px] font-black tracking-[0.1em]"
-                style={{ borderColor: BORDER, background: "#1A1D24", color: INK }}
+                style={{ borderColor: BORDER, background: "transparent", color: INK }}
               >
                 LOGIN
               </Link>

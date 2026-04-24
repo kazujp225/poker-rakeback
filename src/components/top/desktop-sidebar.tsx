@@ -15,7 +15,7 @@ export function DesktopSidebar({ navItems }: { navItems: { href: string; label: 
             <a
               key={item.href}
               href={item.href}
-              className="rounded-[4px] border px-4 py-4 transition-colors hover:bg-[#1A1D24]/5"
+              className="rounded-[4px] border px-4 py-4 transition-colors hover:bg-transparent/5"
               style={{ borderColor: "rgba(255,255,255,0.03)", background: "rgba(255,255,255,0.02)" }}
             >
               <span className="flex items-center gap-3">

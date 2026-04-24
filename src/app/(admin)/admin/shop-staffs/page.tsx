@@ -68,7 +68,7 @@ export default function AdminShopStaffsPage() {
           <Alert tone="success" title={`初期パスワードを発行しました: ${generated.staff.name}`}>
             <div className="text-[14px] text-[#E5E7EB] mt-1">
               初期パスワード:
-              <span className="font-mono font-bold ml-2 px-2 py-0.5 bg-[#1A1D24] rounded border border-[#374151]">
+              <span className="font-mono font-bold ml-2 px-2 py-0.5 bg-transparent rounded border border-[#374151]">
                 {generated.password}
               </span>
             </div>

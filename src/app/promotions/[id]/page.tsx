@@ -68,7 +68,7 @@ export default function PromotionDetailPage({
 
   if (!item) {
     return (
-      <div className="min-h-screen" style={{ background: "#1A1D24", color: INK }}>
+      <div className="min-h-screen" style={{ background: "transparent", color: INK }}>
         <HeaderBar />
         <main className="mx-auto max-w-[640px] px-4 py-14">
           <span
@@ -262,7 +262,7 @@ export default function PromotionDetailPage({
       <div
         className="fixed bottom-0 left-0 right-0"
         style={{
-          background: "#1A1D24",
+          background: "transparent",
           borderTop: `1px solid ${BORDER}`,
         }}
       >

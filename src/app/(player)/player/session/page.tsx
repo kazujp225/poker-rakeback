@@ -16,7 +16,7 @@ export default function SessionIndexPage() {
   if (auth.role !== "player") {
     return (
       <div className="min-h-screen px-4 py-10" style={{ background: "#0B0E11", color: INK }}>
-        <div className="rounded-[6px] border px-6 py-8" style={{ borderColor: BORDER, background: "#1A1D24" }}>
+        <div className="rounded-[6px] border px-6 py-8" style={{ borderColor: BORDER, background: "transparent" }}>
           <p>プレイヤーとしてログインしてください。</p>
         </div>
       </div>
@@ -40,7 +40,7 @@ export default function SessionIndexPage() {
       {active ? (
         <div
           className="rounded-[6px] border-2 px-6 py-6 mb-6"
-          style={{ borderColor: YELLOW, background: CREAM }}
+          style={{ borderColor: YELLOW, background: "transparent" }}
         >
           <div className="flex items-center justify-between mb-3">
             <span
@@ -67,7 +67,7 @@ export default function SessionIndexPage() {
       ) : (
         <div
           className="rounded-[6px] border px-6 py-5 mb-6"
-          style={{ borderColor: BORDER, background: CREAM }}
+          style={{ borderColor: BORDER, background: "transparent" }}
         >
           <p className="text-[10px] font-black tracking-[0.18em] mb-1" style={{ color: PINK }}>INFO</p>
           <p className="text-[14px]">承認済みの店舗を選んでセッションを開始してください。</p>
@@ -95,7 +95,7 @@ export default function SessionIndexPage() {
       {history.length === 0 ? (
         <div
           className="rounded-[6px] border px-6 py-8 text-center"
-          style={{ borderColor: BORDER, background: "#1A1D24" }}
+          style={{ borderColor: BORDER, background: "transparent" }}
         >
           <p className="text-[14px] opacity-50">まだ稼働履歴がありません</p>
         </div>
@@ -105,7 +105,7 @@ export default function SessionIndexPage() {
             <div
               key={s.id}
               className="rounded-[6px] border px-5 py-4"
-              style={{ borderColor: BORDER, background: "#1A1D24" }}
+              style={{ borderColor: BORDER, background: "transparent" }}
             >
               <div className="flex items-center justify-between mb-2">
                 <span className="text-[12px] opacity-50 tabular-nums">{formatJst(s.startedAt)}</span>

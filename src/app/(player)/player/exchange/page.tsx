@@ -54,7 +54,7 @@ export default function ExchangePage() {
         <div className="mx-auto max-w-[640px] px-4 pt-16 text-center">
           <div
             className="rounded-[6px] border p-8"
-            style={{ borderColor: BORDER, background: "#1A1D24" }}
+            style={{ borderColor: BORDER, background: "transparent" }}
           >
             <p className="text-[14px] font-bold">プレイヤーとしてログインしてください。</p>
           </div>
@@ -147,7 +147,7 @@ export default function ExchangePage() {
         {/* Balance Alert */}
         <div
           className="mb-6 rounded-[6px] border p-5"
-          style={{ borderColor: BORDER, background: CREAM }}
+          style={{ borderColor: BORDER, background: "transparent" }}
         >
           <div className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>
             YOUR BALANCE
@@ -171,7 +171,7 @@ export default function ExchangePage() {
                 className="rounded-[6px] border p-5 transition-opacity"
                 style={{
                   borderColor: BORDER,
-                  background: "#1A1D24",
+                  background: "transparent",
                   opacity: canRequest ? 1 : 0.5,
                 }}
               >
@@ -229,7 +229,7 @@ export default function ExchangePage() {
 
         <div
           className="overflow-hidden rounded-[6px] border"
-          style={{ borderColor: BORDER, background: "#1A1D24" }}
+          style={{ borderColor: BORDER, background: "transparent" }}
         >
           {myRequests.length === 0 ? (
             <div className="p-6 text-center">

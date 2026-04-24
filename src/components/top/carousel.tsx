@@ -29,7 +29,7 @@ export function CarouselCard({
       className="group block min-w-[280px] max-w-[320px] snap-start overflow-hidden rounded-[6px] border"
       style={{
         borderColor: "rgba(255,255,255,0.03)",
-        background: "#1A1D24",
+        background: "transparent",
       }}
     >
       <div className="relative aspect-[5/4] overflow-hidden border-b" style={{ borderColor: "rgba(255,255,255,0.03)" }}>
@@ -98,7 +98,7 @@ export function SwipeCarousel({
             aria-label={`${label} previous`}
             onClick={() => scrollByCard("prev")}
             className="flex h-10 w-10 items-center justify-center rounded-full border"
-            style={{ borderColor: "rgba(255,255,255,0.03)", background: "#1A1D24", color: INK }}
+            style={{ borderColor: "rgba(255,255,255,0.03)", background: "transparent", color: INK }}
           >
             ←
           </button>
@@ -107,7 +107,7 @@ export function SwipeCarousel({
             aria-label={`${label} next`}
             onClick={() => scrollByCard("next")}
             className="flex h-10 w-10 items-center justify-center rounded-full border"
-            style={{ borderColor: "rgba(255,255,255,0.03)", background: "#1A1D24", color: INK }}
+            style={{ borderColor: "rgba(255,255,255,0.03)", background: "transparent", color: INK }}
           >
             →
           </button>
