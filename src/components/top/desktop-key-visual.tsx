@@ -3,7 +3,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { useEffect, useState } from "react";
-import { INK, PINK, YELLOW, CREAM, SOFT_PINK, headingEn, BORDER } from "@/lib/theme";
+import { INK, PINK, YELLOW, headingEn, BORDER } from "@/lib/theme";
 import { formatJstDate } from "@/lib/mock-store/selectors";
 import type { Promotion } from "@/lib/mock-store/types";
 
@@ -45,11 +45,9 @@ export function DesktopKeyVisual({
   };
 
   return (
-    <div className="sticky top-0 flex min-h-screen items-stretch border-r" style={{ borderColor: "rgba(255,255,255,0.05)" }}>
-      <div className="relative flex-1 overflow-hidden" style={{ background: `linear-gradient(180deg, ${CREAM} 0%, ${SOFT_PINK} 50%, ${CREAM} 100%)` }}>
-        <div className="absolute inset-x-0 top-0 h-[92px]" style={{ background: "radial-gradient(circle at 50% 0%, rgba(232,25,44,0.08), rgba(232,25,44,0) 72%)" }} />
-        <div className="absolute inset-x-8 bottom-8 top-8 overflow-hidden rounded-[9px]" style={{ background: "rgba(255,255,255,0.02)" }}>
-          <div className="absolute inset-0" style={{ background: "radial-gradient(circle at 50% 30%, rgba(255,255,255,0.03), rgba(255,255,255,0.02) 45%, transparent 100%)" }} />
+    <div className="sticky top-0 flex min-h-screen items-stretch">
+      <div className="relative flex-1 overflow-hidden">
+        <div className="absolute inset-x-8 bottom-8 top-8 overflow-hidden rounded-[9px]">
 
           <div className="absolute inset-x-8 bottom-40 z-20 rounded-[7px] border bg-transparent p-5" style={{ borderColor: BORDER }}>
             <div className="text-[10px] font-black tracking-[0.2em]" style={{ color: PINK }}>
@@ -104,14 +102,14 @@ export function DesktopKeyVisual({
                   className="block overflow-hidden rounded-[4px] border bg-transparent transition-shadow hover:shadow-md"
                   style={{ borderColor: BORDER }}
                 >
-                  <div className="relative aspect-[5/3]" style={{ background: SOFT_PINK }}>
+                  <div className="relative aspect-[5/3]">
                     {ad?.imageKey ? (
                       <Image src={ad.imageKey} alt={ad.title} fill className="object-cover opacity-90" sizes="300px" />
                     ) : (
                       <div className="flex h-full items-center justify-center" style={{ ...headingEn, color: INK, fontSize: 20 }}>AD</div>
                     )}
                   </div>
-                  <div className="border-t px-3 py-2.5" style={{ borderColor: "rgba(255,255,255,0.03)", background: "rgba(255,255,255,0.02)" }}>
+                  <div className="px-3 py-2.5">
                     <div className="text-[9px] font-black tracking-[0.14em]" style={{ color: PINK }}>
                       {formatPostDate(ad?.displayStart)}
                     </div>
