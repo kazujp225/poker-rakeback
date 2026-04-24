@@ -87,7 +87,7 @@ export function MobileAdBanner({ ads }: { ads: Promotion[] }) {
                   className="flex h-full items-center justify-center"
                   style={{ background: `linear-gradient(135deg, ${YELLOW}, ${PINK})` }}
                 >
-                  <span style={{ ...headingEn, color: "#fff", fontSize: 22 }}>AD</span>
+                  <span style={{ ...headingEn, color: "#FFF8F6", fontSize: 22 }}>AD</span>
                 </div>
               )}
             </div>

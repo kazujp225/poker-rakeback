@@ -84,7 +84,7 @@ export default function AvailabilityPage() {
         <div className="mb-8">
           <span
             className="inline-block rounded-full px-3 py-1 text-[10px] font-black tracking-[0.18em]"
-            style={{ background: PINK, color: "#fff" }}
+            style={{ background: PINK, color: "#FFF8F6" }}
           >
             SCHEDULE
           </span>
@@ -184,7 +184,7 @@ export default function AvailabilityPage() {
             <button
               type="submit"
               className="inline-flex h-11 items-center justify-center rounded-full border px-6 text-[12px] font-black tracking-[0.1em] transition-colors"
-              style={{ background: DARK, color: "#fff", borderColor: BORDER }}
+              style={{ background: DARK, color: "#FFF8F6", borderColor: BORDER }}
             >
               追加する
             </button>
@@ -195,7 +195,7 @@ export default function AvailabilityPage() {
         <div className="mb-4">
           <span
             className="inline-block rounded-full px-3 py-1 text-[10px] font-black tracking-[0.18em]"
-            style={{ background: PINK, color: "#fff" }}
+            style={{ background: PINK, color: "#FFF8F6" }}
           >
             REGISTERED
           </span>
@@ -229,7 +229,7 @@ export default function AvailabilityPage() {
                         </span>
                         <span
                           className="inline-block rounded-full px-2.5 py-0.5 text-[10px] font-black tracking-[0.08em]"
-                          style={{ background: PINK, color: "#fff" }}
+                          style={{ background: PINK, color: "#FFF8F6" }}
                         >
                           {SLOT_LABEL[a.timeSlot]}
                         </span>

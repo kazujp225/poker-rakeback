@@ -7,7 +7,7 @@ export function DesktopSidebar({ navItems }: { navItems: { href: string; label: 
       <div className="flex h-screen flex-col px-6 py-8 text-white">
         <div className="rounded-[6px] border px-4 py-4" style={{ borderColor: "rgba(255,255,255,0.03)", background: "rgba(255,255,255,0.03)" }}>
           <div className="text-[10px] font-black tracking-[0.2em]" style={{ color: YELLOW }}>OFFICIAL MENU</div>
-          <div className="mt-3 text-[28px]" style={{ ...headingEn, color: "#fff" }}>MENU.</div>
+          <div className="mt-3 text-[28px]" style={{ ...headingEn, color: "#FFF8F6" }}>MENU.</div>
         </div>
 
         <nav className="mt-6 grid gap-3 text-[15px] font-black">
@@ -31,7 +31,7 @@ export function DesktopSidebar({ navItems }: { navItems: { href: string; label: 
           <Link
             href="/signup"
             className="mt-4 flex h-12 items-center justify-center rounded-full border text-[12px] font-black tracking-[0.12em]"
-            style={{ background: PINK, color: "#fff", borderColor: "rgba(255,255,255,0.03)" }}
+            style={{ background: PINK, color: "#FFF8F6", borderColor: "rgba(255,255,255,0.03)" }}
           >
             ENTRY / 新規登録
           </Link>

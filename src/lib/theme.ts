@@ -1,6 +1,6 @@
 /** 全画面共通のブランドカラー・タイポグラフィ定数 */
 
-export const INK = "#FFFFFF";
+export const INK = "#FFF8F6";
 export const DARK = "#1A1A1A";
 export const PINK = "#E8192C";
 export const YELLOW = "#374151";

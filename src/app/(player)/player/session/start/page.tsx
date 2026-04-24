@@ -264,7 +264,7 @@ export default function SessionStartPage() {
           <button
             type="submit"
             className="w-full rounded-full border-2 px-6 py-4 text-[15px] font-bold transition-opacity hover:opacity-80"
-            style={{ borderColor: BORDER, background: PINK, color: "#fff" }}
+            style={{ borderColor: BORDER, background: PINK, color: "#FFF8F6" }}
           >
             稼働を開始する
           </button>

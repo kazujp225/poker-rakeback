@@ -438,7 +438,7 @@ function Tier2Card({
           <button
             type="submit"
             className="w-full rounded-full border-2 px-6 py-4 text-[15px] font-bold transition-opacity hover:opacity-80 disabled:opacity-40"
-            style={{ borderColor: BORDER, background: PINK, color: "#fff" }}
+            style={{ borderColor: BORDER, background: PINK, color: "#FFF8F6" }}
             disabled={player.registrationStage === "tier2_applied"}
           >
             プロモ申込を送信する
@@ -543,7 +543,7 @@ function PlayerCardRow({
         />
         <button
           className="shrink-0 rounded-full border-2 px-5 py-3 text-[13px] font-bold transition-opacity hover:opacity-80 disabled:opacity-40"
-          style={{ borderColor: BORDER, background: PINK, color: "#fff" }}
+          style={{ borderColor: BORDER, background: PINK, color: "#FFF8F6" }}
           onClick={() => {
             const parsed = zCardNumber.safeParse(cardNumber);
             if (!parsed.success) {

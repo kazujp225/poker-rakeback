@@ -47,7 +47,7 @@ export function MainColumn({
                 <Link
                   href="/signup"
                   className="flex h-12 items-center justify-center rounded-full text-[12px] font-black tracking-[0.12em]"
-                  style={{ background: PINK, color: "#fff" }}
+                  style={{ background: PINK, color: "#FFF8F6" }}
                 >
                   SIGN UP / 新規登録
                 </Link>

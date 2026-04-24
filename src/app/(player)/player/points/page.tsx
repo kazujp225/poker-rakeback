@@ -72,7 +72,7 @@ export default function PointsPage() {
           <div>
             <span
               className="inline-block rounded-full px-3 py-1 text-[10px] font-black tracking-[0.18em]"
-              style={{ background: PINK, color: "#fff" }}
+              style={{ background: PINK, color: "#FFF8F6" }}
             >
               POINTS
             </span>
@@ -89,7 +89,7 @@ export default function PointsPage() {
           <Link
             href="/player/exchange"
             className="inline-flex h-11 items-center justify-center rounded-full border px-6 text-[12px] font-black tracking-[0.1em]"
-            style={{ background: PINK, color: "#fff", borderColor: BORDER }}
+            style={{ background: PINK, color: "#FFF8F6", borderColor: BORDER }}
           >
             EXCHANGE
           </Link>
@@ -138,7 +138,7 @@ export default function PointsPage() {
         <div className="mb-4">
           <span
             className="inline-block rounded-full px-3 py-1 text-[10px] font-black tracking-[0.18em]"
-            style={{ background: PINK, color: "#fff" }}
+            style={{ background: PINK, color: "#FFF8F6" }}
           >
             HISTORY
           </span>

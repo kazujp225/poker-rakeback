@@ -109,8 +109,8 @@ export default function PromotionDetailPage({
   const isPlayerLoggedIn = state.auth.role === "player";
   const ctaHref =
     item.kind === "promo" ? getPromoCtaHref(isPlayerLoggedIn) : "#";
-  const bg = item.kind === "promo" ? "#1A1D24" : SOFT_PINK;
-  const fg = item.kind === "promo" ? INK : "#1A1D24";
+  const bg = "transparent";
+  const fg = INK;
   const accent = item.kind === "promo" ? PINK : YELLOW;
 
   return (
@@ -152,7 +152,7 @@ export default function PromotionDetailPage({
               className="relative mt-6 overflow-hidden"
               style={{
                 aspectRatio: "16 / 9",
-                border: `1px solid ${fg}`,
+                border: "none",
               }}
             >
               <Image
@@ -172,14 +172,14 @@ export default function PromotionDetailPage({
       {metaRows.length > 0 && (
         <section
           className="border-y"
-          style={{ borderColor: fg }}
+          style={{ borderColor: "rgba(255,248,246,0.08)" }}
         >
-          <dl className="mx-auto max-w-[640px] px-4 py-4 divide-y" style={{ borderColor: fg }}>
+          <dl className="mx-auto max-w-[640px] px-4 py-4 divide-y" style={{ borderColor: "rgba(255,248,246,0.08)" }}>
             {metaRows.map((row, idx) => (
               <div
                 key={row.label}
                 className="grid grid-cols-[88px_1fr] gap-3 py-3"
-                style={{ borderTop: idx === 0 ? undefined : `1px dashed ${fg}` }}
+                style={{ borderTop: idx === 0 ? undefined : "1px dashed rgba(255,248,246,0.08)" }}
               >
                 <dt
                   className="font-franklin tabular-nums text-[11px] tracking-widest"
@@ -295,23 +295,18 @@ export default function PromotionDetailPage({
 }
 
 function HeaderBar({ invert = false }: { invert?: boolean }) {
-  const bg = invert ? SOFT_PINK : "#1A1D24";
-  const border = invert ? "rgba(255,255,255,0.06)" : "rgba(255,255,255,0.06)";
-  const fg = invert ? "#1A1D24" : INK;
   return (
     <header
       className="sticky top-0 z-40"
       style={{
-        background: bg,
-        backdropFilter: "saturate(140%) blur(8px)",
-        borderBottom: `1px solid ${border}`,
+        background: "rgba(11,14,17,0.95)",
       }}
     >
       <div className="mx-auto max-w-[640px] px-4 h-14 flex items-center justify-between">
         <Link
           href="/"
           className="flex items-center gap-2 font-franklin italic font-black text-[18px]"
-          style={{ color: fg, letterSpacing: "-0.02em" }}
+          style={{ color: INK, letterSpacing: "-0.02em" }}
         >
           <span className="ants-bob inline-block w-[26px] h-[26px] relative">
             <Image src="/antscr/m-ant01.png" alt="" fill className="object-contain" />
@@ -321,7 +316,7 @@ function HeaderBar({ invert = false }: { invert?: boolean }) {
         <Link
           href="/"
           className="font-franklin italic font-bold text-[12px] tracking-widest"
-          style={{ color: invert ? YELLOW : PINK }}
+          style={{ color: PINK }}
         >
           ← BACK
         </Link>

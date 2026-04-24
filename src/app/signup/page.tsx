@@ -224,7 +224,7 @@ export default function SignupPage() {
           <button
             type="submit"
             className="mt-5 flex h-14 w-full items-center justify-center rounded-full border text-[14px] font-black tracking-[0.12em] transition-colors"
-            style={{ background: PINK, color: "#fff", borderColor: BORDER }}
+            style={{ background: PINK, color: "#FFF8F6", borderColor: BORDER }}
           >
             SIGN UP / 登録する
           </button>
@@ -242,7 +242,7 @@ export default function SignupPage() {
           <Link
             href="/login"
             className="mt-4 inline-flex h-12 items-center justify-center rounded-full border px-8 text-[13px] font-black tracking-[0.1em] transition-colors"
-            style={{ background: DARK, color: "#fff", borderColor: BORDER }}
+            style={{ background: DARK, color: "#FFF8F6", borderColor: BORDER }}
           >
             LOG IN / ログイン
           </Link>

@@ -129,7 +129,7 @@ export default function ExchangePage() {
         <div className="mb-8">
           <span
             className="inline-block rounded-full px-3 py-1 text-[10px] font-black tracking-[0.18em]"
-            style={{ background: PINK, color: "#fff" }}
+            style={{ background: PINK, color: "#FFF8F6" }}
           >
             EXCHANGE
           </span>
@@ -215,7 +215,7 @@ export default function ExchangePage() {
         <div className="mb-4">
           <span
             className="inline-block rounded-full px-3 py-1 text-[10px] font-black tracking-[0.18em]"
-            style={{ background: PINK, color: "#fff" }}
+            style={{ background: PINK, color: "#FFF8F6" }}
           >
             HISTORY
           </span>

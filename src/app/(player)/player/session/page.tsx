@@ -45,7 +45,7 @@ export default function SessionIndexPage() {
           <div className="flex items-center justify-between mb-3">
             <span
               className="inline-block rounded-full px-3 py-1 text-[11px] font-black tracking-[0.18em]"
-              style={{ background: PINK, color: "#fff" }}
+              style={{ background: PINK, color: "#FFF8F6" }}
             >
               {active.status === "active" ? "ACTIVE" : "BREAK"}
             </span>
@@ -58,7 +58,7 @@ export default function SessionIndexPage() {
           <Link href="/player/session/active">
             <button
               className="rounded-full border-2 px-6 py-3 text-[14px] font-bold transition-opacity hover:opacity-80"
-              style={{ borderColor: BORDER, background: PINK, color: "#fff" }}
+              style={{ borderColor: BORDER, background: PINK, color: "#FFF8F6" }}
             >
               稼働画面へ
             </button>
@@ -79,7 +79,7 @@ export default function SessionIndexPage() {
         <Link href="/player/session/start">
           <button
             className="rounded-full border-2 px-6 py-3 text-[14px] font-bold transition-opacity hover:opacity-80 disabled:opacity-40"
-            style={{ borderColor: BORDER, background: PINK, color: "#fff" }}
+            style={{ borderColor: BORDER, background: PINK, color: "#FFF8F6" }}
             disabled={!!active}
           >
             新しい稼働を開始

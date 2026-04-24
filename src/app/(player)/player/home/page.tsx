@@ -28,7 +28,7 @@ export default function PlayerHomePage() {
             <Link
               href="/login"
               className="inline-flex h-11 items-center justify-center rounded-full border px-6 text-[12px] font-black tracking-[0.1em]"
-              style={{ background: PINK, color: "#fff", borderColor: BORDER }}
+              style={{ background: PINK, color: "#FFF8F6", borderColor: BORDER }}
             >
               LOGIN
             </Link>
@@ -88,7 +88,7 @@ export default function PlayerHomePage() {
         <div className="mb-8">
           <span
             className="inline-block rounded-full px-3 py-1 text-[10px] font-black tracking-[0.18em]"
-            style={{ background: PINK, color: "#fff" }}
+            style={{ background: PINK, color: "#FFF8F6" }}
           >
             HOME
           </span>
@@ -119,7 +119,7 @@ export default function PlayerHomePage() {
             <Link
               href={nextCta.href}
               className="mt-4 inline-flex h-11 items-center justify-center rounded-full border px-6 text-[12px] font-black tracking-[0.1em] transition-colors"
-              style={{ background: DARK, color: "#fff", borderColor: BORDER }}
+              style={{ background: DARK, color: "#FFF8F6", borderColor: BORDER }}
             >
               {nextCta.label}
             </Link>
@@ -175,7 +175,7 @@ export default function PlayerHomePage() {
           <div className="mb-4">
             <span
               className="inline-block rounded-full px-3 py-1 text-[10px] font-black tracking-[0.18em]"
-              style={{ background: PINK, color: "#fff" }}
+              style={{ background: PINK, color: "#FFF8F6" }}
             >
               PICK UP
             </span>

@@ -85,7 +85,7 @@ export default function LoginPage() {
         <div className="mb-8">
           <span
             className="inline-block rounded-full px-3 py-1 text-[10px] font-black tracking-[0.18em]"
-            style={{ background: PINK, color: "#fff" }}
+            style={{ background: PINK, color: "#FFF8F6" }}
           >
             MOCK LOGIN
           </span>
@@ -199,7 +199,7 @@ export default function LoginPage() {
                   </div>
                   <span
                     className="inline-block rounded-full px-2.5 py-0.5 text-[10px] font-black tracking-[0.08em]"
-                    style={{ background: PINK, color: "#fff" }}
+                    style={{ background: PINK, color: "#FFF8F6" }}
                   >
                     ADMIN
                   </span>
@@ -221,7 +221,7 @@ export default function LoginPage() {
           <Link
             href="/signup"
             className="mt-4 inline-flex h-12 items-center justify-center rounded-full border px-8 text-[13px] font-black tracking-[0.1em] transition-colors"
-            style={{ background: PINK, color: "#fff", borderColor: BORDER }}
+            style={{ background: PINK, color: "#FFF8F6", borderColor: BORDER }}
           >
             SIGN UP / 新規登録
           </Link>

@@ -74,7 +74,7 @@ export function MobileHeader({
                 href="/signup"
                 onClick={() => setMenuOpen(false)}
                 className="flex h-12 items-center justify-center rounded-full border text-[12px] font-black tracking-[0.1em]"
-                style={{ borderColor: BORDER, background: PINK, color: "#fff" }}
+                style={{ borderColor: BORDER, background: PINK, color: "#FFF8F6" }}
               >
                 SIGN UP
               </Link>

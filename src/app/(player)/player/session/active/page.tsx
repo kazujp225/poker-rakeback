@@ -58,7 +58,7 @@ export default function ActiveSessionPage() {
           <Link href="/player/session/start">
             <button
               className="rounded-full border-2 px-6 py-3 text-[14px] font-bold transition-opacity hover:opacity-80"
-              style={{ borderColor: BORDER, background: PINK, color: "#fff" }}
+              style={{ borderColor: BORDER, background: PINK, color: "#FFF8F6" }}
             >
               稼働を開始する
             </button>
@@ -225,7 +225,7 @@ export default function ActiveSessionPage() {
                 style={
                   isBreak
                     ? { background: DARK, color: YELLOW }
-                    : { background: PINK, color: "#fff" }
+                    : { background: PINK, color: "#FFF8F6" }
                 }
               >
                 {isBreak ? "BREAK" : "ACTIVE"}
@@ -267,7 +267,7 @@ export default function ActiveSessionPage() {
           {isBreak ? (
             <button
               className="w-full rounded-full border-2 px-6 py-4 text-[15px] font-bold transition-opacity hover:opacity-80"
-              style={{ borderColor: BORDER, background: PINK, color: "#fff" }}
+              style={{ borderColor: BORDER, background: PINK, color: "#FFF8F6" }}
               onClick={onResume}
             >
               プレイを再開する
@@ -409,7 +409,7 @@ function SeatMoveModal({
           </button>
           <button
             className="rounded-full border px-5 py-2 text-[13px] font-bold transition-opacity hover:opacity-80"
-            style={{ borderColor: BORDER, background: PINK, color: "#fff" }}
+            style={{ borderColor: BORDER, background: PINK, color: "#FFF8F6" }}
             onClick={() => onSubmit(seat)}
           >
             確定
@@ -471,7 +471,7 @@ function TransferModal({
           </button>
           <button
             className="rounded-full border px-5 py-2 text-[13px] font-bold transition-opacity hover:opacity-80"
-            style={{ borderColor: BORDER, background: PINK, color: "#fff" }}
+            style={{ borderColor: BORDER, background: PINK, color: "#FFF8F6" }}
             onClick={() => onSubmit(tableId, rateLabel, rateAmount, seat)}
           >
             確定
