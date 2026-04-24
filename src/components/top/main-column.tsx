@@ -1,6 +1,6 @@
 import Link from "next/link";
 import Image from "next/image";
-import { INK, PINK, YELLOW, CREAM, SOFT_PINK, headingEn } from "@/lib/theme";
+import { DARK, INK, PINK, YELLOW, CREAM, SOFT_PINK, headingEn, BORDER } from "@/lib/theme";
 import { formatJstDate } from "@/lib/mock-store/selectors";
 import type { Promotion } from "@/lib/mock-store/types";
 import { FramedSection } from "./framed-section";
@@ -31,8 +31,8 @@ export function MainColumn({
     <>
       <main>
         <section className="relative overflow-hidden px-4 pb-6 pt-5 lg:px-3 lg:pb-5 lg:pt-6">
-          <div className="mx-auto max-w-[820px] rounded-[8px] border px-5 pb-6 pt-6" style={{ borderColor: INK, background: `linear-gradient(180deg, ${CREAM} 0%, #fff 100%)` }}>
-            <div className="relative overflow-hidden rounded-[7px] px-4 pb-5 pt-4" style={{ background: `linear-gradient(180deg, ${YELLOW} 0%, #EDE6D6 100%)`, border: `1px solid ${INK}` }}>
+          <div className="mx-auto max-w-[820px] rounded-[8px] border px-5 pb-6 pt-6" style={{ borderColor: BORDER, background: `linear-gradient(180deg, ${CREAM} 0%, #1A1D24 100%)` }}>
+            <div className="relative overflow-hidden rounded-[7px] px-4 pb-5 pt-4" style={{ background: `linear-gradient(180deg, ${YELLOW} 0%, #22262E 100%)`, border: `1px solid ${BORDER}` }}>
               <h1 className="relative z-10 text-[clamp(52px,18vw,104px)]" style={{ ...headingEn, color: INK }}>
                 POKER
                 <br />
@@ -47,25 +47,25 @@ export function MainColumn({
                 <Link
                   href="/signup"
                   className="flex h-12 items-center justify-center rounded-full border text-[12px] font-black tracking-[0.12em]"
-                  style={{ background: PINK, color: "#fff", borderColor: INK }}
+                  style={{ background: PINK, color: "#fff", borderColor: BORDER }}
                 >
                   SIGN UP / 新規登録
                 </Link>
                 <Link
                   href="/login"
                   className="flex h-12 items-center justify-center rounded-full border text-[12px] font-black tracking-[0.12em]"
-                  style={{ background: "#fff", color: INK, borderColor: INK }}
+                  style={{ background: "#1A1D24", color: INK, borderColor: BORDER }}
                 >
                   LOGIN / ログイン
                 </Link>
               </div>
 
-              <div className="relative z-10 mt-6 rounded-[6px] border bg-white/85 p-3" style={{ borderColor: INK }}>
+              <div className="relative z-10 mt-6 rounded-[6px] border bg-[#1A1D24] p-3" style={{ borderColor: BORDER }}>
                 <div className="flex items-center justify-between gap-3 text-[10px] font-black tracking-[0.16em]" style={{ color: PINK }}>
                   <span>HOME</span>
                   <span style={{ color: INK, opacity: 0.65 }}>SMARTPHONE LP</span>
                 </div>
-                <div className="mt-3 relative overflow-hidden rounded-[5px] border" style={{ borderColor: INK, background: SOFT_PINK }}>
+                <div className="mt-3 relative overflow-hidden rounded-[5px] border" style={{ borderColor: BORDER, background: SOFT_PINK }}>
                   <div className="relative aspect-[16/10]">
                     {heroPromotion?.imageKey ? (
                       <Image src={heroPromotion.imageKey} alt={heroPromotion.title} fill className="object-cover" sizes="100vw" />
@@ -75,7 +75,7 @@ export function MainColumn({
                       </div>
                     )}
                   </div>
-                  <span className="absolute bottom-3 left-3 rounded-full px-3 py-1 text-[10px] font-black tracking-[0.16em]" style={{ background: INK, color: YELLOW }}>
+                  <span className="absolute bottom-3 left-3 rounded-full px-3 py-1 text-[10px] font-black tracking-[0.16em]" style={{ background: DARK, color: YELLOW }}>
                     {heroPromotion ? formatPostDate(heroPromotion.displayStart) : "NOW OPEN"}
                   </span>
                 </div>
@@ -91,7 +91,7 @@ export function MainColumn({
                   <Link
                     href={promotionHref(heroPromotion)}
                     className="shrink-0 rounded-full border px-4 py-2 text-[11px] font-black tracking-[0.14em]"
-                    style={{ background: YELLOW, color: INK, borderColor: INK }}
+                    style={{ background: YELLOW, color: INK, borderColor: BORDER }}
                   >
                     OPEN
                   </Link>
@@ -115,7 +115,7 @@ export function MainColumn({
           {spotlightPromotions.length > 0 ? (
             <SwipeCarousel items={spotlightPromotions} label="TOPICS" accent={PINK} />
           ) : (
-            <div className="rounded-[6px] border bg-white p-5" style={{ borderColor: INK }}>
+            <div className="rounded-[6px] border bg-[#1A1D24] p-5" style={{ borderColor: BORDER }}>
               <p className="text-[15px] font-black" style={{ color: INK }}>現在公開中のプロモーションはございません。</p>
             </div>
           )}
@@ -130,7 +130,7 @@ export function MainColumn({
           {campaignPromotions.length > 0 ? (
             <SwipeCarousel items={campaignPromotions} label="SHARE" accent={PINK} />
           ) : (
-            <div className="rounded-[6px] border bg-white p-5" style={{ borderColor: INK }}>
+            <div className="rounded-[6px] border bg-[#1A1D24] p-5" style={{ borderColor: BORDER }}>
               <p className="text-[15px] font-black" style={{ color: INK }}>SNSキャンペーンは現在準備中です。</p>
             </div>
           )}
@@ -140,13 +140,13 @@ export function MainColumn({
           id="event"
           title="EVENT."
           body="提携店舗やイベント情報をご紹介しています。"
-          background={INK}
+          background={SOFT_PINK}
           dark
         >
           {adPromotions.length > 0 ? (
             <SwipeCarousel items={adPromotions} label="EVENT" accent={YELLOW} dark />
           ) : (
-            <div className="rounded-[6px] border p-5" style={{ borderColor: "rgba(255,255,255,0.22)", background: "rgba(255,255,255,0.06)", color: "#fff" }}>
+            <div className="rounded-[6px] border p-5" style={{ borderColor: "rgba(255,255,255,0.03)", background: "rgba(255,255,255,0.03)", color: "#fff" }}>
               提携店舗情報は現在準備中です。
             </div>
           )}
@@ -154,8 +154,8 @@ export function MainColumn({
       </main>
 
       <footer id="contact" className="px-4 pb-10 pt-5 lg:px-3">
-        <div className="mx-auto max-w-[820px] overflow-hidden rounded-[8px] border" style={{ borderColor: INK, background: "#fff" }}>
-          <div className="relative border-b px-5 py-6" style={{ borderColor: INK, background: `linear-gradient(180deg, ${SOFT_PINK} 0%, #fff 100%)` }}>
+        <div className="mx-auto max-w-[820px] overflow-hidden rounded-[8px] border" style={{ borderColor: BORDER, background: "#1A1D24" }}>
+          <div className="relative border-b px-5 py-6" style={{ borderColor: BORDER, background: `linear-gradient(180deg, ${SOFT_PINK} 0%, #1A1D24 100%)` }}>
             <p className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>OFFICIAL SHARE</p>
             <h2 className="mt-2 text-[clamp(32px,10vw,46px)]" style={{ ...headingEn, color: INK }}>
               STAY

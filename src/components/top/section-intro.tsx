@@ -15,10 +15,10 @@ export function SectionIntro({
 
   return (
     <div id={id} className="relative px-5 pt-8 pb-6">
-      <h2 className="text-[clamp(34px,10vw,52px)]" style={{ ...headingEn, color: dark ? YELLOW : INK }}>
+      <h2 className="text-[clamp(34px,10vw,52px)]" style={{ ...headingEn, color: INK }}>
         {title}
       </h2>
-      <p className="mt-3 max-w-[32rem] text-[13px] leading-7" style={{ color: fg, opacity: dark ? 0.78 : 0.82 }}>
+      <p className="mt-3 max-w-[32rem] text-[13px] leading-7" style={{ color: INK, opacity: 0.82 }}>
         {body}
       </p>
     </div>

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useMockStore } from "@/lib/mock-store/provider";
-import { INK, PINK, YELLOW, CREAM, headingEn } from "@/lib/theme";
+import { DARK, INK, PINK, YELLOW, CREAM, headingEn, BORDER } from "@/lib/theme";
 import {
   formatJst,
   getActiveSessionOfPlayer,
@@ -18,17 +18,17 @@ export default function PlayerHomePage() {
 
   if (auth.role !== "player") {
     return (
-      <div className="min-h-screen" style={{ background: "#fffdf7", color: INK }}>
+      <div className="min-h-screen" style={{ background: "#0B0E11", color: INK }}>
         <div className="mx-auto max-w-[640px] px-4 pt-16 text-center">
           <div
             className="rounded-[6px] border p-8"
-            style={{ borderColor: INK, background: "#fff" }}
+            style={{ borderColor: BORDER, background: "#1A1D24" }}
           >
             <p className="text-[14px] font-bold mb-4">プレイヤーとしてログインしてください。</p>
             <Link
               href="/login"
               className="inline-flex h-11 items-center justify-center rounded-full border px-6 text-[12px] font-black tracking-[0.1em]"
-              style={{ background: PINK, color: "#fff", borderColor: INK }}
+              style={{ background: PINK, color: "#fff", borderColor: BORDER }}
             >
               LOGIN
             </Link>
@@ -82,7 +82,7 @@ export default function PlayerHomePage() {
   }
 
   return (
-    <div className="min-h-screen" style={{ background: "#fffdf7", color: INK }}>
+    <div className="min-h-screen" style={{ background: "#0B0E11", color: INK }}>
       <div className="mx-auto max-w-[640px] px-4 pt-8 pb-16">
         {/* Header */}
         <div className="mb-8">
@@ -106,7 +106,7 @@ export default function PlayerHomePage() {
         {/* Next Action Card */}
         <div
           className="mb-6 rounded-[6px] border p-5"
-          style={{ borderColor: INK, background: YELLOW }}
+          style={{ borderColor: BORDER, background: YELLOW }}
         >
           <div className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>
             NEXT ACTION
@@ -119,7 +119,7 @@ export default function PlayerHomePage() {
             <Link
               href={nextCta.href}
               className="mt-4 inline-flex h-11 items-center justify-center rounded-full border px-6 text-[12px] font-black tracking-[0.1em] transition-colors"
-              style={{ background: INK, color: "#fff", borderColor: INK }}
+              style={{ background: DARK, color: "#fff", borderColor: BORDER }}
             >
               {nextCta.label}
             </Link>
@@ -130,7 +130,7 @@ export default function PlayerHomePage() {
         <div className="grid gap-3 md:grid-cols-3 mb-6">
           <div
             className="rounded-[6px] border p-5"
-            style={{ borderColor: INK, background: "#fff" }}
+            style={{ borderColor: BORDER, background: "#1A1D24" }}
           >
             <div className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>
               BALANCE
@@ -147,7 +147,7 @@ export default function PlayerHomePage() {
           </div>
           <div
             className="rounded-[6px] border p-5"
-            style={{ borderColor: INK, background: "#fff" }}
+            style={{ borderColor: BORDER, background: "#1A1D24" }}
           >
             <div className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>
               ROOMS
@@ -159,7 +159,7 @@ export default function PlayerHomePage() {
           </div>
           <div
             className="rounded-[6px] border p-5"
-            style={{ borderColor: INK, background: "#fff" }}
+            style={{ borderColor: BORDER, background: "#1A1D24" }}
           >
             <div className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>
               LAST ACTIVE
@@ -195,7 +195,7 @@ export default function PlayerHomePage() {
                 <Link key={p.id} href={`/promotions/${p.id}`}>
                   <div
                     className="overflow-hidden rounded-[6px] border transition-shadow hover:shadow-md"
-                    style={{ borderColor: INK, background: "#fff" }}
+                    style={{ borderColor: BORDER, background: "#1A1D24" }}
                   >
                     <div
                       className="flex h-16 items-center px-5"

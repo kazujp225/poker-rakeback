@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { nanoid } from "nanoid";
 import { useMockStore } from "@/lib/mock-store/provider";
-import { INK, PINK, CREAM, headingEn } from "@/lib/theme";
+import { INK, PINK, CREAM, headingEn, BORDER } from "@/lib/theme";
 import { toast } from "@/components/ui/toaster";
 import { z } from "zod";
 import {
@@ -28,12 +28,12 @@ const startSessionSchema = z.object({
 });
 
 const selectStyle = {
-  borderColor: INK,
-  background: "#fff",
+  borderColor: BORDER,
+  background: "#1A1D24",
   color: INK,
 } as const;
 
-const inputCls = "w-full rounded-[3px] border px-4 py-3 text-[14px] outline-none focus:ring-2 focus:ring-[#B8945F]/30";
+const inputCls = "w-full rounded-[3px] border px-4 py-3 text-[14px] outline-none focus:ring-2 focus:ring-[#E8192C]/30";
 
 export default function SessionStartPage() {
   const router = useRouter();
@@ -63,8 +63,8 @@ export default function SessionStartPage() {
 
   if (auth.role !== "player") {
     return (
-      <div className="min-h-screen px-4 py-10" style={{ background: "#fffdf7", color: INK }}>
-        <div className="rounded-[6px] border px-6 py-8" style={{ borderColor: INK, background: "#fff" }}>
+      <div className="min-h-screen px-4 py-10" style={{ background: "#0B0E11", color: INK }}>
+        <div className="rounded-[6px] border px-6 py-8" style={{ borderColor: BORDER, background: "#1A1D24" }}>
           プレイヤーとしてログインしてください。
         </div>
       </div>
@@ -73,9 +73,9 @@ export default function SessionStartPage() {
 
   if (approvedRooms.length === 0) {
     return (
-      <div className="min-h-screen px-4 py-10 max-w-3xl mx-auto" style={{ background: "#fffdf7", color: INK }}>
+      <div className="min-h-screen px-4 py-10 max-w-3xl mx-auto" style={{ background: "#0B0E11", color: INK }}>
         <h1 className="text-[40px] md:text-[56px] leading-none mb-6" style={headingEn}>Start</h1>
-        <div className="rounded-[6px] border px-6 py-5" style={{ borderColor: INK, background: CREAM }}>
+        <div className="rounded-[6px] border px-6 py-5" style={{ borderColor: BORDER, background: CREAM }}>
           <p className="text-[10px] font-black tracking-[0.18em] mb-1" style={{ color: PINK }}>WARNING</p>
           <p className="text-[14px]">承認済みの店舗がありません。プロモ申込を送信し、管理者承認と店舗認証を受けてください。</p>
         </div>
@@ -145,7 +145,7 @@ export default function SessionStartPage() {
   }
 
   return (
-    <div className="min-h-screen px-4 py-10 max-w-3xl mx-auto" style={{ background: "#fffdf7", color: INK }}>
+    <div className="min-h-screen px-4 py-10 max-w-3xl mx-auto" style={{ background: "#0B0E11", color: INK }}>
       <div className="mb-8">
         <h1 className="text-[40px] md:text-[56px] leading-none" style={headingEn}>Start</h1>
         <p className="text-[13px] mt-2 opacity-60">店舗・テーブル・レート・席を入力</p>
@@ -153,7 +153,7 @@ export default function SessionStartPage() {
 
       <div
         className="rounded-[6px] border px-6 py-8 max-w-[560px]"
-        style={{ borderColor: INK, background: "#fff" }}
+        style={{ borderColor: BORDER, background: "#1A1D24" }}
       >
         <form onSubmit={submit} className="space-y-5">
           {/* 訪問国 */}
@@ -264,7 +264,7 @@ export default function SessionStartPage() {
           <button
             type="submit"
             className="w-full rounded-full border-2 px-6 py-4 text-[15px] font-bold transition-opacity hover:opacity-80"
-            style={{ borderColor: INK, background: PINK, color: "#fff" }}
+            style={{ borderColor: BORDER, background: PINK, color: "#fff" }}
           >
             稼働を開始する
           </button>

@@ -15,7 +15,7 @@ import {
   zPassword,
   zScreenName,
 } from "@/lib/validations/common";
-import { INK, PINK, YELLOW, CREAM, headingEn } from "@/lib/theme";
+import { DARK, INK, PINK, YELLOW, CREAM, headingEn, BORDER , SOFT_PINK } from "@/lib/theme";
 
 const signupSchema = z.object({
   email: zEmail,
@@ -100,12 +100,12 @@ export default function SignupPage() {
   }
 
   return (
-    <div className="min-h-screen" style={{ background: "#fffdf7", color: INK }}>
+    <div className="min-h-screen" style={{ background: "#0B0E11", color: INK }}>
       {/* Header */}
-      <header className="border-b" style={{ borderColor: INK, background: "rgba(255,253,247,0.92)", backdropFilter: "blur(14px)" }}>
+      <header className="border-b" style={{ borderColor: BORDER, background: "rgba(11,14,17,0.95)",  }}>
         <div className="mx-auto flex h-14 max-w-[560px] items-center justify-between px-4">
           <Link href="/" className="flex items-center gap-2.5">
-            <span className="flex h-8 w-8 items-center justify-center rounded-full border text-[10px] font-bold tracking-[0.08em]" style={{ borderColor: INK, background: YELLOW, color: INK }}>
+            <span className="flex h-8 w-8 items-center justify-center rounded-full border text-[10px] font-bold tracking-[0.08em]" style={{ borderColor: BORDER, background: YELLOW, color: INK }}>
               PB
             </span>
             <div>
@@ -116,7 +116,7 @@ export default function SignupPage() {
           <Link
             href="/login"
             className="rounded-full border px-4 py-1.5 text-[11px] font-black tracking-[0.1em]"
-            style={{ borderColor: INK, color: INK }}
+            style={{ borderColor: BORDER, color: INK }}
           >
             LOG IN
           </Link>
@@ -144,13 +144,13 @@ export default function SignupPage() {
         <div className="mb-6 flex items-center gap-2">
           {["① 仮登録", "② プロモ申込", "③ カード登録"].map((step, i) => (
             <div key={step} className="flex items-center gap-2">
-              {i > 0 && <div className="h-px w-4" style={{ background: "rgba(36,25,22,0.18)" }} />}
+              {i > 0 && <div className="h-px w-4" style={{ background: "rgba(255,255,255,0.05)" }} />}
               <span
                 className="inline-block rounded-full px-2.5 py-1 text-[10px] font-black tracking-[0.06em]"
                 style={{
-                  background: i === 0 ? INK : "transparent",
-                  color: i === 0 ? "#fff" : "rgba(36,25,22,0.35)",
-                  border: `1px solid ${i === 0 ? INK : "rgba(36,25,22,0.18)"}`,
+                  background: i === 0 ? SOFT_PINK : "transparent",
+                  color: i === 0 ? "#fff" : "rgba(255,255,255,0.3)",
+                  border: `1px solid ${i === 0 ? "rgba(255,255,255,0.15)" : "rgba(255,255,255,0.05)"}`,
                 }}
               >
                 {step}
@@ -163,7 +163,7 @@ export default function SignupPage() {
         <form onSubmit={onSubmit} noValidate>
           <div
             className="overflow-hidden rounded-[6px] border"
-            style={{ borderColor: INK, background: "#fff" }}
+            style={{ borderColor: BORDER, background: "#1A1D24" }}
           >
             <div className="flex items-center justify-between px-5 pt-5 pb-2">
               <div>
@@ -199,8 +199,8 @@ export default function SignupPage() {
                       placeholder={field.placeholder}
                       className="w-full rounded-[3px] border px-4 py-3 text-[15px] font-bold outline-none transition-colors"
                       style={{
-                        borderColor: hasError ? "#dc1e32" : isFocused ? PINK : "rgba(36,25,22,0.18)",
-                        background: hasError ? "rgba(220,30,50,0.03)" : isFocused ? "rgba(184,148,95,0.04)" : "rgba(255,253,247,0.6)",
+                        borderColor: hasError ? "#dc1e32" : isFocused ? PINK : "rgba(255,255,255,0.05)",
+                        background: hasError ? "rgba(220,30,50,0.08)" : isFocused ? "rgba(232,25,44,0.04)" : "rgba(26,29,36,0.6)",
                         color: INK,
                       }}
                     />
@@ -224,7 +224,7 @@ export default function SignupPage() {
           <button
             type="submit"
             className="mt-5 flex h-14 w-full items-center justify-center rounded-full border text-[14px] font-black tracking-[0.12em] transition-colors"
-            style={{ background: PINK, color: "#fff", borderColor: INK }}
+            style={{ background: PINK, color: "#fff", borderColor: BORDER }}
           >
             SIGN UP / 登録する
           </button>
@@ -233,7 +233,7 @@ export default function SignupPage() {
         {/* Login CTA */}
         <div
           className="mt-4 rounded-[6px] border p-5 text-center"
-          style={{ borderColor: INK, background: CREAM }}
+          style={{ borderColor: BORDER, background: CREAM }}
         >
           <div className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>
             ALREADY HAVE AN ACCOUNT?
@@ -242,7 +242,7 @@ export default function SignupPage() {
           <Link
             href="/login"
             className="mt-4 inline-flex h-12 items-center justify-center rounded-full border px-8 text-[13px] font-black tracking-[0.1em] transition-colors"
-            style={{ background: INK, color: "#fff", borderColor: INK }}
+            style={{ background: DARK, color: "#fff", borderColor: BORDER }}
           >
             LOG IN / ログイン
           </Link>

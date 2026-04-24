@@ -236,12 +236,12 @@ export default function ShopDashboardPage() {
                 className={
                   "flex-shrink-0 h-10 px-3 rounded-[2px] border text-[13px] whitespace-nowrap " +
                   (active
-                    ? "bg-[#e3ecfd] border-[#2864f0] text-[#1e46aa] font-bold"
-                    : "bg-white border-[#e7e7e7] text-[#323232]")
+                    ? "bg-[#1E2A4A] border-[#3B72E8] text-[#93B5FF] font-bold"
+                    : "bg-[#1A1D24] border-[#2A2E36] text-[#E5E7EB]")
                 }
               >
                 {t.name}
-                <span className="ml-1.5 text-[11px] text-[#8c8989]">{count}/{t.seatCount}</span>
+                <span className="ml-1.5 text-[11px] text-[#6B7280]">{count}/{t.seatCount}</span>
               </button>
             );
           })}
@@ -261,10 +261,10 @@ export default function ShopDashboardPage() {
               />
             ))}
           </div>
-          <div className="flex items-center gap-3 mt-4 text-[11px] text-[#595959]">
+          <div className="flex items-center gap-3 mt-4 text-[11px] text-[#9CA3AF]">
             <LegendDot className="bg-[#2864f0]" /> アクティブ
-            <LegendDot className="bg-[#ffb91e]" /> 休憩中
-            <LegendDot className="bg-[#f0f4fa] border border-dashed border-[#d6d6d6]" /> 空席
+            <LegendDot className="bg-[#888888]" /> 休憩中
+            <LegendDot className="bg-[#22262E] border border-dashed border-[#374151]" /> 空席
           </div>
         </Card>
       </div>
@@ -277,13 +277,13 @@ export default function ShopDashboardPage() {
       >
         {picked?.session ? (
           <div className="space-y-3">
-            <div className="p-3 rounded-[2px] bg-[#f0f4fa]">
-              <div className="text-[12px] text-[#8c8989]">プレイヤー</div>
+            <div className="p-3 rounded-[2px] bg-[#22262E]">
+              <div className="text-[12px] text-[#6B7280]">プレイヤー</div>
               <div className="font-bold">{getPlayerById(state, picked.session.playerId)?.screenName}</div>
-              <div className="text-[12px] text-[#595959] mt-1">
+              <div className="text-[12px] text-[#9CA3AF] mt-1">
                 {picked.session.currentRateLabel} ／ 経過: {formatDuration(Date.now() - new Date(picked.session.startedAt).getTime())}
               </div>
-              <div className="text-[11px] text-[#8c8989]">開始 {formatJst(picked.session.startedAt)}</div>
+              <div className="text-[11px] text-[#6B7280]">開始 {formatJst(picked.session.startedAt)}</div>
             </div>
             {picked.session.status === "active" ? (
               <Button fullWidth onClick={() => picked?.session && forceBreak(picked.session)}>休憩にする</Button>
@@ -294,7 +294,7 @@ export default function ShopDashboardPage() {
             <Button fullWidth variant="danger" onClick={() => setEndOpen(true)}>退出（強制終了）</Button>
           </div>
         ) : (
-          <p className="text-[14px] text-[#595959]">
+          <p className="text-[14px] text-[#9CA3AF]">
             この席は空席です。通常、プレイヤー自身が着席操作を行います。
           </p>
         )}
@@ -330,10 +330,10 @@ export default function ShopDashboardPage() {
 }
 
 function StatCard({ label, value, tone }: { label: string; value: number; tone: "info" | "warning" | "neutral" }) {
-  const color = tone === "info" ? "text-[#1e46aa]" : tone === "warning" ? "text-[#a86600]" : "text-[#595959]";
+  const color = tone === "info" ? "text-[#93B5FF]" : tone === "warning" ? "text-[#555555]" : "text-[#9CA3AF]";
   return (
     <Card className="!p-3">
-      <div className="text-[11px] text-[#8c8989]">{label}</div>
+      <div className="text-[11px] text-[#6B7280]">{label}</div>
       <div className={"text-[24px] font-bold tabular-nums " + color}>{value}</div>
     </Card>
   );
@@ -361,7 +361,7 @@ function SeatCell({ info, onClick }: { info: SeatInfo; onClick: () => void }) {
     return (
       <button
         onClick={onClick}
-        className={base + " bg-[#ffb91e] text-[#323232] hover:brightness-105"}
+        className={base + " bg-[#888888] text-[#E5E7EB] hover:brightness-105"}
       >
         <span className="text-[11px] opacity-80">#{info.seatNo}</span>
         <span className="text-[13px] font-bold mt-0.5 text-center px-1 truncate max-w-full">{info.playerName ?? "-"}</span>
@@ -372,7 +372,7 @@ function SeatCell({ info, onClick }: { info: SeatInfo; onClick: () => void }) {
   return (
     <button
       onClick={onClick}
-      className={base + " bg-[#f0f4fa] text-[#8c8989] border border-dashed border-[#d6d6d6] hover:bg-[#e3ecfd]"}
+      className={base + " bg-[#22262E] text-[#6B7280] border border-dashed border-[#374151] hover:bg-[#2A2E36]"}
     >
       <span className="text-[11px]">#{info.seatNo}</span>
       <span className="text-[10px] mt-1">空席</span>

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useMockStore } from "@/lib/mock-store/provider";
 import { useRequireRole } from "@/lib/mock-store/use-require-role";
-import { INK, PINK, YELLOW, headingEn } from "@/lib/theme";
+import { INK, PINK, YELLOW, headingEn, BORDER } from "@/lib/theme";
 
 const tabs = [
   { href: "/admin/dashboard", label: "ダッシュ", labelEn: "DASH" },
@@ -21,7 +21,7 @@ export function AdminFrame({ children }: { children: React.ReactNode }) {
 
   if (state.auth.role !== "admin") {
     return (
-      <div className="min-h-screen" style={{ background: "#fffdf7", color: INK }}>
+      <div className="min-h-screen" style={{ background: "#0B0E11", color: INK }}>
         <div className="mx-auto max-w-[560px] p-6">
           <p className="text-[14px]">管理者としてログインしてください。</p>
           <Link href="/login" className="mt-2 inline-block font-bold" style={{ color: PINK }}>ログインへ</Link>
@@ -36,14 +36,14 @@ export function AdminFrame({ children }: { children: React.ReactNode }) {
   const pendingPoints = state.ledger.filter((e) => e.status === "pending" && e.entryType === "grant").length;
 
   return (
-    <div className="min-h-screen pb-[72px]" style={{ background: "#fffdf7", color: INK }}>
+    <div className="min-h-screen pb-[72px]" style={{ background: "#0B0E11", color: INK }}>
       <header
         className="sticky top-0 z-30 border-b"
-        style={{ borderColor: INK, background: "rgba(255,253,247,0.92)", backdropFilter: "blur(14px)" }}
+        style={{ borderColor: BORDER, background: "rgba(11,14,17,0.95)",  }}
       >
         <div className="mx-auto flex h-14 max-w-[560px] items-center justify-between px-4">
           <Link href="/admin/dashboard" className="flex items-center gap-2.5">
-            <span className="flex h-7 w-7 items-center justify-center rounded-full border text-[9px] font-bold tracking-[0.08em]" style={{ borderColor: INK, background: YELLOW, color: INK }}>
+            <span className="flex h-7 w-7 items-center justify-center rounded-full border text-[9px] font-bold tracking-[0.08em]" style={{ borderColor: BORDER, background: YELLOW, color: INK }}>
               PB
             </span>
             <div>
@@ -57,7 +57,7 @@ export function AdminFrame({ children }: { children: React.ReactNode }) {
               type="button"
               onClick={() => { signOut(); router.push("/login"); }}
               className="rounded-full border px-3 py-1 text-[10px] font-black tracking-[0.08em]"
-              style={{ borderColor: "rgba(36,25,22,0.2)", color: INK }}
+              style={{ borderColor: "rgba(255,255,255,0.05)", color: INK }}
             >
               OUT
             </button>
@@ -69,7 +69,7 @@ export function AdminFrame({ children }: { children: React.ReactNode }) {
 
       <nav
         className="fixed bottom-0 left-0 right-0 z-40 border-t"
-        style={{ borderColor: INK, background: "#fffdf7" }}
+        style={{ borderColor: BORDER, background: "#0B0E11" }}
       >
         <div className="mx-auto grid max-w-[560px] grid-cols-4">
           {tabs.map((t) => {
@@ -86,7 +86,7 @@ export function AdminFrame({ children }: { children: React.ReactNode }) {
               >
                 <span
                   className="text-[9px] font-black tracking-[0.12em]"
-                  style={{ color: active ? PINK : "rgba(36,25,22,0.35)" }}
+                  style={{ color: active ? PINK : "rgba(255,255,255,0.3)" }}
                 >
                   {t.labelEn}
                 </span>

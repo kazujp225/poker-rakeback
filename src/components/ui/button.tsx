@@ -15,11 +15,11 @@ const base =
 
 const variants: Record<ButtonVariant, string> = {
   primary:
-    "bg-[#2864f0] text-white border border-[#2864f0] hover:bg-[#285ac8] active:bg-[#1e46aa]",
+    "bg-[#E8192C] text-white border border-[#E8192C] hover:bg-[#CC0000] active:bg-[#AA0000]",
   secondary:
-    "bg-white text-[#2864f0] border border-[#2864f0] hover:bg-[#f0f4fa]",
+    "bg-[#1A1D24] text-[#E8192C] border border-[#E8192C] hover:bg-[#22262E]",
   danger: "bg-[#dc1e32] text-white border border-[#dc1e32] hover:opacity-90",
-  ghost: "bg-transparent text-[#323232] hover:bg-[#f0f4fa]",
+  ghost: "bg-transparent text-[#E5E7EB] hover:bg-[#22262E]",
 };
 
 const sizes: Record<ButtonSize, string> = {

@@ -3,10 +3,10 @@ import { cn } from "@/lib/cn";
 export type StatusTone = "neutral" | "info" | "success" | "warning" | "danger";
 
 const tones: Record<StatusTone, string> = {
-  neutral: "bg-[#f0f4fa] text-[#595959]",
-  info: "bg-[#e3ecfd] text-[#1e46aa]",
+  neutral: "bg-[#22262E] text-[#9CA3AF]",
+  info: "bg-[#1E2A4A] text-[#93B5FF]",
   success: "bg-[#dff5e6] text-[#00772f]",
-  warning: "bg-[#fff4d6] text-[#a86600]",
+  warning: "bg-[#f0f0f0] text-[#555555]",
   danger: "bg-[#fbe0e4] text-[#a51826]",
 };
 

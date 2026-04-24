@@ -1,14 +1,16 @@
 /** 全画面共通のブランドカラー・タイポグラフィ定数 */
 
-export const INK = "#1A1A1A";
-export const PINK = "#B8945F";
-export const YELLOW = "#D4C5A0";
-export const CREAM = "#FAF9F6";
-export const SOFT_PINK = "#F3EFE8";
-export const SAGE = "#2C2C2C";
+export const INK = "#FFFFFF";
+export const DARK = "#1A1A1A";
+export const PINK = "#E8192C";
+export const YELLOW = "#374151";
+export const CREAM = "#1A1D24";
+export const SOFT_PINK = "#22262E";
+export const SAGE = "#0B0E11";
+export const BORDER = "transparent";
 
 export const headingEn = {
-  fontFamily: '"Cormorant Garamond", serif',
+  fontFamily: '"Noto Sans JP", sans-serif',
   fontStyle: "normal" as const,
   fontWeight: 600 as const,
   letterSpacing: "0.02em",

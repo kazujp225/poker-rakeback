@@ -152,10 +152,10 @@ export default function AdminExchangeMenusPage() {
           {sortedMenus.length === 0 && <EmptyRow colSpan={6} />}
           {sortedMenus.map((m) => (
             <TR key={m.id}>
-              <TD className="text-right text-[12px] text-[#8c8989]">{m.sortOrder}</TD>
+              <TD className="text-right text-[12px] text-[#6B7280]">{m.sortOrder}</TD>
               <TD>
-                <div className="font-bold text-[#323232]">{m.name}</div>
-                <div className="text-[12px] text-[#8c8989]">{m.description ?? ""}</div>
+                <div className="font-bold text-[#E5E7EB]">{m.name}</div>
+                <div className="text-[12px] text-[#6B7280]">{m.description ?? ""}</div>
               </TD>
               <TD>
                 {m.category === "lodging" && <StatusTag tone="info">宿泊</StatusTag>}

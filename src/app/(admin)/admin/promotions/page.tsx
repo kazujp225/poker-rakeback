@@ -233,7 +233,7 @@ export default function AdminPromotionsPage() {
           {items.length === 0 && <EmptyRow colSpan={8} />}
           {items.map((p) => (
             <TR key={p.id}>
-              <TD className="text-right text-[12px] text-[#8c8989]">{p.sortOrder}</TD>
+              <TD className="text-right text-[12px] text-[#6B7280]">{p.sortOrder}</TD>
               <TD>
                 {p.kind === "promo" ? (
                   <StatusTag tone="success">PROMO</StatusTag>
@@ -242,8 +242,8 @@ export default function AdminPromotionsPage() {
                 )}
               </TD>
               <TD>
-                <div className="font-bold text-[#323232]">{p.title}</div>
-                <div className="text-[12px] text-[#8c8989]">{p.body ?? ""}</div>
+                <div className="font-bold text-[#E5E7EB]">{p.title}</div>
+                <div className="text-[12px] text-[#6B7280]">{p.body ?? ""}</div>
               </TD>
               <TD className="text-[12px]">{p.placement}</TD>
               <TD className="text-[12px]">{p.sponsorName ?? "-"}</TD>
@@ -408,7 +408,7 @@ export default function AdminPromotionsPage() {
           </FormRow>
           <FormRow>
             <FieldLabel>-</FieldLabel>
-            <div className="text-[11px] text-[#8c8989] h-11 flex items-center">
+            <div className="text-[11px] text-[#6B7280] h-11 flex items-center">
               kind={kind}
             </div>
           </FormRow>

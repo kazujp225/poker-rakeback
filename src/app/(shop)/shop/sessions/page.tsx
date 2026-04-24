@@ -70,7 +70,7 @@ export default function ShopSessionsPage() {
       <Card className="mb-4 !p-3">
         <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
           <div>
-            <label className="block text-[12px] font-bold text-[#595959] mb-1">ステータス</label>
+            <label className="block text-[12px] font-bold text-[#9CA3AF] mb-1">ステータス</label>
             <Select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value as StatusFilter)}
@@ -83,11 +83,11 @@ export default function ShopSessionsPage() {
             </Select>
           </div>
           <div>
-            <label className="block text-[12px] font-bold text-[#595959] mb-1">開始日（以降）</label>
+            <label className="block text-[12px] font-bold text-[#9CA3AF] mb-1">開始日（以降）</label>
             <Input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} />
           </div>
           <div>
-            <label className="block text-[12px] font-bold text-[#595959] mb-1">開始日（以前）</label>
+            <label className="block text-[12px] font-bold text-[#9CA3AF] mb-1">開始日（以前）</label>
             <Input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} />
           </div>
           <div className="flex items-end">
@@ -131,7 +131,7 @@ export default function ShopSessionsPage() {
               <TR key={s.id}>
                 <TD>
                   <div className="font-bold">{player?.screenName ?? "-"}</div>
-                  <div className="text-[11px] text-[#8c8989]">{player?.realNameAlpha ?? ""}</div>
+                  <div className="text-[11px] text-[#6B7280]">{player?.realNameAlpha ?? ""}</div>
                 </TD>
                 <TD>{s.currentRateLabel ?? "-"}</TD>
                 <TD>{formatJst(s.startedAt)}</TD>

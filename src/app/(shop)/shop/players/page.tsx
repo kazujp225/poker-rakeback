@@ -92,8 +92,8 @@ export default function ShopPlayersPage() {
           {filtered.map((p) => (
             <TR key={p.id}>
               <TD>
-                <div className="font-bold text-[#323232]">{p.screenName}</div>
-                <div className="text-[11px] text-[#8c8989]">ID: {p.id}</div>
+                <div className="font-bold text-[#E5E7EB]">{p.screenName}</div>
+                <div className="text-[11px] text-[#6B7280]">ID: {p.id}</div>
               </TD>
               <TD>{p.realNameAlpha}</TD>
               <TD>{p.email}</TD>

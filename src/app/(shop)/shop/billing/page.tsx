@@ -240,16 +240,16 @@ export default function ShopBillingPage() {
           {period === "custom" && (
             <div className="flex gap-2 items-end">
               <div>
-                <label className="block text-[12px] font-bold text-[#595959] mb-1">開始</label>
+                <label className="block text-[12px] font-bold text-[#9CA3AF] mb-1">開始</label>
                 <Input type="date" value={customFrom} onChange={(e) => setCustomFrom(e.target.value)} />
               </div>
               <div>
-                <label className="block text-[12px] font-bold text-[#595959] mb-1">終了</label>
+                <label className="block text-[12px] font-bold text-[#9CA3AF] mb-1">終了</label>
                 <Input type="date" value={customTo} onChange={(e) => setCustomTo(e.target.value)} />
               </div>
             </div>
           )}
-          <div className="md:ml-auto text-[12px] text-[#595959]">
+          <div className="md:ml-auto text-[12px] text-[#9CA3AF]">
             集計範囲: {formatJstDate(range.from.toISOString())} 〜 {formatJstDate(new Date(range.to.getTime() - 1).toISOString())}
           </div>
         </div>
@@ -271,14 +271,14 @@ export default function ShopBillingPage() {
             <TR key={r.playerId}>
               <TD>
                 <div className="font-bold">{r.playerName}</div>
-                <div className="text-[11px] text-[#8c8989]">ID: {r.playerId}</div>
+                <div className="text-[11px] text-[#6B7280]">ID: {r.playerId}</div>
               </TD>
               <TD>
                 <div className="flex flex-wrap gap-2">
                   {r.buckets.map((b, i) => (
                     <span
                       key={`${r.playerId}-${i}`}
-                      className="inline-flex items-center gap-1 text-[12px] bg-[#f0f4fa] text-[#1e46aa] rounded-[1px] px-2 h-6"
+                      className="inline-flex items-center gap-1 text-[12px] bg-[#22262E] text-[#93B5FF] rounded-[1px] px-2 h-6"
                     >
                       <span className="font-bold">{b.rateLabel || "-"}</span>
                       <span>×</span>
@@ -287,19 +287,19 @@ export default function ShopBillingPage() {
                   ))}
                 </div>
               </TD>
-              <TD className="text-right tabular-nums font-bold text-[#323232]">
+              <TD className="text-right tabular-nums font-bold text-[#E5E7EB]">
                 {formatMinor(r.totalAmountMinor, currencyCode)}
               </TD>
             </TR>
           ))}
         </TBody>
         {billingRows.length > 0 && (
-          <tfoot className="bg-[#e3ecfd]">
-            <tr className="border-t-2 border-[#2864f0]">
-              <td className="px-3 py-3 font-bold text-[#1e46aa]" colSpan={2}>
+          <tfoot className="bg-[#1E2A4A]">
+            <tr className="border-t-2 border-[#3B72E8]">
+              <td className="px-3 py-3 font-bold text-[#93B5FF]" colSpan={2}>
                 合計
               </td>
-              <td className="px-3 py-3 text-right font-bold text-[18px] tabular-nums text-[#1e46aa]">
+              <td className="px-3 py-3 text-right font-bold text-[18px] tabular-nums text-[#93B5FF]">
                 {formatMinor(grandTotal, currencyCode)}
               </td>
             </tr>

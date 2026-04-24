@@ -61,24 +61,24 @@ export default function AdminPlayerDetailPage({
 
       <div className="grid gap-4 md:grid-cols-4 mb-6">
         <Card>
-          <p className="text-[12px] text-[#8c8989] mb-1">登録ステータス</p>
+          <p className="text-[12px] text-[#6B7280] mb-1">登録ステータス</p>
           <StageTag stage={player.registrationStage} />
         </Card>
         <Card>
-          <p className="text-[12px] text-[#8c8989] mb-1">ポイント残高</p>
+          <p className="text-[12px] text-[#6B7280] mb-1">ポイント残高</p>
           <p className="text-[24px] font-bold tabular-nums">{balance.toLocaleString()}pt</p>
           {pendingPts > 0 && (
-            <p className="text-[12px] text-[#a86600] mt-1">
+            <p className="text-[12px] text-[#555555] mt-1">
               承認待ち +{pendingPts.toLocaleString()}pt
             </p>
           )}
         </Card>
         <Card>
-          <p className="text-[12px] text-[#8c8989] mb-1">セッション件数</p>
+          <p className="text-[12px] text-[#6B7280] mb-1">セッション件数</p>
           <p className="text-[24px] font-bold tabular-nums">{sessions.length}</p>
         </Card>
         <Card>
-          <p className="text-[12px] text-[#8c8989] mb-1">最終稼働</p>
+          <p className="text-[12px] text-[#6B7280] mb-1">最終稼働</p>
           <p className="text-[14px] font-bold">{formatJst(player.lastActiveAt)}</p>
         </Card>
       </div>

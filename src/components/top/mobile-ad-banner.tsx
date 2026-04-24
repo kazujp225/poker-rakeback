@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { INK, PINK, YELLOW, headingEn } from "@/lib/theme";
+import { INK, PINK, YELLOW, headingEn, BORDER } from "@/lib/theme";
 import type { Promotion } from "@/lib/mock-store/types";
 
 export function MobileAdBanner({ ads }: { ads: Promotion[] }) {
@@ -25,7 +25,7 @@ export function MobileAdBanner({ ads }: { ads: Promotion[] }) {
     <section className="px-4 py-3">
       <div
         className="mx-auto max-w-[820px] overflow-hidden rounded-[6px] border"
-        style={{ borderColor: INK, background: "#fff" }}
+        style={{ borderColor: BORDER, background: "#1A1D24" }}
       >
         <div className="flex items-center justify-between px-4 pt-3 pb-2">
           <div className="flex items-center gap-2">
@@ -47,7 +47,7 @@ export function MobileAdBanner({ ads }: { ads: Promotion[] }) {
                   aria-label="Previous ad"
                   onClick={() => setIndex((prev) => (prev - 1 + ads.length) % ads.length)}
                   className="flex h-7 w-7 items-center justify-center rounded-full border text-[12px] font-black"
-                  style={{ borderColor: "rgba(36,25,22,0.18)", color: INK }}
+                  style={{ borderColor: "rgba(255,255,255,0.05)", color: INK }}
                 >
                   &larr;
                 </button>
@@ -56,7 +56,7 @@ export function MobileAdBanner({ ads }: { ads: Promotion[] }) {
                   aria-label="Next ad"
                   onClick={() => setIndex((prev) => (prev + 1) % ads.length)}
                   className="flex h-7 w-7 items-center justify-center rounded-full border text-[12px] font-black"
-                  style={{ borderColor: "rgba(36,25,22,0.18)", color: INK }}
+                  style={{ borderColor: "rgba(255,255,255,0.05)", color: INK }}
                 >
                   &rarr;
                 </button>
@@ -91,7 +91,7 @@ export function MobileAdBanner({ ads }: { ads: Promotion[] }) {
                 </div>
               )}
             </div>
-            <div className="border-t px-3.5 py-3" style={{ borderColor: "rgba(36,25,22,0.08)" }}>
+            <div className="border-t px-3.5 py-3" style={{ borderColor: "rgba(255,255,255,0.05)" }}>
               <h3 className="text-[14px] font-black leading-5" style={{ color: INK }}>
                 {current.title}
               </h3>
@@ -115,7 +115,7 @@ export function MobileAdBanner({ ads }: { ads: Promotion[] }) {
                 className="block h-1.5 rounded-full transition-all"
                 style={{
                   width: i === index ? 20 : 8,
-                  background: i === index ? PINK : "rgba(36,25,22,0.15)",
+                  background: i === index ? PINK : "rgba(255,255,255,0.1)",
                 }}
               />
             ))}

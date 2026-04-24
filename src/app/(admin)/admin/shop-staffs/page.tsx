@@ -66,13 +66,13 @@ export default function AdminShopStaffsPage() {
       {generated && (
         <div className="mb-4">
           <Alert tone="success" title={`初期パスワードを発行しました: ${generated.staff.name}`}>
-            <div className="text-[14px] text-[#323232] mt-1">
+            <div className="text-[14px] text-[#E5E7EB] mt-1">
               初期パスワード:
-              <span className="font-mono font-bold ml-2 px-2 py-0.5 bg-white rounded border border-[#d6d6d6]">
+              <span className="font-mono font-bold ml-2 px-2 py-0.5 bg-[#1A1D24] rounded border border-[#374151]">
                 {generated.password}
               </span>
             </div>
-            <p className="text-[12px] text-[#595959] mt-2">
+            <p className="text-[12px] text-[#9CA3AF] mt-2">
               この画面を閉じると再表示できません。スタッフ本人に安全に共有してください。
             </p>
             <div className="mt-2">
@@ -101,7 +101,7 @@ export default function AdminShopStaffsPage() {
             const room = getRoomById(state, s.roomId);
             return (
               <TR key={s.id}>
-                <TD className="font-bold text-[#323232]">{s.name}</TD>
+                <TD className="font-bold text-[#E5E7EB]">{s.name}</TD>
                 <TD className="text-[12px]">{s.email}</TD>
                 <TD>{room?.name ?? "-"}</TD>
                 <TD>

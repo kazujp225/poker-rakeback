@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useMockStore } from "@/lib/mock-store/provider";
 import { toast } from "@/components/ui/toaster";
-import { INK, PINK, YELLOW, CREAM, headingEn } from "@/lib/theme";
+import { INK, PINK, YELLOW, CREAM, headingEn, BORDER , SOFT_PINK } from "@/lib/theme";
 
 type Role = "player" | "admin" | "shop_staff";
 
@@ -17,7 +17,7 @@ const ROLE_OPTIONS: { value: Role; label: string; labelEn: string }[] = [
 
 function StageLabel({ stage }: { stage: string }) {
   const map: Record<string, { text: string; bg: string; fg: string }> = {
-    tier1: { text: "①仮登録", bg: "rgba(36,25,22,0.08)", fg: INK },
+    tier1: { text: "①仮登録", bg: "rgba(255,255,255,0.05)", fg: INK },
     tier2_applied: { text: "②承認待ち", bg: YELLOW, fg: INK },
     tier2_approved: { text: "②承認済", bg: PINK, fg: "#fff" },
     tier3: { text: "③稼働可", bg: "#00963c", fg: "#fff" },
@@ -57,12 +57,12 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen" style={{ background: "#fffdf7", color: INK }}>
+    <div className="min-h-screen" style={{ background: "#0B0E11", color: INK }}>
       {/* Header */}
-      <header className="border-b" style={{ borderColor: INK, background: "rgba(255,253,247,0.92)", backdropFilter: "blur(14px)" }}>
+      <header className="border-b" style={{ borderColor: BORDER, background: "rgba(11,14,17,0.95)",  }}>
         <div className="mx-auto flex h-14 max-w-[560px] items-center justify-between px-4">
           <Link href="/" className="flex items-center gap-2.5">
-            <span className="flex h-8 w-8 items-center justify-center rounded-full border text-[10px] font-bold tracking-[0.08em]" style={{ borderColor: INK, background: YELLOW, color: INK }}>
+            <span className="flex h-8 w-8 items-center justify-center rounded-full border text-[10px] font-bold tracking-[0.08em]" style={{ borderColor: BORDER, background: YELLOW, color: INK }}>
               PB
             </span>
             <div>
@@ -73,7 +73,7 @@ export default function LoginPage() {
           <Link
             href="/signup"
             className="rounded-full border px-4 py-1.5 text-[11px] font-black tracking-[0.1em]"
-            style={{ borderColor: INK, color: INK }}
+            style={{ borderColor: BORDER, color: INK }}
           >
             SIGN UP
           </Link>
@@ -106,8 +106,8 @@ export default function LoginPage() {
               onClick={() => setRole(opt.value)}
               className="flex-1 rounded-full border py-2.5 text-center transition-colors"
               style={{
-                borderColor: role === opt.value ? INK : "rgba(36,25,22,0.18)",
-                background: role === opt.value ? INK : "transparent",
+                borderColor: role === opt.value ? INK : "rgba(255,255,255,0.05)",
+                background: role === opt.value ? SOFT_PINK : "transparent",
                 color: role === opt.value ? "#fff" : INK,
               }}
             >
@@ -120,7 +120,7 @@ export default function LoginPage() {
         {/* Account List */}
         <div
           className="overflow-hidden rounded-[6px] border"
-          style={{ borderColor: INK, background: "#fff" }}
+          style={{ borderColor: BORDER, background: "#1A1D24" }}
         >
           <div className="px-4 pt-4 pb-2">
             <div className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>
@@ -212,7 +212,7 @@ export default function LoginPage() {
         {/* Sign up CTA */}
         <div
           className="mt-4 rounded-[6px] border p-5 text-center"
-          style={{ borderColor: INK, background: CREAM }}
+          style={{ borderColor: BORDER, background: CREAM }}
         >
           <div className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>
             NEW HERE?
@@ -221,7 +221,7 @@ export default function LoginPage() {
           <Link
             href="/signup"
             className="mt-4 inline-flex h-12 items-center justify-center rounded-full border px-8 text-[13px] font-black tracking-[0.1em] transition-colors"
-            style={{ background: PINK, color: "#fff", borderColor: INK }}
+            style={{ background: PINK, color: "#fff", borderColor: BORDER }}
           >
             SIGN UP / 新規登録
           </Link>

@@ -28,11 +28,11 @@ export function CarouselCard({
       href={promotion.linkUrl ?? `/promotions/${promotion.id}`}
       className="group block min-w-[280px] max-w-[320px] snap-start overflow-hidden rounded-[6px] border"
       style={{
-        borderColor: dark ? "rgba(255,255,255,0.24)" : INK,
-        background: dark ? "rgba(255,255,255,0.08)" : "#fff",
+        borderColor: "rgba(255,255,255,0.03)",
+        background: "#1A1D24",
       }}
     >
-      <div className="relative aspect-[5/4] overflow-hidden border-b" style={{ borderColor: dark ? "rgba(255,255,255,0.22)" : INK }}>
+      <div className="relative aspect-[5/4] overflow-hidden border-b" style={{ borderColor: "rgba(255,255,255,0.03)" }}>
         {promotion.imageKey ? (
           <Image
             src={promotion.imageKey}
@@ -42,7 +42,7 @@ export function CarouselCard({
             className="object-cover transition-transform duration-500 group-hover:scale-[1.05]"
           />
         ) : (
-          <div className="flex h-full items-center justify-center" style={{ ...headingEn, color: dark ? YELLOW : INK, fontSize: 26 }}>
+          <div className="flex h-full items-center justify-center" style={{ ...headingEn, color: INK, fontSize: 26 }}>
             {label}
           </div>
         )}
@@ -50,12 +50,12 @@ export function CarouselCard({
       <div className="p-4">
         <div className="flex items-center justify-between gap-3 text-[10px] font-black tracking-[0.16em]">
           <span style={{ color: accent }}>{label}</span>
-          <span style={{ color: dark ? "rgba(255,255,255,0.72)" : "rgba(36,25,22,0.54)" }}>{formatPostDate(promotion.displayStart)}</span>
+          <span style={{ color: "rgba(255,255,255,0.5)" }}>{formatPostDate(promotion.displayStart)}</span>
         </div>
-        <h3 className="mt-2 text-[17px] font-black leading-6" style={{ color: dark ? "#fff" : INK }}>
+        <h3 className="mt-2 text-[17px] font-black leading-6" style={{ color: INK }}>
           {promotion.title}
         </h3>
-        <p className="mt-2 text-[13px] leading-6" style={{ color: dark ? "rgba(255,255,255,0.84)" : "rgba(36,25,22,0.72)" }}>
+        <p className="mt-2 text-[13px] leading-6" style={{ color: "rgba(255,255,255,0.7)" }}>
           {promotion.summary ?? promotion.body}
         </p>
       </div>
@@ -89,7 +89,7 @@ export function SwipeCarousel({
   return (
     <div>
       <div className="mb-3 flex items-center justify-between gap-3">
-        <p className="text-[11px] font-black tracking-[0.16em]" style={{ color: dark ? "rgba(255,255,255,0.78)" : "rgba(36,25,22,0.58)" }}>
+        <p className="text-[11px] font-black tracking-[0.16em]" style={{ color: "rgba(255,255,255,0.5)" }}>
           SWIPE TO MOVE
         </p>
         <div className="flex gap-2">
@@ -98,7 +98,7 @@ export function SwipeCarousel({
             aria-label={`${label} previous`}
             onClick={() => scrollByCard("prev")}
             className="flex h-10 w-10 items-center justify-center rounded-full border"
-            style={{ borderColor: dark ? "rgba(255,255,255,0.24)" : INK, background: dark ? "rgba(255,255,255,0.08)" : "#fff", color: dark ? "#fff" : INK }}
+            style={{ borderColor: "rgba(255,255,255,0.03)", background: "#1A1D24", color: INK }}
           >
             ←
           </button>
@@ -107,7 +107,7 @@ export function SwipeCarousel({
             aria-label={`${label} next`}
             onClick={() => scrollByCard("next")}
             className="flex h-10 w-10 items-center justify-center rounded-full border"
-            style={{ borderColor: dark ? "rgba(255,255,255,0.24)" : INK, background: dark ? "rgba(255,255,255,0.08)" : "#fff", color: dark ? "#fff" : INK }}
+            style={{ borderColor: "rgba(255,255,255,0.03)", background: "#1A1D24", color: INK }}
           >
             →
           </button>

@@ -49,7 +49,7 @@ export default function AdminMorePage() {
       <div className="space-y-6">
         {sections.map((s) => (
           <div key={s.title}>
-            <div className="text-[11px] font-bold text-[#8c8989] uppercase tracking-wider px-1 mb-2">
+            <div className="text-[11px] font-bold text-[#6B7280] uppercase tracking-wider px-1 mb-2">
               {s.title}
             </div>
             <div className="space-y-2">
@@ -57,11 +57,11 @@ export default function AdminMorePage() {
                 const badge = it.href === "/admin/point-exchanges" && pendingExchanges > 0 ? pendingExchanges : null;
                 return (
                   <Link key={it.href} href={it.href}>
-                    <Card className="!p-4 hover:bg-[#f0f4fa] transition-colors">
+                    <Card className="!p-4 hover:bg-[#22262E] transition-colors">
                       <div className="flex items-center justify-between">
                         <div>
-                          <div className="font-bold text-[15px] text-[#323232]">{it.label}</div>
-                          <div className="text-[12px] text-[#8c8989] mt-0.5">{it.description}</div>
+                          <div className="font-bold text-[15px] text-[#E5E7EB]">{it.label}</div>
+                          <div className="text-[12px] text-[#6B7280] mt-0.5">{it.description}</div>
                         </div>
                         {badge !== null && (
                           <span className="text-[11px] font-bold bg-[#dc1e32] text-white rounded-full h-5 min-w-5 px-1.5 flex items-center justify-center">

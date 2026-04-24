@@ -137,7 +137,7 @@ export default function AdminPointApprovalsPage() {
             return (
               <TR key={e.id}>
                 <TD className="text-[12px]">{formatJst(e.createdAt)}</TD>
-                <TD className="font-bold text-[#323232]">
+                <TD className="font-bold text-[#E5E7EB]">
                   {player?.screenName ?? "-"}
                 </TD>
                 <TD>{room?.name ?? "-"}</TD>
@@ -169,7 +169,7 @@ export default function AdminPointApprovalsPage() {
                       </Button>
                     </div>
                   ) : (
-                    <span className="text-[12px] text-[#8c8989]">
+                    <span className="text-[12px] text-[#6B7280]">
                       {e.note ?? "-"}
                     </span>
                   )}

@@ -31,7 +31,7 @@ export function Toaster() {
             "rounded-[2px] px-4 py-3 shadow-[0_8px_24px_rgba(0,0,0,0.12)] text-[14px] font-bold",
             t.tone === "info" && "bg-[#2864f0] text-white",
             t.tone === "success" && "bg-[#00963c] text-white",
-            t.tone === "warning" && "bg-[#ffb91e] text-[#323232]",
+            t.tone === "warning" && "bg-[#4B5563] text-[#E5E7EB]",
             t.tone === "danger" && "bg-[#dc1e32] text-white"
           )}
         >

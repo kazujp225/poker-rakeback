@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useMockStore } from "@/lib/mock-store/provider";
-import { INK, PINK, YELLOW, CREAM, headingEn } from "@/lib/theme";
+import { INK, PINK, YELLOW, CREAM, headingEn, BORDER } from "@/lib/theme";
 import {
   formatJst,
   getPendingPointsOfPlayer,
@@ -16,7 +16,7 @@ function StatusPill({ status }: { status: string }) {
     approved: { text: "承認済", bg: PINK, fg: "#fff" },
     rejected: { text: "却下", bg: "#c4233b", fg: "#fff" },
   };
-  const s = map[status] ?? { text: status, bg: "rgba(36,25,22,0.08)", fg: INK };
+  const s = map[status] ?? { text: status, bg: "rgba(255,255,255,0.05)", fg: INK };
   return (
     <span
       className="inline-block rounded-full px-2.5 py-0.5 text-[10px] font-black tracking-[0.08em]"
@@ -45,11 +45,11 @@ export default function PointsPage() {
   const { auth } = state;
   if (auth.role !== "player") {
     return (
-      <div className="min-h-screen" style={{ background: "#fffdf7", color: INK }}>
+      <div className="min-h-screen" style={{ background: "#0B0E11", color: INK }}>
         <div className="mx-auto max-w-[640px] px-4 pt-16 text-center">
           <div
             className="rounded-[6px] border p-8"
-            style={{ borderColor: INK, background: "#fff" }}
+            style={{ borderColor: BORDER, background: "#1A1D24" }}
           >
             <p className="text-[14px] font-bold">プレイヤーとしてログインしてください。</p>
           </div>
@@ -65,7 +65,7 @@ export default function PointsPage() {
     .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
 
   return (
-    <div className="min-h-screen" style={{ background: "#fffdf7", color: INK }}>
+    <div className="min-h-screen" style={{ background: "#0B0E11", color: INK }}>
       <div className="mx-auto max-w-[640px] px-4 pt-8 pb-16">
         {/* Header */}
         <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
@@ -89,7 +89,7 @@ export default function PointsPage() {
           <Link
             href="/player/exchange"
             className="inline-flex h-11 items-center justify-center rounded-full border px-6 text-[12px] font-black tracking-[0.1em]"
-            style={{ background: PINK, color: "#fff", borderColor: INK }}
+            style={{ background: PINK, color: "#fff", borderColor: BORDER }}
           >
             EXCHANGE
           </Link>
@@ -99,7 +99,7 @@ export default function PointsPage() {
         <div className="grid gap-3 md:grid-cols-3 mb-8">
           <div
             className="rounded-[6px] border p-5"
-            style={{ borderColor: INK, background: "#fff" }}
+            style={{ borderColor: BORDER, background: "#1A1D24" }}
           >
             <div className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>
               BALANCE
@@ -111,7 +111,7 @@ export default function PointsPage() {
           </div>
           <div
             className="rounded-[6px] border p-5"
-            style={{ borderColor: INK, background: "#fff" }}
+            style={{ borderColor: BORDER, background: "#1A1D24" }}
           >
             <div className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>
               PENDING
@@ -123,7 +123,7 @@ export default function PointsPage() {
           </div>
           <div
             className="rounded-[6px] border p-5"
-            style={{ borderColor: INK, background: "#fff" }}
+            style={{ borderColor: BORDER, background: "#1A1D24" }}
           >
             <div className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>
               EXPIRES
@@ -152,7 +152,7 @@ export default function PointsPage() {
 
         <div
           className="overflow-hidden rounded-[6px] border"
-          style={{ borderColor: INK, background: "#fff" }}
+          style={{ borderColor: BORDER, background: "#1A1D24" }}
         >
           {ledger.length === 0 ? (
             <div className="p-6 text-center">

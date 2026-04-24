@@ -127,7 +127,7 @@ export default function ShopTablesPage() {
 
       {tables.length === 0 ? (
         <Card>
-          <p className="text-[14px] text-[#8c8989]">テーブルがまだありません。右上から追加してください。</p>
+          <p className="text-[14px] text-[#6B7280]">テーブルがまだありません。右上から追加してください。</p>
         </Card>
       ) : (
         <DataTable>
@@ -145,7 +145,7 @@ export default function ShopTablesPage() {
             {tables.map((t) => (
               <TR key={t.id}>
                 <TD className="tabular-nums">{t.sortOrder}</TD>
-                <TD className="font-bold text-[#323232]">{t.name}</TD>
+                <TD className="font-bold text-[#E5E7EB]">{t.name}</TD>
                 <TD className="tabular-nums">{t.seatCount}</TD>
                 <TD>
                   {t.status === "active" ? (

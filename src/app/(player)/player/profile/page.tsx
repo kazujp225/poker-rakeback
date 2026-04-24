@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { nanoid } from "nanoid";
 import { useMockStore } from "@/lib/mock-store/provider";
-import { INK, PINK, YELLOW, CREAM, headingEn } from "@/lib/theme";
+import { INK, PINK, YELLOW, CREAM, headingEn, BORDER } from "@/lib/theme";
 import { toast } from "@/components/ui/toaster";
 import { MockResetButton } from "@/components/mock-reset-button";
 import { zCardNumber, zIsoDate } from "@/lib/validations/common";
@@ -15,7 +15,7 @@ import {
   getShopApprovalsForApplication,
 } from "@/lib/mock-store/selectors";
 
-const inputCls = "w-full rounded-[3px] border px-4 py-3 text-[14px] outline-none focus:ring-2 focus:ring-[#B8945F]/30";
+const inputCls = "w-full rounded-[3px] border px-4 py-3 text-[14px] outline-none focus:ring-2 focus:ring-[#E8192C]/30";
 
 export default function ProfilePage() {
   const { state, setState } = useMockStore();
@@ -23,8 +23,8 @@ export default function ProfilePage() {
 
   if (auth.role !== "player") {
     return (
-      <div className="min-h-screen px-4 py-10" style={{ background: "#fffdf7", color: INK }}>
-        <div className="rounded-[6px] border px-6 py-8" style={{ borderColor: INK, background: "#fff" }}>
+      <div className="min-h-screen px-4 py-10" style={{ background: "#0B0E11", color: INK }}>
+        <div className="rounded-[6px] border px-6 py-8" style={{ borderColor: BORDER, background: "#1A1D24" }}>
           <p>プレイヤーとしてログインしてください。</p>
         </div>
       </div>
@@ -40,7 +40,7 @@ export default function ProfilePage() {
   const approvedRooms = getApprovedRoomsForPlayer(state, playerId);
 
   return (
-    <div className="min-h-screen px-4 py-10 max-w-3xl mx-auto" style={{ background: "#fffdf7", color: INK }}>
+    <div className="min-h-screen px-4 py-10 max-w-3xl mx-auto" style={{ background: "#0B0E11", color: INK }}>
       {/* Header */}
       <div className="mb-8">
         <h1 className="text-[40px] md:text-[56px] leading-none" style={headingEn}>My Page</h1>
@@ -50,7 +50,7 @@ export default function ProfilePage() {
       {/* Step progress */}
       <div
         className="rounded-[6px] border px-6 py-5 mb-6"
-        style={{ borderColor: INK, background: "#fff" }}
+        style={{ borderColor: BORDER, background: "#1A1D24" }}
       >
         <p className="text-[10px] font-black tracking-[0.18em] mb-3" style={{ color: PINK }}>REGISTRATION STATUS</p>
         <div className="flex items-center gap-2 flex-wrap">
@@ -73,7 +73,7 @@ export default function ProfilePage() {
       {/* Stage 1: Basic info */}
       <div
         className="rounded-[6px] border px-6 py-6 mb-6"
-        style={{ borderColor: INK, background: "#fff" }}
+        style={{ borderColor: BORDER, background: "#1A1D24" }}
       >
         <div className="flex items-center justify-between mb-1">
           <p className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>STEP 1</p>
@@ -89,23 +89,23 @@ export default function ProfilePage() {
         <div className="grid md:grid-cols-2 gap-4">
           <div>
             <label className="text-[10px] font-black tracking-[0.18em] mb-2 block" style={{ color: PINK }}>本名（アルファベット）</label>
-            <input className={inputCls + " disabled:opacity-50"} style={{ borderColor: INK, background: CREAM, color: INK }} defaultValue={player.realNameAlpha} disabled />
+            <input className={inputCls + " disabled:opacity-50"} style={{ borderColor: BORDER, background: CREAM, color: INK }} defaultValue={player.realNameAlpha} disabled />
           </div>
           <div>
             <label className="text-[10px] font-black tracking-[0.18em] mb-2 block" style={{ color: PINK }}>生年月日</label>
-            <input className={inputCls + " disabled:opacity-50"} style={{ borderColor: INK, background: CREAM, color: INK }} defaultValue={player.dateOfBirth} disabled />
+            <input className={inputCls + " disabled:opacity-50"} style={{ borderColor: BORDER, background: CREAM, color: INK }} defaultValue={player.dateOfBirth} disabled />
           </div>
           <div>
             <label className="text-[10px] font-black tracking-[0.18em] mb-2 block" style={{ color: PINK }}>スクリーンネーム</label>
-            <input className={inputCls + " disabled:opacity-50"} style={{ borderColor: INK, background: CREAM, color: INK }} defaultValue={player.screenName} disabled />
+            <input className={inputCls + " disabled:opacity-50"} style={{ borderColor: BORDER, background: CREAM, color: INK }} defaultValue={player.screenName} disabled />
           </div>
           <div>
             <label className="text-[10px] font-black tracking-[0.18em] mb-2 block" style={{ color: PINK }}>メール</label>
-            <input className={inputCls + " disabled:opacity-50"} style={{ borderColor: INK, background: CREAM, color: INK }} defaultValue={player.email} disabled />
+            <input className={inputCls + " disabled:opacity-50"} style={{ borderColor: BORDER, background: CREAM, color: INK }} defaultValue={player.email} disabled />
           </div>
           <div>
             <label className="text-[10px] font-black tracking-[0.18em] mb-2 block" style={{ color: PINK }}>電話番号（任意）</label>
-            <input className={inputCls + " disabled:opacity-50"} style={{ borderColor: INK, background: CREAM, color: INK }} defaultValue={player.phone ?? ""} disabled />
+            <input className={inputCls + " disabled:opacity-50"} style={{ borderColor: BORDER, background: CREAM, color: INK }} defaultValue={player.phone ?? ""} disabled />
           </div>
         </div>
       </div>
@@ -181,7 +181,7 @@ export default function ProfilePage() {
       {/* Availability link */}
       <div
         className="rounded-[6px] border px-6 py-6 mb-6"
-        style={{ borderColor: INK, background: "#fff" }}
+        style={{ borderColor: BORDER, background: "#1A1D24" }}
       >
         <p className="text-[10px] font-black tracking-[0.18em] mb-1" style={{ color: PINK }}>AVAILABILITY</p>
         <h3 className="text-[18px] font-bold mb-1">稼働可能日</h3>
@@ -189,7 +189,7 @@ export default function ProfilePage() {
         <Link href="/player/availability">
           <button
             className="rounded-full border-2 px-6 py-3 text-[14px] font-bold transition-opacity hover:opacity-80"
-            style={{ borderColor: INK, background: "#fff", color: INK }}
+            style={{ borderColor: BORDER, background: "#1A1D24", color: INK }}
           >
             稼働可能日を管理する
           </button>
@@ -204,7 +204,7 @@ export default function ProfilePage() {
 }
 
 function StepBadge({ label, active, done }: { label: string; active: boolean; done: boolean }) {
-  const bg = done ? PINK : active ? YELLOW : "#f0f0f0";
+  const bg = done ? PINK : active ? YELLOW : "#22262E";
   const fg = done ? "#fff" : active ? INK : "#999";
   return (
     <span
@@ -289,12 +289,12 @@ function Tier2Card({
     ? application?.adminStatus === "approved"
       ? { text: "管理者承認済", bg: "#e6f9ec", fg: "#00772f" }
       : { text: "管理者承認待ち", bg: YELLOW, fg: INK }
-    : { text: "未申込", bg: "#f0f0f0", fg: "#999" };
+    : { text: "未申込", bg: "#22262E", fg: "#999" };
 
   return (
     <div
       className="rounded-[6px] border px-6 py-6 mb-6"
-      style={{ borderColor: INK, background: "#fff" }}
+      style={{ borderColor: BORDER, background: "#1A1D24" }}
     >
       <div className="flex items-center justify-between mb-1">
         <p className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>STEP 2</p>
@@ -327,7 +327,7 @@ function Tier2Card({
           </div>
           <div>
             <p className="text-[10px] font-black tracking-[0.18em] mb-2" style={{ color: PINK }}>SHOP APPROVALS</p>
-            <div className="rounded-[3px] border overflow-hidden" style={{ borderColor: INK + "30" }}>
+            <div className="rounded-[3px] border overflow-hidden" style={{ borderColor: BORDER + "30" }}>
               {shopApprovals.map((sa) => {
                 const room = state.rooms.find((r) => r.id === sa.roomId);
                 const badge =
@@ -340,7 +340,7 @@ function Tier2Card({
                   <div
                     key={sa.id}
                     className="flex items-center justify-between px-4 py-3 border-b last:border-b-0"
-                    style={{ borderColor: INK + "15" }}
+                    style={{ borderColor: BORDER + "15" }}
                   >
                     <span className="text-[14px]">{room?.name ?? sa.roomId}</span>
                     <span
@@ -366,7 +366,7 @@ function Tier2Card({
             </label>
             <select
               className={inputCls + " appearance-none"}
-              style={{ borderColor: INK, background: "#fff", color: INK }}
+              style={{ borderColor: BORDER, background: "#1A1D24", color: INK }}
               value={countryId}
               onChange={(e) => setCountryId(e.target.value)}
             >
@@ -383,7 +383,7 @@ function Tier2Card({
               <input
                 type="date"
                 className={inputCls}
-                style={{ borderColor: INK, background: "#fff", color: INK }}
+                style={{ borderColor: BORDER, background: "#1A1D24", color: INK }}
                 value={visitStart}
                 onChange={(e) => setVisitStart(e.target.value)}
               />
@@ -395,7 +395,7 @@ function Tier2Card({
               <input
                 type="date"
                 className={inputCls}
-                style={{ borderColor: INK, background: "#fff", color: INK }}
+                style={{ borderColor: BORDER, background: "#1A1D24", color: INK }}
                 value={visitEnd}
                 onChange={(e) => setVisitEnd(e.target.value)}
               />
@@ -407,7 +407,7 @@ function Tier2Card({
             </label>
             <div
               className="rounded-[3px] border-2 border-dashed px-4 py-6 text-center"
-              style={{ borderColor: INK + "40", background: CREAM }}
+              style={{ borderColor: BORDER + "40", background: CREAM }}
             >
               <input
                 type="file"
@@ -424,7 +424,7 @@ function Tier2Card({
             </label>
             <div
               className="rounded-[3px] border-2 border-dashed px-4 py-6 text-center"
-              style={{ borderColor: INK + "40", background: CREAM }}
+              style={{ borderColor: BORDER + "40", background: CREAM }}
             >
               <input
                 type="file"
@@ -438,7 +438,7 @@ function Tier2Card({
           <button
             type="submit"
             className="w-full rounded-full border-2 px-6 py-4 text-[15px] font-bold transition-opacity hover:opacity-80 disabled:opacity-40"
-            style={{ borderColor: INK, background: PINK, color: "#fff" }}
+            style={{ borderColor: BORDER, background: PINK, color: "#fff" }}
             disabled={player.registrationStage === "tier2_applied"}
           >
             プロモ申込を送信する
@@ -462,12 +462,12 @@ function PlayerCardsCard({
 
   const statusBadge = canRegister
     ? { text: "登録可", bg: PINK, fg: "#fff" }
-    : { text: "STEP 2 承認後に利用可", bg: "#f0f0f0", fg: "#999" };
+    : { text: "STEP 2 承認後に利用可", bg: "#22262E", fg: "#999" };
 
   return (
     <div
       className="rounded-[6px] border px-6 py-6 mb-6"
-      style={{ borderColor: INK, background: "#fff" }}
+      style={{ borderColor: BORDER, background: "#1A1D24" }}
     >
       <div className="flex items-center justify-between mb-1">
         <p className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>STEP 3</p>
@@ -484,7 +484,7 @@ function PlayerCardsCard({
       {!canRegister ? (
         <div
           className="rounded-[3px] border px-4 py-3"
-          style={{ borderColor: INK + "30", background: CREAM }}
+          style={{ borderColor: BORDER + "30", background: CREAM }}
         >
           <p className="text-[13px]">まだ承認された店舗がありません。プロモ申込の承認が完了するとこの項目が有効になります。</p>
         </div>
@@ -520,7 +520,7 @@ function PlayerCardRow({
   return (
     <div
       className="rounded-[3px] border px-4 py-4"
-      style={{ borderColor: INK + "30", background: CREAM }}
+      style={{ borderColor: BORDER + "30", background: CREAM }}
     >
       <div className="flex items-center justify-between mb-3">
         <span className="text-[14px] font-bold">{room.name}</span>
@@ -537,13 +537,13 @@ function PlayerCardRow({
         <input
           placeholder="12345678"
           className={inputCls}
-          style={{ borderColor: INK, background: "#fff", color: INK }}
+          style={{ borderColor: BORDER, background: "#1A1D24", color: INK }}
           value={cardNumber}
           onChange={(e) => setCardNumber(e.target.value)}
         />
         <button
           className="shrink-0 rounded-full border-2 px-5 py-3 text-[13px] font-bold transition-opacity hover:opacity-80 disabled:opacity-40"
-          style={{ borderColor: INK, background: PINK, color: "#fff" }}
+          style={{ borderColor: BORDER, background: PINK, color: "#fff" }}
           onClick={() => {
             const parsed = zCardNumber.safeParse(cardNumber);
             if (!parsed.success) {

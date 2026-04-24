@@ -3,10 +3,10 @@ import { cn } from "@/lib/cn";
 type Tone = "info" | "success" | "warning" | "danger";
 
 const tones: Record<Tone, string> = {
-  info: "bg-[#e3ecfd] border-[#2864f0] text-[#1e46aa]",
-  success: "bg-[#dff5e6] border-[#00963c] text-[#00772f]",
-  warning: "bg-[#fff4d6] border-[#ffb91e] text-[#a86600]",
-  danger: "bg-[#fbe0e4] border-[#dc1e32] text-[#a51826]",
+  info: "bg-[#1E2A4A] border-[#3B72E8] text-[#93B5FF]",
+  success: "bg-[#1A3A2A] border-[#00963c] text-[#4ADE80]",
+  warning: "bg-[#374151] border-[#4B5563] text-[#9CA3AF]",
+  danger: "bg-[#3A1A1E] border-[#dc1e32] text-[#FCA5A5]",
 };
 
 export function Alert({

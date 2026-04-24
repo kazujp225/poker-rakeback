@@ -143,8 +143,8 @@ export default function AdminPromoApplicationsPage() {
             return (
               <TR key={app.id}>
                 <TD>
-                  <div className="font-bold text-[#323232]">{player?.screenName ?? "-"}</div>
-                  <div className="text-[12px] text-[#8c8989]">{player?.realNameAlpha}</div>
+                  <div className="font-bold text-[#E5E7EB]">{player?.screenName ?? "-"}</div>
+                  <div className="text-[12px] text-[#6B7280]">{player?.realNameAlpha}</div>
                 </TD>
                 <TD>{country?.name ?? "-"}</TD>
                 <TD className="text-[12px]">
@@ -159,13 +159,13 @@ export default function AdminPromoApplicationsPage() {
                 </TD>
                 <TD className="text-[12px] whitespace-nowrap">
                   {approvals.length === 0 ? (
-                    <span className="text-[#8c8989]">-</span>
+                    <span className="text-[#6B7280]">-</span>
                   ) : (
                     <>
                       <span className="text-[#00772f] font-bold">承認 {approvedCount}</span>
-                      <span className="mx-1 text-[#8c8989]">/</span>
-                      <span className="text-[#a86600] font-bold">待 {pendingCount}</span>
-                      <span className="mx-1 text-[#8c8989]">/</span>
+                      <span className="mx-1 text-[#6B7280]">/</span>
+                      <span className="text-[#555555] font-bold">待 {pendingCount}</span>
+                      <span className="mx-1 text-[#6B7280]">/</span>
                       <span className="text-[#a51826] font-bold">却 {rejectedCount}</span>
                     </>
                   )}
@@ -187,7 +187,7 @@ export default function AdminPromoApplicationsPage() {
                       </Button>
                     </div>
                   ) : (
-                    <span className="text-[12px] text-[#8c8989]">
+                    <span className="text-[12px] text-[#6B7280]">
                       {app.adminRejectReason ?? "-"}
                     </span>
                   )}

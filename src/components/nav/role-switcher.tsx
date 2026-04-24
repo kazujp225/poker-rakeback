@@ -36,8 +36,8 @@ export function RoleSwitcher() {
   return (
     <div className="flex items-center gap-3">
       <div className="text-right">
-        <div className="text-[11px] text-[#8c8989] leading-none">{roleLabel}</div>
-        <div className="text-[13px] font-bold text-[#323232] leading-tight mt-0.5">{name}</div>
+        <div className="text-[11px] text-[#6B7280] leading-none">{roleLabel}</div>
+        <div className="text-[13px] font-bold text-[#E5E7EB] leading-tight mt-0.5">{name}</div>
       </div>
       <Link href="/login"><Button variant="ghost" size="sm" onClick={signOut}>ログアウト</Button></Link>
     </div>

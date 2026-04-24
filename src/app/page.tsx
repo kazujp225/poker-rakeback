@@ -131,7 +131,7 @@ export default function TopPage() {
   ];
 
   return (
-    <div id="top" className="min-h-screen" style={{ background: "#fffdf7", color: INK }}>
+    <div id="top" className="min-h-screen" style={{ background: "#0B0E11", color: INK }}>
       <MobileHeader menuOpen={menuOpen} setMenuOpen={setMenuOpen} navItems={navItems} />
 
       <div className="mx-auto lg:grid lg:min-h-screen lg:max-w-[1600px] lg:grid-cols-[minmax(280px,0.86fr)_minmax(520px,640px)_minmax(220px,280px)]">
@@ -139,7 +139,7 @@ export default function TopPage() {
           <DesktopKeyVisual heroPromotion={heroPromotion} adCarouselItems={desktopAdItems} />
         </div>
 
-        <div className="min-w-0 lg:border-x" style={{ borderColor: "rgba(36,25,22,0.18)" }}>
+        <div className="min-w-0 lg:border-x" style={{ borderColor: "rgba(255,255,255,0.05)" }}>
           <MainColumn
             heroPromotion={heroPromotion}
             spotlightPromotions={spotlightPromotions}

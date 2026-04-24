@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useMockStore } from "@/lib/mock-store/provider";
-import { INK, PINK, YELLOW, CREAM, headingEn } from "@/lib/theme";
+import { INK, PINK, YELLOW, CREAM, headingEn, BORDER } from "@/lib/theme";
 import {
   formatJst,
   formatMinutes,
@@ -15,8 +15,8 @@ export default function SessionIndexPage() {
   const { auth } = state;
   if (auth.role !== "player") {
     return (
-      <div className="min-h-screen px-4 py-10" style={{ background: "#fffdf7", color: INK }}>
-        <div className="rounded-[6px] border px-6 py-8" style={{ borderColor: INK, background: "#fff" }}>
+      <div className="min-h-screen px-4 py-10" style={{ background: "#0B0E11", color: INK }}>
+        <div className="rounded-[6px] border px-6 py-8" style={{ borderColor: BORDER, background: "#1A1D24" }}>
           <p>プレイヤーとしてログインしてください。</p>
         </div>
       </div>
@@ -29,7 +29,7 @@ export default function SessionIndexPage() {
     .sort((a, b) => (a.startedAt < b.startedAt ? 1 : -1));
 
   return (
-    <div className="min-h-screen px-4 py-10 max-w-3xl mx-auto" style={{ background: "#fffdf7", color: INK }}>
+    <div className="min-h-screen px-4 py-10 max-w-3xl mx-auto" style={{ background: "#0B0E11", color: INK }}>
       {/* Header */}
       <div className="mb-8">
         <h1 className="text-[40px] md:text-[56px] leading-none" style={headingEn}>Session</h1>
@@ -58,7 +58,7 @@ export default function SessionIndexPage() {
           <Link href="/player/session/active">
             <button
               className="rounded-full border-2 px-6 py-3 text-[14px] font-bold transition-opacity hover:opacity-80"
-              style={{ borderColor: INK, background: PINK, color: "#fff" }}
+              style={{ borderColor: BORDER, background: PINK, color: "#fff" }}
             >
               稼働画面へ
             </button>
@@ -67,7 +67,7 @@ export default function SessionIndexPage() {
       ) : (
         <div
           className="rounded-[6px] border px-6 py-5 mb-6"
-          style={{ borderColor: INK, background: CREAM }}
+          style={{ borderColor: BORDER, background: CREAM }}
         >
           <p className="text-[10px] font-black tracking-[0.18em] mb-1" style={{ color: PINK }}>INFO</p>
           <p className="text-[14px]">承認済みの店舗を選んでセッションを開始してください。</p>
@@ -79,7 +79,7 @@ export default function SessionIndexPage() {
         <Link href="/player/session/start">
           <button
             className="rounded-full border-2 px-6 py-3 text-[14px] font-bold transition-opacity hover:opacity-80 disabled:opacity-40"
-            style={{ borderColor: INK, background: PINK, color: "#fff" }}
+            style={{ borderColor: BORDER, background: PINK, color: "#fff" }}
             disabled={!!active}
           >
             新しい稼働を開始
@@ -95,7 +95,7 @@ export default function SessionIndexPage() {
       {history.length === 0 ? (
         <div
           className="rounded-[6px] border px-6 py-8 text-center"
-          style={{ borderColor: INK, background: "#fff" }}
+          style={{ borderColor: BORDER, background: "#1A1D24" }}
         >
           <p className="text-[14px] opacity-50">まだ稼働履歴がありません</p>
         </div>
@@ -105,7 +105,7 @@ export default function SessionIndexPage() {
             <div
               key={s.id}
               className="rounded-[6px] border px-5 py-4"
-              style={{ borderColor: INK, background: "#fff" }}
+              style={{ borderColor: BORDER, background: "#1A1D24" }}
             >
               <div className="flex items-center justify-between mb-2">
                 <span className="text-[12px] opacity-50 tabular-nums">{formatJst(s.startedAt)}</span>

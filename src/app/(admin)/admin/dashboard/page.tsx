@@ -50,7 +50,7 @@ export default function AdminDashboardPage() {
           {recentPlayers.length === 0 && <EmptyRow colSpan={5} />}
           {recentPlayers.map((p) => (
             <TR key={p.id}>
-              <TD className="font-bold text-[#323232]">{p.screenName}</TD>
+              <TD className="font-bold text-[#E5E7EB]">{p.screenName}</TD>
               <TD>{p.realNameAlpha}</TD>
               <TD>
                 <StageTag stage={p.registrationStage} />
@@ -83,17 +83,17 @@ function StatCard({
 }) {
   const color =
     tone === "info"
-      ? "text-[#1e46aa]"
+      ? "text-[#93B5FF]"
       : tone === "warning"
-        ? "text-[#a86600]"
+        ? "text-[#555555]"
         : tone === "danger"
           ? "text-[#a51826]"
           : tone === "success"
             ? "text-[#00772f]"
-            : "text-[#595959]";
+            : "text-[#9CA3AF]";
   return (
     <Card className="!p-3">
-      <div className="text-[11px] text-[#8c8989]">{label}</div>
+      <div className="text-[11px] text-[#6B7280]">{label}</div>
       <div className={"text-[28px] font-bold tabular-nums " + color}>{value}</div>
     </Card>
   );

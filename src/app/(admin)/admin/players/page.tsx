@@ -58,7 +58,7 @@ export default function AdminPlayersPage() {
           {players.length === 0 && <EmptyRow colSpan={7}>該当プレイヤーがいません</EmptyRow>}
           {players.map((p) => (
             <TR key={p.id}>
-              <TD className="font-bold text-[#323232]">{p.screenName}</TD>
+              <TD className="font-bold text-[#E5E7EB]">{p.screenName}</TD>
               <TD>{p.realNameAlpha}</TD>
               <TD className="text-[12px]">{p.email}</TD>
               <TD>

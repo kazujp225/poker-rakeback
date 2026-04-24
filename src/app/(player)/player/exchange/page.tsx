@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { nanoid } from "nanoid";
 import { useMockStore } from "@/lib/mock-store/provider";
-import { INK, PINK, YELLOW, CREAM, headingEn } from "@/lib/theme";
+import { DARK, INK, PINK, YELLOW, CREAM, headingEn, BORDER , SOFT_PINK } from "@/lib/theme";
 import { toast } from "@/components/ui/toaster";
 import { ConfirmModal } from "@/components/ui/modal";
 import { formatJst, getPlayerBalance } from "@/lib/mock-store/selectors";
@@ -14,9 +14,9 @@ function StatusPill({ status, label }: { status: string; label: string }) {
     approved: { bg: PINK, fg: "#fff" },
     rejected: { bg: "#c4233b", fg: "#fff" },
     completed: { bg: "#00963c", fg: "#fff" },
-    cancelled: { bg: "rgba(36,25,22,0.08)", fg: INK },
+    cancelled: { bg: "rgba(255,255,255,0.05)", fg: INK },
   };
-  const s = map[status] ?? { bg: "rgba(36,25,22,0.08)", fg: INK };
+  const s = map[status] ?? { bg: "rgba(255,255,255,0.05)", fg: INK };
   return (
     <span
       className="inline-block rounded-full px-2.5 py-0.5 text-[10px] font-black tracking-[0.08em]"
@@ -32,7 +32,7 @@ function CategoryPill({ category }: { category: string }) {
     lodging: { text: "宿泊", bg: PINK, fg: "#fff" },
     meal: { text: "食事", bg: YELLOW, fg: INK },
   };
-  const s = map[category] ?? { text: "その他", bg: "rgba(36,25,22,0.08)", fg: INK };
+  const s = map[category] ?? { text: "その他", bg: "rgba(255,255,255,0.05)", fg: INK };
   return (
     <span
       className="inline-block rounded-full px-2.5 py-0.5 text-[10px] font-black tracking-[0.08em]"
@@ -50,11 +50,11 @@ export default function ExchangePage() {
 
   if (auth.role !== "player") {
     return (
-      <div className="min-h-screen" style={{ background: "#fffdf7", color: INK }}>
+      <div className="min-h-screen" style={{ background: "#0B0E11", color: INK }}>
         <div className="mx-auto max-w-[640px] px-4 pt-16 text-center">
           <div
             className="rounded-[6px] border p-8"
-            style={{ borderColor: INK, background: "#fff" }}
+            style={{ borderColor: BORDER, background: "#1A1D24" }}
           >
             <p className="text-[14px] font-bold">プレイヤーとしてログインしてください。</p>
           </div>
@@ -123,7 +123,7 @@ export default function ExchangePage() {
   }
 
   return (
-    <div className="min-h-screen" style={{ background: "#fffdf7", color: INK }}>
+    <div className="min-h-screen" style={{ background: "#0B0E11", color: INK }}>
       <div className="mx-auto max-w-[640px] px-4 pt-8 pb-16">
         {/* Header */}
         <div className="mb-8">
@@ -147,7 +147,7 @@ export default function ExchangePage() {
         {/* Balance Alert */}
         <div
           className="mb-6 rounded-[6px] border p-5"
-          style={{ borderColor: INK, background: CREAM }}
+          style={{ borderColor: BORDER, background: CREAM }}
         >
           <div className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>
             YOUR BALANCE
@@ -170,8 +170,8 @@ export default function ExchangePage() {
                 key={m.id}
                 className="rounded-[6px] border p-5 transition-opacity"
                 style={{
-                  borderColor: INK,
-                  background: "#fff",
+                  borderColor: BORDER,
+                  background: "#1A1D24",
                   opacity: canRequest ? 1 : 0.5,
                 }}
               >
@@ -197,9 +197,9 @@ export default function ExchangePage() {
                     onClick={() => setSelected(m.id)}
                     className="inline-flex h-10 items-center justify-center rounded-full border px-5 text-[11px] font-black tracking-[0.1em] transition-colors disabled:cursor-not-allowed"
                     style={{
-                      background: canRequest ? INK : "rgba(36,25,22,0.06)",
+                      background: canRequest ? DARK : "rgba(255,255,255,0.05)",
                       color: canRequest ? "#fff" : INK,
-                      borderColor: INK,
+                      borderColor: BORDER,
                       opacity: canRequest ? 1 : 0.4,
                     }}
                   >
@@ -229,7 +229,7 @@ export default function ExchangePage() {
 
         <div
           className="overflow-hidden rounded-[6px] border"
-          style={{ borderColor: INK, background: "#fff" }}
+          style={{ borderColor: BORDER, background: "#1A1D24" }}
         >
           {myRequests.length === 0 ? (
             <div className="p-6 text-center">

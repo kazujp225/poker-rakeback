@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { nanoid } from "nanoid";
 import { useMockStore } from "@/lib/mock-store/provider";
-import { INK, PINK, YELLOW, CREAM, headingEn } from "@/lib/theme";
+import { DARK, INK, PINK, YELLOW, CREAM, headingEn, BORDER } from "@/lib/theme";
 import { toast } from "@/components/ui/toaster";
 import { getCountryById, formatJstDate } from "@/lib/mock-store/selectors";
 import type { TimeSlot } from "@/lib/mock-store/types";
@@ -25,11 +25,11 @@ export default function AvailabilityPage() {
 
   if (auth.role !== "player") {
     return (
-      <div className="min-h-screen" style={{ background: "#fffdf7", color: INK }}>
+      <div className="min-h-screen" style={{ background: "#0B0E11", color: INK }}>
         <div className="mx-auto max-w-[640px] px-4 pt-16 text-center">
           <div
             className="rounded-[6px] border p-8"
-            style={{ borderColor: INK, background: "#fff" }}
+            style={{ borderColor: BORDER, background: "#1A1D24" }}
           >
             <p className="text-[14px] font-bold">プレイヤーとしてログインしてください。</p>
           </div>
@@ -78,7 +78,7 @@ export default function AvailabilityPage() {
   }
 
   return (
-    <div className="min-h-screen" style={{ background: "#fffdf7", color: INK }}>
+    <div className="min-h-screen" style={{ background: "#0B0E11", color: INK }}>
       <div className="mx-auto max-w-[640px] px-4 pt-8 pb-16">
         {/* Header */}
         <div className="mb-8">
@@ -102,7 +102,7 @@ export default function AvailabilityPage() {
         {/* Form Card */}
         <div
           className="mb-8 rounded-[6px] border p-5"
-          style={{ borderColor: INK, background: "#fff" }}
+          style={{ borderColor: BORDER, background: "#1A1D24" }}
         >
           <div className="text-[10px] font-black tracking-[0.18em] mb-4" style={{ color: PINK }}>
             NEW ENTRY
@@ -117,7 +117,7 @@ export default function AvailabilityPage() {
                 value={countryId}
                 onChange={(e) => setCountryId(e.target.value)}
                 className="w-full h-11 rounded-full border px-4 text-[13px] font-bold appearance-none"
-                style={{ borderColor: INK, background: "#fffdf7", color: INK }}
+                style={{ borderColor: BORDER, background: "#0B0E11", color: INK }}
               >
                 {state.countries.filter((c) => c.status === "active").map((c) => (
                   <option key={c.id} value={c.id}>{c.name}</option>
@@ -136,7 +136,7 @@ export default function AvailabilityPage() {
                   value={startDate}
                   onChange={(e) => setStartDate(e.target.value)}
                   className="w-full h-11 rounded-full border px-4 text-[13px] font-bold"
-                  style={{ borderColor: INK, background: "#fffdf7", color: INK }}
+                  style={{ borderColor: BORDER, background: "#0B0E11", color: INK }}
                 />
               </div>
               <div>
@@ -148,7 +148,7 @@ export default function AvailabilityPage() {
                   value={endDate}
                   onChange={(e) => setEndDate(e.target.value)}
                   className="w-full h-11 rounded-full border px-4 text-[13px] font-bold"
-                  style={{ borderColor: INK, background: "#fffdf7", color: INK }}
+                  style={{ borderColor: BORDER, background: "#0B0E11", color: INK }}
                 />
               </div>
             </div>
@@ -164,7 +164,7 @@ export default function AvailabilityPage() {
                     key={s}
                     className="inline-flex items-center gap-1.5 rounded-full border px-4 h-10 cursor-pointer transition-colors"
                     style={{
-                      borderColor: slots[s] ? PINK : "rgba(36,25,22,0.2)",
+                      borderColor: slots[s] ? PINK : "rgba(255,255,255,0.05)",
                       background: slots[s] ? PINK : "transparent",
                       color: slots[s] ? "#fff" : INK,
                     }}
@@ -184,7 +184,7 @@ export default function AvailabilityPage() {
             <button
               type="submit"
               className="inline-flex h-11 items-center justify-center rounded-full border px-6 text-[12px] font-black tracking-[0.1em] transition-colors"
-              style={{ background: INK, color: "#fff", borderColor: INK }}
+              style={{ background: DARK, color: "#fff", borderColor: BORDER }}
             >
               追加する
             </button>
@@ -209,7 +209,7 @@ export default function AvailabilityPage() {
 
         <div
           className="overflow-hidden rounded-[6px] border"
-          style={{ borderColor: INK, background: "#fff" }}
+          style={{ borderColor: BORDER, background: "#1A1D24" }}
         >
           {mine.length === 0 ? (
             <div className="p-6 text-center">
@@ -242,7 +242,7 @@ export default function AvailabilityPage() {
                       type="button"
                       onClick={() => remove(a.id)}
                       className="rounded-full border px-3 py-1 text-[11px] font-black transition-colors"
-                      style={{ borderColor: "rgba(36,25,22,0.2)", color: INK }}
+                      style={{ borderColor: "rgba(255,255,255,0.05)", color: INK }}
                     >
                       削除
                     </button>

@@ -10,7 +10,7 @@ import Image from "next/image";
 import { use } from "react";
 import { useMockStore } from "@/lib/mock-store/provider";
 import { formatJstDate } from "@/lib/mock-store/selectors";
-import { INK, PINK, YELLOW, headingEn } from "@/lib/theme";
+import { DARK, INK, PINK, YELLOW, headingEn, BORDER , SOFT_PINK } from "@/lib/theme";
 import type { Promotion } from "@/lib/mock-store/types";
 
 type MetaRow = { label: string; value: string };
@@ -68,7 +68,7 @@ export default function PromotionDetailPage({
 
   if (!item) {
     return (
-      <div className="min-h-screen" style={{ background: "#fff", color: INK }}>
+      <div className="min-h-screen" style={{ background: "#1A1D24", color: INK }}>
         <HeaderBar />
         <main className="mx-auto max-w-[640px] px-4 py-14">
           <span
@@ -88,12 +88,12 @@ export default function PromotionDetailPage({
             href="/"
             className="inline-flex h-12 items-center justify-between px-4 font-franklin italic font-black"
             style={{
-              background: INK,
+              background: DARK,
               color: YELLOW,
               fontSize: 14,
               letterSpacing: "0.04em",
               minWidth: 240,
-              border: `1px solid ${INK}`,
+              border: `1px solid ${BORDER}`,
             }}
           >
             <span>← BACK TO TOP</span>
@@ -109,8 +109,8 @@ export default function PromotionDetailPage({
   const isPlayerLoggedIn = state.auth.role === "player";
   const ctaHref =
     item.kind === "promo" ? getPromoCtaHref(isPlayerLoggedIn) : "#";
-  const bg = item.kind === "promo" ? "#fff" : INK;
-  const fg = item.kind === "promo" ? INK : "#fff";
+  const bg = item.kind === "promo" ? "#1A1D24" : SOFT_PINK;
+  const fg = item.kind === "promo" ? INK : "#1A1D24";
   const accent = item.kind === "promo" ? PINK : YELLOW;
 
   return (
@@ -262,8 +262,8 @@ export default function PromotionDetailPage({
       <div
         className="fixed bottom-0 left-0 right-0"
         style={{
-          background: "#fff",
-          borderTop: `1px solid ${INK}`,
+          background: "#1A1D24",
+          borderTop: `1px solid ${BORDER}`,
         }}
       >
         <div className="mx-auto max-w-[640px] px-4 py-3 flex flex-col gap-2">
@@ -275,7 +275,7 @@ export default function PromotionDetailPage({
               color: config.ctaFg,
               fontSize: 14,
               letterSpacing: "0.04em",
-              border: `1px solid ${INK}`,
+              border: `1px solid ${BORDER}`,
             }}
           >
             <span>{config.ctaLabel}</span>
@@ -295,9 +295,9 @@ export default function PromotionDetailPage({
 }
 
 function HeaderBar({ invert = false }: { invert?: boolean }) {
-  const bg = invert ? INK : "rgba(255,255,255,0.96)";
-  const border = invert ? "#fff" : INK;
-  const fg = invert ? "#fff" : INK;
+  const bg = invert ? SOFT_PINK : "#1A1D24";
+  const border = invert ? "rgba(255,255,255,0.06)" : "rgba(255,255,255,0.06)";
+  const fg = invert ? "#1A1D24" : INK;
   return (
     <header
       className="sticky top-0 z-40"

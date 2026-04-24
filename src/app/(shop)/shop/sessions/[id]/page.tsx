@@ -220,30 +220,30 @@ export default function ShopSessionDetailPage({ params }: { params: Promise<{ id
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-4">
         <Card className="!p-3">
-          <div className="text-[11px] text-[#8c8989]">プレイヤー</div>
+          <div className="text-[11px] text-[#6B7280]">プレイヤー</div>
           <div className="font-bold text-[16px]">{player?.screenName ?? "-"}</div>
-          <div className="text-[12px] text-[#8c8989]">{player?.realNameAlpha ?? ""}</div>
+          <div className="text-[12px] text-[#6B7280]">{player?.realNameAlpha ?? ""}</div>
         </Card>
         <Card className="!p-3">
-          <div className="text-[11px] text-[#8c8989]">ステータス</div>
+          <div className="text-[11px] text-[#6B7280]">ステータス</div>
           <div className="mt-1">
             <StatusTag tone={statusTone[session.status]}>{statusLabel[session.status]}</StatusTag>
           </div>
-          <div className="text-[12px] text-[#595959] mt-2">
+          <div className="text-[12px] text-[#9CA3AF] mt-2">
             開始: {formatJst(session.startedAt)}
           </div>
           {session.endedAt && (
-            <div className="text-[12px] text-[#595959]">
+            <div className="text-[12px] text-[#9CA3AF]">
               終了: {formatJst(session.endedAt)}
             </div>
           )}
         </Card>
         <Card className="!p-3">
-          <div className="text-[11px] text-[#8c8989]">合計時間</div>
+          <div className="text-[11px] text-[#6B7280]">合計時間</div>
           <div className="font-bold text-[16px] tabular-nums">
             稼働 {formatMinutes(playMin)} / 休憩 {formatMinutes(breakMin)}
           </div>
-          <div className="text-[12px] text-[#595959] mt-1">
+          <div className="text-[12px] text-[#9CA3AF] mt-1">
             レート: {session.currentRateLabel ?? "-"}
           </div>
         </Card>
@@ -252,11 +252,11 @@ export default function ShopSessionDetailPage({ params }: { params: Promise<{ id
       <Card>
         <div className="flex items-center justify-between mb-3">
           <h3 className="text-[16px] font-bold">タイムライン</h3>
-          <div className="text-[12px] text-[#8c8989]">行の「時刻編集」で記録時刻を修正できます</div>
+          <div className="text-[12px] text-[#6B7280]">行の「時刻編集」で記録時刻を修正できます</div>
         </div>
-        <ol className="relative border-l-2 border-[#e7e7e7] pl-4 space-y-4">
+        <ol className="relative border-l-2 border-[#2A2E36] pl-4 space-y-4">
           {events.length === 0 && (
-            <li className="text-[14px] text-[#8c8989]">イベントはまだありません</li>
+            <li className="text-[14px] text-[#6B7280]">イベントはまだありません</li>
           )}
           {events.map((ev) => {
             const table = ev.tableId ? getTableById(state, ev.tableId) : undefined;
@@ -266,17 +266,17 @@ export default function ShopSessionDetailPage({ params }: { params: Promise<{ id
                 <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-2">
                   <div>
                     <div className="flex items-center gap-2">
-                      <span className="font-bold text-[#323232]">{eventLabel[ev.eventType]}</span>
-                      <span className="text-[12px] text-[#8c8989]">{formatJst(ev.occurredAt)}</span>
+                      <span className="font-bold text-[#E5E7EB]">{eventLabel[ev.eventType]}</span>
+                      <span className="text-[12px] text-[#6B7280]">{formatJst(ev.occurredAt)}</span>
                     </div>
-                    <div className="text-[12px] text-[#595959] mt-0.5">
+                    <div className="text-[12px] text-[#9CA3AF] mt-0.5">
                       {table && <>卓: {table.name} </>}
                       {ev.seatNo !== undefined && <>／ 席#{ev.seatNo} </>}
                       {ev.rateLabel && <>／ {ev.rateLabel} </>}
                       {ev.note && <>／ 備考: {ev.note}</>}
                     </div>
                     {ev.editedAt && (
-                      <div className="text-[11px] text-[#a86600] mt-0.5">
+                      <div className="text-[11px] text-[#555555] mt-0.5">
                         編集済み（{formatJst(ev.editedAt)}）
                       </div>
                     )}
@@ -323,7 +323,7 @@ export default function ShopSessionDetailPage({ params }: { params: Promise<{ id
           />
         </FormRow>
         {editTarget && (
-          <div className="text-[12px] text-[#8c8989]">
+          <div className="text-[12px] text-[#6B7280]">
             対象: {eventLabel[editTarget.eventType]} / 元: {formatJst(editTarget.occurredAt)}
           </div>
         )}

@@ -105,7 +105,7 @@ export default function ShopPromoApprovalsPage() {
               <TR key={sa.id}>
                 <TD>
                   <div className="font-bold">{player?.screenName}</div>
-                  <div className="text-[12px] text-[#8c8989]">{player?.realNameAlpha}</div>
+                  <div className="text-[12px] text-[#6B7280]">{player?.realNameAlpha}</div>
                 </TD>
                 <TD>{formatJstDate(app.visitStartDate)} 〜 {formatJstDate(app.visitEndDate)}</TD>
                 <TD>
@@ -126,7 +126,7 @@ export default function ShopPromoApprovalsPage() {
                       <Button size="sm" onClick={() => approve(sa.id)}>承認</Button>
                     </div>
                   ) : (
-                    <span className="text-[12px] text-[#8c8989]">{sa.rejectReason ?? "-"}</span>
+                    <span className="text-[12px] text-[#6B7280]">{sa.rejectReason ?? "-"}</span>
                   )}
                 </TD>
               </TR>

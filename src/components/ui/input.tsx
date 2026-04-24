@@ -2,7 +2,7 @@ import { forwardRef, type InputHTMLAttributes, type SelectHTMLAttributes, type T
 import { cn } from "@/lib/cn";
 
 const inputBase =
-  "w-full h-11 px-3 text-[16px] text-[#323232] placeholder-[#8c8989] bg-white rounded-[2px] border border-[#d6d6d6] focus:outline-none focus:border-[#2864f0] focus:ring-1 focus:ring-[#2864f0] disabled:bg-[#f0f4fa] disabled:cursor-not-allowed";
+  "w-full h-11 px-3 text-[16px] text-[#E5E7EB] placeholder-[#8c8989] bg-[#22262E] rounded-[2px] border border-[#374151] focus:outline-none focus:border-[#E8192C] focus:ring-1 focus:ring-[#E8192C] disabled:bg-[#374151] disabled:cursor-not-allowed";
 
 export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(
   function Input({ className, ...props }, ref) {
@@ -30,7 +30,7 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<H
 
 export function FieldLabel({ children, required }: { children: React.ReactNode; required?: boolean }) {
   return (
-    <label className="block text-[14px] font-bold text-[#323232] mb-1">
+    <label className="block text-[14px] text-white font-bold text-[#E5E7EB] mb-1">
       {children}
       {required && <span className="text-[#dc1e32] ml-1">*</span>}
     </label>
@@ -39,7 +39,7 @@ export function FieldLabel({ children, required }: { children: React.ReactNode; 
 
 export function FieldHelp({ children, error }: { children: React.ReactNode; error?: boolean }) {
   return (
-    <p className={cn("mt-1 text-[12px]", error ? "text-[#dc1e32]" : "text-[#8c8989]")}>{children}</p>
+    <p className={cn("mt-1 text-[12px]", error ? "text-[#dc1e32]" : "text-[#6B7280]")}>{children}</p>
   );
 }
 

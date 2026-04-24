@@ -125,7 +125,7 @@ export default function AdminCampaignsPage() {
       <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3 mb-6">
         {state.campaigns.length === 0 && (
           <Card>
-            <p className="text-[14px] text-[#8c8989]">登録済みのキャンペーンはありません</p>
+            <p className="text-[14px] text-[#6B7280]">登録済みのキャンペーンはありません</p>
           </Card>
         )}
         {state.campaigns.map((c) => {
@@ -136,8 +136,8 @@ export default function AdminCampaignsPage() {
               key={c.id}
               className={
                 active
-                  ? "!border-[#2864f0] bg-[#e3ecfd] cursor-pointer"
-                  : "cursor-pointer hover:bg-[#f0f4fa]"
+                  ? "!border-[#3B72E8] bg-[#1E2A4A] cursor-pointer"
+                  : "cursor-pointer hover:bg-[#22262E]"
               }
             >
               <button
@@ -145,13 +145,13 @@ export default function AdminCampaignsPage() {
                 className="block w-full text-left"
               >
                 <div className="flex items-center justify-between mb-1">
-                  <h3 className="text-[16px] font-bold text-[#323232]">{c.name}</h3>
+                  <h3 className="text-[16px] font-bold text-[#E5E7EB]">{c.name}</h3>
                   {c.status === "active" && <StatusTag tone="success">実施中</StatusTag>}
                   {c.status === "ended" && <StatusTag tone="neutral">終了</StatusTag>}
                   {c.status === "draft" && <StatusTag tone="warning">下書き</StatusTag>}
                 </div>
-                <p className="text-[13px] text-[#595959] mb-2">{c.description ?? "-"}</p>
-                <p className="text-[12px] text-[#8c8989]">
+                <p className="text-[13px] text-[#9CA3AF] mb-2">{c.description ?? "-"}</p>
+                <p className="text-[12px] text-[#6B7280]">
                   {formatJstDate(c.startDate)} 〜 {formatJstDate(c.endDate)} / ルール{rulesCount}件
                 </p>
               </button>

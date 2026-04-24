@@ -165,12 +165,12 @@ export default function AdminPointExchangesPage() {
             return (
               <TR key={req.id}>
                 <TD className="text-[12px]">{formatJst(req.requestedAt)}</TD>
-                <TD className="font-bold text-[#323232]">
+                <TD className="font-bold text-[#E5E7EB]">
                   {player?.screenName ?? "-"}
                 </TD>
                 <TD>
                   <div className="font-bold">{menu?.name ?? "-"}</div>
-                  <div className="text-[12px] text-[#8c8989]">
+                  <div className="text-[12px] text-[#6B7280]">
                     {menu?.category ?? ""}
                   </div>
                 </TD>
@@ -209,7 +209,7 @@ export default function AdminPointExchangesPage() {
                       </Button>
                     </div>
                   ) : (
-                    <span className="text-[12px] text-[#8c8989]">
+                    <span className="text-[12px] text-[#6B7280]">
                       {req.note ?? "-"}
                     </span>
                   )}

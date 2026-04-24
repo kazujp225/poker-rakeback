@@ -91,12 +91,12 @@ export default function AdminRoomsPage() {
                 className={cn(
                   "px-4 h-10 rounded-[2px] border text-[14px] font-bold flex items-center gap-2",
                   active
-                    ? "bg-[#e3ecfd] border-[#2864f0] text-[#1e46aa]"
-                    : "bg-white border-[#e7e7e7] text-[#323232] hover:bg-[#f0f4fa]"
+                    ? "bg-[#1E2A4A] border-[#3B72E8] text-[#93B5FF]"
+                    : "bg-[#1A1D24] border-[#2A2E36] text-[#E5E7EB] hover:bg-[#22262E]"
                 )}
               >
                 <span>{c.name}</span>
-                <span className="text-[11px] text-[#8c8989]">({count})</span>
+                <span className="text-[11px] text-[#6B7280]">({count})</span>
               </button>
             );
           })}
@@ -119,7 +119,7 @@ export default function AdminRoomsPage() {
           {rooms.length === 0 && <EmptyRow colSpan={4}>登録されているルームがありません</EmptyRow>}
           {rooms.map((r) => (
             <TR key={r.id}>
-              <TD className="font-bold text-[#323232]">{r.name}</TD>
+              <TD className="font-bold text-[#E5E7EB]">{r.name}</TD>
               <TD className="text-[12px]">{r.address ?? "-"}</TD>
               <TD>
                 {r.status === "active" ? (

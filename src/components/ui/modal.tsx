@@ -35,20 +35,20 @@ export function Modal({
       onClick={onClose}
     >
       <div
-        className={`w-full ${maxWidth} bg-white rounded-[3px] shadow-[0_8px_24px_rgba(0,0,0,0.12)] p-6`}
+        className={`w-full ${maxWidth} bg-[#1A1D24] rounded-[3px] shadow-[0_8px_24px_rgba(0,0,0,0.5)] p-6`}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between mb-4">
-          <h3 className="text-[18px] font-bold text-[#323232]">{title}</h3>
+          <h3 className="text-[18px] font-bold text-[#E5E7EB]">{title}</h3>
           <button
             onClick={onClose}
             aria-label="閉じる"
-            className="text-[#8c8989] hover:text-[#323232] h-6 w-6 flex items-center justify-center"
+            className="text-[#6B7280] hover:text-[#E5E7EB] h-6 w-6 flex items-center justify-center"
           >
             ×
           </button>
         </div>
-        <div className="text-[14px] text-[#595959]">{children}</div>
+        <div className="text-[14px] text-[#9CA3AF]">{children}</div>
         {footer && <div className="mt-6 flex items-center justify-end gap-2">{footer}</div>}
       </div>
     </div>

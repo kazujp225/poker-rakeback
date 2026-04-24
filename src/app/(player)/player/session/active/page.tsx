@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { nanoid } from "nanoid";
 import { useMockStore } from "@/lib/mock-store/provider";
-import { INK, PINK, YELLOW, CREAM, headingEn } from "@/lib/theme";
+import { DARK, INK, PINK, YELLOW, CREAM, headingEn, BORDER } from "@/lib/theme";
 import { toast } from "@/components/ui/toaster";
 import { ConfirmModal, Modal } from "@/components/ui/modal";
 import type { SessionEvent, SessionEventType } from "@/lib/mock-store/types";
@@ -22,7 +22,7 @@ import {
   getTablesInRoom,
 } from "@/lib/mock-store/selectors";
 
-const inputCls = "w-full rounded-[3px] border px-4 py-3 text-[14px] outline-none focus:ring-2 focus:ring-[#B8945F]/30";
+const inputCls = "w-full rounded-[3px] border px-4 py-3 text-[14px] outline-none focus:ring-2 focus:ring-[#E8192C]/30";
 
 export default function ActiveSessionPage() {
   const router = useRouter();
@@ -42,8 +42,8 @@ export default function ActiveSessionPage() {
 
   if (auth.role !== "player") {
     return (
-      <div className="min-h-screen px-4 py-10" style={{ background: "#fffdf7", color: INK }}>
-        <div className="rounded-[6px] border px-6 py-8" style={{ borderColor: INK, background: "#fff" }}>
+      <div className="min-h-screen px-4 py-10" style={{ background: "#0B0E11", color: INK }}>
+        <div className="rounded-[6px] border px-6 py-8" style={{ borderColor: BORDER, background: "#1A1D24" }}>
           プレイヤーとしてログインしてください。
         </div>
       </div>
@@ -52,13 +52,13 @@ export default function ActiveSessionPage() {
 
   if (!session) {
     return (
-      <div className="min-h-screen px-4 py-10 max-w-3xl mx-auto" style={{ background: "#fffdf7", color: INK }}>
-        <div className="rounded-[6px] border px-6 py-8" style={{ borderColor: INK, background: "#fff" }}>
+      <div className="min-h-screen px-4 py-10 max-w-3xl mx-auto" style={{ background: "#0B0E11", color: INK }}>
+        <div className="rounded-[6px] border px-6 py-8" style={{ borderColor: BORDER, background: "#1A1D24" }}>
           <p className="mb-4">アクティブなセッションがありません。</p>
           <Link href="/player/session/start">
             <button
               className="rounded-full border-2 px-6 py-3 text-[14px] font-bold transition-opacity hover:opacity-80"
-              style={{ borderColor: INK, background: PINK, color: "#fff" }}
+              style={{ borderColor: BORDER, background: PINK, color: "#fff" }}
             >
               稼働を開始する
             </button>
@@ -205,7 +205,7 @@ export default function ActiveSessionPage() {
   return (
     <div
       className="min-h-screen px-4 py-10"
-      style={{ background: isBreak ? CREAM : "#fffdf7", color: INK }}
+      style={{ background: isBreak ? CREAM : "#0B0E11", color: INK }}
     >
       <div className="max-w-3xl mx-auto">
         {/* Status + timer card */}
@@ -213,7 +213,7 @@ export default function ActiveSessionPage() {
           className="rounded-[6px] border-2 px-6 py-8 mb-6"
           style={{
             borderColor: isBreak ? YELLOW : INK,
-            background: isBreak ? YELLOW : "#fff",
+            background: isBreak ? YELLOW : "#1A1D24",
           }}
         >
           {/* Status + seat */}
@@ -224,7 +224,7 @@ export default function ActiveSessionPage() {
                 className="inline-block rounded-full px-3 py-1 text-[11px] font-black tracking-[0.18em]"
                 style={
                   isBreak
-                    ? { background: INK, color: YELLOW }
+                    ? { background: DARK, color: YELLOW }
                     : { background: PINK, color: "#fff" }
                 }
               >
@@ -267,7 +267,7 @@ export default function ActiveSessionPage() {
           {isBreak ? (
             <button
               className="w-full rounded-full border-2 px-6 py-4 text-[15px] font-bold transition-opacity hover:opacity-80"
-              style={{ borderColor: INK, background: PINK, color: "#fff" }}
+              style={{ borderColor: BORDER, background: PINK, color: "#fff" }}
               onClick={onResume}
             >
               プレイを再開する
@@ -275,7 +275,7 @@ export default function ActiveSessionPage() {
           ) : (
             <button
               className="w-full rounded-full border-2 px-6 py-4 text-[15px] font-bold transition-opacity hover:opacity-80"
-              style={{ borderColor: INK, background: YELLOW, color: INK }}
+              style={{ borderColor: BORDER, background: YELLOW, color: INK }}
               onClick={onBreak}
             >
               休憩にする
@@ -283,7 +283,7 @@ export default function ActiveSessionPage() {
           )}
           <button
             className="w-full rounded-full border-2 px-6 py-3 text-[14px] font-bold transition-opacity hover:opacity-80 disabled:opacity-40"
-            style={{ borderColor: INK, background: "#fff", color: INK }}
+            style={{ borderColor: BORDER, background: "#1A1D24", color: INK }}
             onClick={() => setSeatMoveOpen(true)}
             disabled={isBreak}
           >
@@ -291,7 +291,7 @@ export default function ActiveSessionPage() {
           </button>
           <button
             className="w-full rounded-full border-2 px-6 py-3 text-[14px] font-bold transition-opacity hover:opacity-80 disabled:opacity-40"
-            style={{ borderColor: INK, background: "#fff", color: INK }}
+            style={{ borderColor: BORDER, background: "#1A1D24", color: INK }}
             onClick={() => setTransferOpen(true)}
             disabled={isBreak}
           >
@@ -299,7 +299,7 @@ export default function ActiveSessionPage() {
           </button>
           <button
             className="w-full rounded-full border-2 px-6 py-4 text-[15px] font-bold transition-opacity hover:opacity-80"
-            style={{ borderColor: "#c62828", background: "#fff", color: "#c62828" }}
+            style={{ borderColor: "#c62828", background: "#1A1D24", color: "#c62828" }}
             onClick={() => setEndOpen(true)}
           >
             稼働を終了する
@@ -309,7 +309,7 @@ export default function ActiveSessionPage() {
         {/* Event history */}
         <div
           className="rounded-[6px] border px-6 py-6"
-          style={{ borderColor: INK, background: "#fff" }}
+          style={{ borderColor: BORDER, background: "#1A1D24" }}
         >
           <p className="text-[10px] font-black tracking-[0.18em] mb-4" style={{ color: PINK }}>EVENT HISTORY</p>
           <div className="space-y-2">
@@ -317,7 +317,7 @@ export default function ActiveSessionPage() {
               <div
                 key={e.id}
                 className="rounded-[3px] border px-4 py-3 flex items-center justify-between"
-                style={{ borderColor: INK + "30", background: CREAM }}
+                style={{ borderColor: BORDER + "30", background: CREAM }}
               >
                 <div className="flex items-center gap-3">
                   <span className="tabular-nums text-[12px] opacity-50 shrink-0">{formatJst(e.occurredAt)}</span>
@@ -402,14 +402,14 @@ function SeatMoveModal({
         <>
           <button
             className="rounded-full border px-5 py-2 text-[13px] font-bold transition-opacity hover:opacity-80"
-            style={{ borderColor: INK, background: "#fff", color: INK }}
+            style={{ borderColor: BORDER, background: "#1A1D24", color: INK }}
             onClick={onClose}
           >
             キャンセル
           </button>
           <button
             className="rounded-full border px-5 py-2 text-[13px] font-bold transition-opacity hover:opacity-80"
-            style={{ borderColor: INK, background: PINK, color: "#fff" }}
+            style={{ borderColor: BORDER, background: PINK, color: "#fff" }}
             onClick={() => onSubmit(seat)}
           >
             確定
@@ -426,7 +426,7 @@ function SeatMoveModal({
           min={1}
           max={10}
           className={inputCls}
-          style={{ borderColor: INK, background: "#fff", color: INK }}
+          style={{ borderColor: BORDER, background: "#1A1D24", color: INK }}
           value={seat}
           onChange={(e) => setSeat(Number(e.target.value))}
         />
@@ -464,14 +464,14 @@ function TransferModal({
         <>
           <button
             className="rounded-full border px-5 py-2 text-[13px] font-bold transition-opacity hover:opacity-80"
-            style={{ borderColor: INK, background: "#fff", color: INK }}
+            style={{ borderColor: BORDER, background: "#1A1D24", color: INK }}
             onClick={onClose}
           >
             キャンセル
           </button>
           <button
             className="rounded-full border px-5 py-2 text-[13px] font-bold transition-opacity hover:opacity-80"
-            style={{ borderColor: INK, background: PINK, color: "#fff" }}
+            style={{ borderColor: BORDER, background: PINK, color: "#fff" }}
             onClick={() => onSubmit(tableId, rateLabel, rateAmount, seat)}
           >
             確定
@@ -486,7 +486,7 @@ function TransferModal({
           </label>
           <select
             className={inputCls + " appearance-none"}
-            style={{ borderColor: INK, background: "#fff", color: INK }}
+            style={{ borderColor: BORDER, background: "#1A1D24", color: INK }}
             value={tableId}
             onChange={(e) => setTableId(e.target.value)}
           >
@@ -502,7 +502,7 @@ function TransferModal({
             </label>
             <input
               className={inputCls}
-              style={{ borderColor: INK, background: "#fff", color: INK }}
+              style={{ borderColor: BORDER, background: "#1A1D24", color: INK }}
               value={rateLabel}
               onChange={(e) => setRateLabel(e.target.value)}
             />
@@ -515,7 +515,7 @@ function TransferModal({
               type="number"
               min={0}
               className={inputCls}
-              style={{ borderColor: INK, background: "#fff", color: INK }}
+              style={{ borderColor: BORDER, background: "#1A1D24", color: INK }}
               value={rateAmount}
               onChange={(e) => setRateAmount(Number(e.target.value))}
             />
@@ -530,7 +530,7 @@ function TransferModal({
             min={1}
             max={10}
             className={inputCls}
-            style={{ borderColor: INK, background: "#fff", color: INK }}
+            style={{ borderColor: BORDER, background: "#1A1D24", color: INK }}
             value={seat}
             onChange={(e) => setSeat(Number(e.target.value))}
           />

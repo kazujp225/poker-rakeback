@@ -30,11 +30,11 @@ export default function ShopMorePage() {
           const badge = it.href === "/shop/point-approvals" && pendingPoints > 0 ? pendingPoints : null;
           return (
             <Link key={it.href} href={it.href}>
-              <Card className="!p-4 hover:bg-[#f0f4fa] transition-colors">
+              <Card className="!p-4 hover:bg-[#22262E] transition-colors">
                 <div className="flex items-center justify-between">
                   <div>
-                    <div className="font-bold text-[15px] text-[#323232]">{it.label}</div>
-                    <div className="text-[12px] text-[#8c8989] mt-0.5">{it.description}</div>
+                    <div className="font-bold text-[15px] text-[#E5E7EB]">{it.label}</div>
+                    <div className="text-[12px] text-[#6B7280] mt-0.5">{it.description}</div>
                   </div>
                   {badge !== null && (
                     <span className="text-[11px] font-bold bg-[#dc1e32] text-white rounded-full h-5 min-w-5 px-1.5 flex items-center justify-center">
@@ -46,7 +46,7 @@ export default function ShopMorePage() {
             </Link>
           );
         })}
-        <div className="text-[11px] text-[#8c8989] mt-4 px-1">
+        <div className="text-[11px] text-[#6B7280] mt-4 px-1">
           プロモ認証の承認待ち: {pendingApprovals}件
         </div>
       </div>

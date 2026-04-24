@@ -176,7 +176,7 @@ export default function ShopPointApprovalsPage() {
 
       {pendingEntries.length === 0 ? (
         <Card>
-          <p className="text-[14px] text-[#8c8989]">保留中のポイント付与はありません。</p>
+          <p className="text-[14px] text-[#6B7280]">保留中のポイント付与はありません。</p>
         </Card>
       ) : (
         <DataTable>
@@ -215,13 +215,13 @@ export default function ShopPointApprovalsPage() {
                   </TD>
                   <TD>
                     <div className="font-bold">{player?.screenName ?? "-"}</div>
-                    <div className="text-[11px] text-[#8c8989]">{player?.realNameAlpha ?? ""}</div>
+                    <div className="text-[11px] text-[#6B7280]">{player?.realNameAlpha ?? ""}</div>
                   </TD>
                   <TD>{entryTypeLabel[e.entryType]}</TD>
-                  <TD className="text-right tabular-nums font-bold text-[#1e46aa]">
+                  <TD className="text-right tabular-nums font-bold text-[#93B5FF]">
                     +{e.pointsDelta.toLocaleString()}
                   </TD>
-                  <TD className="text-[12px] text-[#8c8989]">{e.relatedSessionId ?? "-"}</TD>
+                  <TD className="text-[12px] text-[#6B7280]">{e.relatedSessionId ?? "-"}</TD>
                   <TD>{formatJst(e.createdAt)}</TD>
                   <TD>
                     <StatusTag tone="warning">承認待ち</StatusTag>

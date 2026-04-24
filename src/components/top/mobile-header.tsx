@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { INK, PINK, YELLOW } from "@/lib/theme";
+import { INK, PINK, YELLOW, BORDER } from "@/lib/theme";
 import { BrandMark } from "./brand-mark";
 
 export function MobileHeader({
@@ -16,11 +16,11 @@ export function MobileHeader({
   return (
     <header
       className="sticky top-0 z-50 border-b lg:hidden"
-      style={{ background: "rgba(255,253,247,0.92)", borderColor: INK, backdropFilter: "blur(14px) saturate(140%)" }}
+      style={{ background: "rgba(11,14,17,0.95)", borderColor: BORDER, backdropFilter: "blur(14px) saturate(140%)" }}
     >
       <div className="mx-auto flex h-16 max-w-[820px] items-center justify-between px-4">
         <Link href="/" className="flex items-center gap-3" onClick={() => setMenuOpen(false)}>
-          <span className="flex h-9 w-9 items-center justify-center rounded-full border text-[11px] font-bold tracking-[0.08em]" style={{ borderColor: INK, background: YELLOW, color: INK }}>
+          <span className="flex h-9 w-9 items-center justify-center rounded-full border text-[11px] font-bold tracking-[0.08em]" style={{ borderColor: BORDER, background: YELLOW, color: INK }}>
             PB
           </span>
           <div>
@@ -34,7 +34,7 @@ export function MobileHeader({
           aria-expanded={menuOpen}
           onClick={() => setMenuOpen((prev) => !prev)}
           className="flex h-11 w-11 items-center justify-center rounded-full border"
-          style={{ borderColor: INK, background: menuOpen ? PINK : "#fff" }}
+          style={{ borderColor: BORDER, background: menuOpen ? PINK : "#1A1D24" }}
         >
           <span className="flex w-5 flex-col gap-[4px]">
             {[0, 1, 2].map((line) => (
@@ -45,7 +45,7 @@ export function MobileHeader({
       </div>
 
       {menuOpen && (
-        <div className="border-t" style={{ borderColor: INK, background: "rgba(255,255,255,0.98)" }}>
+        <div className="border-t" style={{ borderColor: BORDER, background: "rgba(11,14,17,0.98)" }}>
           <div className="mx-auto max-w-[820px] px-4 py-5">
             <nav className="grid gap-2">
               {navItems.map((item) => (
@@ -54,7 +54,7 @@ export function MobileHeader({
                   href={item.href}
                   onClick={() => setMenuOpen(false)}
                   className="flex items-center justify-between rounded-[4px] border px-4 py-4 text-[14px] font-bold"
-                  style={{ borderColor: INK, background: "#fff" }}
+                  style={{ borderColor: BORDER, background: "#1A1D24" }}
                 >
                   <span>{item.label}</span>
                   <span style={{ color: PINK }}>→</span>
@@ -66,7 +66,7 @@ export function MobileHeader({
                 href="/login"
                 onClick={() => setMenuOpen(false)}
                 className="flex h-12 items-center justify-center rounded-full border text-[12px] font-black tracking-[0.1em]"
-                style={{ borderColor: INK, background: "#fff", color: INK }}
+                style={{ borderColor: BORDER, background: "#1A1D24", color: INK }}
               >
                 LOGIN
               </Link>
@@ -74,7 +74,7 @@ export function MobileHeader({
                 href="/signup"
                 onClick={() => setMenuOpen(false)}
                 className="flex h-12 items-center justify-center rounded-full border text-[12px] font-black tracking-[0.1em]"
-                style={{ borderColor: INK, background: PINK, color: "#fff" }}
+                style={{ borderColor: BORDER, background: PINK, color: "#fff" }}
               >
                 SIGN UP
               </Link>

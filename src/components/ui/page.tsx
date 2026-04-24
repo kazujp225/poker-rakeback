@@ -21,8 +21,8 @@ export function PageHeader({
 }) {
   return (
     <div className="mb-5">
-      <h1 className="text-[22px] font-bold text-[#323232]">{title}</h1>
-      {description && <p className="text-[13px] text-[#595959] mt-1">{description}</p>}
+      <h1 className="text-[22px] font-bold text-[#E5E7EB]">{title}</h1>
+      {description && <p className="text-[13px] text-[#9CA3AF] mt-1">{description}</p>}
       {actions && (
         <div className="flex items-center gap-2 mt-3 flex-wrap">{actions}</div>
       )}
@@ -33,8 +33,8 @@ export function PageHeader({
 export function SectionHeader({ title, description }: { title: string; description?: string }) {
   return (
     <div className="mb-3">
-      <h2 className="text-[16px] font-bold text-[#323232]">{title}</h2>
-      {description && <p className="text-[12px] text-[#595959] mt-0.5">{description}</p>}
+      <h2 className="text-[16px] font-bold text-[#E5E7EB]">{title}</h2>
+      {description && <p className="text-[12px] text-[#9CA3AF] mt-0.5">{description}</p>}
     </div>
   );
 }
