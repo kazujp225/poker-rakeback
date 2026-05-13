@@ -132,7 +132,7 @@ promotions (kind: promo/ad で統合、placement列)
 ### Phase 5: 稼働セッション管理（コア機能）（3日）
 
 **プレイヤー**
-- 稼働開始（承認済店舗のみ選択肢、テーブル→席→レート自由入力→開始時刻）
+- 稼働開始（承認済店舗のみ選択肢、テーブル→レート（店舗マスターから選択）→席（タップ選択）→開始時刻）
 - 稼働中画面（リアルタイム経過時間、休憩/復帰/席移動/テーブル移動/終了）
 - `getActiveSession` による再訪時復元
 
@@ -192,6 +192,7 @@ promotions (kind: promo/ad で統合、placement列)
 - 冪等性: `UQ (session_id, rule_id)` で重複付与防止
 - セッション終了時にトランザクション内で `point_ledger_entries(status=pending)` を複数件INSERT
 - Vitest でテーブル駆動テスト20ケース以上（継続/達成/レート切替/換算レート変更境界/編集後再計算）
+- 未承認ポイント（ミッション達成型）: MVPに昇格。プロモーションごとの付与ポイント設定、ミッション進捗追跡、消化中の通常ポイント停止ロジックを実装
 
 **Cron**
 - `/api/cron/point-expiry`: 日次、`expires_at < now` の残高に対して `expire` エントリを追記

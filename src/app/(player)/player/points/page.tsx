@@ -36,6 +36,8 @@ function entryTypeLabel(entryType: string): string {
     exchange_confirm: "ポイント交換（確定）",
     exchange_cancel: "ポイント交換（取消）",
     adjust: "調整",
+    point2_preload: "未承認ポイント配布",
+    point2_activate: "未承認ポイント有効化",
   };
   return labels[entryType] ?? entryType;
 }

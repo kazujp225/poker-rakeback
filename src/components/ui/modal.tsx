@@ -31,11 +31,12 @@ export function Modal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
       onClick={onClose}
     >
       <div
-        className={`w-full ${maxWidth} bg-transparent rounded-[3px] shadow-[0_8px_24px_rgba(0,0,0,0.5)] p-6`}
+        className={`w-full ${maxWidth} rounded-[3px] shadow-[0_8px_24px_rgba(0,0,0,0.5)] p-6`}
+        style={{ background: "#1a1d21" }}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between mb-4">

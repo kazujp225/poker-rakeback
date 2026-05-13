@@ -36,6 +36,16 @@ export type PokerTable = {
   status: "active" | "archived";
 };
 
+export type RateOption = {
+  id: string;
+  roomId: string;
+  label: string;         // e.g. "1/2 NL", "2/5 NL"
+  amountMinor: number;   // smallest currency unit
+  currencyCode: string;
+  sortOrder: number;
+  status: "active" | "archived";
+};
+
 export type Player = {
   id: string;
   email: string;
@@ -210,7 +220,9 @@ export type LedgerEntryType =
   | "exchange_reserve"
   | "exchange_confirm"
   | "exchange_cancel"
-  | "adjust";
+  | "adjust"
+  | "point2_preload"
+  | "point2_activate";
 
 export type LedgerStatus = "pending" | "approved" | "rejected" | "applied";
 
@@ -260,6 +272,20 @@ export type PointExchangeRequest = {
   note?: string;
 };
 
+export type UnapprovedPointAllocation = {
+  id: string;
+  playerId: string;
+  promotionId: string;
+  totalPoints: number;           // Total unapproved points allocated
+  remainingPoints: number;       // Points remaining to consume
+  pointsPerHour: number;         // How many points consumed per hour of play
+  requiredHours: number;         // Total hours needed to complete mission
+  completedHours: number;        // Hours completed so far
+  status: "active" | "completed" | "expired" | "cancelled";
+  activatedAt?: string;          // When mission was completed
+  createdAt: string;
+};
+
 export type Promotion = {
   id: string;
   kind: "promo" | "ad";
@@ -291,6 +317,7 @@ export type MockState = {
   countries: Country[];
   rooms: PokerRoom[];
   tables: PokerTable[];
+  rateOptions: RateOption[];
   players: Player[];
   admins: Admin[];
   shopStaffs: ShopStaff[];
@@ -306,6 +333,7 @@ export type MockState = {
   ledger: PointLedgerEntry[];
   exchangeMenus: ExchangeMenu[];
   exchangeRequests: PointExchangeRequest[];
+  unapprovedPointAllocations: UnapprovedPointAllocation[];
   promotions: Promotion[];
   auth: AuthState;
 };

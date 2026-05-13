@@ -35,6 +35,19 @@ export function buildSeed(): MockState {
       { id: "t-jp1-1", roomId: "r-jp-1", name: "卓1", seatCount: 9, sortOrder: 1, status: "active" },
       { id: "t-kr1-1", roomId: "r-kr-1", name: "Table 1", seatCount: 9, sortOrder: 1, status: "active" },
     ],
+    rateOptions: [
+      { id: "ro-ph1-1", roomId: "r-ph-1", label: "1/2 NL", amountMinor: 200, currencyCode: "PHP", sortOrder: 1, status: "active" },
+      { id: "ro-ph1-2", roomId: "r-ph-1", label: "2/5 NL", amountMinor: 500, currencyCode: "PHP", sortOrder: 2, status: "active" },
+      { id: "ro-ph1-3", roomId: "r-ph-1", label: "5/10 NL", amountMinor: 1000, currencyCode: "PHP", sortOrder: 3, status: "active" },
+      { id: "ro-ph2-1", roomId: "r-ph-2", label: "1/2 NL", amountMinor: 200, currencyCode: "PHP", sortOrder: 1, status: "active" },
+      { id: "ro-ph2-2", roomId: "r-ph-2", label: "2/5 NL", amountMinor: 500, currencyCode: "PHP", sortOrder: 2, status: "active" },
+      { id: "ro-ph2-3", roomId: "r-ph-2", label: "5/10 NL", amountMinor: 1000, currencyCode: "PHP", sortOrder: 3, status: "active" },
+      { id: "ro-ph2-4", roomId: "r-ph-2", label: "10/20 NL", amountMinor: 2000, currencyCode: "PHP", sortOrder: 4, status: "active" },
+      { id: "ro-ph3-1", roomId: "r-ph-3", label: "1/2 NL", amountMinor: 200, currencyCode: "PHP", sortOrder: 1, status: "active" },
+      { id: "ro-ph3-2", roomId: "r-ph-3", label: "2/5 NL", amountMinor: 500, currencyCode: "PHP", sortOrder: 2, status: "active" },
+      { id: "ro-jp1-1", roomId: "r-jp-1", label: "100/200", amountMinor: 200, currencyCode: "JPY", sortOrder: 1, status: "active" },
+      { id: "ro-kr1-1", roomId: "r-kr-1", label: "1/2 NL", amountMinor: 2000, currencyCode: "KRW", sortOrder: 1, status: "active" },
+    ],
     players: [
       {
         id: "p-taro",
@@ -225,6 +238,20 @@ export function buildSeed(): MockState {
       { id: "em-5", name: "食事券 1,000円相当", description: "現地レストランで利用可", pricePoints: 800, category: "meal", status: "active", sortOrder: 5, updatedAt: iso(daysAgo(30)) },
     ],
     exchangeRequests: [],
+    unapprovedPointAllocations: [
+      {
+        id: "upa-taro-1",
+        playerId: "p-taro",
+        promotionId: "pr-promo-1",
+        totalPoints: 15000,
+        remainingPoints: 10000,
+        pointsPerHour: 1000,
+        requiredHours: 15,
+        completedHours: 5,
+        status: "active",
+        createdAt: iso(daysAgo(5)),
+      },
+    ],
     promotions: [
       {
         id: "pr-promo-1",

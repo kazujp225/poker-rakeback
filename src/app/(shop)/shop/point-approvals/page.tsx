@@ -24,6 +24,8 @@ const entryTypeLabel: Record<LedgerEntryType, string> = {
   exchange_confirm: "交換確定",
   exchange_cancel: "交換キャンセル",
   adjust: "調整",
+  point2_preload: "P2事前配布",
+  point2_activate: "P2有効化",
 };
 
 // 承認対象エントリID配列に対して ledger を更新する純粋関数

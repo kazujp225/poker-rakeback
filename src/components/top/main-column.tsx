@@ -4,8 +4,43 @@ import { DARK, INK, PINK, YELLOW, headingEn } from "@/lib/theme";
 import { formatJstDate } from "@/lib/mock-store/selectors";
 import type { Promotion } from "@/lib/mock-store/types";
 import { FramedSection } from "./framed-section";
-import { SwipeCarousel } from "./carousel";
 import { MobileAdBanner } from "./mobile-ad-banner";
+
+function VerticalCardList({ items, label, accent }: { items: Promotion[]; label: string; accent: string }) {
+  return (
+    <div className="grid gap-4 px-4 py-3">
+      {items.map((item) => (
+        <Link key={item.id} href={`/promotions/${item.id}`} className="block">
+          <div className="overflow-hidden rounded-[5px] border transition-shadow hover:shadow-md" style={{ borderColor: "rgba(255,255,255,0.08)" }}>
+            {item.imageKey && (
+              <div className="relative aspect-[16/9]">
+                <Image src={item.imageKey} alt={item.title} fill className="object-cover" sizes="100vw" />
+              </div>
+            )}
+            <div className="p-4">
+              <div className="flex items-center gap-2 mb-2">
+                <span className="rounded-full px-2.5 py-0.5 text-[9px] font-black tracking-[0.14em]" style={{ background: accent, color: accent === YELLOW ? INK : "#FFF8F6" }}>
+                  {label}
+                </span>
+                {item.displayStart && (
+                  <span className="text-[10px]" style={{ color: INK, opacity: 0.5 }}>
+                    {formatPostDate(item.displayStart)}
+                  </span>
+                )}
+              </div>
+              <h3 className="text-[15px] font-black leading-tight" style={{ color: INK }}>{item.title}</h3>
+              {item.summary && (
+                <p className="mt-1.5 text-[12px] leading-5 line-clamp-2" style={{ color: INK, opacity: 0.6 }}>
+                  {item.summary}
+                </p>
+              )}
+            </div>
+          </div>
+        </Link>
+      ))}
+    </div>
+  );
+}
 
 function formatPostDate(iso: string | undefined): string {
   if (!iso) return "";
@@ -40,7 +75,7 @@ export function MainColumn({
               </h1>
               <p className="relative z-10 mt-4 max-w-[24rem] text-[13px] leading-7" style={{ color: INK }}>
                 海外ポーカールームでのプレイ時間を、円建てポイントへ。
-                画像付き記事を横スクロールで閲覧できるカルーセル構成でお届けします。
+                ニュースやキャンペーンを縦スクロールでお届けします。
               </p>
 
               <div className="relative z-10 mt-5 grid grid-cols-2 gap-3">
@@ -109,11 +144,11 @@ export function MainColumn({
         <FramedSection
           id="topics"
           title="TOPICS."
-          body="注目のプロモーションをカルーセル形式でご紹介しています。横スクロールでご覧ください。"
+          body="注目のプロモーションやニュースを縦並びでご紹介しています。"
           background="transparent"
         >
           {spotlightPromotions.length > 0 ? (
-            <SwipeCarousel items={spotlightPromotions} label="TOPICS" accent={PINK} />
+            <VerticalCardList items={spotlightPromotions} label="TOPICS" accent={PINK} />
           ) : (
             <div className="p-5">
               <p className="text-[15px] font-black" style={{ color: INK }}>現在公開中のプロモーションはございません。</p>
@@ -128,7 +163,7 @@ export function MainColumn({
           background="transparent"
         >
           {campaignPromotions.length > 0 ? (
-            <SwipeCarousel items={campaignPromotions} label="SHARE" accent={PINK} />
+            <VerticalCardList items={campaignPromotions} label="SHARE" accent={PINK} />
           ) : (
             <div className="p-5">
               <p className="text-[15px] font-black" style={{ color: INK }}>SNSキャンペーンは現在準備中です。</p>
@@ -144,7 +179,7 @@ export function MainColumn({
           dark
         >
           {adPromotions.length > 0 ? (
-            <SwipeCarousel items={adPromotions} label="EVENT" accent={YELLOW} dark />
+            <VerticalCardList items={adPromotions} label="EVENT" accent={YELLOW} />
           ) : (
             <div className="p-5">
               <p className="text-[15px] font-black" style={{ color: INK }}>提携店舗情報は現在準備中です。</p>

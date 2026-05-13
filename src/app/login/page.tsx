@@ -83,55 +83,85 @@ export default function LoginPage() {
       <div className="mx-auto max-w-[560px] px-4 pt-8 pb-16">
         {/* Hero */}
         <div className="mb-8">
-          <span
-            className="inline-block rounded-full px-3 py-1 text-[10px] font-black tracking-[0.18em]"
-            style={{ background: PINK, color: "#FFF8F6" }}
-          >
-            MOCK LOGIN
-          </span>
           <h1 className="mt-3" style={{ ...headingEn, color: INK, fontSize: "clamp(36px, 12vw, 56px)" }}>
             LOG IN.
           </h1>
           <p className="mt-3 text-[13px] leading-7" style={{ color: INK, opacity: 0.72 }}>
-            バックエンド無しのデモ環境です。下のアカウントをタップするだけでログインできます。
+            メールアドレスとパスワードでログイン。ロールはサーバー側で自動判別されます。
           </p>
         </div>
 
-        {/* Role Tabs */}
-        <div className="flex gap-2 mb-5">
-          {ROLE_OPTIONS.map((opt) => (
-            <button
-              key={opt.value}
-              type="button"
-              onClick={() => setRole(opt.value)}
-              className="flex-1 rounded-full border py-2.5 text-center transition-colors"
-              style={{
-                borderColor: role === opt.value ? INK : "rgba(255,255,255,0.05)",
-                background: role === opt.value ? SOFT_PINK : "transparent",
-                color: role === opt.value ? "#fff" : INK,
-              }}
-            >
-              <div className="text-[10px] font-black tracking-[0.14em]">{opt.labelEn}</div>
-              <div className="mt-0.5 text-[12px] font-bold">{opt.label}</div>
-            </button>
-          ))}
+        {/* Unified Login Form */}
+        <div
+          className="overflow-hidden rounded-[6px] border mb-6"
+          style={{ borderColor: BORDER, background: "transparent" }}
+        >
+          <div className="px-5 pt-5 pb-2">
+            <div className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>
+              LOGIN
+            </div>
+          </div>
+          <div className="px-5 pb-5 space-y-4">
+            <div>
+              <label className="text-[11px] font-bold block mb-1.5" style={{ opacity: 0.6 }}>
+                メールアドレス
+              </label>
+              <input
+                type="email"
+                className="w-full rounded-[3px] border px-4 py-3 text-[14px] outline-none"
+                style={{ borderColor: BORDER, background: "transparent", color: INK }}
+                placeholder="email@example.com"
+                readOnly
+              />
+            </div>
+            <div>
+              <label className="text-[11px] font-bold block mb-1.5" style={{ opacity: 0.6 }}>
+                パスワード
+              </label>
+              <input
+                type="password"
+                className="w-full rounded-[3px] border px-4 py-3 text-[14px] outline-none"
+                style={{ borderColor: BORDER, background: "transparent", color: INK }}
+                placeholder="••••••••"
+                readOnly
+              />
+            </div>
+            <p className="text-[11px]" style={{ color: INK, opacity: 0.5 }}>
+              ※デモ環境: 下のアカウント一覧からタップでログインできます
+            </p>
+          </div>
         </div>
 
-        {/* Account List */}
+        {/* Demo Quick Login (collapsed by role) */}
+        <div className="mb-4">
+          <div className="text-[10px] font-black tracking-[0.18em] mb-3" style={{ color: PINK }}>
+            DEMO ACCOUNTS
+          </div>
+          <div className="flex gap-2 mb-4">
+            {ROLE_OPTIONS.map((opt) => (
+              <button
+                key={opt.value}
+                type="button"
+                onClick={() => setRole(opt.value)}
+                className="flex-1 rounded-full border py-2 text-center transition-colors"
+                style={{
+                  borderColor: role === opt.value ? INK : "rgba(255,255,255,0.05)",
+                  background: role === opt.value ? SOFT_PINK : "transparent",
+                  color: role === opt.value ? "#fff" : INK,
+                }}
+              >
+                <div className="text-[10px] font-black tracking-[0.14em]">{opt.labelEn}</div>
+                <div className="mt-0.5 text-[11px] font-bold">{opt.label}</div>
+              </button>
+            ))}
+          </div>
+        </div>
+
         <div
           className="overflow-hidden rounded-[6px] border"
           style={{ borderColor: BORDER, background: "transparent" }}
         >
-          <div className="px-4 pt-4 pb-2">
-            <div className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>
-              SELECT ACCOUNT
-            </div>
-            <div className="mt-1 text-[13px] font-bold" style={{ opacity: 0.6 }}>
-              タップしてログイン
-            </div>
-          </div>
-
-          <div className="px-3 pb-3">
+          <div className="px-3 py-3">
             {role === "player" && state.players.map((p) => (
               <button
                 key={p.id}
@@ -144,7 +174,7 @@ export default function LoginPage() {
                   <div className="min-w-0">
                     <div className="truncate text-[15px] font-black">{p.screenName}</div>
                     <div className="mt-0.5 truncate text-[11px]" style={{ color: INK, opacity: 0.5 }}>
-                      {p.email} / {p.realNameAlpha}
+                      {p.email}
                     </div>
                   </div>
                   <StageLabel stage={p.registrationStage} />
@@ -166,17 +196,9 @@ export default function LoginPage() {
                     <div className="min-w-0">
                       <div className="truncate text-[15px] font-black">{s.name}</div>
                       <div className="mt-0.5 truncate text-[11px]" style={{ color: INK, opacity: 0.5 }}>
-                        {s.email} / {room?.name ?? "—"}
+                        {room?.name ?? "—"}
                       </div>
                     </div>
-                    {s.mustChangePassword && (
-                      <span
-                        className="inline-block rounded-full px-2.5 py-0.5 text-[10px] font-black tracking-[0.08em]"
-                        style={{ background: YELLOW, color: INK }}
-                      >
-                        初回PW変更
-                      </span>
-                    )}
                   </div>
                 </button>
               );

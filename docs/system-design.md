@@ -29,6 +29,7 @@
 
 ```
 countries ──┬── poker_rooms ──┬── tables
+            │                  ├── rate_options (room_id, label, amount_minor)
             │                  └── shop_staffs (room_id, 1店舗専属)
             └── exchange_rates (country_id, tstzrange(effective_from, effective_to))
 
@@ -68,6 +69,14 @@ promotions (kind: promo/ad, placement, sponsor_name? などで両用途を1テ�
 
 `id`, `room_id FK`, `name`, `seat_count`(default 9), `sort_order`, `status`
 - インデックス: `(room_id, status)`
+
+#### rate_options
+
+`id`, `room_id FK`, `label`(varchar, e.g. "1/2 NL"), `amount_minor`(bigint), `currency_code`(varchar(3)), `sort_order`, `status`(active/archived)
+
+- UQ: `(room_id, label)`
+- INDEX: `(room_id, status)`
+- 店舗マスタとして管理。プレイヤーはここから選択（自由入力廃止）
 
 #### players
 
@@ -298,6 +307,24 @@ ALTER TABLE exchange_rates
              ├── rejected ──▶ 終端
              └── cancelled ──▶ exchange_cancel(+N) で戻し
 ```
+
+### 2.5 未承認ポイント（ミッション達成型）
+
+```
+[preloaded] ── プレイヤーが商品を選択 ──▶ [mission_active]
+                                               │
+                                         稼働時間を消化
+                                               │
+                                    ┌──────────┼──────────┐
+                                 完了          期限切れ    キャンセル
+                              [completed]    [expired]   [cancelled]
+```
+
+- 未承認ポイントはプロモーション経由で事前配布
+- プレイヤーは商品（ホテル等）を先に選び、稼働時間でミッションをクリア
+- 商品ごとに1時間あたりのポイント消化量が異なる（管理者設定）
+- ミッション消化中は通常ポイントの蓄積が停止
+- 達成後に通常ポイント蓄積が再開
 
 ---
 
@@ -602,6 +629,7 @@ PH Manila C   [却下] 満席予約
 - タイマーはサーバー `started_at` ベース、ロード時にサーバー時刻オフセットを取得
 - 休憩中は背景を `#fff8e6` に切替、[復帰する] が Primary に昇格
 - 画面離脱・再訪時は `getActiveSession` で自動復元
+- モーダル背景はブラックアウト（`bg-black/70`）を使用
 
 ### 10.5 トップページ（`/`）
 
@@ -631,7 +659,7 @@ Footer（公式LINE含む）
 ### 10.6 その他要点
 
 - **プレイヤーホーム**: 上部「次の行動カード」（段階別CTA）、中段ポイント残高＋有効期限、下段 最近稼働3件＋プロモ2件
-- **稼働開始**: 国→ルーム（承認済のみ）→テーブル→席→レートラベル・金額・通貨、直前値を localStorage で復元
+- **稼働開始**: 国→ルーム（承認済のみ）→テーブル→席（タップ選択）→レート（店舗マスターから選択）、直前値を localStorage で復元
 - **店舗支払サマリ**: 期間フィルタ + プレイヤー別表 + 合計行固定
 - **管理者ポイント承認**: 一括チェック + 「選択項目を承認」
 

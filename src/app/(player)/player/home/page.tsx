@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useMockStore } from "@/lib/mock-store/provider";
-import { DARK, INK, PINK, YELLOW, CREAM, headingEn, BORDER } from "@/lib/theme";
+import { DARK, INK, PINK, YELLOW, headingEn, BORDER } from "@/lib/theme";
 import {
   formatJst,
   getActiveSessionOfPlayer,
@@ -170,62 +170,31 @@ export default function PlayerHomePage() {
           </div>
         </div>
 
-        {/* Promotions */}
-        <div className="mb-8">
-          <div className="mb-4">
-            <span
-              className="inline-block rounded-full px-3 py-1 text-[10px] font-black tracking-[0.18em]"
-              style={{ background: PINK, color: "#FFF8F6" }}
-            >
-              PICK UP
-            </span>
-            <h2
-              className="mt-3"
-              style={{ ...headingEn, color: INK, fontSize: "clamp(24px, 8vw, 36px)" }}
-            >
-              Promotions.
-            </h2>
+        {/* Quick links */}
+        <div
+          className="rounded-[6px] border p-5"
+          style={{ borderColor: BORDER, background: "transparent" }}
+        >
+          <div className="text-[10px] font-black tracking-[0.18em] mb-3" style={{ color: PINK }}>
+            QUICK LINKS
           </div>
-          <div className="grid gap-3">
-            {state.promotions
-              .filter((p) => p.kind === "promo" && p.status === "active")
-              .sort((a, b) => a.sortOrder - b.sortOrder)
-              .slice(0, 3)
-              .map((p) => (
-                <Link key={p.id} href={`/promotions/${p.id}`}>
-                  <div
-                    className="overflow-hidden rounded-[6px] border transition-shadow hover:shadow-md"
-                    style={{ borderColor: BORDER, background: "transparent" }}
-                  >
-                    <div
-                      className="flex h-16 items-center px-5"
-                      style={{ background: "transparent" }}
-                    >
-                      <span
-                        className="text-[10px] font-black tracking-[0.18em]"
-                        style={{ color: PINK }}
-                      >
-                        PROMOTION
-                      </span>
-                    </div>
-                    <div className="p-4">
-                      <h3 className="text-[15px] font-black leading-tight">{p.title}</h3>
-                      <p
-                        className="mt-1 text-[12px] leading-5 line-clamp-2"
-                        style={{ opacity: 0.6 }}
-                      >
-                        {p.summary ?? p.body}
-                      </p>
-                      <p
-                        className="mt-3 text-[11px] font-black tracking-[0.1em] text-right"
-                        style={{ color: PINK }}
-                      >
-                        READ MORE →
-                      </p>
-                    </div>
-                  </div>
-                </Link>
-              ))}
+          <div className="grid gap-2">
+            <Link
+              href="/"
+              className="flex items-center justify-between rounded-[4px] border px-4 py-3 text-[13px] font-bold transition-colors"
+              style={{ borderColor: BORDER }}
+            >
+              <span>トップページ・ニュース</span>
+              <span style={{ color: PINK }}>→</span>
+            </Link>
+            <Link
+              href="/player/session"
+              className="flex items-center justify-between rounded-[4px] border px-4 py-3 text-[13px] font-bold transition-colors"
+              style={{ borderColor: BORDER }}
+            >
+              <span>稼働履歴</span>
+              <span style={{ color: PINK }}>→</span>
+            </Link>
           </div>
         </div>
       </div>

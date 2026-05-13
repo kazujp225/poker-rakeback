@@ -8,8 +8,6 @@ import { INK, PINK, CREAM, headingEn, BORDER } from "@/lib/theme";
 import { toast } from "@/components/ui/toaster";
 import { z } from "zod";
 import {
-  zRateAmount,
-  zRateLabel,
   zSeatNo,
 } from "@/lib/validations/common";
 import {
@@ -23,8 +21,7 @@ const startSessionSchema = z.object({
   roomId: z.string().min(1, "ルームを選択"),
   tableId: z.string().min(1, "テーブルを選択"),
   seatNo: zSeatNo,
-  rateLabel: zRateLabel,
-  rateAmount: zRateAmount,
+  rateOptionId: z.string().min(1, "レートを選択"),
 });
 
 const selectStyle = {
@@ -49,15 +46,20 @@ export default function SessionStartPage() {
   const [countryId, setCountryId] = useState(defaultCountry);
   const [roomId, setRoomId] = useState(approvedRooms[0]?.id ?? "");
   const [tableId, setTableId] = useState("");
-  const [seatNo, setSeatNo] = useState<number>(1);
-  const [rateLabel, setRateLabel] = useState("1/2 NL");
-  const [rateAmount, setRateAmount] = useState<number>(200);
+  const [seatNo, setSeatNo] = useState<number | null>(null);
+  const [rateOptionId, setRateOptionId] = useState("");
 
   const selectableRooms = useMemo(
     () => getRoomsInCountry(state, countryId).filter((r) => approvedRooms.some((ar) => ar.id === r.id)),
     [state, countryId, approvedRooms]
   );
   const selectableTables = useMemo(() => (roomId ? getTablesInRoom(state, roomId) : []), [state, roomId]);
+  const selectableRates = useMemo(
+    () => (roomId ? (state.rateOptions ?? []).filter((ro) => ro.roomId === roomId && ro.status === "active").sort((a, b) => a.sortOrder - b.sortOrder) : []),
+    [state, roomId]
+  );
+  const selectedTable = selectableTables.find((t) => t.id === tableId);
+  const selectedRate = selectableRates.find((ro) => ro.id === rateOptionId);
   const room = state.rooms.find((r) => r.id === roomId);
   const country = state.countries.find((c) => c.id === (room?.countryId ?? countryId));
 
@@ -89,18 +91,23 @@ export default function SessionStartPage() {
       toast("既にアクティブなセッションがあります", "danger");
       return;
     }
+    if (seatNo === null) {
+      toast("席番号を選択してください", "danger");
+      return;
+    }
     const parsed = startSessionSchema.safeParse({
       roomId,
       tableId,
       seatNo,
-      rateLabel,
-      rateAmount,
+      rateOptionId,
     });
     if (!parsed.success) {
       const first = parsed.error.issues[0];
       toast(first?.message ?? "入力内容に不備があります", "danger");
       return;
     }
+    const rateLabel = selectedRate?.label ?? "";
+    const rateAmount = selectedRate?.amountMinor ?? 0;
     const now = new Date().toISOString();
     const sessionId = `ses-${nanoid(8)}`;
     if (auth.role !== "player") return;
@@ -148,7 +155,7 @@ export default function SessionStartPage() {
     <div className="min-h-screen px-4 py-10 max-w-3xl mx-auto" style={{ background: "#0B0E11", color: INK }}>
       <div className="mb-8">
         <h1 className="text-[40px] md:text-[56px] leading-none" style={headingEn}>Start</h1>
-        <p className="text-[13px] mt-2 opacity-60">店舗・テーブル・レート・席を入力</p>
+        <p className="text-[13px] mt-2 opacity-60">店舗・テーブル・レート・席をタップで選択</p>
       </div>
 
       <div
@@ -214,50 +221,63 @@ export default function SessionStartPage() {
             </select>
           </div>
 
-          {/* 席番号 + レート名 */}
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="text-[10px] font-black tracking-[0.18em] mb-2 block" style={{ color: PINK }}>
-                席番号 <span className="text-[#c62828]">*</span>
-              </label>
-              <input
-                type="number"
-                min={1}
-                max={10}
-                className={inputCls}
-                style={selectStyle}
-                value={seatNo}
-                onChange={(e) => setSeatNo(Number(e.target.value))}
-              />
-            </div>
-            <div>
-              <label className="text-[10px] font-black tracking-[0.18em] mb-2 block" style={{ color: PINK }}>
-                レート名 <span className="text-[#c62828]">*</span>
-              </label>
-              <input
-                className={inputCls}
-                style={selectStyle}
-                value={rateLabel}
-                onChange={(e) => setRateLabel(e.target.value)}
-                placeholder="1/2 NL"
-              />
-            </div>
-          </div>
-
-          {/* レート基準額 */}
+          {/* レート（マスターから選択） */}
           <div>
             <label className="text-[10px] font-black tracking-[0.18em] mb-2 block" style={{ color: PINK }}>
-              レート基準額（{country?.currencyCode ?? "通貨"}、最小単位） <span className="text-[#c62828]">*</span>
+              レート <span className="text-[#c62828]">*</span>
             </label>
-            <input
-              type="number"
-              min={0}
-              className={inputCls}
-              style={selectStyle}
-              value={rateAmount}
-              onChange={(e) => setRateAmount(Number(e.target.value))}
-            />
-            <p className="text-[12px] mt-1 opacity-50">店舗側の集計に使われる地域通貨での時間あたりの目安額</p>
+            {selectableRates.length > 0 ? (
+              <div className="grid grid-cols-2 gap-2">
+                {selectableRates.map((ro) => (
+                  <button
+                    key={ro.id}
+                    type="button"
+                    onClick={() => setRateOptionId(ro.id)}
+                    className="rounded-[4px] border px-3 py-3 text-left transition-colors"
+                    style={{
+                      borderColor: rateOptionId === ro.id ? PINK : BORDER,
+                      background: rateOptionId === ro.id ? "rgba(232,25,44,0.08)" : "transparent",
+                      color: INK,
+                    }}
+                  >
+                    <div className="text-[14px] font-black">{ro.label}</div>
+                    <div className="text-[11px] mt-0.5" style={{ opacity: 0.5 }}>{ro.currencyCode} {ro.amountMinor}</div>
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <p className="text-[12px]" style={{ opacity: 0.5 }}>
+                {roomId ? "このルームにレートが登録されていません" : "ルームを選択してください"}
+              </p>
+            )}
+          </div>
+
+          {/* 席番号（タップ選択） */}
+          <div>
+            <label className="text-[10px] font-black tracking-[0.18em] mb-2 block" style={{ color: PINK }}>
+              席番号 <span className="text-[#c62828]">*</span>
+            </label>
+            {selectedTable ? (
+              <div className="flex flex-wrap gap-2">
+                {Array.from({ length: selectedTable.seatCount }, (_, i) => i + 1).map((n) => (
+                  <button
+                    key={n}
+                    type="button"
+                    onClick={() => setSeatNo(n)}
+                    className="flex h-11 w-11 items-center justify-center rounded-full border text-[14px] font-black transition-colors"
+                    style={{
+                      borderColor: seatNo === n ? PINK : BORDER,
+                      background: seatNo === n ? PINK : "transparent",
+                      color: seatNo === n ? "#FFF8F6" : INK,
+                    }}
+                  >
+                    {n}
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <p className="text-[12px]" style={{ opacity: 0.5 }}>テーブルを選択してください</p>
+            )}
           </div>
 
           {/* Submit */}
