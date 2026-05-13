@@ -9,7 +9,7 @@ import { DARK, INK, PINK, YELLOW, CREAM, headingEn, BORDER } from "@/lib/theme";
 import { toast } from "@/components/ui/toaster";
 import { ConfirmModal, Modal } from "@/components/ui/modal";
 import type { SessionEvent, SessionEventType } from "@/lib/mock-store/types";
-import { calculateSessionPoints } from "@/lib/points/calculate";
+import { buildSessionEndUpdates, type PointCalculationResult } from "@/lib/points/calculate";
 import {
   computePlayMinutes,
   formatDuration,
@@ -158,45 +158,56 @@ export default function ActiveSessionPage() {
 
   function onEnd() {
     const nowIso = new Date().toISOString();
-    const { playMinutes, breakMinutes } = computePlayMinutes(state, session!.id);
-    const grantedPoints = calculateSessionPoints(state, playMinutes, session!.id);
     appendEvent("end");
-    setState((prev) => ({
-      ...prev,
-      sessions: prev.sessions.map((s) =>
-        s.id === session!.id
-          ? {
-              ...s,
-              status: "completed",
-              endedAt: nowIso,
-              totalPlayMinutes: playMinutes,
-              totalBreakMinutes: breakMinutes,
-              endedByActorType: "player",
-              endedByActorId: playerId,
-            }
-          : s
-      ),
-      players: prev.players.map((p) =>
-        p.id === playerId ? { ...p, lastActiveAt: nowIso } : p
-      ),
-      ledger: [
-        ...prev.ledger,
-        {
-          id: `le-${nanoid(8)}`,
-          playerId,
-          entryType: "grant",
-          pointsDelta: grantedPoints,
-          // pending ステータスのため balanceAfter は承認時に確定する（ここでは暫定値 0）
-          balanceAfter: 0,
-          relatedSessionId: session!.id,
-          relatedRuleId: "pr-1",
-          status: "pending",
-          effectiveAt: nowIso,
-          createdAt: nowIso,
-        },
-      ],
-    }));
-    toast(`稼働を終了しました（${formatMinutes(playMinutes)} / 承認待ち ${grantedPoints}pt）`, "success");
+
+    // setState 外で事前計算（トースト表示用）。setState 内で最新 state から再計算。
+    const preCalc = buildSessionEndUpdates(state, {
+      playerId,
+      sessionId: session!.id,
+      now: nowIso,
+    });
+    const { playMinutes: pm } = computePlayMinutes(state, session!.id);
+
+    setState((prev) => {
+      const { playMinutes: latestPm, breakMinutes: latestBm } = computePlayMinutes(prev, session!.id);
+      const { newLedger, newAllocations } = buildSessionEndUpdates(prev, {
+        playerId,
+        sessionId: session!.id,
+        now: nowIso,
+      });
+
+      return {
+        ...prev,
+        sessions: prev.sessions.map((s) =>
+          s.id === session!.id
+            ? {
+                ...s,
+                status: "completed",
+                endedAt: nowIso,
+                totalPlayMinutes: latestPm,
+                totalBreakMinutes: latestBm,
+                endedByActorType: "player",
+                endedByActorId: playerId,
+              }
+            : s
+        ),
+        players: prev.players.map((p) =>
+          p.id === playerId ? { ...p, lastActiveAt: nowIso } : p
+        ),
+        ledger: newLedger,
+        unapprovedPointAllocations: newAllocations,
+      };
+    });
+
+    const r = preCalc.result;
+    const missionMsg = r.missionConsumptions.length > 0
+      ? `ミッション: ${r.totalMissionMinutes}分消化`
+      : "";
+    const regularMsg = r.regularGrant && r.regularGrant.points > 0
+      ? `通常pt: 承認待ち ${r.regularGrant.points}pt`
+      : "";
+    const detail = [missionMsg, regularMsg].filter(Boolean).join(" / ") || "ポイント対象なし";
+    toast(`稼働を終了しました（${formatMinutes(pm)} / ${detail}）`, "success");
     router.push("/player/session");
   }
 

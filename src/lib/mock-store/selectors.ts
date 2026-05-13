@@ -3,6 +3,7 @@ import type {
   Player,
   ShopApproval,
   Session,
+  UnapprovedPointAllocation,
 } from "./types";
 
 export function getPlayerById(state: MockState, id: string | undefined): Player | undefined {
@@ -126,6 +127,24 @@ export function getCurrentRateForRoom(state: MockState, roomId: string) {
     .filter((r) => r.countryId === room.countryId && !r.effectiveTo)
     .sort((a, b) => (a.effectiveFrom < b.effectiveFrom ? 1 : -1))[0];
   return rate;
+}
+
+/** プレイヤーのアクティブな未承認ポイントミッションを取得（FIFO: 作成日順） */
+export function getActiveMissionsForPlayer(state: MockState, playerId: string): UnapprovedPointAllocation[] {
+  return (state.unapprovedPointAllocations ?? [])
+    .filter((a) => a.playerId === playerId && a.status === "active")
+    .sort((a, b) => (a.createdAt < b.createdAt ? -1 : 1));
+}
+
+/** プレイヤーの未承認ポイント残高（全アクティブミッションの残りポイント合計） */
+export function getUnapprovedPointsBalance(state: MockState, playerId: string): number {
+  return getActiveMissionsForPlayer(state, playerId)
+    .reduce((sum, a) => sum + a.remainingPoints, 0);
+}
+
+/** プレイヤーがミッション消化中かどうか */
+export function isPlayerOnMission(state: MockState, playerId: string): boolean {
+  return getActiveMissionsForPlayer(state, playerId).length > 0;
 }
 
 export function getRoomsInCountry(state: MockState, countryId: string) {

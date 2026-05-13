@@ -19,7 +19,7 @@ import {
   getTablesInRoom,
 } from "@/lib/mock-store/selectors";
 import type { Session, SessionEvent } from "@/lib/mock-store/types";
-import { calculateSessionPoints, getCurrentBalance } from "@/lib/points/calculate";
+import { buildSessionEndUpdates } from "@/lib/points/calculate";
 
 type SeatInfo = {
   seatNo: number;
@@ -126,47 +126,50 @@ export default function ShopDashboardPage() {
 
   function forceEnd(session: Session) {
     const now = new Date().toISOString();
-    const { playMinutes, breakMinutes } = computePlayMinutes(state, session.id);
-    const grantedPoints = calculateSessionPoints(state, playMinutes, session.id);
     appendEvent(session.id, { eventType: "force_end" });
-    setState((prev) => ({
-      ...prev,
-      sessions: prev.sessions.map((s) =>
-        s.id === session.id
-          ? {
-              ...s,
-              status: "force_closed",
-              endedAt: now,
-              totalPlayMinutes: playMinutes,
-              totalBreakMinutes: breakMinutes,
-              endedByActorType: "shop_staff",
-              endedByActorId: staffId,
-            }
-          : s
-      ),
-      // 強制終了でも稼働実績分は pending で付与して、承認フローに委ねる（H-6）
-      ledger: grantedPoints > 0
-        ? [
-            ...prev.ledger,
-            {
-              id: `le-${nanoid(8)}`,
-              playerId: session.playerId,
-              entryType: "grant",
-              pointsDelta: grantedPoints,
-              // pending エントリのため balanceAfter は承認時に確定する
-              balanceAfter: getCurrentBalance(prev, session.playerId),
-              relatedSessionId: session.id,
-              relatedRuleId: "pr-1",
-              status: "pending",
-              effectiveAt: now,
-              createdAt: now,
-            },
-          ]
-        : prev.ledger,
-    }));
+
+    const preCalc = buildSessionEndUpdates(state, {
+      playerId: session.playerId,
+      sessionId: session.id,
+      now,
+    });
+
+    setState((prev) => {
+      const { playMinutes, breakMinutes } = computePlayMinutes(prev, session.id);
+      const { newLedger, newAllocations } = buildSessionEndUpdates(prev, {
+        playerId: session.playerId,
+        sessionId: session.id,
+        now,
+      });
+
+      return {
+        ...prev,
+        sessions: prev.sessions.map((s) =>
+          s.id === session.id
+            ? {
+                ...s,
+                status: "force_closed",
+                endedAt: now,
+                totalPlayMinutes: playMinutes,
+                totalBreakMinutes: breakMinutes,
+                endedByActorType: "shop_staff",
+                endedByActorId: staffId,
+              }
+            : s
+        ),
+        ledger: newLedger,
+        unapprovedPointAllocations: newAllocations,
+      };
+    });
+
+    const r = preCalc.result;
+    const grantedPoints = r.regularGrant?.points ?? 0;
+    const missionInfo = r.missionConsumptions.length > 0
+      ? `ミッション${r.totalMissionMinutes}分消化 / `
+      : "";
     toast(
       `${getPlayerById(state, session.playerId)?.screenName} の稼働を強制終了しました` +
-        (grantedPoints > 0 ? `（承認待ち ${grantedPoints}pt）` : ""),
+        `（${missionInfo}${grantedPoints > 0 ? `承認待ち ${grantedPoints}pt` : "ポイント対象なし"}）`,
       "warning"
     );
     setPicked(null);
