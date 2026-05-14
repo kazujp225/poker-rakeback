@@ -61,7 +61,7 @@ export function AdminFrame({ children }: { children: React.ReactNode }) {
 
       <nav
         className="fixed bottom-0 left-0 right-0 z-40 border-t"
-        style={{ borderColor: BORDER, background: "#0B0E11" }}
+        style={{ borderColor: "rgba(255,255,255,0.12)", background: "#14171C" }}
       >
         <div className="mx-auto grid max-w-[560px] grid-cols-4">
           {tabs.map((t) => {
@@ -75,13 +75,13 @@ export function AdminFrame({ children }: { children: React.ReactNode }) {
               >
                 <span
                   className="text-[9px] font-black tracking-[0.12em]"
-                  style={{ color: active ? PINK : "rgba(255,255,255,0.3)" }}
+                  style={{ color: active ? PINK : "rgba(255,255,255,0.55)" }}
                 >
                   {t.labelEn}
                 </span>
                 <span
                   className="mt-0.5 text-[11px] font-bold"
-                  style={{ color: active ? INK : "rgba(36,25,22,0.45)" }}
+                  style={{ color: active ? INK : "rgba(255,255,255,0.4)" }}
                 >
                   {t.label}
                 </span>
