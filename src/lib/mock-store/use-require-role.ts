@@ -2,20 +2,26 @@
 
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { useMockStore } from "./provider";
+import { useSession } from "next-auth/react";
 import type { Role } from "./types";
 
 /**
- * auth.role が `expected` と一致しない場合にログインへ戻す共通フック。
- * `role === null`（未ログイン）はリダイレクトしないで UI 側で案内する余地を残す。
+ * NextAuth セッションの role が expected と一致しない場合にログインへ戻す。
+ * admin は全ロールにアクセス可。
  */
 export function useRequireRole(expected: Role) {
   const router = useRouter();
-  const { state } = useMockStore();
+  const { data: session, status } = useSession();
 
   useEffect(() => {
-    if (state.auth.role && state.auth.role !== expected) {
+    if (status === "loading") return;
+    if (!session?.user) {
+      router.replace("/login");
+      return;
+    }
+    const role = (session.user as { role?: string }).role;
+    if (role && role !== expected && role !== "admin") {
       router.replace("/login");
     }
-  }, [state.auth.role, expected, router]);
+  }, [session, status, expected, router]);
 }
