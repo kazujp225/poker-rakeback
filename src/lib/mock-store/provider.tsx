@@ -49,7 +49,7 @@ export function MockStoreProvider({ children }: { children: React.ReactNode }) {
   const [state, setStateRaw] = useState<MockState>(() => buildSeed());
   const [hydrated, setHydrated] = useState(false);
 
-  // Sync NextAuth session → mock store auth + ensure user exists in mock data
+  // Sync NextAuth session → mock store auth + fetch real data from DB
   const { data: session } = useSession();
 
   useEffect(() => {
@@ -58,67 +58,73 @@ export function MockStoreProvider({ children }: { children: React.ReactNode }) {
     const role = user.role as AuthState["role"] | undefined;
     if (!role) return;
 
+    // Set auth state immediately
     setStateRaw((prev) => {
-      let next = prev;
-
-      // Ensure the DB user exists in mock data so pages can find them
-      if (role === "player" && !prev.players.some((p) => p.id === user.id)) {
-        next = {
-          ...next,
-          players: [
-            ...next.players,
-            {
-              id: user.id,
-              email: user.email ?? "",
-              realNameAlpha: (user.name ?? "").toUpperCase(),
-              dateOfBirth: "1990-01-01",
-              screenName: user.name ?? "",
-              status: "active" as const,
-              registrationStage: "tier3" as const,
-              createdAt: new Date().toISOString(),
-            },
-          ],
-        };
-      }
-      if (role === "admin" && !prev.admins.some((a) => a.id === user.id)) {
-        next = {
-          ...next,
-          admins: [
-            ...next.admins,
-            {
-              id: user.id,
-              email: user.email ?? "",
-              name: user.name ?? "",
-              status: "active" as const,
-              createdAt: new Date().toISOString(),
-            },
-          ],
-        };
-      }
-      if (role === "shop_staff" && !prev.shopStaffs.some((s) => s.id === user.id)) {
-        next = {
-          ...next,
-          shopStaffs: [
-            ...next.shopStaffs,
-            {
-              id: user.id,
-              email: user.email ?? "",
-              name: user.name ?? "",
-              roomId: user.scopeId ?? "",
-              mustChangePassword: false,
-              status: "active" as const,
-              createdAt: new Date().toISOString(),
-            },
-          ],
-        };
-      }
-
-      // Set auth state
-      if (role === "player") return { ...next, auth: { role: "player", playerId: user.id } };
-      if (role === "admin") return { ...next, auth: { role: "admin", adminId: user.id } };
-      if (role === "shop_staff") return { ...next, auth: { role: "shop_staff", staffId: user.id, roomId: user.scopeId ?? "" } };
-      return next;
+      if (role === "player") return { ...prev, auth: { role: "player", playerId: user.id } };
+      if (role === "admin") return { ...prev, auth: { role: "admin", adminId: user.id } };
+      if (role === "shop_staff") return { ...prev, auth: { role: "shop_staff", staffId: user.id, roomId: user.scopeId ?? "" } };
+      return prev;
     });
+
+    // Fetch full profile from DB and merge into mock store
+    if (role === "player") {
+      import("@/lib/actions/players").then(({ getMyPlayerProfile }) =>
+        getMyPlayerProfile().then((profile) => {
+          if (!profile) return;
+          setStateRaw((prev) => {
+            const exists = prev.players.some((p) => p.id === profile.id);
+            const playerData = {
+              id: profile.id,
+              email: profile.email,
+              realNameAlpha: profile.realNameAlpha,
+              dateOfBirth: profile.dateOfBirth,
+              screenName: profile.screenName,
+              phone: profile.phone ?? undefined,
+              status: profile.status as "active" | "suspended" | "deleted",
+              registrationStage: profile.registrationStage as "tier1" | "tier2_applied" | "tier2_approved" | "tier3",
+              lastActiveAt: profile.lastActiveAt?.toISOString(),
+              createdAt: profile.createdAt.toISOString(),
+            };
+            return {
+              ...prev,
+              players: exists
+                ? prev.players.map((p) => (p.id === profile.id ? playerData : p))
+                : [...prev.players, playerData],
+            };
+          });
+        })
+      );
+    } else if (role === "admin") {
+      setStateRaw((prev) => {
+        if (prev.admins.some((a) => a.id === user.id)) return prev;
+        return {
+          ...prev,
+          admins: [...prev.admins, {
+            id: user.id,
+            email: user.email ?? "",
+            name: user.name ?? "",
+            status: "active" as const,
+            createdAt: new Date().toISOString(),
+          }],
+        };
+      });
+    } else if (role === "shop_staff") {
+      setStateRaw((prev) => {
+        if (prev.shopStaffs.some((s) => s.id === user.id)) return prev;
+        return {
+          ...prev,
+          shopStaffs: [...prev.shopStaffs, {
+            id: user.id,
+            email: user.email ?? "",
+            name: user.name ?? "",
+            roomId: user.scopeId ?? "",
+            mustChangePassword: false,
+            status: "active" as const,
+            createdAt: new Date().toISOString(),
+          }],
+        };
+      });
+    }
   }, [session]);
 
   useEffect(() => {
