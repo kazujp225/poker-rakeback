@@ -36,7 +36,7 @@ function seatPositions(count: number): { top: string; left: string }[] {
     const rx = 42;
     const ry = 40;
     const x = 50 + rx * Math.cos(angle);
-    const y = 52 + ry * Math.sin(angle);
+    const y = 48 + ry * Math.sin(angle);
     positions.push({ top: `${y}%`, left: `${x}%` });
   }
   return positions;
@@ -62,7 +62,7 @@ export function SeatMap({
     }));
 
   return (
-    <div className="relative mx-auto w-full" style={{ maxWidth: 380, aspectRatio: "5 / 4" }}>
+    <div className="relative mx-auto w-full" style={{ maxWidth: 380, aspectRatio: "5 / 5" }}>
       {/* Dealer (separate, top-center) */}
       <div
         className="absolute left-1/2 -translate-x-1/2 flex items-center justify-center rounded-full border-2"
