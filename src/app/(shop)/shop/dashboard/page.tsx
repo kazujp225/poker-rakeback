@@ -19,6 +19,7 @@ import {
   getTablesInRoom,
 } from "@/lib/mock-store/selectors";
 import type { Session, SessionEvent } from "@/lib/mock-store/types";
+import { SeatMap } from "@/components/ui/seat-map";
 import { buildSessionEndUpdates } from "@/lib/points/calculate";
 
 type SeatInfo = {
@@ -250,25 +251,23 @@ export default function ShopDashboardPage() {
           })}
         </div>
 
-        {/* 席グリッド */}
+        {/* 席マップ（テーブル俯瞰図） */}
         <Card>
           <div className="flex items-center justify-between mb-3">
             <h3 className="text-[16px] font-bold">{tables.find((t) => t.id === selectedTableId)?.name ?? "-"}</h3>
           </div>
-          <div className="grid grid-cols-3 gap-2">
-            {selectedSeats.map((s) => (
-              <SeatCell
-                key={s.seatNo}
-                info={s}
-                onClick={() => setPicked({ tableId: selectedTableId, seatNo: s.seatNo, session: s.session })}
-              />
-            ))}
-          </div>
-          <div className="flex items-center gap-3 mt-4 text-[11px] text-[#9CA3AF]">
-            <LegendDot className="bg-[#2864f0]" /> アクティブ
-            <LegendDot className="bg-[#888888]" /> 休憩中
-            <LegendDot className="bg-[#22262E] border border-dashed border-[#374151]" /> 空席
-          </div>
+          <SeatMap
+            seatCount={tables.find((t) => t.id === selectedTableId)?.seatCount ?? 9}
+            seats={selectedSeats.map((s) => ({
+              seatNo: s.seatNo,
+              status: s.status,
+              playerName: s.playerName,
+            }))}
+            onSelect={(seatNo) => {
+              const seat = selectedSeats.find((s) => s.seatNo === seatNo);
+              setPicked({ tableId: selectedTableId, seatNo, session: seat?.session });
+            }}
+          />
         </Card>
       </div>
 

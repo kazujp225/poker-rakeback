@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { nanoid } from "nanoid";
 import { useMockStore } from "@/lib/mock-store/provider";
 import { INK, PINK, CREAM, headingEn, BORDER } from "@/lib/theme";
+import { SeatMap } from "@/components/ui/seat-map";
 import { toast } from "@/components/ui/toaster";
 import { z } from "zod";
 import {
@@ -252,29 +253,17 @@ export default function SessionStartPage() {
             )}
           </div>
 
-          {/* 席番号（タップ選択） */}
+          {/* 席番号（テーブル俯瞰図） */}
           <div>
             <label className="text-[10px] font-black tracking-[0.18em] mb-2 block" style={{ color: PINK }}>
               席番号 <span className="text-[#c62828]">*</span>
             </label>
             {selectedTable ? (
-              <div className="flex flex-wrap gap-2">
-                {Array.from({ length: selectedTable.seatCount }, (_, i) => i + 1).map((n) => (
-                  <button
-                    key={n}
-                    type="button"
-                    onClick={() => setSeatNo(n)}
-                    className="flex h-11 w-11 items-center justify-center rounded-full border text-[14px] font-black transition-colors"
-                    style={{
-                      borderColor: seatNo === n ? PINK : BORDER,
-                      background: seatNo === n ? PINK : "transparent",
-                      color: seatNo === n ? "#FFF8F6" : INK,
-                    }}
-                  >
-                    {n}
-                  </button>
-                ))}
-              </div>
+              <SeatMap
+                seatCount={selectedTable.seatCount}
+                selectedSeat={seatNo}
+                onSelect={setSeatNo}
+              />
             ) : (
               <p className="text-[12px]" style={{ opacity: 0.5 }}>テーブルを選択してください</p>
             )}
