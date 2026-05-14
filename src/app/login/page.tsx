@@ -63,11 +63,23 @@ export default function LoginPage() {
         return;
       }
 
+      // Fetch session to get actual role for redirect
+      let redirectRole = targetRole ?? role;
+      try {
+        const res = await fetch("/api/auth/session");
+        const session = await res.json();
+        const sessionRole = session?.user?.role as Role | undefined;
+        if (sessionRole) redirectRole = sessionRole;
+      } catch {
+        // fallback to targetRole/role
+      }
+
       toast("ログインしました", "success");
-      router.push(ROLE_REDIRECT[targetRole ?? role]);
+      router.push(ROLE_REDIRECT[redirectRole]);
       router.refresh();
     } catch {
       setError("ログインに失敗しました");
+    } finally {
       setLoading(false);
     }
   }
