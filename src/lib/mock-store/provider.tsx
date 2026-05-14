@@ -49,24 +49,75 @@ export function MockStoreProvider({ children }: { children: React.ReactNode }) {
   const [state, setStateRaw] = useState<MockState>(() => buildSeed());
   const [hydrated, setHydrated] = useState(false);
 
-  // Sync NextAuth session → mock store auth
+  // Sync NextAuth session → mock store auth + ensure user exists in mock data
   const { data: session } = useSession();
 
   useEffect(() => {
     if (!session?.user) return;
-    const user = session.user as { id: string; role?: string; scopeId?: string };
+    const user = session.user as { id: string; email?: string; name?: string; role?: string; scopeId?: string };
     const role = user.role as AuthState["role"] | undefined;
     if (!role) return;
 
     setStateRaw((prev) => {
-      if (role === "player" && prev.auth.role === "player" && "playerId" in prev.auth && prev.auth.playerId === user.id) return prev;
-      if (role === "admin" && prev.auth.role === "admin" && "adminId" in prev.auth && prev.auth.adminId === user.id) return prev;
-      if (role === "shop_staff" && prev.auth.role === "shop_staff" && "staffId" in prev.auth && prev.auth.staffId === user.id) return prev;
+      let next = prev;
 
-      if (role === "player") return { ...prev, auth: { role: "player", playerId: user.id } };
-      if (role === "admin") return { ...prev, auth: { role: "admin", adminId: user.id } };
-      if (role === "shop_staff") return { ...prev, auth: { role: "shop_staff", staffId: user.id, roomId: user.scopeId ?? "" } };
-      return prev;
+      // Ensure the DB user exists in mock data so pages can find them
+      if (role === "player" && !prev.players.some((p) => p.id === user.id)) {
+        next = {
+          ...next,
+          players: [
+            ...next.players,
+            {
+              id: user.id,
+              email: user.email ?? "",
+              realNameAlpha: (user.name ?? "").toUpperCase(),
+              dateOfBirth: "1990-01-01",
+              screenName: user.name ?? "",
+              status: "active" as const,
+              registrationStage: "tier3" as const,
+              createdAt: new Date().toISOString(),
+            },
+          ],
+        };
+      }
+      if (role === "admin" && !prev.admins.some((a) => a.id === user.id)) {
+        next = {
+          ...next,
+          admins: [
+            ...next.admins,
+            {
+              id: user.id,
+              email: user.email ?? "",
+              name: user.name ?? "",
+              status: "active" as const,
+              createdAt: new Date().toISOString(),
+            },
+          ],
+        };
+      }
+      if (role === "shop_staff" && !prev.shopStaffs.some((s) => s.id === user.id)) {
+        next = {
+          ...next,
+          shopStaffs: [
+            ...next.shopStaffs,
+            {
+              id: user.id,
+              email: user.email ?? "",
+              name: user.name ?? "",
+              roomId: user.scopeId ?? "",
+              mustChangePassword: false,
+              status: "active" as const,
+              createdAt: new Date().toISOString(),
+            },
+          ],
+        };
+      }
+
+      // Set auth state
+      if (role === "player") return { ...next, auth: { role: "player", playerId: user.id } };
+      if (role === "admin") return { ...next, auth: { role: "admin", adminId: user.id } };
+      if (role === "shop_staff") return { ...next, auth: { role: "shop_staff", staffId: user.id, roomId: user.scopeId ?? "" } };
+      return next;
     });
   }, [session]);
 
