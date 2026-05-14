@@ -39,55 +39,60 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         password: { label: "Password", type: "password" },
       },
       async authorize(credentials) {
-        const parsed = loginSchema.safeParse(credentials)
-        if (!parsed.success) return null
+        try {
+          const parsed = loginSchema.safeParse(credentials)
+          if (!parsed.success) return null
 
-        const { email, password } = parsed.data
+          const { email, password } = parsed.data
 
-        // Try admin first
-        const admin = await db.admin.findUnique({ where: { email } })
-        if (admin && admin.status === "active") {
-          const valid = await bcrypt.compare(password, admin.passwordHash)
-          if (valid) {
-            return {
-              id: admin.id,
-              email: admin.email,
-              name: admin.name,
-              role: "admin" as const,
+          // Try admin first
+          const admin = await db.admin.findUnique({ where: { email } })
+          if (admin && admin.status === "active") {
+            const valid = await bcrypt.compare(password, admin.passwordHash)
+            if (valid) {
+              return {
+                id: admin.id,
+                email: admin.email,
+                name: admin.name,
+                role: "admin" as const,
+              }
             }
           }
-        }
 
-        // Try shop_staff
-        const staff = await db.shopStaff.findUnique({ where: { email } })
-        if (staff && staff.status === "active") {
-          const valid = await bcrypt.compare(password, staff.passwordHash)
-          if (valid) {
-            return {
-              id: staff.id,
-              email: staff.email,
-              name: staff.name,
-              role: "shop_staff" as const,
-              scopeId: staff.roomId,
+          // Try shop_staff
+          const staff = await db.shopStaff.findUnique({ where: { email } })
+          if (staff && staff.status === "active") {
+            const valid = await bcrypt.compare(password, staff.passwordHash)
+            if (valid) {
+              return {
+                id: staff.id,
+                email: staff.email,
+                name: staff.name,
+                role: "shop_staff" as const,
+                scopeId: staff.roomId,
+              }
             }
           }
-        }
 
-        // Try player
-        const player = await db.player.findUnique({ where: { email } })
-        if (player && player.status === "active") {
-          const valid = await bcrypt.compare(password, player.passwordHash)
-          if (valid) {
-            return {
-              id: player.id,
-              email: player.email,
-              name: player.screenName,
-              role: "player" as const,
+          // Try player
+          const player = await db.player.findUnique({ where: { email } })
+          if (player && player.status === "active") {
+            const valid = await bcrypt.compare(password, player.passwordHash)
+            if (valid) {
+              return {
+                id: player.id,
+                email: player.email,
+                name: player.screenName,
+                role: "player" as const,
+              }
             }
           }
-        }
 
-        return null
+          return null
+        } catch (error) {
+          console.error("[auth] authorize error:", error)
+          return null
+        }
       },
     }),
   ],
