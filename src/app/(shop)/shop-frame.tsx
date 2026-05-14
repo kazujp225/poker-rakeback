@@ -1,9 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import { useMockStore } from "@/lib/mock-store/provider";
-import { useRequireRole } from "@/lib/mock-store/use-require-role";
+import { usePathname } from "next/navigation";
+import { useAuth } from "@/lib/hooks/use-auth";
 import { INK, PINK, YELLOW, headingEn, BORDER } from "@/lib/theme";
 
 const tabs = [
@@ -14,12 +13,10 @@ const tabs = [
 ];
 
 export function ShopFrame({ children }: { children: React.ReactNode }) {
-  const router = useRouter();
   const pathname = usePathname();
-  const { state, signOut } = useMockStore();
-  useRequireRole("shop_staff");
+  const { user, isAuthenticated, signOut } = useAuth();
 
-  if (state.auth.role !== "shop_staff") {
+  if (!isAuthenticated || user?.role !== "shop_staff") {
     return (
       <div className="min-h-screen" style={{ background: "#0B0E11", color: INK }}>
         <div className="mx-auto max-w-[560px] p-6">
@@ -30,19 +27,11 @@ export function ShopFrame({ children }: { children: React.ReactNode }) {
     );
   }
 
-  const roomId = state.auth.roomId;
-  const staffId = state.auth.staffId;
-  const room = state.rooms.find((r) => r.id === roomId);
-  const staff = state.shopStaffs.find((s) => s.id === staffId);
-  const pendingApprovals = state.shopApprovals.filter(
-    (sa) => sa.roomId === roomId && sa.shopStatus === "pending"
-  ).length;
-
   return (
     <div className="min-h-screen pb-[72px]" style={{ background: "#0B0E11", color: INK }}>
       <header
         className="sticky top-0 z-30 border-b"
-        style={{ borderColor: BORDER, background: "rgba(11,14,17,0.95)",  }}
+        style={{ borderColor: BORDER, background: "rgba(11,14,17,0.95)" }}
       >
         <div className="mx-auto flex h-14 max-w-[560px] items-center justify-between px-4">
           <Link href="/shop/dashboard" className="flex items-center gap-2.5">
@@ -56,12 +45,11 @@ export function ShopFrame({ children }: { children: React.ReactNode }) {
           </Link>
           <div className="flex items-center gap-3">
             <div className="text-right">
-              <div className="text-[10px] font-black" style={{ color: PINK }}>{room?.name ?? "—"}</div>
-              <div className="text-[10px]" style={{ opacity: 0.5 }}>{staff?.name}</div>
+              <div className="text-[10px] font-black" style={{ color: PINK }}>{user.name}</div>
             </div>
             <button
               type="button"
-              onClick={() => { signOut(); router.push("/login"); }}
+              onClick={signOut}
               className="rounded-full border px-3 py-1 text-[10px] font-black tracking-[0.08em]"
               style={{ borderColor: "rgba(255,255,255,0.05)", color: INK }}
             >
@@ -80,7 +68,6 @@ export function ShopFrame({ children }: { children: React.ReactNode }) {
         <div className="mx-auto grid max-w-[560px] grid-cols-4">
           {tabs.map((t) => {
             const active = pathname?.startsWith(t.href);
-            const badge = t.href === "/shop/promo-approvals" && pendingApprovals > 0 ? pendingApprovals : null;
             return (
               <Link
                 key={t.href}
@@ -100,11 +87,6 @@ export function ShopFrame({ children }: { children: React.ReactNode }) {
                 >
                   {t.label}
                 </span>
-                {badge !== null && (
-                  <span className="absolute right-3 top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#dc1e32] px-1 text-[10px] font-bold text-white">
-                    {badge}
-                  </span>
-                )}
               </Link>
             );
           })}

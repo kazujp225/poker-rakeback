@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import { MockStoreProvider } from "@/lib/mock-store/provider";
+import { SessionProvider } from "@/components/auth/session-provider";
 import { Toaster } from "@/components/ui/toaster";
 
 export const metadata: Metadata = {
@@ -16,10 +17,12 @@ export default function RootLayout({
   return (
     <html lang="ja">
       <body>
-        <MockStoreProvider>
-          {children}
-          <Toaster />
-        </MockStoreProvider>
+        <SessionProvider>
+          <MockStoreProvider>
+            {children}
+            <Toaster />
+          </MockStoreProvider>
+        </SessionProvider>
       </body>
     </html>
   );

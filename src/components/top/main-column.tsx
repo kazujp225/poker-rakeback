@@ -4,7 +4,7 @@ import { DARK, INK, PINK, YELLOW, headingEn } from "@/lib/theme";
 import { formatJstDate } from "@/lib/mock-store/selectors";
 import type { Promotion } from "@/lib/mock-store/types";
 import { FramedSection } from "./framed-section";
-import { MobileAdBanner } from "./mobile-ad-banner";
+import { InlineAdCard } from "./inline-ad-card";
 
 function VerticalCardList({ items, label, accent }: { items: Promotion[]; label: string; accent: string }) {
   return (
@@ -53,18 +53,53 @@ function promotionHref(promotion?: Promotion) {
 
 export function MainColumn({
   heroPromotion,
-  spotlightPromotions,
-  campaignPromotions,
-  adPromotions,
+  allPromos,
+  allAds,
 }: {
   heroPromotion?: Promotion;
-  spotlightPromotions: Promotion[];
-  campaignPromotions: Promotion[];
-  adPromotions: Promotion[];
+  allPromos: Promotion[];
+  allAds: Promotion[];
 }) {
+  // Split promos into chunks for interleaving with ads
+  const promoChunks = chunkArray(allPromos, 2);
+  const adQueue = [...allAds];
+
+  // Build interleaved content blocks
+  const blocks: { type: "promo-section"; items: Promotion[]; index: number }[]
+    | { type: "ad"; item: Promotion }[] = [];
+
+  const contentBlocks: (
+    | { type: "promo-section"; items: Promotion[]; index: number }
+    | { type: "ad"; item: Promotion }
+  )[] = [];
+
+  for (let i = 0; i < promoChunks.length; i++) {
+    contentBlocks.push({ type: "promo-section", items: promoChunks[i], index: i });
+    // Insert an ad after each chunk (if available)
+    const ad = adQueue.shift();
+    if (ad) {
+      contentBlocks.push({ type: "ad", item: ad });
+    }
+  }
+
+  // Append remaining ads at the end
+  for (const ad of adQueue) {
+    contentBlocks.push({ type: "ad", item: ad });
+  }
+
+  const sectionTitles = ["TOPICS.", "CAMPAIGN.", "EVENT.", "MORE."];
+  const sectionBodies = [
+    "注目のプロモーションやニュースをご紹介しています。",
+    "SNSキャンペーンや登録促進企画をまとめています。",
+    "提携店舗やイベント情報をご紹介しています。",
+    "その他のプロモーション情報です。",
+  ];
+  const sectionIds = ["topics", "campaign", "event", "more"];
+
   return (
     <>
       <main>
+        {/* Hero Section */}
         <section className="relative overflow-hidden px-4 pb-6 pt-5 lg:px-3 lg:pb-5 lg:pt-6">
           <div className="mx-auto max-w-[820px] px-5 pb-6 pt-6">
             <div className="relative overflow-hidden rounded-[7px] px-4 pb-5 pt-4">
@@ -136,56 +171,38 @@ export function MainColumn({
           </div>
         </section>
 
-        {/* Mobile Ad Banner (desktop has DesktopKeyVisual instead) */}
-        <div className="lg:hidden">
-          <MobileAdBanner ads={adPromotions} />
-        </div>
+        {/* Interleaved content: promo sections with ads between them */}
+        {contentBlocks.map((block, i) => {
+          if (block.type === "ad") {
+            return <InlineAdCard key={`ad-${block.item.id}`} ad={block.item} />;
+          }
 
-        <FramedSection
-          id="topics"
-          title="TOPICS."
-          body="注目のプロモーションやニュースを縦並びでご紹介しています。"
-          background="transparent"
-        >
-          {spotlightPromotions.length > 0 ? (
-            <VerticalCardList items={spotlightPromotions} label="TOPICS" accent={PINK} />
-          ) : (
-            <div className="p-5">
-              <p className="text-[15px] font-black" style={{ color: INK }}>現在公開中のプロモーションはございません。</p>
-            </div>
-          )}
-        </FramedSection>
+          const sectionIdx = block.index;
+          const title = sectionTitles[sectionIdx % sectionTitles.length];
+          const body = sectionBodies[sectionIdx % sectionBodies.length];
+          const sectionId = sectionIds[sectionIdx % sectionIds.length];
+          const accent = sectionIdx % 2 === 0 ? PINK : YELLOW;
+          const label = sectionIdx % 2 === 0 ? "TOPICS" : "EVENT";
 
-        <FramedSection
-          id="campaign"
-          title="CAMPAIGN."
-          body="SNSキャンペーンや登録促進企画をまとめてご紹介しています。"
-          background="transparent"
-        >
-          {campaignPromotions.length > 0 ? (
-            <VerticalCardList items={campaignPromotions} label="SHARE" accent={PINK} />
-          ) : (
-            <div className="p-5">
-              <p className="text-[15px] font-black" style={{ color: INK }}>SNSキャンペーンは現在準備中です。</p>
-            </div>
-          )}
-        </FramedSection>
+          return (
+            <FramedSection
+              key={`section-${sectionIdx}`}
+              id={sectionId}
+              title={title}
+              body={body}
+              background="transparent"
+              dark={sectionIdx % 2 !== 0}
+            >
+              <VerticalCardList items={block.items} label={label} accent={accent} />
+            </FramedSection>
+          );
+        })}
 
-        <FramedSection
-          id="event"
-          title="EVENT."
-          body="提携店舗やイベント情報をご紹介しています。"
-          background="transparent"
-          dark
-        >
-          {adPromotions.length > 0 ? (
-            <VerticalCardList items={adPromotions} label="EVENT" accent={YELLOW} />
-          ) : (
-            <div className="p-5">
-              <p className="text-[15px] font-black" style={{ color: INK }}>提携店舗情報は現在準備中です。</p>
-            </div>
-          )}
-        </FramedSection>
+        {allPromos.length === 0 && allAds.length === 0 && (
+          <div className="px-4 py-12 text-center">
+            <p className="text-[15px] font-black" style={{ color: INK }}>現在公開中のコンテンツはございません。</p>
+          </div>
+        )}
       </main>
 
       <footer id="contact" className="px-4 pb-10 pt-5 lg:px-3">
@@ -236,4 +253,12 @@ export function MainColumn({
       </footer>
     </>
   );
+}
+
+function chunkArray<T>(arr: T[], size: number): T[][] {
+  const chunks: T[][] = [];
+  for (let i = 0; i < arr.length; i += size) {
+    chunks.push(arr.slice(i, i + size));
+  }
+  return chunks;
 }

@@ -1,0 +1,114 @@
+"use server"
+
+import { z } from "zod"
+import bcrypt from "bcryptjs"
+import { nanoid } from "nanoid"
+import { db } from "@/lib/db"
+import { requireAdmin } from "@/lib/auth/require-role"
+import { zEmail } from "@/lib/validations/common"
+
+// ---------------------------------------------------------------------------
+// Types
+// ---------------------------------------------------------------------------
+
+type ActionResult<T = void> =
+  | { success: true; data: T }
+  | { success: false; error: string }
+
+// ---------------------------------------------------------------------------
+// Create Shop Staff
+// ---------------------------------------------------------------------------
+
+const createStaffSchema = z.object({
+  email: zEmail,
+  name: z.string().min(1).max(100),
+  roomId: z.string().min(1),
+})
+
+export async function createShopStaff(
+  input: z.infer<typeof createStaffSchema>,
+): Promise<ActionResult<{ id: string; initialPassword: string }>> {
+  await requireAdmin()
+  const parsed = createStaffSchema.safeParse(input)
+  if (!parsed.success) return { success: false, error: "入力内容を確認してください" }
+
+  const existing = await db.shopStaff.findUnique({ where: { email: parsed.data.email } })
+  if (existing) {
+    return { success: false, error: "このメールアドレスは既に使用されています" }
+  }
+
+  const initialPassword = nanoid(12)
+  const passwordHash = await bcrypt.hash(initialPassword, 12)
+
+  const staff = await db.shopStaff.create({
+    data: {
+      email: parsed.data.email,
+      passwordHash,
+      name: parsed.data.name,
+      roomId: parsed.data.roomId,
+      mustChangePassword: true,
+    },
+  })
+
+  return { success: true, data: { id: staff.id, initialPassword } }
+}
+
+// ---------------------------------------------------------------------------
+// List Staff
+// ---------------------------------------------------------------------------
+
+export async function getShopStaffs(roomId?: string) {
+  return db.shopStaff.findMany({
+    where: {
+      ...(roomId && { roomId }),
+      status: "active",
+    },
+    select: {
+      id: true,
+      email: true,
+      name: true,
+      roomId: true,
+      mustChangePassword: true,
+      status: true,
+      createdAt: true,
+      room: { select: { id: true, name: true } },
+    },
+    orderBy: { createdAt: "desc" },
+  })
+}
+
+// ---------------------------------------------------------------------------
+// Suspend / Reactivate
+// ---------------------------------------------------------------------------
+
+export async function suspendStaff(id: string): Promise<ActionResult> {
+  await requireAdmin()
+  await db.shopStaff.update({ where: { id }, data: { status: "suspended" } })
+  return { success: true, data: undefined }
+}
+
+export async function reactivateStaff(id: string): Promise<ActionResult> {
+  await requireAdmin()
+  await db.shopStaff.update({ where: { id }, data: { status: "active" } })
+  return { success: true, data: undefined }
+}
+
+// ---------------------------------------------------------------------------
+// Reset Password
+// ---------------------------------------------------------------------------
+
+export async function resetStaffPassword(
+  id: string,
+): Promise<ActionResult<{ newPassword: string }>> {
+  await requireAdmin()
+
+  const newPassword = nanoid(12)
+  const passwordHash = await bcrypt.hash(newPassword, 12)
+
+  await db.shopStaff.update({
+    where: { id },
+    data: { passwordHash, mustChangePassword: true },
+  })
+
+  return { success: true, data: { newPassword } }
+}

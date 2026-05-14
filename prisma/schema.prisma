@@ -1,0 +1,297 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ============================================================================
+// 参照データ
+// ============================================================================
+
+model Country {
+  id           String   @id @default(cuid())
+  code         String   @unique @db.VarChar(2) // ISO 3166-1 alpha-2
+  name         String
+  timezone     String   // IANA e.g. "Asia/Manila"
+  currencyCode String   @db.VarChar(3) // ISO 4217
+  status       String   @default("active") // active | archived
+  createdAt    DateTime @default(now())
+
+  rooms         PokerRoom[]
+  exchangeRates ExchangeRate[]
+
+  @@map("countries")
+}
+
+model PokerRoom {
+  id               String   @id @default(cuid())
+  countryId        String
+  name             String
+  address          String?
+  status           String   @default("active") // active | archived
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  country          Country       @relation(fields: [countryId], references: [id])
+  tables           PokerTable[]
+  rateOptions      RateOption[]
+  shopStaffs       ShopStaff[]
+  sessions         Session[]
+
+  @@index([countryId, status])
+  @@map("poker_rooms")
+}
+
+model PokerTable {
+  id        String   @id @default(cuid())
+  roomId    String
+  name      String
+  seatCount Int      @default(9)
+  sortOrder Int      @default(0)
+  status    String   @default("active") // active | archived
+  createdAt DateTime @default(now())
+
+  room     PokerRoom @relation(fields: [roomId], references: [id])
+  sessions Session[] @relation("CurrentTable")
+
+  @@index([roomId, status])
+  @@map("poker_tables")
+}
+
+model RateOption {
+  id           String   @id @default(cuid())
+  roomId       String
+  label        String   // e.g. "1/2 NL", "2/5 NL"
+  amountMinor  Int      // smallest currency unit
+  currencyCode String   @db.VarChar(3)
+  sortOrder    Int      @default(0)
+  status       String   @default("active") // active | archived
+  createdAt    DateTime @default(now())
+
+  room PokerRoom @relation(fields: [roomId], references: [id])
+
+  @@unique([roomId, label])
+  @@index([roomId, status])
+  @@map("rate_options")
+}
+
+// ============================================================================
+// ユーザー（3ロール）
+// ============================================================================
+
+model Player {
+  id                String   @id @default(cuid())
+  email             String   @unique
+  passwordHash      String
+  realNameAlpha     String   // パスポート同一、大文字
+  dateOfBirth       String   // YYYY-MM-DD
+  screenName        String
+  phone             String?
+  status            String   @default("active") // active | suspended | deleted
+  registrationStage String   @default("tier1") // tier1 | tier2_applied | tier2_approved | tier3
+  lastActiveAt      DateTime?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  sessions    Session[]
+  ledger      PointLedgerEntry[]
+  allocations UnapprovedPointAllocation[]
+
+  @@map("players")
+}
+
+model Admin {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  name         String
+  status       String   @default("active") // active | suspended
+  createdAt    DateTime @default(now())
+
+  @@map("admins")
+}
+
+model ShopStaff {
+  id                 String   @id @default(cuid())
+  email              String   @unique
+  passwordHash       String
+  name               String
+  roomId             String
+  mustChangePassword Boolean  @default(true)
+  status             String   @default("active") // active | suspended
+  createdAt          DateTime @default(now())
+
+  room PokerRoom @relation(fields: [roomId], references: [id])
+
+  @@map("shop_staffs")
+}
+
+// ============================================================================
+// セッション管理
+// ============================================================================
+
+model Session {
+  id                     String    @id @default(cuid())
+  playerId               String
+  roomId                 String
+  status                 String    @default("active") // active | on_break | completed | force_closed
+  startedAt              DateTime
+  endedAt                DateTime?
+  totalPlayMinutes       Int?
+  totalBreakMinutes      Int?
+  endedByActorType       String?   // admin | shop_staff | player
+  endedByActorId         String?
+  currentTableId         String?
+  currentRateLabel       String?
+  currentRateAmountMinor Int?
+  currentCurrencyCode    String?   @db.VarChar(3)
+  currentSeatNo          Int?
+  createdAt              DateTime  @default(now())
+  updatedAt              DateTime  @updatedAt
+
+  player       Player       @relation(fields: [playerId], references: [id])
+  room         PokerRoom    @relation(fields: [roomId], references: [id])
+  currentTable PokerTable?  @relation("CurrentTable", fields: [currentTableId], references: [id])
+  events       SessionEvent[]
+  ledger       PointLedgerEntry[]
+
+  // NOTE: 部分ユニークインデックスはPrismaで直接表現不可。
+  // prisma db push 後に手動SQLで追加:
+  // CREATE UNIQUE INDEX IF NOT EXISTS one_active_session_per_player ON sessions(player_id) WHERE status IN ('active','on_break');
+  // CREATE UNIQUE INDEX IF NOT EXISTS one_player_per_seat ON sessions(current_table_id, current_seat_no) WHERE status IN ('active','on_break');
+
+  @@index([roomId, status])
+  @@index([playerId, status])
+  @@map("sessions")
+}
+
+model SessionEvent {
+  id                   String   @id @default(cuid())
+  sessionId            String
+  eventType            String   // start | break | resume | seat_change | transfer | end | force_end
+  occurredAt           DateTime
+  tableId              String?
+  rateLabel            String?
+  rateAmountMinor      Int?
+  currencyCode         String?  @db.VarChar(3)
+  seatNo               Int?
+  performedByActorType String   // admin | shop_staff | player
+  performedByActorId   String
+  editedByActorType    String?
+  editedByActorId      String?
+  editedAt             DateTime?
+  note                 String?
+  createdAt            DateTime @default(now())
+
+  session Session @relation(fields: [sessionId], references: [id])
+
+  @@index([sessionId, occurredAt])
+  @@map("session_events")
+}
+
+// ============================================================================
+// ポイントシステム
+// ============================================================================
+
+model Campaign {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  startDate   String   // YYYY-MM-DD
+  endDate     String   // YYYY-MM-DD
+  status      String   @default("draft") // draft | active | ended
+  createdAt   DateTime @default(now())
+
+  rules PointRule[]
+
+  @@map("campaigns")
+}
+
+model PointRule {
+  id              String   @id @default(cuid())
+  campaignId      String
+  type            String   // continuous | achievement
+  targetRoomId    String?
+  targetRateLabel String?
+  params          Json     // { minutesPerPoint, pointsPerUnit } or { thresholdMinutes, bonusPoints }
+  status          String   @default("active") // active | inactive
+  createdAt       DateTime @default(now())
+
+  campaign Campaign           @relation(fields: [campaignId], references: [id])
+  ledger   PointLedgerEntry[]
+
+  @@map("point_rules")
+}
+
+model PointLedgerEntry {
+  id                   String    @id @default(cuid())
+  playerId             String
+  entryType            String    // grant | grant_bonus | expire | exchange_reserve | exchange_confirm | exchange_cancel | adjust | point2_preload | point2_activate
+  pointsDelta          Int
+  balanceAfter         Int
+  coolStartAt          DateTime?
+  relatedSessionId     String?
+  relatedRuleId        String?
+  relatedExchangeId    String?
+  status               String    @default("pending") // pending | approved | rejected | applied
+  approvedByActorType  String?
+  approvedByActorId    String?
+  approvedAt           DateTime?
+  effectiveAt          DateTime
+  expiresAt            DateTime?
+  sourceCurrencyCode   String?   @db.VarChar(3)
+  sourceAmountMinor    Int?
+  appliedExchangeRate  Float?
+  note                 String?
+  createdAt            DateTime  @default(now())
+
+  player         Player        @relation(fields: [playerId], references: [id])
+  relatedSession Session?      @relation(fields: [relatedSessionId], references: [id])
+  relatedRule    PointRule?    @relation(fields: [relatedRuleId], references: [id])
+
+  @@index([playerId, createdAt(sort: Desc)])
+  @@index([status, entryType])
+  @@map("point_ledger_entries")
+}
+
+model UnapprovedPointAllocation {
+  id              String    @id @default(cuid())
+  playerId        String
+  promotionId     String
+  totalPoints     Int
+  remainingPoints Int
+  pointsPerHour   Int
+  requiredHours   Int
+  completedHours  Float     @default(0)
+  status          String    @default("active") // active | completed | expired | cancelled
+  activatedAt     DateTime?
+  createdAt       DateTime  @default(now())
+
+  player Player @relation(fields: [playerId], references: [id])
+
+  @@index([playerId, status])
+  @@map("unapproved_point_allocations")
+}
+
+// ============================================================================
+// 為替レート（テストプレイでは省略可だが、スキーマだけ用意）
+// ============================================================================
+
+model ExchangeRate {
+  id                   String    @id @default(cuid())
+  countryId            String
+  currencyCode         String    @db.VarChar(3)
+  pointsPerCurrencyUnit Float
+  effectiveFrom        DateTime
+  effectiveTo          DateTime?
+  createdByAdminId     String
+  createdAt            DateTime  @default(now())
+
+  country Country @relation(fields: [countryId], references: [id])
+
+  @@index([countryId, effectiveFrom])
+  @@map("exchange_rates")
+}

@@ -1,9 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import { useMockStore } from "@/lib/mock-store/provider";
-import { useRequireRole } from "@/lib/mock-store/use-require-role";
+import { usePathname } from "next/navigation";
+import { useAuth } from "@/lib/hooks/use-auth";
 import { INK, PINK, YELLOW, headingEn, BORDER } from "@/lib/theme";
 
 const tabs = [
@@ -14,20 +13,15 @@ const tabs = [
 ];
 
 export function PlayerFrame({ children }: { children: React.ReactNode }) {
-  const router = useRouter();
   const pathname = usePathname();
-  const { state, signOut } = useMockStore();
-  useRequireRole("player");
-
-  const auth = state.auth;
-  const player = auth.role === "player" ? state.players.find((p) => p.id === auth.playerId) : null;
+  const { user, signOut } = useAuth();
 
   return (
     <div className="min-h-screen pb-[72px]" style={{ background: "#0B0E11", color: INK }}>
       {/* Header */}
       <header
         className="sticky top-0 z-30 border-b"
-        style={{ borderColor: BORDER, background: "rgba(11,14,17,0.95)",  }}
+        style={{ borderColor: BORDER, background: "rgba(11,14,17,0.95)" }}
       >
         <div className="mx-auto flex h-14 max-w-[560px] items-center justify-between px-4">
           <Link href="/player/home" className="flex items-center gap-2.5">
@@ -40,13 +34,13 @@ export function PlayerFrame({ children }: { children: React.ReactNode }) {
             </div>
           </Link>
           <div className="flex items-center gap-3">
-            {player && (
-              <span className="text-[11px] font-bold" style={{ opacity: 0.5 }}>{player.screenName}</span>
+            {user && (
+              <span className="text-[11px] font-bold" style={{ opacity: 0.5 }}>{user.name}</span>
             )}
-            {player ? (
+            {user ? (
               <button
                 type="button"
-                onClick={() => { signOut(); router.push("/login"); }}
+                onClick={signOut}
                 className="rounded-full border px-3 py-1 text-[10px] font-black tracking-[0.08em]"
                 style={{ borderColor: "rgba(255,255,255,0.05)", color: INK }}
               >

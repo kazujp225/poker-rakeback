@@ -3,9 +3,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { useMockStore } from "@/lib/mock-store/provider";
+import { signIn } from "next-auth/react";
 import { toast } from "@/components/ui/toaster";
-import { nanoid } from "nanoid";
 import { z } from "zod";
 import {
   flatten,
@@ -15,7 +14,7 @@ import {
   zPassword,
   zScreenName,
 } from "@/lib/validations/common";
-import { DARK, INK, PINK, YELLOW, CREAM, headingEn, BORDER , SOFT_PINK } from "@/lib/theme";
+import { DARK, INK, PINK, YELLOW, headingEn, BORDER, SOFT_PINK } from "@/lib/theme";
 
 const signupSchema = z.object({
   email: zEmail,
@@ -40,16 +39,17 @@ const FIELDS: FieldConfig[] = [
   { key: "realName", label: "本名（アルファベット大文字）", labelEn: "REAL NAME", placeholder: "TARO YAMADA", help: "パスポート記載の英字と完全一致させてください", transform: (v) => v.toUpperCase() },
   { key: "dateOfBirth", label: "生年月日（パスポート同一）", labelEn: "DATE OF BIRTH", type: "date", placeholder: "1990-01-01", help: "パスポートに記載の生年月日と一致させてください" },
   { key: "screenName", label: "スクリーンネーム", labelEn: "SCREEN NAME", placeholder: "taro_poker" },
-  { key: "password", label: "パスワード", labelEn: "PASSWORD", type: "password", placeholder: "（モックなので適当でOK）" },
+  { key: "password", label: "パスワード", labelEn: "PASSWORD", type: "password", placeholder: "6文字以上" },
 ];
 
 export default function SignupPage() {
   const router = useRouter();
-  const { state, signInAs, setState } = useMockStore();
 
   const [values, setValues] = useState({ email: "", realName: "", dateOfBirth: "", screenName: "", password: "" });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [focusedField, setFocusedField] = useState<string | null>(null);
+  const [serverError, setServerError] = useState("");
+  const [loading, setLoading] = useState(false);
 
   function updateField(key: string, value: string) {
     setValues((prev) => ({ ...prev, [key]: value }));
@@ -62,47 +62,62 @@ export default function SignupPage() {
     }
   }
 
-  function onSubmit(e: React.FormEvent) {
+  async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
+    setServerError("");
+
     const parsed = signupSchema.safeParse(values);
     if (!parsed.success) {
       setErrors(flatten(parsed.error));
       return;
     }
-    // Check for duplicate email
-    const existingEmail = state.players.find((p) => p.email === values.email);
-    if (existingEmail) {
-      setErrors({ email: "このメールアドレスは既に登録されています" });
-      return;
-    }
     setErrors({});
+    setLoading(true);
 
-    const id = `p-${nanoid(8)}`;
-    setState((prev) => ({
-      ...prev,
-      players: [
-        ...prev.players,
-        {
-          id,
-          email: values.email,
-          realNameAlpha: values.realName,
-          dateOfBirth: values.dateOfBirth,
-          screenName: values.screenName.trim(),
-          status: "active",
-          registrationStage: "tier1",
-          createdAt: new Date().toISOString(),
-        },
-      ],
-    }));
-    signInAs({ role: "player", playerId: id });
-    toast("登録しました（①仮登録）", "success");
-    router.push("/player/home");
+    try {
+      const formData = new FormData();
+      formData.set("email", values.email);
+      formData.set("password", values.password);
+      formData.set("realName", values.realName);
+      formData.set("dateOfBirth", values.dateOfBirth);
+      formData.set("screenName", values.screenName.trim());
+
+      const { signUpPlayer } = await import("@/lib/actions/auth");
+      const result = await signUpPlayer(formData);
+
+      if (!result.success) {
+        if (result.fieldErrors) setErrors(result.fieldErrors);
+        setServerError(result.error);
+        setLoading(false);
+        return;
+      }
+
+      // Sign in after successful registration
+      const signInResult = await signIn("credentials", {
+        email: values.email,
+        password: values.password,
+        redirect: false,
+      });
+
+      if (signInResult?.error) {
+        setServerError("登録は完了しましたが、自動ログインに失敗しました。ログインページからお試しください。");
+        setLoading(false);
+        return;
+      }
+
+      toast("登録しました（①仮登録）", "success");
+      router.push("/player/home");
+      router.refresh();
+    } catch {
+      setServerError("登録処理でエラーが発生しました");
+      setLoading(false);
+    }
   }
 
   return (
     <div className="min-h-screen" style={{ background: "#0B0E11", color: INK }}>
       {/* Header */}
-      <header className="border-b" style={{ borderColor: BORDER, background: "rgba(11,14,17,0.95)",  }}>
+      <header className="border-b" style={{ borderColor: BORDER, background: "rgba(11,14,17,0.95)" }}>
         <div className="mx-auto flex h-14 max-w-[560px] items-center justify-between px-4">
           <Link href="/" className="flex items-center gap-2.5">
             <span className="flex h-8 w-8 items-center justify-center rounded-full border text-[10px] font-bold tracking-[0.08em]" style={{ borderColor: BORDER, background: YELLOW, color: INK }}>
@@ -130,7 +145,7 @@ export default function SignupPage() {
             className="inline-block rounded-full px-3 py-1 text-[10px] font-black tracking-[0.18em]"
             style={{ background: YELLOW, color: INK }}
           >
-            STEP ① — SIGN UP
+            STEP 1 — SIGN UP
           </span>
           <h1 className="mt-3" style={{ ...headingEn, color: INK, fontSize: "clamp(36px, 12vw, 56px)" }}>
             ENTRY.
@@ -142,7 +157,7 @@ export default function SignupPage() {
 
         {/* Stepper */}
         <div className="mb-6 flex items-center gap-2">
-          {["① 仮登録", "② プロモ申込", "③ カード登録"].map((step, i) => (
+          {["1. 仮登録", "2. プロモ申込", "3. カード登録"].map((step, i) => (
             <div key={step} className="flex items-center gap-2">
               {i > 0 && <div className="h-px w-4" style={{ background: "rgba(255,255,255,0.05)" }} />}
               <span
@@ -220,13 +235,18 @@ export default function SignupPage() {
             </div>
           </div>
 
+          {serverError && (
+            <p className="mt-3 text-[12px] font-bold" style={{ color: "#dc1e32" }}>{serverError}</p>
+          )}
+
           {/* Submit */}
           <button
             type="submit"
-            className="mt-5 flex h-14 w-full items-center justify-center rounded-full border text-[14px] font-black tracking-[0.12em] transition-colors"
+            disabled={loading}
+            className="mt-5 flex h-14 w-full items-center justify-center rounded-full border text-[14px] font-black tracking-[0.12em] transition-colors disabled:opacity-50"
             style={{ background: PINK, color: "#FFF8F6", borderColor: BORDER }}
           >
-            SIGN UP / 登録する
+            {loading ? "REGISTERING..." : "SIGN UP / 登録する"}
           </button>
         </form>
 

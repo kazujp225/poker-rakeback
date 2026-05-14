@@ -1,9 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import { useMockStore } from "@/lib/mock-store/provider";
-import { useRequireRole } from "@/lib/mock-store/use-require-role";
+import { usePathname } from "next/navigation";
+import { useAuth } from "@/lib/hooks/use-auth";
 import { INK, PINK, YELLOW, headingEn, BORDER } from "@/lib/theme";
 
 const tabs = [
@@ -14,12 +13,10 @@ const tabs = [
 ];
 
 export function AdminFrame({ children }: { children: React.ReactNode }) {
-  const router = useRouter();
   const pathname = usePathname();
-  const { state, signOut } = useMockStore();
-  useRequireRole("admin");
+  const { user, isAuthenticated, signOut } = useAuth();
 
-  if (state.auth.role !== "admin") {
+  if (!isAuthenticated || user?.role !== "admin") {
     return (
       <div className="min-h-screen" style={{ background: "#0B0E11", color: INK }}>
         <div className="mx-auto max-w-[560px] p-6">
@@ -30,16 +27,11 @@ export function AdminFrame({ children }: { children: React.ReactNode }) {
     );
   }
 
-  const adminId = state.auth.adminId;
-  const admin = state.admins.find((a) => a.id === adminId);
-  const pendingPromo = state.promoApplications.filter((a) => a.adminStatus === "pending").length;
-  const pendingPoints = state.ledger.filter((e) => e.status === "pending" && e.entryType === "grant").length;
-
   return (
     <div className="min-h-screen pb-[72px]" style={{ background: "#0B0E11", color: INK }}>
       <header
         className="sticky top-0 z-30 border-b"
-        style={{ borderColor: BORDER, background: "rgba(11,14,17,0.95)",  }}
+        style={{ borderColor: BORDER, background: "rgba(11,14,17,0.95)" }}
       >
         <div className="mx-auto flex h-14 max-w-[560px] items-center justify-between px-4">
           <Link href="/admin/dashboard" className="flex items-center gap-2.5">
@@ -52,10 +44,10 @@ export function AdminFrame({ children }: { children: React.ReactNode }) {
             </div>
           </Link>
           <div className="flex items-center gap-3">
-            <span className="text-[10px] font-bold" style={{ opacity: 0.5 }}>{admin?.name ?? "—"}</span>
+            <span className="text-[10px] font-bold" style={{ opacity: 0.5 }}>{user.name}</span>
             <button
               type="button"
-              onClick={() => { signOut(); router.push("/login"); }}
+              onClick={signOut}
               className="rounded-full border px-3 py-1 text-[10px] font-black tracking-[0.08em]"
               style={{ borderColor: "rgba(255,255,255,0.05)", color: INK }}
             >
@@ -74,9 +66,6 @@ export function AdminFrame({ children }: { children: React.ReactNode }) {
         <div className="mx-auto grid max-w-[560px] grid-cols-4">
           {tabs.map((t) => {
             const active = pathname?.startsWith(t.href);
-            const badge =
-              t.href === "/admin/promo-applications" && pendingPromo > 0 ? pendingPromo :
-              t.href === "/admin/point-approvals" && pendingPoints > 0 ? pendingPoints : null;
             return (
               <Link
                 key={t.href}
@@ -96,11 +85,6 @@ export function AdminFrame({ children }: { children: React.ReactNode }) {
                 >
                   {t.label}
                 </span>
-                {badge !== null && (
-                  <span className="absolute right-3 top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#dc1e32] px-1 text-[10px] font-bold text-white">
-                    {badge}
-                  </span>
-                )}
               </Link>
             );
           })}

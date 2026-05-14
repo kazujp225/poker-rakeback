@@ -1,0 +1,184 @@
+"use server"
+
+import { z } from "zod"
+import { db } from "@/lib/db"
+import { requireAdmin, requireShopContext } from "@/lib/auth/require-role"
+
+// ---------------------------------------------------------------------------
+// Types
+// ---------------------------------------------------------------------------
+
+type ActionResult<T = void> =
+  | { success: true; data: T }
+  | { success: false; error: string }
+
+// ---------------------------------------------------------------------------
+// Countries
+// ---------------------------------------------------------------------------
+
+const countrySchema = z.object({
+  code: z.string().length(2).toUpperCase(),
+  name: z.string().min(1).max(100),
+  timezone: z.string().min(1),
+  currencyCode: z.string().length(3).toUpperCase(),
+})
+
+export async function createCountry(
+  input: z.infer<typeof countrySchema>,
+): Promise<ActionResult<{ id: string }>> {
+  await requireAdmin()
+  const parsed = countrySchema.safeParse(input)
+  if (!parsed.success) return { success: false, error: "入力内容を確認してください" }
+
+  try {
+    const country = await db.country.create({ data: parsed.data })
+    return { success: true, data: { id: country.id } }
+  } catch {
+    return { success: false, error: "国の作成に失敗しました（コードが重複している可能性があります）" }
+  }
+}
+
+export async function getCountries() {
+  return db.country.findMany({
+    where: { status: "active" },
+    orderBy: { name: "asc" },
+  })
+}
+
+export async function archiveCountry(id: string): Promise<ActionResult> {
+  await requireAdmin()
+  await db.country.update({ where: { id }, data: { status: "archived" } })
+  return { success: true, data: undefined }
+}
+
+// ---------------------------------------------------------------------------
+// Poker Rooms
+// ---------------------------------------------------------------------------
+
+const roomSchema = z.object({
+  countryId: z.string().min(1),
+  name: z.string().min(1).max(200),
+  address: z.string().max(500).optional(),
+})
+
+export async function createRoom(
+  input: z.infer<typeof roomSchema>,
+): Promise<ActionResult<{ id: string }>> {
+  await requireAdmin()
+  const parsed = roomSchema.safeParse(input)
+  if (!parsed.success) return { success: false, error: "入力内容を確認してください" }
+
+  const room = await db.pokerRoom.create({ data: parsed.data })
+  return { success: true, data: { id: room.id } }
+}
+
+export async function getRooms(countryId?: string) {
+  return db.pokerRoom.findMany({
+    where: {
+      status: "active",
+      ...(countryId && { countryId }),
+    },
+    include: { country: true },
+    orderBy: { name: "asc" },
+  })
+}
+
+export async function updateRoom(
+  id: string,
+  input: Partial<z.infer<typeof roomSchema>>,
+): Promise<ActionResult> {
+  await requireAdmin()
+  await db.pokerRoom.update({ where: { id }, data: input })
+  return { success: true, data: undefined }
+}
+
+export async function archiveRoom(id: string): Promise<ActionResult> {
+  await requireAdmin()
+  await db.pokerRoom.update({ where: { id }, data: { status: "archived" } })
+  return { success: true, data: undefined }
+}
+
+// ---------------------------------------------------------------------------
+// Tables
+// ---------------------------------------------------------------------------
+
+const tableSchema = z.object({
+  roomId: z.string().min(1),
+  name: z.string().min(1).max(100),
+  seatCount: z.number().int().min(2).max(20).default(9),
+  sortOrder: z.number().int().min(0).default(0),
+})
+
+export async function createTable(
+  input: z.infer<typeof tableSchema>,
+): Promise<ActionResult<{ id: string }>> {
+  await requireShopContext(input.roomId)
+  const parsed = tableSchema.safeParse(input)
+  if (!parsed.success) return { success: false, error: "入力内容を確認してください" }
+
+  const table = await db.pokerTable.create({ data: parsed.data })
+  return { success: true, data: { id: table.id } }
+}
+
+export async function getTables(roomId: string) {
+  return db.pokerTable.findMany({
+    where: { roomId, status: "active" },
+    orderBy: { sortOrder: "asc" },
+  })
+}
+
+export async function updateTable(
+  id: string,
+  roomId: string,
+  input: { name?: string; seatCount?: number; sortOrder?: number },
+): Promise<ActionResult> {
+  await requireShopContext(roomId)
+  await db.pokerTable.update({ where: { id }, data: input })
+  return { success: true, data: undefined }
+}
+
+export async function archiveTable(id: string, roomId: string): Promise<ActionResult> {
+  await requireShopContext(roomId)
+  await db.pokerTable.update({ where: { id }, data: { status: "archived" } })
+  return { success: true, data: undefined }
+}
+
+// ---------------------------------------------------------------------------
+// Rate Options
+// ---------------------------------------------------------------------------
+
+const rateOptionSchema = z.object({
+  roomId: z.string().min(1),
+  label: z.string().min(1).max(30),
+  amountMinor: z.number().int().positive(),
+  currencyCode: z.string().length(3),
+  sortOrder: z.number().int().min(0).default(0),
+})
+
+export async function createRateOption(
+  input: z.infer<typeof rateOptionSchema>,
+): Promise<ActionResult<{ id: string }>> {
+  await requireShopContext(input.roomId)
+  const parsed = rateOptionSchema.safeParse(input)
+  if (!parsed.success) return { success: false, error: "入力内容を確認してください" }
+
+  try {
+    const rate = await db.rateOption.create({ data: parsed.data })
+    return { success: true, data: { id: rate.id } }
+  } catch {
+    return { success: false, error: "レートの作成に失敗しました（ラベルが重複している可能性があります）" }
+  }
+}
+
+export async function getRateOptions(roomId: string) {
+  return db.rateOption.findMany({
+    where: { roomId, status: "active" },
+    orderBy: { sortOrder: "asc" },
+  })
+}
+
+export async function archiveRateOption(id: string, roomId: string): Promise<ActionResult> {
+  await requireShopContext(roomId)
+  await db.rateOption.update({ where: { id }, data: { status: "archived" } })
+  return { success: true, data: undefined }
+}
