@@ -1,8 +1,6 @@
 "use client";
 
-import { useState } from "react";
-import { nanoid } from "nanoid";
-import { useMockStore } from "@/lib/mock-store/provider";
+import { useState, useEffect, useCallback } from "react";
 import { PageContainer, PageHeader } from "@/components/ui/page";
 import { Button } from "@/components/ui/button";
 import { StatusTag } from "@/components/ui/status-tag";
@@ -11,48 +9,89 @@ import { FieldLabel, FormRow, Input, Select } from "@/components/ui/input";
 import { toast } from "@/components/ui/toaster";
 import { Alert } from "@/components/ui/alert";
 import { DataTable, EmptyRow, TBody, TD, TH, THead, TR } from "@/components/ui/table";
-import { formatJst, getRoomById } from "@/lib/mock-store/selectors";
-import type { ShopStaff } from "@/lib/mock-store/types";
+import { createShopStaff, getShopStaffs } from "@/lib/actions/staff";
+import { getRooms } from "@/lib/actions/master";
 
-function generatePassword(): string {
-  return nanoid(10);
-}
+type StaffRow = {
+  id: string;
+  email: string;
+  name: string;
+  roomId: string;
+  mustChangePassword: boolean;
+  status: string;
+  createdAt: Date;
+  room: { id: string; name: string } | null;
+};
+
+type RoomOption = {
+  id: string;
+  name: string;
+};
 
 export default function AdminShopStaffsPage() {
-  const { state, setState } = useMockStore();
-  if (state.auth.role !== "admin") return null;
-
-  const activeRooms = state.rooms.filter((r) => r.status === "active");
+  const [staffs, setStaffs] = useState<StaffRow[]>([]);
+  const [rooms, setRooms] = useState<RoomOption[]>([]);
   const [addOpen, setAddOpen] = useState(false);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
-  const [roomId, setRoomId] = useState<string>(activeRooms[0]?.id ?? "");
+  const [roomId, setRoomId] = useState("");
+  const [loading, setLoading] = useState(false);
   const [generated, setGenerated] = useState<{
-    staff: ShopStaff;
+    name: string;
     password: string;
   } | null>(null);
 
-  function addStaff() {
+  const loadData = useCallback(async () => {
+    const [staffData, roomData] = await Promise.all([
+      getShopStaffs(),
+      getRooms(),
+    ]);
+    setStaffs(staffData as StaffRow[]);
+    setRooms(roomData.map((r) => ({ id: r.id, name: r.name })));
+    if (!roomId && roomData.length > 0) {
+      setRoomId(roomData[0].id);
+    }
+  }, [roomId]);
+
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
+
+  async function handleCreate() {
     if (!name.trim() || !email.trim() || !roomId) {
       toast("氏名・メール・所属ルームを入力してください", "warning");
       return;
     }
-    const password = generatePassword();
-    const newStaff: ShopStaff = {
-      id: `s-${nanoid(8)}`,
-      email: email.trim(),
-      name: name.trim(),
-      roomId,
-      mustChangePassword: true,
-      status: "active",
-      createdAt: new Date().toISOString(),
-    };
-    setState((prev) => ({ ...prev, shopStaffs: [...prev.shopStaffs, newStaff] }));
-    setGenerated({ staff: newStaff, password });
-    toast("店舗スタッフを作成しました", "success");
-    setAddOpen(false);
-    setName("");
-    setEmail("");
+    setLoading(true);
+    try {
+      const result = await createShopStaff({
+        email: email.trim(),
+        name: name.trim(),
+        roomId,
+      });
+
+      if (!result.success) {
+        toast(result.error, "warning");
+        setLoading(false);
+        return;
+      }
+
+      setGenerated({ name: name.trim(), password: result.data.initialPassword });
+      toast("店舗スタッフを作成しました", "success");
+      setAddOpen(false);
+      setName("");
+      setEmail("");
+      await loadData();
+    } catch {
+      toast("作成に失敗しました", "warning");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  function formatDate(d: Date | string) {
+    const date = typeof d === "string" ? new Date(d) : d;
+    return date.toLocaleDateString("ja-JP");
   }
 
   return (
@@ -65,7 +104,7 @@ export default function AdminShopStaffsPage() {
 
       {generated && (
         <div className="mb-4">
-          <Alert tone="success" title={`初期パスワードを発行しました: ${generated.staff.name}`}>
+          <Alert tone="success" title={`初期パスワードを発行しました: ${generated.name}`}>
             <div className="text-[14px] text-[#E5E7EB] mt-1">
               初期パスワード:
               <span className="font-mono font-bold ml-2 px-2 py-0.5 bg-transparent rounded border border-[#374151]">
@@ -96,32 +135,29 @@ export default function AdminShopStaffsPage() {
           </TR>
         </THead>
         <TBody>
-          {state.shopStaffs.length === 0 && <EmptyRow colSpan={6} />}
-          {state.shopStaffs.map((s) => {
-            const room = getRoomById(state, s.roomId);
-            return (
-              <TR key={s.id}>
-                <TD className="font-bold text-[#E5E7EB]">{s.name}</TD>
-                <TD className="text-[12px]">{s.email}</TD>
-                <TD>{room?.name ?? "-"}</TD>
-                <TD>
-                  {s.mustChangePassword ? (
-                    <StatusTag tone="warning">未変更</StatusTag>
-                  ) : (
-                    <StatusTag tone="success">変更済</StatusTag>
-                  )}
-                </TD>
-                <TD>
-                  {s.status === "active" ? (
-                    <StatusTag tone="success">有効</StatusTag>
-                  ) : (
-                    <StatusTag tone="neutral">停止中</StatusTag>
-                  )}
-                </TD>
-                <TD className="text-[12px]">{formatJst(s.createdAt)}</TD>
-              </TR>
-            );
-          })}
+          {staffs.length === 0 && <EmptyRow colSpan={6} />}
+          {staffs.map((s) => (
+            <TR key={s.id}>
+              <TD className="font-bold text-[#E5E7EB]">{s.name}</TD>
+              <TD className="text-[12px]">{s.email}</TD>
+              <TD>{s.room?.name ?? "-"}</TD>
+              <TD>
+                {s.mustChangePassword ? (
+                  <StatusTag tone="warning">未変更</StatusTag>
+                ) : (
+                  <StatusTag tone="success">変更済</StatusTag>
+                )}
+              </TD>
+              <TD>
+                {s.status === "active" ? (
+                  <StatusTag tone="success">有効</StatusTag>
+                ) : (
+                  <StatusTag tone="neutral">停止中</StatusTag>
+                )}
+              </TD>
+              <TD className="text-[12px]">{formatDate(s.createdAt)}</TD>
+            </TR>
+          ))}
         </TBody>
       </DataTable>
 
@@ -134,7 +170,9 @@ export default function AdminShopStaffsPage() {
             <Button variant="ghost" onClick={() => setAddOpen(false)}>
               キャンセル
             </Button>
-            <Button onClick={addStaff}>作成（PW発行）</Button>
+            <Button onClick={handleCreate} disabled={loading}>
+              {loading ? "作成中..." : "作成（PW発行）"}
+            </Button>
           </>
         }
       >
@@ -154,8 +192,8 @@ export default function AdminShopStaffsPage() {
         <FormRow>
           <FieldLabel required>所属ルーム</FieldLabel>
           <Select value={roomId} onChange={(e) => setRoomId(e.target.value)}>
-            {activeRooms.length === 0 && <option value="">登録済みルームがありません</option>}
-            {activeRooms.map((r) => (
+            {rooms.length === 0 && <option value="">登録済みルームがありません</option>}
+            {rooms.map((r) => (
               <option key={r.id} value={r.id}>
                 {r.name}
               </option>
