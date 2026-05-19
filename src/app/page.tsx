@@ -37,7 +37,7 @@ export default function TopPage() {
 
       <div className="mx-auto lg:grid lg:min-h-screen lg:max-w-[1600px] lg:grid-cols-[minmax(280px,0.86fr)_minmax(520px,640px)_minmax(220px,280px)]">
         <div className="hidden lg:block">
-          <DesktopKeyVisual heroPromotion={heroPromotion} adCarouselItems={desktopAdItems} />
+          <DesktopKeyVisual heroPromotion={heroPromotion} adItems={desktopAdItems} />
         </div>
 
         <div className="min-w-0 lg:border-x" style={{ borderColor: "rgba(255,255,255,0.05)" }}>

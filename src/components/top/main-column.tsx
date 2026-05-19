@@ -96,9 +96,9 @@ export function MainColumn({
   return (
     <>
       <main>
-        {/* Hero Section */}
-        <section className="relative overflow-hidden px-4 pb-6 pt-5 lg:px-3 lg:pb-5 lg:pt-6">
-          <div className="mx-auto max-w-[820px] px-5 pb-6 pt-6">
+        {/* Brand header with CTA */}
+        <section className="relative overflow-hidden px-4 pb-4 pt-5 lg:px-3 lg:pt-6">
+          <div className="mx-auto max-w-[820px] px-5 pt-6">
             <div className="relative overflow-hidden rounded-[7px] px-4 pb-5 pt-4">
               <h1 className="relative z-10 text-[clamp(52px,18vw,104px)]" style={{ ...headingEn, color: INK }}>
                 POKER
@@ -126,15 +126,34 @@ export function MainColumn({
                   LOGIN / ログイン
                 </Link>
               </div>
+            </div>
+          </div>
+        </section>
 
-              <div className="relative z-10 mt-6 p-3">
+        {/* News/Topics first (ニュース最優先) */}
+        {contentBlocks.length > 0 && contentBlocks[0].type === "promo-section" && (
+          <FramedSection
+            id="topics"
+            title="TOPICS."
+            body="注目のプロモーションやニュースをご紹介しています。"
+            background="transparent"
+            dark={false}
+          >
+            <VerticalCardList items={contentBlocks[0].items} label="TOPICS" accent={PINK} />
+          </FramedSection>
+        )}
+
+        {/* Hero visual (moved below topics) */}
+        {heroPromotion && (
+          <section className="px-4 pb-6 lg:px-3 lg:pb-5">
+            <div className="mx-auto max-w-[820px] px-5">
+              <div className="p-3">
                 <div className="flex items-center justify-between gap-3 text-[10px] font-black tracking-[0.16em]" style={{ color: PINK }}>
-                  <span>HOME</span>
-                  <span style={{ color: INK, opacity: 0.65 }}>SMARTPHONE LP</span>
+                  <span>PICK UP</span>
                 </div>
                 <div className="mt-3 relative overflow-hidden rounded-[5px]">
                   <div className="relative aspect-[16/10]">
-                    {heroPromotion?.imageKey ? (
+                    {heroPromotion.imageKey ? (
                       <Image src={heroPromotion.imageKey} alt={heroPromotion.title} fill className="object-cover" sizes="100vw" />
                     ) : (
                       <div className="flex h-full items-center justify-center px-6 text-center" style={{ ...headingEn, color: INK, fontSize: 28 }}>
@@ -143,16 +162,16 @@ export function MainColumn({
                     )}
                   </div>
                   <span className="absolute bottom-3 left-3 rounded-full px-3 py-1 text-[10px] font-black tracking-[0.16em]" style={{ background: DARK, color: SURFACE_MUTED }}>
-                    {heroPromotion ? formatPostDate(heroPromotion.displayStart) : "NOW OPEN"}
+                    {formatPostDate(heroPromotion.displayStart) || "NOW OPEN"}
                   </span>
                 </div>
                 <div className="mt-3 flex items-start justify-between gap-3">
                   <div>
                     <h2 className="text-[16px] font-black leading-6" style={{ color: INK }}>
-                      {heroPromotion?.title ?? "プレイ時間を宿泊と食事に変える、新しいリワード導線"}
+                      {heroPromotion.title}
                     </h2>
                     <p className="mt-2 text-[13px] leading-6" style={{ color: INK, opacity: 0.74 }}>
-                      {heroPromotion?.summary ?? "登録から現地利用までをワンストップでご案内いたします。"}
+                      {heroPromotion.summary ?? "登録から現地利用までをワンストップでご案内いたします。"}
                     </p>
                   </div>
                   <Link
@@ -165,11 +184,11 @@ export function MainColumn({
                 </div>
               </div>
             </div>
-          </div>
-        </section>
+          </section>
+        )}
 
-        {/* Interleaved content: promo sections with ads between them */}
-        {contentBlocks.map((block, i) => {
+        {/* Remaining interleaved content (skip first promo section already shown as topics) */}
+        {contentBlocks.slice(1).map((block, i) => {
           if (block.type === "ad") {
             return <InlineAdCard key={`ad-${block.item.id}`} ad={block.item} />;
           }

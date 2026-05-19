@@ -1,12 +1,8 @@
-"use client";
-
 import Link from "next/link";
 import Image from "next/image";
-import { useEffect, useState } from "react";
 import { INK, PINK, SURFACE_MUTED, headingEn, BORDER } from "@/lib/theme";
 import { formatJstDate } from "@/lib/mock-store/selectors";
 import type { Promotion } from "@/lib/mock-store/types";
-
 
 function formatPostDate(iso: string | undefined): string {
   if (!iso) return "";
@@ -19,30 +15,12 @@ function promotionHref(promotion?: Promotion) {
 
 export function DesktopKeyVisual({
   heroPromotion,
-  adCarouselItems,
+  adItems,
 }: {
   heroPromotion?: Promotion;
-  adCarouselItems: Promotion[];
+  adItems: Promotion[];
 }) {
-  const [adIndex, setAdIndex] = useState(0);
-
-  useEffect(() => {
-    if (adCarouselItems.length <= 1) return;
-    const timer = window.setInterval(() => {
-      setAdIndex((prev) => (prev + 1) % adCarouselItems.length);
-    }, 4000);
-    return () => window.clearInterval(timer);
-  }, [adCarouselItems.length]);
-
-  const currentAd = adCarouselItems[adIndex] ?? heroPromotion;
-
-  const moveAd = (direction: "prev" | "next") => {
-    if (adCarouselItems.length === 0) return;
-    setAdIndex((prev) => {
-      if (direction === "next") return (prev + 1) % adCarouselItems.length;
-      return (prev - 1 + adCarouselItems.length) % adCarouselItems.length;
-    });
-  };
+  const visibleAds = adItems.slice(0, 2);
 
   return (
     <div className="sticky top-0 flex min-h-screen items-stretch">
@@ -64,78 +42,46 @@ export function DesktopKeyVisual({
           </div>
 
           <div className="absolute inset-x-8 bottom-8 z-20 flex flex-col gap-3">
-            <div className="flex items-center justify-between gap-3 rounded-[4px] border bg-transparent px-4 py-2.5" style={{ borderColor: BORDER }}>
+            <div className="flex items-center gap-3 rounded-[4px] border bg-transparent px-4 py-2.5" style={{ borderColor: BORDER }}>
               <div>
                 <div className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>AD SPACE</div>
                 <div className="mt-0.5 text-[13px] font-black" style={{ color: INK }}>スポンサー広告枠</div>
               </div>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  aria-label="Previous ad"
-                  onClick={() => moveAd("prev")}
-                  className="flex h-7 w-7 items-center justify-center rounded-full border text-[12px] font-black"
-                  style={{ borderColor: BORDER, background: "transparent", color: INK }}
-                >
-                  ←
-                </button>
-                <button
-                  type="button"
-                  aria-label="Next ad"
-                  onClick={() => moveAd("next")}
-                  className="flex h-7 w-7 items-center justify-center rounded-full border text-[12px] font-black"
-                  style={{ borderColor: BORDER, background: "transparent", color: INK }}
-                >
-                  →
-                </button>
-                <span className="rounded-full px-2.5 py-0.5 text-[9px] font-black tracking-[0.14em]" style={{ background: SURFACE_MUTED, color: INK }}>AUTO 4S</span>
+            </div>
+
+            {visibleAds.map((ad) => (
+              <Link
+                key={ad.id}
+                href={ad.linkUrl ?? promotionHref(ad)}
+                className="block overflow-hidden rounded-[4px] border bg-transparent transition-shadow hover:shadow-md"
+                style={{ borderColor: BORDER }}
+              >
+                <div className="relative aspect-[5/3]">
+                  {ad.imageKey ? (
+                    <Image src={ad.imageKey} alt={ad.title} fill className="object-cover opacity-90" sizes="300px" />
+                  ) : (
+                    <div className="flex h-full items-center justify-center" style={{ ...headingEn, color: INK, fontSize: 20 }}>AD</div>
+                  )}
+                </div>
+                <div className="px-3 py-2.5">
+                  <div className="text-[9px] font-black tracking-[0.14em]" style={{ color: PINK }}>
+                    {formatPostDate(ad.displayStart)}
+                  </div>
+                  <div className="mt-1 text-[13px] font-black leading-5 line-clamp-1" style={{ color: INK }}>
+                    {ad.title}
+                  </div>
+                  <div className="mt-0.5 text-[11px] leading-4 line-clamp-1" style={{ color: INK, opacity: 0.65 }}>
+                    {ad.summary ?? ""}
+                  </div>
+                </div>
+              </Link>
+            ))}
+
+            {visibleAds.length === 0 && (
+              <div className="rounded-[4px] border bg-transparent px-4 py-6 text-center" style={{ borderColor: BORDER }}>
+                <div className="text-[13px] font-black" style={{ color: INK, opacity: 0.5 }}>広告枠</div>
               </div>
-            </div>
-
-            {[0, 1].map((offset) => {
-              const idx = (adIndex + offset) % Math.max(adCarouselItems.length, 1);
-              const ad = adCarouselItems[idx] ?? heroPromotion;
-              return (
-                <Link
-                  key={ad?.id ?? offset}
-                  href={ad?.linkUrl ?? promotionHref(ad)}
-                  className="block overflow-hidden rounded-[4px] border bg-transparent transition-shadow hover:shadow-md"
-                  style={{ borderColor: BORDER }}
-                >
-                  <div className="relative aspect-[5/3]">
-                    {ad?.imageKey ? (
-                      <Image src={ad.imageKey} alt={ad.title} fill className="object-cover opacity-90" sizes="300px" />
-                    ) : (
-                      <div className="flex h-full items-center justify-center" style={{ ...headingEn, color: INK, fontSize: 20 }}>AD</div>
-                    )}
-                  </div>
-                  <div className="px-3 py-2.5">
-                    <div className="text-[9px] font-black tracking-[0.14em]" style={{ color: PINK }}>
-                      {formatPostDate(ad?.displayStart)}
-                    </div>
-                    <div className="mt-1 text-[13px] font-black leading-5 line-clamp-1" style={{ color: INK }}>
-                      {ad?.title ?? "スポンサー広告"}
-                    </div>
-                    <div className="mt-0.5 text-[11px] leading-4 line-clamp-1" style={{ color: INK, opacity: 0.65 }}>
-                      {ad?.summary ?? ""}
-                    </div>
-                  </div>
-                </Link>
-              );
-            })}
-
-            <div className="flex justify-center gap-1.5">
-              {adCarouselItems.map((item, index) => (
-                <span
-                  key={item.id}
-                  className="block h-1.5 rounded-full transition-all"
-                  style={{
-                    width: index === adIndex ? 22 : 8,
-                    background: index === adIndex ? PINK : "rgba(255,255,255,0.15)",
-                  }}
-                />
-              ))}
-            </div>
+            )}
           </div>
         </div>
       </div>
