@@ -172,8 +172,9 @@ ALTER TABLE exchange_rates
 **campaigns**: `id`, `name`, `description?`, `start_date`, `end_date`, `status`(draft/active/ended), `created_at`
 
 **point_rules**: `id`, `campaign_id FK`, `type`(continuous/achievement), `target_room_id FK?`, `target_rate_label?`, `params jsonb`, `status`, `created_at`
-- `params` 例: continuous=`{ minutes_per_point: 6, points_per_unit: 1 }`、achievement=`{ threshold_minutes: 3000, bonus_points: 500 }`
+- `params` 例: continuous=`{ minutes_per_point: 10, points_per_unit: 1 }`（デフォルト1pt/10分）、achievement=`{ threshold_minutes: 3000, bonus_points: 500 }`
 - 型別に Zod スキーマを用意して入出力検証
+- ポイント計算ロジックは `src/lib/points/calculate.ts` の `calculateSessionPointsV2` を参照
 
 #### point_ledger_entries（台帳、重要）
 
@@ -313,18 +314,20 @@ ALTER TABLE exchange_rates
 ```
 [preloaded] ── プレイヤーが商品を選択 ──▶ [mission_active]
                                                │
-                                         稼働時間を消化
+                                         稼働時間を消化（FIFO順）
                                                │
                                     ┌──────────┼──────────┐
                                  完了          期限切れ    キャンセル
                               [completed]    [expired]   [cancelled]
 ```
 
-- 未承認ポイントはプロモーション経由で事前配布
+- 未承認ポイントは `UnapprovedPointAllocation` 経由で事前配布（プロモーション紐付き）
 - プレイヤーは商品（ホテル等）を先に選び、稼働時間でミッションをクリア
 - 商品ごとに1時間あたりのポイント消化量が異なる（管理者設定）
-- ミッション消化中は通常ポイントの蓄積が停止
-- 達成後に通常ポイント蓄積が再開
+- **FIFO消化**: 複数ミッションがある場合、古い割当から順に稼働時間を消化
+- **ミッション消化中は通常ポイント（continuous）の蓄積が停止**
+- 全ミッション消化完了後に通常ポイント蓄積が再開
+- 計算ロジック: `calculateSessionPointsV2`（`src/lib/points/calculate.ts`）が通常ポイントとミッションポイントの両方を統合計算
 
 ---
 
@@ -361,7 +364,8 @@ ALTER TABLE exchange_rates
 
 ### 実装方針
 
-- NextAuth v5 のセッション JWT に `role`, `scope_id`（shop の場合 roomId / player の場合 playerId）を格納
+- NextAuth v5 Credentials プロバイダー、JWT ストラテジー。ログインは統一フォーム（email + password）1つで、ロールはサーバー側で自動判定（admin → shop_staff → player の優先順で検索）
+- セッション JWT に `role`, `scope_id`（shop の場合 roomId / player の場合 playerId）を格納
 - 共通ヘルパ: `requireRole(roles[])`, `requireShopContext()`, `requirePlayerOwnership(ownerId)`
 - Prisma アクセスは `db.shopScoped(ctx)` 経由で `roomId = ctx.roomId` を自動注入
 
@@ -529,7 +533,7 @@ shop.approvePoints / admin.approvePoints ─▶ 残高反映 ─▶ /player/poin
 | アクション | 権限 | 入力 |
 |---|---|---|
 | `signUpPlayer` | 未認証 | email/password/realNameAlpha/screenName |
-| `signIn` | 未認証 | email/password/role |
+| `signIn` | 未認証 | email/password（統一ログインフォーム、ロールはサーバー側で自動判定） |
 | `requestPasswordReset` | 未認証 | email |
 | `changePassword` | 全 | currentPw/newPw（shop_staff は `must_change_password` を下ろす） |
 
@@ -562,7 +566,7 @@ shop.approvePoints / admin.approvePoints ─▶ 残高反映 ─▶ /player/poin
 
 ### 10.1 席ステータス可視化UI（`/shop/dashboard`）
 
-**基本**: 「テーブルカード」に席バッジのグリッド。タップでボトムシート（モバイル/縦）またはポップオーバー（PC）にアクションメニュー。
+**基本**: `SeatMap` コンポーネント（`src/components/ui/seat-map.tsx`）によるビジュアル席マップ。テーブルごとに席をタップで選択し、ボトムシート（モバイル/縦）またはポップオーバー（PC）でアクションメニューを表示。
 
 **色**（DESIGN.md準拠）
 - アクティブ: `#2864f0` 背景・白文字
@@ -633,33 +637,32 @@ PH Manila C   [却下] 満席予約
 
 ### 10.5 トップページ（`/`）
 
-縦スクロール型（BLUFF&Catch参考）:
+縦スクロール型（水平カルーセルなし）。**ニュース・トピックスを最優先表示**:
 
 ```
+ニュース・トピックス（最優先、最新順リスト）
+────────
 Hero Slot（promotions.kind=ad, placement=top_hero）
 ────────
-注目プロモーション（promotions.kind=promo、カード横スクロール/3カラム）
+注目プロモーション（promotions.kind=promo、カード縦並び）
 ────────
 Inline広告（promotions.kind=ad, placement=inline）
 ────────
 大型トーナメント情報（画像左＋テキスト右 / モバイル縦）
-────────
-ニュース・お知らせ
-────────
-Inline広告
 ────────
 CTA（未ログイン時「新規登録」Primary）
 ────────
 Footer（公式LINE含む）
 ```
 
+- ダークテーマ + セマンティックカラートークンで統一
 - Promotion Accent `#06c755` はプロモCTAのみに使用
 - `next/image` + `priority` はHeroのみ
 
 ### 10.6 その他要点
 
 - **プレイヤーホーム**: 上部「次の行動カード」（段階別CTA）、中段ポイント残高＋有効期限、下段 最近稼働3件＋プロモ2件
-- **稼働開始**: 国→ルーム（承認済のみ）→テーブル→席（タップ選択）→レート（店舗マスターから選択）、直前値を localStorage で復元
+- **稼働開始**: 国→ルーム（承認済のみ）→テーブル→席（SeatMapコンポーネントによるビジュアルタップ選択、テキスト入力ではない `src/components/ui/seat-map.tsx`）→レート（`rate_options` 店舗マスターからの選択式、自由入力不可）、直前値を localStorage で復元
 - **店舗支払サマリ**: 期間フィルタ + プレイヤー別表 + 合計行固定
 - **管理者ポイント承認**: 一括チェック + 「選択項目を承認」
 
@@ -733,7 +736,7 @@ export async function updateSessionEvent(input: Input) {
 
 ## 14. ナビゲーション
 
-- **全ロール共通: スマートフォンファースト設計**
+- **全ロール共通: スマートフォンファースト設計**。共通 `AppFrame` コンポーネント（`src/components/app-frame.tsx`）でボトムタブナビゲーションを提供。ロール別に `player-frame.tsx` / `shop-frame.tsx` / `admin-frame.tsx` でラップ
 - **プレイヤー**: ボトムタブ4項目（ホーム / 稼働 / ポイント / マイページ）
 - **店舗スタッフ**: ボトムタブ3項目（席ダッシュボード / プロモ認証 / その他）。「その他」内にプレイヤー / 稼働履歴 / ポイント承認 / 支払金額 / テーブル を集約
 - **管理者**: ボトムタブ4項目（ダッシュボード / 運用 / マスタ / その他）。「運用」内にプロモ承認 / ポイント承認 / 交換承認。「その他」内にポイント設計 / コンテンツ。pending件数バッジ
@@ -804,7 +807,7 @@ export async function updateSessionEvent(input: Input) {
 ```
 poker-rakeback/
 ├── docs/
-├── prisma/schema.prisma
+├── prisma/schema.prisma             # PostgreSQL（Prisma ORM）
 ├── src/
 │   ├── app/
 │   │   ├── (public)/               # 未ログイン含む: トップ・プロモ詳細・ログイン・登録
@@ -820,11 +823,15 @@ poker-rakeback/
 │   │   └── layout.tsx
 │   ├── components/                 # UI primitives（DESIGN.md準拠）
 │   ├── lib/
-│   │   ├── actions/{auth,player,shop,admin}/<resource>.ts
+│   │   ├── actions/                # Server Actions（ミューテーション第一選択）
+│   │   │   ├── types.ts            # ActionResult<T> 共通型
+│   │   │   └── {auth,player,shop,admin}/<resource>.ts
 │   │   ├── auth/
 │   │   ├── db/                     # Prisma client + shopScoped ヘルパ
 │   │   ├── time/                   # TZ ユーティリティ
-│   │   ├── points/                 # 計算エンジン（純粋関数）
+│   │   ├── points/                 # 計算エンジン（純粋関数、calculateSessionPointsV2）
+│   │   ├── types/
+│   │   │   └── role.ts             # Role 型定義（共有）
 │   │   ├── fx/                     # 換算レート取得
 │   │   ├── images/                 # プレゼンドURL発行
 │   │   └── validations/{common,<resource>}.ts
@@ -835,3 +842,10 @@ poker-rakeback/
 ├── public/
 └── ...
 ```
+
+### 18.1 データ層の実装方針
+
+- **DB**: PostgreSQL + Prisma ORM（実DBアクセス、Mockではない）
+- **ミューテーション**: Server Actions パターンを第一選択（ADR-010）
+- **共通型**: `ActionResult<T>`（`src/lib/actions/types.ts`）、`Role`（`src/lib/types/role.ts`）
+- **クライアント状態**: React Context + localStorage でUI状態を管理（セッション選択値の復元等）
