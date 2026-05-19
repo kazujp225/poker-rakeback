@@ -4,14 +4,7 @@ import { z } from "zod"
 import { db } from "@/lib/db"
 import { requireAuth } from "@/lib/auth/require-role"
 import { zSeatNo } from "@/lib/validations/common"
-
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
-
-type ActionResult<T = void> =
-  | { success: true; data: T }
-  | { success: false; error: string }
+import type { ActionResult } from "./types"
 
 // ---------------------------------------------------------------------------
 // Start Session
@@ -25,6 +18,7 @@ const startSessionSchema = z.object({
   currencyCode: z.string().length(3),
   seatNo: zSeatNo,
   startedAt: z.string().datetime(),
+  playerId: z.string().min(1).optional(),
 })
 
 export async function startSession(
@@ -40,8 +34,17 @@ export async function startSession(
     return { success: false, error: "入力内容を確認してください" }
   }
 
-  const { roomId, tableId, rateLabel, rateAmountMinor, currencyCode, seatNo, startedAt } = parsed.data
-  const playerId = user.role === "player" ? user.id : input.roomId // admin case needs playerId passed
+  const { roomId, tableId, rateLabel, rateAmountMinor, currencyCode, seatNo, startedAt, playerId: inputPlayerId } = parsed.data
+
+  let playerId: string
+  if (user.role === "player") {
+    playerId = user.id
+  } else {
+    if (!inputPlayerId) {
+      return { success: false, error: "管理者はplayerIdを指定してください" }
+    }
+    playerId = inputPlayerId
+  }
 
   try {
     const session = await db.$transaction(async (tx) => {
@@ -106,6 +109,9 @@ export async function pauseSession(sessionId: string): Promise<ActionResult> {
     await db.$transaction(async (tx) => {
       const session = await tx.session.findUnique({ where: { id: sessionId } })
       if (!session) throw new Error("セッションが見つかりません")
+      if (user.role === "player" && session.playerId !== user.id) {
+        throw new Error("他のプレイヤーのセッションは操作できません")
+      }
       if (session.status !== "active") throw new Error("アクティブなセッションのみ休憩できます")
 
       await tx.session.update({
@@ -142,6 +148,9 @@ export async function resumeSession(sessionId: string): Promise<ActionResult> {
     await db.$transaction(async (tx) => {
       const session = await tx.session.findUnique({ where: { id: sessionId } })
       if (!session) throw new Error("セッションが見つかりません")
+      if (user.role === "player" && session.playerId !== user.id) {
+        throw new Error("他のプレイヤーのセッションは操作できません")
+      }
       if (session.status !== "on_break") throw new Error("休憩中のセッションのみ再開できます")
 
       await tx.session.update({
@@ -181,6 +190,9 @@ export async function endSession(sessionId: string): Promise<ActionResult> {
         include: { events: { orderBy: { occurredAt: "asc" } } },
       })
       if (!session) throw new Error("セッションが見つかりません")
+      if (user.role === "player" && session.playerId !== user.id) {
+        throw new Error("他のプレイヤーのセッションは操作できません")
+      }
       if (session.status !== "active" && session.status !== "on_break") {
         throw new Error("アクティブまたは休憩中のセッションのみ終了できます")
       }
@@ -318,6 +330,9 @@ export async function changeSeat(
     await db.$transaction(async (tx) => {
       const session = await tx.session.findUnique({ where: { id: sessionId } })
       if (!session) throw new Error("セッションが見つかりません")
+      if (user.role === "player" && session.playerId !== user.id) {
+        throw new Error("他のプレイヤーのセッションは操作できません")
+      }
       if (session.status !== "active") {
         throw new Error("アクティブなセッションのみ席変更できます")
       }

@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { nanoid } from "nanoid";
 import { useMockStore } from "@/lib/mock-store/provider";
-import { INK, PINK, YELLOW, CREAM, headingEn, BORDER } from "@/lib/theme";
+import { INK, PINK, SURFACE_MUTED, SURFACE_TRANSPARENT, headingEn, BORDER, inputCls } from "@/lib/theme";
 import { toast } from "@/components/ui/toaster";
 import { MockResetButton } from "@/components/mock-reset-button";
 import { zCardNumber, zIsoDate } from "@/lib/validations/common";
@@ -14,8 +14,6 @@ import {
   getPlayerCardForRoom,
   getShopApprovalsForApplication,
 } from "@/lib/mock-store/selectors";
-
-const inputCls = "w-full rounded-[3px] border px-4 py-3 text-[14px] outline-none focus:ring-2 focus:ring-[#E8192C]/30";
 
 export default function ProfilePage() {
   const { state, setState } = useMockStore();
@@ -204,7 +202,7 @@ export default function ProfilePage() {
 }
 
 function StepBadge({ label, active, done }: { label: string; active: boolean; done: boolean }) {
-  const bg = done ? PINK : active ? YELLOW : "#22262E";
+  const bg = done ? PINK : active ? SURFACE_MUTED : "#22262E";
   const fg = done ? "#fff" : active ? INK : "#999";
   return (
     <span
@@ -288,7 +286,7 @@ function Tier2Card({
   const statusBadge = hasActive
     ? application?.adminStatus === "approved"
       ? { text: "管理者承認済", bg: "#e6f9ec", fg: "#00772f" }
-      : { text: "管理者承認待ち", bg: YELLOW, fg: INK }
+      : { text: "管理者承認待ち", bg: SURFACE_MUTED, fg: INK }
     : { text: "未申込", bg: "#22262E", fg: "#999" };
 
   return (
@@ -316,8 +314,8 @@ function Tier2Card({
           <div
             className="rounded-[3px] border px-4 py-3"
             style={{
-              borderColor: application.adminStatus === "approved" ? "#00772f" : YELLOW,
-              background: application.adminStatus === "approved" ? "#e6f9ec" : CREAM,
+              borderColor: application.adminStatus === "approved" ? "#00772f" : SURFACE_MUTED,
+              background: application.adminStatus === "approved" ? "#e6f9ec" : SURFACE_TRANSPARENT,
             }}
           >
             <p className="text-[13px]">
@@ -334,7 +332,7 @@ function Tier2Card({
                   sa.shopStatus === "approved"
                     ? { text: "承認", bg: "#e6f9ec", fg: "#00772f" }
                     : sa.shopStatus === "pending"
-                    ? { text: "認証待ち", bg: YELLOW, fg: INK }
+                    ? { text: "認証待ち", bg: SURFACE_MUTED, fg: INK }
                     : { text: `却下${sa.rejectReason ? `（${sa.rejectReason}）` : ""}`, bg: "#fce4ec", fg: "#c62828" };
                 return (
                   <div

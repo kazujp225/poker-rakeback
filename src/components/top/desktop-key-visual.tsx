@@ -3,7 +3,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { useEffect, useState } from "react";
-import { INK, PINK, YELLOW, headingEn, BORDER } from "@/lib/theme";
+import { INK, PINK, SURFACE_MUTED, headingEn, BORDER } from "@/lib/theme";
 import { formatJstDate } from "@/lib/mock-store/selectors";
 import type { Promotion } from "@/lib/mock-store/types";
 
@@ -88,7 +88,7 @@ export function DesktopKeyVisual({
                 >
                   →
                 </button>
-                <span className="rounded-full px-2.5 py-0.5 text-[9px] font-black tracking-[0.14em]" style={{ background: YELLOW, color: INK }}>AUTO 4S</span>
+                <span className="rounded-full px-2.5 py-0.5 text-[9px] font-black tracking-[0.14em]" style={{ background: SURFACE_MUTED, color: INK }}>AUTO 4S</span>
               </div>
             </div>
 

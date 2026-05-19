@@ -341,47 +341,6 @@ function StatCard({ label, value, tone }: { label: string; value: number; tone: 
   );
 }
 
-function LegendDot({ className }: { className: string }) {
-  return <span className={"inline-block h-3 w-3 rounded-full " + className}></span>;
-}
-
-function SeatCell({ info, onClick }: { info: SeatInfo; onClick: () => void }) {
-  const base = "aspect-square w-full min-h-[84px] rounded-[2px] flex flex-col items-center justify-center transition-all";
-  if (info.status === "active") {
-    return (
-      <button
-        onClick={onClick}
-        className={base + " bg-[#2864f0] text-white shadow-[0_2px_8px_rgba(40,100,240,0.25)] hover:brightness-110"}
-      >
-        <span className="text-[11px] opacity-80">#{info.seatNo}</span>
-        <span className="text-[13px] font-bold mt-0.5 text-center px-1 truncate max-w-full">{info.playerName ?? "-"}</span>
-        <span className="text-[10px] opacity-80 mt-0.5">アクティブ</span>
-      </button>
-    );
-  }
-  if (info.status === "on_break") {
-    return (
-      <button
-        onClick={onClick}
-        className={base + " bg-[#888888] text-[#E5E7EB] hover:brightness-105"}
-      >
-        <span className="text-[11px] opacity-80">#{info.seatNo}</span>
-        <span className="text-[13px] font-bold mt-0.5 text-center px-1 truncate max-w-full">{info.playerName ?? "-"}</span>
-        <span className="text-[10px] opacity-80 mt-0.5">休憩中</span>
-      </button>
-    );
-  }
-  return (
-    <button
-      onClick={onClick}
-      className={base + " bg-[#22262E] text-[#6B7280] border border-dashed border-[#374151] hover:bg-[#2A2E36]"}
-    >
-      <span className="text-[11px]">#{info.seatNo}</span>
-      <span className="text-[10px] mt-1">空席</span>
-    </button>
-  );
-}
-
 function TransferModal({
   open,
   onClose,

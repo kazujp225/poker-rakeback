@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { nanoid } from "nanoid";
 import { useMockStore } from "@/lib/mock-store/provider";
-import { DARK, INK, PINK, YELLOW, CREAM, headingEn, BORDER } from "@/lib/theme";
+import { DARK, INK, PINK, SURFACE_MUTED, SURFACE_TRANSPARENT, headingEn, BORDER, inputCls } from "@/lib/theme";
 import { toast } from "@/components/ui/toaster";
 import { ConfirmModal, Modal } from "@/components/ui/modal";
 import type { SessionEvent, SessionEventType } from "@/lib/mock-store/types";
@@ -21,8 +21,6 @@ import {
   getTableById,
   getTablesInRoom,
 } from "@/lib/mock-store/selectors";
-
-const inputCls = "w-full rounded-[3px] border px-4 py-3 text-[14px] outline-none focus:ring-2 focus:ring-[#E8192C]/30";
 
 export default function ActiveSessionPage() {
   const router = useRouter();
@@ -216,15 +214,15 @@ export default function ActiveSessionPage() {
   return (
     <div
       className="min-h-screen px-4 py-10"
-      style={{ background: isBreak ? CREAM : "#0B0E11", color: INK }}
+      style={{ background: isBreak ? SURFACE_TRANSPARENT : "#0B0E11", color: INK }}
     >
       <div className="max-w-3xl mx-auto">
         {/* Status + timer card */}
         <div
           className="rounded-[6px] border-2 px-6 py-8 mb-6"
           style={{
-            borderColor: isBreak ? YELLOW : INK,
-            background: isBreak ? YELLOW : "#1A1D24",
+            borderColor: isBreak ? SURFACE_MUTED : INK,
+            background: isBreak ? SURFACE_MUTED : "#1A1D24",
           }}
         >
           {/* Status + seat */}
@@ -235,7 +233,7 @@ export default function ActiveSessionPage() {
                 className="inline-block rounded-full px-3 py-1 text-[11px] font-black tracking-[0.18em]"
                 style={
                   isBreak
-                    ? { background: DARK, color: YELLOW }
+                    ? { background: DARK, color: SURFACE_MUTED }
                     : { background: PINK, color: "#FFF8F6" }
                 }
               >
@@ -286,7 +284,7 @@ export default function ActiveSessionPage() {
           ) : (
             <button
               className="w-full rounded-full border-2 px-6 py-4 text-[15px] font-bold transition-opacity hover:opacity-80"
-              style={{ borderColor: BORDER, background: YELLOW, color: INK }}
+              style={{ borderColor: BORDER, background: SURFACE_MUTED, color: INK }}
               onClick={onBreak}
             >
               休憩にする

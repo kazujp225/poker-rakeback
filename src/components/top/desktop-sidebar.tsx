@@ -1,12 +1,12 @@
 import Link from "next/link";
-import { INK, PINK, YELLOW, SAGE, headingEn } from "@/lib/theme";
+import { INK, PINK, SURFACE_MUTED, SURFACE_DARK, headingEn } from "@/lib/theme";
 
 export function DesktopSidebar({ navItems }: { navItems: { href: string; label: string }[] }) {
   return (
-    <aside className="sticky top-0 hidden h-screen self-start border-l lg:block" style={{ borderColor: "rgba(255,255,255,0.05)", background: SAGE }}>
+    <aside className="sticky top-0 hidden h-screen self-start border-l lg:block" style={{ borderColor: "rgba(255,255,255,0.05)", background: SURFACE_DARK }}>
       <div className="flex h-screen flex-col px-6 py-8 text-white">
         <div className="rounded-[6px] border px-4 py-4" style={{ borderColor: "rgba(255,255,255,0.03)", background: "rgba(255,255,255,0.03)" }}>
-          <div className="text-[10px] font-black tracking-[0.2em]" style={{ color: YELLOW }}>OFFICIAL MENU</div>
+          <div className="text-[10px] font-black tracking-[0.2em]" style={{ color: SURFACE_MUTED }}>OFFICIAL MENU</div>
           <div className="mt-3 text-[28px]" style={{ ...headingEn, color: "#FFF8F6" }}>MENU.</div>
         </div>
 
@@ -27,7 +27,7 @@ export function DesktopSidebar({ navItems }: { navItems: { href: string; label: 
         </nav>
 
         <div className="mt-auto rounded-[6px] border p-4" style={{ borderColor: "rgba(255,255,255,0.03)", background: "rgba(255,255,255,0.03)" }}>
-          <div className="text-[10px] font-black tracking-[0.2em]" style={{ color: YELLOW }}>START</div>
+          <div className="text-[10px] font-black tracking-[0.2em]" style={{ color: SURFACE_MUTED }}>START</div>
           <Link
             href="/signup"
             className="mt-4 flex h-12 items-center justify-center rounded-full border text-[12px] font-black tracking-[0.12em]"
@@ -38,7 +38,7 @@ export function DesktopSidebar({ navItems }: { navItems: { href: string; label: 
           <Link
             href="/login"
             className="mt-3 flex h-12 items-center justify-center rounded-full border text-[12px] font-black tracking-[0.12em]"
-            style={{ background: YELLOW, color: INK, borderColor: "rgba(255,255,255,0.03)" }}
+            style={{ background: SURFACE_MUTED, color: INK, borderColor: "rgba(255,255,255,0.03)" }}
           >
             LOGIN
           </Link>

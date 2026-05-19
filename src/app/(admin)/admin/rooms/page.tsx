@@ -32,7 +32,6 @@ export default function AdminRoomsPage() {
       toast("ルーム名を入力してください", "warning");
       return;
     }
-    const now = new Date().toISOString();
     const newRoom: PokerRoom = {
       id: `r-${nanoid(8)}`,
       countryId: selectedCountry,
@@ -40,7 +39,6 @@ export default function AdminRoomsPage() {
       address: newAddress.trim() || undefined,
       status: "active",
     };
-    void now;
     setState((prev) => ({ ...prev, rooms: [...prev.rooms, newRoom] }));
     toast("ルームを追加しました", "success");
     setAddOpen(false);

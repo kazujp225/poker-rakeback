@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { nanoid } from "nanoid";
 import { useMockStore } from "@/lib/mock-store/provider";
-import { INK, PINK, CREAM, headingEn, BORDER } from "@/lib/theme";
+import { INK, PINK, SURFACE_TRANSPARENT, headingEn, BORDER, inputCls } from "@/lib/theme";
 import { SeatMap } from "@/components/ui/seat-map";
 import { toast } from "@/components/ui/toaster";
 import { z } from "zod";
@@ -30,8 +30,6 @@ const selectStyle = {
   background: "transparent",
   color: INK,
 } as const;
-
-const inputCls = "w-full rounded-[3px] border px-4 py-3 text-[14px] outline-none focus:ring-2 focus:ring-[#E8192C]/30";
 
 export default function SessionStartPage() {
   const router = useRouter();

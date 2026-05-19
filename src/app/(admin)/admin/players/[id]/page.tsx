@@ -5,8 +5,9 @@ import { use } from "react";
 import { useMockStore } from "@/lib/mock-store/provider";
 import { PageContainer, PageHeader, SectionHeader } from "@/components/ui/page";
 import { Card } from "@/components/ui/card";
-import { StatusTag, type StatusTone } from "@/components/ui/status-tag";
+import { StatusTag } from "@/components/ui/status-tag";
 import { DataTable, EmptyRow, TBody, TD, TH, THead, TR } from "@/components/ui/table";
+import { StageTag } from "@/components/ui/stage-tag";
 import {
   formatJst,
   formatJstDate,
@@ -15,8 +16,6 @@ import {
   getPlayerBalance,
   getRoomById,
 } from "@/lib/mock-store/selectors";
-import type { RegistrationStage } from "@/lib/mock-store/types";
-
 export default function AdminPlayerDetailPage({
   params,
 }: {
@@ -229,13 +228,3 @@ export default function AdminPlayerDetailPage({
   );
 }
 
-function StageTag({ stage }: { stage: RegistrationStage }) {
-  const map: Record<RegistrationStage, { label: string; tone: StatusTone }> = {
-    tier1: { label: "①仮登録", tone: "neutral" },
-    tier2_applied: { label: "②承認待ち", tone: "warning" },
-    tier2_approved: { label: "②承認済", tone: "info" },
-    tier3: { label: "③稼働可", tone: "success" },
-  };
-  const { label, tone } = map[stage];
-  return <StatusTag tone={tone}>{label}</StatusTag>;
-}

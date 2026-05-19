@@ -3,34 +3,16 @@
 import { useState } from "react";
 import { nanoid } from "nanoid";
 import { useMockStore } from "@/lib/mock-store/provider";
-import { DARK, INK, PINK, YELLOW, CREAM, headingEn, BORDER , SOFT_PINK } from "@/lib/theme";
+import { DARK, INK, PINK, SURFACE_MUTED, headingEn, BORDER } from "@/lib/theme";
 import { toast } from "@/components/ui/toaster";
 import { ConfirmModal } from "@/components/ui/modal";
+import { StatusPill } from "@/components/ui/status-pill";
 import { formatJst, getPlayerBalance } from "@/lib/mock-store/selectors";
-
-function StatusPill({ status, label }: { status: string; label: string }) {
-  const map: Record<string, { bg: string; fg: string }> = {
-    requested: { bg: YELLOW, fg: INK },
-    approved: { bg: PINK, fg: "#fff" },
-    rejected: { bg: "#c4233b", fg: "#fff" },
-    completed: { bg: "#00963c", fg: "#fff" },
-    cancelled: { bg: "rgba(255,255,255,0.05)", fg: INK },
-  };
-  const s = map[status] ?? { bg: "rgba(255,255,255,0.05)", fg: INK };
-  return (
-    <span
-      className="inline-block rounded-full px-2.5 py-0.5 text-[10px] font-black tracking-[0.08em]"
-      style={{ background: s.bg, color: s.fg }}
-    >
-      {label}
-    </span>
-  );
-}
 
 function CategoryPill({ category }: { category: string }) {
   const map: Record<string, { text: string; bg: string; fg: string }> = {
     lodging: { text: "宿泊", bg: PINK, fg: "#fff" },
-    meal: { text: "食事", bg: YELLOW, fg: INK },
+    meal: { text: "食事", bg: SURFACE_MUTED, fg: INK },
   };
   const s = map[category] ?? { text: "その他", bg: "rgba(255,255,255,0.05)", fg: INK };
   return (

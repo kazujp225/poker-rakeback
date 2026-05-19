@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useMockStore } from "@/lib/mock-store/provider";
-import { INK, PINK, YELLOW, CREAM, headingEn, BORDER } from "@/lib/theme";
+import { INK, PINK, SURFACE_MUTED, SURFACE_TRANSPARENT, headingEn, BORDER } from "@/lib/theme";
 import {
   formatJst,
   formatMinutes,
@@ -40,7 +40,7 @@ export default function SessionIndexPage() {
       {active ? (
         <div
           className="rounded-[6px] border-2 px-6 py-6 mb-6"
-          style={{ borderColor: YELLOW, background: "transparent" }}
+          style={{ borderColor: SURFACE_MUTED, background: "transparent" }}
         >
           <div className="flex items-center justify-between mb-3">
             <span

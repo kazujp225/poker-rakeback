@@ -3,8 +3,7 @@
 import { useSession, signOut as nextAuthSignOut } from "next-auth/react"
 import { useRouter } from "next/navigation"
 import { useCallback } from "react"
-
-type Role = "player" | "admin" | "shop_staff"
+import type { Role } from "@/lib/types/role"
 
 type AuthUser = {
   id: string

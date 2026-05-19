@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { INK, PINK, YELLOW, headingEn, BORDER } from "@/lib/theme";
+import { INK, PINK, SURFACE_MUTED, headingEn, BORDER } from "@/lib/theme";
 import type { Promotion } from "@/lib/mock-store/types";
 
 export function MobileAdBanner({ ads }: { ads: Promotion[] }) {
@@ -31,7 +31,7 @@ export function MobileAdBanner({ ads }: { ads: Promotion[] }) {
           <div className="flex items-center gap-2">
             <span
               className="inline-block rounded-full px-2.5 py-0.5 text-[9px] font-black tracking-[0.18em]"
-              style={{ background: YELLOW, color: INK }}
+              style={{ background: SURFACE_MUTED, color: INK }}
             >
               AD
             </span>
@@ -85,7 +85,7 @@ export function MobileAdBanner({ ads }: { ads: Promotion[] }) {
               ) : (
                 <div
                   className="flex h-full items-center justify-center"
-                  style={{ background: `linear-gradient(135deg, ${YELLOW}, ${PINK})` }}
+                  style={{ background: `linear-gradient(135deg, ${SURFACE_MUTED}, ${PINK})` }}
                 >
                   <span style={{ ...headingEn, color: "#FFF8F6", fontSize: 22 }}>AD</span>
                 </div>

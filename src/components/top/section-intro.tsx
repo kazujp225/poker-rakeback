@@ -1,4 +1,4 @@
-import { INK, YELLOW, headingEn } from "@/lib/theme";
+import { INK, SURFACE_MUTED, headingEn } from "@/lib/theme";
 
 export function SectionIntro({
   id,

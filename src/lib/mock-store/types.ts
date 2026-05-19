@@ -1,8 +1,9 @@
 // モックストアの型定義。docs/system-design.md のデータモデルを TypeScript で表現。
 // バックエンド無しのためUUIDではなく nanoid を使用、日時は ISO 文字列。
 
-export type ActorType = "admin" | "shop_staff" | "player";
-export type Role = ActorType;
+import type { Role } from "@/lib/types/role";
+export type { Role };
+export type ActorType = Role;
 
 export type RegistrationStage =
   | "tier1"

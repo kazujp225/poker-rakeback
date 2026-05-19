@@ -1,6 +1,5 @@
 import type { NextAuthConfig } from "next-auth"
-
-type Role = "player" | "admin" | "shop_staff"
+import type { Role } from "@/lib/types/role"
 
 export const authConfig = {
   providers: [],

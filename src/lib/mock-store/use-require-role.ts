@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
-import type { Role } from "./types";
+import type { Role } from "@/lib/types/role";
 
 /**
  * NextAuth セッションの role が expected と一致しない場合にログインへ戻す。

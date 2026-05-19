@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useMockStore } from "@/lib/mock-store/provider";
-import { DARK, INK, PINK, YELLOW, headingEn, BORDER } from "@/lib/theme";
+import { DARK, INK, PINK, SURFACE_MUTED, headingEn, BORDER } from "@/lib/theme";
 import {
   formatJst,
   getActiveSessionOfPlayer,
@@ -106,7 +106,7 @@ export default function PlayerHomePage() {
         {/* Next Action Card */}
         <div
           className="mb-6 rounded-[6px] border p-5"
-          style={{ borderColor: BORDER, background: YELLOW }}
+          style={{ borderColor: BORDER, background: SURFACE_MUTED }}
         >
           <div className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>
             NEXT ACTION

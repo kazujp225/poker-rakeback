@@ -4,6 +4,7 @@ import { z } from "zod"
 import bcrypt from "bcryptjs"
 import { db } from "@/lib/db"
 import { signIn } from "@/lib/auth"
+import { requireAuth } from "@/lib/auth/require-role"
 import {
   zEmail,
   zPassword,
@@ -138,6 +139,13 @@ export async function changeShopStaffPassword(
   staffId: string,
   formData: FormData,
 ): Promise<ActionResult> {
+  const user = await requireAuth()
+  const isAdmin = user.role === "admin"
+  const isOwnStaff = user.role === "shop_staff" && user.id === staffId
+  if (!isAdmin && !isOwnStaff) {
+    return { success: false, error: "この操作の権限がありません" }
+  }
+
   const raw = {
     currentPassword: formData.get("currentPassword"),
     newPassword: formData.get("newPassword"),

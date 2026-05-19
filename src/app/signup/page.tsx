@@ -14,7 +14,7 @@ import {
   zPassword,
   zScreenName,
 } from "@/lib/validations/common";
-import { DARK, INK, PINK, YELLOW, headingEn, BORDER, SOFT_PINK } from "@/lib/theme";
+import { DARK, INK, PINK, SURFACE_MUTED, headingEn, BORDER, SURFACE_SECONDARY } from "@/lib/theme";
 
 const signupSchema = z.object({
   email: zEmail,
@@ -120,7 +120,7 @@ export default function SignupPage() {
       <header className="border-b" style={{ borderColor: BORDER, background: "rgba(11,14,17,0.95)" }}>
         <div className="mx-auto flex h-14 max-w-[560px] items-center justify-between px-4">
           <Link href="/" className="flex items-center gap-2.5">
-            <span className="flex h-8 w-8 items-center justify-center rounded-full border text-[10px] font-bold tracking-[0.08em]" style={{ borderColor: BORDER, background: YELLOW, color: INK }}>
+            <span className="flex h-8 w-8 items-center justify-center rounded-full border text-[10px] font-bold tracking-[0.08em]" style={{ borderColor: BORDER, background: SURFACE_MUTED, color: INK }}>
               PB
             </span>
             <div>
@@ -143,7 +143,7 @@ export default function SignupPage() {
         <div className="mb-8">
           <span
             className="inline-block rounded-full px-3 py-1 text-[10px] font-black tracking-[0.18em]"
-            style={{ background: YELLOW, color: INK }}
+            style={{ background: SURFACE_MUTED, color: INK }}
           >
             STEP 1 — SIGN UP
           </span>
@@ -163,7 +163,7 @@ export default function SignupPage() {
               <span
                 className="inline-block rounded-full px-2.5 py-1 text-[10px] font-black tracking-[0.06em]"
                 style={{
-                  background: i === 0 ? SOFT_PINK : "transparent",
+                  background: i === 0 ? SURFACE_SECONDARY : "transparent",
                   color: i === 0 ? "#fff" : "rgba(255,255,255,0.3)",
                   border: `1px solid ${i === 0 ? "rgba(255,255,255,0.15)" : "rgba(255,255,255,0.05)"}`,
                 }}

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { useRef } from "react";
-import { INK, PINK, YELLOW, headingEn } from "@/lib/theme";
+import { INK, PINK, SURFACE_MUTED, headingEn } from "@/lib/theme";
 import { formatJstDate } from "@/lib/mock-store/selectors";
 import type { Promotion } from "@/lib/mock-store/types";
 

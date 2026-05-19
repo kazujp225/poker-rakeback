@@ -3,14 +3,7 @@
 import { z } from "zod"
 import { db } from "@/lib/db"
 import { requireAdmin, requireShopContext } from "@/lib/auth/require-role"
-
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
-
-type ActionResult<T = void> =
-  | { success: true; data: T }
-  | { success: false; error: string }
+import type { ActionResult } from "./types"
 
 // ---------------------------------------------------------------------------
 // Countries
@@ -47,8 +40,12 @@ export async function getCountries() {
 
 export async function archiveCountry(id: string): Promise<ActionResult> {
   await requireAdmin()
-  await db.country.update({ where: { id }, data: { status: "archived" } })
-  return { success: true, data: undefined }
+  try {
+    await db.country.update({ where: { id }, data: { status: "archived" } })
+    return { success: true, data: undefined }
+  } catch {
+    return { success: false, error: "国のアーカイブに失敗しました" }
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -88,14 +85,25 @@ export async function updateRoom(
   input: Partial<z.infer<typeof roomSchema>>,
 ): Promise<ActionResult> {
   await requireAdmin()
-  await db.pokerRoom.update({ where: { id }, data: input })
-  return { success: true, data: undefined }
+  const parsed = roomSchema.partial().safeParse(input)
+  if (!parsed.success) return { success: false, error: "入力内容を確認してください" }
+
+  try {
+    await db.pokerRoom.update({ where: { id }, data: parsed.data })
+    return { success: true, data: undefined }
+  } catch {
+    return { success: false, error: "ルームの更新に失敗しました" }
+  }
 }
 
 export async function archiveRoom(id: string): Promise<ActionResult> {
   await requireAdmin()
-  await db.pokerRoom.update({ where: { id }, data: { status: "archived" } })
-  return { success: true, data: undefined }
+  try {
+    await db.pokerRoom.update({ where: { id }, data: { status: "archived" } })
+    return { success: true, data: undefined }
+  } catch {
+    return { success: false, error: "ルームのアーカイブに失敗しました" }
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -133,14 +141,22 @@ export async function updateTable(
   input: { name?: string; seatCount?: number; sortOrder?: number },
 ): Promise<ActionResult> {
   await requireShopContext(roomId)
-  await db.pokerTable.update({ where: { id }, data: input })
-  return { success: true, data: undefined }
+  try {
+    await db.pokerTable.update({ where: { id }, data: input })
+    return { success: true, data: undefined }
+  } catch {
+    return { success: false, error: "テーブルの更新に失敗しました" }
+  }
 }
 
 export async function archiveTable(id: string, roomId: string): Promise<ActionResult> {
   await requireShopContext(roomId)
-  await db.pokerTable.update({ where: { id }, data: { status: "archived" } })
-  return { success: true, data: undefined }
+  try {
+    await db.pokerTable.update({ where: { id }, data: { status: "archived" } })
+    return { success: true, data: undefined }
+  } catch {
+    return { success: false, error: "テーブルのアーカイブに失敗しました" }
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -179,6 +195,10 @@ export async function getRateOptions(roomId: string) {
 
 export async function archiveRateOption(id: string, roomId: string): Promise<ActionResult> {
   await requireShopContext(roomId)
-  await db.rateOption.update({ where: { id }, data: { status: "archived" } })
-  return { success: true, data: undefined }
+  try {
+    await db.rateOption.update({ where: { id }, data: { status: "archived" } })
+    return { success: true, data: undefined }
+  } catch {
+    return { success: false, error: "レートのアーカイブに失敗しました" }
+  }
 }

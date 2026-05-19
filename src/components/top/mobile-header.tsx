@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { INK, PINK, YELLOW, BORDER } from "@/lib/theme";
+import { INK, PINK, SURFACE_MUTED, BORDER } from "@/lib/theme";
 import { BrandMark } from "./brand-mark";
 
 export function MobileHeader({
@@ -20,7 +20,7 @@ export function MobileHeader({
     >
       <div className="mx-auto flex h-16 max-w-[820px] items-center justify-between px-4">
         <Link href="/" className="flex items-center gap-3" onClick={() => setMenuOpen(false)}>
-          <span className="flex h-9 w-9 items-center justify-center rounded-full border text-[11px] font-bold tracking-[0.08em]" style={{ borderColor: BORDER, background: YELLOW, color: INK }}>
+          <span className="flex h-9 w-9 items-center justify-center rounded-full border text-[11px] font-bold tracking-[0.08em]" style={{ borderColor: BORDER, background: SURFACE_MUTED, color: INK }}>
             PB
           </span>
           <div>

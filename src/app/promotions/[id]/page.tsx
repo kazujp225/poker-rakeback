@@ -10,7 +10,7 @@ import Image from "next/image";
 import { use } from "react";
 import { useMockStore } from "@/lib/mock-store/provider";
 import { formatJstDate } from "@/lib/mock-store/selectors";
-import { DARK, INK, PINK, YELLOW, headingEn, BORDER , SOFT_PINK } from "@/lib/theme";
+import { DARK, INK, PINK, SURFACE_MUTED, headingEn, BORDER , SURFACE_SECONDARY } from "@/lib/theme";
 import type { Promotion } from "@/lib/mock-store/types";
 
 type MetaRow = { label: string; value: string };
@@ -32,7 +32,7 @@ function getKindConfig(kind: Promotion["kind"]) {
     enTitle: "AD SLOT.",
     ctaLabel: "CONTACT / 広告主へ問い合わせ",
     ctaBg: INK,
-    ctaFg: YELLOW,
+    ctaFg: SURFACE_MUTED,
   } as const;
 }
 
@@ -89,7 +89,7 @@ export default function PromotionDetailPage({
             className="inline-flex h-12 items-center justify-between px-4 font-franklin italic font-black"
             style={{
               background: DARK,
-              color: YELLOW,
+              color: SURFACE_MUTED,
               fontSize: 14,
               letterSpacing: "0.04em",
               minWidth: 240,
@@ -111,7 +111,7 @@ export default function PromotionDetailPage({
     item.kind === "promo" ? getPromoCtaHref(isPlayerLoggedIn) : "#";
   const bg = "transparent";
   const fg = INK;
-  const accent = item.kind === "promo" ? PINK : YELLOW;
+  const accent = item.kind === "promo" ? PINK : SURFACE_MUTED;
 
   return (
     <div className="min-h-screen" style={{ background: bg, color: fg }}>

@@ -10,7 +10,8 @@ const loginSchema = z.object({
   password: z.string().min(1),
 })
 
-type Role = "player" | "admin" | "shop_staff"
+import type { Role } from "@/lib/types/role"
+export type { Role }
 
 export type SessionUser = {
   id: string
@@ -89,8 +90,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           }
 
           return null
-        } catch (error) {
-          console.error("[auth] authorize error:", error)
+        } catch {
           return null
         }
       },

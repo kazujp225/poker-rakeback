@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { nanoid } from "nanoid";
 import { useMockStore } from "@/lib/mock-store/provider";
-import { DARK, INK, PINK, YELLOW, CREAM, headingEn, BORDER } from "@/lib/theme";
+import { DARK, INK, PINK, SURFACE_MUTED, SURFACE_TRANSPARENT, headingEn, BORDER } from "@/lib/theme";
 import { toast } from "@/components/ui/toaster";
 import { getCountryById, formatJstDate } from "@/lib/mock-store/selectors";
 import type { TimeSlot } from "@/lib/mock-store/types";

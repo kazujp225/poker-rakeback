@@ -1,6 +1,6 @@
 "use client";
 
-import { PINK, YELLOW } from "@/lib/theme";
+import { PINK, SURFACE_MUTED } from "@/lib/theme";
 
 type SeatInfo = {
   seatNo: number;
@@ -50,46 +50,18 @@ const SEAT_LAYOUTS: Record<number, { top: number; left: number }[]> = {
     { top: 6, left: 32 },   // 9: dealer left
   ],
   10: [
-    { top: 6, left: 66 },   // 1
-    { top: 30, left: 95 },  // 2
-    { top: 65, left: 95 },  // 3
-    { top: 92, left: 78 },  // 4
-    { top: 92, left: 56 },  // 5
-    { top: 92, left: 34 },  // 6
-    { top: 65, left: 5 },   // 7 (was missing in old, added for 10)
-    { top: 92, left: 12 },  // re-sort below
-    { top: 30, left: 5 },   // 9
-    { top: 6, left: 34 },   // 10
+    { top: 6, left: 67 },   // 1: top-right
+    { top: 32, left: 95 },  // 2: right-upper
+    { top: 68, left: 95 },  // 3: right-lower
+    { top: 92, left: 78 },  // 4: bottom-right
+    { top: 92, left: 56 },  // 5: bottom-center-right
+    { top: 92, left: 34 },  // 6: bottom-center-left
+    { top: 92, left: 12 },  // 7: bottom-left
+    { top: 68, left: 5 },   // 8: left-lower
+    { top: 32, left: 5 },   // 9: left-upper
+    { top: 6, left: 33 },   // 10: top-left
   ],
 };
-
-// For 10 seats, recalculate properly
-SEAT_LAYOUTS[10] = [
-  { top: 6, left: 66 },   // 1
-  { top: 30, left: 95 },  // 2
-  { top: 65, left: 95 },  // 3
-  { top: 92, left: 76 },  // 4
-  { top: 92, left: 56 },  // 5
-  { top: 92, left: 36 },  // 6
-  { top: 65, left: 5 },   // 7
-  { top: 30, left: 5 },   // 8
-  { top: 6, left: 20 },   // 9 (was wrong)
-  { top: 6, left: 44 },   // actually 10 should be between 9 and dealer
-];
-
-// Fix 10: dealer top-center, 1=right of dealer, clockwise
-SEAT_LAYOUTS[10] = [
-  { top: 6, left: 67 },   // 1: top-right
-  { top: 32, left: 95 },  // 2: right-upper
-  { top: 68, left: 95 },  // 3: right-lower
-  { top: 92, left: 78 },  // 4: bottom-right
-  { top: 92, left: 56 },  // 5: bottom-center-right
-  { top: 92, left: 34 },  // 6: bottom-center-left
-  { top: 92, left: 12 },  // 7: bottom-left
-  { top: 68, left: 5 },   // 8: left-lower
-  { top: 32, left: 5 },   // 9: left-upper
-  { top: 6, left: 33 },   // 10: top-left
-];
 
 function getPositions(count: number): { top: string; left: string }[] {
   const layout = SEAT_LAYOUTS[count];
@@ -137,9 +109,9 @@ export function SeatMap({
           top: "1%",
           width: 32,
           height: 32,
-          borderColor: YELLOW,
+          borderColor: SURFACE_MUTED,
           background: "rgba(255,200,0,0.15)",
-          color: YELLOW,
+          color: SURFACE_MUTED,
         }}
       >
         <span className="text-[10px] font-black">D</span>

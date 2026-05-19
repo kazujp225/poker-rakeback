@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { use, useMemo, useState } from "react";
+import { nanoid } from "nanoid";
 import { useMockStore } from "@/lib/mock-store/provider";
 import { PageContainer, PageHeader } from "@/components/ui/page";
 import { Card } from "@/components/ui/card";
@@ -19,6 +20,7 @@ import {
   getSessionEvents,
   getTableById,
 } from "@/lib/mock-store/selectors";
+import { buildSessionEndUpdates } from "@/lib/points/calculate";
 import type { SessionEvent, SessionEventType, SessionStatus } from "@/lib/mock-store/types";
 
 const statusTone: Record<SessionStatus, "info" | "warning" | "success" | "danger"> = {
@@ -110,56 +112,60 @@ export default function ShopSessionDetailPage({ params }: { params: Promise<{ id
 
   function forceEnd() {
     const now = new Date().toISOString();
-    const computed = computePlayMinutes(state, session!.id);
-    const grantedPoints = Math.floor(computed.playMinutes / 6);
-    setState((prev) => ({
-      ...prev,
-      sessionEvents: [
-        ...prev.sessionEvents,
-        {
-          id: `se-${Math.random().toString(36).slice(2, 10)}`,
-          sessionId: session!.id,
-          eventType: "force_end",
-          occurredAt: now,
-          performedByActorType: "shop_staff",
-          performedByActorId: staffId,
-        },
-      ],
-      sessions: prev.sessions.map((s) =>
-        s.id === session!.id
-          ? {
-              ...s,
-              status: "force_closed",
-              endedAt: now,
-              totalPlayMinutes: computed.playMinutes,
-              totalBreakMinutes: computed.breakMinutes,
-              endedByActorType: "shop_staff",
-              endedByActorId: staffId,
-            }
-          : s
-      ),
-      // H-6: 強制終了でも稼働分は pending で付与
-      ledger: grantedPoints > 0
-        ? [
-            ...prev.ledger,
-            {
-              id: `le-${Math.random().toString(36).slice(2, 10)}`,
-              playerId: session!.playerId,
-              entryType: "grant",
-              pointsDelta: grantedPoints,
-              balanceAfter: 0,
-              relatedSessionId: session!.id,
-              relatedRuleId: "pr-1",
-              status: "pending",
-              effectiveAt: now,
-              createdAt: now,
-            },
-          ]
-        : prev.ledger,
-    }));
+
+    const preCalc = buildSessionEndUpdates(state, {
+      playerId: session!.playerId,
+      sessionId: session!.id,
+      now,
+    });
+
+    setState((prev) => {
+      const { playMinutes, breakMinutes } = computePlayMinutes(prev, session!.id);
+      const { newLedger, newAllocations } = buildSessionEndUpdates(prev, {
+        playerId: session!.playerId,
+        sessionId: session!.id,
+        now,
+      });
+
+      return {
+        ...prev,
+        sessionEvents: [
+          ...prev.sessionEvents,
+          {
+            id: `se-${nanoid(8)}`,
+            sessionId: session!.id,
+            eventType: "force_end",
+            occurredAt: now,
+            performedByActorType: "shop_staff",
+            performedByActorId: staffId,
+          },
+        ],
+        sessions: prev.sessions.map((s) =>
+          s.id === session!.id
+            ? {
+                ...s,
+                status: "force_closed",
+                endedAt: now,
+                totalPlayMinutes: playMinutes,
+                totalBreakMinutes: breakMinutes,
+                endedByActorType: "shop_staff",
+                endedByActorId: staffId,
+              }
+            : s
+        ),
+        ledger: newLedger,
+        unapprovedPointAllocations: newAllocations,
+      };
+    });
+
+    const r = preCalc.result;
+    const grantedPoints = r.regularGrant?.points ?? 0;
+    const missionInfo = r.missionConsumptions.length > 0
+      ? `ミッション${r.totalMissionMinutes}分消化 / `
+      : "";
     toast(
       "セッションを強制終了しました" +
-        (grantedPoints > 0 ? `（承認待ち ${grantedPoints}pt）` : ""),
+        `（${missionInfo}${grantedPoints > 0 ? `承認待ち ${grantedPoints}pt` : "ポイント対象なし"}）`,
       "warning"
     );
     setEndOpen(false);

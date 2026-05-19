@@ -6,14 +6,7 @@ import { nanoid } from "nanoid"
 import { db } from "@/lib/db"
 import { requireAdmin } from "@/lib/auth/require-role"
 import { zEmail } from "@/lib/validations/common"
-
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
-
-type ActionResult<T = void> =
-  | { success: true; data: T }
-  | { success: false; error: string }
+import type { ActionResult } from "./types"
 
 // ---------------------------------------------------------------------------
 // Create Shop Staff
@@ -58,6 +51,7 @@ export async function createShopStaff(
 // ---------------------------------------------------------------------------
 
 export async function getShopStaffs(roomId?: string) {
+  await requireAdmin()
   return db.shopStaff.findMany({
     where: {
       ...(roomId && { roomId }),
@@ -83,14 +77,22 @@ export async function getShopStaffs(roomId?: string) {
 
 export async function suspendStaff(id: string): Promise<ActionResult> {
   await requireAdmin()
-  await db.shopStaff.update({ where: { id }, data: { status: "suspended" } })
-  return { success: true, data: undefined }
+  try {
+    await db.shopStaff.update({ where: { id }, data: { status: "suspended" } })
+    return { success: true, data: undefined }
+  } catch {
+    return { success: false, error: "スタッフの停止に失敗しました" }
+  }
 }
 
 export async function reactivateStaff(id: string): Promise<ActionResult> {
   await requireAdmin()
-  await db.shopStaff.update({ where: { id }, data: { status: "active" } })
-  return { success: true, data: undefined }
+  try {
+    await db.shopStaff.update({ where: { id }, data: { status: "active" } })
+    return { success: true, data: undefined }
+  } catch {
+    return { success: false, error: "スタッフの再有効化に失敗しました" }
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -102,13 +104,17 @@ export async function resetStaffPassword(
 ): Promise<ActionResult<{ newPassword: string }>> {
   await requireAdmin()
 
-  const newPassword = nanoid(12)
-  const passwordHash = await bcrypt.hash(newPassword, 12)
+  try {
+    const newPassword = nanoid(12)
+    const passwordHash = await bcrypt.hash(newPassword, 12)
 
-  await db.shopStaff.update({
-    where: { id },
-    data: { passwordHash, mustChangePassword: true },
-  })
+    await db.shopStaff.update({
+      where: { id },
+      data: { passwordHash, mustChangePassword: true },
+    })
 
-  return { success: true, data: { newPassword } }
+    return { success: true, data: { newPassword } }
+  } catch {
+    return { success: false, error: "パスワードのリセットに失敗しました" }
+  }
 }

@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { cn } from "@/lib/cn";
 
 type ToastTone = "info" | "success" | "warning" | "danger";
-type Toast = { id: number; text: string; tone: ToastTone };
+type Toast = { id: string; text: string; tone: ToastTone };
 
 export function Toaster() {
   const [toasts, setToasts] = useState<Toast[]>([]);
@@ -12,7 +12,7 @@ export function Toaster() {
   useEffect(() => {
     function onShow(e: Event) {
       const ce = e as CustomEvent<{ text: string; tone: ToastTone }>;
-      const id = Date.now() + Math.random();
+      const id = crypto.randomUUID();
       setToasts((prev) => [...prev, { id, ...ce.detail }]);
       setTimeout(() => {
         setToasts((prev) => prev.filter((t) => t.id !== id));

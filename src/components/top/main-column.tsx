@@ -1,6 +1,6 @@
 import Link from "next/link";
 import Image from "next/image";
-import { DARK, INK, PINK, YELLOW, headingEn } from "@/lib/theme";
+import { DARK, INK, PINK, SURFACE_MUTED, headingEn } from "@/lib/theme";
 import { formatJstDate } from "@/lib/mock-store/selectors";
 import type { Promotion } from "@/lib/mock-store/types";
 import { FramedSection } from "./framed-section";
@@ -19,7 +19,7 @@ function VerticalCardList({ items, label, accent }: { items: Promotion[]; label:
             )}
             <div className="p-4">
               <div className="flex items-center gap-2 mb-2">
-                <span className="rounded-full px-2.5 py-0.5 text-[9px] font-black tracking-[0.14em]" style={{ background: accent, color: accent === YELLOW ? INK : "#FFF8F6" }}>
+                <span className="rounded-full px-2.5 py-0.5 text-[9px] font-black tracking-[0.14em]" style={{ background: accent, color: accent === SURFACE_MUTED ? INK : "#FFF8F6" }}>
                   {label}
                 </span>
                 {item.displayStart && (
@@ -65,9 +65,6 @@ export function MainColumn({
   const adQueue = [...allAds];
 
   // Build interleaved content blocks
-  const blocks: { type: "promo-section"; items: Promotion[]; index: number }[]
-    | { type: "ad"; item: Promotion }[] = [];
-
   const contentBlocks: (
     | { type: "promo-section"; items: Promotion[]; index: number }
     | { type: "ad"; item: Promotion }
@@ -145,7 +142,7 @@ export function MainColumn({
                       </div>
                     )}
                   </div>
-                  <span className="absolute bottom-3 left-3 rounded-full px-3 py-1 text-[10px] font-black tracking-[0.16em]" style={{ background: DARK, color: YELLOW }}>
+                  <span className="absolute bottom-3 left-3 rounded-full px-3 py-1 text-[10px] font-black tracking-[0.16em]" style={{ background: DARK, color: SURFACE_MUTED }}>
                     {heroPromotion ? formatPostDate(heroPromotion.displayStart) : "NOW OPEN"}
                   </span>
                 </div>
@@ -161,7 +158,7 @@ export function MainColumn({
                   <Link
                     href={promotionHref(heroPromotion)}
                     className="shrink-0 rounded-full px-4 py-2 text-[11px] font-black tracking-[0.14em]"
-                    style={{ background: YELLOW, color: INK }}
+                    style={{ background: SURFACE_MUTED, color: INK }}
                   >
                     OPEN
                   </Link>
@@ -181,7 +178,7 @@ export function MainColumn({
           const title = sectionTitles[sectionIdx % sectionTitles.length];
           const body = sectionBodies[sectionIdx % sectionBodies.length];
           const sectionId = sectionIds[sectionIdx % sectionIds.length];
-          const accent = sectionIdx % 2 === 0 ? PINK : YELLOW;
+          const accent = sectionIdx % 2 === 0 ? PINK : SURFACE_MUTED;
           const label = sectionIdx % 2 === 0 ? "TOPICS" : "EVENT";
 
           return (

@@ -2,21 +2,21 @@
 
 import { db } from "@/lib/db"
 import { requireAuth, requireAdmin, requirePlayer } from "@/lib/auth/require-role"
-
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
-
-type ActionResult<T = void> =
-  | { success: true; data: T }
-  | { success: false; error: string }
+import type { ActionResult } from "./types"
 
 // ---------------------------------------------------------------------------
 // Player Balance
 // ---------------------------------------------------------------------------
 
 export async function getPlayerBalance(playerId: string): Promise<number> {
-  const latest = await db.pointLedgerEntry.findFirst({
+  return getPlayerBalanceWithTx(db, playerId)
+}
+
+async function getPlayerBalanceWithTx(
+  client: { pointLedgerEntry: typeof db.pointLedgerEntry },
+  playerId: string,
+): Promise<number> {
+  const latest = await client.pointLedgerEntry.findFirst({
     where: {
       playerId,
       status: { in: ["approved", "applied"] },
@@ -116,7 +116,8 @@ export async function approvePoints(
       const playerUpdates = new Map<string, number>()
 
       for (const entry of entries) {
-        const currentBalance = playerUpdates.get(entry.playerId) ?? await getPlayerBalance(entry.playerId)
+        const cached = playerUpdates.get(entry.playerId)
+        const currentBalance = cached ?? await getPlayerBalanceWithTx(tx, entry.playerId)
         const newBalance = currentBalance + entry.pointsDelta
         playerUpdates.set(entry.playerId, newBalance)
 

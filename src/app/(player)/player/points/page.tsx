@@ -2,30 +2,13 @@
 
 import Link from "next/link";
 import { useMockStore } from "@/lib/mock-store/provider";
-import { INK, PINK, YELLOW, CREAM, headingEn, BORDER } from "@/lib/theme";
+import { INK, PINK, SURFACE_MUTED, SURFACE_TRANSPARENT, headingEn, BORDER } from "@/lib/theme";
+import { StatusPill } from "@/components/ui/status-pill";
 import {
   formatJst,
   getPendingPointsOfPlayer,
   getPlayerBalance,
 } from "@/lib/mock-store/selectors";
-
-function StatusPill({ status }: { status: string }) {
-  const map: Record<string, { text: string; bg: string; fg: string }> = {
-    applied: { text: "確定", bg: "#00963c", fg: "#fff" },
-    pending: { text: "承認待ち", bg: YELLOW, fg: INK },
-    approved: { text: "承認済", bg: PINK, fg: "#fff" },
-    rejected: { text: "却下", bg: "#c4233b", fg: "#fff" },
-  };
-  const s = map[status] ?? { text: status, bg: "rgba(255,255,255,0.05)", fg: INK };
-  return (
-    <span
-      className="inline-block rounded-full px-2.5 py-0.5 text-[10px] font-black tracking-[0.08em]"
-      style={{ background: s.bg, color: s.fg }}
-    >
-      {s.text}
-    </span>
-  );
-}
 
 function entryTypeLabel(entryType: string): string {
   const labels: Record<string, string> = {

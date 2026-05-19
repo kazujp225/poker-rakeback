@@ -10,7 +10,7 @@ function isPublic(pathname: string): boolean {
   )
 }
 
-type Role = "player" | "admin" | "shop_staff"
+import type { Role } from "@/lib/types/role"
 
 const ROLE_PREFIX_MAP: Record<string, Role> = {
   "/player": "player",

@@ -5,9 +5,8 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { signIn } from "next-auth/react";
 import { toast } from "@/components/ui/toaster";
-import { INK, PINK, YELLOW, headingEn, BORDER, SOFT_PINK } from "@/lib/theme";
-
-type Role = "player" | "admin" | "shop_staff";
+import { INK, PINK, SURFACE_MUTED, headingEn, BORDER, SURFACE_SECONDARY } from "@/lib/theme";
+import type { Role } from "@/lib/types/role";
 
 const ROLE_OPTIONS: { value: Role; label: string; labelEn: string }[] = [
   { value: "player", label: "プレイヤー", labelEn: "PLAYER" },
@@ -99,7 +98,7 @@ export default function LoginPage() {
       <header className="border-b" style={{ borderColor: BORDER, background: "rgba(11,14,17,0.95)" }}>
         <div className="mx-auto flex h-14 max-w-[560px] items-center justify-between px-4">
           <Link href="/" className="flex items-center gap-2.5">
-            <span className="flex h-8 w-8 items-center justify-center rounded-full border text-[10px] font-bold tracking-[0.08em]" style={{ borderColor: BORDER, background: YELLOW, color: INK }}>
+            <span className="flex h-8 w-8 items-center justify-center rounded-full border text-[10px] font-bold tracking-[0.08em]" style={{ borderColor: BORDER, background: SURFACE_MUTED, color: INK }}>
               PB
             </span>
             <div>
@@ -198,7 +197,7 @@ export default function LoginPage() {
                 className="flex-1 rounded-full border py-2 text-center transition-colors"
                 style={{
                   borderColor: role === opt.value ? INK : "rgba(255,255,255,0.05)",
-                  background: role === opt.value ? SOFT_PINK : "transparent",
+                  background: role === opt.value ? SURFACE_SECONDARY : "transparent",
                   color: role === opt.value ? "#fff" : INK,
                 }}
               >
