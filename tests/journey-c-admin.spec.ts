@@ -14,7 +14,7 @@ test("ジャーニーC: 管理者操作 (管理者 一郎)", async ({ page }) =>
 
   // 1. /login → 管理者タブ → 「管理者 一郎」クリック
   await page.goto("/login");
-  await page.getByRole("button", { name: "管理者", exact: true }).click();
+  await page.getByRole("button", { name: /ADMIN/ }).click();
   // タブ切替で admin リストが出るのを待ってからクリック
   const adminBtn = page.getByRole("button", { name: /管理者 一郎/ });
   await expect(adminBtn).toBeVisible();

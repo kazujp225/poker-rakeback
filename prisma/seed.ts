@@ -25,17 +25,17 @@ async function main() {
     prisma.country.upsert({
       where: { code: "JP" },
       update: {},
-      create: { code: "JP", name: "日本", timezone: "Asia/Tokyo", currencyCode: "JPY" },
+      create: { id: "c-jp", code: "JP", name: "日本", timezone: "Asia/Tokyo", currencyCode: "JPY" },
     }),
     prisma.country.upsert({
       where: { code: "PH" },
       update: {},
-      create: { code: "PH", name: "フィリピン", timezone: "Asia/Manila", currencyCode: "PHP" },
+      create: { id: "c-ph", code: "PH", name: "フィリピン", timezone: "Asia/Manila", currencyCode: "PHP" },
     }),
     prisma.country.upsert({
       where: { code: "KR" },
       update: {},
-      create: { code: "KR", name: "韓国", timezone: "Asia/Seoul", currencyCode: "KRW" },
+      create: { id: "c-kr", code: "KR", name: "韓国", timezone: "Asia/Seoul", currencyCode: "KRW" },
     }),
   ])
 
@@ -118,6 +118,7 @@ async function main() {
     where: { email: "admin@example.com" },
     update: {},
     create: {
+      id: "admin-ichiro",
       email: "admin@example.com",
       passwordHash: DEFAULT_PW,
       name: "管理者 一郎",
@@ -132,6 +133,7 @@ async function main() {
       where: { email: "staff@metrocard.ph" },
       update: {},
       create: {
+        id: "staff-metro",
         email: "staff@metrocard.ph",
         passwordHash: DEFAULT_PW,
         name: "Juan (Metro)",
@@ -143,6 +145,7 @@ async function main() {
       where: { email: "staff@solaire.ph" },
       update: {},
       create: {
+        id: "staff-solaire",
         email: "staff@solaire.ph",
         passwordHash: DEFAULT_PW,
         name: "Maria (Solaire)",
@@ -154,6 +157,7 @@ async function main() {
       where: { email: "staff@rwm.ph" },
       update: {},
       create: {
+        id: "staff-rwm",
         email: "staff@rwm.ph",
         passwordHash: DEFAULT_PW,
         name: "Pedro (RWM)",
@@ -171,6 +175,7 @@ async function main() {
       where: { email: "taro@example.com" },
       update: {},
       create: {
+        id: "p-taro",
         email: "taro@example.com",
         passwordHash: DEFAULT_PW,
         realNameAlpha: "TARO YAMADA",
@@ -184,6 +189,7 @@ async function main() {
       where: { email: "hanako@example.com" },
       update: {},
       create: {
+        id: "p-hanako",
         email: "hanako@example.com",
         passwordHash: DEFAULT_PW,
         realNameAlpha: "HANAKO SATO",
@@ -196,6 +202,7 @@ async function main() {
       where: { email: "kenta@example.com" },
       update: {},
       create: {
+        id: "p-kenta",
         email: "kenta@example.com",
         passwordHash: DEFAULT_PW,
         realNameAlpha: "KENTA SUZUKI",
@@ -208,6 +215,7 @@ async function main() {
       where: { email: "newbie@example.com" },
       update: {},
       create: {
+        id: "p-newbie",
         email: "newbie@example.com",
         passwordHash: DEFAULT_PW,
         realNameAlpha: "ICHIRO TANAKA",
