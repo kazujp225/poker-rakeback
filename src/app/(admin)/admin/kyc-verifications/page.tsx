@@ -11,7 +11,6 @@ import { toast } from "@/components/ui/toaster";
 import { DataTable, EmptyRow, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { formatJst, getPlayerById } from "@/lib/mock-store/selectors";
 import type { KycVerification } from "@/lib/mock-store/types";
-import type { KycRecord } from "@/lib/actions/kyc";
 
 type FilterKey = "pending" | "approved" | "rejected" | "all";
 
@@ -41,13 +40,26 @@ export default function AdminKycVerificationsPage() {
   const [detailTarget, setDetailTarget] = useState<KycRow | null>(null);
   const [rejectTarget, setRejectTarget] = useState<KycRow | null>(null);
   const [reason, setReason] = useState("");
-  const [dbRecords, setDbRecords] = useState<KycRecord[]>([]);
+  type DbRecord = {
+    id: string;
+    playerId: string;
+    passportImageKey: string;
+    selfieImageKey: string | null;
+    status: string;
+    reviewedAt: string | null;
+    reviewedByAdminId: string | null;
+    rejectReason: string | null;
+    createdAt: string;
+    player: { screenName: string; realNameAlpha: string; email: string; dateOfBirth: string };
+  };
+  const [dbRecords, setDbRecords] = useState<DbRecord[]>([]);
 
-  // Fetch DB records on mount
+  // Fetch DB records on mount via API route
   useEffect(() => {
-    import("@/lib/actions/kyc").then(({ listKycVerifications }) =>
-      listKycVerifications().then(setDbRecords).catch(() => {})
-    );
+    fetch("/api/kyc/list")
+      .then((res) => res.json())
+      .then((data) => { if (data?.records) setDbRecords(data.records); })
+      .catch(() => {});
   }, []);
 
   // Build unified rows: DB records + mock-only records
@@ -94,17 +106,22 @@ export default function AdminKycVerificationsPage() {
   );
 
   const refreshDb = useCallback(() => {
-    import("@/lib/actions/kyc").then(({ listKycVerifications }) =>
-      listKycVerifications().then(setDbRecords).catch(() => {})
-    );
+    fetch("/api/kyc/list")
+      .then((res) => res.json())
+      .then((data) => { if (data?.records) setDbRecords(data.records); })
+      .catch(() => {});
   }, []);
 
   async function approve(row: KycRow) {
     if (row.source === "db") {
-      const { approveKyc } = await import("@/lib/actions/kyc");
-      const result = await approveKyc(row.id);
-      if (!result.success) {
-        toast(result.error ?? "承認に失敗しました", "danger");
+      const res = await fetch("/api/kyc/approve", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ kycId: row.id }),
+      });
+      const data = await res.json();
+      if (!res.ok || data.error) {
+        toast(data.error ?? "承認に失敗しました", "danger");
         return;
       }
       refreshDb();
@@ -126,10 +143,14 @@ export default function AdminKycVerificationsPage() {
   async function submitReject() {
     if (!rejectTarget) return;
     if (rejectTarget.source === "db") {
-      const { rejectKyc } = await import("@/lib/actions/kyc");
-      const result = await rejectKyc(rejectTarget.id, reason || undefined);
-      if (!result.success) {
-        toast(result.error ?? "却下に失敗しました", "danger");
+      const res = await fetch("/api/kyc/reject", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ kycId: rejectTarget.id, reason: reason || undefined }),
+      });
+      const data = await res.json();
+      if (!res.ok || data.error) {
+        toast(data.error ?? "却下に失敗しました", "danger");
         return;
       }
       refreshDb();

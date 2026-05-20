@@ -5,8 +5,6 @@ import { INK, PINK, SURFACE_MUTED, SURFACE_TRANSPARENT, BORDER } from "@/lib/the
 import { toast } from "@/components/ui/toaster";
 import { validateImageFile } from "@/lib/utils/file-validation";
 import type { KycVerification } from "@/lib/mock-store/types";
-import type { KycRecord } from "@/lib/actions/kyc";
-
 type KycStatus = {
   status: "pending" | "approved" | "rejected";
   rejectReason?: string;
@@ -26,19 +24,18 @@ export function KycCard({
   const [uploading, setUploading] = useState(false);
   const [dbKyc, setDbKyc] = useState<KycStatus | null>(null);
 
-  // Fetch DB KYC status on mount
+  // Fetch DB KYC status on mount via API route
   useEffect(() => {
-    import("@/lib/actions/kyc")
-      .then(({ getMyKycVerification }) =>
-        getMyKycVerification().then((record) => {
-          if (record) {
-            setDbKyc({
-              status: record.status as KycStatus["status"],
-              rejectReason: record.rejectReason ?? undefined,
-            });
-          }
-        })
-      )
+    fetch("/api/kyc/me")
+      .then((res) => res.json())
+      .then((data) => {
+        if (data?.kyc) {
+          setDbKyc({
+            status: data.kyc.status,
+            rejectReason: data.kyc.rejectReason ?? undefined,
+          });
+        }
+      })
       .catch(() => {});
   }, []);
 
@@ -46,7 +43,6 @@ export function KycCard({
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    window.alert("handleSubmit called");
 
     const passportFile = passportRef.current?.files?.[0];
     if (!passportFile) {
