@@ -284,10 +284,10 @@ function KycDetailContent({ row }: { row: KycRow }) {
   const [selfieUrl, setSelfieUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
-  const isS3 = row.source === "db" && row.passportImageKey.startsWith("kyc/");
+  const isStorageImage = row.source === "db";
 
   useEffect(() => {
-    if (!isS3) return;
+    if (!isStorageImage) return;
     setLoading(true);
     const fetchUrls = async () => {
       try {
@@ -307,7 +307,7 @@ function KycDetailContent({ row }: { row: KycRow }) {
       }
     };
     fetchUrls();
-  }, [isS3, row.passportImageKey, row.selfieImageKey]);
+  }, [isStorageImage, row.passportImageKey, row.selfieImageKey]);
 
   return (
     <div className="space-y-4">
@@ -350,7 +350,7 @@ function KycDetailContent({ row }: { row: KycRow }) {
             ) : (
               <div className="h-20 w-full rounded-[3px] bg-[#22262E] flex items-center justify-center border border-[#2a2d35]">
                 <span className="text-[11px] text-[#6B7280]">
-                  {isS3 ? "読み込み中..." : row.passportImageKey}
+                  {isStorageImage ? "読み込み中..." : row.passportImageKey}
                 </span>
               </div>
             )}
@@ -367,7 +367,7 @@ function KycDetailContent({ row }: { row: KycRow }) {
               ) : (
                 <div className="h-20 w-full rounded-[3px] bg-[#22262E] flex items-center justify-center border border-[#2a2d35]">
                   <span className="text-[11px] text-[#6B7280]">
-                    {isS3 ? "読み込み中..." : row.selfieImageKey}
+                    {isStorageImage ? "読み込み中..." : row.selfieImageKey}
                   </span>
                 </div>
               )}
