@@ -116,8 +116,8 @@ export default function AvailabilityPage() {
               <select
                 value={countryId}
                 onChange={(e) => setCountryId(e.target.value)}
-                className="w-full h-11 rounded-full border px-4 text-[13px] font-bold appearance-none"
-                style={{ borderColor: BORDER, background: "#0B0E11", color: INK }}
+                className="w-full h-11 rounded-[3px] border px-4 text-[13px] font-bold appearance-none"
+                style={{ borderColor: "#555", background: "#0B0E11", color: INK }}
               >
                 {state.countries.filter((c) => c.status === "active").map((c) => (
                   <option key={c.id} value={c.id}>{c.name}</option>
@@ -135,8 +135,8 @@ export default function AvailabilityPage() {
                   type="date"
                   value={startDate}
                   onChange={(e) => setStartDate(e.target.value)}
-                  className="w-full h-11 rounded-full border px-4 text-[13px] font-bold"
-                  style={{ borderColor: BORDER, background: "#0B0E11", color: INK }}
+                  className="w-full h-11 rounded-[3px] border px-4 text-[13px] font-bold"
+                  style={{ borderColor: "#555", background: "#0B0E11", color: INK }}
                 />
               </div>
               <div>
@@ -147,8 +147,8 @@ export default function AvailabilityPage() {
                   type="date"
                   value={endDate}
                   onChange={(e) => setEndDate(e.target.value)}
-                  className="w-full h-11 rounded-full border px-4 text-[13px] font-bold"
-                  style={{ borderColor: BORDER, background: "#0B0E11", color: INK }}
+                  className="w-full h-11 rounded-[3px] border px-4 text-[13px] font-bold"
+                  style={{ borderColor: "#555", background: "#0B0E11", color: INK }}
                 />
               </div>
             </div>

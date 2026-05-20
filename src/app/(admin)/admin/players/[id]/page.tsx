@@ -43,6 +43,9 @@ export default function AdminPlayerDetailPage({
   const cards = state.playerCards.filter((c) => c.playerId === id);
   const sessions = state.sessions.filter((s) => s.playerId === id);
   const ledger = state.ledger.filter((e) => e.playerId === id);
+  const availabilities = state.availabilities
+    .filter((a) => a.playerId === id)
+    .sort((a, b) => (a.startDate > b.startDate ? -1 : 1));
   const balance = getPlayerBalance(state, id);
   const pendingPts = getPendingPointsOfPlayer(state, id);
 
@@ -141,6 +144,40 @@ export default function AdminPlayerDetailPage({
                     {c.registeredByActorType} / {c.registeredByActorId}
                   </TD>
                   <TD className="text-[12px]">{formatJst(c.createdAt)}</TD>
+                </TR>
+              );
+            })}
+          </TBody>
+        </DataTable>
+      </div>
+
+      <SectionHeader title="稼働予定" />
+      <div className="mb-8">
+        <DataTable>
+          <THead>
+            <TR>
+              <TH>訪問国</TH>
+              <TH>期間</TH>
+              <TH>時間帯</TH>
+              <TH>登録日</TH>
+            </TR>
+          </THead>
+          <TBody>
+            {availabilities.length === 0 && <EmptyRow colSpan={4}>稼働予定の登録がありません</EmptyRow>}
+            {availabilities.map((a) => {
+              const country = getCountryById(state, a.countryId);
+              return (
+                <TR key={a.id}>
+                  <TD>{country?.name ?? "-"}</TD>
+                  <TD className="text-[12px]">
+                    {formatJstDate(a.startDate)} 〜 {formatJstDate(a.endDate)}
+                  </TD>
+                  <TD>
+                    <StatusTag tone="info">
+                      {a.timeSlot === "morning" ? "午前" : a.timeSlot === "afternoon" ? "午後" : a.timeSlot === "evening" ? "夜間" : "深夜"}
+                    </StatusTag>
+                  </TD>
+                  <TD className="text-[12px]">{formatJst(a.createdAt)}</TD>
                 </TR>
               );
             })}

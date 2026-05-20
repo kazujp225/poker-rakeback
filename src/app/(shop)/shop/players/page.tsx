@@ -7,8 +7,15 @@ import { Card } from "@/components/ui/card";
 import { StatusTag } from "@/components/ui/status-tag";
 import { DataTable, EmptyRow, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { Input } from "@/components/ui/input";
-import { formatJst } from "@/lib/mock-store/selectors";
-import type { Player, RegistrationStage } from "@/lib/mock-store/types";
+import { formatJst, formatJstDate, getRoomById } from "@/lib/mock-store/selectors";
+import type { Availability, Player, RegistrationStage, TimeSlot } from "@/lib/mock-store/types";
+
+const SLOT_LABEL: Record<TimeSlot, string> = {
+  morning: "午前",
+  afternoon: "午後",
+  evening: "夜間",
+  night: "深夜",
+};
 
 const stageTone: Record<RegistrationStage, "neutral" | "info" | "success" | "warning"> = {
   tier1: "neutral",
@@ -30,6 +37,8 @@ export default function ShopPlayersPage() {
 
   if (state.auth.role !== "shop_staff") return null;
   const roomId = state.auth.roomId;
+  const room = getRoomById(state, roomId);
+  const shopCountryId = room?.countryId;
 
   // 自店舗に関連するプレイヤーID
   const relatedPlayerIds = useMemo(() => {
@@ -80,7 +89,7 @@ export default function ShopPlayersPage() {
           <TR>
             <TH>スクリーンネーム</TH>
             <TH>実名 (アルファベット)</TH>
-            <TH>メール</TH>
+            <TH>稼働予定</TH>
             <TH>登録ステージ</TH>
             <TH>最終活動</TH>
           </TR>
@@ -89,22 +98,46 @@ export default function ShopPlayersPage() {
           {filtered.length === 0 && (
             <EmptyRow colSpan={5}>該当するプレイヤーがいません</EmptyRow>
           )}
-          {filtered.map((p) => (
-            <TR key={p.id}>
-              <TD>
-                <div className="font-bold text-[#E5E7EB]">{p.screenName}</div>
-                <div className="text-[11px] text-[#6B7280]">ID: {p.id}</div>
-              </TD>
-              <TD>{p.realNameAlpha}</TD>
-              <TD>{p.email}</TD>
-              <TD>
-                <StatusTag tone={stageTone[p.registrationStage]}>
-                  {stageLabel[p.registrationStage]}
-                </StatusTag>
-              </TD>
-              <TD>{p.lastActiveAt ? formatJst(p.lastActiveAt) : "-"}</TD>
-            </TR>
-          ))}
+          {filtered.map((p) => {
+            const avails = state.availabilities
+              .filter((a) => a.playerId === p.id && (!shopCountryId || a.countryId === shopCountryId))
+              .sort((a, b) => (a.startDate > b.startDate ? -1 : 1));
+            const upcoming = avails.filter((a) => a.endDate >= new Date().toISOString().slice(0, 10));
+            return (
+              <TR key={p.id}>
+                <TD>
+                  <div className="font-bold text-[#E5E7EB]">{p.screenName}</div>
+                  <div className="text-[11px] text-[#6B7280]">{p.realNameAlpha}</div>
+                </TD>
+                <TD>{p.email}</TD>
+                <TD>
+                  {upcoming.length === 0 ? (
+                    <span className="text-[12px] text-[#6B7280]">-</span>
+                  ) : (
+                    <div className="space-y-1">
+                      {upcoming.slice(0, 2).map((a) => (
+                        <div key={a.id} className="text-[11px]">
+                          <span className="text-[#E5E7EB]">
+                            {formatJstDate(a.startDate)}〜{formatJstDate(a.endDate)}
+                          </span>
+                          <StatusTag tone="info">{SLOT_LABEL[a.timeSlot]}</StatusTag>
+                        </div>
+                      ))}
+                      {upcoming.length > 2 && (
+                        <span className="text-[11px] text-[#6B7280]">他{upcoming.length - 2}件</span>
+                      )}
+                    </div>
+                  )}
+                </TD>
+                <TD>
+                  <StatusTag tone={stageTone[p.registrationStage]}>
+                    {stageLabel[p.registrationStage]}
+                  </StatusTag>
+                </TD>
+                <TD>{p.lastActiveAt ? formatJst(p.lastActiveAt) : "-"}</TD>
+              </TR>
+            );
+          })}
         </TBody>
       </DataTable>
     </PageContainer>
