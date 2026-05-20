@@ -6,6 +6,7 @@ import { AppFrame, UnauthenticatedMessage } from "@/components/app-frame";
 
 const tabs = [
   { href: "/admin/dashboard", label: "ダッシュ", labelEn: "DASH" },
+  { href: "/admin/kyc-verifications", label: "本人確認", labelEn: "KYC" },
   { href: "/admin/promo-applications", label: "プロモ", labelEn: "PROMO" },
   { href: "/admin/point-approvals", label: "ポイント", labelEn: "POINT" },
   { href: "/admin/more", label: "その他", labelEn: "MORE" },

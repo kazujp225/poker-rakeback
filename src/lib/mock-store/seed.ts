@@ -252,6 +252,43 @@ export function buildSeed(): MockState {
         createdAt: iso(daysAgo(5)),
       },
     ],
+    kycVerifications: [
+      {
+        id: "kyc-taro",
+        playerId: "p-taro",
+        passportImageKey: "mock/kyc/passport/p-taro.jpg",
+        selfieImageKey: "mock/kyc/selfie/p-taro.jpg",
+        status: "approved",
+        reviewedAt: iso(daysAgo(55)),
+        reviewedByAdminId: "admin-ichiro",
+        createdAt: iso(daysAgo(58)),
+      },
+      {
+        id: "kyc-hanako",
+        playerId: "p-hanako",
+        passportImageKey: "mock/kyc/passport/p-hanako.jpg",
+        selfieImageKey: "mock/kyc/selfie/p-hanako.jpg",
+        status: "approved",
+        reviewedAt: iso(daysAgo(28)),
+        reviewedByAdminId: "admin-ichiro",
+        createdAt: iso(daysAgo(29)),
+      },
+      {
+        id: "kyc-kenta",
+        playerId: "p-kenta",
+        passportImageKey: "mock/kyc/passport/p-kenta.jpg",
+        status: "pending",
+        createdAt: iso(daysAgo(8)),
+      },
+      {
+        id: "kyc-newbie",
+        playerId: "p-newbie",
+        passportImageKey: "mock/kyc/passport/p-newbie.jpg",
+        selfieImageKey: "mock/kyc/selfie/p-newbie.jpg",
+        status: "pending",
+        createdAt: iso(daysAgo(1)),
+      },
+    ],
     promotions: [
       {
         id: "pr-promo-1",

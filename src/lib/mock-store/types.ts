@@ -287,6 +287,18 @@ export type UnapprovedPointAllocation = {
   createdAt: string;
 };
 
+export type KycVerification = {
+  id: string;
+  playerId: string;
+  passportImageKey: string;
+  selfieImageKey?: string;
+  status: "pending" | "approved" | "rejected";
+  reviewedAt?: string;
+  reviewedByAdminId?: string;
+  rejectReason?: string;
+  createdAt: string;
+};
+
 export type Promotion = {
   id: string;
   kind: "promo" | "ad";
@@ -335,6 +347,7 @@ export type MockState = {
   exchangeMenus: ExchangeMenu[];
   exchangeRequests: PointExchangeRequest[];
   unapprovedPointAllocations: UnapprovedPointAllocation[];
+  kycVerifications: KycVerification[];
   promotions: Promotion[];
   auth: AuthState;
 };

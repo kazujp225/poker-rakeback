@@ -12,6 +12,7 @@ const sections: { title: string; items: Item[] }[] = [
   {
     title: "運用",
     items: [
+      { href: "/admin/kyc-verifications", label: "本人確認（KYC）", description: "新規プレイヤーのパスポート写真確認・承認" },
       { href: "/admin/point-exchanges", label: "ポイント交換承認", description: "プレイヤーからの交換リクエスト承認" },
     ],
   },
@@ -42,6 +43,7 @@ const sections: { title: string; items: Item[] }[] = [
 export default function AdminMorePage() {
   const { state } = useMockStore();
   const pendingExchanges = state.exchangeRequests.filter((r) => r.status === "requested").length;
+  const pendingKyc = state.kycVerifications.filter((v) => v.status === "pending").length;
 
   return (
     <PageContainer>
@@ -54,7 +56,10 @@ export default function AdminMorePage() {
             </div>
             <div className="space-y-2">
               {s.items.map((it) => {
-                const badge = it.href === "/admin/point-exchanges" && pendingExchanges > 0 ? pendingExchanges : null;
+                const badge =
+                  (it.href === "/admin/point-exchanges" && pendingExchanges > 0) ? pendingExchanges
+                  : (it.href === "/admin/kyc-verifications" && pendingKyc > 0) ? pendingKyc
+                  : null;
                 return (
                   <Link key={it.href} href={it.href}>
                     <Card className="!p-4 hover:bg-[#22262E] transition-colors">
