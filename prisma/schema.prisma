@@ -96,9 +96,10 @@ model Player {
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
 
-  sessions    Session[]
-  ledger      PointLedgerEntry[]
-  allocations UnapprovedPointAllocation[]
+  sessions          Session[]
+  ledger            PointLedgerEntry[]
+  allocations       UnapprovedPointAllocation[]
+  kycVerifications  KycVerification[]
 
   @@map("players")
 }
@@ -294,4 +295,27 @@ model ExchangeRate {
 
   @@index([countryId, effectiveFrom])
   @@map("exchange_rates")
+}
+
+// ============================================================================
+// 本人確認（KYC）
+// ============================================================================
+
+model KycVerification {
+  id                 String    @id @default(cuid())
+  playerId           String
+  passportImageKey   String    // S3 object key
+  selfieImageKey     String?   // S3 object key (optional)
+  status             String    @default("pending") // pending | approved | rejected
+  reviewedAt         DateTime?
+  reviewedByAdminId  String?
+  rejectReason       String?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  player Player @relation(fields: [playerId], references: [id])
+
+  @@index([playerId, status])
+  @@index([status, createdAt(sort: Desc)])
+  @@map("kyc_verifications")
 }

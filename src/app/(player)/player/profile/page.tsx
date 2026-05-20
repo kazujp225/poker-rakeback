@@ -115,7 +115,7 @@ export default function ProfilePage() {
       <KycCard
         playerId={playerId}
         kyc={kycVerification}
-        onSubmit={(passportFile, selfieFile) => {
+        onMockSubmit={(passportFile, selfieFile) => {
           const kycId = `kyc-${nanoid(8)}`;
           const now = new Date().toISOString();
           setState((prev) => ({
