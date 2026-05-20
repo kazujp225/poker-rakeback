@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { nanoid } from "nanoid";
 import { requirePlayer } from "@/lib/auth/require-role";
 import { db } from "@/lib/db";
-import { supabaseAdmin, KYC_BUCKET } from "@/lib/supabase-storage";
+import { getSupabaseAdmin, KYC_BUCKET } from "@/lib/supabase-storage";
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
 const ALLOWED_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
@@ -58,7 +58,9 @@ export async function POST(req: NextRequest) {
     // Upload passport to Supabase Storage
     const passportKey = `${playerId}/${uid}-passport.${fileExt(passportFile)}`;
     const passportBuffer = Buffer.from(await passportFile.arrayBuffer());
-    const { error: passportUploadErr } = await supabaseAdmin.storage
+    const supabase = getSupabaseAdmin();
+
+    const { error: passportUploadErr } = await supabase.storage
       .from(KYC_BUCKET)
       .upload(passportKey, passportBuffer, {
         contentType: passportFile.type,
@@ -77,7 +79,7 @@ export async function POST(req: NextRequest) {
     if (selfieFile) {
       selfieKey = `${playerId}/${uid}-selfie.${fileExt(selfieFile)}`;
       const selfieBuffer = Buffer.from(await selfieFile.arrayBuffer());
-      const { error: selfieUploadErr } = await supabaseAdmin.storage
+      const { error: selfieUploadErr } = await supabase.storage
         .from(KYC_BUCKET)
         .upload(selfieKey, selfieBuffer, {
           contentType: selfieFile.type,

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/auth/require-role";
-import { supabaseAdmin, KYC_BUCKET } from "@/lib/supabase-storage";
+import { getSupabaseAdmin, KYC_BUCKET } from "@/lib/supabase-storage";
 
 export async function GET(req: NextRequest) {
   try {
@@ -16,7 +16,8 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: "invalid key" }, { status: 400 });
     }
 
-    const { data, error } = await supabaseAdmin.storage
+    const supabase = getSupabaseAdmin();
+    const { data, error } = await supabase.storage
       .from(KYC_BUCKET)
       .createSignedUrl(key, 300);
 

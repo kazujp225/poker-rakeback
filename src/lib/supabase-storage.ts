@@ -1,10 +1,10 @@
 import { createClient, SupabaseClient } from "@supabase/supabase-js";
 
-const globalForSupabase = globalThis as unknown as {
-  supabaseAdmin: SupabaseClient;
-};
+let _client: SupabaseClient | null = null;
 
-function createSupabaseAdmin(): SupabaseClient {
+export function getSupabaseAdmin(): SupabaseClient {
+  if (_client) return _client;
+
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !serviceKey) {
@@ -12,16 +12,10 @@ function createSupabaseAdmin(): SupabaseClient {
       "NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY must be set"
     );
   }
-  return createClient(url, serviceKey, {
+  _client = createClient(url, serviceKey, {
     auth: { persistSession: false },
   });
-}
-
-export const supabaseAdmin =
-  globalForSupabase.supabaseAdmin ?? createSupabaseAdmin();
-
-if (process.env.NODE_ENV !== "production") {
-  globalForSupabase.supabaseAdmin = supabaseAdmin;
+  return _client;
 }
 
 export const KYC_BUCKET = "kyc";
