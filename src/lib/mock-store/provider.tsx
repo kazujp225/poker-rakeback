@@ -29,7 +29,12 @@ function loadFromStorage(): MockState | null {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return null;
-    return JSON.parse(raw) as MockState;
+    const parsed = JSON.parse(raw) as MockState;
+    // マイグレーション: 新しいフィールドが欠けている場合はデフォルト値を補完
+    if (!parsed.kycVerifications) {
+      return { ...parsed, kycVerifications: [] };
+    }
+    return parsed;
   } catch {
     return null;
   }
