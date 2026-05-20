@@ -1,8 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { GetObjectCommand } from "@aws-sdk/client-s3";
-import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { requireAdmin } from "@/lib/auth/require-role";
-import { s3, getS3Bucket } from "@/lib/s3";
+import { supabaseAdmin, KYC_BUCKET } from "@/lib/supabase-storage";
 
 export async function GET(req: NextRequest) {
   try {
@@ -13,16 +11,23 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: "key is required" }, { status: 400 });
     }
 
-    // Validate key starts with kyc/ to prevent arbitrary S3 access
-    if (!key.startsWith("kyc/")) {
+    // Validate key format to prevent path traversal
+    if (key.includes("..") || key.startsWith("/")) {
       return NextResponse.json({ error: "invalid key" }, { status: 400 });
     }
 
-    const bucket = getS3Bucket();
-    const command = new GetObjectCommand({ Bucket: bucket, Key: key });
-    const url = await getSignedUrl(s3, command, { expiresIn: 300 });
+    const { data, error } = await supabaseAdmin.storage
+      .from(KYC_BUCKET)
+      .createSignedUrl(key, 300);
 
-    return NextResponse.json({ url });
+    if (error || !data?.signedUrl) {
+      return NextResponse.json(
+        { error: error?.message ?? "署名付きURLの生成に失敗しました" },
+        { status: 500 }
+      );
+    }
+
+    return NextResponse.json({ url: data.signedUrl });
   } catch (error) {
     const message =
       error instanceof Error ? error.message : "画像URLの取得に失敗しました";
