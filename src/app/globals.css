@@ -210,6 +210,12 @@ h4 {
   .lg\:pt-6 { padding-top: 1.5rem; }
 }
 
+/* Date / time input icons (calendar, clock) — make visible on dark bg */
+::-webkit-calendar-picker-indicator {
+  filter: invert(0.7);
+  cursor: pointer;
+}
+
 /* Scrollbar */
 ::-webkit-scrollbar {
   width: 8px;
