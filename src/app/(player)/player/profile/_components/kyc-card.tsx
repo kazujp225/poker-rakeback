@@ -46,6 +46,7 @@ export function KycCard({
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    window.alert("handleSubmit called");
 
     const passportFile = passportRef.current?.files?.[0];
     if (!passportFile) {
@@ -68,7 +69,6 @@ export function KycCard({
       }
     }
 
-    // Try S3 upload first
     setUploading(true);
     try {
       const formData = new FormData();
@@ -76,22 +76,24 @@ export function KycCard({
       if (selfieFile) formData.append("selfie", selfieFile);
 
       const res = await fetch("/api/kyc/upload", { method: "POST", body: formData });
-      const data = await res.json();
 
-      if (res.ok && data.success) {
-        setDbKyc({ status: "pending" });
-        toast("本人確認書類を提出しました。管理者の審査をお待ちください。", "success");
-        if (passportRef.current) passportRef.current.value = "";
-        if (selfieRef.current) selfieRef.current.value = "";
+      let data: { success?: boolean; error?: string } | null = null;
+      try {
+        data = await res.json();
+      } catch {
+        toast(`サーバーエラー (${res.status})`, "danger");
         return;
       }
 
-      // Show server error to user
-      const errorMsg = data?.error ?? "アップロードに失敗しました";
-      toast(errorMsg, "danger");
+      if (res.ok && data?.success) {
+        setDbKyc({ status: "pending" });
+        toast("本人確認書類を提出しました。管理者の審査をお待ちください。", "success");
+        return;
+      }
+
+      toast(data?.error ?? `アップロード失敗 (${res.status})`, "danger");
     } catch (err) {
-      const message = err instanceof Error ? err.message : "アップロードに失敗しました";
-      toast(message, "danger");
+      toast(err instanceof Error ? err.message : "通信エラー", "danger");
     } finally {
       setUploading(false);
       if (passportRef.current) passportRef.current.value = "";
