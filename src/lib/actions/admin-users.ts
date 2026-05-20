@@ -1,0 +1,79 @@
+"use server";
+
+import { z } from "zod";
+import bcrypt from "bcryptjs";
+import { nanoid } from "nanoid";
+import { db } from "@/lib/db";
+import { requireAdmin } from "@/lib/auth/require-role";
+import { zEmail } from "@/lib/validations/common";
+import type { ActionResult } from "./types";
+
+const createAdminSchema = z.object({
+  email: zEmail,
+  name: z.string().min(1).max(100),
+});
+
+export async function createAdmin(
+  input: z.infer<typeof createAdminSchema>
+): Promise<ActionResult<{ id: string; initialPassword: string }>> {
+  await requireAdmin();
+  const parsed = createAdminSchema.safeParse(input);
+  if (!parsed.success) return { success: false, error: "入力内容を確認してください" };
+
+  const existing = await db.admin.findUnique({ where: { email: parsed.data.email } });
+  if (existing) {
+    return { success: false, error: "このメールアドレスは既に使用されています" };
+  }
+
+  const initialPassword = nanoid(12);
+  const passwordHash = await bcrypt.hash(initialPassword, 12);
+
+  const admin = await db.admin.create({
+    data: {
+      email: parsed.data.email,
+      passwordHash,
+      name: parsed.data.name,
+    },
+  });
+
+  return { success: true, data: { id: admin.id, initialPassword } };
+}
+
+export async function getAdmins() {
+  await requireAdmin();
+  return db.admin.findMany({
+    where: { status: "active" },
+    select: {
+      id: true,
+      email: true,
+      name: true,
+      status: true,
+      createdAt: true,
+    },
+    orderBy: { createdAt: "desc" },
+  });
+}
+
+export async function suspendAdmin(id: string): Promise<ActionResult> {
+  await requireAdmin();
+  try {
+    await db.admin.update({ where: { id }, data: { status: "suspended" } });
+    return { success: true, data: undefined };
+  } catch {
+    return { success: false, error: "管理者の停止に失敗しました" };
+  }
+}
+
+export async function resetAdminPassword(
+  id: string
+): Promise<ActionResult<{ newPassword: string }>> {
+  await requireAdmin();
+  try {
+    const newPassword = nanoid(12);
+    const passwordHash = await bcrypt.hash(newPassword, 12);
+    await db.admin.update({ where: { id }, data: { passwordHash } });
+    return { success: true, data: { newPassword } };
+  } catch {
+    return { success: false, error: "パスワードのリセットに失敗しました" };
+  }
+}

@@ -22,6 +22,7 @@ const sections: { title: string; items: Item[] }[] = [
       { href: "/admin/players", label: "プレイヤー管理", description: "全プレイヤー一覧・詳細" },
       { href: "/admin/rooms", label: "国・ルーム管理", description: "国と店舗の親子構造を管理" },
       { href: "/admin/shop-staffs", label: "店舗スタッフ管理", description: "アカウント作成・パスワード発行" },
+      { href: "/admin/admins", label: "管理者アカウント", description: "管理者の追加・パスワードリセット" },
     ],
   },
   {
