@@ -1,68 +1,138 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useMockStore } from "@/lib/mock-store/provider";
 import { PageContainer, PageHeader } from "@/components/ui/page";
-import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { StatusTag } from "@/components/ui/status-tag";
-import { toast } from "@/components/ui/toaster";
-import { DataTable, EmptyRow, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { Modal } from "@/components/ui/modal";
 import { FieldLabel, FormRow, Textarea } from "@/components/ui/input";
-import { formatJstDate, getPlayerById } from "@/lib/mock-store/selectors";
+import { toast } from "@/components/ui/toaster";
+import { DataTable, EmptyRow, TBody, TD, TH, THead, TR } from "@/components/ui/table";
+import { formatJst, formatJstDate, getPlayerById } from "@/lib/mock-store/selectors";
+
+type FilterKey = "pending" | "approved" | "rejected" | "all";
+
+type ApprovalRow = {
+  id: string;
+  playerName: string;
+  playerRealName: string;
+  visitStartDate: string;
+  visitEndDate: string;
+  shopStatus: "pending" | "approved" | "rejected";
+  rejectReason?: string;
+  createdAt: string;
+  source: "mock" | "db";
+};
 
 export default function ShopPromoApprovalsPage() {
   const { state, setState } = useMockStore();
   if (state.auth.role !== "shop_staff") return null;
-  const roomId = state.auth.roomId;
   const staffId = state.auth.staffId;
-  const [filter, setFilter] = useState<"pending" | "all">("pending");
-  const [rejectTarget, setRejectTarget] = useState<string | null>(null);
+  const roomId = state.auth.roomId;
+
+  const [filter, setFilter] = useState<FilterKey>("pending");
+  const [rejectTarget, setRejectTarget] = useState<ApprovalRow | null>(null);
   const [reason, setReason] = useState("");
+  const [dbRows, setDbRows] = useState<ApprovalRow[]>([]);
 
-  // admin承認済のプロモ申込に紐づく shopApprovals のみを扱う。
-  // admin承認前のものは店舗側にも出さない（要件通り）。
-  const myApprovals = state.shopApprovals.filter((sa) => {
-    if (sa.roomId !== roomId) return false;
-    const app = state.promoApplications.find((a) => a.id === sa.promoApplicationId);
-    if (app?.adminStatus !== "approved") return false;
-    return filter === "all" ? true : sa.shopStatus === "pending";
-  });
+  const fetchDb = useCallback(() => {
+    fetch("/api/promo/shop-list")
+      .then((res) => res.json())
+      .then((data) => {
+        if (data?.records) {
+          setDbRows(data.records.map((r: Record<string, unknown>) => {
+            const app = r.application as Record<string, unknown>;
+            const player = app?.player as { screenName: string; realNameAlpha: string } | undefined;
+            return {
+              id: r.id,
+              playerName: player?.screenName ?? "-",
+              playerRealName: player?.realNameAlpha ?? "-",
+              visitStartDate: (app?.visitStartDate as string) ?? "-",
+              visitEndDate: (app?.visitEndDate as string) ?? "-",
+              shopStatus: r.shopStatus as ApprovalRow["shopStatus"],
+              rejectReason: r.rejectReason as string | undefined,
+              createdAt: r.createdAt as string,
+              source: "db" as const,
+            };
+          }));
+        }
+      })
+      .catch(() => {});
+  }, []);
 
-  function approve(id: string) {
-    // registrationStage の遷移は admin 承認時に実施済みのため、shop 承認では更新しない。
-    setState((prev) => ({
-      ...prev,
-      shopApprovals: prev.shopApprovals.map((sa) =>
-        sa.id === id
-          ? {
-              ...sa,
-              shopStatus: "approved",
-              shopReviewedAt: new Date().toISOString(),
-              shopReviewedByStaffId: staffId,
-            }
-          : sa
-      ),
-    }));
+  useEffect(() => { fetchDb(); }, [fetchDb]);
+
+  // Mock rows (only those not in DB)
+  const dbIds = new Set(dbRows.map((r) => r.id));
+  const mockRows: ApprovalRow[] = state.shopApprovals
+    .filter((sa) => {
+      if (sa.roomId !== roomId) return false;
+      if (dbIds.has(sa.id)) return false;
+      const app = state.promoApplications.find((a) => a.id === sa.promoApplicationId);
+      return app?.adminStatus === "approved";
+    })
+    .map((sa) => {
+      const app = state.promoApplications.find((a) => a.id === sa.promoApplicationId)!;
+      const player = getPlayerById(state, app.playerId);
+      return {
+        id: sa.id,
+        playerName: player?.screenName ?? "-",
+        playerRealName: player?.realNameAlpha ?? "-",
+        visitStartDate: app.visitStartDate,
+        visitEndDate: app.visitEndDate,
+        shopStatus: sa.shopStatus as ApprovalRow["shopStatus"],
+        rejectReason: sa.rejectReason,
+        createdAt: sa.createdAt,
+        source: "mock" as const,
+      };
+    });
+
+  const allRows = [...dbRows, ...mockRows].sort((a, b) => (a.createdAt > b.createdAt ? -1 : 1));
+  const filtered = allRows.filter((r) => filter === "all" ? true : r.shopStatus === filter);
+
+  async function approve(row: ApprovalRow) {
+    if (row.source === "db") {
+      const res = await fetch("/api/promo/shop-approve", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ approvalId: row.id }),
+      });
+      const data = await res.json();
+      if (!res.ok || data.error) { toast(data.error ?? "承認に失敗", "danger"); return; }
+      fetchDb();
+    } else {
+      const now = new Date().toISOString();
+      setState((prev) => ({
+        ...prev,
+        shopApprovals: prev.shopApprovals.map((sa) =>
+          sa.id === row.id ? { ...sa, shopStatus: "approved", shopReviewedAt: now, shopReviewedByStaffId: staffId } : sa
+        ),
+      }));
+    }
     toast("承認しました", "success");
   }
 
-  function reject(id: string, r: string) {
-    setState((prev) => ({
-      ...prev,
-      shopApprovals: prev.shopApprovals.map((sa) =>
-        sa.id === id
-          ? {
-              ...sa,
-              shopStatus: "rejected",
-              shopReviewedAt: new Date().toISOString(),
-              shopReviewedByStaffId: staffId,
-              rejectReason: r,
-            }
-          : sa
-      ),
-    }));
+  async function submitReject() {
+    if (!rejectTarget) return;
+    if (rejectTarget.source === "db") {
+      const res = await fetch("/api/promo/shop-reject", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ approvalId: rejectTarget.id, reason: reason || undefined }),
+      });
+      const data = await res.json();
+      if (!res.ok || data.error) { toast(data.error ?? "却下に失敗", "danger"); return; }
+      fetchDb();
+    } else {
+      const now = new Date().toISOString();
+      setState((prev) => ({
+        ...prev,
+        shopApprovals: prev.shopApprovals.map((sa) =>
+          sa.id === rejectTarget.id ? { ...sa, shopStatus: "rejected", shopReviewedAt: now, shopReviewedByStaffId: staffId, rejectReason: reason } : sa
+        ),
+      }));
+    }
     toast("却下しました", "info");
     setRejectTarget(null);
     setReason("");
@@ -75,12 +145,14 @@ export default function ShopPromoApprovalsPage() {
         description="管理者承認済のプレイヤーに対し、自店舗での受け入れを承認・却下します"
         actions={
           <div className="flex gap-2">
-            <Button variant={filter === "pending" ? "primary" : "secondary"} size="sm" onClick={() => setFilter("pending")}>
-              認証待ち
-            </Button>
-            <Button variant={filter === "all" ? "primary" : "secondary"} size="sm" onClick={() => setFilter("all")}>
-              全件
-            </Button>
+            {(["pending", "approved", "rejected", "all"] as FilterKey[]).map((k) => (
+              <Button key={k} size="sm" variant={filter === k ? "primary" : "secondary"} onClick={() => setFilter(k)}>
+                {k === "pending" && "認証待ち"}
+                {k === "approved" && "承認済"}
+                {k === "rejected" && "却下"}
+                {k === "all" && "全件"}
+              </Button>
+            ))}
           </div>
         }
       />
@@ -90,48 +162,40 @@ export default function ShopPromoApprovalsPage() {
           <TR>
             <TH>プレイヤー</TH>
             <TH>訪問予定</TH>
-            <TH>書類</TH>
             <TH>ステータス</TH>
+            <TH>受信日時</TH>
             <TH className="text-right">操作</TH>
           </TR>
         </THead>
         <TBody>
-          {myApprovals.length === 0 && <EmptyRow colSpan={5}>該当するリクエストがありません</EmptyRow>}
-          {myApprovals.map((sa) => {
-            const app = state.promoApplications.find((a) => a.id === sa.promoApplicationId);
-            if (!app) return null;
-            const player = getPlayerById(state, app.playerId);
-            return (
-              <TR key={sa.id}>
-                <TD>
-                  <div className="font-bold">{player?.screenName}</div>
-                  <div className="text-[12px] text-[#6B7280]">{player?.realNameAlpha}</div>
-                </TD>
-                <TD>{formatJstDate(app.visitStartDate)} 〜 {formatJstDate(app.visitEndDate)}</TD>
-                <TD>
-                  <div className="flex gap-1">
-                    <StatusTag tone="neutral">Passport</StatusTag>
-                    <StatusTag tone="neutral">Flight</StatusTag>
+          {filtered.length === 0 && <EmptyRow colSpan={5}>該当する認証依頼がありません</EmptyRow>}
+          {filtered.map((row) => (
+            <TR key={row.id}>
+              <TD>
+                <div className="font-bold text-[#E5E7EB]">{row.playerName}</div>
+                <div className="text-[12px] text-[#6B7280]">{row.playerRealName}</div>
+              </TD>
+              <TD className="text-[12px]">
+                {formatJstDate(row.visitStartDate)} 〜 {formatJstDate(row.visitEndDate)}
+              </TD>
+              <TD>
+                {row.shopStatus === "pending" && <StatusTag tone="warning">認証待ち</StatusTag>}
+                {row.shopStatus === "approved" && <StatusTag tone="success">承認済</StatusTag>}
+                {row.shopStatus === "rejected" && <StatusTag tone="danger">却下</StatusTag>}
+              </TD>
+              <TD className="text-[12px]">{formatJst(row.createdAt)}</TD>
+              <TD className="text-right">
+                {row.shopStatus === "pending" ? (
+                  <div className="flex justify-end gap-2">
+                    <Button size="sm" variant="ghost" onClick={() => setRejectTarget(row)}>却下</Button>
+                    <Button size="sm" onClick={() => approve(row)}>承認</Button>
                   </div>
-                </TD>
-                <TD>
-                  {sa.shopStatus === "pending" && <StatusTag tone="warning">認証待ち</StatusTag>}
-                  {sa.shopStatus === "approved" && <StatusTag tone="success">承認</StatusTag>}
-                  {sa.shopStatus === "rejected" && <StatusTag tone="danger">却下</StatusTag>}
-                </TD>
-                <TD className="text-right">
-                  {sa.shopStatus === "pending" ? (
-                    <div className="flex justify-end gap-2">
-                      <Button size="sm" variant="ghost" onClick={() => setRejectTarget(sa.id)}>却下</Button>
-                      <Button size="sm" onClick={() => approve(sa.id)}>承認</Button>
-                    </div>
-                  ) : (
-                    <span className="text-[12px] text-[#6B7280]">{sa.rejectReason ?? "-"}</span>
-                  )}
-                </TD>
-              </TR>
-            );
-          })}
+                ) : (
+                  <span className="text-[12px] text-[#6B7280]">{row.rejectReason ?? "-"}</span>
+                )}
+              </TD>
+            </TR>
+          ))}
         </TBody>
       </DataTable>
 
@@ -142,7 +206,7 @@ export default function ShopPromoApprovalsPage() {
         footer={
           <>
             <Button variant="ghost" onClick={() => { setRejectTarget(null); setReason(""); }}>キャンセル</Button>
-            <Button variant="danger" onClick={() => rejectTarget && reject(rejectTarget, reason)}>却下する</Button>
+            <Button variant="danger" onClick={submitReject}>却下する</Button>
           </>
         }
       >

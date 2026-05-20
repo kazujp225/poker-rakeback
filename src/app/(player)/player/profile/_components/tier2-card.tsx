@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMockStore } from "@/lib/mock-store/provider";
 import { INK, PINK, SURFACE_MUTED, SURFACE_TRANSPARENT, BORDER, inputCls } from "@/lib/theme";
 import { toast } from "@/components/ui/toaster";
@@ -8,11 +8,25 @@ import { validateImageFile } from "@/lib/utils/file-validation";
 import { zIsoDate } from "@/lib/validations/common";
 import type { Player, PromoApplication } from "@/lib/mock-store/types";
 
+type DbApplication = {
+  id: string;
+  countryId: string;
+  visitStartDate: string;
+  visitEndDate: string;
+  adminStatus: string;
+  shopApprovals: Array<{
+    id: string;
+    roomId: string;
+    shopStatus: string;
+    rejectReason?: string;
+  }>;
+};
+
 export function Tier2Card({
   player,
   application,
   shopApprovals,
-  onSubmit,
+  onMockSubmit,
 }: {
   player: Player;
   application: PromoApplication | undefined;
@@ -22,33 +36,50 @@ export function Tier2Card({
     shopStatus: "pending" | "approved" | "rejected";
     rejectReason?: string;
   }>;
-  onSubmit: (countryId: string, visitStart: string, visitEnd: string) => void;
+  onMockSubmit: (countryId: string, visitStart: string, visitEnd: string) => void;
 }) {
   const { state } = useMockStore();
   const [countryId, setCountryId] = useState("c-ph");
   const [visitStart, setVisitStart] = useState("");
   const [visitEnd, setVisitEnd] = useState("");
-  const [passport, setPassport] = useState<string>("");
-  const [flight, setFlight] = useState<string>("");
+  const passportRef = useRef<HTMLInputElement>(null);
+  const flightRef = useRef<HTMLInputElement>(null);
+  const [submitting, setSubmitting] = useState(false);
 
-  const hasActive = application !== undefined;
-  const approvedCount = shopApprovals.filter((sa) => sa.shopStatus === "approved").length;
-  const totalCount = shopApprovals.length;
+  // Fetch DB application status
+  const [dbApp, setDbApp] = useState<DbApplication | null>(null);
+  useEffect(() => {
+    fetch("/api/promo/me")
+      .then((res) => res.json())
+      .then((data) => { if (data?.application) setDbApp(data.application); })
+      .catch(() => {});
+  }, []);
 
-  function handleFile(e: React.ChangeEvent<HTMLInputElement>, setter: (s: string) => void) {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const result = validateImageFile(file);
-    if (!result.valid) {
-      toast(result.message, "danger");
-      return;
-    }
-    setter(file.name);
-  }
+  const effectiveApp = dbApp ?? (application ? {
+    id: application.id,
+    countryId: application.countryId,
+    visitStartDate: application.visitStartDate,
+    visitEndDate: application.visitEndDate,
+    adminStatus: application.adminStatus,
+    shopApprovals: shopApprovals.map((sa) => ({
+      id: sa.id,
+      roomId: sa.roomId,
+      shopStatus: sa.shopStatus,
+      rejectReason: sa.rejectReason,
+    })),
+  } : null);
 
-  function handleSubmit(e: React.FormEvent) {
+  const hasActive = effectiveApp !== null;
+  const approvedCount = effectiveApp?.shopApprovals.filter((sa) => sa.shopStatus === "approved").length ?? 0;
+  const totalCount = effectiveApp?.shopApprovals.length ?? 0;
+
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!visitStart || !visitEnd || !passport || !flight) {
+
+    const passportFile = passportRef.current?.files?.[0];
+    const flightFile = flightRef.current?.files?.[0];
+
+    if (!visitStart || !visitEnd || !passportFile || !flightFile) {
       toast("すべての項目を入力してください", "danger");
       return;
     }
@@ -65,15 +96,51 @@ export function Tier2Card({
       toast("訪問予定日は今日以降を指定してください", "danger");
       return;
     }
-    onSubmit(countryId, visitStart, visitEnd);
-    setVisitStart("");
-    setVisitEnd("");
-    setPassport("");
-    setFlight("");
+
+    for (const [label, file] of [["パスポート", passportFile], ["フライトチケット", flightFile]] as const) {
+      const check = validateImageFile(file);
+      if (!check.valid) {
+        toast(`${label}: ${check.message}`, "danger");
+        return;
+      }
+    }
+
+    setSubmitting(true);
+    try {
+      const formData = new FormData();
+      formData.append("countryId", countryId);
+      formData.append("visitStartDate", visitStart);
+      formData.append("visitEndDate", visitEnd);
+      formData.append("passport", passportFile);
+      formData.append("flight", flightFile);
+
+      const res = await fetch("/api/promo/submit", { method: "POST", body: formData });
+      let data: { success?: boolean; error?: string } | null = null;
+      try { data = await res.json(); } catch { /* ignore */ }
+
+      if (res.ok && data?.success) {
+        setDbApp({
+          id: "",
+          countryId,
+          visitStartDate: visitStart,
+          visitEndDate: visitEnd,
+          adminStatus: "pending",
+          shopApprovals: [],
+        });
+        toast("プロモ申込を送信しました。管理者承認をお待ちください。", "success");
+        return;
+      }
+
+      toast(data?.error ?? `申込失敗 (${res.status})`, "danger");
+    } catch (err) {
+      toast(err instanceof Error ? err.message : "通信エラー", "danger");
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   const statusBadge = hasActive
-    ? application?.adminStatus === "approved"
+    ? effectiveApp?.adminStatus === "approved"
       ? { text: "管理者承認済", bg: "#e6f9ec", fg: "#00772f" }
       : { text: "管理者承認待ち", bg: SURFACE_MUTED, fg: INK }
     : { text: "未申込", bg: "#22262E", fg: "#999" };
@@ -95,55 +162,54 @@ export function Tier2Card({
       <h3 className="text-[18px] font-bold mb-1">プロモ申込</h3>
       <p className="text-[13px] opacity-50 mb-4">パスポート・フライトチケット画像を提出し、管理者承認と対象店舗の認証を受けます</p>
 
-      {hasActive && application ? (
+      {hasActive && effectiveApp ? (
         <div className="space-y-4">
           <div className="text-[14px]">
-            訪問予定: <strong>{application.visitStartDate} 〜 {application.visitEndDate}</strong>
+            訪問予定: <strong>{effectiveApp.visitStartDate} 〜 {effectiveApp.visitEndDate}</strong>
           </div>
           <div
             className="rounded-[3px] border px-4 py-3"
             style={{
-              borderColor: application.adminStatus === "approved" ? "#00772f" : SURFACE_MUTED,
-              background: application.adminStatus === "approved" ? "#e6f9ec" : SURFACE_TRANSPARENT,
+              borderColor: effectiveApp.adminStatus === "approved" ? "#00772f" : SURFACE_MUTED,
+              background: effectiveApp.adminStatus === "approved" ? "#e6f9ec" : SURFACE_TRANSPARENT,
             }}
           >
             <p className="text-[13px]">
-              管理者承認: {application.adminStatus === "approved" ? "完了" : "確認中"}　／
+              管理者承認: {effectiveApp.adminStatus === "approved" ? "完了" : "確認中"}　／
               店舗認証: {approvedCount}/{totalCount} 店舗
             </p>
           </div>
-          <div>
-            <p className="text-[10px] font-black tracking-[0.18em] mb-2" style={{ color: PINK }}>SHOP APPROVALS</p>
-            <div className="rounded-[3px] border overflow-hidden" style={{ borderColor: BORDER + "30" }}>
-              {shopApprovals.map((sa) => {
-                const room = state.rooms.find((r) => r.id === sa.roomId);
-                const badge =
-                  sa.shopStatus === "approved"
-                    ? { text: "承認", bg: "#e6f9ec", fg: "#00772f" }
-                    : sa.shopStatus === "pending"
-                    ? { text: "認証待ち", bg: SURFACE_MUTED, fg: INK }
-                    : { text: `却下${sa.rejectReason ? `（${sa.rejectReason}）` : ""}`, bg: "#fce4ec", fg: "#c62828" };
-                return (
-                  <div
-                    key={sa.id}
-                    className="flex items-center justify-between px-4 py-3 border-b last:border-b-0"
-                    style={{ borderColor: BORDER + "15" }}
-                  >
-                    <span className="text-[14px]">{room?.name ?? sa.roomId}</span>
-                    <span
-                      className="inline-block rounded-full px-3 py-0.5 text-[10px] font-black tracking-[0.18em]"
-                      style={{ background: badge.bg, color: badge.fg }}
+          {effectiveApp.shopApprovals.length > 0 && (
+            <div>
+              <p className="text-[10px] font-black tracking-[0.18em] mb-2" style={{ color: PINK }}>SHOP APPROVALS</p>
+              <div className="rounded-[3px] border overflow-hidden" style={{ borderColor: BORDER + "30" }}>
+                {effectiveApp.shopApprovals.map((sa) => {
+                  const room = state.rooms.find((r) => r.id === sa.roomId);
+                  const badge =
+                    sa.shopStatus === "approved"
+                      ? { text: "承認", bg: "#e6f9ec", fg: "#00772f" }
+                      : sa.shopStatus === "pending"
+                      ? { text: "認証待ち", bg: SURFACE_MUTED, fg: INK }
+                      : { text: `却下${sa.rejectReason ? `（${sa.rejectReason}）` : ""}`, bg: "#fce4ec", fg: "#c62828" };
+                  return (
+                    <div
+                      key={sa.id}
+                      className="flex items-center justify-between px-4 py-3 border-b last:border-b-0"
+                      style={{ borderColor: BORDER + "15" }}
                     >
-                      {badge.text}
-                    </span>
-                  </div>
-                );
-              })}
-              {shopApprovals.length === 0 && (
-                <div className="px-4 py-4 text-center text-[13px] opacity-50">対象店舗がありません</div>
-              )}
+                      <span className="text-[14px]">{room?.name ?? sa.roomId}</span>
+                      <span
+                        className="inline-block rounded-full px-3 py-0.5 text-[10px] font-black tracking-[0.18em]"
+                        style={{ background: badge.bg, color: badge.fg }}
+                      >
+                        {badge.text}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
-          </div>
+          )}
         </div>
       ) : (
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -153,7 +219,7 @@ export function Tier2Card({
             </label>
             <select
               className={inputCls + " appearance-none"}
-              style={{ borderColor: BORDER, background: "transparent", color: INK }}
+              style={{ borderColor: "#555", background: "transparent", color: INK }}
               value={countryId}
               onChange={(e) => setCountryId(e.target.value)}
             >
@@ -170,7 +236,7 @@ export function Tier2Card({
               <input
                 type="date"
                 className={inputCls}
-                style={{ borderColor: BORDER, background: "transparent", color: INK }}
+                style={{ borderColor: "#555", background: "transparent", color: INK }}
                 value={visitStart}
                 onChange={(e) => setVisitStart(e.target.value)}
               />
@@ -182,7 +248,7 @@ export function Tier2Card({
               <input
                 type="date"
                 className={inputCls}
-                style={{ borderColor: BORDER, background: "transparent", color: INK }}
+                style={{ borderColor: "#555", background: "transparent", color: INK }}
                 value={visitEnd}
                 onChange={(e) => setVisitEnd(e.target.value)}
               />
@@ -194,16 +260,11 @@ export function Tier2Card({
             </label>
             <div
               className="rounded-[3px] border-2 border-dashed px-4 py-6 text-center"
-              style={{ borderColor: BORDER + "40", background: "transparent" }}
+              style={{ borderColor: "#555", background: "transparent" }}
             >
-              <input
-                type="file"
-                accept="image/*"
-                className="text-[13px]"
-                onChange={(e) => handleFile(e, setPassport)}
-              />
+              <input ref={passportRef} type="file" accept="image/jpeg,image/png,image/webp" className="text-[13px]" />
             </div>
-            <p className="text-[12px] mt-1 opacity-50">{passport ? `選択中: ${passport}` : "JPEG/PNG/WebP、最大10MB"}</p>
+            <p className="text-[12px] mt-1 opacity-50">JPEG/PNG/WebP、最大10MB</p>
           </div>
           <div>
             <label className="text-[10px] font-black tracking-[0.18em] mb-2 block" style={{ color: PINK }}>
@@ -211,24 +272,19 @@ export function Tier2Card({
             </label>
             <div
               className="rounded-[3px] border-2 border-dashed px-4 py-6 text-center"
-              style={{ borderColor: BORDER + "40", background: "transparent" }}
+              style={{ borderColor: "#555", background: "transparent" }}
             >
-              <input
-                type="file"
-                accept="image/*"
-                className="text-[13px]"
-                onChange={(e) => handleFile(e, setFlight)}
-              />
+              <input ref={flightRef} type="file" accept="image/jpeg,image/png,image/webp" className="text-[13px]" />
             </div>
-            <p className="text-[12px] mt-1 opacity-50">{flight ? `選択中: ${flight}` : "JPEG/PNG/WebP、最大10MB"}</p>
+            <p className="text-[12px] mt-1 opacity-50">JPEG/PNG/WebP、最大10MB</p>
           </div>
           <button
             type="submit"
+            disabled={submitting}
             className="w-full rounded-full border-2 px-6 py-4 text-[15px] font-bold transition-opacity hover:opacity-80 disabled:opacity-40"
             style={{ borderColor: BORDER, background: PINK, color: "#FFF8F6" }}
-            disabled={player.registrationStage === "tier2_applied"}
           >
-            プロモ申込を送信する
+            {submitting ? "送信中..." : "プロモ申込を送信する"}
           </button>
         </form>
       )}

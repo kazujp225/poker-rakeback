@@ -141,7 +141,7 @@ export default function ProfilePage() {
         player={player}
         application={application}
         shopApprovals={shopApprovals}
-        onSubmit={(countryId, visitStart, visitEnd) => {
+        onMockSubmit={(countryId, visitStart, visitEnd) => {
           const appId = `pa-${nanoid(8)}`;
           const now = new Date().toISOString();
           setState((prev) => ({

@@ -96,10 +96,11 @@ model Player {
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
 
-  sessions          Session[]
-  ledger            PointLedgerEntry[]
-  allocations       UnapprovedPointAllocation[]
-  kycVerifications  KycVerification[]
+  sessions            Session[]
+  ledger              PointLedgerEntry[]
+  allocations         UnapprovedPointAllocation[]
+  kycVerifications    KycVerification[]
+  promoApplications   PromoApplication[]
 
   @@map("players")
 }
@@ -295,6 +296,51 @@ model ExchangeRate {
 
   @@index([countryId, effectiveFrom])
   @@map("exchange_rates")
+}
+
+// ============================================================================
+// プロモ申込・店舗承認
+// ============================================================================
+
+model PromoApplication {
+  id                       String    @id @default(cuid())
+  playerId                 String
+  countryId                String
+  passportImageKey         String
+  flightTicketImageKey     String
+  visitStartDate           String    // YYYY-MM-DD
+  visitEndDate             String    // YYYY-MM-DD
+  adminStatus              String    @default("pending") // pending | approved | rejected
+  adminReviewedAt          DateTime?
+  adminReviewedByAdminId   String?
+  adminRejectReason        String?
+  createdAt                DateTime  @default(now())
+  updatedAt                DateTime  @updatedAt
+
+  player         Player          @relation(fields: [playerId], references: [id])
+  shopApprovals  ShopApproval[]
+
+  @@index([playerId, adminStatus])
+  @@index([adminStatus, createdAt(sort: Desc)])
+  @@map("promo_applications")
+}
+
+model ShopApproval {
+  id                     String    @id @default(cuid())
+  promoApplicationId     String
+  roomId                 String
+  shopStatus             String    @default("pending") // pending | approved | rejected
+  shopReviewedAt         DateTime?
+  shopReviewedByStaffId  String?
+  rejectReason           String?
+  createdAt              DateTime  @default(now())
+  updatedAt              DateTime  @updatedAt
+
+  promoApplication PromoApplication @relation(fields: [promoApplicationId], references: [id])
+
+  @@index([promoApplicationId])
+  @@index([roomId, shopStatus])
+  @@map("shop_approvals")
 }
 
 // ============================================================================
