@@ -86,11 +86,12 @@ export function KycCard({
         return;
       }
 
-      // If S3 upload fails (e.g. no AWS credentials), fall back to mock
-      onMockSubmit(passportFile.name, selfieFile?.name ?? "");
-    } catch {
-      // S3 unavailable, fall back to mock
-      onMockSubmit(passportFile.name, selfieFile?.name ?? "");
+      // Show server error to user
+      const errorMsg = data?.error ?? "アップロードに失敗しました";
+      toast(errorMsg, "danger");
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "アップロードに失敗しました";
+      toast(message, "danger");
     } finally {
       setUploading(false);
       if (passportRef.current) passportRef.current.value = "";
