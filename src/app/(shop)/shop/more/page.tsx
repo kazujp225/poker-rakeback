@@ -1,7 +1,7 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useMockStore } from "@/lib/mock-store/provider";
 import { PageContainer, PageHeader } from "@/components/ui/page";
 import { Card } from "@/components/ui/card";
 import { MockResetButton } from "@/components/mock-reset-button";
@@ -14,13 +14,23 @@ const items = [
 ];
 
 export default function ShopMorePage() {
-  const { state } = useMockStore();
-  if (state.auth.role !== "shop_staff") return null;
-  const roomId = state.auth.roomId;
-  const pendingApprovals = state.shopApprovals.filter(
-    (sa) => sa.roomId === roomId && sa.shopStatus === "pending"
-  ).length;
-  const pendingPoints = state.ledger.filter((e) => e.status === "pending" && e.entryType === "grant" && state.sessions.find((s) => s.id === e.relatedSessionId)?.roomId === roomId).length;
+  const [pendingPromo, setPendingPromo] = useState(0);
+  const [pendingPoints, setPendingPoints] = useState(0);
+
+  useEffect(() => {
+    fetch("/api/promo/shop-list")
+      .then((res) => res.json())
+      .then((data) => {
+        if (data?.records) setPendingPromo(data.records.filter((r: { shopStatus: string }) => r.shopStatus === "pending").length);
+      })
+      .catch(() => {});
+    fetch("/api/points/shop-pending")
+      .then((res) => res.json())
+      .then((data) => {
+        if (data?.entries) setPendingPoints(data.entries.length);
+      })
+      .catch(() => {});
+  }, []);
 
   return (
     <PageContainer>
@@ -47,7 +57,7 @@ export default function ShopMorePage() {
           );
         })}
         <div className="text-[11px] text-[#6B7280] mt-4 px-1">
-          プロモ認証の承認待ち: {pendingApprovals}件
+          プロモ認証の承認待ち: {pendingPromo}件
         </div>
       </div>
 

@@ -1,80 +1,68 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
-import { useMockStore } from "@/lib/mock-store/provider";
+import { useEffect, useMemo, useState } from "react";
 import { PageContainer, PageHeader } from "@/components/ui/page";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { StatusTag } from "@/components/ui/status-tag";
 import { DataTable, EmptyRow, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { Input, Select } from "@/components/ui/input";
-import {
-  computePlayMinutes,
-  formatJst,
-  formatMinutes,
-  getPlayerById,
-} from "@/lib/mock-store/selectors";
-import type { SessionStatus } from "@/lib/mock-store/types";
+import { formatJst, formatMinutes } from "@/lib/mock-store/selectors";
 
-const statusTone: Record<SessionStatus, "info" | "warning" | "success" | "danger"> = {
-  active: "info",
-  on_break: "warning",
-  completed: "success",
-  force_closed: "danger",
+type SessionRow = {
+  id: string;
+  playerName: string;
+  playerRealName: string;
+  status: string;
+  startedAt: string;
+  endedAt: string | null;
+  totalPlayMinutes: number | null;
+  totalBreakMinutes: number | null;
+  currentRateLabel: string | null;
 };
 
-const statusLabel: Record<SessionStatus, string> = {
-  active: "稼働中",
-  on_break: "休憩中",
-  completed: "完了",
-  force_closed: "強制終了",
+const statusTone: Record<string, "info" | "warning" | "success" | "danger"> = {
+  active: "info", on_break: "warning", completed: "success", force_closed: "danger",
 };
-
-type StatusFilter = "all" | SessionStatus;
+const statusLabel: Record<string, string> = {
+  active: "稼働中", on_break: "休憩中", completed: "完了", force_closed: "強制終了",
+};
 
 export default function ShopSessionsPage() {
-  const { state } = useMockStore();
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
+  const [allSessions, setAllSessions] = useState<SessionRow[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [statusFilter, setStatusFilter] = useState("all");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
 
-  if (state.auth.role !== "shop_staff") return null;
-  const roomId = state.auth.roomId;
+  useEffect(() => {
+    fetch("/api/sessions/shop-list")
+      .then((res) => res.json())
+      .then((data) => { if (data?.sessions) setAllSessions(data.sessions); })
+      .catch(() => {})
+      .finally(() => setLoading(false));
+  }, []);
 
   const filtered = useMemo(() => {
-    return state.sessions
-      .filter((s) => s.roomId === roomId)
-      .filter((s) => (statusFilter === "all" ? true : s.status === statusFilter))
+    return allSessions
+      .filter((s) => statusFilter === "all" || s.status === statusFilter)
       .filter((s) => {
-        if (dateFrom) {
-          const from = new Date(dateFrom).getTime();
-          if (new Date(s.startedAt).getTime() < from) return false;
-        }
-        if (dateTo) {
-          const to = new Date(dateTo).getTime() + 24 * 3600 * 1000 - 1;
-          if (new Date(s.startedAt).getTime() > to) return false;
-        }
+        if (dateFrom && new Date(s.startedAt).getTime() < new Date(dateFrom).getTime()) return false;
+        if (dateTo && new Date(s.startedAt).getTime() > new Date(dateTo).getTime() + 24 * 3600 * 1000 - 1) return false;
         return true;
-      })
-      .sort((a, b) => (a.startedAt < b.startedAt ? 1 : -1));
-  }, [state.sessions, roomId, statusFilter, dateFrom, dateTo]);
+      });
+  }, [allSessions, statusFilter, dateFrom, dateTo]);
 
   return (
     <PageContainer>
-      <PageHeader
-        title="稼働履歴"
-        description="自店舗で発生したセッションの一覧。詳細からタイムライン確認・編集が可能です"
-      />
+      <PageHeader title="稼働履歴" description="自店舗で発生したセッションの一覧。詳細からタイムライン確認・編集が可能です" />
 
       <Card className="mb-4 !p-3">
         <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
           <div>
             <label className="block text-[12px] font-bold text-[#9CA3AF] mb-1">ステータス</label>
-            <Select
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value as StatusFilter)}
-            >
+            <Select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
               <option value="all">全て</option>
               <option value="active">稼働中</option>
               <option value="on_break">休憩中</option>
@@ -91,55 +79,42 @@ export default function ShopSessionsPage() {
             <Input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} />
           </div>
           <div className="flex items-end">
-            <Button
-              variant="ghost"
-              onClick={() => {
-                setStatusFilter("all");
-                setDateFrom("");
-                setDateTo("");
-              }}
-            >
+            <Button variant="ghost" onClick={() => { setStatusFilter("all"); setDateFrom(""); setDateTo(""); }}>
               条件クリア
             </Button>
           </div>
         </div>
       </Card>
 
-      <DataTable>
-        <THead>
-          <TR>
-            <TH>プレイヤー</TH>
-            <TH>レート</TH>
-            <TH>開始</TH>
-            <TH>合計時間（稼働 / 休憩）</TH>
-            <TH>ステータス</TH>
-            <TH className="text-right">操作</TH>
-          </TR>
-        </THead>
-        <TBody>
-          {filtered.length === 0 && <EmptyRow colSpan={6}>該当するセッションがありません</EmptyRow>}
-          {filtered.map((s) => {
-            const player = getPlayerById(state, s.playerId);
-            let playMin = s.totalPlayMinutes ?? 0;
-            let breakMin = s.totalBreakMinutes ?? 0;
-            if (s.status === "active" || s.status === "on_break") {
-              const computed = computePlayMinutes(state, s.id);
-              playMin = computed.playMinutes;
-              breakMin = computed.breakMinutes;
-            }
-            return (
+      {loading ? (
+        <p className="text-[13px] text-[#6B7280] py-8 text-center">読み込み中...</p>
+      ) : (
+        <DataTable>
+          <THead>
+            <TR>
+              <TH>プレイヤー</TH>
+              <TH>レート</TH>
+              <TH>開始</TH>
+              <TH>合計時間（稼働 / 休憩）</TH>
+              <TH>ステータス</TH>
+              <TH className="text-right">操作</TH>
+            </TR>
+          </THead>
+          <TBody>
+            {filtered.length === 0 && <EmptyRow colSpan={6}>該当するセッションがありません</EmptyRow>}
+            {filtered.map((s) => (
               <TR key={s.id}>
                 <TD>
-                  <div className="font-bold">{player?.screenName ?? "-"}</div>
-                  <div className="text-[11px] text-[#6B7280]">{player?.realNameAlpha ?? ""}</div>
+                  <div className="font-bold">{s.playerName}</div>
+                  <div className="text-[11px] text-[#6B7280]">{s.playerRealName}</div>
                 </TD>
                 <TD>{s.currentRateLabel ?? "-"}</TD>
                 <TD>{formatJst(s.startedAt)}</TD>
                 <TD className="tabular-nums">
-                  {formatMinutes(playMin)} / {formatMinutes(breakMin)}
+                  {formatMinutes(s.totalPlayMinutes ?? 0)} / {formatMinutes(s.totalBreakMinutes ?? 0)}
                 </TD>
                 <TD>
-                  <StatusTag tone={statusTone[s.status]}>{statusLabel[s.status]}</StatusTag>
+                  <StatusTag tone={statusTone[s.status] ?? "neutral"}>{statusLabel[s.status] ?? s.status}</StatusTag>
                 </TD>
                 <TD className="text-right">
                   <Link href={`/shop/sessions/${s.id}`}>
@@ -147,10 +122,10 @@ export default function ShopSessionsPage() {
                   </Link>
                 </TD>
               </TR>
-            );
-          })}
-        </TBody>
-      </DataTable>
+            ))}
+          </TBody>
+        </DataTable>
+      )}
     </PageContainer>
   );
 }
