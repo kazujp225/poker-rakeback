@@ -84,6 +84,8 @@ npm run dev
 | `DATABASE_URL` | PostgreSQL 接続文字列 |
 | `NEXTAUTH_SECRET` | NextAuth シークレットキー |
 | `NEXTAUTH_URL` | アプリURL (`http://localhost:3000`) |
+| `NEXT_PUBLIC_SUPABASE_URL` | Supabase プロジェクトURL |
+| `SUPABASE_SERVICE_ROLE_KEY` | Supabase Service Role キー（画像ストレージ用） |
 
 ## デザイン
 
@@ -99,6 +101,64 @@ npm run build      # 本番ビルド
 npm run typecheck  # 型チェックのみ
 ```
 
+## 実装ステータス（2026-05-22 時点）
+
+### DB永続化完了（複数端末間でデータ共有可能）
+
+| 機能 | プレイヤー | 管理者 | 店舗 | API |
+|------|:--------:|:------:|:----:|-----|
+| アカウント登録・ログイン | ✅ | ✅ | ✅ | NextAuth |
+| 本人確認（KYC）提出・承認 | ✅ | ✅ | - | `/api/kyc/*` |
+| プロモ申込（画像付き） | ✅ | ✅ | ✅ | `/api/promo/*` |
+| プレイヤー一覧・詳細 | - | ✅ | ✅ | `/api/players/*` |
+| セッション一覧 | - | ✅ | ✅ | `/api/sessions/*` |
+| ポイント台帳（閲覧） | - | ✅ | - | `/api/points/*` |
+| 管理者アカウント管理 | - | ✅ | - | Server Action |
+| 店舗スタッフ管理 | - | ✅ | - | Server Action |
+| 画像ストレージ | ✅ | ✅ | - | Supabase Storage |
+
+### mock store 維持（localStorage、テスト運用はseedデータで動作）
+
+| 機能 | 理由 |
+|------|------|
+| 国・ルーム管理 | CRUDがmock。seedデータで機能中 |
+| キャンペーン・ポイントルール | CRUDがmock |
+| 為替レート管理 | CRUDがmock |
+| 交換メニュー / 交換申請 | Prismaモデル未作成 |
+| プロモ・広告CMS | Prismaモデル未作成 |
+| セッション操作（開始/休憩/終了） | CRUDがmock |
+| 席マップ・テーブル管理 | CRUDがmock |
+| ポイント承認ワークフロー | CRUDがmock |
+| 支払金額計算 | セッションデータがmock |
+| 稼働予定日 | Prismaモデル未作成 |
+
+### 今後の実装予定
+
+1. **セッション操作のDB永続化** -- 開始/休憩/終了/席移動をAPIルート化。リアルタイム席マップのDB対応
+2. **ポイント承認ワークフローのDB永続化** -- 管理者・店舗のポイント承認/却下をDB経由に
+3. **マスタデータ管理のDB永続化** -- 国・ルーム・テーブル・レートのCRUDをAPIルート化
+4. **交換メニュー・交換申請のPrismaモデル追加** -- スキーマ定義とCRUDのDB化
+5. **プロモ・広告CMSのDB永続化** -- Prismaモデル追加
+6. **稼働予定日のDB永続化** -- Prismaモデル追加（現在はlocalStorage）
+7. **稼働終了日の猶予期間ロジック強化** -- プロモ自動終了バッチ処理
+
+## テストアカウント
+
+### 管理者
+| メール | 備考 |
+|--------|------|
+| `admin@example.com` | seedデータの初期管理者 |
+
+### 店舗スタッフ（テスト用）
+| メール | 店舗 |
+|--------|------|
+| `test-metro@poker-banana.com` | Metro Card Club |
+| `test-solaire@poker-banana.com` | Solaire Poker Room |
+| `test-rwm@poker-banana.com` | Resorts World Manila |
+| `test-walkerhill@poker-banana.com` | Paradise Casino Walkerhill |
+
+パスワードは管理者画面（`/admin/shop-staffs`）から再発行可能。
+
 ## ドキュメント
 
 - [要件定義](docs/requirements.md)
@@ -106,3 +166,4 @@ npm run typecheck  # 型チェックのみ
 - [実装プラン](docs/implementation-plan.md)
 - [デザインガイドライン](docs/DESIGN.md)
 - [工数見積もり](docs/estimate.csv)
+- [実機テストケース](docs/test-cases.md)
