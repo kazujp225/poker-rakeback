@@ -8,18 +8,34 @@ import { Card } from "@/components/ui/card";
 import { DataTable, EmptyRow, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { StageTag } from "@/components/ui/stage-tag";
 import { formatJst } from "@/lib/mock-store/selectors";
+import type { RegistrationStage } from "@/lib/mock-store/types";
+
+type PlayerRow = {
+  id: string;
+  screenName: string;
+  realNameAlpha: string;
+  registrationStage: string;
+  createdAt: string;
+};
 
 export default function AdminDashboardPage() {
   const { state } = useMockStore();
   if (state.auth.role !== "admin") return null;
 
-  const activePlayers = state.players.filter((p) => p.status === "active");
   const pendingPoints = state.ledger.filter(
     (e) => e.status === "pending" && e.entryType === "grant"
   );
+  const pendingExchanges = state.exchangeRequests.filter((r) => r.status === "requested");
+
+  const [dbPlayers, setDbPlayers] = useState<PlayerRow[]>([]);
   const [dbPendingKyc, setDbPendingKyc] = useState(0);
   const [dbPendingPromos, setDbPendingPromos] = useState(0);
+
   useEffect(() => {
+    fetch("/api/players/list")
+      .then((res) => res.json())
+      .then((data) => { if (data?.players) setDbPlayers(data.players); })
+      .catch(() => {});
     fetch("/api/kyc/list")
       .then((res) => res.json())
       .then((data) => {
@@ -33,18 +49,16 @@ export default function AdminDashboardPage() {
       })
       .catch(() => {});
   }, []);
-  const pendingExchanges = state.exchangeRequests.filter((r) => r.status === "requested");
 
-  const recentPlayers = [...state.players]
-    .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1))
-    .slice(0, 5);
+  const activePlayers = dbPlayers.filter((p) => p.registrationStage !== "deleted");
+  const recentPlayers = dbPlayers.slice(0, 5);
 
   return (
     <PageContainer>
       <PageHeader title="ダッシュボード" description="全体サマリーと直近の動き" />
 
       <div className="grid gap-3 grid-cols-2 md:grid-cols-5 mb-8">
-        <StatCard label="稼働中プレイヤー" value={activePlayers.length} tone="info" />
+        <StatCard label="登録プレイヤー" value={activePlayers.length} tone="info" />
         <StatCard label="KYC 承認待ち" value={dbPendingKyc} tone="warning" />
         <StatCard label="プロモ申込 承認待ち" value={dbPendingPromos} tone="warning" />
         <StatCard label="ポイント承認待ち" value={pendingPoints.length} tone="warning" />
@@ -69,7 +83,7 @@ export default function AdminDashboardPage() {
               <TD className="font-bold text-[#E5E7EB]">{p.screenName}</TD>
               <TD>{p.realNameAlpha}</TD>
               <TD>
-                <StageTag stage={p.registrationStage} />
+                <StageTag stage={p.registrationStage as RegistrationStage} />
               </TD>
               <TD>{formatJst(p.createdAt)}</TD>
               <TD className="text-right">
@@ -114,4 +128,3 @@ function StatCard({
     </Card>
   );
 }
-
