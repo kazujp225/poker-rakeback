@@ -55,7 +55,10 @@ export async function getAdmins() {
 }
 
 export async function suspendAdmin(id: string): Promise<ActionResult> {
-  await requireAdmin();
+  const user = await requireAdmin();
+  if (user.id === id) {
+    return { success: false, error: "自分自身を停止することはできません" };
+  }
   try {
     await db.admin.update({ where: { id }, data: { status: "suspended" } });
     return { success: true, data: undefined };
