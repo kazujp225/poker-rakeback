@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useMockStore } from "@/lib/mock-store/provider";
 import { PageContainer, PageHeader } from "@/components/ui/page";
@@ -44,7 +45,18 @@ const sections: { title: string; items: Item[] }[] = [
 export default function AdminMorePage() {
   const { state } = useMockStore();
   const pendingExchanges = state.exchangeRequests.filter((r) => r.status === "requested").length;
-  const pendingKyc = state.kycVerifications.filter((v) => v.status === "pending").length;
+
+  const [pendingKyc, setPendingKyc] = useState(0);
+  useEffect(() => {
+    fetch("/api/kyc/list")
+      .then((res) => res.json())
+      .then((data) => {
+        if (data?.records) {
+          setPendingKyc(data.records.filter((r: { status: string }) => r.status === "pending").length);
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   return (
     <PageContainer>

@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useMockStore } from "@/lib/mock-store/provider";
 import { PageContainer, PageHeader, SectionHeader } from "@/components/ui/page";
@@ -13,11 +14,25 @@ export default function AdminDashboardPage() {
   if (state.auth.role !== "admin") return null;
 
   const activePlayers = state.players.filter((p) => p.status === "active");
-  const pendingPromos = state.promoApplications.filter((a) => a.adminStatus === "pending");
   const pendingPoints = state.ledger.filter(
     (e) => e.status === "pending" && e.entryType === "grant"
   );
-  const pendingKyc = state.kycVerifications.filter((v) => v.status === "pending");
+  const [dbPendingKyc, setDbPendingKyc] = useState(0);
+  const [dbPendingPromos, setDbPendingPromos] = useState(0);
+  useEffect(() => {
+    fetch("/api/kyc/list")
+      .then((res) => res.json())
+      .then((data) => {
+        if (data?.records) setDbPendingKyc(data.records.filter((r: { status: string }) => r.status === "pending").length);
+      })
+      .catch(() => {});
+    fetch("/api/promo/list")
+      .then((res) => res.json())
+      .then((data) => {
+        if (data?.records) setDbPendingPromos(data.records.filter((r: { adminStatus: string }) => r.adminStatus === "pending").length);
+      })
+      .catch(() => {});
+  }, []);
   const pendingExchanges = state.exchangeRequests.filter((r) => r.status === "requested");
 
   const recentPlayers = [...state.players]
@@ -30,8 +45,8 @@ export default function AdminDashboardPage() {
 
       <div className="grid gap-3 grid-cols-2 md:grid-cols-5 mb-8">
         <StatCard label="稼働中プレイヤー" value={activePlayers.length} tone="info" />
-        <StatCard label="KYC 承認待ち" value={pendingKyc.length} tone="warning" />
-        <StatCard label="プロモ申込 承認待ち" value={pendingPromos.length} tone="warning" />
+        <StatCard label="KYC 承認待ち" value={dbPendingKyc} tone="warning" />
+        <StatCard label="プロモ申込 承認待ち" value={dbPendingPromos} tone="warning" />
         <StatCard label="ポイント承認待ち" value={pendingPoints.length} tone="warning" />
         <StatCard label="交換申請" value={pendingExchanges.length} tone="danger" />
       </div>

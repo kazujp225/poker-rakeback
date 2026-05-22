@@ -35,6 +35,7 @@ export default function ShopPromoApprovalsPage() {
   const [rejectTarget, setRejectTarget] = useState<ApprovalRow | null>(null);
   const [reason, setReason] = useState("");
   const [dbRows, setDbRows] = useState<ApprovalRow[]>([]);
+  const [dbLoaded, setDbLoaded] = useState(false);
 
   const fetchDb = useCallback(() => {
     fetch("/api/promo/shop-list")
@@ -58,14 +59,15 @@ export default function ShopPromoApprovalsPage() {
           }));
         }
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => setDbLoaded(true));
   }, []);
 
   useEffect(() => { fetchDb(); }, [fetchDb]);
 
-  // Mock rows (only those not in DB)
+  // Mock rows (only those not in DB, only after DB loaded)
   const dbIds = new Set(dbRows.map((r) => r.id));
-  const mockRows: ApprovalRow[] = state.shopApprovals
+  const mockRows: ApprovalRow[] = !dbLoaded ? [] : state.shopApprovals
     .filter((sa) => {
       if (sa.roomId !== roomId) return false;
       if (dbIds.has(sa.id)) return false;

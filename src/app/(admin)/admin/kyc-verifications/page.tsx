@@ -53,13 +53,15 @@ export default function AdminKycVerificationsPage() {
     player: { screenName: string; realNameAlpha: string; email: string; dateOfBirth: string };
   };
   const [dbRecords, setDbRecords] = useState<DbRecord[]>([]);
+  const [dbLoaded, setDbLoaded] = useState(false);
 
   // Fetch DB records on mount via API route
   useEffect(() => {
     fetch("/api/kyc/list")
       .then((res) => res.json())
       .then((data) => { if (data?.records) setDbRecords(data.records); })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => setDbLoaded(true));
   }, []);
 
   // Build unified rows: DB records + mock-only records
@@ -79,8 +81,8 @@ export default function AdminKycVerificationsPage() {
       createdAt: r.createdAt,
       source: "db",
     })),
-    ...state.kycVerifications
-      .filter((v) => !dbRecords.some((db) => db.playerId === v.playerId))
+    ...(dbLoaded ? state.kycVerifications
+      .filter((v) => !dbRecords.some((db) => db.playerId === v.playerId)) : [])
       .map((v): KycRow => {
         const player = getPlayerById(state, v.playerId);
         return {

@@ -128,8 +128,8 @@ export default function AdminRoomsPage() {
               </TD>
               <TD className="text-right">
                 {r.status === "active" ? (
-                  <Button size="sm" variant="ghost" onClick={() => setArchiveTarget(r)}>
-                    アーカイブ
+                  <Button size="sm" variant="ghost" onClick={() => setArchiveTarget(r)} title="アーカイブ">
+                    <span className="text-[16px]">&#x1F5D1;&#xFE0E;</span>
                   </Button>
                 ) : (
                   <Button size="sm" variant="secondary" onClick={() => restoreRoom(r)}>

@@ -160,8 +160,8 @@ export default function ShopTablesPage() {
                       編集
                     </Button>
                     {t.status === "active" ? (
-                      <Button size="sm" variant="danger" onClick={() => setArchiveTarget(t)}>
-                        アーカイブ
+                      <Button size="sm" variant="danger" onClick={() => setArchiveTarget(t)} title="アーカイブ">
+                        <span className="text-[16px]">&#x1F5D1;&#xFE0E;</span>
                       </Button>
                     ) : (
                       <Button size="sm" variant="secondary" onClick={() => setRestoreTarget(t)}>

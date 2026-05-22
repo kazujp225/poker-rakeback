@@ -47,6 +47,7 @@ export default function AdminPromoApplicationsPage() {
   const [rejectTarget, setRejectTarget] = useState<PromoRow | null>(null);
   const [reason, setReason] = useState("");
   const [dbRecords, setDbRecords] = useState<PromoRow[]>([]);
+  const [dbLoaded, setDbLoaded] = useState(false);
 
   useEffect(() => {
     fetch("/api/promo/list")
@@ -62,7 +63,8 @@ export default function AdminPromoApplicationsPage() {
           })));
         }
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => setDbLoaded(true));
   }, []);
 
   const refreshDb = useCallback(() => {
@@ -82,9 +84,9 @@ export default function AdminPromoApplicationsPage() {
       .catch(() => {});
   }, []);
 
-  // Merge DB + mock (mock only for records not in DB)
+  // Merge DB + mock (mock only for records not in DB, only after DB loaded)
   const dbPlayerIds = new Set(dbRecords.map((r) => r.playerId));
-  const mockRows: PromoRow[] = state.promoApplications
+  const mockRows: PromoRow[] = !dbLoaded ? [] : state.promoApplications
     .filter((a) => !dbPlayerIds.has(a.playerId))
     .map((a) => {
       const player = getPlayerById(state, a.playerId);
