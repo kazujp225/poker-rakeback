@@ -1,14 +1,14 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useMockStore } from "@/lib/mock-store/provider";
-import { INK, PINK, SURFACE_MUTED, SURFACE_TRANSPARENT, headingEn, BORDER } from "@/lib/theme";
+import { useSession } from "next-auth/react";
+import { getPlayerPointsSummary, getPointHistory } from "@/lib/actions/points";
+import { INK, PINK, SURFACE_MUTED, headingEn, BORDER } from "@/lib/theme";
 import { StatusPill } from "@/components/ui/status-pill";
-import {
-  formatJst,
-  getPendingPointsOfPlayer,
-  getPlayerBalance,
-} from "@/lib/mock-store/selectors";
+
+type PointsSummary = NonNullable<Awaited<ReturnType<typeof getPlayerPointsSummary>>>;
+type PointHistory = Awaited<ReturnType<typeof getPointHistory>>;
 
 function entryTypeLabel(entryType: string): string {
   const labels: Record<string, string> = {
@@ -25,33 +25,138 @@ function entryTypeLabel(entryType: string): string {
   return labels[entryType] ?? entryType;
 }
 
+function isBonus(entryType: string) {
+  return entryType === "grant_bonus";
+}
+
+function formatJst(d: Date | string | null) {
+  if (!d) return "-";
+  return new Date(d).toLocaleString("ja-JP", {
+    timeZone: "Asia/Tokyo",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+// ─── ポイントカード ───────────────────────────────────────────────────────────
+function PointTypeCard({
+  label,
+  sublabel,
+  approved,
+  pending,
+  pendingCount,
+  accent,
+}: {
+  label: string;
+  sublabel: string;
+  approved: number;
+  pending: number;
+  pendingCount: number;
+  accent: string;
+}) {
+  return (
+    <div
+      className="rounded-[6px] border p-5 flex flex-col gap-3"
+      style={{ borderColor: BORDER, background: "transparent" }}
+    >
+      {/* Type badge */}
+      <div className="flex items-center gap-2">
+        <span
+          className="inline-block rounded-full px-3 py-1 text-[10px] font-black tracking-[0.18em]"
+          style={{ background: accent, color: accent === PINK ? "#FFF8F6" : INK }}
+        >
+          {label}
+        </span>
+      </div>
+      <p className="text-[11px] opacity-50 leading-4">{sublabel}</p>
+
+      {/* 承認済み */}
+      <div>
+        <p className="text-[10px] font-black tracking-[0.14em] mb-1" style={{ color: PINK }}>
+          承認済み
+        </p>
+        <p className="text-[28px] font-black tabular-nums leading-none">
+          {approved.toLocaleString()}
+          <span className="text-[12px] font-bold ml-1" style={{ opacity: 0.5 }}>pt</span>
+        </p>
+      </div>
+
+      {/* 審査中 */}
+      {pending > 0 && (
+        <div
+          className="rounded-[4px] border px-3 py-2"
+          style={{ borderColor: "#b8860b30", background: "#fff8e110" }}
+        >
+          <p className="text-[10px] font-black tracking-[0.12em] mb-0.5" style={{ color: "#b8860b" }}>
+            PENDING × {pendingCount}
+          </p>
+          <p className="text-[15px] font-black tabular-nums">
+            +{pending.toLocaleString()}
+            <span className="text-[11px] font-bold ml-1" style={{ opacity: 0.5 }}>pt</span>
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ─── メインページ ─────────────────────────────────────────────────────────────
 export default function PointsPage() {
-  const { state } = useMockStore();
-  const { auth } = state;
-  if (auth.role !== "player") {
+  const { data: sessionData, status } = useSession();
+  const [summary, setSummary] = useState<PointsSummary | null>(null);
+  const [history, setHistory] = useState<PointHistory>([]);
+  const [isLoading, setIsLoading] = useState(true);
+
+  const playerId = sessionData?.user?.id ?? "";
+
+  useEffect(() => {
+    if (status === "loading") return;
+    if (status !== "authenticated" || !playerId) {
+      setIsLoading(false);
+      return;
+    }
+    setIsLoading(true);
+    Promise.all([
+      getPlayerPointsSummary(playerId),
+      getPointHistory(playerId, { limit: 30 }),
+    ])
+      .then(([s, h]) => {
+        setSummary(s);
+        setHistory(h);
+      })
+      .finally(() => setIsLoading(false));
+  }, [status, playerId]);
+
+  if (status === "loading" || isLoading) {
+    return (
+      <div className="min-h-screen flex justify-center items-center py-10" style={{ background: "#0B0E11", color: INK }}>
+        <div
+          className="animate-spin h-8 w-8 rounded-full border-4 border-t-transparent"
+          style={{ borderColor: `${PINK} transparent transparent transparent` }}
+        />
+      </div>
+    );
+  }
+
+  if (status !== "authenticated" || sessionData?.user?.role !== "player") {
     return (
       <div className="min-h-screen" style={{ background: "#0B0E11", color: INK }}>
         <div className="mx-auto max-w-[640px] px-4 pt-16 text-center">
-          <div
-            className="rounded-[6px] border p-8"
-            style={{ borderColor: BORDER, background: "transparent" }}
-          >
+          <div className="rounded-[6px] border p-8" style={{ borderColor: BORDER, background: "transparent" }}>
             <p className="text-[14px] font-bold">プレイヤーとしてログインしてください。</p>
           </div>
         </div>
       </div>
     );
   }
-  const playerId = auth.playerId;
-  const balance = getPlayerBalance(state, playerId);
-  const pending = getPendingPointsOfPlayer(state, playerId);
-  const ledger = state.ledger
-    .filter((e) => e.playerId === playerId)
-    .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
 
   return (
     <div className="min-h-screen" style={{ background: "#0B0E11", color: INK }}>
       <div className="mx-auto max-w-[640px] px-4 pt-8 pb-16">
+
         {/* Header */}
         <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
           <div>
@@ -61,10 +166,7 @@ export default function PointsPage() {
             >
               POINTS
             </span>
-            <h1
-              className="mt-3"
-              style={{ ...headingEn, color: INK, fontSize: "clamp(32px, 10vw, 48px)" }}
-            >
+            <h1 className="mt-3" style={{ ...headingEn, color: INK, fontSize: "clamp(32px, 10vw, 48px)" }}>
               Points.
             </h1>
             <p className="mt-2 text-[13px] leading-6" style={{ opacity: 0.72 }}>
@@ -80,46 +182,46 @@ export default function PointsPage() {
           </Link>
         </div>
 
-        {/* Stats */}
-        <div className="grid gap-3 md:grid-cols-3 mb-8">
-          <div
-            className="rounded-[6px] border p-5"
-            style={{ borderColor: BORDER, background: "transparent" }}
-          >
-            <div className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>
-              BALANCE
-            </div>
-            <p className="mt-2 text-[32px] font-black tabular-nums">
-              {balance.toLocaleString()}
-              <span className="text-[13px] font-bold" style={{ opacity: 0.5 }}>pt</span>
+        {/* 合計残高 */}
+        <div
+          className="rounded-[6px] border p-5 mb-4"
+          style={{ borderColor: BORDER, background: SURFACE_MUTED }}
+        >
+          <p className="text-[10px] font-black tracking-[0.18em] mb-2" style={{ color: PINK }}>
+            TOTAL BALANCE
+          </p>
+          <p className="text-[40px] font-black tabular-nums leading-none">
+            {(summary?.currentBalance ?? 0).toLocaleString()}
+            <span className="text-[16px] font-bold ml-2" style={{ opacity: 0.5 }}>pt</span>
+          </p>
+          {summary?.expiresAt && (
+            <p className="text-[11px] mt-2" style={{ opacity: 0.5 }}>
+              有効期限: {formatJst(summary.expiresAt)}
             </p>
-          </div>
-          <div
-            className="rounded-[6px] border p-5"
-            style={{ borderColor: BORDER, background: "transparent" }}
-          >
-            <div className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>
-              PENDING
-            </div>
-            <p className="mt-2 text-[32px] font-black tabular-nums">
-              {pending.toLocaleString()}
-              <span className="text-[13px] font-bold" style={{ opacity: 0.5 }}>pt</span>
-            </p>
-          </div>
-          <div
-            className="rounded-[6px] border p-5"
-            style={{ borderColor: BORDER, background: "transparent" }}
-          >
-            <div className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>
-              EXPIRES
-            </div>
-            <p className="mt-2 text-[18px] font-black">
-              {ledger.find((e) => e.expiresAt) ? formatJst(ledger.find((e) => e.expiresAt)!.expiresAt) : "-"}
-            </p>
-          </div>
+          )}
         </div>
 
-        {/* Ledger History (card-based list) */}
+        {/* 2種類ポイントカード */}
+        <div className="grid grid-cols-2 gap-3 mb-8">
+          <PointTypeCard
+            label="PLAYTIME"
+            sublabel={"稼働時間に応じて\n付与されるポイント"}
+            approved={summary?.earnedPlaytime ?? 0}
+            pending={summary?.pendingPlaytime ?? 0}
+            pendingCount={summary?.pendingPlaytimeCount ?? 0}
+            accent={PINK}
+          />
+          <PointTypeCard
+            label="BONUS"
+            sublabel={"キャンペーン達成で\n付与されるおまけポイント"}
+            approved={summary?.earnedBonus ?? 0}
+            pending={summary?.pendingBonus ?? 0}
+            pendingCount={summary?.pendingBonusCount ?? 0}
+            accent={SURFACE_MUTED}
+          />
+        </div>
+
+        {/* 履歴 */}
         <div className="mb-4">
           <span
             className="inline-block rounded-full px-3 py-1 text-[10px] font-black tracking-[0.18em]"
@@ -127,10 +229,7 @@ export default function PointsPage() {
           >
             HISTORY
           </span>
-          <h2
-            className="mt-3"
-            style={{ ...headingEn, color: INK, fontSize: "clamp(22px, 7vw, 32px)" }}
-          >
+          <h2 className="mt-3" style={{ ...headingEn, color: INK, fontSize: "clamp(22px, 7vw, 32px)" }}>
             Ledger.
           </h2>
         </div>
@@ -139,22 +238,37 @@ export default function PointsPage() {
           className="overflow-hidden rounded-[6px] border"
           style={{ borderColor: BORDER, background: "transparent" }}
         >
-          {ledger.length === 0 ? (
+          {history.length === 0 ? (
             <div className="p-6 text-center">
               <p className="text-[13px] font-bold" style={{ opacity: 0.5 }}>
                 履歴がありません
               </p>
             </div>
           ) : (
-            <div className="divide-y" style={{ borderColor: "rgba(36,25,22,0.1)" }}>
-              {ledger.map((e) => (
+            <div className="divide-y" style={{ borderColor: "rgba(255,255,255,0.06)" }}>
+              {history.map((e) => (
                 <div key={e.id} className="px-4 py-3.5">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-[13px] font-black">
-                          {entryTypeLabel(e.entryType)}
-                        </span>
+                        <span className="text-[13px] font-black">{entryTypeLabel(e.entryType)}</span>
+                        {/* ボーナス種別バッジ */}
+                        {isBonus(e.entryType) && (
+                          <span
+                            className="inline-block rounded-full px-2 py-0.5 text-[9px] font-black tracking-[0.1em]"
+                            style={{ background: SURFACE_MUTED, color: INK }}
+                          >
+                            BONUS
+                          </span>
+                        )}
+                        {e.entryType === "grant" && (
+                          <span
+                            className="inline-block rounded-full px-2 py-0.5 text-[9px] font-black tracking-[0.1em]"
+                            style={{ background: PINK, color: "#FFF8F6" }}
+                          >
+                            PLAY
+                          </span>
+                        )}
                         <StatusPill status={e.status} />
                       </div>
                       {e.note && (

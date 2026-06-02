@@ -7,6 +7,7 @@ import { AppFrame } from "@/components/app-frame";
 
 const tabs = [
   { href: "/player/home", label: "ホーム", labelEn: "HOME" },
+  { href: "/player/availability", label: "予定", labelEn: "PLAN" },
   { href: "/player/session", label: "稼働", labelEn: "PLAY" },
   { href: "/player/points", label: "ポイント", labelEn: "PT" },
   { href: "/player/profile", label: "マイページ", labelEn: "MY" },

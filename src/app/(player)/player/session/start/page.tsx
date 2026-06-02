@@ -1,29 +1,21 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { nanoid } from "nanoid";
-import { useMockStore } from "@/lib/mock-store/provider";
-import { INK, PINK, SURFACE_TRANSPARENT, headingEn, BORDER, inputCls } from "@/lib/theme";
+import { useSession } from "next-auth/react";
+import {
+  startSession,
+  getApprovedRoomsForPlayer,
+  getTablesForRoom,
+  getRateOptionsForRoom,
+} from "@/lib/actions/sessions";
+import { INK, PINK, headingEn, BORDER, inputCls } from "@/lib/theme";
 import { SeatMap } from "@/components/ui/seat-map";
 import { toast } from "@/components/ui/toaster";
-import { z } from "zod";
-import {
-  zSeatNo,
-} from "@/lib/validations/common";
-import {
-  getActiveSessionOfPlayer,
-  getApprovedRoomsForPlayer,
-  getRoomsInCountry,
-  getTablesInRoom,
-} from "@/lib/mock-store/selectors";
 
-const startSessionSchema = z.object({
-  roomId: z.string().min(1, "ルームを選択"),
-  tableId: z.string().min(1, "テーブルを選択"),
-  seatNo: zSeatNo,
-  rateOptionId: z.string().min(1, "レートを選択"),
-});
+type Room = Awaited<ReturnType<typeof getApprovedRoomsForPlayer>>[number];
+type Table = Awaited<ReturnType<typeof getTablesForRoom>>[number];
+type RateOption = Awaited<ReturnType<typeof getRateOptionsForRoom>>[number];
 
 const selectStyle = {
   borderColor: BORDER,
@@ -33,36 +25,79 @@ const selectStyle = {
 
 export default function SessionStartPage() {
   const router = useRouter();
-  const { state, setState } = useMockStore();
-  const { auth } = state;
+  const { data: sessionData, status } = useSession();
 
-  const approvedRooms = auth.role === "player" ? getApprovedRoomsForPlayer(state, auth.playerId) : [];
-  const active = auth.role === "player" ? getActiveSessionOfPlayer(state, auth.playerId) : undefined;
+  const [rooms, setRooms] = useState<Room[]>([]);
+  const [tables, setTables] = useState<Table[]>([]);
+  const [rateOptions, setRateOptions] = useState<RateOption[]>([]);
+  const [isLoadingRooms, setIsLoadingRooms] = useState(true);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const defaultCountry = approvedRooms[0]
-    ? state.rooms.find((r) => r.id === approvedRooms[0].id)?.countryId ?? ""
-    : "";
-  const [countryId, setCountryId] = useState(defaultCountry);
-  const [roomId, setRoomId] = useState(approvedRooms[0]?.id ?? "");
+  // 選択状態
+  const [countryId, setCountryId] = useState("");
+  const [roomId, setRoomId] = useState("");
   const [tableId, setTableId] = useState("");
   const [seatNo, setSeatNo] = useState<number | null>(null);
   const [rateOptionId, setRateOptionId] = useState("");
 
-  const selectableRooms = useMemo(
-    () => getRoomsInCountry(state, countryId).filter((r) => approvedRooms.some((ar) => ar.id === r.id)),
-    [state, countryId, approvedRooms]
-  );
-  const selectableTables = useMemo(() => (roomId ? getTablesInRoom(state, roomId) : []), [state, roomId]);
-  const selectableRates = useMemo(
-    () => (roomId ? (state.rateOptions ?? []).filter((ro) => ro.roomId === roomId && ro.status === "active").sort((a, b) => a.sortOrder - b.sortOrder) : []),
-    [state, roomId]
-  );
-  const selectedTable = selectableTables.find((t) => t.id === tableId);
-  const selectedRate = selectableRates.find((ro) => ro.id === rateOptionId);
-  const room = state.rooms.find((r) => r.id === roomId);
-  const country = state.countries.find((c) => c.id === (room?.countryId ?? countryId));
+  const playerId = sessionData?.user?.id ?? "";
 
-  if (auth.role !== "player") {
+  // 承認済みルーム取得
+  useEffect(() => {
+    if (status !== "authenticated" || !playerId) return;
+    setIsLoadingRooms(true);
+    getApprovedRoomsForPlayer(playerId).then((r) => {
+      setRooms(r);
+      if (r.length > 0) {
+        const first = r[0];
+        setCountryId(first.countryId);
+        setRoomId(first.id);
+      }
+      setIsLoadingRooms(false);
+    });
+  }, [status, playerId]);
+
+  // ルーム変更時にテーブル・レートを取得
+  useEffect(() => {
+    if (!roomId) { setTables([]); setRateOptions([]); return; }
+    Promise.all([
+      getTablesForRoom(roomId),
+      getRateOptionsForRoom(roomId),
+    ]).then(([t, r]) => {
+      setTables(t);
+      setRateOptions(r);
+      setTableId("");
+      setSeatNo(null);
+      setRateOptionId("");
+    });
+  }, [roomId]);
+
+  // 国フィルター
+  const countries = useMemo(() => {
+    const seen = new Set<string>();
+    return rooms
+      .filter((r) => r.country && !seen.has(r.countryId) && seen.add(r.countryId))
+      .map((r) => r.country!);
+  }, [rooms]);
+
+  const filteredRooms = useMemo(
+    () => (countryId ? rooms.filter((r) => r.countryId === countryId) : rooms),
+    [rooms, countryId]
+  );
+
+  const selectedTable = tables.find((t) => t.id === tableId);
+  const selectedRate = rateOptions.find((r) => r.id === rateOptionId);
+  const selectedRoom = rooms.find((r) => r.id === roomId);
+
+  if (status === "loading" || isLoadingRooms) {
+    return (
+      <div className="min-h-screen px-4 py-10 flex justify-center items-center" style={{ background: "#0B0E11", color: INK }}>
+        <div className="animate-spin h-8 w-8 rounded-full border-4 border-t-transparent" style={{ borderColor: `${PINK} transparent transparent transparent` }} />
+      </div>
+    );
+  }
+
+  if (status !== "authenticated" || sessionData?.user?.role !== "player") {
     return (
       <div className="min-h-screen px-4 py-10" style={{ background: "#0B0E11", color: INK }}>
         <div className="rounded-[6px] border px-6 py-8" style={{ borderColor: BORDER, background: "transparent" }}>
@@ -72,7 +107,7 @@ export default function SessionStartPage() {
     );
   }
 
-  if (approvedRooms.length === 0) {
+  if (rooms.length === 0 && !isLoadingRooms) {
     return (
       <div className="min-h-screen px-4 py-10 max-w-3xl mx-auto" style={{ background: "#0B0E11", color: INK }}>
         <h1 className="text-[40px] md:text-[56px] leading-none mb-6" style={headingEn}>Start</h1>
@@ -84,70 +119,30 @@ export default function SessionStartPage() {
     );
   }
 
-  function submit(e: React.FormEvent) {
+  async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (active) {
-      toast("既にアクティブなセッションがあります", "danger");
+    if (!roomId || !tableId || seatNo === null || !rateOptionId || !selectedRate) {
+      toast("全ての項目を選択してください", "danger");
       return;
     }
-    if (seatNo === null) {
-      toast("席番号を選択してください", "danger");
-      return;
-    }
-    const parsed = startSessionSchema.safeParse({
+    setIsSubmitting(true);
+    const result = await startSession({
       roomId,
       tableId,
+      rateLabel: selectedRate.label,
+      rateAmountMinor: selectedRate.amountMinor,
+      currencyCode: selectedRate.currencyCode,
       seatNo,
-      rateOptionId,
+      startedAt: new Date().toISOString(),
     });
-    if (!parsed.success) {
-      const first = parsed.error.issues[0];
-      toast(first?.message ?? "入力内容に不備があります", "danger");
-      return;
+    setIsSubmitting(false);
+
+    if (result.success) {
+      toast("稼働を開始しました", "success");
+      router.push("/player/session/active");
+    } else {
+      toast(result.error, "danger");
     }
-    const rateLabel = selectedRate?.label ?? "";
-    const rateAmount = selectedRate?.amountMinor ?? 0;
-    const now = new Date().toISOString();
-    const sessionId = `ses-${nanoid(8)}`;
-    if (auth.role !== "player") return;
-    const playerId = auth.playerId;
-    setState((prev) => ({
-      ...prev,
-      sessions: [
-        ...prev.sessions,
-        {
-          id: sessionId,
-          playerId,
-          roomId,
-          status: "active",
-          startedAt: now,
-          currentTableId: tableId,
-          currentRateLabel: rateLabel,
-          currentRateAmountMinor: rateAmount,
-          currentCurrencyCode: country?.currencyCode,
-          currentSeatNo: seatNo,
-          createdAt: now,
-        },
-      ],
-      sessionEvents: [
-        ...prev.sessionEvents,
-        {
-          id: `se-${nanoid(8)}`,
-          sessionId,
-          eventType: "start",
-          occurredAt: now,
-          tableId,
-          rateLabel,
-          rateAmountMinor: rateAmount,
-          currencyCode: country?.currencyCode,
-          seatNo,
-          performedByActorType: "player",
-          performedByActorId: playerId,
-        },
-      ],
-    }));
-    toast("稼働を開始しました", "success");
-    router.push("/player/session/active");
   }
 
   return (
@@ -174,7 +169,7 @@ export default function SessionStartPage() {
               onChange={(e) => { setCountryId(e.target.value); setRoomId(""); setTableId(""); }}
             >
               <option value="">選択してください</option>
-              {state.countries.filter((c) => c.status === "active").map((c) => (
+              {countries.map((c) => (
                 <option key={c.id} value={c.id}>{c.name}</option>
               ))}
             </select>
@@ -183,22 +178,19 @@ export default function SessionStartPage() {
           {/* ポーカールーム */}
           <div>
             <label className="text-[10px] font-black tracking-[0.18em] mb-2 block" style={{ color: PINK }}>
-              ポーカールーム（承認済のみ） <span className="text-[#c62828]">*</span>
+              ポーカールーム <span className="text-[#c62828]">*</span>
             </label>
             <select
               className={inputCls + " appearance-none"}
               style={selectStyle}
               value={roomId}
-              onChange={(e) => { setRoomId(e.target.value); setTableId(""); }}
+              onChange={(e) => setRoomId(e.target.value)}
             >
               <option value="">選択してください</option>
-              {selectableRooms.map((r) => (
+              {filteredRooms.map((r) => (
                 <option key={r.id} value={r.id}>{r.name}</option>
               ))}
             </select>
-            {selectableRooms.length === 0 && countryId && (
-              <p className="text-[12px] mt-1" style={{ color: "#c62828" }}>この国に承認済みの店舗がありません</p>
-            )}
           </div>
 
           {/* テーブル */}
@@ -210,24 +202,24 @@ export default function SessionStartPage() {
               className={inputCls + " appearance-none disabled:opacity-40"}
               style={selectStyle}
               value={tableId}
-              onChange={(e) => setTableId(e.target.value)}
+              onChange={(e) => { setTableId(e.target.value); setSeatNo(null); }}
               disabled={!roomId}
             >
               <option value="">選択してください</option>
-              {selectableTables.map((t) => (
+              {tables.map((t) => (
                 <option key={t.id} value={t.id}>{t.name}</option>
               ))}
             </select>
           </div>
 
-          {/* レート（マスターから選択） */}
+          {/* レート */}
           <div>
             <label className="text-[10px] font-black tracking-[0.18em] mb-2 block" style={{ color: PINK }}>
               レート <span className="text-[#c62828]">*</span>
             </label>
-            {selectableRates.length > 0 ? (
+            {rateOptions.length > 0 ? (
               <div className="grid grid-cols-2 gap-2">
-                {selectableRates.map((ro) => (
+                {rateOptions.map((ro) => (
                   <button
                     key={ro.id}
                     type="button"
@@ -251,7 +243,7 @@ export default function SessionStartPage() {
             )}
           </div>
 
-          {/* 席番号（テーブル俯瞰図） */}
+          {/* 席番号 */}
           <div>
             <label className="text-[10px] font-black tracking-[0.18em] mb-2 block" style={{ color: PINK }}>
               席番号 <span className="text-[#c62828]">*</span>
@@ -270,10 +262,11 @@ export default function SessionStartPage() {
           {/* Submit */}
           <button
             type="submit"
-            className="w-full rounded-full border-2 px-6 py-4 text-[15px] font-bold transition-opacity hover:opacity-80"
+            disabled={isSubmitting}
+            className="w-full rounded-full border-2 px-6 py-4 text-[15px] font-bold transition-opacity hover:opacity-80 disabled:opacity-50"
             style={{ borderColor: BORDER, background: PINK, color: "#FFF8F6" }}
           >
-            稼働を開始する
+            {isSubmitting ? "処理中..." : "稼働を開始する"}
           </button>
         </form>
       </div>

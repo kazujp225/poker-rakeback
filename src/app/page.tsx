@@ -1,27 +1,51 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useMockStore } from "@/lib/mock-store/provider";
 import { INK } from "@/lib/theme";
 import { MobileHeader } from "@/components/top/mobile-header";
 import { DesktopKeyVisual } from "@/components/top/desktop-key-visual";
 import { DesktopSidebar } from "@/components/top/desktop-sidebar";
 import { MainColumn } from "@/components/top/main-column";
+import type { Promotion } from "@/lib/mock-store/types";
 
 export default function TopPage() {
   const { state } = useMockStore();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [dbPromos, setDbPromos] = useState<Promotion[] | null>(null);
 
-  const activePromotions = useMemo(
-    () => state.promotions.filter((p) => p.status === "active").sort((a, b) => a.sortOrder - b.sortOrder),
-    [state.promotions],
-  );
+  // DBコンテンツを非同期で取得
+  useEffect(() => {
+    fetch("/api/content/published")
+      .then((r) => r.json())
+      .then((data: Promotion[]) => {
+        if (Array.isArray(data)) {
+          const normalized = data.map((item) => ({
+            ...item,
+            imageKey: item.imageKey ?? undefined,
+            linkUrl: item.linkUrl ?? undefined,
+            sponsorName: item.sponsorName ?? undefined,
+          }));
+          setDbPromos(normalized);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  // SupabaseにあるIDはCMSを優先、ないものはmock-storeから補完
+  const dbIds = new Set((dbPromos ?? []).map((d) => d.id));
+  const mockFallback = state.promotions
+    .filter((p) => p.status === "active" && !dbIds.has(p.id))
+    .sort((a, b) => a.sortOrder - b.sortOrder);
+
+  const activePromotions: Promotion[] = [
+    ...(dbPromos ?? []),
+    ...mockFallback,
+  ].sort((a, b) => (a.sortOrder ?? 99) - (b.sortOrder ?? 99));
 
   const allPromos = activePromotions.filter((p) => p.kind === "promo");
   const allAds = activePromotions.filter((p) => p.kind === "ad");
-  const heroPromotion = allPromos[0] ?? activePromotions[0];
-
-  // Desktop sidebar ad items
+  const heroPromotion = activePromotions.find((p) => p.placement === "top_hero") ?? allPromos[0] ?? activePromotions[0];
   const desktopAdItems = allAds.slice(0, 4);
 
   const navItems = [

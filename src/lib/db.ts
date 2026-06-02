@@ -8,8 +8,15 @@ function createClient(): PrismaClient {
   if (!connectionString) {
     throw new Error("DATABASE_URL is not set");
   }
-  const adapter = new PrismaPg(connectionString);
-  return new PrismaClient({ adapter });
+  // connection_limit: 接続数を絞る、pool_timeout: 接続待ちタイムアウト
+  const url = new URL(connectionString);
+  url.searchParams.set("connection_limit", "3");
+  url.searchParams.set("pool_timeout", "20");
+  const adapter = new PrismaPg(url.toString());
+  return new PrismaClient({
+    adapter,
+    log: process.env.NODE_ENV === "development" ? ["error"] : [],
+  });
 }
 
 export const db = globalForPrisma.prisma ?? createClient();

@@ -9,6 +9,7 @@ const tabs = [
   { href: "/admin/kyc-verifications", label: "本人確認", labelEn: "KYC" },
   { href: "/admin/promo-applications", label: "プロモ", labelEn: "PROMO" },
   { href: "/admin/point-approvals", label: "ポイント", labelEn: "POINT" },
+  { href: "/admin/content", label: "CMS", labelEn: "CMS" },
   { href: "/admin/more", label: "その他", labelEn: "MORE" },
 ] as const;
 

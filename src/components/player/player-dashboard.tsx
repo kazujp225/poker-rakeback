@@ -1,0 +1,191 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { getActiveSessionWithDetails } from "@/lib/actions/sessions";
+import { getPlayerPointsSummary } from "@/lib/actions/points";
+import { SessionControls } from "./session-controls";
+import { INK, PINK, SURFACE_MUTED, BORDER, headingEn } from "@/lib/theme";
+
+// Prismaの戻り値の型を簡略化して定義するか、Anyで受ける
+type SessionDetails = any;
+type PointsSummary = any;
+
+export function PlayerDashboard({ playerId }: { playerId: string }) {
+  const [session, setSession] = useState<SessionDetails | null>(null);
+  const [points, setPoints] = useState<PointsSummary | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [now, setNow] = useState(Date.now());
+
+  // 1秒ごとに更新して稼働時間をリアルタイム計算する用
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const fetchData = async () => {
+    setIsLoading(true);
+    setError(null);
+    try {
+      const [sessionData, pointsData] = await Promise.all([
+        getActiveSessionWithDetails(playerId),
+        getPlayerPointsSummary(playerId),
+      ]);
+      setSession(sessionData);
+      setPoints(pointsData);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "データの取得に失敗しました");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchData();
+  }, [playerId]);
+
+  if (isLoading) {
+    return (
+      <div className="flex justify-center items-center py-10">
+        <div className="animate-spin h-8 w-8 rounded-full border-4 border-t-transparent" style={{ borderColor: `${PINK} transparent transparent transparent` }}></div>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="rounded-[6px] border p-5" style={{ borderColor: BORDER, background: SURFACE_MUTED }}>
+        <p className="text-[#c62828] font-bold">エラーが発生しました</p>
+        <p className="text-[14px] mt-2 text-white">{error}</p>
+        <button
+          onClick={fetchData}
+          className="mt-4 rounded-full border px-4 py-2 text-[12px] font-bold transition-opacity hover:opacity-80"
+          style={{ borderColor: BORDER, background: "transparent", color: INK }}
+        >
+          再読み込み
+        </button>
+      </div>
+    );
+  }
+
+  // 稼働時間の計算 (簡易版)
+  let playMinutes = 0;
+  if (session && session.status === "active") {
+    // 最初のイベント(start)からの経過時間を表示用とする簡易ロジック
+    // （厳密な休憩除外は selectors.ts の computePlayMinutes を移行して使う想定）
+    const startMs = new Date(session.startedAt).getTime();
+    playMinutes = Math.floor((now - startMs) / 60000);
+  }
+
+  return (
+    <div className="space-y-6">
+      {/* ポイントカード — 合計 */}
+      <div
+        className="rounded-[6px] border p-5"
+        style={{ borderColor: BORDER, background: SURFACE_MUTED }}
+      >
+        <div className="text-[10px] font-black tracking-[0.18em] mb-2" style={{ color: PINK }}>
+          TOTAL BALANCE
+        </div>
+        <p className="text-[36px] font-black tabular-nums leading-none">
+          {(points?.currentBalance ?? 0).toLocaleString()}
+          <span className="text-[14px] font-bold ml-2" style={{ opacity: 0.5 }}>pt</span>
+        </p>
+      </div>
+
+      {/* ポイントカード — 2種類 */}
+      <div className="grid grid-cols-2 gap-3">
+        {/* 稼働ポイント */}
+        <div
+          className="rounded-[6px] border p-4"
+          style={{ borderColor: BORDER, background: "transparent" }}
+        >
+          <span
+            className="inline-block rounded-full px-2 py-0.5 text-[9px] font-black tracking-[0.14em] mb-3"
+            style={{ background: PINK, color: "#FFF8F6" }}
+          >
+            PLAYTIME
+          </span>
+          <p className="text-[22px] font-black tabular-nums leading-none">
+            {(points?.earnedPlaytime ?? 0).toLocaleString()}
+            <span className="text-[11px] font-bold ml-1" style={{ opacity: 0.5 }}>pt</span>
+          </p>
+          {(points?.pendingPlaytime ?? 0) > 0 && (
+            <p className="text-[11px] mt-1.5" style={{ color: "#b8860b" }}>
+              +{(points.pendingPlaytime).toLocaleString()} 審査中
+            </p>
+          )}
+        </div>
+        {/* ボーナスポイント */}
+        <div
+          className="rounded-[6px] border p-4"
+          style={{ borderColor: BORDER, background: "transparent" }}
+        >
+          <span
+            className="inline-block rounded-full px-2 py-0.5 text-[9px] font-black tracking-[0.14em] mb-3"
+            style={{ background: SURFACE_MUTED, color: INK }}
+          >
+            BONUS
+          </span>
+          <p className="text-[22px] font-black tabular-nums leading-none">
+            {(points?.earnedBonus ?? 0).toLocaleString()}
+            <span className="text-[11px] font-bold ml-1" style={{ opacity: 0.5 }}>pt</span>
+          </p>
+          {(points?.pendingBonus ?? 0) > 0 && (
+            <p className="text-[11px] mt-1.5" style={{ color: "#b8860b" }}>
+              +{(points.pendingBonus).toLocaleString()} 審査中
+            </p>
+          )}
+        </div>
+      </div>
+
+      {/* セッションカード */}
+      <div
+        className="rounded-[6px] border p-6"
+        style={{ borderColor: BORDER, background: SURFACE_MUTED }}
+      >
+        <div className="flex items-center justify-between mb-4">
+          <div className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>
+            CURRENT SESSION
+          </div>
+          <span
+            className="inline-block rounded-full px-3 py-1 text-[10px] font-black tracking-[0.18em]"
+            style={{
+              background: session?.status === "active" ? PINK : "transparent",
+              color: session?.status === "active" ? "#FFF8F6" : INK,
+              border: `1px solid ${session?.status === "active" ? "transparent" : BORDER}`
+            }}
+          >
+            {session ? (session.status === "active" ? "ACTIVE" : "ON BREAK") : "INACTIVE"}
+          </span>
+        </div>
+
+        {session ? (
+          <div className="mb-6">
+            <h3 className="text-[20px] font-bold mb-1">{session.room?.name || "店舗名"}</h3>
+            <p className="text-[14px] opacity-60 mb-4">
+              {session.currentRateLabel} ／ 席#{session.currentSeatNo}
+            </p>
+            <div className="text-center py-4 bg-black/20 rounded-[4px]">
+              <p className="text-[10px] font-black tracking-[0.18em] mb-1" style={{ color: PINK }}>PLAY TIME</p>
+              <div className="text-[40px] tabular-nums font-bold" style={headingEn}>
+                {Math.floor(playMinutes / 60)}:{String(playMinutes % 60).padStart(2, "0")}
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div className="mb-6 text-[14px] opacity-60">
+            稼働中のセッションはありません。
+          </div>
+        )}
+
+        <SessionControls 
+          sessionId={session?.id} 
+          roomId="dummy-room-id" /* 実際は選択した店舗IDなどを渡す */
+          tableId="dummy-table-id"
+          onSuccess={fetchData} 
+        />
+      </div>
+    </div>
+  );
+}

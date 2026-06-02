@@ -1,7 +1,13 @@
 "use client";
 
-import { useState } from "react";
-import { useMockStore } from "@/lib/mock-store/provider";
+import { useCallback, useEffect, useRef, useState, useTransition } from "react";
+import { useSession } from "next-auth/react";
+import {
+  getAdminPointEntries,
+  approvePoints,
+  rejectPoints,
+  type AdminPointEntry,
+} from "@/lib/actions/points";
 import { PageContainer, PageHeader } from "@/components/ui/page";
 import { Button } from "@/components/ui/button";
 import { StatusTag } from "@/components/ui/status-tag";
@@ -9,96 +15,153 @@ import { Modal } from "@/components/ui/modal";
 import { FieldLabel, FormRow, Textarea } from "@/components/ui/input";
 import { toast } from "@/components/ui/toaster";
 import { DataTable, EmptyRow, TBody, TD, TH, THead, TR } from "@/components/ui/table";
-import {
-  formatJst,
-  getPlayerById,
-  getRoomById,
-} from "@/lib/mock-store/selectors";
-import type { PointLedgerEntry } from "@/lib/mock-store/types";
 
 type FilterKey = "pending" | "applied" | "rejected" | "all";
 
+const FILTER_LABELS: Record<FilterKey, string> = {
+  pending: "承認待ち",
+  applied: "確定",
+  rejected: "却下",
+  all: "全件",
+};
+
+function formatJst(iso: string) {
+  return new Date(iso).toLocaleString("ja-JP", {
+    timeZone: "Asia/Tokyo",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+function entryTypeLabel(t: string) {
+  if (t === "grant") return "稼働付与";
+  if (t === "grant_bonus") return "達成ボーナス";
+  return t;
+}
+
+// ─── ページ ───────────────────────────────────────────────────────────────────
+
 export default function AdminPointApprovalsPage() {
-  const { state, setState } = useMockStore();
-  if (state.auth.role !== "admin") return null;
-  const adminId = state.auth.adminId;
-
+  const { data: sessionData, status } = useSession();
   const [filter, setFilter] = useState<FilterKey>("pending");
-  const [rejectTarget, setRejectTarget] = useState<PointLedgerEntry | null>(null);
-  const [reason, setReason] = useState("");
+  const [entries, setEntries] = useState<AdminPointEntry[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [rejectTarget, setRejectTarget] = useState<AdminPointEntry | null>(null);
+  const [rejectReason, setRejectReason] = useState("");
+  const [isPending, startTransition] = useTransition();
+  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  const entries = state.ledger
-    .filter((e) => {
-      if (e.entryType !== "grant" && e.entryType !== "grant_bonus") return false;
-      if (filter === "all") return true;
-      return e.status === filter;
-    })
-    .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
+  const fetchEntries = useCallback(async () => {
+    try {
+      const data = await getAdminPointEntries(filter);
+      setEntries(data);
+    } catch {
+      // サイレントフェイル
+    } finally {
+      setLoading(false);
+    }
+  }, [filter]);
 
-  function approve(entry: PointLedgerEntry) {
-    const now = new Date().toISOString();
-    // balanceAfter は setState updater の prev から算出（連続承認時のレース防止）
-    setState((prev) => {
-      const latestApplied = prev.ledger
-        .filter((e) => e.playerId === entry.playerId && e.status === "applied")
-        .reduce<PointLedgerEntry | undefined>(
-          (acc, e) => (!acc || e.createdAt > acc.createdAt ? e : acc),
-          undefined
-        );
-      const currentBalance = latestApplied?.balanceAfter ?? 0;
-      const nextBalance = currentBalance + entry.pointsDelta;
-      return {
-        ...prev,
-        ledger: prev.ledger.map((e) =>
-          e.id === entry.id
-            ? {
-                ...e,
-                status: "applied",
-                balanceAfter: nextBalance,
-                approvedByActorType: "admin",
-                approvedByActorId: adminId,
-                approvedAt: now,
-                effectiveAt: now,
-              }
-            : e
-        ),
-      };
-    });
-    toast(`+${entry.pointsDelta.toLocaleString()}pt を付与しました`, "success");
+  // 初回 + フィルタ変更
+  useEffect(() => {
+    if (status === "loading") return;
+    setLoading(true);
+    setSelected(new Set());
+    fetchEntries();
+  }, [status, filter]);
+
+  // 30秒ポーリング
+  useEffect(() => {
+    pollRef.current = setInterval(fetchEntries, 30000);
+    return () => { if (pollRef.current) clearInterval(pollRef.current); };
+  }, [fetchEntries]);
+
+  if (status !== "authenticated" || sessionData?.user?.role !== "admin") {
+    return (
+      <PageContainer>
+        <p className="text-[13px] text-[#6B7280] py-8 text-center">管理者としてログインしてください。</p>
+      </PageContainer>
+    );
   }
 
-  function submitReject() {
+  // ─── 一括承認 ──────────────────────────────────────────────────────────────
+
+  function handleBulkApprove() {
+    const ids = Array.from(selected);
+    if (ids.length === 0) return;
+    startTransition(async () => {
+      const result = await approvePoints(ids);
+      if (result.success) {
+        toast(`${result.data.approvedCount}件を承認しました`, "success");
+        setSelected(new Set());
+        await fetchEntries();
+      } else {
+        toast(result.error ?? "承認に失敗しました", "danger");
+      }
+    });
+  }
+
+  function handleSingleApprove(entry: AdminPointEntry) {
+    startTransition(async () => {
+      const result = await approvePoints([entry.id]);
+      if (result.success) {
+        toast(`+${entry.pointsDelta.toLocaleString()}pt を付与しました`, "success");
+        await fetchEntries();
+      } else {
+        toast(result.error ?? "承認に失敗しました", "danger");
+      }
+    });
+  }
+
+  // ─── 却下 ──────────────────────────────────────────────────────────────────
+
+  async function handleRejectSubmit() {
     if (!rejectTarget) return;
-    const now = new Date().toISOString();
-    const id = rejectTarget.id;
-    const note = reason;
-    setState((prev) => ({
-      ...prev,
-      ledger: prev.ledger.map((e) =>
-        e.id === id
-          ? {
-              ...e,
-              status: "rejected",
-              approvedByActorType: "admin",
-              approvedByActorId: adminId,
-              approvedAt: now,
-              note: note || e.note,
-            }
-          : e
-      ),
-    }));
-    toast("付与を却下しました", "info");
-    setRejectTarget(null);
-    setReason("");
+    startTransition(async () => {
+      const result = await rejectPoints([rejectTarget.id], rejectReason || undefined);
+      if (result.success) {
+        toast("付与を却下しました", "info");
+        setRejectTarget(null);
+        setRejectReason("");
+        await fetchEntries();
+      } else {
+        toast(result.error ?? "却下に失敗しました", "danger");
+      }
+    });
+  }
+
+  // ─── チェックボックス ──────────────────────────────────────────────────────
+
+  const pendingEntries = entries.filter((e) => e.status === "pending");
+  const allChecked = pendingEntries.length > 0 && pendingEntries.every((e) => selected.has(e.id));
+
+  function toggleAll() {
+    if (allChecked) {
+      setSelected(new Set());
+    } else {
+      setSelected(new Set(pendingEntries.map((e) => e.id)));
+    }
+  }
+
+  function toggleOne(id: string) {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      next.has(id) ? next.delete(id) : next.add(id);
+      return next;
+    });
   }
 
   return (
     <PageContainer>
       <PageHeader
         title="ポイント付与承認"
-        description="全店舗横断でpending状態のポイント付与を承認します"
+        description="全店舗横断でポイント付与申請を承認します"
         actions={
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             {(["pending", "applied", "rejected", "all"] as FilterKey[]).map((k) => (
               <Button
                 key={k}
@@ -106,44 +169,86 @@ export default function AdminPointApprovalsPage() {
                 variant={filter === k ? "primary" : "secondary"}
                 onClick={() => setFilter(k)}
               >
-                {k === "pending" && "承認待ち"}
-                {k === "applied" && "確定"}
-                {k === "rejected" && "却下"}
-                {k === "all" && "全件"}
+                {FILTER_LABELS[k]}
               </Button>
             ))}
           </div>
         }
       />
 
-      <DataTable>
-        <THead>
-          <TR>
-            <TH>日時</TH>
-            <TH>プレイヤー</TH>
-            <TH>店舗</TH>
-            <TH>種別</TH>
-            <TH className="text-right">付与pt</TH>
-            <TH>ステータス</TH>
-            <TH className="text-right">操作</TH>
-          </TR>
-        </THead>
-        <TBody>
-          {entries.length === 0 && <EmptyRow colSpan={7}>該当する付与がありません</EmptyRow>}
-          {entries.map((e) => {
-            const player = getPlayerById(state, e.playerId);
-            const session = state.sessions.find((s) => s.id === e.relatedSessionId);
-            const room = getRoomById(state, session?.roomId);
-            return (
+      {/* 一括操作バー */}
+      {filter === "pending" && selected.size > 0 && (
+        <div className="mb-3 flex items-center gap-3 rounded-[3px] border border-[#1E2A4A] bg-[#0D1526] px-4 py-2.5">
+          <span className="text-[13px] font-bold text-[#93B5FF]">{selected.size}件を選択中</span>
+          <Button size="sm" disabled={isPending} onClick={handleBulkApprove}>
+            {isPending ? "処理中..." : "まとめて承認"}
+          </Button>
+          <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())}>
+            選択解除
+          </Button>
+        </div>
+      )}
+
+      {loading ? (
+        <p className="text-[13px] text-[#6B7280] py-8 text-center">読み込み中...</p>
+      ) : (
+        <DataTable>
+          <THead>
+            <TR>
+              {filter === "pending" && (
+                <TH>
+                  <input
+                    type="checkbox"
+                    checked={allChecked}
+                    onChange={toggleAll}
+                    className="h-4 w-4"
+                  />
+                </TH>
+              )}
+              <TH>日時</TH>
+              <TH>プレイヤー</TH>
+              <TH>店舗</TH>
+              <TH>種別</TH>
+              <TH className="text-right">付与pt</TH>
+              <TH>ステータス</TH>
+              <TH className="text-right">操作</TH>
+            </TR>
+          </THead>
+          <TBody>
+            {entries.length === 0 && (
+              <EmptyRow colSpan={filter === "pending" ? 8 : 7}>
+                該当するポイント申請がありません
+              </EmptyRow>
+            )}
+            {entries.map((e) => (
               <TR key={e.id}>
+                {filter === "pending" && (
+                  <TD>
+                    <input
+                      type="checkbox"
+                      checked={selected.has(e.id)}
+                      onChange={() => toggleOne(e.id)}
+                      className="h-4 w-4"
+                      disabled={e.status !== "pending"}
+                    />
+                  </TD>
+                )}
                 <TD className="text-[12px]">{formatJst(e.createdAt)}</TD>
-                <TD className="font-bold text-[#E5E7EB]">
-                  {player?.screenName ?? "-"}
-                </TD>
-                <TD>{room?.name ?? "-"}</TD>
                 <TD>
-                  {e.entryType === "grant" && "稼働付与"}
-                  {e.entryType === "grant_bonus" && "達成ボーナス"}
+                  <div className="font-bold text-[#E5E7EB]">{e.playerName}</div>
+                  <div className="text-[11px] text-[#6B7280]">{e.playerEmail}</div>
+                </TD>
+                <TD>{e.roomName ?? "-"}</TD>
+                <TD>
+                  <span
+                    className="inline-block rounded-full px-2 py-0.5 text-[10px] font-black"
+                    style={{
+                      background: e.entryType === "grant_bonus" ? "rgba(255,200,0,0.12)" : "rgba(59,130,246,0.12)",
+                      color: e.entryType === "grant_bonus" ? "#b8860b" : "#93B5FF",
+                    }}
+                  >
+                    {entryTypeLabel(e.entryType)}
+                  </span>
                 </TD>
                 <TD className="text-right tabular-nums font-bold text-[#00772f]">
                   +{e.pointsDelta.toLocaleString()}
@@ -151,8 +256,8 @@ export default function AdminPointApprovalsPage() {
                 <TD>
                   {e.status === "pending" && <StatusTag tone="warning">承認待ち</StatusTag>}
                   {e.status === "applied" && <StatusTag tone="success">確定</StatusTag>}
-                  {e.status === "rejected" && <StatusTag tone="danger">却下</StatusTag>}
                   {e.status === "approved" && <StatusTag tone="info">承認済</StatusTag>}
+                  {e.status === "rejected" && <StatusTag tone="danger">却下</StatusTag>}
                 </TD>
                 <TD className="text-right">
                   {e.status === "pending" ? (
@@ -160,11 +265,19 @@ export default function AdminPointApprovalsPage() {
                       <Button
                         size="sm"
                         variant="ghost"
-                        onClick={() => setRejectTarget(e)}
+                        disabled={isPending}
+                        onClick={() => {
+                          setRejectTarget(e);
+                          setRejectReason("");
+                        }}
                       >
                         却下
                       </Button>
-                      <Button size="sm" onClick={() => approve(e)}>
+                      <Button
+                        size="sm"
+                        disabled={isPending}
+                        onClick={() => handleSingleApprove(e)}
+                      >
                         承認
                       </Button>
                     </div>
@@ -175,38 +288,41 @@ export default function AdminPointApprovalsPage() {
                   )}
                 </TD>
               </TR>
-            );
-          })}
-        </TBody>
-      </DataTable>
+            ))}
+          </TBody>
+        </DataTable>
+      )}
 
+      {/* 却下モーダル */}
       <Modal
         open={rejectTarget !== null}
-        onClose={() => {
-          setRejectTarget(null);
-          setReason("");
-        }}
+        onClose={() => { setRejectTarget(null); setRejectReason(""); }}
         title="付与を却下しますか？"
         footer={
           <>
-            <Button
-              variant="ghost"
-              onClick={() => {
-                setRejectTarget(null);
-                setReason("");
-              }}
-            >
+            <Button variant="ghost" onClick={() => { setRejectTarget(null); setRejectReason(""); }}>
               キャンセル
             </Button>
-            <Button variant="danger" onClick={submitReject}>
-              却下する
+            <Button variant="danger" disabled={isPending} onClick={handleRejectSubmit}>
+              {isPending ? "処理中..." : "却下する"}
             </Button>
           </>
         }
       >
+        {rejectTarget && (
+          <div className="mb-3 rounded-[3px] bg-[#22262E] p-3 text-[13px]">
+            <span className="font-bold">{rejectTarget.playerName}</span>
+            {" "} / {entryTypeLabel(rejectTarget.entryType)}
+            {" "} / +{rejectTarget.pointsDelta.toLocaleString()}pt
+          </div>
+        )}
         <FormRow>
-          <FieldLabel>理由（任意）</FieldLabel>
-          <Textarea value={reason} onChange={(e) => setReason(e.target.value)} />
+          <FieldLabel>却下理由（任意）</FieldLabel>
+          <Textarea
+            value={rejectReason}
+            onChange={(e) => setRejectReason(e.target.value)}
+            placeholder="理由を入力してください..."
+          />
         </FormRow>
       </Modal>
     </PageContainer>

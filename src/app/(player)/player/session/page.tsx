@@ -1,19 +1,58 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useMockStore } from "@/lib/mock-store/provider";
-import { INK, PINK, SURFACE_MUTED, SURFACE_TRANSPARENT, headingEn, BORDER } from "@/lib/theme";
-import {
-  formatJst,
-  formatMinutes,
-  getActiveSessionOfPlayer,
-  getRoomById,
-} from "@/lib/mock-store/selectors";
+import { useSession } from "next-auth/react";
+import { getActiveSession, getPlayerSessionHistory } from "@/lib/actions/sessions";
+import { INK, PINK, SURFACE_MUTED, headingEn, BORDER } from "@/lib/theme";
+
+type ActiveSession = Awaited<ReturnType<typeof getActiveSession>>;
+type SessionHistory = Awaited<ReturnType<typeof getPlayerSessionHistory>>;
+
+function formatJst(d: Date | string) {
+  return new Date(d).toLocaleString("ja-JP", { timeZone: "Asia/Tokyo", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" });
+}
+
+function formatMinutes(m: number) {
+  const h = Math.floor(m / 60);
+  const min = m % 60;
+  return h > 0 ? `${h}時間${min}分` : `${min}分`;
+}
 
 export default function SessionIndexPage() {
-  const { state } = useMockStore();
-  const { auth } = state;
-  if (auth.role !== "player") {
+  const { data: sessionData, status } = useSession();
+  const [active, setActive] = useState<ActiveSession>(null);
+  const [history, setHistory] = useState<SessionHistory>([]);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    if (status === "loading") return;
+    if (status !== "authenticated" || sessionData?.user?.role !== "player") {
+      setIsLoading(false);
+      return;
+    }
+    const playerId = sessionData.user.id;
+    (async () => {
+      setIsLoading(true);
+      const [a, h] = await Promise.all([
+        getActiveSession(playerId),
+        getPlayerSessionHistory(playerId, 20),
+      ]);
+      setActive(a);
+      setHistory(h);
+      setIsLoading(false);
+    })();
+  }, [status, sessionData]);
+
+  if (status === "loading" || isLoading) {
+    return (
+      <div className="min-h-screen px-4 py-10 flex justify-center items-center" style={{ background: "#0B0E11", color: INK }}>
+        <div className="animate-spin h-8 w-8 rounded-full border-4 border-t-transparent" style={{ borderColor: `${PINK} transparent transparent transparent` }} />
+      </div>
+    );
+  }
+
+  if (status !== "authenticated" || sessionData?.user?.role !== "player") {
     return (
       <div className="min-h-screen px-4 py-10" style={{ background: "#0B0E11", color: INK }}>
         <div className="rounded-[6px] border px-6 py-8" style={{ borderColor: BORDER, background: "transparent" }}>
@@ -22,11 +61,6 @@ export default function SessionIndexPage() {
       </div>
     );
   }
-  const playerId = auth.playerId;
-  const active = getActiveSessionOfPlayer(state, playerId);
-  const history = state.sessions
-    .filter((s) => s.playerId === playerId && (s.status === "completed" || s.status === "force_closed"))
-    .sort((a, b) => (a.startedAt < b.startedAt ? 1 : -1));
 
   return (
     <div className="min-h-screen px-4 py-10 max-w-3xl mx-auto" style={{ background: "#0B0E11", color: INK }}>
@@ -51,7 +85,7 @@ export default function SessionIndexPage() {
             </span>
             <span className="text-[12px] opacity-50">開始: {formatJst(active.startedAt)}</span>
           </div>
-          <h2 className="text-[20px] font-bold mb-1">{getRoomById(state, active.roomId)?.name}</h2>
+          <h2 className="text-[20px] font-bold mb-1">{active.room?.name}</h2>
           <p className="text-[14px] opacity-60 mb-4">
             {active.currentRateLabel} ／ 席#{active.currentSeatNo}
           </p>
@@ -125,7 +159,7 @@ export default function SessionIndexPage() {
                   </span>
                 )}
               </div>
-              <p className="text-[15px] font-bold mb-1">{getRoomById(state, s.roomId)?.name}</p>
+              <p className="text-[15px] font-bold mb-1">{s.room?.name}</p>
               <div className="flex items-center gap-4 text-[13px] opacity-60">
                 <span>{s.currentRateLabel ?? "-"}</span>
                 <span className="tabular-nums">稼働 {formatMinutes(s.totalPlayMinutes ?? 0)}</span>

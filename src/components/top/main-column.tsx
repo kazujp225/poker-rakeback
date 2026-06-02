@@ -1,10 +1,11 @@
 import Link from "next/link";
 import Image from "next/image";
-import { DARK, INK, PINK, SURFACE_MUTED, headingEn } from "@/lib/theme";
+import { DARK, INK, PINK, SURFACE_MUTED, BORDER, headingEn } from "@/lib/theme";
 import { formatJstDate } from "@/lib/mock-store/selectors";
 import type { Promotion } from "@/lib/mock-store/types";
 import { FramedSection } from "./framed-section";
 import { InlineAdCard } from "./inline-ad-card";
+import { AdBanner } from "./ad-banner";
 
 function VerticalCardList({ items, label, accent }: { items: Promotion[]; label: string; accent: string }) {
   return (
@@ -97,15 +98,15 @@ export function MainColumn({
     <>
       <main>
         {/* Brand header with CTA */}
-        <section className="relative overflow-hidden px-4 pb-4 pt-5 lg:px-3 lg:pt-6">
+        <section className="relative overflow-visible px-4 pb-4 pt-5 lg:px-3 lg:pt-6">
           <div className="mx-auto max-w-[820px] px-5 pt-6">
-            <div className="relative overflow-hidden rounded-[7px] px-4 pb-5 pt-4">
-              <h1 className="relative z-10 text-[clamp(52px,18vw,104px)]" style={{ ...headingEn, color: INK }}>
+            <div className="relative overflow-visible rounded-[7px] px-4 pb-5 pt-4">
+              <h1 className="relative z-10 text-[clamp(40px,12vw,72px)]" style={{ ...headingEn, color: INK }}>
                 POKER
                 <br />
                 BANANA.
               </h1>
-              <p className="relative z-10 mt-4 max-w-[24rem] text-[13px] leading-7" style={{ color: INK }}>
+              <p className="relative z-10 mt-4 max-w-[28rem] text-[15px] leading-8" style={{ color: INK, opacity: 0.82 }}>
                 海外ポーカールームでのプレイ時間を、円建てポイントへ。
                 ニュースやキャンペーンを縦スクロールでお届けします。
               </p>
@@ -129,6 +130,66 @@ export function MainColumn({
             </div>
           </div>
         </section>
+
+        {/* 広告バナー: CMSのad一覧の先頭1件を使用。なければプレースホルダー */}
+        {allAds.length > 0 ? (
+          <section className="px-4 pb-3 lg:px-3">
+            <div className="mx-auto max-w-[820px] px-5">
+              <Link href={promotionHref(allAds[0])} className="block group">
+                <div
+                  className="relative overflow-hidden rounded-[5px] border h-[90px] flex items-center gap-4 px-4 transition-opacity group-hover:opacity-80"
+                  style={{ borderColor: BORDER, background: "rgba(255,255,255,0.03)" }}
+                >
+                  {/* 左: 広告ラベル */}
+                  <div className="shrink-0">
+                    <p className="text-[9px] font-black tracking-[0.22em] mb-0.5" style={{ color: INK, opacity: 0.35 }}>
+                      ADVERTISEMENT
+                    </p>
+                    {allAds[0].sponsorName && (
+                      <p className="text-[11px] font-black tracking-[0.1em]" style={{ color: PINK }}>
+                        {allAds[0].sponsorName}
+                      </p>
+                    )}
+                  </div>
+                  {/* 中央: 画像 or タイトル */}
+                  <div className="flex-1 min-w-0">
+                    {allAds[0].imageKey ? (
+                      <Image
+                        src={allAds[0].imageKey}
+                        alt={allAds[0].title}
+                        fill
+                        className="object-cover"
+                        sizes="820px"
+                        style={{ borderRadius: 5 }}
+                      />
+                    ) : (
+                      <p className="text-[14px] font-bold truncate" style={{ color: INK }}>
+                        {allAds[0].title}
+                      </p>
+                    )}
+                  </div>
+                  {/* 右: OPEN ボタン */}
+                  <span
+                    className="shrink-0 rounded-full px-4 py-2 text-[11px] font-black tracking-[0.12em]"
+                    style={{ background: SURFACE_MUTED, color: INK }}
+                  >
+                    OPEN →
+                  </span>
+                  {/* 斜めストライプ装飾 */}
+                  <div
+                    className="absolute inset-0 pointer-events-none"
+                    style={{
+                      backgroundImage:
+                        "repeating-linear-gradient(-45deg, rgba(255,255,255,0.01) 0px, rgba(255,255,255,0.01) 1px, transparent 1px, transparent 8px)",
+                    }}
+                  />
+                </div>
+              </Link>
+            </div>
+          </section>
+        ) : (
+          <AdBanner />
+        )}
 
         {/* News/Topics first (ニュース最優先) */}
         {contentBlocks.length > 0 && contentBlocks[0].type === "promo-section" && (

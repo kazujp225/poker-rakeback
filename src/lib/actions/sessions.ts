@@ -2,9 +2,10 @@
 
 import { z } from "zod"
 import { db } from "@/lib/db"
-import { requireAuth } from "@/lib/auth/require-role"
+import { requireAuth, requireShopStaff, requireShopContext } from "@/lib/auth/require-role"
 import { zSeatNo } from "@/lib/validations/common"
 import type { ActionResult } from "./types"
+
 
 // ---------------------------------------------------------------------------
 // Start Session
@@ -404,6 +405,35 @@ export async function getSessionDetail(sessionId: string) {
   })
 }
 
+export async function getPlayerSessionHistory(playerId: string, limit = 10) {
+  return db.session.findMany({
+    where: {
+      playerId,
+      status: { in: ["completed", "force_closed"] },
+    },
+    orderBy: { startedAt: "desc" },
+    take: limit,
+    include: {
+      room: true,
+      currentTable: true,
+    },
+  })
+}
+
+export async function getActiveSessionWithDetails(playerId: string) {
+  return db.session.findFirst({
+    where: {
+      playerId,
+      status: { in: ["active", "on_break"] },
+    },
+    include: {
+      room: true,
+      currentTable: true,
+      events: { orderBy: { occurredAt: "asc" } },
+    },
+  })
+}
+
 export async function getFloorSnapshot(roomId: string) {
   const tables = await db.pokerTable.findMany({
     where: { roomId, status: "active" },
@@ -481,5 +511,321 @@ function calculateSessionMinutes(
   return {
     totalPlayMinutes: Math.floor(totalPlayMs / 60000),
     totalBreakMinutes: Math.floor(totalBreakMs / 60000),
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Master data queries for session start UI
+// ---------------------------------------------------------------------------
+
+/** プレイヤーが承認されている店舗（ポーカールーム）一覧を返す。
+ *  プロモ申込の shopStatus === "approved" のものを対象とする。
+ *  承認済みがない場合は全ルームを返す（開発用フォールバック）。 */
+export async function getApprovedRoomsForPlayer(playerId: string) {
+  const approvals = await db.shopApproval.findMany({
+    where: { promoApplication: { playerId }, shopStatus: "approved" },
+    select: { roomId: true },
+  })
+
+  if (approvals.length > 0) {
+    const roomIds = [...new Set(approvals.map((a) => a.roomId))]
+    return db.pokerRoom.findMany({
+      where: { id: { in: roomIds } },
+      include: { country: true },
+      orderBy: { name: "asc" },
+    })
+  }
+
+  // 開発用フォールバック: 承認済みがなければ全アクティブルームを返す
+  return db.pokerRoom.findMany({
+    where: { status: "active" },
+    include: { country: true },
+    orderBy: { name: "asc" },
+  })
+}
+
+/** アクティブな国一覧 */
+export async function getActiveCountries() {
+  return db.country.findMany({
+    where: { status: "active" },
+    orderBy: { name: "asc" },
+  })
+}
+
+/** 指定ルームのアクティブなテーブル一覧 */
+export async function getTablesForRoom(roomId: string) {
+  return db.pokerTable.findMany({
+    where: { roomId, status: "active" },
+    orderBy: { sortOrder: "asc" },
+  })
+}
+
+/** 指定ルームのアクティブなレートオプション一覧 */
+export async function getRateOptionsForRoom(roomId: string) {
+  return db.rateOption.findMany({
+    where: { roomId, status: "active" },
+    orderBy: { sortOrder: "asc" },
+  })
+}
+
+// ---------------------------------------------------------------------------
+// Shop Staff — Floor Status (座席マップ用データ取得)
+// ---------------------------------------------------------------------------
+
+export type FloorTable = {
+  id: string
+  name: string
+  seatCount: number
+  sortOrder: number
+  sessions: FloorSession[]
+}
+
+export type FloorSession = {
+  id: string
+  playerId: string
+  playerName: string  // screenName
+  playerRealName: string
+  status: "active" | "on_break"
+  startedAt: string
+  currentSeatNo: number | null
+  currentTableId: string | null
+  currentRateLabel: string | null
+  currentRateAmountMinor: number | null
+  currentCurrencyCode: string | null
+}
+
+export async function getRoomFloorStatus(roomId: string): Promise<FloorTable[]> {
+  await requireShopContext(roomId)
+
+  const [tables, activeSessions] = await Promise.all([
+    db.pokerTable.findMany({
+      where: { roomId, status: "active" },
+      orderBy: { sortOrder: "asc" },
+    }),
+    db.session.findMany({
+      where: { roomId, status: { in: ["active", "on_break"] } },
+      include: {
+        player: { select: { id: true, screenName: true, realNameAlpha: true } },
+      },
+    }),
+  ])
+
+  return tables.map((table) => ({
+    id: table.id,
+    name: table.name,
+    seatCount: table.seatCount,
+    sortOrder: table.sortOrder,
+    sessions: activeSessions
+      .filter((s) => s.currentTableId === table.id)
+      .map((s) => ({
+        id: s.id,
+        playerId: s.playerId,
+        playerName: s.player.screenName,
+        playerRealName: s.player.realNameAlpha,
+        status: s.status as "active" | "on_break",
+        startedAt: s.startedAt.toISOString(),
+        currentSeatNo: s.currentSeatNo,
+        currentTableId: s.currentTableId,
+        currentRateLabel: s.currentRateLabel,
+        currentRateAmountMinor: s.currentRateAmountMinor,
+        currentCurrencyCode: s.currentCurrencyCode,
+      })),
+  }))
+}
+
+// ---------------------------------------------------------------------------
+// Shop Staff — Force Break (休憩にする)
+// ---------------------------------------------------------------------------
+
+export async function staffForceBreak(
+  sessionId: string,
+): Promise<ActionResult> {
+  const staff = await requireShopStaff()
+  try {
+    const session = await db.session.findUnique({ where: { id: sessionId } })
+    if (!session) return { success: false, error: "セッションが見つかりません" }
+    if (session.status !== "active") return { success: false, error: "稼働中のセッションのみ休憩にできます" }
+
+    await requireShopContext(session.roomId)
+
+    await db.$transaction([
+      db.sessionEvent.create({
+        data: {
+          sessionId,
+          eventType: "break",
+          occurredAt: new Date(),
+          performedByActorType: "shop_staff",
+          performedByActorId: staff.id,
+        },
+      }),
+      db.session.update({
+        where: { id: sessionId },
+        data: { status: "on_break", updatedAt: new Date() },
+      }),
+    ])
+    return { success: true, data: undefined }
+  } catch (e) {
+    return { success: false, error: e instanceof Error ? e.message : "操作に失敗しました" }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Shop Staff — Force Resume (復帰させる)
+// ---------------------------------------------------------------------------
+
+export async function staffForceResume(
+  sessionId: string,
+): Promise<ActionResult> {
+  const staff = await requireShopStaff()
+  try {
+    const session = await db.session.findUnique({ where: { id: sessionId } })
+    if (!session) return { success: false, error: "セッションが見つかりません" }
+    if (session.status !== "on_break") return { success: false, error: "休憩中のセッションのみ復帰できます" }
+
+    await requireShopContext(session.roomId)
+
+    await db.$transaction([
+      db.sessionEvent.create({
+        data: {
+          sessionId,
+          eventType: "resume",
+          occurredAt: new Date(),
+          performedByActorType: "shop_staff",
+          performedByActorId: staff.id,
+        },
+      }),
+      db.session.update({
+        where: { id: sessionId },
+        data: { status: "active", updatedAt: new Date() },
+      }),
+    ])
+    return { success: true, data: undefined }
+  } catch (e) {
+    return { success: false, error: e instanceof Error ? e.message : "操作に失敗しました" }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Shop Staff — Force End (強制終了)
+// ---------------------------------------------------------------------------
+
+export async function staffForceEnd(sessionId: string): Promise<ActionResult> {
+  const staff = await requireShopStaff()
+  try {
+    const session = await db.session.findUnique({
+      where: { id: sessionId },
+      include: { events: { orderBy: { occurredAt: "asc" } } },
+    })
+    if (!session) return { success: false, error: "セッションが見つかりません" }
+    if (!["active", "on_break"].includes(session.status)) {
+      return { success: false, error: "終了済みのセッションです" }
+    }
+
+    await requireShopContext(session.roomId)
+
+    const now = new Date()
+    const { totalPlayMinutes, totalBreakMinutes } = calculateSessionMinutes(session.events, now)
+
+    await db.$transaction([
+      db.sessionEvent.create({
+        data: {
+          sessionId,
+          eventType: "force_end",
+          occurredAt: now,
+          performedByActorType: "shop_staff",
+          performedByActorId: staff.id,
+        },
+      }),
+      db.session.update({
+        where: { id: sessionId },
+        data: {
+          status: "force_closed",
+          endedAt: now,
+          totalPlayMinutes,
+          totalBreakMinutes,
+          endedByActorType: "shop_staff",
+          endedByActorId: staff.id,
+          updatedAt: now,
+        },
+      }),
+    ])
+    return { success: true, data: undefined }
+  } catch (e) {
+    return { success: false, error: e instanceof Error ? e.message : "操作に失敗しました" }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Shop Staff — Transfer Seat (席移動)
+// ---------------------------------------------------------------------------
+
+const transferSchema = z.object({
+  sessionId: z.string().min(1),
+  tableId: z.string().min(1),
+  seatNo: zSeatNo,
+  rateLabel: z.string().min(1),
+  rateAmountMinor: z.number().int().nonnegative(),
+})
+
+export async function staffTransferSeat(
+  input: z.infer<typeof transferSchema>,
+): Promise<ActionResult> {
+  const staff = await requireShopStaff()
+  const parsed = transferSchema.safeParse(input)
+  if (!parsed.success) return { success: false, error: "入力内容を確認してください" }
+
+  const { sessionId, tableId, seatNo, rateLabel, rateAmountMinor } = parsed.data
+
+  try {
+    const session = await db.session.findUnique({ where: { id: sessionId } })
+    if (!session) return { success: false, error: "セッションが見つかりません" }
+    if (!["active", "on_break"].includes(session.status)) {
+      return { success: false, error: "終了済みのセッションです" }
+    }
+
+    await requireShopContext(session.roomId)
+
+    // 席衝突チェック
+    const conflict = await db.session.findFirst({
+      where: {
+        id: { not: sessionId },
+        currentTableId: tableId,
+        currentSeatNo: seatNo,
+        status: { in: ["active", "on_break"] },
+      },
+    })
+    if (conflict) {
+      return { success: false, error: `席#${seatNo}は他のプレイヤーが使用中です` }
+    }
+
+    await db.$transaction([
+      db.sessionEvent.create({
+        data: {
+          sessionId,
+          eventType: "transfer",
+          occurredAt: new Date(),
+          tableId,
+          seatNo,
+          rateLabel,
+          rateAmountMinor,
+          currencyCode: session.currentCurrencyCode ?? "PHP",
+          performedByActorType: "shop_staff",
+          performedByActorId: staff.id,
+        },
+      }),
+      db.session.update({
+        where: { id: sessionId },
+        data: {
+          currentTableId: tableId,
+          currentSeatNo: seatNo,
+          currentRateLabel: rateLabel,
+          currentRateAmountMinor: rateAmountMinor,
+          updatedAt: new Date(),
+        },
+      }),
+    ])
+    return { success: true, data: undefined }
+  } catch (e) {
+    return { success: false, error: e instanceof Error ? e.message : "席移動に失敗しました" }
   }
 }

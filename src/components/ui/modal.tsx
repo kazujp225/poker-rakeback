@@ -44,11 +44,12 @@ export function Modal({
       onClick={onClose}
     >
       <div
-        className={`w-full ${maxWidth} rounded-[3px] shadow-[0_8px_24px_rgba(0,0,0,0.5)] p-6`}
-        style={{ background: "#1a1d21" }}
+        className={`w-full ${maxWidth} flex flex-col rounded-[3px] shadow-[0_8px_24px_rgba(0,0,0,0.5)]`}
+        style={{ background: "#1a1d21", maxHeight: "90dvh" }}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-start justify-between mb-4">
+        {/* ヘッダー */}
+        <div className="flex items-start justify-between px-6 pt-5 pb-4 flex-shrink-0">
           <h3 className="text-[18px] font-bold text-[#E5E7EB]">{title}</h3>
           <button
             onClick={onClose}
@@ -58,8 +59,18 @@ export function Modal({
             ×
           </button>
         </div>
-        <div className="text-[14px] text-[#9CA3AF]">{children}</div>
-        {footer && <div className="mt-6 flex items-center justify-end gap-2">{footer}</div>}
+
+        {/* スクロール可能な本文 */}
+        <div className="overflow-y-auto px-6 pb-2 flex-1 text-[14px] text-[#9CA3AF]">
+          {children}
+        </div>
+
+        {/* フッター（常に画面内） */}
+        {footer && (
+          <div className="flex items-center justify-end gap-2 px-6 py-4 flex-shrink-0 border-t border-[#2A2E36]">
+            {footer}
+          </div>
+        )}
       </div>
     </div>
   );

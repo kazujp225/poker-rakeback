@@ -62,10 +62,70 @@ export async function getPointHistory(
   })
 }
 
-// ---------------------------------------------------------------------------
-// Pending Points (for approval)
-// ---------------------------------------------------------------------------
+export type AdminPointEntry = {
+  id: string
+  playerId: string
+  playerName: string
+  playerEmail: string
+  roomName: string | null
+  entryType: string
+  pointsDelta: number
+  balanceAfter: number
+  status: string
+  note: string | null
+  createdAt: string
+  approvedAt: string | null
+  approvedByActorType: string | null
+  effectiveAt: string
+}
 
+type PointFilter = "pending" | "applied" | "rejected" | "all"
+
+export async function getAdminPointEntries(
+  filter: PointFilter = "pending",
+): Promise<AdminPointEntry[]> {
+  const user = await requireAuth()
+  if (user.role === "player") {
+    throw new Error("この操作の権限がありません")
+  }
+
+  const statusFilter =
+    filter === "all" ? { in: ["pending", "applied", "rejected", "approved"] } : filter
+
+  const entries = await db.pointLedgerEntry.findMany({
+    where: {
+      entryType: { in: ["grant", "grant_bonus"] },
+      status: statusFilter,
+    },
+    orderBy: { createdAt: "desc" },
+    take: 200,
+    include: {
+      player: { select: { id: true, screenName: true, email: true } },
+      relatedSession: {
+        select: { roomId: true, room: { select: { name: true } } },
+      },
+    },
+  })
+
+  return entries.map((e) => ({
+    id: e.id,
+    playerId: e.playerId,
+    playerName: e.player.screenName,
+    playerEmail: e.player.email,
+    roomName: e.relatedSession?.room?.name ?? null,
+    entryType: e.entryType,
+    pointsDelta: e.pointsDelta,
+    balanceAfter: e.balanceAfter,
+    status: e.status,
+    note: e.note,
+    createdAt: e.createdAt.toISOString(),
+    approvedAt: e.approvedAt?.toISOString() ?? null,
+    approvedByActorType: e.approvedByActorType,
+    effectiveAt: e.effectiveAt.toISOString(),
+  }))
+}
+
+// 後方互換 — shop側の getPendingPoints はそのまま残す
 export async function getPendingPoints(roomId?: string) {
   const user = await requireAuth()
   if (user.role === "player") {
@@ -180,27 +240,60 @@ export async function getPlayerPointsSummary(playerId: string) {
     throw new Error("他のプレイヤーの情報は閲覧できません")
   }
 
-  const [balance, pendingEntries, totalEarned] = await Promise.all([
+  const [
+    balance,
+    pendingGrant,
+    pendingBonus,
+    earnedGrant,
+    earnedBonus,
+    latestExpiry,
+  ] = await Promise.all([
     getPlayerBalance(playerId),
+    // 稼働ポイント審査中
     db.pointLedgerEntry.aggregate({
       where: { playerId, status: "pending", entryType: "grant" },
       _sum: { pointsDelta: true },
       _count: true,
     }),
+    // ボーナスポイント審査中
     db.pointLedgerEntry.aggregate({
-      where: {
-        playerId,
-        status: { in: ["approved", "applied"] },
-        entryType: { in: ["grant", "grant_bonus"] },
-      },
+      where: { playerId, status: "pending", entryType: "grant_bonus" },
       _sum: { pointsDelta: true },
+      _count: true,
+    }),
+    // 稼働ポイント承認済み累計
+    db.pointLedgerEntry.aggregate({
+      where: { playerId, status: { in: ["approved", "applied"] }, entryType: "grant" },
+      _sum: { pointsDelta: true },
+    }),
+    // ボーナスポイント承認済み累計
+    db.pointLedgerEntry.aggregate({
+      where: { playerId, status: { in: ["approved", "applied"] }, entryType: "grant_bonus" },
+      _sum: { pointsDelta: true },
+    }),
+    // 有効期限
+    db.pointLedgerEntry.findFirst({
+      where: { playerId, expiresAt: { not: null } },
+      orderBy: { expiresAt: "desc" },
+      select: { expiresAt: true },
     }),
   ])
 
   return {
     currentBalance: balance,
-    pendingPoints: pendingEntries._sum.pointsDelta ?? 0,
-    pendingCount: pendingEntries._count,
-    totalEarned: totalEarned._sum.pointsDelta ?? 0,
+    // 稼働ポイント（プレイ時間ベース）
+    pendingPlaytime: pendingGrant._sum.pointsDelta ?? 0,
+    pendingPlaytimeCount: pendingGrant._count,
+    earnedPlaytime: earnedGrant._sum.pointsDelta ?? 0,
+    // ボーナスポイント（キャンペーン達成）
+    pendingBonus: pendingBonus._sum.pointsDelta ?? 0,
+    pendingBonusCount: pendingBonus._count,
+    earnedBonus: earnedBonus._sum.pointsDelta ?? 0,
+    // 後方互換
+    pendingPoints: (pendingGrant._sum.pointsDelta ?? 0) + (pendingBonus._sum.pointsDelta ?? 0),
+    pendingCount: pendingGrant._count + pendingBonus._count,
+    totalEarned: (earnedGrant._sum.pointsDelta ?? 0) + (earnedBonus._sum.pointsDelta ?? 0),
+    expiresAt: latestExpiry?.expiresAt ?? null,
   }
 }
+

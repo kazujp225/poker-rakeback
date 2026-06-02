@@ -7,11 +7,12 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { use } from "react";
+import { use, useEffect, useState, useTransition } from "react";
 import { useMockStore } from "@/lib/mock-store/provider";
 import { formatJstDate } from "@/lib/mock-store/selectors";
 import { DARK, INK, PINK, SURFACE_MUTED, headingEn, BORDER , SURFACE_SECONDARY } from "@/lib/theme";
 import type { Promotion } from "@/lib/mock-store/types";
+import { submitContact } from "@/lib/actions/contact";
 
 type MetaRow = { label: string; value: string };
 
@@ -36,8 +37,10 @@ function getKindConfig(kind: Promotion["kind"]) {
   } as const;
 }
 
-function getPromoCtaHref(isPlayerLoggedIn: boolean): string {
-  return isPlayerLoggedIn ? "/player/profile" : "/signup";
+function getPromoCtaHref(isPlayerLoggedIn: boolean, promoId: string): string {
+  if (isPlayerLoggedIn) return "/player/profile";
+  // 未ログイン: ログイン後にこのプロモ詳細へ戻る
+  return `/login?callbackUrl=${encodeURIComponent(`/promotions/${promoId}`)}`;
 }
 
 const placementLabel: Record<Promotion["placement"], string> = {
@@ -46,15 +49,171 @@ const placementLabel: Record<Promotion["placement"], string> = {
   sidebar: "サイドバー",
 };
 
+/** bodyに埋め込まれた 【KEY】value 形式のメタデータを抽出 */
+function extractBodyMeta(body: string | undefined, key: string): string | null {
+  if (!body) return null;
+  const match = body.match(new RegExp(`【${key}】([^\n]+)`));
+  return match ? match[1].trim() : null;
+}
+
+/** bodyからメタ行を除いた純粋な本文を返す */
+function stripBodyMeta(body: string | undefined): string {
+  if (!body) return "";
+  return body
+    .replace(/【PERIOD】[^\n]+\n?/g, "")
+    .replace(/【ROOMS】[^\n]+\n?/g, "")
+    .trim();
+}
+
 function buildMetaRows(item: Promotion): MetaRow[] {
   const rows: MetaRow[] = [];
-  if (item.period) rows.push({ label: "PERIOD", value: item.period });
-  if (item.rooms) rows.push({ label: "ROOMS", value: item.rooms });
+  // mock-storeのフィールド or bodyから抽出
+  const period = item.period ?? extractBodyMeta(item.body, "PERIOD");
+  const rooms  = item.rooms  ?? extractBodyMeta(item.body, "ROOMS");
+  if (period) rows.push({ label: "PERIOD", value: period });
+  if (rooms)  rows.push({ label: "ROOMS",  value: rooms  });
   if (item.sponsorName) rows.push({ label: "SPONSOR", value: item.sponsorName });
-  rows.push({ label: "PLACEMENT", value: placementLabel[item.placement] });
+  rows.push({ label: "PLACEMENT", value: placementLabel[item.placement] ?? item.placement });
   if (item.displayStart) rows.push({ label: "START", value: formatJstDate(item.displayStart) });
   return rows;
 }
+
+// ─── お問い合わせフォームコンポーネント ──────────────────────────────────────────
+
+function ContactForm({
+  promotionId,
+  promotionTitle,
+  accent,
+  onClose,
+}: {
+  promotionId: string;
+  promotionTitle: string;
+  accent: string;
+  onClose: () => void;
+}) {
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+  const [done, setDone] = useState(false);
+  const [isPending, startTransition] = useTransition();
+
+  const inputStyle = {
+    background: "rgba(255,248,246,0.06)",
+    border: "1px solid rgba(255,248,246,0.15)",
+    color: INK,
+    borderRadius: 2,
+    fontSize: 14,
+    width: "100%",
+    padding: "10px 14px",
+    outline: "none",
+  } as React.CSSProperties;
+
+  function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setError("");
+    startTransition(async () => {
+      const result = await submitContact({
+        name,
+        email,
+        message,
+        subject: `広告問い合わせ: ${promotionTitle}`,
+        promotionId,
+        promotionTitle,
+      });
+      if (result.success) {
+        setDone(true);
+      } else {
+        setError(result.error ?? "送信に失敗しました");
+      }
+    });
+  }
+
+  if (done) {
+    return (
+      <div className="mt-5 rounded-[3px] border p-5 text-center" style={{ borderColor: "rgba(255,248,246,0.15)", background: "rgba(255,248,246,0.04)" }}>
+        <div className="text-[11px] font-black tracking-[0.18em] mb-2" style={{ color: accent }}>SENT.</div>
+        <p className="text-[14px] font-bold" style={{ color: INK }}>お問い合わせを受け付けました。</p>
+        <p className="text-[12px] mt-1" style={{ color: INK, opacity: 0.6 }}>担当者よりご連絡いたします。</p>
+        <button
+          type="button"
+          onClick={onClose}
+          className="mt-4 text-[11px] font-bold underline"
+          style={{ color: INK, opacity: 0.5 }}
+        >
+          閉じる
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <form onSubmit={handleSubmit} className="mt-5 space-y-3">
+      <div className="text-[10px] font-black tracking-[0.18em] mb-3" style={{ color: accent }}>CONTACT FORM</div>
+
+      <div>
+        <label className="block text-[11px] font-bold mb-1" style={{ color: INK, opacity: 0.6 }}>お名前 *</label>
+        <input
+          required
+          type="text"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder="山田 太郎"
+          style={inputStyle}
+        />
+      </div>
+
+      <div>
+        <label className="block text-[11px] font-bold mb-1" style={{ color: INK, opacity: 0.6 }}>メールアドレス *</label>
+        <input
+          required
+          type="email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          placeholder="taro@example.com"
+          style={inputStyle}
+        />
+      </div>
+
+      <div>
+        <label className="block text-[11px] font-bold mb-1" style={{ color: INK, opacity: 0.6 }}>お問い合わせ内容 *</label>
+        <textarea
+          required
+          rows={4}
+          value={message}
+          onChange={(e) => setMessage(e.target.value)}
+          placeholder="広告掲載について詳しく教えてください..."
+          style={{ ...inputStyle, resize: "vertical" }}
+        />
+      </div>
+
+      {error && (
+        <p className="text-[12px] font-bold" style={{ color: "#dc1e32" }}>{error}</p>
+      )}
+
+      <div className="flex gap-3">
+        <button
+          type="submit"
+          disabled={isPending}
+          className="flex-1 h-11 font-black tracking-[0.08em] text-[12px] transition-opacity disabled:opacity-50"
+          style={{ background: accent, color: "#0B0E11", borderRadius: 2 }}
+        >
+          {isPending ? "送信中..." : "SEND / 送信する"}
+        </button>
+        <button
+          type="button"
+          onClick={onClose}
+          className="h-11 px-4 text-[12px] font-bold"
+          style={{ color: INK, opacity: 0.5 }}
+        >
+          キャンセル
+        </button>
+      </div>
+    </form>
+  );
+}
+
+// ─── メインページ ─────────────────────────────────────────────────────────────
 
 export default function PromotionDetailPage({
   params,
@@ -63,8 +222,36 @@ export default function PromotionDetailPage({
 }) {
   const { id } = use(params);
   const { state } = useMockStore();
+  const [contactOpen, setContactOpen] = useState(false);
+  const [dbItem, setDbItem] = useState<Promotion | null | undefined>(undefined);
 
-  const item = state.promotions.find((p) => p.id === id);
+  // mock-storeで見つからなければ /api/content/[id] で直接1件取得
+  const mockItem = state.promotions.find((p) => p.id === id);
+  useEffect(() => {
+    if (mockItem) { setDbItem(null); return; }
+    fetch(`/api/content/${id}`)
+      .then((r) => r.ok ? r.json() : null)
+      .then((data: Promotion | null) => {
+        setDbItem(data
+          ? { ...data, imageKey: data.imageKey ?? undefined, linkUrl: data.linkUrl ?? undefined, sponsorName: data.sponsorName ?? undefined }
+          : null
+        );
+      })
+      .catch(() => setDbItem(null));
+  }, [id, mockItem]);
+
+  // mockItem があればそれを使う。なければAPIで取得したものを使う。undefined=ローディング中
+  const item: Promotion | undefined =
+    mockItem ?? (dbItem === undefined ? undefined : (dbItem ?? undefined));
+
+  if (item === undefined) {
+    return (
+      <div className="min-h-screen" style={{ background: "transparent", color: INK }}>
+        <HeaderBar />
+        <p className="text-center py-20 text-[13px]" style={{ color: INK, opacity: 0.5 }}>読み込み中...</p>
+      </div>
+    );
+  }
 
   if (!item) {
     return (
@@ -108,7 +295,7 @@ export default function PromotionDetailPage({
   const metaRows = buildMetaRows(item);
   const isPlayerLoggedIn = state.auth.role === "player";
   const ctaHref =
-    item.kind === "promo" ? getPromoCtaHref(isPlayerLoggedIn) : "#";
+    item.kind === "promo" ? getPromoCtaHref(isPlayerLoggedIn, id) : "#";
   const bg = "transparent";
   const fg = INK;
   const accent = item.kind === "promo" ? PINK : SURFACE_MUTED;
@@ -224,7 +411,7 @@ export default function PromotionDetailPage({
               className="text-[14px] leading-[1.9]"
               style={{ whiteSpace: "pre-wrap", color: fg }}
             >
-              {item.body}
+              {stripBodyMeta(item.body)}
             </p>
           </section>
         )}
@@ -262,27 +449,50 @@ export default function PromotionDetailPage({
 
       {/* 下部固定 CTA */}
       <div
-        className="fixed bottom-0 left-0 right-0"
+        className="fixed bottom-0 left-0 right-0 z-30"
         style={{
-          background: "transparent",
-          borderTop: `1px solid ${BORDER}`,
+          background: "rgba(11,14,17,0.97)",
+          backdropFilter: "blur(12px)",
+          borderTop: "1px solid rgba(255,248,246,0.08)",
         }}
       >
         <div className="mx-auto max-w-[640px] px-4 py-3 flex flex-col gap-2">
-          <Link
-            href={ctaHref}
-            className="inline-flex h-12 items-center justify-between px-4 font-franklin italic font-black"
-            style={{
-              background: config.ctaBg,
-              color: config.ctaFg,
-              fontSize: 14,
-              letterSpacing: "0.04em",
-              border: `1px solid ${BORDER}`,
-            }}
-          >
-            <span>{config.ctaLabel}</span>
-            <span>→</span>
-          </Link>
+          {item.kind === "ad" ? (
+            /* 広告の場合: フォーム展開ボタン */
+            <button
+              type="button"
+              onClick={() => setContactOpen((prev) => !prev)}
+              className="inline-flex h-12 items-center justify-between px-4 font-franklin italic font-black w-full"
+              style={{
+                background: contactOpen ? "rgba(255,248,246,0.15)" : config.ctaBg,
+                color: contactOpen ? INK : config.ctaFg,
+                fontSize: 14,
+                letterSpacing: "0.04em",
+                border: "1px solid rgba(255,248,246,0.1)",
+                borderRadius: 2,
+              }}
+            >
+              <span>{contactOpen ? "✕ フォームを閉じる" : config.ctaLabel}</span>
+              {!contactOpen && <span>→</span>}
+            </button>
+          ) : (
+            /* プロモの場合: 従来のリンク */
+            <Link
+              href={ctaHref}
+              className="inline-flex h-12 items-center justify-between px-4 font-franklin italic font-black"
+              style={{
+                background: config.ctaBg,
+                color: config.ctaFg,
+                fontSize: 14,
+                letterSpacing: "0.04em",
+                border: `1px solid ${BORDER}`,
+                borderRadius: 2,
+              }}
+            >
+              <span>{config.ctaLabel}</span>
+              <span>→</span>
+            </Link>
+          )}
           <Link
             href="/"
             className="inline-flex h-9 items-center text-[12px] font-franklin italic font-bold"
@@ -292,6 +502,28 @@ export default function PromotionDetailPage({
           </Link>
         </div>
       </div>
+
+      {/* お問い合わせフォーム（スライドアップ） */}
+      {item.kind === "ad" && contactOpen && (
+        <div
+          className="fixed bottom-0 left-0 right-0 z-20 overflow-y-auto"
+          style={{
+            background: "rgba(11,14,17,0.98)",
+            backdropFilter: "blur(16px)",
+            maxHeight: "80vh",
+            borderTop: "1px solid rgba(255,248,246,0.12)",
+          }}
+        >
+          <div className="mx-auto max-w-[640px] px-4 pt-4 pb-32">
+            <ContactForm
+              promotionId={item.id}
+              promotionTitle={item.title}
+              accent={SURFACE_MUTED}
+              onClose={() => setContactOpen(false)}
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 }

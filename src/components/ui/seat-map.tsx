@@ -86,11 +86,14 @@ export function SeatMap({
   seats,
   selectedSeat,
   onSelect,
+  allowOccupied = false,
 }: {
   seatCount: number;
   seats?: SeatInfo[];
   selectedSeat?: number | null;
   onSelect?: (seatNo: number) => void;
+  /** trueにすると占有席もタップ可能（スタッフ管理画面用） */
+  allowOccupied?: boolean;
 }) {
   const positions = getPositions(seatCount);
 
@@ -156,7 +159,8 @@ export function SeatMap({
           fg = "rgba(255,255,255,0.4)";
         }
 
-        const clickable = onSelect && (!isOccupied || isSelected);
+        const clickable = onSelect && (!isOccupied || isSelected || allowOccupied);
+
 
         return (
           <button

@@ -1,15 +1,20 @@
 "use client";
 
 import Link from "next/link";
-import { use, useEffect, useState } from "react";
+import { use, useCallback, useEffect, useState, useTransition } from "react";
 import { useMockStore } from "@/lib/mock-store/provider";
 import { PageContainer, PageHeader, SectionHeader } from "@/components/ui/page";
 import { Card } from "@/components/ui/card";
 import { StatusTag } from "@/components/ui/status-tag";
 import { DataTable, EmptyRow, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { StageTag } from "@/components/ui/stage-tag";
+import { Button } from "@/components/ui/button";
+import { Modal } from "@/components/ui/modal";
+import { FieldLabel, FormRow, Textarea } from "@/components/ui/input";
 import { formatJst, formatJstDate, getCountryById } from "@/lib/mock-store/selectors";
 import type { RegistrationStage } from "@/lib/mock-store/types";
+import { approveKyc, rejectKyc } from "@/lib/actions/kyc";
+import { approvePromoApplication, rejectPromoApplication } from "@/lib/actions/promo-applications";
 
 type PlayerDetail = {
   id: string;
@@ -37,6 +42,50 @@ type KycRow = { id: string; status: string; createdAt: string; reviewedAt: strin
 type SessionRow = { id: string; roomName: string; status: string; currentRateLabel: string | null; startedAt: string; endedAt: string | null; totalPlayMinutes: number | null };
 type LedgerRow = { id: string; entryType: string; pointsDelta: number; balanceAfter: number; status: string; createdAt: string };
 
+// ─── 却下理由入力モーダル ─────────────────────────────────────────────────────
+
+function RejectModal({
+  open,
+  title,
+  onClose,
+  onConfirm,
+  isPending,
+}: {
+  open: boolean;
+  title: string;
+  onClose: () => void;
+  onConfirm: (reason: string) => void;
+  isPending: boolean;
+}) {
+  const [reason, setReason] = useState("");
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title={title}
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose}>キャンセル</Button>
+          <Button variant="danger" disabled={isPending} onClick={() => onConfirm(reason)}>
+            {isPending ? "処理中..." : "却下する"}
+          </Button>
+        </>
+      }
+    >
+      <FormRow>
+        <FieldLabel>却下理由（任意）</FieldLabel>
+        <Textarea
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+          placeholder="理由を入力してください..."
+        />
+      </FormRow>
+    </Modal>
+  );
+}
+
+// ─── メインページ ─────────────────────────────────────────────────────────────
+
 export default function AdminPlayerDetailPage({
   params,
 }: {
@@ -51,12 +100,17 @@ export default function AdminPlayerDetailPage({
   const [sessions, setSessions] = useState<SessionRow[]>([]);
   const [ledger, setLedger] = useState<LedgerRow[]>([]);
   const [loading, setLoading] = useState(true);
+  const [isPending, startTransition] = useTransition();
+
+  // 却下モーダル管理
+  const [rejectKycTarget, setRejectKycTarget] = useState<string | null>(null);
+  const [rejectPromoTarget, setRejectPromoTarget] = useState<string | null>(null);
 
   const availabilities = state.availabilities
     .filter((a) => a.playerId === id)
     .sort((a, b) => (a.startDate > b.startDate ? -1 : 1));
 
-  useEffect(() => {
+  const fetchData = useCallback(() => {
     fetch(`/api/players/detail?id=${encodeURIComponent(id)}`)
       .then((res) => res.json())
       .then((data) => {
@@ -69,6 +123,8 @@ export default function AdminPlayerDetailPage({
       .catch(() => {})
       .finally(() => setLoading(false));
   }, [id]);
+
+  useEffect(() => { fetchData(); }, [fetchData]);
 
   if (loading) {
     return <PageContainer><p className="text-[13px] text-[#6B7280] py-8 text-center">読み込み中...</p></PageContainer>;
@@ -91,6 +147,38 @@ export default function AdminPlayerDetailPage({
   const pendingPts = ledger
     .filter((e) => e.status === "pending" && e.entryType === "grant")
     .reduce((sum, e) => sum + e.pointsDelta, 0);
+
+  // ─── KYC承認 ────────────────────────────────────────────────────────────────
+
+  function handleApproveKyc(kycId: string) {
+    startTransition(async () => {
+      const r = await approveKyc(kycId);
+      if (r.success) fetchData();
+    });
+  }
+
+  function handleRejectKyc(kycId: string, reason: string) {
+    startTransition(async () => {
+      const r = await rejectKyc(kycId, reason);
+      if (r.success) { setRejectKycTarget(null); fetchData(); }
+    });
+  }
+
+  // ─── プロモ申込承認 ──────────────────────────────────────────────────────────
+
+  function handleApprovePromo(promoId: string) {
+    startTransition(async () => {
+      const r = await approvePromoApplication(promoId);
+      if (r.success) fetchData();
+    });
+  }
+
+  function handleRejectPromo(promoId: string, reason: string) {
+    startTransition(async () => {
+      const r = await rejectPromoApplication(promoId, reason);
+      if (r.success) { setRejectPromoTarget(null); fetchData(); }
+    });
+  }
 
   return (
     <PageContainer>
@@ -133,7 +221,12 @@ export default function AdminPlayerDetailPage({
           <div className="mb-8">
             <DataTable>
               <THead>
-                <TR><TH>ステータス</TH><TH>提出日</TH><TH>審査日</TH></TR>
+                <TR>
+                  <TH>ステータス</TH>
+                  <TH>提出日</TH>
+                  <TH>審査日</TH>
+                  <TH className="text-right">操作</TH>
+                </TR>
               </THead>
               <TBody>
                 {kyc.map((k) => (
@@ -145,6 +238,27 @@ export default function AdminPlayerDetailPage({
                     </TD>
                     <TD className="text-[12px]">{formatJst(k.createdAt)}</TD>
                     <TD className="text-[12px]">{k.reviewedAt ? formatJst(k.reviewedAt) : "-"}</TD>
+                    <TD className="text-right">
+                      {k.status === "pending" && (
+                        <div className="flex justify-end gap-2">
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            disabled={isPending}
+                            onClick={() => setRejectKycTarget(k.id)}
+                          >
+                            却下
+                          </Button>
+                          <Button
+                            size="sm"
+                            disabled={isPending}
+                            onClick={() => handleApproveKyc(k.id)}
+                          >
+                            承認
+                          </Button>
+                        </div>
+                      )}
+                    </TD>
                   </TR>
                 ))}
               </TBody>
@@ -158,10 +272,17 @@ export default function AdminPlayerDetailPage({
       <div className="mb-8">
         <DataTable>
           <THead>
-            <TR><TH>国</TH><TH>訪問予定</TH><TH>管理者ステータス</TH><TH>申込日</TH><TH>レビュー日</TH></TR>
+            <TR>
+              <TH>国</TH>
+              <TH>訪問予定</TH>
+              <TH>管理者ステータス</TH>
+              <TH>申込日</TH>
+              <TH>レビュー日</TH>
+              <TH className="text-right">操作</TH>
+            </TR>
           </THead>
           <TBody>
-            {promos.length === 0 && <EmptyRow colSpan={5} />}
+            {promos.length === 0 && <EmptyRow colSpan={6} />}
             {promos.map((a) => {
               const country = getCountryById(state, a.countryId);
               return (
@@ -175,6 +296,27 @@ export default function AdminPlayerDetailPage({
                   </TD>
                   <TD className="text-[12px]">{formatJst(a.createdAt)}</TD>
                   <TD className="text-[12px]">{a.reviewedAt ? formatJst(a.reviewedAt) : "-"}</TD>
+                  <TD className="text-right">
+                    {a.adminStatus === "pending" && (
+                      <div className="flex justify-end gap-2">
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          disabled={isPending}
+                          onClick={() => setRejectPromoTarget(a.id)}
+                        >
+                          却下
+                        </Button>
+                        <Button
+                          size="sm"
+                          disabled={isPending}
+                          onClick={() => handleApprovePromo(a.id)}
+                        >
+                          承認
+                        </Button>
+                      </div>
+                    )}
+                  </TD>
                 </TR>
               );
             })}
@@ -182,7 +324,7 @@ export default function AdminPlayerDetailPage({
         </DataTable>
       </div>
 
-      {/* Availability (still mock - no DB model) */}
+      {/* Availability */}
       <SectionHeader title="稼働予定" />
       <div className="mb-8">
         <DataTable>
@@ -264,6 +406,24 @@ export default function AdminPlayerDetailPage({
           ))}
         </TBody>
       </DataTable>
+
+      {/* KYC却下モーダル */}
+      <RejectModal
+        open={rejectKycTarget !== null}
+        title="KYCを却下しますか？"
+        onClose={() => setRejectKycTarget(null)}
+        onConfirm={(reason) => rejectKycTarget && handleRejectKyc(rejectKycTarget, reason)}
+        isPending={isPending}
+      />
+
+      {/* プロモ却下モーダル */}
+      <RejectModal
+        open={rejectPromoTarget !== null}
+        title="プロモ申込を却下しますか？"
+        onClose={() => setRejectPromoTarget(null)}
+        onConfirm={(reason) => rejectPromoTarget && handleRejectPromo(rejectPromoTarget, reason)}
+        isPending={isPending}
+      />
     </PageContainer>
   );
 }

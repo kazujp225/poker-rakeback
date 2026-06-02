@@ -167,18 +167,33 @@ export function Tier2Card({
           <div className="text-[14px]">
             訪問予定: <strong>{effectiveApp.visitStartDate} 〜 {effectiveApp.visitEndDate}</strong>
           </div>
-          <div
-            className="rounded-[3px] border px-4 py-3"
-            style={{
-              borderColor: effectiveApp.adminStatus === "approved" ? "#00772f" : SURFACE_MUTED,
-              background: effectiveApp.adminStatus === "approved" ? "#e6f9ec" : SURFACE_TRANSPARENT,
-            }}
-          >
-            <p className="text-[13px]">
-              管理者承認: {effectiveApp.adminStatus === "approved" ? "完了" : "確認中"}　／
-              店舗認証: {approvedCount}/{totalCount} 店舗
-            </p>
-          </div>
+          {(() => {
+            const isApproved = effectiveApp.adminStatus === "approved";
+            const boxBg = isApproved ? "rgba(0,119,47,0.15)" : "rgba(250,180,0,0.10)";
+            const boxBorder = isApproved ? "#00772f" : "#b8860b";
+            const boxFg = isApproved ? "#4ade80" : "#fbbf24";
+            return (
+              <div
+                className="rounded-[3px] border px-4 py-3 flex items-center justify-between gap-4"
+                style={{ borderColor: boxBorder, background: boxBg }}
+              >
+                <div>
+                  <p className="text-[11px] font-black tracking-[0.14em] mb-0.5" style={{ color: boxFg }}>
+                    {isApproved ? "✓ 管理者承認完了" : "⏳ 管理者審査中"}
+                  </p>
+                  <p className="text-[13px]" style={{ color: INK }}>
+                    店舗認証: <strong>{approvedCount}/{totalCount} 店舗</strong>
+                  </p>
+                </div>
+                <span
+                  className="shrink-0 rounded-full px-3 py-1 text-[10px] font-black tracking-[0.12em]"
+                  style={{ background: boxBorder, color: isApproved ? "#0B0E11" : "#0B0E11" }}
+                >
+                  {isApproved ? "APPROVED" : "PENDING"}
+                </span>
+              </div>
+            );
+          })()}
           {effectiveApp.shopApprovals.length > 0 && (
             <div>
               <p className="text-[10px] font-black tracking-[0.18em] mb-2" style={{ color: PINK }}>SHOP APPROVALS</p>

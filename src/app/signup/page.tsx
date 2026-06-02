@@ -240,14 +240,16 @@ export default function SignupPage() {
           )}
 
           {/* Submit */}
-          <button
-            type="submit"
-            disabled={loading}
-            className="mt-5 flex h-14 w-full items-center justify-center rounded-full border text-[14px] font-black tracking-[0.12em] transition-colors disabled:opacity-50"
-            style={{ background: PINK, color: "#FFF8F6", borderColor: BORDER }}
-          >
-            {loading ? "REGISTERING..." : "SIGN UP / 登録する"}
-          </button>
+          <div className="mt-5 flex justify-center">
+            <button
+              type="submit"
+              disabled={loading}
+              className="h-9 px-8 inline-flex items-center justify-center rounded-full border text-[11px] font-black tracking-[0.1em] transition-colors disabled:opacity-50"
+              style={{ background: PINK, color: "#FFF8F6", borderColor: BORDER }}
+            >
+              {loading ? "REGISTERING..." : "SIGN UP / 登録する"}
+            </button>
+          </div>
         </form>
 
         {/* Login CTA */}

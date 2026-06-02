@@ -1,44 +1,125 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { nanoid } from "nanoid";
-import { useMockStore } from "@/lib/mock-store/provider";
-import { DARK, INK, PINK, SURFACE_MUTED, SURFACE_TRANSPARENT, headingEn, BORDER, inputCls } from "@/lib/theme";
+import { useSession } from "next-auth/react";
+import {
+  getActiveSessionWithDetails,
+  pauseSession,
+  resumeSession,
+  changeSeat,
+  endSession,
+  getTablesForRoom,
+} from "@/lib/actions/sessions";
+import { DARK, INK, PINK, SURFACE_MUTED, headingEn, BORDER, inputCls } from "@/lib/theme";
 import { toast } from "@/components/ui/toaster";
 import { ConfirmModal, Modal } from "@/components/ui/modal";
-import type { SessionEvent, SessionEventType } from "@/lib/mock-store/types";
-import { buildSessionEndUpdates, type PointCalculationResult } from "@/lib/points/calculate";
-import {
-  computePlayMinutes,
-  formatDuration,
-  formatJst,
-  formatMinutes,
-  getActiveSessionOfPlayer,
-  getRoomById,
-  getSessionEvents,
-  getTableById,
-  getTablesInRoom,
-} from "@/lib/mock-store/selectors";
+
+type ActiveSession = NonNullable<Awaited<ReturnType<typeof getActiveSessionWithDetails>>>;
+type Table = Awaited<ReturnType<typeof getTablesForRoom>>[number];
+
+function formatJst(d: Date | string) {
+  return new Date(d).toLocaleString("ja-JP", { timeZone: "Asia/Tokyo", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" });
+}
+
+function formatDuration(ms: number) {
+  const h = Math.floor(ms / 3600000);
+  const m = Math.floor((ms % 3600000) / 60000);
+  const s = Math.floor((ms % 60000) / 1000);
+  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+}
+
+function formatMinutes(m: number) {
+  const h = Math.floor(m / 60);
+  const min = m % 60;
+  return h > 0 ? `${h}時間${min}分` : `${min}分`;
+}
+
+function labelOf(t: string) {
+  switch (t) {
+    case "start": return "開始";
+    case "break": return "休憩";
+    case "resume": return "復帰";
+    case "seat_change": return "席移動";
+    case "transfer": return "テーブル移動";
+    case "end": return "終了";
+    case "force_end": return "強制終了";
+    default: return t;
+  }
+}
+
+// プレイ時間計算（イベントログから）
+function computePlayMs(events: ActiveSession["events"], now: number): { playMs: number; breakMs: number } {
+  let playMs = 0;
+  let breakMs = 0;
+  let lastPlayStart: number | null = null;
+  let lastBreakStart: number | null = null;
+
+  for (const ev of events) {
+    const t = new Date(ev.occurredAt).getTime();
+    switch (ev.eventType) {
+      case "start":
+      case "resume":
+        if (lastBreakStart) { breakMs += t - lastBreakStart; lastBreakStart = null; }
+        lastPlayStart = t;
+        break;
+      case "break":
+        if (lastPlayStart) { playMs += t - lastPlayStart; lastPlayStart = null; }
+        lastBreakStart = t;
+        break;
+      case "end":
+      case "force_end":
+        if (lastPlayStart) { playMs += t - lastPlayStart; lastPlayStart = null; }
+        if (lastBreakStart) { breakMs += t - lastBreakStart; lastBreakStart = null; }
+        break;
+    }
+  }
+  if (lastPlayStart) playMs += now - lastPlayStart;
+  if (lastBreakStart) breakMs += now - lastBreakStart;
+  return { playMs, breakMs };
+}
 
 export default function ActiveSessionPage() {
   const router = useRouter();
-  const { state, setState } = useMockStore();
-  const { auth } = state;
-
-  const session = auth.role === "player" ? getActiveSessionOfPlayer(state, auth.playerId) : undefined;
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(t);
-  }, []);
+  const { data: sessionData, status } = useSession();
+  const [session, setSession] = useState<ActiveSession | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [now, setNow] = useState(Date.now());
+  const [isActing, setIsActing] = useState(false);
 
   const [transferOpen, setTransferOpen] = useState(false);
   const [seatMoveOpen, setSeatMoveOpen] = useState(false);
   const [endOpen, setEndOpen] = useState(false);
 
-  if (auth.role !== "player") {
+  const playerId = sessionData?.user?.id ?? "";
+
+  const fetchSession = useCallback(async () => {
+    if (!playerId) return;
+    const s = await getActiveSessionWithDetails(playerId);
+    setSession(s as ActiveSession | null);
+  }, [playerId]);
+
+  useEffect(() => {
+    if (status === "loading") return;
+    setIsLoading(true);
+    fetchSession().finally(() => setIsLoading(false));
+  }, [status, fetchSession]);
+
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+
+  if (status === "loading" || isLoading) {
+    return (
+      <div className="min-h-screen px-4 py-10 flex justify-center items-center" style={{ background: "#0B0E11", color: INK }}>
+        <div className="animate-spin h-8 w-8 rounded-full border-4 border-t-transparent" style={{ borderColor: `${PINK} transparent transparent transparent` }} />
+      </div>
+    );
+  }
+
+  if (status !== "authenticated" || sessionData?.user?.role !== "player") {
     return (
       <div className="min-h-screen px-4 py-10" style={{ background: "#0B0E11", color: INK }}>
         <div className="rounded-[6px] border px-6 py-8" style={{ borderColor: BORDER, background: "transparent" }}>
@@ -66,155 +147,73 @@ export default function ActiveSessionPage() {
     );
   }
 
-  const playerId = auth.playerId;
-  const room = getRoomById(state, session.roomId);
-  const table = getTableById(state, session.currentTableId);
-  const events = getSessionEvents(state, session.id);
-  const { playMinutes, breakMinutes } = computePlayMinutes(state, session.id);
+  const isBreak = session.status === "on_break";
+  const { playMs, breakMs } = computePlayMs(session.events, now);
 
-  const lastEvent = events.length > 0 ? events[events.length - 1] : undefined;
-  const displayMs =
-    playMinutes * 60000 +
-    (session.status === "active" && lastEvent
-      ? (now - new Date(lastEvent.occurredAt).getTime()) % 60000
-      : 0);
-
-  function appendEvent(
-    eventType: SessionEventType,
-    patch: Omit<Partial<SessionEvent>, "eventType"> = {}
-  ) {
-    const nowIso = new Date().toISOString();
-    const id = `se-${nanoid(8)}`;
-    setState((prev) => ({
-      ...prev,
-      sessionEvents: [
-        ...prev.sessionEvents,
-        {
-          id,
-          sessionId: session!.id,
-          eventType,
-          occurredAt: nowIso,
-          performedByActorType: "player",
-          performedByActorId: playerId,
-          ...patch,
-        } satisfies SessionEvent,
-      ],
-    }));
+  async function onBreak() {
+    if (!session) return;
+    setIsActing(true);
+    const r = await pauseSession(session.id);
+    if (r.success) { toast("休憩を開始しました", "info"); await fetchSession(); }
+    else toast(r.error, "danger");
+    setIsActing(false);
   }
 
-  function onBreak() {
-    appendEvent("break");
-    setState((prev) => ({
-      ...prev,
-      sessions: prev.sessions.map((s) => (s.id === session!.id ? { ...s, status: "on_break" } : s)),
-    }));
-    toast("休憩を開始しました", "info");
+  async function onResume() {
+    if (!session) return;
+    setIsActing(true);
+    const r = await resumeSession(session.id);
+    if (r.success) { toast("プレイを再開しました", "success"); await fetchSession(); }
+    else toast(r.error, "danger");
+    setIsActing(false);
   }
 
-  function onResume() {
-    appendEvent("resume");
-    setState((prev) => ({
-      ...prev,
-      sessions: prev.sessions.map((s) => (s.id === session!.id ? { ...s, status: "active" } : s)),
-    }));
-    toast("プレイを再開しました", "success");
+  async function onSeatChange(newSeat: number) {
+    if (!session) return;
+    setIsActing(true);
+    const r = await changeSeat({ sessionId: session.id, tableId: session.currentTableId!, seatNo: newSeat });
+    if (r.success) { toast("席を移動しました", "success"); await fetchSession(); }
+    else toast(r.error, "danger");
+    setIsActing(false);
+    setSeatMoveOpen(false);
   }
 
-  function onTransfer(newTableId: string, newRateLabel: string, newRateAmount: number, newSeat: number) {
-    appendEvent("transfer", {
+  async function onTransfer(newTableId: string, newRateLabel: string, newRateAmount: number, newSeat: number) {
+    if (!session) return;
+    setIsActing(true);
+    const r = await changeSeat({
+      sessionId: session.id,
       tableId: newTableId,
+      seatNo: newSeat,
       rateLabel: newRateLabel,
       rateAmountMinor: newRateAmount,
-      currencyCode: session!.currentCurrencyCode,
-      seatNo: newSeat,
+      currencyCode: session.currentCurrencyCode ?? undefined,
     });
-    setState((prev) => ({
-      ...prev,
-      sessions: prev.sessions.map((s) =>
-        s.id === session!.id
-          ? {
-              ...s,
-              currentTableId: newTableId,
-              currentRateLabel: newRateLabel,
-              currentRateAmountMinor: newRateAmount,
-              currentSeatNo: newSeat,
-            }
-          : s
-      ),
-    }));
-    toast("テーブル移動を記録しました", "success");
+    if (r.success) { toast("テーブル移動を記録しました", "success"); await fetchSession(); }
+    else toast(r.error, "danger");
+    setIsActing(false);
+    setTransferOpen(false);
   }
 
-  function onSeatChange(newSeat: number) {
-    appendEvent("seat_change", { seatNo: newSeat });
-    setState((prev) => ({
-      ...prev,
-      sessions: prev.sessions.map((s) => (s.id === session!.id ? { ...s, currentSeatNo: newSeat } : s)),
-    }));
-    toast("席を移動しました", "success");
+  async function onEnd() {
+    if (!session) return;
+    setIsActing(true);
+    const r = await endSession(session.id);
+    if (r.success) {
+      const pm = Math.floor(playMs / 60000);
+      toast(`稼働を終了しました（${formatMinutes(pm)}）`, "success");
+      router.push("/player/session");
+    } else {
+      toast(r.error, "danger");
+    }
+    setIsActing(false);
+    setEndOpen(false);
   }
-
-  function onEnd() {
-    const nowIso = new Date().toISOString();
-    appendEvent("end");
-
-    // setState 外で事前計算（トースト表示用）。setState 内で最新 state から再計算。
-    const preCalc = buildSessionEndUpdates(state, {
-      playerId,
-      sessionId: session!.id,
-      now: nowIso,
-    });
-    const { playMinutes: pm } = computePlayMinutes(state, session!.id);
-
-    setState((prev) => {
-      const { playMinutes: latestPm, breakMinutes: latestBm } = computePlayMinutes(prev, session!.id);
-      const { newLedger, newAllocations } = buildSessionEndUpdates(prev, {
-        playerId,
-        sessionId: session!.id,
-        now: nowIso,
-      });
-
-      return {
-        ...prev,
-        sessions: prev.sessions.map((s) =>
-          s.id === session!.id
-            ? {
-                ...s,
-                status: "completed",
-                endedAt: nowIso,
-                totalPlayMinutes: latestPm,
-                totalBreakMinutes: latestBm,
-                endedByActorType: "player",
-                endedByActorId: playerId,
-              }
-            : s
-        ),
-        players: prev.players.map((p) =>
-          p.id === playerId ? { ...p, lastActiveAt: nowIso } : p
-        ),
-        ledger: newLedger,
-        unapprovedPointAllocations: newAllocations,
-      };
-    });
-
-    const r = preCalc.result;
-    const missionMsg = r.missionConsumptions.length > 0
-      ? `ミッション: ${r.totalMissionMinutes}分消化`
-      : "";
-    const regularMsg = r.regularGrant && r.regularGrant.points > 0
-      ? `通常pt: 承認待ち ${r.regularGrant.points}pt`
-      : "";
-    const detail = [missionMsg, regularMsg].filter(Boolean).join(" / ") || "ポイント対象なし";
-    toast(`稼働を終了しました（${formatMinutes(pm)} / ${detail}）`, "success");
-    router.push("/player/session");
-  }
-
-  const isBreak = session.status === "on_break";
 
   return (
     <div
       className="min-h-screen px-4 py-10"
-      style={{ background: isBreak ? SURFACE_TRANSPARENT : "#0B0E11", color: INK }}
+      style={{ background: isBreak ? "#1a1d24" : "#0B0E11", color: INK }}
     >
       <div className="max-w-3xl mx-auto">
         {/* Status + timer card */}
@@ -251,21 +250,18 @@ export default function ActiveSessionPage() {
           {/* Timer */}
           <div className="text-center my-6">
             <p className="text-[10px] font-black tracking-[0.18em] mb-2" style={{ color: PINK }}>PLAY TIME</p>
-            <div
-              className="text-[56px] md:text-[72px] tabular-nums leading-none"
-              style={headingEn}
-            >
-              {formatDuration(displayMs)}
+            <div className="text-[56px] md:text-[72px] tabular-nums leading-none" style={headingEn}>
+              {formatDuration(playMs)}
             </div>
             <p className="text-[13px] mt-3 opacity-50">
-              休憩合計 {formatMinutes(breakMinutes)}
+              休憩合計 {formatMinutes(Math.floor(breakMs / 60000))}
             </p>
           </div>
 
           {/* Room info */}
           <div className="text-center">
             <p className="text-[14px]">
-              <strong>{room?.name}</strong> ／ {table?.name} ／ {session.currentRateLabel}
+              <strong>{session.room?.name}</strong> ／ {session.currentTable?.name} ／ {session.currentRateLabel}
             </p>
             <p className="text-[12px] mt-1 opacity-50">開始: {formatJst(session.startedAt)}</p>
           </div>
@@ -275,17 +271,19 @@ export default function ActiveSessionPage() {
         <div className="space-y-3 max-w-[520px] mx-auto mb-8">
           {isBreak ? (
             <button
-              className="w-full rounded-full border-2 px-6 py-4 text-[15px] font-bold transition-opacity hover:opacity-80"
+              className="w-full rounded-full border-2 px-6 py-4 text-[15px] font-bold transition-opacity hover:opacity-80 disabled:opacity-50"
               style={{ borderColor: BORDER, background: PINK, color: "#FFF8F6" }}
               onClick={onResume}
+              disabled={isActing}
             >
               プレイを再開する
             </button>
           ) : (
             <button
-              className="w-full rounded-full border-2 px-6 py-4 text-[15px] font-bold transition-opacity hover:opacity-80"
+              className="w-full rounded-full border-2 px-6 py-4 text-[15px] font-bold transition-opacity hover:opacity-80 disabled:opacity-50"
               style={{ borderColor: BORDER, background: SURFACE_MUTED, color: INK }}
               onClick={onBreak}
+              disabled={isActing}
             >
               休憩にする
             </button>
@@ -294,7 +292,7 @@ export default function ActiveSessionPage() {
             className="w-full rounded-full border-2 px-6 py-3 text-[14px] font-bold transition-opacity hover:opacity-80 disabled:opacity-40"
             style={{ borderColor: BORDER, background: "transparent", color: INK }}
             onClick={() => setSeatMoveOpen(true)}
-            disabled={isBreak}
+            disabled={isBreak || isActing}
           >
             席を移動
           </button>
@@ -302,14 +300,15 @@ export default function ActiveSessionPage() {
             className="w-full rounded-full border-2 px-6 py-3 text-[14px] font-bold transition-opacity hover:opacity-80 disabled:opacity-40"
             style={{ borderColor: BORDER, background: "transparent", color: INK }}
             onClick={() => setTransferOpen(true)}
-            disabled={isBreak}
+            disabled={isBreak || isActing}
           >
             テーブル移動（レート変更）
           </button>
           <button
-            className="w-full rounded-full border-2 px-6 py-4 text-[15px] font-bold transition-opacity hover:opacity-80"
+            className="w-full rounded-full border-2 px-6 py-4 text-[15px] font-bold transition-opacity hover:opacity-80 disabled:opacity-50"
             style={{ borderColor: "#c62828", background: "transparent", color: "#c62828" }}
             onClick={() => setEndOpen(true)}
+            disabled={isActing}
           >
             稼働を終了する
           </button>
@@ -322,7 +321,7 @@ export default function ActiveSessionPage() {
         >
           <p className="text-[10px] font-black tracking-[0.18em] mb-4" style={{ color: PINK }}>EVENT HISTORY</p>
           <div className="space-y-2">
-            {events.map((e) => (
+            {session.events.map((e) => (
               <div
                 key={e.id}
                 className="rounded-[3px] border px-4 py-3 flex items-center justify-between"
@@ -345,30 +344,21 @@ export default function ActiveSessionPage() {
         open={seatMoveOpen}
         onClose={() => setSeatMoveOpen(false)}
         current={session.currentSeatNo ?? 1}
-        onSubmit={(s) => {
-          onSeatChange(s);
-          setSeatMoveOpen(false);
-        }}
+        onSubmit={onSeatChange}
       />
       <TransferModal
         open={transferOpen}
         onClose={() => setTransferOpen(false)}
         roomId={session.roomId}
-        currentTableId={session.currentTableId}
-        onSubmit={(t, r, ra, s) => {
-          onTransfer(t, r, ra, s);
-          setTransferOpen(false);
-        }}
+        currentTableId={session.currentTableId ?? undefined}
+        onSubmit={onTransfer}
       />
       <ConfirmModal
         open={endOpen}
         onClose={() => setEndOpen(false)}
-        onConfirm={() => {
-          setEndOpen(false);
-          onEnd();
-        }}
+        onConfirm={onEnd}
         title="稼働を終了しますか？"
-        description={`現時点でプレイ ${formatMinutes(playMinutes)} / 休憩 ${formatMinutes(breakMinutes)} です。終了すると再開できません。`}
+        description={`現時点でプレイ ${formatMinutes(Math.floor(playMs / 60000))} / 休憩 ${formatMinutes(Math.floor(breakMs / 60000))} です。終了すると再開できません。`}
         confirmLabel="終了する"
         confirmVariant="danger"
       />
@@ -376,23 +366,10 @@ export default function ActiveSessionPage() {
   );
 }
 
-function labelOf(t: SessionEventType) {
-  switch (t) {
-    case "start": return "開始";
-    case "break": return "休憩";
-    case "resume": return "復帰";
-    case "seat_change": return "席移動";
-    case "transfer": return "テーブル移動";
-    case "end": return "終了";
-    case "force_end": return "強制終了";
-  }
-}
+// ---- Sub components ----
 
 function SeatMoveModal({
-  open,
-  onClose,
-  current,
-  onSubmit,
+  open, onClose, current, onSubmit,
 }: {
   open: boolean;
   onClose: () => void;
@@ -445,11 +422,7 @@ function SeatMoveModal({
 }
 
 function TransferModal({
-  open,
-  onClose,
-  roomId,
-  currentTableId,
-  onSubmit,
+  open, onClose, roomId, currentTableId, onSubmit,
 }: {
   open: boolean;
   onClose: () => void;
@@ -457,12 +430,19 @@ function TransferModal({
   currentTableId?: string;
   onSubmit: (tableId: string, rateLabel: string, rateAmount: number, seat: number) => void;
 }) {
-  const { state } = useMockStore();
-  const tables = useMemo(() => getTablesInRoom(state, roomId), [state, roomId]);
-  const [tableId, setTableId] = useState(currentTableId ?? tables[0]?.id ?? "");
+  const [tables, setTables] = useState<Table[]>([]);
+  const [tableId, setTableId] = useState(currentTableId ?? "");
   const [rateLabel, setRateLabel] = useState("2/5 NL");
   const [rateAmount, setRateAmount] = useState(500);
   const [seat, setSeat] = useState(1);
+
+  useEffect(() => {
+    if (!open) return;
+    getTablesForRoom(roomId).then((t) => {
+      setTables(t);
+      setTableId(currentTableId ?? t[0]?.id ?? "");
+    });
+  }, [open, roomId, currentTableId]);
 
   return (
     <Modal

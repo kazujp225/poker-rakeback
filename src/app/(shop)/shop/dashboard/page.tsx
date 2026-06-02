@@ -1,345 +1,67 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { nanoid } from "nanoid";
-import { useMockStore } from "@/lib/mock-store/provider";
+import { useCallback, useEffect, useRef, useState, useTransition } from "react";
+import { useSession } from "next-auth/react";
+import {
+  getRoomFloorStatus,
+  staffForceBreak,
+  staffForceResume,
+  staffForceEnd,
+  staffTransferSeat,
+  type FloorTable,
+  type FloorSession,
+} from "@/lib/actions/sessions";
 import { PageContainer, PageHeader } from "@/components/ui/page";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { StatusTag } from "@/components/ui/status-tag";
 import { Modal, ConfirmModal } from "@/components/ui/modal";
-import { toast } from "@/components/ui/toaster";
 import { FieldLabel, FormRow, Input, Select } from "@/components/ui/input";
-import {
-  computePlayMinutes,
-  formatDuration,
-  formatJst,
-  getActiveSessionsInRoom,
-  getPlayerById,
-  getTablesInRoom,
-} from "@/lib/mock-store/selectors";
-import type { Session, SessionEvent } from "@/lib/mock-store/types";
+import { toast } from "@/components/ui/toaster";
 import { SeatMap } from "@/components/ui/seat-map";
-import { buildSessionEndUpdates } from "@/lib/points/calculate";
 
-type SeatInfo = {
+// ─── 型 ─────────────────────────────────────────────────────────────────────
+
+type Picked = {
+  tableId: string;
   seatNo: number;
-  status: "active" | "on_break" | "empty";
-  session?: Session;
-  playerName?: string;
+  session?: FloorSession;
 };
 
-export default function ShopDashboardPage() {
-  const { state, setState } = useMockStore();
-  if (state.auth.role !== "shop_staff") return null;
-  const roomId = state.auth.roomId;
-  const staffId = state.auth.staffId;
+// ─── ヘルパー ─────────────────────────────────────────────────────────────────
 
-  const tables = getTablesInRoom(state, roomId);
-  const activeSessions = getActiveSessionsInRoom(state, roomId);
-  const [selectedTableId, setSelectedTableId] = useState<string>(tables[0]?.id ?? "");
-  const [picked, setPicked] = useState<{ tableId: string; seatNo: number; session?: Session } | null>(null);
-
-  const [transferOpen, setTransferOpen] = useState(false);
-  const [endOpen, setEndOpen] = useState(false);
-
-  // H-7: アクティブセッションを (tableId, seatNo) で索引化（席の総当たり検索を O(1) に）
-  const sessionByTableSeat = useMemo(() => {
-    const m = new Map<string, Session>();
-    for (const s of activeSessions) {
-      if (s.currentTableId && s.currentSeatNo !== undefined) {
-        m.set(`${s.currentTableId}::${s.currentSeatNo}`, s);
-      }
-    }
-    return m;
-  }, [activeSessions]);
-
-  // プレイヤーID→ScreenName もキャッシュ
-  const playerNameById = useMemo(() => {
-    const m = new Map<string, string>();
-    for (const p of state.players) m.set(p.id, p.screenName);
-    return m;
-  }, [state.players]);
-
-  const tableSeats = (tableId: string): SeatInfo[] => {
-    const t = tables.find((x) => x.id === tableId);
-    if (!t) return [];
-    const list: SeatInfo[] = [];
-    for (let i = 1; i <= t.seatCount; i++) {
-      const ses = sessionByTableSeat.get(`${tableId}::${i}`);
-      if (ses) {
-        list.push({
-          seatNo: i,
-          status: ses.status as "active" | "on_break",
-          session: ses,
-          playerName: playerNameById.get(ses.playerId),
-        });
-      } else {
-        list.push({ seatNo: i, status: "empty" });
-      }
-    }
-    return list;
-  };
-
-  const selectedSeats = tableSeats(selectedTableId);
-  const countActive = activeSessions.filter((s) => s.status === "active").length;
-  const countBreak = activeSessions.filter((s) => s.status === "on_break").length;
-  const totalSeats = tables.reduce((sum, t) => sum + t.seatCount, 0);
-  const emptySeats = totalSeats - activeSessions.length;
-
-  function appendEvent(sessionId: string, ev: Partial<SessionEvent> & { eventType: SessionEvent["eventType"] }) {
-    const now = new Date().toISOString();
-    setState((prev) => ({
-      ...prev,
-      sessionEvents: [
-        ...prev.sessionEvents,
-        {
-          id: `se-${nanoid(8)}`,
-          sessionId,
-          occurredAt: now,
-          performedByActorType: "shop_staff",
-          performedByActorId: staffId,
-          ...ev,
-        } as SessionEvent,
-      ],
-    }));
-  }
-
-  function forceBreak(session: Session) {
-    appendEvent(session.id, { eventType: "break" });
-    setState((prev) => ({
-      ...prev,
-      sessions: prev.sessions.map((s) => (s.id === session.id ? { ...s, status: "on_break" } : s)),
-    }));
-    toast(`${getPlayerById(state, session.playerId)?.screenName} を休憩扱いにしました`, "info");
-    setPicked(null);
-  }
-
-  function forceResume(session: Session) {
-    appendEvent(session.id, { eventType: "resume" });
-    setState((prev) => ({
-      ...prev,
-      sessions: prev.sessions.map((s) => (s.id === session.id ? { ...s, status: "active" } : s)),
-    }));
-    toast(`${getPlayerById(state, session.playerId)?.screenName} の復帰を記録しました`, "success");
-    setPicked(null);
-  }
-
-  function forceEnd(session: Session) {
-    const now = new Date().toISOString();
-    appendEvent(session.id, { eventType: "force_end" });
-
-    const preCalc = buildSessionEndUpdates(state, {
-      playerId: session.playerId,
-      sessionId: session.id,
-      now,
-    });
-
-    setState((prev) => {
-      const { playMinutes, breakMinutes } = computePlayMinutes(prev, session.id);
-      const { newLedger, newAllocations } = buildSessionEndUpdates(prev, {
-        playerId: session.playerId,
-        sessionId: session.id,
-        now,
-      });
-
-      return {
-        ...prev,
-        sessions: prev.sessions.map((s) =>
-          s.id === session.id
-            ? {
-                ...s,
-                status: "force_closed",
-                endedAt: now,
-                totalPlayMinutes: playMinutes,
-                totalBreakMinutes: breakMinutes,
-                endedByActorType: "shop_staff",
-                endedByActorId: staffId,
-              }
-            : s
-        ),
-        ledger: newLedger,
-        unapprovedPointAllocations: newAllocations,
-      };
-    });
-
-    const r = preCalc.result;
-    const grantedPoints = r.regularGrant?.points ?? 0;
-    const missionInfo = r.missionConsumptions.length > 0
-      ? `ミッション${r.totalMissionMinutes}分消化 / `
-      : "";
-    toast(
-      `${getPlayerById(state, session.playerId)?.screenName} の稼働を強制終了しました` +
-        `（${missionInfo}${grantedPoints > 0 ? `承認待ち ${grantedPoints}pt` : "ポイント対象なし"}）`,
-      "warning"
-    );
-    setPicked(null);
-    setEndOpen(false);
-  }
-
-  function transferSession(session: Session, tableId: string, seatNo: number, rateLabel: string, rateAmount: number) {
-    // 席衝突検出（H-10）: 同一テーブル・同一席の別アクティブセッションがあれば拒否
-    const conflict = activeSessions.find(
-      (s) =>
-        s.id !== session.id &&
-        s.currentTableId === tableId &&
-        s.currentSeatNo === seatNo
-    );
-    if (conflict) {
-      const conflictName = getPlayerById(state, conflict.playerId)?.screenName ?? "-";
-      toast(`席#${seatNo} は既に ${conflictName} が使用中です`, "danger");
-      return;
-    }
-    appendEvent(session.id, {
-      eventType: "transfer",
-      tableId,
-      rateLabel,
-      rateAmountMinor: rateAmount,
-      currencyCode: session.currentCurrencyCode,
-      seatNo,
-    });
-    setState((prev) => ({
-      ...prev,
-      sessions: prev.sessions.map((s) =>
-        s.id === session.id
-          ? {
-              ...s,
-              currentTableId: tableId,
-              currentSeatNo: seatNo,
-              currentRateLabel: rateLabel,
-              currentRateAmountMinor: rateAmount,
-            }
-          : s
-      ),
-    }));
-    toast("テーブル移動を記録しました", "success");
-    setTransferOpen(false);
-    setPicked(null);
-  }
-
-  return (
-    <PageContainer>
-      <PageHeader title="席ダッシュボード" description="席をタップして操作します" />
-
-      <div className="grid grid-cols-3 gap-2 mb-4">
-        <StatCard label="稼働中" value={countActive} tone="info" />
-        <StatCard label="休憩中" value={countBreak} tone="warning" />
-        <StatCard label="空席" value={emptySeats} tone="neutral" />
-      </div>
-
-      <div className="space-y-4">
-        {/* テーブルタブ（水平スクロール） */}
-        <div className="flex gap-2 overflow-x-auto pb-1 -mx-4 px-4">
-          {tables.map((t) => {
-            const active = t.id === selectedTableId;
-            const count = activeSessions.filter((s) => s.currentTableId === t.id).length;
-            return (
-              <button
-                key={t.id}
-                onClick={() => setSelectedTableId(t.id)}
-                className={
-                  "flex-shrink-0 h-10 px-3 rounded-[2px] border text-[13px] whitespace-nowrap " +
-                  (active
-                    ? "bg-[#1E2A4A] border-[#3B72E8] text-[#93B5FF] font-bold"
-                    : "bg-transparent border-[#2A2E36] text-[#E5E7EB]")
-                }
-              >
-                {t.name}
-                <span className="ml-1.5 text-[11px] text-[#6B7280]">{count}/{t.seatCount}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* 席マップ（テーブル俯瞰図） */}
-        <Card>
-          <div className="flex items-center justify-between mb-3">
-            <h3 className="text-[16px] font-bold">{tables.find((t) => t.id === selectedTableId)?.name ?? "-"}</h3>
-          </div>
-          <SeatMap
-            seatCount={tables.find((t) => t.id === selectedTableId)?.seatCount ?? 9}
-            seats={selectedSeats.map((s) => ({
-              seatNo: s.seatNo,
-              status: s.status,
-              playerName: s.playerName,
-            }))}
-            onSelect={(seatNo) => {
-              const seat = selectedSeats.find((s) => s.seatNo === seatNo);
-              setPicked({ tableId: selectedTableId, seatNo, session: seat?.session });
-            }}
-          />
-        </Card>
-      </div>
-
-      {/* 席操作モーダル */}
-      <Modal
-        open={!!picked}
-        onClose={() => setPicked(null)}
-        title={picked ? `席 #${picked.seatNo} の操作` : ""}
-      >
-        {picked?.session ? (
-          <div className="space-y-3">
-            <div className="p-3 rounded-[2px] bg-[#22262E]">
-              <div className="text-[12px] text-[#6B7280]">プレイヤー</div>
-              <div className="font-bold">{getPlayerById(state, picked.session.playerId)?.screenName}</div>
-              <div className="text-[12px] text-[#9CA3AF] mt-1">
-                {picked.session.currentRateLabel} ／ 経過: {formatDuration(Date.now() - new Date(picked.session.startedAt).getTime())}
-              </div>
-              <div className="text-[11px] text-[#6B7280]">開始 {formatJst(picked.session.startedAt)}</div>
-            </div>
-            {picked.session.status === "active" ? (
-              <Button fullWidth onClick={() => picked?.session && forceBreak(picked.session)}>休憩にする</Button>
-            ) : (
-              <Button fullWidth onClick={() => picked?.session && forceResume(picked.session)}>復帰させる</Button>
-            )}
-            <Button fullWidth variant="secondary" onClick={() => setTransferOpen(true)}>テーブル移動</Button>
-            <Button fullWidth variant="danger" onClick={() => setEndOpen(true)}>退出（強制終了）</Button>
-          </div>
-        ) : (
-          <p className="text-[14px] text-[#9CA3AF]">
-            この席は空席です。通常、プレイヤー自身が着席操作を行います。
-          </p>
-        )}
-      </Modal>
-
-      {/* picked.session をローカル変数に束ねて参照、閉じる途中で null 化しても落ちないように H-5 */}
-      {(() => {
-        const pickedSession = picked?.session;
-        if (!pickedSession) return null;
-        return (
-          <>
-            <TransferModal
-              open={transferOpen}
-              onClose={() => setTransferOpen(false)}
-              session={pickedSession}
-              tables={tables}
-              onSubmit={(t, s, rl, ra) => transferSession(pickedSession, t, s, rl, ra)}
-            />
-            <ConfirmModal
-              open={endOpen}
-              onClose={() => setEndOpen(false)}
-              onConfirm={() => forceEnd(pickedSession)}
-              title="セッションを強制終了しますか？"
-              description={`${getPlayerById(state, pickedSession.playerId)?.screenName} のセッションを終了します。稼働時間は現在までで確定します。`}
-              confirmLabel="強制終了"
-              confirmVariant="danger"
-            />
-          </>
-        );
-      })()}
-    </PageContainer>
-  );
+function formatDuration(ms: number): string {
+  const h = Math.floor(ms / 3600000);
+  const m = Math.floor((ms % 3600000) / 60000);
+  if (h > 0) return `${h}時間${m}分`;
+  return `${m}分`;
 }
 
-function StatCard({ label, value, tone }: { label: string; value: number; tone: "info" | "warning" | "neutral" }) {
-  const color = tone === "info" ? "text-[#93B5FF]" : tone === "warning" ? "text-[#555555]" : "text-[#9CA3AF]";
+// ─── StatCard ────────────────────────────────────────────────────────────────
+
+function StatCard({
+  label,
+  value,
+  tone,
+}: {
+  label: string;
+  value: number;
+  tone: "info" | "warning" | "neutral";
+}) {
+  const color =
+    tone === "info"
+      ? "text-[#93B5FF]"
+      : tone === "warning"
+      ? "text-[#FBBF24]"
+      : "text-[#9CA3AF]";
   return (
     <Card className="!p-3">
       <div className="text-[11px] text-[#6B7280]">{label}</div>
-      <div className={"text-[24px] font-bold tabular-nums " + color}>{value}</div>
+      <div className={`text-[24px] font-bold tabular-nums ${color}`}>{value}</div>
     </Card>
   );
 }
+
+// ─── TransferModal ───────────────────────────────────────────────────────────
 
 function TransferModal({
   open,
@@ -347,15 +69,17 @@ function TransferModal({
   session,
   tables,
   onSubmit,
+  isPending,
 }: {
   open: boolean;
   onClose: () => void;
-  session: Session;
-  tables: { id: string; name: string; seatCount: number }[];
-  onSubmit: (tableId: string, seatNo: number, rateLabel: string, rateAmount: number) => void;
+  session: FloorSession;
+  tables: FloorTable[];
+  onSubmit: (tableId: string, seatNo: number, rateLabel: string, rateAmountMinor: number) => void;
+  isPending: boolean;
 }) {
   const [tableId, setTableId] = useState(session.currentTableId ?? tables[0]?.id ?? "");
-  const [seatNo, setSeatNo] = useState(1);
+  const [seatNo, setSeatNo] = useState(session.currentSeatNo ?? 1);
   const [rateLabel, setRateLabel] = useState(session.currentRateLabel ?? "");
   const [rateAmount, setRateAmount] = useState(session.currentRateAmountMinor ?? 0);
 
@@ -367,7 +91,12 @@ function TransferModal({
       footer={
         <>
           <Button variant="ghost" onClick={onClose}>キャンセル</Button>
-          <Button onClick={() => onSubmit(tableId, seatNo, rateLabel, rateAmount)}>移動</Button>
+          <Button
+            onClick={() => onSubmit(tableId, seatNo, rateLabel, rateAmount)}
+            disabled={isPending}
+          >
+            {isPending ? "移動中..." : "移動"}
+          </Button>
         </>
       }
     >
@@ -382,7 +111,13 @@ function TransferModal({
       <div className="grid grid-cols-2 gap-3">
         <FormRow>
           <FieldLabel required>席番号</FieldLabel>
-          <Input type="number" min={1} max={10} value={seatNo} onChange={(e) => setSeatNo(Number(e.target.value))} />
+          <Input
+            type="number"
+            min={1}
+            max={tables.find((t) => t.id === tableId)?.seatCount ?? 10}
+            value={seatNo}
+            onChange={(e) => setSeatNo(Number(e.target.value))}
+          />
         </FormRow>
         <FormRow>
           <FieldLabel required>レート名</FieldLabel>
@@ -391,8 +126,353 @@ function TransferModal({
       </div>
       <FormRow>
         <FieldLabel required>基準額（最小単位）</FieldLabel>
-        <Input type="number" min={0} value={rateAmount} onChange={(e) => setRateAmount(Number(e.target.value))} />
+        <Input
+          type="number"
+          min={0}
+          value={rateAmount}
+          onChange={(e) => setRateAmount(Number(e.target.value))}
+        />
       </FormRow>
     </Modal>
+  );
+}
+
+// ─── メインページ ─────────────────────────────────────────────────────────────
+
+export default function ShopDashboardPage() {
+  const { data: sessionData, status } = useSession();
+  const [tables, setTables] = useState<FloorTable[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [selectedTableId, setSelectedTableId] = useState<string>("");
+  const [picked, setPicked] = useState<Picked | null>(null);
+  const [transferOpen, setTransferOpen] = useState(false);
+  const [endOpen, setEndOpen] = useState(false);
+  const [now, setNow] = useState(Date.now());
+  const [isPending, startTransition] = useTransition();
+  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  const roomId = sessionData?.user?.scopeId ?? "";
+
+  // 1秒ごとに「現在時刻」を更新して稼働時間をリアルタイム計算
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const fetchFloor = useCallback(async () => {
+    if (!roomId) return;
+    try {
+      const data = await getRoomFloorStatus(roomId);
+      setTables(data);
+      if (!selectedTableId && data.length > 0) setSelectedTableId(data[0].id);
+    } catch {
+      // サイレントフェイル（ポーリング中のエラーは無視）
+    } finally {
+      setLoading(false);
+    }
+  }, [roomId, selectedTableId]);
+
+  // 初回フェッチ
+  useEffect(() => {
+    if (status === "loading") return;
+    fetchFloor();
+  }, [status, roomId]);
+
+  // 30秒ポーリング
+  useEffect(() => {
+    if (!roomId) return;
+    pollRef.current = setInterval(fetchFloor, 30000);
+    return () => { if (pollRef.current) clearInterval(pollRef.current); };
+  }, [roomId, fetchFloor]);
+
+  // ─── 操作ハンドラ ──────────────────────────────────────────────────────────
+
+  async function handleAction(action: () => Promise<{ success: boolean; error?: string }>) {
+    startTransition(async () => {
+      const result = await action();
+      if (result.success) {
+        await fetchFloor();
+        setPicked(null);
+        setTransferOpen(false);
+        setEndOpen(false);
+      } else {
+        toast(result.error ?? "操作に失敗しました", "danger");
+      }
+    });
+  }
+
+  // ─── 計算 ──────────────────────────────────────────────────────────────────
+
+  const allSessions = tables.flatMap((t) => t.sessions);
+  const countActive = allSessions.filter((s) => s.status === "active").length;
+  const countBreak = allSessions.filter((s) => s.status === "on_break").length;
+  const totalSeats = tables.reduce((sum, t) => sum + t.seatCount, 0);
+  const emptySeats = Math.max(0, totalSeats - allSessions.length);
+
+  const selectedTable = tables.find((t) => t.id === selectedTableId);
+  const selectedSeats = selectedTable
+    ? Array.from({ length: selectedTable.seatCount }, (_, i) => {
+        const n = i + 1;
+        const ses = selectedTable.sessions.find((s) => s.currentSeatNo === n);
+        return {
+          seatNo: n,
+          status: ses ? ses.status : ("empty" as const),
+          playerName: ses?.playerName,
+        };
+      })
+    : [];
+
+  // ─── ログイン確認 ──────────────────────────────────────────────────────────
+
+  if (status === "loading" || loading) {
+    return (
+      <PageContainer>
+        <p className="text-[13px] text-[#6B7280] py-8 text-center">読み込み中...</p>
+      </PageContainer>
+    );
+  }
+
+  if (!roomId || sessionData?.user?.role !== "shop_staff") {
+    return (
+      <PageContainer>
+        <p className="text-[13px] text-[#6B7280] py-8 text-center">
+          店舗スタッフとしてログインしてください。
+        </p>
+      </PageContainer>
+    );
+  }
+
+  // ─── pickedSession を安全に束ねる ──────────────────────────────────────────
+
+  const pickedSession = picked?.session;
+
+  return (
+    <PageContainer>
+      <div className="flex items-center justify-between mb-4">
+        <PageHeader title="フロア管理" description="席をタップして操作します" />
+        <button
+          type="button"
+          onClick={fetchFloor}
+          className="text-[12px] text-[#6B7280] hover:text-white transition-colors px-3 py-1.5 rounded border border-[#2A2E36]"
+        >
+          ↻ 更新
+        </button>
+      </div>
+
+      {/* サマリカード */}
+      <div className="grid grid-cols-3 gap-2 mb-4">
+        <StatCard label="稼働中" value={countActive} tone="info" />
+        <StatCard label="休憩中" value={countBreak} tone="warning" />
+        <StatCard label="空席" value={emptySeats} tone="neutral" />
+      </div>
+
+      <div className="space-y-4">
+        {/* テーブルタブ */}
+        <div className="flex gap-2 overflow-x-auto pb-1 -mx-4 px-4">
+          {tables.map((t) => {
+            const active = t.id === selectedTableId;
+            const count = t.sessions.length;
+            return (
+              <button
+                key={t.id}
+                onClick={() => setSelectedTableId(t.id)}
+                className={
+                  "flex-shrink-0 h-10 px-3 rounded-[2px] border text-[13px] whitespace-nowrap " +
+                  (active
+                    ? "bg-[#1E2A4A] border-[#3B72E8] text-[#93B5FF] font-bold"
+                    : "bg-transparent border-[#2A2E36] text-[#E5E7EB]")
+                }
+              >
+                {t.name}
+                <span className="ml-1.5 text-[11px] text-[#6B7280]">
+                  {count}/{t.seatCount}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* 座席マップ */}
+        <Card>
+          <div className="flex items-center justify-between mb-3">
+            <h3 className="text-[16px] font-bold">{selectedTable?.name ?? "-"}</h3>
+            <span className="text-[11px] text-[#6B7280]">
+              {selectedTable?.sessions.length ?? 0}/{selectedTable?.seatCount ?? 0} 着席
+            </span>
+          </div>
+          <SeatMap
+            seatCount={selectedTable?.seatCount ?? 9}
+            seats={selectedSeats}
+            allowOccupied
+            onSelect={(seatNo) => {
+              const ses = selectedTable?.sessions.find((s) => s.currentSeatNo === seatNo);
+              setPicked({ tableId: selectedTableId, seatNo, session: ses });
+            }}
+          />
+        </Card>
+
+        {/* アクティブセッション一覧（テキスト） */}
+        {selectedTable && selectedTable.sessions.length > 0 && (
+          <Card>
+            <h3 className="text-[13px] font-bold text-[#9CA3AF] mb-3">着席中プレイヤー</h3>
+            <div className="space-y-2">
+              {selectedTable.sessions
+                .sort((a, b) => (a.currentSeatNo ?? 0) - (b.currentSeatNo ?? 0))
+                .map((s) => {
+                  const elapsed = now - new Date(s.startedAt).getTime();
+                  return (
+                    <button
+                      key={s.id}
+                      type="button"
+                      onClick={() => setPicked({ tableId: selectedTableId, seatNo: s.currentSeatNo ?? 0, session: s })}
+                      className="w-full flex items-center gap-3 p-2.5 rounded-[3px] border border-[#2A2E36] hover:border-[#3B72E8] transition-colors text-left"
+                    >
+                      <div
+                        className="flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center text-[12px] font-bold"
+                        style={{
+                          background: s.status === "active" ? "rgba(59,130,246,0.2)" : "rgba(255,255,255,0.05)",
+                          color: s.status === "active" ? "#93B5FF" : "#6B7280",
+                        }}
+                      >
+                        {s.currentSeatNo}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="text-[13px] font-bold truncate">{s.playerName}</div>
+                        <div className="text-[11px] text-[#6B7280]">
+                          {s.currentRateLabel} · {formatDuration(elapsed)}
+                        </div>
+                      </div>
+                      <div>
+                        {s.status === "active" ? (
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#1E2A4A] text-[#93B5FF]">
+                            稼働中
+                          </span>
+                        ) : (
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#2A2010] text-[#FBBF24]">
+                            休憩中
+                          </span>
+                        )}
+                      </div>
+                    </button>
+                  );
+                })}
+            </div>
+          </Card>
+        )}
+      </div>
+
+      {/* ─── 席操作モーダル ─────────────────────────────────────────── */}
+      <Modal
+        open={!!picked}
+        onClose={() => setPicked(null)}
+        title={picked ? `席 #${picked.seatNo} の操作` : ""}
+      >
+        {picked?.session ? (
+          <div className="space-y-3">
+            {/* プレイヤー情報カード */}
+            <div className="p-3 rounded-[2px] bg-[#22262E]">
+              <div className="text-[12px] text-[#6B7280]">プレイヤー</div>
+              <div className="font-bold">{picked.session.playerName}</div>
+              <div className="text-[11px] text-[#9CA3AF] mt-0.5">{picked.session.playerRealName}</div>
+              <div className="text-[12px] text-[#9CA3AF] mt-2">
+                {picked.session.currentRateLabel} ／ 経過:{" "}
+                {formatDuration(now - new Date(picked.session.startedAt).getTime())}
+              </div>
+              <div className="mt-1">
+                {picked.session.status === "active" ? (
+                  <span className="inline-block text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#1E2A4A] text-[#93B5FF]">
+                    稼働中
+                  </span>
+                ) : (
+                  <span className="inline-block text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#2A2010] text-[#FBBF24]">
+                    休憩中
+                  </span>
+                )}
+              </div>
+            </div>
+
+            {/* 操作ボタン */}
+            {picked.session.status === "active" ? (
+              <Button
+                fullWidth
+                disabled={isPending}
+                onClick={() =>
+                  handleAction(() => staffForceBreak(picked.session!.id))
+                }
+              >
+                休憩にする
+              </Button>
+            ) : (
+              <Button
+                fullWidth
+                disabled={isPending}
+                onClick={() =>
+                  handleAction(() => staffForceResume(picked.session!.id))
+                }
+              >
+                復帰させる
+              </Button>
+            )}
+            <Button
+              fullWidth
+              variant="secondary"
+              disabled={isPending}
+              onClick={() => setTransferOpen(true)}
+            >
+              テーブル移動
+            </Button>
+            <Button
+              fullWidth
+              variant="danger"
+              disabled={isPending}
+              onClick={() => setEndOpen(true)}
+            >
+              退出（強制終了）
+            </Button>
+          </div>
+        ) : (
+          <p className="text-[14px] text-[#9CA3AF]">
+            この席は空席です。プレイヤー自身が着席操作を行います。
+          </p>
+        )}
+      </Modal>
+
+      {/* ─── 席移動モーダル ─────────────────────────────────────────── */}
+      {pickedSession && (
+        <TransferModal
+          open={transferOpen}
+          onClose={() => setTransferOpen(false)}
+          session={pickedSession}
+          tables={tables}
+          isPending={isPending}
+          onSubmit={(tableId, seatNo, rateLabel, rateAmountMinor) =>
+            handleAction(() =>
+              staffTransferSeat({
+                sessionId: pickedSession.id,
+                tableId,
+                seatNo,
+                rateLabel,
+                rateAmountMinor,
+              })
+            )
+          }
+        />
+      )}
+
+      {/* ─── 強制終了確認モーダル ──────────────────────────────────── */}
+      {pickedSession && (
+        <ConfirmModal
+          open={endOpen}
+          onClose={() => setEndOpen(false)}
+          onConfirm={() =>
+            handleAction(() => staffForceEnd(pickedSession.id))
+          }
+          title="セッションを強制終了しますか？"
+          description={`${pickedSession.playerName} のセッションを終了します。稼働時間は現在までで確定します。`}
+          confirmLabel="強制終了"
+          confirmVariant="danger"
+        />
+      )}
+    </PageContainer>
   );
 }

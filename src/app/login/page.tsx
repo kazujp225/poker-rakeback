@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useState, Suspense } from "react";
 import { signIn } from "next-auth/react";
 import { toast } from "@/components/ui/toaster";
 import { INK, PINK, SURFACE_MUTED, headingEn, BORDER, SURFACE_SECONDARY } from "@/lib/theme";
@@ -38,14 +38,24 @@ const ROLE_REDIRECT: Record<Role, string> = {
 };
 
 export default function LoginPage() {
+  return (
+    <Suspense fallback={null}>
+      <LoginPageInner />
+    </Suspense>
+  );
+}
+
+function LoginPageInner() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const callbackUrl = searchParams.get("callbackUrl");
   const [role, setRole] = useState<Role>("player");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
-  async function handleLogin(loginEmail: string, loginPassword: string, targetRole?: Role) {
+  async function handleLogin(loginEmail: string, loginPassword: string) {
     setLoading(true);
     setError("");
 
@@ -62,19 +72,26 @@ export default function LoginPage() {
         return;
       }
 
-      // Fetch session to get actual role for redirect
-      let redirectRole = targetRole ?? role;
+      // セッションからDBが判定した実際のロールを取得してリダイレクト
+      let redirectTo = "/login";
       try {
         const res = await fetch("/api/auth/session");
         const session = await res.json();
         const sessionRole = session?.user?.role as Role | undefined;
-        if (sessionRole) redirectRole = sessionRole;
+        if (sessionRole && ROLE_REDIRECT[sessionRole]) {
+          // プレイヤーかつcallbackUrlがある場合はそちらへ
+          if (sessionRole === "player" && callbackUrl) {
+            redirectTo = callbackUrl;
+          } else {
+            redirectTo = ROLE_REDIRECT[sessionRole];
+          }
+        }
       } catch {
-        // fallback to targetRole/role
+        redirectTo = "/player/home"; // フォールバック
       }
 
       toast("ログインしました", "success");
-      router.push(ROLE_REDIRECT[redirectRole]);
+      router.push(redirectTo);
       router.refresh();
     } catch {
       setError("ログインに失敗しました");
@@ -84,7 +101,7 @@ export default function LoginPage() {
   }
 
   function quickSignIn(demoEmail: string) {
-    handleLogin(demoEmail, "password123", role);
+    handleLogin(demoEmail, "password123");
   }
 
   function onSubmit(e: React.FormEvent) {
