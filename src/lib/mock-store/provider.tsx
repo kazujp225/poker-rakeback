@@ -97,6 +97,38 @@ export function MockStoreProvider({ children }: { children: React.ReactNode }) {
                 : [...prev.players, playerData],
             };
           });
+
+          // DBのポイント履歴もモックストアに同期
+          import("@/lib/actions/points").then(({ getPointHistory }) =>
+            getPointHistory(profile.id).then((history) => {
+              if (!history) return;
+              setStateRaw((prev) => {
+                const dbLedger = history.map((h) => ({
+                  id: h.id,
+                  playerId: h.playerId,
+                  entryType: h.entryType as any,
+                  pointsDelta: h.pointsDelta,
+                  balanceAfter: h.balanceAfter,
+                  relatedSessionId: h.relatedSessionId ?? undefined,
+                  relatedRuleId: h.relatedRuleId ?? undefined,
+                  relatedExchangeId: h.relatedExchangeId ?? undefined,
+                  status: h.status as any,
+                  note: h.note ?? undefined,
+                  createdAt: h.createdAt.toISOString(),
+                  effectiveAt: h.effectiveAt.toISOString(),
+                }));
+
+                const otherLedger = prev.ledger.filter(
+                  (e) => e.playerId !== profile.id || !history.some((h) => h.id === e.id)
+                );
+
+                return {
+                  ...prev,
+                  ledger: [...otherLedger, ...dbLedger],
+                };
+              });
+            })
+          );
         })
       );
     } else if (role === "admin") {
