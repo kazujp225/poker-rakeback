@@ -26,14 +26,16 @@ const FILTER_LABELS: Record<FilterKey, string> = {
 };
 
 function formatJst(iso: string) {
-  return new Date(iso).toLocaleString("ja-JP", {
-    timeZone: "Asia/Tokyo",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+  if (!iso) return "-";
+  const dateObj = new Date(iso);
+  if (isNaN(dateObj.getTime())) return "-";
+  const jst = new Date(dateObj.getTime() + 9 * 60 * 60 * 1000);
+  const yyyy = jst.getUTCFullYear();
+  const mm = String(jst.getUTCMonth() + 1).padStart(2, "0");
+  const dd = String(jst.getUTCDate()).padStart(2, "0");
+  const hh = String(jst.getUTCHours()).padStart(2, "0");
+  const min = String(jst.getUTCMinutes()).padStart(2, "0");
+  return `${yyyy}/${mm}/${dd} ${hh}:${min}`;
 }
 
 function entryTypeLabel(t: string) {

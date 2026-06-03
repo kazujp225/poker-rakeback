@@ -10,7 +10,15 @@ type ActiveSession = Awaited<ReturnType<typeof getActiveSession>>;
 type SessionHistory = Awaited<ReturnType<typeof getPlayerSessionHistory>>;
 
 function formatJst(d: Date | string) {
-  return new Date(d).toLocaleString("ja-JP", { timeZone: "Asia/Tokyo", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" });
+  if (!d) return "-";
+  const dateObj = new Date(d);
+  if (isNaN(dateObj.getTime())) return "-";
+  const jst = new Date(dateObj.getTime() + 9 * 60 * 60 * 1000);
+  const mm = String(jst.getUTCMonth() + 1).padStart(2, "0");
+  const dd = String(jst.getUTCDate()).padStart(2, "0");
+  const hh = String(jst.getUTCHours()).padStart(2, "0");
+  const min = String(jst.getUTCMinutes()).padStart(2, "0");
+  return `${mm}/${dd} ${hh}:${min}`;
 }
 
 function formatMinutes(m: number) {

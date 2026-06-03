@@ -31,14 +31,15 @@ function isBonus(entryType: string) {
 
 function formatJst(d: Date | string | null) {
   if (!d) return "-";
-  return new Date(d).toLocaleString("ja-JP", {
-    timeZone: "Asia/Tokyo",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+  const dateObj = new Date(d);
+  if (isNaN(dateObj.getTime())) return "-";
+  const jst = new Date(dateObj.getTime() + 9 * 60 * 60 * 1000);
+  const yyyy = jst.getUTCFullYear();
+  const mm = String(jst.getUTCMonth() + 1).padStart(2, "0");
+  const dd = String(jst.getUTCDate()).padStart(2, "0");
+  const hh = String(jst.getUTCHours()).padStart(2, "0");
+  const min = String(jst.getUTCMinutes()).padStart(2, "0");
+  return `${yyyy}/${mm}/${dd} ${hh}:${min}`;
 }
 
 // ─── ポイントカード ───────────────────────────────────────────────────────────
