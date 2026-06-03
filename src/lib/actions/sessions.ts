@@ -5,6 +5,7 @@ import { db } from "@/lib/db"
 import { requireAuth, requireShopStaff, requireShopContext } from "@/lib/auth/require-role"
 import { zSeatNo } from "@/lib/validations/common"
 import type { ActionResult } from "./types"
+import { calculateSessionPointsV2 } from "@/lib/points/calculate"
 
 
 // ---------------------------------------------------------------------------
@@ -181,6 +182,85 @@ export async function resumeSession(sessionId: string): Promise<ActionResult> {
 // End Session
 // ---------------------------------------------------------------------------
 
+async function applySessionPoints(
+  tx: any,
+  playerId: string,
+  sessionId: string,
+  playMinutes: number,
+  now: Date
+) {
+  // 1. アクティブな未承認ミッションをロード
+  const activeMissions = await tx.unapprovedPointAllocation.findMany({
+    where: { playerId, status: "active" },
+    orderBy: { createdAt: "asc" },
+  })
+
+  // 2. 有効なポイントルールをロード（アクティブなキャンペーンに紐づくもの）
+  const pointRules = await tx.pointRule.findMany({
+    where: {
+      status: "active",
+      campaign: { status: "active" }
+    },
+    include: { campaign: true }
+  })
+
+  // 3. calculateSessionPointsV2 を使って計算
+  const result = calculateSessionPointsV2(playMinutes, activeMissions, pointRules)
+
+  // 4. ミッション進捗の更新
+  for (const mc of result.missionConsumptions) {
+    const mission = activeMissions.find((a: any) => a.id === mc.allocationId)
+    if (!mission) continue
+
+    const completedHours = mission.completedHours + mc.hoursConsumed
+    const remainingPoints = mc.missionCompleted
+      ? 0
+      : Math.max(0, mission.remainingPoints - mc.pointsConsumed)
+    const status = mc.missionCompleted ? "completed" : "active"
+    const activatedAt = mc.missionCompleted ? now : mission.activatedAt
+
+    await tx.unapprovedPointAllocation.update({
+      where: { id: mission.id },
+      data: {
+        completedHours,
+        remainingPoints,
+        status,
+        activatedAt,
+      }
+    })
+
+    // ミッション消化分の台帳エントリ (pointsDelta: 0, status: "applied")
+    await tx.pointLedgerEntry.create({
+      data: {
+        playerId,
+        entryType: "point2_activate",
+        pointsDelta: 0,
+        balanceAfter: 0,
+        relatedSessionId: sessionId,
+        status: "applied",
+        effectiveAt: now,
+        note: `ミッション${mc.missionCompleted ? "完了" : "進捗"}: ${mc.hoursConsumed.toFixed(1)}h消化 (${mc.pointsConsumed}pt)`,
+      }
+    })
+  }
+
+  // 5. 通常ポイントの付与申請 (status: "pending")
+  if (result.regularGrant && result.regularGrant.points > 0) {
+    await tx.pointLedgerEntry.create({
+      data: {
+        playerId,
+        entryType: "grant",
+        pointsDelta: result.regularGrant.points,
+        balanceAfter: 0,
+        relatedSessionId: sessionId,
+        relatedRuleId: result.regularGrant.ruleId ?? undefined,
+        status: "pending",
+        effectiveAt: now,
+      }
+    })
+  }
+}
+
 export async function endSession(sessionId: string): Promise<ActionResult> {
   const user = await requireAuth()
 
@@ -231,6 +311,11 @@ export async function endSession(sessionId: string): Promise<ActionResult> {
         where: { id: session.playerId },
         data: { lastActiveAt: now },
       })
+
+      // ポイント自動計算・適用
+      if (totalPlayMinutes && totalPlayMinutes > 0) {
+        await applySessionPoints(tx, session.playerId, sessionId, totalPlayMinutes, now)
+      }
     })
 
     return { success: true, data: undefined }
@@ -294,6 +379,11 @@ export async function forceEndSession(sessionId: string, note?: string): Promise
         where: { id: session.playerId },
         data: { lastActiveAt: now },
       })
+
+      // ポイント自動計算・適用
+      if (totalPlayMinutes && totalPlayMinutes > 0) {
+        await applySessionPoints(tx, session.playerId, sessionId, totalPlayMinutes, now)
+      }
     })
 
     return { success: true, data: undefined }
