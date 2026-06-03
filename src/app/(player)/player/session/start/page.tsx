@@ -18,7 +18,7 @@ type Table = Awaited<ReturnType<typeof getTablesForRoom>>[number];
 type RateOption = Awaited<ReturnType<typeof getRateOptionsForRoom>>[number];
 
 const selectStyle = {
-  borderColor: BORDER,
+  borderColor: "rgba(232, 25, 44, 0.3)",
   background: "transparent",
   color: INK,
 } as const;
@@ -226,7 +226,7 @@ export default function SessionStartPage() {
                     onClick={() => setRateOptionId(ro.id)}
                     className="rounded-[4px] border px-3 py-3 text-left transition-colors"
                     style={{
-                      borderColor: rateOptionId === ro.id ? PINK : BORDER,
+                      borderColor: rateOptionId === ro.id ? PINK : "rgba(232, 25, 44, 0.3)",
                       background: rateOptionId === ro.id ? "rgba(232,25,44,0.08)" : "transparent",
                       color: INK,
                     }}
