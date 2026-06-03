@@ -75,8 +75,17 @@ function LoginPageInner() {
       // セッションからDBが判定した実際のロールを取得してリダイレクト
       let redirectTo = "/login";
       try {
-        const res = await fetch("/api/auth/session");
-        const session = await res.json();
+        let session = null;
+        // セッションがブラウザCookieに反映されるのを待つためリトライを入れる
+        for (let i = 0; i < 5; i++) {
+          const res = await fetch("/api/auth/session");
+          session = await res.json();
+          if (session?.user) {
+            break;
+          }
+          await new Promise((resolve) => setTimeout(resolve, 150));
+        }
+
         const sessionRole = session?.user?.role as Role | undefined;
         if (sessionRole && ROLE_REDIRECT[sessionRole]) {
           // プレイヤーかつcallbackUrlがある場合はそちらへ
@@ -84,6 +93,16 @@ function LoginPageInner() {
             redirectTo = callbackUrl;
           } else {
             redirectTo = ROLE_REDIRECT[sessionRole];
+          }
+        } else {
+          // タイミング問題でセッションが取れなかった場合のフォールバック推測
+          const emailLower = loginEmail.toLowerCase();
+          if (emailLower.includes("staff")) {
+            redirectTo = "/shop/dashboard";
+          } else if (emailLower.includes("admin")) {
+            redirectTo = "/admin/dashboard";
+          } else {
+            redirectTo = "/player/home";
           }
         }
       } catch {
