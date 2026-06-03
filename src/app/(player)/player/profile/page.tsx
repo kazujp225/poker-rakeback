@@ -1,23 +1,29 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { nanoid } from "nanoid";
 import { useMockStore } from "@/lib/mock-store/provider";
 import { INK, PINK, SURFACE_MUTED, headingEn, BORDER, inputCls } from "@/lib/theme";
 import { toast } from "@/components/ui/toaster";
 import { MockResetButton } from "@/components/mock-reset-button";
-import {
-  getApprovedRoomsForPlayer,
-  getShopApprovalsForApplication,
-} from "@/lib/mock-store/selectors";
 import { KycCard } from "./_components/kyc-card";
 import { Tier2Card } from "./_components/tier2-card";
 import { PlayerCardsCard } from "./_components/player-cards-card";
 import { registerPlayerCard } from "@/lib/actions/player-cards";
+import { getMyPlayerProfile } from "@/lib/actions/players";
+import { getMyKycVerification } from "@/lib/actions/kyc";
+import { getApprovedRoomsForPlayer } from "@/lib/actions/sessions";
 
 export default function ProfilePage() {
-  const { state, setState } = useMockStore();
+  const { state } = useMockStore();
   const { auth } = state;
+
+  const [player, setPlayer] = useState<any>(null);
+  const [kycVerification, setKycVerification] = useState<any>(null);
+  const [application, setApplication] = useState<any>(null);
+  const [shopApprovals, setShopApprovals] = useState<any[]>([]);
+  const [approvedRooms, setApprovedRooms] = useState<any[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
 
   if (auth.role !== "player") {
     return (
@@ -30,16 +36,48 @@ export default function ProfilePage() {
   }
 
   const playerId = auth.playerId;
-  const player = state.players.find((p) => p.id === playerId)!;
-  const kycVerification = state.kycVerifications.find(
-    (v) => v.playerId === playerId
-  );
 
-  const application = state.promoApplications.find(
-    (a) => a.playerId === playerId && (a.adminStatus === "pending" || a.adminStatus === "approved")
-  );
-  const shopApprovals = application ? getShopApprovalsForApplication(state, application.id) : [];
-  const approvedRooms = getApprovedRoomsForPlayer(state, playerId);
+  async function loadProfile() {
+    setIsLoading(true);
+    try {
+      const [profileData, kycData, approvedRoomsData] = await Promise.all([
+        getMyPlayerProfile(),
+        getMyKycVerification(),
+        getApprovedRoomsForPlayer(playerId),
+      ]);
+      setPlayer(profileData);
+      setKycVerification(kycData);
+      setApprovedRooms(approvedRoomsData);
+
+      const res = await fetch("/api/promo/me");
+      const promoData = await res.json();
+      if (promoData?.application) {
+        setApplication(promoData.application);
+        setShopApprovals(promoData.application.shopApprovals ?? []);
+      } else {
+        setApplication(null);
+        setShopApprovals([]);
+      }
+    } catch (e) {
+      toast("プロファイル情報の取得に失敗しました", "danger");
+    } finally {
+      setIsLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    if (playerId) {
+      loadProfile();
+    }
+  }, [playerId]);
+
+  if (isLoading || !player) {
+    return (
+      <div className="min-h-screen px-4 py-10 max-w-3xl mx-auto" style={{ background: "#0B0E11", color: INK }}>
+        <p className="text-center text-[#6B7280]">読み込み中...</p>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen px-4 py-10 max-w-3xl mx-auto" style={{ background: "#0B0E11", color: INK }}>
@@ -116,24 +154,8 @@ export default function ProfilePage() {
       <KycCard
         playerId={playerId}
         kyc={kycVerification}
-        onMockSubmit={(passportFile, selfieFile) => {
-          const kycId = `kyc-${nanoid(8)}`;
-          const now = new Date().toISOString();
-          setState((prev) => ({
-            ...prev,
-            kycVerifications: [
-              ...prev.kycVerifications,
-              {
-                id: kycId,
-                playerId,
-                passportImageKey: `mock/kyc/passport/${playerId}.jpg`,
-                selfieImageKey: selfieFile ? `mock/kyc/selfie/${playerId}.jpg` : undefined,
-                status: "pending" as const,
-                createdAt: now,
-              },
-            ],
-          }));
-          toast("本人確認書類を提出しました。管理者の審査をお待ちください。", "success");
+        onMockSubmit={() => {
+          loadProfile();
         }}
       />
 
@@ -142,30 +164,8 @@ export default function ProfilePage() {
         player={player}
         application={application}
         shopApprovals={shopApprovals}
-        onMockSubmit={(countryId, visitStart, visitEnd) => {
-          const appId = `pa-${nanoid(8)}`;
-          const now = new Date().toISOString();
-          setState((prev) => ({
-            ...prev,
-            players: prev.players.map((p) =>
-              p.id === playerId ? { ...p, registrationStage: "tier2_applied" } : p
-            ),
-            promoApplications: [
-              ...prev.promoApplications,
-              {
-                id: appId,
-                playerId,
-                countryId,
-                passportImageKey: "mock/passport/" + playerId + ".jpg",
-                flightTicketImageKey: "mock/flight/" + playerId + ".jpg",
-                visitStartDate: visitStart,
-                visitEndDate: visitEnd,
-                adminStatus: "pending",
-                createdAt: now,
-              },
-            ],
-          }));
-          toast("プロモ申込を送信しました。管理者承認をお待ちください。", "success");
+        onMockSubmit={() => {
+          loadProfile();
         }}
       />
 
@@ -179,34 +179,8 @@ export default function ProfilePage() {
             toast(res.error || "カード番号の保存に失敗しました", "danger");
             return;
           }
-          setState((prev) => {
-            const now = new Date().toISOString();
-            const existing = prev.playerCards.find((pc) => pc.playerId === playerId && pc.roomId === roomId);
-            const newCards = existing
-              ? prev.playerCards.map((pc) => (pc.id === existing.id ? { ...pc, cardNumber } : pc))
-              : [
-                  ...prev.playerCards,
-                  {
-                    id: res.data?.cardId || `pc-${nanoid(8)}`,
-                    playerId,
-                    roomId,
-                    cardNumber,
-                    registeredByActorType: "player" as const,
-                    registeredByActorId: playerId,
-                    createdAt: now,
-                  },
-                ];
-            return {
-              ...prev,
-              playerCards: newCards,
-              players: prev.players.map((p) =>
-                p.id === playerId && p.registrationStage !== "tier3"
-                  ? { ...p, registrationStage: "tier3" }
-                  : p
-              ),
-            };
-          });
           toast("プレイヤーズカード番号を保存しました", "success");
+          await loadProfile();
         }}
       />
 

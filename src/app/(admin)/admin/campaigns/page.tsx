@@ -1,7 +1,6 @@
 "use client";
 
-import { useState } from "react";
-import { nanoid } from "nanoid";
+import { useEffect, useMemo, useState } from "react";
 import { useMockStore } from "@/lib/mock-store/provider";
 import { PageContainer, PageHeader, SectionHeader } from "@/components/ui/page";
 import { Card } from "@/components/ui/card";
@@ -11,18 +10,32 @@ import { Modal, ConfirmModal } from "@/components/ui/modal";
 import { FieldLabel, FormRow, Input, Select, Textarea } from "@/components/ui/input";
 import { toast } from "@/components/ui/toaster";
 import { DataTable, EmptyRow, TBody, TD, TH, THead, TR } from "@/components/ui/table";
-import { formatJstDate, getRoomById } from "@/lib/mock-store/selectors";
-import type { Campaign, PointRule, PointRuleType } from "@/lib/mock-store/types";
+import { formatJstDate } from "@/lib/mock-store/selectors";
+import type { PointRuleType } from "@/lib/mock-store/types";
+import type { Campaign, PointRule, PokerRoom } from "@/generated/prisma/client";
+import {
+  getCampaigns,
+  createCampaign,
+  updateCampaign,
+  createPointRule,
+} from "@/lib/actions/campaigns";
+import { getRooms } from "@/lib/actions/master";
+
+type RuleWithCampaign = PointRule;
+type CampaignWithRules = Campaign & { rules: PointRule[] };
 
 export default function AdminCampaignsPage() {
-  const { state, setState } = useMockStore();
+  const { state } = useMockStore();
   if (state.auth.role !== "admin") return null;
+
+  const [campaigns, setCampaigns] = useState<CampaignWithRules[]>([]);
+  const [rooms, setRooms] = useState<PokerRoom[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isProcessing, setIsProcessing] = useState(false);
 
   const [campaignOpen, setCampaignOpen] = useState(false);
   const [ruleOpen, setRuleOpen] = useState(false);
-  const [selectedCampaignId, setSelectedCampaignId] = useState<string>(
-    state.campaigns[0]?.id ?? ""
-  );
+  const [selectedCampaignId, setSelectedCampaignId] = useState<string>("");
   const [archiveTarget, setArchiveTarget] = useState<Campaign | null>(null);
 
   // campaign form state
@@ -32,7 +45,7 @@ export default function AdminCampaignsPage() {
   const [cEnd, setCEnd] = useState("");
 
   // rule form state
-  const [ruleCampaignId, setRuleCampaignId] = useState<string>(state.campaigns[0]?.id ?? "");
+  const [ruleCampaignId, setRuleCampaignId] = useState<string>("");
   const [ruleType, setRuleType] = useState<PointRuleType>("continuous");
   const [ruleRoomId, setRuleRoomId] = useState<string>("");
   const [ruleRateLabel, setRuleRateLabel] = useState("");
@@ -41,42 +54,79 @@ export default function AdminCampaignsPage() {
   const [thresholdMinutes, setThresholdMinutes] = useState(600);
   const [bonusPoints, setBonusPoints] = useState(500);
 
-  function addCampaign() {
+  async function loadData() {
+    setIsLoading(true);
+    try {
+      const [campaignData, roomData] = await Promise.all([
+        getCampaigns(),
+        getRooms(),
+      ]);
+      setCampaigns(campaignData);
+      setRooms(roomData);
+      
+      // 最初の一件をデフォルト選択にする
+      if (campaignData.length > 0) {
+        setSelectedCampaignId((prev) => prev || campaignData[0].id);
+        setRuleCampaignId((prev) => prev || campaignData[0].id);
+      }
+    } catch (e) {
+      toast("データの読み込みに失敗しました", "danger");
+    } finally {
+      setIsLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    loadData();
+  }, []);
+
+  async function addCampaign() {
     if (!cName.trim() || !cStart || !cEnd) {
       toast("名前・開始日・終了日を入力してください", "warning");
       return;
     }
-    const newCampaign: Campaign = {
-      id: `cp-${nanoid(8)}`,
+    setIsProcessing(true);
+    const result = await createCampaign({
       name: cName.trim(),
       description: cDesc.trim() || undefined,
       startDate: cStart,
       endDate: cEnd,
       status: "active",
-      createdAt: new Date().toISOString(),
-    };
-    setState((prev) => ({ ...prev, campaigns: [...prev.campaigns, newCampaign] }));
-    toast("キャンペーンを作成しました", "success");
-    setCampaignOpen(false);
-    setCName("");
-    setCDesc("");
-    setCStart("");
-    setCEnd("");
-    setSelectedCampaignId(newCampaign.id);
+    });
+    setIsProcessing(false);
+    if (result.success) {
+      toast("キャンペーンを作成しました", "success");
+      setCampaignOpen(false);
+      setCName("");
+      setCDesc("");
+      setCStart("");
+      setCEnd("");
+      if (result.data) {
+        setSelectedCampaignId(result.data.id);
+        setRuleCampaignId(result.data.id);
+      }
+      await loadData();
+    } else {
+      toast(result.error || "作成に失敗しました", "danger");
+    }
   }
 
-  function endCampaign(c: Campaign) {
-    setState((prev) => ({
-      ...prev,
-      campaigns: prev.campaigns.map((x) =>
-        x.id === c.id ? { ...x, status: "ended" } : x
-      ),
-    }));
-    toast(`${c.name} を終了にしました`, "info");
-    setArchiveTarget(null);
+  async function endCampaign(c: Campaign) {
+    setIsProcessing(true);
+    const result = await updateCampaign(c.id, {
+      status: "ended",
+    });
+    setIsProcessing(false);
+    if (result.success) {
+      toast(`${c.name} を終了にしました`, "info");
+      setArchiveTarget(null);
+      await loadData();
+    } else {
+      toast(result.error || "終了処理に失敗しました", "danger");
+    }
   }
 
-  function addRule() {
+  async function addRule() {
     if (!ruleCampaignId) {
       toast("キャンペーンを選択してください", "warning");
       return;
@@ -85,26 +135,29 @@ export default function AdminCampaignsPage() {
       ruleType === "continuous"
         ? { minutesPerPoint, pointsPerUnit }
         : { thresholdMinutes, bonusPoints };
-    const newRule: PointRule = {
-      id: `pr-${nanoid(8)}`,
+    setIsProcessing(true);
+    const result = await createPointRule({
       campaignId: ruleCampaignId,
       type: ruleType,
       targetRoomId: ruleRoomId || undefined,
       targetRateLabel: ruleRateLabel.trim() || undefined,
       params,
       status: "active",
-      createdAt: new Date().toISOString(),
-    };
-    setState((prev) => ({ ...prev, pointRules: [...prev.pointRules, newRule] }));
-    toast("ポイントルールを追加しました", "success");
-    setRuleOpen(false);
-    setRuleRoomId("");
-    setRuleRateLabel("");
+    });
+    setIsProcessing(false);
+    if (result.success) {
+      toast("ポイントルールを追加しました", "success");
+      setRuleOpen(false);
+      setRuleRoomId("");
+      setRuleRateLabel("");
+      await loadData();
+    } else {
+      toast(result.error || "ルールの追加に失敗しました", "danger");
+    }
   }
 
-  const rulesOfSelected = state.pointRules.filter(
-    (r) => r.campaignId === selectedCampaignId
-  );
+  const selectedCampaign = campaigns.find((c) => c.id === selectedCampaignId);
+  const rulesOfSelected = selectedCampaign?.rules ?? [];
 
   return (
     <PageContainer>
@@ -113,62 +166,69 @@ export default function AdminCampaignsPage() {
         description="キャンペーン単位で継続付与型・達成報酬型のルールを設計します"
         actions={
           <div className="flex gap-2">
-            <Button variant="secondary" onClick={() => setRuleOpen(true)}>
+            <Button variant="secondary" onClick={() => setRuleOpen(true)} disabled={isLoading || isProcessing}>
               ＋ ルール追加
             </Button>
-            <Button onClick={() => setCampaignOpen(true)}>＋ キャンペーン追加</Button>
+            <Button onClick={() => setCampaignOpen(true)} disabled={isLoading || isProcessing}>＋ キャンペーン追加</Button>
           </div>
         }
       />
 
       <SectionHeader title="キャンペーン一覧" />
-      <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3 mb-6">
-        {state.campaigns.length === 0 && (
-          <Card>
-            <p className="text-[14px] text-[#6B7280]">登録済みのキャンペーンはありません</p>
-          </Card>
-        )}
-        {state.campaigns.map((c) => {
-          const active = c.id === selectedCampaignId;
-          const rulesCount = state.pointRules.filter((r) => r.campaignId === c.id).length;
-          return (
-            <Card
-              key={c.id}
-              className={
-                active
-                  ? "!border-[#3B72E8] bg-[#1E2A4A] cursor-pointer"
-                  : "cursor-pointer hover:bg-[#22262E]"
-              }
-            >
-              <button
-                onClick={() => setSelectedCampaignId(c.id)}
-                className="block w-full text-left"
-              >
-                <div className="flex items-center justify-between mb-1">
-                  <h3 className="text-[16px] font-bold text-[#E5E7EB]">{c.name}</h3>
-                  {c.status === "active" && <StatusTag tone="success">実施中</StatusTag>}
-                  {c.status === "ended" && <StatusTag tone="neutral">終了</StatusTag>}
-                  {c.status === "draft" && <StatusTag tone="warning">下書き</StatusTag>}
-                </div>
-                <p className="text-[13px] text-[#9CA3AF] mb-2">{c.description ?? "-"}</p>
-                <p className="text-[12px] text-[#6B7280]">
-                  {formatJstDate(c.startDate)} 〜 {formatJstDate(c.endDate)} / ルール{rulesCount}件
-                </p>
-              </button>
-              {c.status === "active" && (
-                <div className="mt-3 flex justify-end">
-                  <Button size="sm" variant="ghost" onClick={() => setArchiveTarget(c)}>
-                    終了にする
-                  </Button>
-                </div>
-              )}
+      {isLoading ? (
+        <p className="text-[13px] text-[#6B7280] py-8 text-center">読み込み中...</p>
+      ) : (
+        <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3 mb-6">
+          {campaigns.length === 0 && (
+            <Card>
+              <p className="text-[14px] text-[#6B7280]">登録済みのキャンペーンはありません</p>
             </Card>
-          );
-        })}
-      </div>
+          )}
+          {campaigns.map((c) => {
+            const active = c.id === selectedCampaignId;
+            const rulesCount = c.rules.length;
+            return (
+              <Card
+                key={c.id}
+                className={
+                  active
+                    ? "!border-[#3B72E8] bg-[#1E2A4A] cursor-pointer"
+                    : "cursor-pointer hover:bg-[#22262E]"
+                }
+              >
+                <button
+                  onClick={() => {
+                    setSelectedCampaignId(c.id);
+                    setRuleCampaignId(c.id);
+                  }}
+                  className="block w-full text-left"
+                >
+                  <div className="flex items-center justify-between mb-1">
+                    <h3 className="text-[16px] font-bold text-[#E5E7EB]">{c.name}</h3>
+                    {c.status === "active" && <StatusTag tone="success">実施中</StatusTag>}
+                    {c.status === "ended" && <StatusTag tone="neutral">終了</StatusTag>}
+                    {c.status === "draft" && <StatusTag tone="warning">下書き</StatusTag>}
+                  </div>
+                  <p className="text-[13px] text-[#9CA3AF] mb-2">{c.description ?? "-"}</p>
+                  <p className="text-[12px] text-[#6B7280]">
+                    {formatJstDate(c.startDate)} 〜 {formatJstDate(c.endDate)} / ルール{rulesCount}件
+                  </p>
+                </button>
+                {c.status === "active" && (
+                  <div className="mt-3 flex justify-end">
+                    <Button size="sm" variant="ghost" onClick={() => setArchiveTarget(c)} disabled={isProcessing}>
+                      終了にする
+                    </Button>
+                  </div>
+                )}
+              </Card>
+            );
+          })}
+        </div>
+      )}
 
       <SectionHeader
-        title={`ポイントルール（${state.campaigns.find((c) => c.id === selectedCampaignId)?.name ?? "-"}）`}
+        title={`ポイントルール（${selectedCampaign?.name ?? "-"}）`}
         description="継続付与型 = 時間比例 / 達成報酬型 = 通算時間の閾値でボーナス"
       />
       <DataTable>
@@ -182,35 +242,43 @@ export default function AdminCampaignsPage() {
           </TR>
         </THead>
         <TBody>
-          {rulesOfSelected.length === 0 && <EmptyRow colSpan={5}>ルールがありません</EmptyRow>}
-          {rulesOfSelected.map((r) => {
-            const room = getRoomById(state, r.targetRoomId);
-            return (
-              <TR key={r.id}>
-                <TD>
-                  {r.type === "continuous" ? (
-                    <StatusTag tone="info">継続付与型</StatusTag>
-                  ) : (
-                    <StatusTag tone="success">達成報酬型</StatusTag>
-                  )}
-                </TD>
-                <TD>{room?.name ?? "全店舗"}</TD>
-                <TD>{r.targetRateLabel ?? "全レート"}</TD>
-                <TD className="text-[12px] font-mono">
-                  {"minutesPerPoint" in r.params
-                    ? `${r.params.minutesPerPoint}分 / ${r.params.pointsPerUnit}pt`
-                    : `通算${r.params.thresholdMinutes}分 → ${r.params.bonusPoints}pt`}
-                </TD>
-                <TD>
-                  {r.status === "active" ? (
-                    <StatusTag tone="success">有効</StatusTag>
-                  ) : (
-                    <StatusTag tone="neutral">停止</StatusTag>
-                  )}
-                </TD>
-              </TR>
-            );
-          })}
+          {isLoading ? (
+            <EmptyRow colSpan={5}>読み込み中...</EmptyRow>
+          ) : rulesOfSelected.length === 0 ? (
+            <EmptyRow colSpan={5}>ルールがありません</EmptyRow>
+          ) : (
+            rulesOfSelected.map((r) => {
+              const room = rooms.find((rm) => rm.id === r.targetRoomId);
+              const params = r.params as any;
+              return (
+                <TR key={r.id}>
+                  <TD>
+                    {r.type === "continuous" ? (
+                      <StatusTag tone="info">継続付与型</StatusTag>
+                    ) : (
+                      <StatusTag tone="success">達成報酬型</StatusTag>
+                    )}
+                  </TD>
+                  <TD>{room?.name ?? "全店舗"}</TD>
+                  <TD>{r.targetRateLabel ?? "全レート"}</TD>
+                  <TD className="text-[12px] font-mono">
+                    {params && "minutesPerPoint" in params
+                      ? `${params.minutesPerPoint}分 / ${params.pointsPerUnit}pt`
+                      : params
+                      ? `通算${params.thresholdMinutes}分 → ${params.bonusPoints}pt`
+                      : "-"}
+                  </TD>
+                  <TD>
+                    {r.status === "active" ? (
+                      <StatusTag tone="success">有効</StatusTag>
+                    ) : (
+                      <StatusTag tone="neutral">停止</StatusTag>
+                    )}
+                  </TD>
+                </TR>
+              );
+            })
+          )}
         </TBody>
       </DataTable>
 
@@ -220,29 +288,29 @@ export default function AdminCampaignsPage() {
         title="キャンペーンを追加"
         footer={
           <>
-            <Button variant="ghost" onClick={() => setCampaignOpen(false)}>
+            <Button variant="ghost" onClick={() => setCampaignOpen(false)} disabled={isProcessing}>
               キャンセル
             </Button>
-            <Button onClick={addCampaign}>追加</Button>
+            <Button onClick={addCampaign} disabled={isProcessing}>追加</Button>
           </>
         }
       >
         <FormRow>
           <FieldLabel required>名称</FieldLabel>
-          <Input value={cName} onChange={(e) => setCName(e.target.value)} />
+          <Input value={cName} onChange={(e) => setCName(e.target.value)} disabled={isProcessing} />
         </FormRow>
         <FormRow>
           <FieldLabel>説明</FieldLabel>
-          <Textarea value={cDesc} onChange={(e) => setCDesc(e.target.value)} />
+          <Textarea value={cDesc} onChange={(e) => setCDesc(e.target.value)} disabled={isProcessing} />
         </FormRow>
         <div className="grid grid-cols-2 gap-3">
           <FormRow>
             <FieldLabel required>開始日</FieldLabel>
-            <Input type="date" value={cStart} onChange={(e) => setCStart(e.target.value)} />
+            <Input type="date" value={cStart} onChange={(e) => setCStart(e.target.value)} disabled={isProcessing} />
           </FormRow>
           <FormRow>
             <FieldLabel required>終了日</FieldLabel>
-            <Input type="date" value={cEnd} onChange={(e) => setCEnd(e.target.value)} />
+            <Input type="date" value={cEnd} onChange={(e) => setCEnd(e.target.value)} disabled={isProcessing} />
           </FormRow>
         </div>
       </Modal>
@@ -253,10 +321,10 @@ export default function AdminCampaignsPage() {
         title="ポイントルールを追加"
         footer={
           <>
-            <Button variant="ghost" onClick={() => setRuleOpen(false)}>
+            <Button variant="ghost" onClick={() => setRuleOpen(false)} disabled={isProcessing}>
               キャンセル
             </Button>
-            <Button onClick={addRule}>追加</Button>
+            <Button onClick={addRule} disabled={isProcessing}>追加</Button>
           </>
         }
       >
@@ -265,8 +333,9 @@ export default function AdminCampaignsPage() {
           <Select
             value={ruleCampaignId}
             onChange={(e) => setRuleCampaignId(e.target.value)}
+            disabled={isProcessing}
           >
-            {state.campaigns.map((c) => (
+            {campaigns.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name}
               </option>
@@ -275,16 +344,16 @@ export default function AdminCampaignsPage() {
         </FormRow>
         <FormRow>
           <FieldLabel required>タイプ</FieldLabel>
-          <Select value={ruleType} onChange={(e) => setRuleType(e.target.value as PointRuleType)}>
+          <Select value={ruleType} onChange={(e) => setRuleType(e.target.value as PointRuleType)} disabled={isProcessing}>
             <option value="continuous">継続付与型（時間比例）</option>
             <option value="achievement">達成報酬型（閾値ボーナス）</option>
           </Select>
         </FormRow>
         <FormRow>
           <FieldLabel>対象店舗（任意）</FieldLabel>
-          <Select value={ruleRoomId} onChange={(e) => setRuleRoomId(e.target.value)}>
+          <Select value={ruleRoomId} onChange={(e) => setRuleRoomId(e.target.value)} disabled={isProcessing}>
             <option value="">全店舗</option>
-            {state.rooms
+            {rooms
               .filter((r) => r.status === "active")
               .map((r) => (
                 <option key={r.id} value={r.id}>
@@ -299,6 +368,7 @@ export default function AdminCampaignsPage() {
             value={ruleRateLabel}
             onChange={(e) => setRuleRateLabel(e.target.value)}
             placeholder="例: 2/5 NL"
+            disabled={isProcessing}
           />
         </FormRow>
         {ruleType === "continuous" ? (
@@ -310,6 +380,7 @@ export default function AdminCampaignsPage() {
                 min={1}
                 value={minutesPerPoint}
                 onChange={(e) => setMinutesPerPoint(Number(e.target.value))}
+                disabled={isProcessing}
               />
             </FormRow>
             <FormRow>
@@ -319,6 +390,7 @@ export default function AdminCampaignsPage() {
                 min={1}
                 value={pointsPerUnit}
                 onChange={(e) => setPointsPerUnit(Number(e.target.value))}
+                disabled={isProcessing}
               />
             </FormRow>
           </div>
@@ -331,6 +403,7 @@ export default function AdminCampaignsPage() {
                 min={1}
                 value={thresholdMinutes}
                 onChange={(e) => setThresholdMinutes(Number(e.target.value))}
+                disabled={isProcessing}
               />
             </FormRow>
             <FormRow>
@@ -340,6 +413,7 @@ export default function AdminCampaignsPage() {
                 min={1}
                 value={bonusPoints}
                 onChange={(e) => setBonusPoints(Number(e.target.value))}
+                disabled={isProcessing}
               />
             </FormRow>
           </div>

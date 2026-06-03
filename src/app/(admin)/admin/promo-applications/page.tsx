@@ -1,7 +1,4 @@
-"use client";
-
 import { useCallback, useEffect, useState } from "react";
-import { useMockStore } from "@/lib/mock-store/provider";
 import { PageContainer, PageHeader } from "@/components/ui/page";
 import { Button } from "@/components/ui/button";
 import { StatusTag } from "@/components/ui/status-tag";
@@ -9,7 +6,8 @@ import { Modal } from "@/components/ui/modal";
 import { FieldLabel, FormRow, Textarea } from "@/components/ui/input";
 import { toast } from "@/components/ui/toaster";
 import { DataTable, EmptyRow, TBody, TD, TH, THead, TR } from "@/components/ui/table";
-import { formatJst, formatJstDate, getCountryById } from "@/lib/mock-store/selectors";
+import { formatJst, formatJstDate } from "@/lib/mock-store/selectors";
+import { getCountries } from "@/lib/actions/master";
 
 type FilterKey = "pending" | "approved" | "rejected" | "all";
 
@@ -28,13 +26,12 @@ type PromoRow = {
 };
 
 export default function AdminPromoApplicationsPage() {
-  const { state } = useMockStore();
-
   const [filter, setFilter] = useState<FilterKey>("pending");
   const [rejectTarget, setRejectTarget] = useState<PromoRow | null>(null);
   const [reason, setReason] = useState("");
   const [rows, setRows] = useState<PromoRow[]>([]);
   const [loading, setLoading] = useState(true);
+  const [countries, setCountries] = useState<Array<{ id: string; name: string }>>([]);
 
   const fetchData = useCallback(() => {
     fetch("/api/promo/list")
@@ -61,6 +58,12 @@ export default function AdminPromoApplicationsPage() {
   }, []);
 
   useEffect(() => { fetchData(); }, [fetchData]);
+
+  useEffect(() => {
+    getCountries()
+      .then((data) => setCountries(data))
+      .catch(() => {});
+  }, []);
 
   const filtered = rows.filter((a) => filter === "all" ? true : a.adminStatus === filter);
 
@@ -135,7 +138,7 @@ export default function AdminPromoApplicationsPage() {
           <TBody>
             {filtered.length === 0 && <EmptyRow colSpan={8}>該当する申込がありません</EmptyRow>}
             {filtered.map((row) => {
-              const country = getCountryById(state, row.countryId);
+              const country = countries.find((c) => c.id === row.countryId);
               const pendingCount = row.shopApprovals.filter((a) => a.shopStatus === "pending").length;
               const approvedCount = row.shopApprovals.filter((a) => a.shopStatus === "approved").length;
               const rejectedCount = row.shopApprovals.filter((a) => a.shopStatus === "rejected").length;
