@@ -141,7 +141,7 @@ export async function getPendingPoints(roomId?: string) {
     },
     orderBy: { createdAt: "asc" },
     include: {
-      player: { select: { id: true, screenName: true, email: true } },
+      player: { select: { id: true, screenName: true, email: true, realNameAlpha: true } },
       relatedSession: {
         select: { id: true, roomId: true, room: { select: { name: true } } },
       },

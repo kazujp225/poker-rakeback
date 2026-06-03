@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useMockStore } from "@/lib/mock-store/provider";
 import { PageContainer, PageHeader } from "@/components/ui/page";
 import { Card } from "@/components/ui/card";
@@ -9,14 +9,16 @@ import { StatusTag } from "@/components/ui/status-tag";
 import { DataTable, EmptyRow, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { ConfirmModal } from "@/components/ui/modal";
 import { toast } from "@/components/ui/toaster";
+import { formatJst } from "@/lib/mock-store/selectors";
 import {
-  formatJst,
-  getPlayerBalance,
-  getPlayerById,
-} from "@/lib/mock-store/selectors";
-import type { LedgerEntryType, MockState } from "@/lib/mock-store/types";
+  getPendingPoints,
+  approvePoints,
+  rejectPoints,
+} from "@/lib/actions/points";
 
-const entryTypeLabel: Record<LedgerEntryType, string> = {
+type PendingEntry = Awaited<ReturnType<typeof getPendingPoints>>[number];
+
+const entryTypeLabel: Record<string, string> = {
   grant: "付与",
   grant_bonus: "達成ボーナス",
   expire: "失効",
@@ -28,94 +30,40 @@ const entryTypeLabel: Record<LedgerEntryType, string> = {
   point2_activate: "P2有効化",
 };
 
-// 承認対象エントリID配列に対して ledger を更新する純粋関数
-function approveEntries(
-  prev: MockState,
-  targetIds: Set<string>,
-  staffId: string
-): MockState {
-  // プレイヤーごとに既存の最新balance を起点に積み上げる
-  const playerLatest: Record<string, number> = {};
-  for (const p of prev.players) {
-    playerLatest[p.id] = getPlayerBalance(prev, p.id);
-  }
-
-  // 対象エントリを createdAt 昇順で処理
-  const targetSorted = prev.ledger
-    .filter((e) => targetIds.has(e.id))
-    .slice()
-    .sort((a, b) => (a.createdAt < b.createdAt ? -1 : 1));
-
-  const idToUpdate: Record<string, { balanceAfter: number }> = {};
-  for (const e of targetSorted) {
-    const next = (playerLatest[e.playerId] ?? 0) + e.pointsDelta;
-    playerLatest[e.playerId] = next;
-    idToUpdate[e.id] = { balanceAfter: next };
-  }
-
-  const now = new Date().toISOString();
-  return {
-    ...prev,
-    ledger: prev.ledger.map((e) => {
-      if (!targetIds.has(e.id)) return e;
-      const upd = idToUpdate[e.id];
-      return {
-        ...e,
-        status: "applied",
-        balanceAfter: upd?.balanceAfter ?? e.balanceAfter,
-        approvedByActorType: "shop_staff",
-        approvedByActorId: staffId,
-        approvedAt: now,
-        effectiveAt: e.effectiveAt || now,
-      };
-    }),
-  };
-}
-
-function rejectEntries(prev: MockState, targetIds: Set<string>, staffId: string): MockState {
-  const now = new Date().toISOString();
-  return {
-    ...prev,
-    ledger: prev.ledger.map((e) =>
-      targetIds.has(e.id)
-        ? {
-            ...e,
-            status: "rejected",
-            approvedByActorType: "shop_staff",
-            approvedByActorId: staffId,
-            approvedAt: now,
-          }
-        : e
-    ),
-  };
-}
-
 export default function ShopPointApprovalsPage() {
-  const { state, setState } = useMockStore();
+  const { state } = useMockStore();
+  const [pendingEntries, setPendingEntries] = useState<PendingEntry[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isProcessing, setIsProcessing] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [bulkAction, setBulkAction] = useState<null | "approve" | "reject">(null);
 
   if (state.auth.role !== "shop_staff") return null;
   const roomId = state.auth.roomId;
-  const staffId = state.auth.staffId;
 
-  // 自店舗のセッションに紐づく pending の grant / grant_bonus
-  const pendingEntries = useMemo(() => {
-    const sessionIdsInRoom = new Set(
-      state.sessions.filter((s) => s.roomId === roomId).map((s) => s.id)
-    );
-    return state.ledger
-      .filter(
-        (e) =>
-          e.status === "pending" &&
-          (e.entryType === "grant" || e.entryType === "grant_bonus") &&
-          e.relatedSessionId !== undefined &&
-          sessionIdsInRoom.has(e.relatedSessionId)
-      )
-      .sort((a, b) => (a.createdAt < b.createdAt ? -1 : 1));
-  }, [state, roomId]);
+  async function loadPendingEntries() {
+    setIsLoading(true);
+    try {
+      const data = await getPendingPoints(roomId);
+      setPendingEntries(data);
+    } catch (error) {
+      toast("申請情報の取得に失敗しました", "danger");
+    } finally {
+      setIsLoading(false);
+    }
+  }
 
-  const allSelected = pendingEntries.length > 0 && pendingEntries.every((e) => selectedIds.has(e.id));
+  useEffect(() => {
+    if (roomId) {
+      loadPendingEntries();
+    }
+  }, [roomId]);
+
+  const sortedEntries = useMemo(() => {
+    return [...pendingEntries].sort((a, b) => (new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()));
+  }, [pendingEntries]);
+
+  const allSelected = sortedEntries.length > 0 && sortedEntries.every((e) => selectedIds.has(e.id));
 
   function toggleOne(id: string) {
     setSelectedIds((prev) => {
@@ -130,24 +78,48 @@ export default function ShopPointApprovalsPage() {
     if (allSelected) {
       setSelectedIds(new Set());
     } else {
-      setSelectedIds(new Set(pendingEntries.map((e) => e.id)));
+      setSelectedIds(new Set(sortedEntries.map((e) => e.id)));
     }
   }
 
-  function runApprove(ids: Set<string>) {
+  async function runApprove(ids: Set<string>) {
     if (ids.size === 0) return;
-    setState((prev) => approveEntries(prev, ids, staffId));
-    toast(`${ids.size}件を承認しました`, "success");
-    setSelectedIds(new Set());
-    setBulkAction(null);
+    setIsProcessing(true);
+    try {
+      const res = await approvePoints(Array.from(ids));
+      if (res.success) {
+        toast(`${ids.size}件を承認しました`, "success");
+        setSelectedIds(new Set());
+        setBulkAction(null);
+        await loadPendingEntries();
+      } else {
+        toast(res.error || "承認に失敗しました", "danger");
+      }
+    } catch (e) {
+      toast("通信エラーが発生しました", "danger");
+    } finally {
+      setIsProcessing(false);
+    }
   }
 
-  function runReject(ids: Set<string>) {
+  async function runReject(ids: Set<string>) {
     if (ids.size === 0) return;
-    setState((prev) => rejectEntries(prev, ids, staffId));
-    toast(`${ids.size}件を却下しました`, "info");
-    setSelectedIds(new Set());
-    setBulkAction(null);
+    setIsProcessing(true);
+    try {
+      const res = await rejectPoints(Array.from(ids));
+      if (res.success) {
+        toast(`${ids.size}件を却下しました`, "info");
+        setSelectedIds(new Set());
+        setBulkAction(null);
+        await loadPendingEntries();
+      } else {
+        toast(res.error || "却下に失敗しました", "danger");
+      }
+    } catch (e) {
+      toast("通信エラーが発生しました", "danger");
+    } finally {
+      setIsProcessing(false);
+    }
   }
 
   return (
@@ -160,14 +132,14 @@ export default function ShopPointApprovalsPage() {
             <Button
               size="sm"
               variant="ghost"
-              disabled={selectedIds.size === 0}
+              disabled={selectedIds.size === 0 || isLoading || isProcessing}
               onClick={() => setBulkAction("reject")}
             >
               選択を却下（{selectedIds.size}）
             </Button>
             <Button
               size="sm"
-              disabled={selectedIds.size === 0}
+              disabled={selectedIds.size === 0 || isLoading || isProcessing}
               onClick={() => setBulkAction("approve")}
             >
               選択を承認（{selectedIds.size}）
@@ -176,7 +148,11 @@ export default function ShopPointApprovalsPage() {
         }
       />
 
-      {pendingEntries.length === 0 ? (
+      {isLoading ? (
+        <Card>
+          <p className="text-[14px] text-[#6B7280]">読み込み中...</p>
+        </Card>
+      ) : sortedEntries.length === 0 ? (
         <Card>
           <p className="text-[14px] text-[#6B7280]">保留中のポイント付与はありません。</p>
         </Card>
@@ -190,6 +166,7 @@ export default function ShopPointApprovalsPage() {
                   checked={allSelected}
                   onChange={toggleAll}
                   aria-label="全選択"
+                  disabled={isProcessing}
                 />
               </TH>
               <TH>プレイヤー</TH>
@@ -202,9 +179,8 @@ export default function ShopPointApprovalsPage() {
             </TR>
           </THead>
           <TBody>
-            {pendingEntries.length === 0 && <EmptyRow colSpan={8}>対象なし</EmptyRow>}
-            {pendingEntries.map((e) => {
-              const player = getPlayerById(state, e.playerId);
+            {sortedEntries.map((e) => {
+              const player = e.player;
               return (
                 <TR key={e.id}>
                   <TD>
@@ -213,27 +189,28 @@ export default function ShopPointApprovalsPage() {
                       checked={selectedIds.has(e.id)}
                       onChange={() => toggleOne(e.id)}
                       aria-label={`${e.id} を選択`}
+                      disabled={isProcessing}
                     />
                   </TD>
                   <TD>
                     <div className="font-bold">{player?.screenName ?? "-"}</div>
                     <div className="text-[11px] text-[#6B7280]">{player?.realNameAlpha ?? ""}</div>
                   </TD>
-                  <TD>{entryTypeLabel[e.entryType]}</TD>
+                  <TD>{entryTypeLabel[e.entryType] ?? e.entryType}</TD>
                   <TD className="text-right tabular-nums font-bold text-[#93B5FF]">
                     +{e.pointsDelta.toLocaleString()}
                   </TD>
                   <TD className="text-[12px] text-[#6B7280]">{e.relatedSessionId ?? "-"}</TD>
-                  <TD>{formatJst(e.createdAt)}</TD>
+                  <TD>{formatJst(new Date(e.createdAt).toISOString())}</TD>
                   <TD>
                     <StatusTag tone="warning">承認待ち</StatusTag>
                   </TD>
                   <TD className="text-right">
                     <div className="flex justify-end gap-2">
-                      <Button size="sm" variant="ghost" onClick={() => runReject(new Set([e.id]))}>
+                      <Button size="sm" variant="ghost" onClick={() => runReject(new Set([e.id]))} disabled={isProcessing}>
                         却下
                       </Button>
-                      <Button size="sm" onClick={() => runApprove(new Set([e.id]))}>
+                      <Button size="sm" onClick={() => runApprove(new Set([e.id]))} disabled={isProcessing}>
                         承認
                       </Button>
                     </div>
