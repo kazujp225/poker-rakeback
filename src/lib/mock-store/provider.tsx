@@ -14,6 +14,16 @@ import { buildSeed } from "./seed";
 
 const STORAGE_KEY = "poker-rakeback-mock-v3";
 
+function toISO(val: any): string {
+  if (!val) return "";
+  return (val instanceof Date ? val : new Date(val)).toISOString();
+}
+
+function toISOOpt(val: any): string | undefined {
+  if (!val) return undefined;
+  return (val instanceof Date ? val : new Date(val)).toISOString();
+}
+
 type MockStoreContextValue = {
   state: MockState;
   setState: (updater: (prev: MockState) => MockState) => void;
@@ -87,8 +97,8 @@ export function MockStoreProvider({ children }: { children: React.ReactNode }) {
               phone: profile.phone ?? undefined,
               status: profile.status as "active" | "suspended" | "deleted",
               registrationStage: profile.registrationStage as "tier1" | "tier2_applied" | "tier2_approved" | "tier3",
-              lastActiveAt: profile.lastActiveAt?.toISOString(),
-              createdAt: profile.createdAt.toISOString(),
+              lastActiveAt: toISOOpt(profile.lastActiveAt),
+              createdAt: toISO(profile.createdAt),
             };
             return {
               ...prev,
@@ -114,8 +124,8 @@ export function MockStoreProvider({ children }: { children: React.ReactNode }) {
                   relatedExchangeId: h.relatedExchangeId ?? undefined,
                   status: h.status as any,
                   note: h.note ?? undefined,
-                  createdAt: h.createdAt.toISOString(),
-                  effectiveAt: h.effectiveAt.toISOString(),
+                  createdAt: toISO(h.createdAt),
+                  effectiveAt: toISO(h.effectiveAt),
                 }));
 
                 const otherLedger = prev.ledger.filter(
@@ -200,7 +210,7 @@ export function MockStoreProvider({ children }: { children: React.ReactNode }) {
                   cardNumber: c.cardNumber,
                   registeredByActorType: c.registeredByActorType as any,
                   registeredByActorId: c.registeredByActorId,
-                  createdAt: c.createdAt.toISOString(),
+                  createdAt: toISO(c.createdAt),
                 }));
 
                 const otherCards = prev.playerCards.filter(
@@ -260,7 +270,7 @@ export function MockStoreProvider({ children }: { children: React.ReactNode }) {
                   category: m.category as any,
                   status: m.status as any,
                   sortOrder: m.sortOrder,
-                  updatedAt: m.updatedAt.toISOString(),
+                  updatedAt: toISO(m.updatedAt),
                 }));
                 return {
                   ...prev,
@@ -281,8 +291,8 @@ export function MockStoreProvider({ children }: { children: React.ReactNode }) {
                   menuId: r.menuId,
                   pointsUsed: r.pointsUsed,
                   status: r.status as any,
-                  requestedAt: r.requestedAt.toISOString(),
-                  processedAt: r.processedAt?.toISOString() ?? undefined,
+                  requestedAt: toISO(r.requestedAt),
+                  processedAt: toISOOpt(r.processedAt),
                   processedByAdminId: r.processedByAdminId ?? undefined,
                   note: r.note ?? undefined,
                 }));
