@@ -32,26 +32,41 @@ export async function GET() {
       return NextResponse.json({ players: [] });
     }
 
-    const players = await db.player.findMany({
-      where: { id: { in: [...playerIds] } },
-      select: {
-        id: true,
-        email: true,
-        realNameAlpha: true,
-        screenName: true,
-        status: true,
-        registrationStage: true,
-        lastActiveAt: true,
-      },
-    });
+    const [players, availabilities] = await Promise.all([
+      db.player.findMany({
+        where: { id: { in: [...playerIds] } },
+        select: {
+          id: true,
+          email: true,
+          realNameAlpha: true,
+          screenName: true,
+          status: true,
+          registrationStage: true,
+          lastActiveAt: true,
+        },
+      }),
+      db.playerAvailability.findMany({
+        where: { playerId: { in: [...playerIds] } },
+        orderBy: { endDate: "desc" },
+      }),
+    ]);
 
     return NextResponse.json({
       players: players.map((p) => ({
         ...p,
         lastActiveAt: p.lastActiveAt?.toISOString() ?? null,
       })),
+      availabilities: availabilities.map((a) => ({
+        id: a.id,
+        playerId: a.playerId,
+        countryId: a.countryId,
+        startDate: a.startDate.toISOString().slice(0, 10),
+        endDate: a.endDate.toISOString().slice(0, 10),
+        timeSlots: a.timeSlots,
+        createdAt: a.createdAt.toISOString(),
+      })),
     });
   } catch {
-    return NextResponse.json({ players: [] });
+    return NextResponse.json({ players: [], availabilities: [] });
   }
 }

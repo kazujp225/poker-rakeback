@@ -45,6 +45,7 @@ export default function ShopPlayersPage() {
   const { state } = useMockStore();
   const [query, setQuery] = useState("");
   const [dbPlayers, setDbPlayers] = useState<PlayerRow[]>([]);
+  const [availabilities, setAvailabilities] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
   if (state.auth.role !== "shop_staff") return null;
@@ -55,7 +56,10 @@ export default function ShopPlayersPage() {
   useEffect(() => {
     fetch("/api/players/shop-list")
       .then((res) => res.json())
-      .then((data) => { if (data?.players) setDbPlayers(data.players); })
+      .then((data) => {
+        if (data?.players) setDbPlayers(data.players);
+        if (data?.availabilities) setAvailabilities(data.availabilities);
+      })
       .catch(() => {})
       .finally(() => setLoading(false));
   }, []);
@@ -101,7 +105,7 @@ export default function ShopPlayersPage() {
               <EmptyRow colSpan={5}>該当するプレイヤーがいません</EmptyRow>
             )}
             {filtered.map((p) => {
-              const avails = state.availabilities
+              const avails = availabilities
                 .filter((a) => a.playerId === p.id && (!shopCountryId || a.countryId === shopCountryId))
                 .sort((a, b) => (a.startDate > b.startDate ? -1 : 1));
               const upcoming = avails.filter((a) => a.endDate >= new Date().toISOString().slice(0, 10));
@@ -117,17 +121,23 @@ export default function ShopPlayersPage() {
                     {upcoming.length === 0 ? (
                       <span className="text-[12px] text-[#6B7280]">-</span>
                     ) : (
-                      <div className="space-y-1">
+                      <div className="space-y-1.5">
                         {upcoming.slice(0, 2).map((a) => (
-                          <div key={a.id} className="text-[11px]">
-                            <span className="text-[#E5E7EB]">
+                          <div key={a.id} className="text-[11px] flex items-center flex-wrap gap-1">
+                            <span className="text-[#E5E7EB] shrink-0">
                               {formatJstDate(a.startDate)}〜{formatJstDate(a.endDate)}
                             </span>
-                            <StatusTag tone="info">{SLOT_LABEL[a.timeSlot]}</StatusTag>
+                            <div className="flex flex-wrap gap-1">
+                              {(a.timeSlots || []).map((slot: string) => (
+                                <StatusTag key={slot} tone="info">
+                                  {SLOT_LABEL[slot as TimeSlot] ?? slot}
+                                </StatusTag>
+                              ))}
+                            </div>
                           </div>
                         ))}
                         {upcoming.length > 2 && (
-                          <span className="text-[11px] text-[#6B7280]">他{upcoming.length - 2}件</span>
+                          <span className="text-[11px] text-[#6B7280] block">他{upcoming.length - 2}件</span>
                         )}
                       </div>
                     )}

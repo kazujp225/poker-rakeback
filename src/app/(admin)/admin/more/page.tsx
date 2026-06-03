@@ -37,7 +37,7 @@ const sections: { title: string; items: Item[] }[] = [
   {
     title: "コンテンツ",
     items: [
-      { href: "/admin/promotions", label: "プロモ・広告CMS", description: "トップページのプロモと広告を統合管理" },
+      { href: "/admin/content", label: "プロモ・広告CMS", description: "トップページのプロモと広告を統合管理" },
     ],
   },
 ];

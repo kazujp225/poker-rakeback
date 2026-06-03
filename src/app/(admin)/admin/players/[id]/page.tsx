@@ -106,9 +106,7 @@ export default function AdminPlayerDetailPage({
   const [rejectKycTarget, setRejectKycTarget] = useState<string | null>(null);
   const [rejectPromoTarget, setRejectPromoTarget] = useState<string | null>(null);
 
-  const availabilities = state.availabilities
-    .filter((a) => a.playerId === id)
-    .sort((a, b) => (a.startDate > b.startDate ? -1 : 1));
+  const [availabilities, setAvailabilities] = useState<any[]>([]);
 
   const fetchData = useCallback(() => {
     fetch(`/api/players/detail?id=${encodeURIComponent(id)}`)
@@ -119,6 +117,7 @@ export default function AdminPlayerDetailPage({
         if (data.kyc) setKyc(data.kyc);
         if (data.sessions) setSessions(data.sessions);
         if (data.ledger) setLedger(data.ledger);
+        if (data.availabilities) setAvailabilities(data.availabilities);
       })
       .catch(() => {})
       .finally(() => setLoading(false));
@@ -340,9 +339,16 @@ export default function AdminPlayerDetailPage({
                   <TD>{country?.name ?? "-"}</TD>
                   <TD className="text-[12px]">{formatJstDate(a.startDate)} 〜 {formatJstDate(a.endDate)}</TD>
                   <TD>
-                    <StatusTag tone="info">
-                      {a.timeSlot === "morning" ? "午前" : a.timeSlot === "afternoon" ? "午後" : a.timeSlot === "evening" ? "夜間" : "深夜"}
-                    </StatusTag>
+                    <div className="flex flex-wrap gap-1">
+                      {(a.timeSlots || []).map((slot: string) => {
+                        const label = slot === "morning" ? "午前" : slot === "afternoon" ? "午後" : slot === "evening" ? "夜間" : "深夜";
+                        return (
+                          <StatusTag key={slot} tone="info">
+                            {label}
+                          </StatusTag>
+                        );
+                      })}
+                    </div>
                   </TD>
                   <TD className="text-[12px]">{formatJst(a.createdAt)}</TD>
                 </TR>

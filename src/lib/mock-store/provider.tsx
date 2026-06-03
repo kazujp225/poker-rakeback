@@ -214,6 +214,38 @@ export function MockStoreProvider({ children }: { children: React.ReactNode }) {
               });
             })
           );
+
+          // DBの稼働可能日（PlayerAvailability）情報をモックストアに同期
+          import("@/lib/actions/availability").then(({ getMyAvailabilities }) =>
+            getMyAvailabilities(profile.id).then((avails) => {
+              if (!avails) return;
+              setStateRaw((prev) => {
+                const dbAvails: any[] = [];
+                for (const a of avails) {
+                  for (const slot of a.timeSlots) {
+                    dbAvails.push({
+                      id: `${a.id}-${slot}`,
+                      playerId: a.playerId,
+                      countryId: a.countryId,
+                      startDate: a.startDate,
+                      endDate: a.endDate,
+                      timeSlot: slot,
+                      createdAt: a.createdAt,
+                    });
+                  }
+                }
+
+                const otherAvails = prev.availabilities.filter(
+                  (av) => av.playerId !== profile.id
+                );
+
+                return {
+                  ...prev,
+                  availabilities: [...otherAvails, ...dbAvails],
+                };
+              });
+            })
+          );
         })
       );
     } else if (role === "admin") {
