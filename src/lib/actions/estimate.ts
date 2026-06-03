@@ -80,13 +80,7 @@ export interface EstimateResponseRow {
   createdAt: string
 }
 
-export async function getEstimateResponses(): Promise<ActionResult<EstimateResponseRow[]>> {
-  try {
-    await requireAdmin()
-  } catch {
-    return { success: false, error: "管理者権限が必要です" }
-  }
-
+async function fetchEstimateResponses(): Promise<ActionResult<EstimateResponseRow[]>> {
   try {
     const rows = await db.estimateResponse.findMany({ orderBy: { createdAt: "desc" } })
     return {
@@ -109,6 +103,20 @@ export async function getEstimateResponses(): Promise<ActionResult<EstimateRespo
   } catch (e) {
     return { success: false, error: e instanceof Error ? e.message : "取得に失敗しました" }
   }
+}
+
+export async function getEstimateResponses(): Promise<ActionResult<EstimateResponseRow[]>> {
+  try {
+    await requireAdmin()
+  } catch {
+    return { success: false, error: "管理者権限が必要です" }
+  }
+  return fetchEstimateResponses()
+}
+
+// 公開ビュー用（ログイン不要・閲覧専用）。一時フォーム運用のため認証なしで取得を許可。
+export async function getPublicEstimateResponses(): Promise<ActionResult<EstimateResponseRow[]>> {
+  return fetchEstimateResponses()
 }
 
 const statusSchema = z.object({
