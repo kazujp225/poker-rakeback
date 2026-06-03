@@ -191,20 +191,7 @@ export function MainColumn({
           <AdBanner />
         )}
 
-        {/* News/Topics first (ニュース最優先) */}
-        {contentBlocks.length > 0 && contentBlocks[0].type === "promo-section" && (
-          <FramedSection
-            id="topics"
-            title="TOPICS."
-            body="注目のプロモーションやニュースをご紹介しています。"
-            background="transparent"
-            dark={false}
-          >
-            <VerticalCardList items={contentBlocks[0].items} label="TOPICS" accent={PINK} />
-          </FramedSection>
-        )}
-
-        {/* Hero visual (moved below topics) */}
+        {/* Hero visual */}
         {heroPromotion && (
           <section className="px-4 pb-6 lg:px-3 lg:pb-5">
             <div className="mx-auto max-w-[820px] px-5">
@@ -246,6 +233,19 @@ export function MainColumn({
               </div>
             </div>
           </section>
+        )}
+
+        {/* News/Topics first (ニュース最優先から変更、Hero visual の下へ) */}
+        {contentBlocks.length > 0 && contentBlocks[0].type === "promo-section" && (
+          <FramedSection
+            id="topics"
+            title="TOPICS."
+            body="注目のプロモーションやニュースをご紹介しています。"
+            background="transparent"
+            dark={false}
+          >
+            <VerticalCardList items={contentBlocks[0].items} label="TOPICS" accent={PINK} />
+          </FramedSection>
         )}
 
         {/* Remaining interleaved content (skip first promo section already shown as topics) */}
