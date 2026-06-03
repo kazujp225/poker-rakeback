@@ -24,6 +24,75 @@ function fmt(n: number): string {
   return n.toLocaleString("ja-JP", { maximumFractionDigits: 2 });
 }
 
+const STYLES = `
+.ec-wrap { background:#f4f6f8; min-height:100vh; color:#1a1d23; }
+.ec-inner { max-width:920px; margin:0 auto; padding:28px 16px 200px; }
+.ec-h1 { font-size:24px; font-weight:800; margin:0; letter-spacing:.01em; }
+.ec-lead { color:#4b515b; margin-top:10px; font-size:14px; line-height:1.75; }
+.ec-banner { margin-top:16px; background:linear-gradient(100deg,#ecfeff,#eff6ff); border:1px solid #cfe9ef; border-radius:12px; padding:14px 16px; font-size:13.5px; line-height:1.7; color:#0f3a4a; }
+.ec-banner b { color:#0369a1; }
+
+.ec-sec { margin-top:30px; }
+.ec-sec-h2 { font-size:17px; font-weight:800; margin:0 0 2px; }
+.ec-sec-sub { color:#7a808a; font-size:12.5px; margin:0 0 14px; }
+.ec-list { display:flex; flex-direction:column; gap:12px; }
+
+.ec-card { background:#fff; border:1px solid #e4e7eb; border-radius:14px; padding:16px 18px; box-shadow:0 1px 2px rgba(0,0,0,.03); transition:border-color .15s, box-shadow .15s; }
+.ec-card.sel { border-color:#0ea5e9; box-shadow:0 0 0 3px rgba(14,165,233,.13); }
+
+.ec-head { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; }
+.ec-id { font-size:11px; font-weight:800; color:#9aa0a8; }
+.ec-name { font-size:16px; font-weight:800; line-height:1.35; }
+.ec-rec { font-size:12px; font-weight:800; border-radius:6px; padding:0 6px; line-height:18px; }
+.ec-price { text-align:right; flex-shrink:0; white-space:nowrap; }
+.ec-price .v { font-size:18px; font-weight:800; color:#0f172a; }
+.ec-price .u { font-size:11px; font-weight:700; }
+.ec-price .m { font-size:11px; color:#a8adb5; margin-top:1px; }
+
+.ec-benefit { display:flex; gap:8px; align-items:flex-start; margin-top:12px; background:linear-gradient(100deg,#f0fdf4,#ecfeff); border:1px solid #d6f0e2; border-radius:10px; padding:10px 12px; }
+.ec-benefit .ico { font-size:15px; line-height:1.4; }
+.ec-benefit .bx { min-width:0; }
+.ec-benefit .lb { font-size:10.5px; font-weight:800; color:#15803d; letter-spacing:.06em; }
+.ec-benefit .tx { font-size:13px; color:#1f3d2c; line-height:1.6; margin-top:1px; }
+
+.ec-desc { font-size:12.5px; color:#5b616b; line-height:1.6; margin:10px 0 0; }
+.ec-meta { font-size:11.5px; color:#9aa0a8; line-height:1.6; margin:3px 0 0; }
+.ec-dep { color:#b45309; }
+
+.ec-choices { display:flex; gap:8px; margin-top:13px; }
+.ec-choices button { flex:1; min-height:44px; font-size:14px; font-weight:700; border-radius:10px; cursor:pointer; border:1px solid #d8dbe0; background:#fff; color:#5b616b; transition:all .12s; }
+
+.ec-form { background:#fff; border:1px solid #e4e7eb; border-radius:14px; padding:16px 18px; margin-top:10px; }
+.ec-form h2 { font-size:15px; font-weight:800; margin:0 0 12px; }
+.ec-label { display:block; font-size:12.5px; color:#5b616b; margin-bottom:5px; }
+.ec-input { width:100%; padding:11px 12px; font-size:15px; border-radius:9px; border:1px solid #d8dbe0; background:#fff; color:#1a1d23; box-sizing:border-box; }
+.ec-note-help { font-size:11.5px; color:#a0a6ae; margin-top:18px; line-height:1.7; }
+
+.ec-footer { position:fixed; left:0; right:0; bottom:0; background:#fff; border-top:1px solid #e4e7eb; box-shadow:0 -4px 16px rgba(0,0,0,.07); }
+.ec-footer-in { max-width:920px; margin:0 auto; padding:12px 16px; }
+.ec-totals { display:flex; flex-wrap:wrap; align-items:center; gap:8px 16px; }
+.ec-pill .l { font-size:11px; color:#8a909a; }
+.ec-pill .v { font-size:14px; font-weight:700; }
+.ec-grand { text-align:right; }
+.ec-grand .sub { font-size:11px; color:#8a909a; }
+.ec-grand .big { font-size:23px; font-weight:900; color:#0f172a; line-height:1.1; }
+.ec-grand .big .u { font-size:13px; font-weight:700; }
+.ec-submit { padding:13px 26px; font-size:15px; font-weight:800; border-radius:11px; border:none; cursor:pointer; background:#0284c7; color:#fff; white-space:nowrap; }
+.ec-submit:disabled { background:#7dd3fc; cursor:wait; }
+
+@media (max-width:600px) {
+  .ec-inner { padding:22px 12px 210px; }
+  .ec-h1 { font-size:21px; }
+  .ec-card { padding:14px 14px; border-radius:12px; }
+  .ec-name { font-size:15px; }
+  .ec-price .v { font-size:17px; }
+  .ec-grand .big { font-size:20px; }
+  .ec-submit { flex:1; padding:13px 0; }
+  .ec-totals { gap:6px 12px; }
+  .ec-pill .v { font-size:13px; }
+}
+`;
+
 export default function EstimatePage() {
   const [status, setStatus] = useState<Record<string, Status>>({});
   const [respondentName, setRespondentName] = useState("");
@@ -36,7 +105,6 @@ export default function EstimatePage() {
     setSavedId(null);
     setStatus((prev) => ({ ...prev, [id]: prev[id] === s ? "none" : s }));
   };
-
   const isNeeded = (id: string) => status[id] === "need";
 
   const tally = useMemo(() => {
@@ -46,7 +114,6 @@ export default function EstimatePage() {
     return { ...t, p2Count, exCount };
   }, [status]);
 
-  // 依存関係の警告（必要なのに前提が未選択）
   const warnings = useMemo(
     () =>
       ALL_FEATURES.filter((f) => f.depends && isNeeded(f.id) && !isNeeded(f.depends.id)).map(
@@ -64,65 +131,64 @@ export default function EstimatePage() {
     if (res.success) setSavedId(res.data.id);
   };
 
+  const selectedCount = tally.p2Count + tally.exCount;
+
   return (
-    <div style={{ background: "#f6f7f9", minHeight: "100vh", color: "#1a1d23" }}>
-      <div style={{ maxWidth: 980, margin: "0 auto", padding: "32px 20px 220px" }}>
-        <header style={{ marginBottom: 28 }}>
-          <h1 style={{ fontSize: 26, fontWeight: 700, margin: 0 }}>追加機能 精査チェックシート</h1>
-          <p style={{ color: "#5b616b", marginTop: 8, fontSize: 14, lineHeight: 1.7 }}>
-            最小構成のMVP（14機能・83.4万円）に<strong>含まれていない</strong>追加機能の一覧です。
-            各機能の <strong>必要 / 不要 / 保留</strong> を選び、最後に「回答する」を押すと内容が保存されます。
+    <div className="ec-wrap">
+      <style>{STYLES}</style>
+      <div className="ec-inner">
+        <header>
+          <h1 className="ec-h1">機能のご選択シート</h1>
+          <p className="ec-lead">
+            基本システム（MVP・14機能）に加えて導入できる機能の一覧です。
+            各機能の <strong>「期待できる効果」</strong> をご覧いただき、
+            <strong>必要 / 不要 / 保留</strong> をお選びください。最後に「回答する」を押すと送信されます。
           </p>
+          <div className="ec-banner">
+            ポーカー運営は <b>集客 → 稼働 → 収益（レーキ）</b> の循環でできています。
+            下記の機能は、その循環のどこかを強くするものです。<b>足すほど集客力・稼働率・運営効率が高まり、収益の伸びしろが広がります。</b>
+            まずは効果を見て、ピンと来たものから選んでみてください。
+          </div>
         </header>
 
-        <Group title="Phase2 ― MVP後の機能強化" subtitle="MVPで手作業にしている部分を自動化・効率化する機能群" features={PHASE2} status={status} setFor={setFor} />
-        <Group title="MVP外 ― 大型機能・拡大フェーズ向け" subtitle="事業の成長段階で検討する大型機能。外部サービス費・審査が別途必要なものを含む" features={EXTRA} status={status} setFor={setFor} />
+        <Group title="Phase2 ― すぐ効く運用強化" subtitle="日々の運営をラクにし、稼働率と収益の取りこぼしを防ぐ機能" features={PHASE2} status={status} setFor={setFor} />
+        <Group title="拡大フェーズ ― 攻めの成長機能" subtitle="集客・市場拡大・収益の新しい柱をつくる大型機能" features={EXTRA} status={status} setFor={setFor} />
 
-        {/* 回答者情報 */}
-        <section style={{ background: "#fff", border: "1px solid #e3e6ea", borderRadius: 12, padding: 16, marginTop: 8 }}>
-          <h2 style={{ fontSize: 15, fontWeight: 700, margin: "0 0 12px" }}>回答者情報（任意）</h2>
-          <label style={{ display: "block", fontSize: 12.5, color: "#5b616b", marginBottom: 4 }}>お名前 / 会社名</label>
+        <section className="ec-form">
+          <h2>回答者情報（任意）</h2>
+          <label className="ec-label">お名前 / 会社名</label>
           <input
+            className="ec-input"
             value={respondentName}
             onChange={(e) => setRespondentName(e.target.value)}
             placeholder="例）株式会社〇〇 田中"
             maxLength={80}
-            style={inputStyle}
           />
-          <label style={{ display: "block", fontSize: 12.5, color: "#5b616b", margin: "12px 0 4px" }}>ご要望・メモ</label>
+          <label className="ec-label" style={{ marginTop: 12 }}>ご要望・気になる点</label>
           <textarea
+            className="ec-input"
             value={note}
             onChange={(e) => setNote(e.target.value)}
-            placeholder="気になる点や優先したい機能など、自由にご記入ください"
+            placeholder="優先したい機能や、判断に迷う点など自由にご記入ください"
             maxLength={2000}
             rows={3}
-            style={{ ...inputStyle, resize: "vertical" }}
+            style={{ resize: "vertical" }}
           />
         </section>
 
-        <p style={{ fontSize: 12, color: "#8a909a", marginTop: 20, lineHeight: 1.7 }}>
+        <p className="ec-note-help">
           ※ 金額は当社見積（人月単価30万円）です。翻訳費・外部サービス利用料・審査対応・アプリ保守等は別途。
-          おすすめ度（◎○△）は判断の目安です。
+          「期待できる効果」は本システムでの一般的な成果イメージで、効果を保証するものではありません。
         </p>
       </div>
 
-      {/* 固定フッター：合計 + 回答する */}
-      <div
-        style={{
-          position: "fixed",
-          left: 0,
-          right: 0,
-          bottom: 0,
-          background: "#fff",
-          borderTop: "1px solid #e3e6ea",
-          boxShadow: "0 -4px 16px rgba(0,0,0,0.06)",
-        }}
-      >
-        <div style={{ maxWidth: 980, margin: "0 auto", padding: "14px 20px" }}>
+      {/* 固定フッター */}
+      <div className="ec-footer">
+        <div className="ec-footer-in">
           {savedId && (
             <div style={{ marginBottom: 10, fontSize: 13, color: "#15803d", display: "flex", gap: 6, alignItems: "center" }}>
               <span>✅</span>
-              <span>回答を保存しました（受付番号: <code style={{ background: "#f0fdf4", padding: "1px 6px", borderRadius: 4 }}>{savedId}</code>）</span>
+              <span>回答を送信しました。ありがとうございます（受付番号: <code style={{ background: "#f0fdf4", padding: "1px 6px", borderRadius: 4 }}>{savedId}</code>）</span>
             </div>
           )}
           {error && (
@@ -139,62 +205,22 @@ export default function EstimatePage() {
               ))}
             </div>
           )}
-          <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "10px 20px" }}>
-            <Pill label="MVP（確定）" cost={MVP.cost} sub={`${MVP.features}機能`} muted />
+          <div className="ec-totals">
+            <div className="ec-pill"><div className="l">基本（MVP）</div><div className="v" style={{ color: "#9aa0a8" }}>{fmt(MVP.cost)}万</div></div>
             <span style={{ color: "#c0c4cb" }}>＋</span>
-            <Pill label="Phase2" cost={tally.phase2Cost} sub={`${tally.p2Count}機能`} />
+            <div className="ec-pill"><div className="l">運用強化</div><div className="v">{fmt(tally.phase2Cost)}万 <span style={{ fontSize: 11, fontWeight: 500, color: "#a8adb5" }}>{tally.p2Count}件</span></div></div>
             <span style={{ color: "#c0c4cb" }}>＋</span>
-            <Pill label="MVP外" cost={tally.extraCost} sub={`${tally.exCount}機能`} />
-            <div style={{ flex: 1, minWidth: 12 }} />
-            <div style={{ textAlign: "right" }}>
-              <div style={{ fontSize: 11.5, color: "#8a909a" }}>
-                合計 {tally.totalCount}機能 / {fmt(tally.totalMonths)}人月
-              </div>
-              <div style={{ fontSize: 24, fontWeight: 800, color: "#0f172a", lineHeight: 1.1 }}>
-                {fmt(tally.totalCost)}<span style={{ fontSize: 14, fontWeight: 600 }}> 万円</span>
-              </div>
+            <div className="ec-pill"><div className="l">成長機能</div><div className="v">{fmt(tally.extraCost)}万 <span style={{ fontSize: 11, fontWeight: 500, color: "#a8adb5" }}>{tally.exCount}件</span></div></div>
+            <div style={{ flex: 1, minWidth: 8 }} />
+            <div className="ec-grand">
+              <div className="sub">{selectedCount > 0 ? `追加 ${selectedCount}機能を選択中` : "気になる機能を選んでください"} ・ 計 {fmt(tally.totalMonths)}人月</div>
+              <div className="big">{fmt(tally.totalCost)}<span className="u"> 万円</span></div>
             </div>
-            <button
-              onClick={handleSubmit}
-              disabled={isLoading}
-              style={{
-                padding: "12px 28px",
-                fontSize: 15,
-                fontWeight: 700,
-                borderRadius: 10,
-                border: "none",
-                cursor: isLoading ? "wait" : "pointer",
-                background: isLoading ? "#7dd3fc" : "#0284c7",
-                color: "#fff",
-                whiteSpace: "nowrap",
-              }}
-            >
-              {isLoading ? "保存中…" : "回答する"}
+            <button className="ec-submit" onClick={handleSubmit} disabled={isLoading}>
+              {isLoading ? "送信中…" : "回答する"}
             </button>
           </div>
         </div>
-      </div>
-    </div>
-  );
-}
-
-const inputStyle: React.CSSProperties = {
-  width: "100%",
-  padding: "9px 12px",
-  fontSize: 14,
-  borderRadius: 8,
-  border: "1px solid #d8dbe0",
-  background: "#fff",
-  color: "#1a1d23",
-  boxSizing: "border-box",
-};
-
-function Pill({ label, cost, sub, muted }: { label: string; cost: number; sub: string; muted?: boolean }) {
-  return (
-    <div>
-      <div style={{ fontSize: 11.5, color: "#8a909a" }}>{label}</div>
-      <div style={{ fontSize: 15, fontWeight: 700, color: muted ? "#9aa0a8" : "#1a1d23" }}>
-        {fmt(cost)}万 <span style={{ fontSize: 11, fontWeight: 500, color: "#a8adb5" }}>{sub}</span>
       </div>
     </div>
   );
@@ -214,10 +240,10 @@ function Group({
   setFor: (id: string, s: Status) => void;
 }) {
   return (
-    <section style={{ marginBottom: 32 }}>
-      <h2 style={{ fontSize: 17, fontWeight: 700, margin: "0 0 2px" }}>{title}</h2>
-      <p style={{ color: "#7a808a", fontSize: 12.5, margin: "0 0 14px" }}>{subtitle}</p>
-      <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+    <section className="ec-sec">
+      <h2 className="ec-sec-h2">{title}</h2>
+      <p className="ec-sec-sub">{subtitle}</p>
+      <div className="ec-list">
         {features.map((f) => (
           <Card key={f.id} f={f} status={status[f.id] ?? "none"} setFor={setFor} />
         ))}
@@ -229,41 +255,36 @@ function Group({
 function Card({ f, status, setFor }: { f: Feature; status: Status; setFor: (id: string, s: Status) => void }) {
   const selected = status === "need";
   return (
-    <div
-      style={{
-        background: "#fff",
-        border: `1px solid ${selected ? "#0ea5e9" : "#e3e6ea"}`,
-        borderRadius: 12,
-        padding: "14px 16px",
-        boxShadow: selected ? "0 0 0 3px rgba(14,165,233,0.12)" : "0 1px 2px rgba(0,0,0,0.03)",
-        transition: "border-color .15s, box-shadow .15s",
-      }}
-    >
-      <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "flex-start" }}>
+    <div className={`ec-card${selected ? " sel" : ""}`}>
+      <div className="ec-head">
         <div style={{ minWidth: 0 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-            <span style={{ fontSize: 11, fontWeight: 700, color: "#9aa0a8" }}>#{f.id}</span>
-            <span style={{ fontSize: 15, fontWeight: 700 }}>{f.name}</span>
-            <span
-              title="おすすめ度"
-              style={{ fontSize: 12, fontWeight: 700, color: REC_COLOR[f.recommend], border: `1px solid ${REC_COLOR[f.recommend]}`, borderRadius: 6, padding: "0 6px" }}
-            >
-              {f.recommend}
-            </span>
+            <span className="ec-id">#{f.id}</span>
+            <span className="ec-name">{f.name}</span>
+            <span className="ec-rec" style={{ color: REC_COLOR[f.recommend], border: `1px solid ${REC_COLOR[f.recommend]}` }}>{f.recommend}</span>
           </div>
-          <p style={{ margin: "6px 0 0", fontSize: 13, color: "#3a3f48", lineHeight: 1.6 }}>{f.desc}</p>
-          <p style={{ margin: "4px 0 0", fontSize: 12, color: "#8a909a", lineHeight: 1.6 }}>
-            入れない場合：{f.fallback}
-            {f.depends && <span style={{ color: "#b45309" }}>　／　前提：{f.depends.label}</span>}
-          </p>
         </div>
-        <div style={{ textAlign: "right", flexShrink: 0 }}>
-          <div style={{ fontSize: 16, fontWeight: 800, color: "#0f172a" }}>{fmt(f.cost)}<span style={{ fontSize: 11, fontWeight: 600 }}>万</span></div>
-          <div style={{ fontSize: 11, color: "#a8adb5" }}>{f.months}人月</div>
+        <div className="ec-price">
+          <div className="v">{fmt(f.cost)}<span className="u">万</span></div>
+          <div className="m">{f.months}人月</div>
         </div>
       </div>
 
-      <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
+      <div className="ec-benefit">
+        <span className="ico">💡</span>
+        <div className="bx">
+          <div className="lb">期待できる効果</div>
+          <div className="tx">{f.benefit}</div>
+        </div>
+      </div>
+
+      <p className="ec-desc">{f.desc}</p>
+      <p className="ec-meta">
+        入れない場合：{f.fallback}
+        {f.depends && <span className="ec-dep">　／　前提：{f.depends.label}</span>}
+      </p>
+
+      <div className="ec-choices">
         <Choice label="必要" active={status === "need"} color="#0ea5e9" onClick={() => setFor(f.id, "need")} />
         <Choice label="不要" active={status === "skip"} color="#64748b" onClick={() => setFor(f.id, "skip")} />
         <Choice label="保留" active={status === "hold"} color="#a16207" onClick={() => setFor(f.id, "hold")} />
@@ -277,19 +298,12 @@ function Choice({ label, active, color, onClick }: { label: string; active: bool
     <button
       onClick={onClick}
       style={{
-        flex: 1,
-        padding: "7px 0",
-        fontSize: 13,
-        fontWeight: 600,
-        borderRadius: 8,
-        cursor: "pointer",
-        border: `1px solid ${active ? color : "#d8dbe0"}`,
-        background: active ? color : "#fff",
-        color: active ? "#fff" : "#5b616b",
-        transition: "all .12s",
+        borderColor: active ? color : undefined,
+        background: active ? color : undefined,
+        color: active ? "#fff" : undefined,
       }}
     >
-      {label}
+      {active ? `✓ ${label}` : label}
     </button>
   );
 }
