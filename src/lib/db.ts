@@ -10,8 +10,8 @@ function createClient(): PrismaClient {
   }
   // connection_limit: 接続数を絞る、pool_timeout: 接続待ちタイムアウト
   const url = new URL(connectionString);
-  url.searchParams.set("connection_limit", "3");
-  url.searchParams.set("pool_timeout", "20");
+  url.searchParams.set("connection_limit", "10");
+  url.searchParams.set("pool_timeout", "10");
   const adapter = new PrismaPg(url.toString());
   return new PrismaClient({
     adapter,
