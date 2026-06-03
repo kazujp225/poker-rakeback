@@ -40,6 +40,12 @@ const sections: { title: string; items: Item[] }[] = [
       { href: "/admin/content", label: "プロモ・広告CMS", description: "トップページのプロモと広告を統合管理" },
     ],
   },
+  {
+    title: "営業",
+    items: [
+      { href: "/admin/estimate-responses", label: "見積もり回答", description: "チェックシートから送信された見積もり回答の一覧" },
+    ],
+  },
 ];
 
 export default function AdminMorePage() {

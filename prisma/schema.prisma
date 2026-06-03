@@ -483,3 +483,25 @@ model PointExchangeRequest {
   @@index([status])
   @@map("point_exchange_requests")
 }
+
+// ============================================================================
+// 見積もりチェックシートの回答
+// ============================================================================
+
+model EstimateResponse {
+  id             String   @id @default(cuid())
+  respondentName String? // 回答者名（任意）
+  note           String? // 自由記述メモ（任意）
+  selections     Json // { "5": "need" | "skip" | "hold", ... }
+  neededIds      String[] // 「必要」を選んだ機能ID
+  totalCount     Int // MVP含む合計機能数
+  phase2Cost     Float // Phase2で選んだ合計（万円）
+  extraCost      Float // MVP外で選んだ合計（万円）
+  totalCost      Float // MVP + 選択分 合計（万円）
+  totalMonths    Float // 合計人月
+  status         String   @default("new") // new | reviewed | quoted
+  createdAt      DateTime @default(now())
+
+  @@index([createdAt(sort: Desc)])
+  @@map("estimate_responses")
+}
