@@ -1,13 +1,14 @@
 "use client";
 
-import { useState } from "react";
-import { nanoid } from "nanoid";
+import { useEffect, useState } from "react";
 import { useMockStore } from "@/lib/mock-store/provider";
 import { DARK, INK, PINK, SURFACE_MUTED, headingEn, BORDER } from "@/lib/theme";
 import { toast } from "@/components/ui/toaster";
 import { ConfirmModal } from "@/components/ui/modal";
 import { StatusPill } from "@/components/ui/status-pill";
-import { formatJst, getPlayerBalance } from "@/lib/mock-store/selectors";
+import { formatJst } from "@/lib/mock-store/selectors";
+import { createExchangeRequest, getMyExchangeRequests } from "@/lib/actions/exchange";
+import { getPlayerPointsSummary } from "@/lib/actions/points";
 
 function CategoryPill({ category }: { category: string }) {
   const map: Record<string, { text: string; bg: string; fg: string }> = {
@@ -26,9 +27,38 @@ function CategoryPill({ category }: { category: string }) {
 }
 
 export default function ExchangePage() {
-  const { state, setState } = useMockStore();
+  const { state } = useMockStore();
   const { auth } = state;
   const [selected, setSelected] = useState<string | null>(null);
+
+  // DBからのデータ用ステート
+  const [balance, setBalance] = useState<number>(0);
+  const [myRequests, setMyRequests] = useState<any[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const menus = state.exchangeMenus.filter((m) => m.status === "active").sort((a, b) => a.sortOrder - b.sortOrder);
+
+  const fetchData = async () => {
+    if (auth.role !== "player") return;
+    setIsLoading(true);
+    try {
+      const [summary, reqs] = await Promise.all([
+        getPlayerPointsSummary(auth.playerId),
+        getMyExchangeRequests(),
+      ]);
+      setBalance(summary.currentBalance);
+      setMyRequests(reqs);
+    } catch (e) {
+      toast("データ取得に失敗しました", "danger");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchData();
+  }, [auth]);
 
   if (auth.role !== "player") {
     return (
@@ -44,64 +74,26 @@ export default function ExchangePage() {
       </div>
     );
   }
-  const playerId = auth.playerId;
-  const balance = getPlayerBalance(state, playerId);
-  const menus = state.exchangeMenus.filter((m) => m.status === "active").sort((a, b) => a.sortOrder - b.sortOrder);
-  const myRequests = state.exchangeRequests
-    .filter((r) => r.playerId === playerId)
-    .sort((a, b) => (a.requestedAt < b.requestedAt ? 1 : -1));
 
-  function request(menuId: string) {
+  async function request(menuId: string) {
     const menu = menus.find((m) => m.id === menuId);
     if (!menu) return;
-    const now = new Date().toISOString();
-    const exchangeId = `ex-${nanoid(8)}`;
-    const ledgerId = `le-${nanoid(8)}`;
-    setState((prev) => {
-      // 最新残高を setState updater 内で再計算（連打レース対策）
-      const currentBalance = prev.ledger
-        .filter((e) => e.playerId === playerId && e.status === "applied")
-        .reduce((acc, e) => (e.createdAt > acc.createdAt ? e : acc), {
-          createdAt: "",
-          balanceAfter: 0,
-        } as { createdAt: string; balanceAfter: number }).balanceAfter;
-      if (currentBalance < menu.pricePoints) {
-        return prev;
+    
+    setIsSubmitting(true);
+    try {
+      const res = await createExchangeRequest(menuId, menu.pricePoints, menu.name);
+      if (!res.success) {
+        toast(res.error || "申請に失敗しました", "danger");
+        return;
       }
-      const balanceAfter = currentBalance - menu.pricePoints;
-      return {
-        ...prev,
-        exchangeRequests: [
-          ...prev.exchangeRequests,
-          {
-            id: exchangeId,
-            playerId,
-            menuId,
-            pointsUsed: menu.pricePoints,
-            status: "requested",
-            requestedAt: now,
-          },
-        ],
-        // 申請時に台帳で予約（applied で即座に残高を減算、承認/却下は後続でconfirm/cancelを追加）
-        ledger: [
-          ...prev.ledger,
-          {
-            id: ledgerId,
-            playerId,
-            entryType: "exchange_reserve",
-            pointsDelta: -menu.pricePoints,
-            balanceAfter,
-            relatedExchangeId: exchangeId,
-            status: "applied",
-            effectiveAt: now,
-            createdAt: now,
-            note: menu.name,
-          },
-        ],
-      };
-    });
-    setSelected(null);
-    toast("交換リクエストを送信しました（残高から予約差引）", "success");
+      toast("交換リクエストを送信しました", "success");
+      await fetchData();
+    } catch (e) {
+      toast("通信エラーが発生しました", "danger");
+    } finally {
+      setIsSubmitting(false);
+      setSelected(null);
+    }
   }
 
   return (
@@ -134,10 +126,14 @@ export default function ExchangePage() {
           <div className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>
             YOUR BALANCE
           </div>
-          <p className="mt-2 text-[28px] font-black tabular-nums">
-            {balance.toLocaleString()}
-            <span className="text-[13px] font-bold" style={{ opacity: 0.5 }}>pt</span>
-          </p>
+          {isLoading ? (
+            <div className="mt-2 h-[42px] w-24 animate-pulse rounded bg-white/5" />
+          ) : (
+            <p className="mt-2 text-[28px] font-black tabular-nums">
+              {balance.toLocaleString()}
+              <span className="text-[13px] font-bold" style={{ opacity: 0.5 }}>pt</span>
+            </p>
+          )}
           <p className="mt-1 text-[12px] leading-5" style={{ opacity: 0.6 }}>
             承認後の具体的なやり取りは公式LINE（モック: @poker-banana）で行います。
           </p>
@@ -175,7 +171,7 @@ export default function ExchangePage() {
                 <div className="flex justify-end">
                   <button
                     type="button"
-                    disabled={!canRequest}
+                    disabled={!canRequest || isLoading || isSubmitting}
                     onClick={() => setSelected(m.id)}
                     className="inline-flex h-10 items-center justify-center rounded-full border px-5 text-[11px] font-black tracking-[0.1em] transition-colors disabled:cursor-not-allowed"
                     style={{
@@ -213,14 +209,20 @@ export default function ExchangePage() {
           className="overflow-hidden rounded-[6px] border"
           style={{ borderColor: BORDER, background: "transparent" }}
         >
-          {myRequests.length === 0 ? (
+          {isLoading ? (
+            <div className="p-6 text-center">
+              <p className="text-[13px] font-bold animate-pulse" style={{ opacity: 0.5 }}>
+                読み込み中...
+              </p>
+            </div>
+          ) : myRequests.length === 0 ? (
             <div className="p-6 text-center">
               <p className="text-[13px] font-bold" style={{ opacity: 0.5 }}>
                 まだ申請がありません
               </p>
             </div>
           ) : (
-            <div className="divide-y" style={{ borderColor: "rgba(36,25,22,0.1)" }}>
+            <div className="divide-y" style={{ borderColor: BORDER }}>
               {myRequests.map((r) => {
                 const menu = state.exchangeMenus.find((m) => m.id === r.menuId);
                 const statusLabels: Record<string, string> = {

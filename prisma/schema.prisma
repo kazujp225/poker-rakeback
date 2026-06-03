@@ -101,6 +101,7 @@ model Player {
   allocations         UnapprovedPointAllocation[]
   kycVerifications    KycVerification[]
   promoApplications   PromoApplication[]
+  exchangeRequests    PointExchangeRequest[]
 
   @@map("players")
 }
@@ -419,4 +420,26 @@ model PlayerAvailability {
 
   @@index([playerId, endDate])
   @@map("player_availabilities")
+}
+
+// ============================================================================
+// ポイント交換申請
+// ============================================================================
+
+model PointExchangeRequest {
+  id                 String    @id @default(cuid())
+  playerId           String
+  menuId             String
+  pointsUsed         Int
+  status             String    @default("requested") // requested | approved | rejected | completed | cancelled
+  requestedAt        DateTime  @default(now())
+  processedAt        DateTime?
+  processedByAdminId String?
+  note               String?
+
+  player             Player    @relation(fields: [playerId], references: [id])
+
+  @@index([playerId])
+  @@index([status])
+  @@map("point_exchange_requests")
 }
