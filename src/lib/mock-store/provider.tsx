@@ -129,6 +129,64 @@ export function MockStoreProvider({ children }: { children: React.ReactNode }) {
               });
             })
           );
+
+          // DBのプロモ申請・店舗承認情報をモックストアに同期
+          fetch("/api/promo/me")
+            .then((res) => res.json())
+            .then((data) => {
+              if (data?.application) {
+                const app = data.application;
+                setStateRaw((prev) => {
+                  const existsApp = prev.promoApplications.some((a) => a.id === app.id);
+                  const newApps = existsApp
+                    ? prev.promoApplications.map((a) =>
+                        a.id === app.id
+                          ? {
+                              ...a,
+                              countryId: app.countryId,
+                              visitStartDate: app.visitStartDate,
+                              visitEndDate: app.visitEndDate,
+                              adminStatus: app.adminStatus,
+                            }
+                          : a
+                      )
+                    : [
+                        ...prev.promoApplications,
+                        {
+                          id: app.id,
+                          playerId: profile.id,
+                          countryId: app.countryId,
+                          passportImageKey: "mock/passport/" + profile.id + ".jpg",
+                          flightTicketImageKey: "mock/flight/" + profile.id + ".jpg",
+                          visitStartDate: app.visitStartDate,
+                          visitEndDate: app.visitEndDate,
+                          adminStatus: app.adminStatus,
+                          createdAt: new Date().toISOString(),
+                        },
+                      ];
+
+                  const dbShopApprovals = (app.shopApprovals ?? []).map((sa: any) => ({
+                    id: sa.id,
+                    promoApplicationId: app.id,
+                    roomId: sa.roomId,
+                    shopStatus: sa.shopStatus,
+                    rejectReason: sa.rejectReason ?? undefined,
+                    createdAt: new Date().toISOString(),
+                  }));
+
+                  const otherShopApprovals = prev.shopApprovals.filter(
+                    (sa) => sa.promoApplicationId !== app.id
+                  );
+
+                  return {
+                    ...prev,
+                    promoApplications: newApps,
+                    shopApprovals: [...otherShopApprovals, ...dbShopApprovals],
+                  };
+                });
+              }
+            })
+            .catch(() => {});
         })
       );
     } else if (role === "admin") {
