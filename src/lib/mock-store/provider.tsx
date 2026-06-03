@@ -187,6 +187,33 @@ export function MockStoreProvider({ children }: { children: React.ReactNode }) {
               }
             })
             .catch(() => {});
+
+          // DBのプレイヤーズカード情報をモックストアに同期
+          import("@/lib/actions/player-cards").then(({ getMyPlayerCards }) =>
+            getMyPlayerCards().then((cards) => {
+              if (!cards) return;
+              setStateRaw((prev) => {
+                const dbCards = cards.map((c) => ({
+                  id: c.id,
+                  playerId: c.playerId,
+                  roomId: c.roomId,
+                  cardNumber: c.cardNumber,
+                  registeredByActorType: c.registeredByActorType as any,
+                  registeredByActorId: c.registeredByActorId,
+                  createdAt: c.createdAt.toISOString(),
+                }));
+
+                const otherCards = prev.playerCards.filter(
+                  (pc) => pc.playerId !== profile.id
+                );
+
+                return {
+                  ...prev,
+                  playerCards: [...otherCards, ...dbCards],
+                };
+              });
+            })
+          );
         })
       );
     } else if (role === "admin") {

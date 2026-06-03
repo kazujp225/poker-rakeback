@@ -13,6 +13,7 @@ import {
 import { KycCard } from "./_components/kyc-card";
 import { Tier2Card } from "./_components/tier2-card";
 import { PlayerCardsCard } from "./_components/player-cards-card";
+import { registerPlayerCard } from "@/lib/actions/player-cards";
 
 export default function ProfilePage() {
   const { state, setState } = useMockStore();
@@ -172,7 +173,12 @@ export default function ProfilePage() {
       <PlayerCardsCard
         playerId={playerId}
         approvedRooms={approvedRooms}
-        onRegister={(roomId, cardNumber) => {
+        onRegister={async (roomId, cardNumber) => {
+          const res = await registerPlayerCard(roomId, cardNumber);
+          if (!res.success) {
+            toast(res.error || "カード番号の保存に失敗しました", "danger");
+            return;
+          }
           setState((prev) => {
             const now = new Date().toISOString();
             const existing = prev.playerCards.find((pc) => pc.playerId === playerId && pc.roomId === roomId);
@@ -181,7 +187,7 @@ export default function ProfilePage() {
               : [
                   ...prev.playerCards,
                   {
-                    id: `pc-${nanoid(8)}`,
+                    id: res.data?.cardId || `pc-${nanoid(8)}`,
                     playerId,
                     roomId,
                     cardNumber,

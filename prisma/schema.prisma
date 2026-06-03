@@ -40,6 +40,7 @@ model PokerRoom {
   rateOptions      RateOption[]
   shopStaffs       ShopStaff[]
   sessions         Session[]
+  playerCards      PlayerCard[]
 
   @@index([countryId, status])
   @@map("poker_rooms")
@@ -102,6 +103,7 @@ model Player {
   kycVerifications    KycVerification[]
   promoApplications   PromoApplication[]
   exchangeRequests    PointExchangeRequest[]
+  playerCards         PlayerCard[]
 
   @@map("players")
 }
@@ -420,6 +422,27 @@ model PlayerAvailability {
 
   @@index([playerId, endDate])
   @@map("player_availabilities")
+}
+
+// ============================================================================
+// プレイヤーズカード番号
+// ============================================================================
+
+model PlayerCard {
+  id                    String   @id @default(cuid())
+  playerId              String
+  roomId                String
+  cardNumber            String
+  registeredByActorType String   // player | admin | shop_staff
+  registeredByActorId   String
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  player                Player    @relation(fields: [playerId], references: [id])
+  room                  PokerRoom @relation(fields: [roomId], references: [id])
+
+  @@unique([playerId, roomId])
+  @@map("player_cards")
 }
 
 // ============================================================================
