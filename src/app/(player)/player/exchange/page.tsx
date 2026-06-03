@@ -7,7 +7,7 @@ import { toast } from "@/components/ui/toaster";
 import { ConfirmModal } from "@/components/ui/modal";
 import { StatusPill } from "@/components/ui/status-pill";
 import { formatJst } from "@/lib/mock-store/selectors";
-import { createExchangeRequest, getMyExchangeRequests } from "@/lib/actions/exchange";
+import { createExchangeRequest, getMyExchangeRequests, getExchangeMenus } from "@/lib/actions/exchange";
 import { getPlayerPointsSummary } from "@/lib/actions/points";
 
 function CategoryPill({ category }: { category: string }) {
@@ -34,21 +34,22 @@ export default function ExchangePage() {
   // DBからのデータ用ステート
   const [balance, setBalance] = useState<number>(0);
   const [myRequests, setMyRequests] = useState<any[]>([]);
+  const [menus, setMenus] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
-
-  const menus = state.exchangeMenus.filter((m) => m.status === "active").sort((a, b) => a.sortOrder - b.sortOrder);
 
   const fetchData = async () => {
     if (auth.role !== "player") return;
     setIsLoading(true);
     try {
-      const [summary, reqs] = await Promise.all([
+      const [summary, reqs, dbMenus] = await Promise.all([
         getPlayerPointsSummary(auth.playerId),
         getMyExchangeRequests(),
+        getExchangeMenus(),
       ]);
       setBalance(summary.currentBalance);
       setMyRequests(reqs);
+      setMenus(dbMenus);
     } catch (e) {
       toast("データ取得に失敗しました", "danger");
     } finally {
@@ -224,7 +225,6 @@ export default function ExchangePage() {
           ) : (
             <div className="divide-y" style={{ borderColor: BORDER }}>
               {myRequests.map((r) => {
-                const menu = state.exchangeMenus.find((m) => m.id === r.menuId);
                 const statusLabels: Record<string, string> = {
                   requested: "申請中",
                   approved: "承認済",
@@ -238,7 +238,7 @@ export default function ExchangePage() {
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2 flex-wrap">
                           <span className="text-[13px] font-black">
-                            {menu?.name ?? "-"}
+                            {r.menu?.name ?? "-"}
                           </span>
                           <StatusPill status={r.status} label={statusLabels[r.status] ?? r.status} />
                         </div>

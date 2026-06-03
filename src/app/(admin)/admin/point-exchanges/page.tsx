@@ -128,10 +128,10 @@ export default function AdminPointExchangesPage() {
           ) : (
             requests.map((req) => {
               const player = req.player;
-              const menu = state.exchangeMenus.find((m) => m.id === req.menuId);
+              const menu = req.menu;
               return (
                 <TR key={req.id}>
-                  <TD className="text-[12px]">{formatJst(req.requestedAt.toISOString())}</TD>
+                  <TD className="text-[12px]">{formatJst(new Date(req.requestedAt).toISOString())}</TD>
                   <TD className="font-bold text-[#E5E7EB]">
                     {player?.screenName ?? "-"}
                   </TD>

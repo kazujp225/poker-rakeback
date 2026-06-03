@@ -446,8 +446,24 @@ model PlayerCard {
 }
 
 // ============================================================================
-// ポイント交換申請
+// ポイント交換メニューとポイント交換申請
 // ============================================================================
+
+model ExchangeMenu {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  pricePoints Int
+  category    String   // lodging | meal | other
+  status      String   @default("active") // active | archived
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  requests    PointExchangeRequest[]
+
+  @@map("exchange_menus")
+}
 
 model PointExchangeRequest {
   id                 String    @id @default(cuid())
@@ -460,7 +476,8 @@ model PointExchangeRequest {
   processedByAdminId String?
   note               String?
 
-  player             Player    @relation(fields: [playerId], references: [id])
+  player             Player       @relation(fields: [playerId], references: [id])
+  menu               ExchangeMenu @relation(fields: [menuId], references: [id])
 
   @@index([playerId])
   @@index([status])

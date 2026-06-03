@@ -246,6 +246,58 @@ export function MockStoreProvider({ children }: { children: React.ReactNode }) {
               });
             })
           );
+
+          // DBの交換メニュー情報をモックストアに同期
+          import("@/lib/actions/exchange").then(({ getExchangeMenus }) =>
+            getExchangeMenus().then((menus) => {
+              if (!menus) return;
+              setStateRaw((prev) => {
+                const dbMenus = menus.map((m) => ({
+                  id: m.id,
+                  name: m.name,
+                  description: m.description ?? undefined,
+                  pricePoints: m.pricePoints,
+                  category: m.category as any,
+                  status: m.status as any,
+                  sortOrder: m.sortOrder,
+                  updatedAt: m.updatedAt.toISOString(),
+                }));
+                return {
+                  ...prev,
+                  exchangeMenus: dbMenus,
+                };
+              });
+            })
+          );
+
+          // DBの交換申請情報をモックストアに同期
+          import("@/lib/actions/exchange").then(({ getMyExchangeRequests }) =>
+            getMyExchangeRequests().then((reqs) => {
+              if (!reqs) return;
+              setStateRaw((prev) => {
+                const dbReqs = reqs.map((r) => ({
+                  id: r.id,
+                  playerId: r.playerId,
+                  menuId: r.menuId,
+                  pointsUsed: r.pointsUsed,
+                  status: r.status as any,
+                  requestedAt: r.requestedAt.toISOString(),
+                  processedAt: r.processedAt?.toISOString() ?? undefined,
+                  processedByAdminId: r.processedByAdminId ?? undefined,
+                  note: r.note ?? undefined,
+                }));
+
+                const otherReqs = prev.exchangeRequests.filter(
+                  (er) => er.playerId !== profile.id
+                );
+
+                return {
+                  ...prev,
+                  exchangeRequests: [...otherReqs, ...dbReqs],
+                };
+              });
+            })
+          );
         })
       );
     } else if (role === "admin") {

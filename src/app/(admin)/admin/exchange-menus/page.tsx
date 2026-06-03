@@ -1,7 +1,6 @@
 "use client";
 
-import { useState } from "react";
-import { nanoid } from "nanoid";
+import { useEffect, useState } from "react";
 import { useMockStore } from "@/lib/mock-store/provider";
 import { PageContainer, PageHeader } from "@/components/ui/page";
 import { Button } from "@/components/ui/button";
@@ -10,14 +9,21 @@ import { Modal, ConfirmModal } from "@/components/ui/modal";
 import { FieldLabel, FormRow, Input, Select, Textarea } from "@/components/ui/input";
 import { toast } from "@/components/ui/toaster";
 import { DataTable, EmptyRow, TBody, TD, TH, THead, TR } from "@/components/ui/table";
-import type { ExchangeMenu } from "@/lib/mock-store/types";
+import type { ExchangeMenu } from "@/generated/prisma/client";
+import {
+  getAdminExchangeMenus,
+  createExchangeMenu,
+  updateExchangeMenu,
+} from "@/lib/actions/exchange";
 
-type MenuCategory = ExchangeMenu["category"];
+type MenuCategory = "lodging" | "meal" | "other";
 
 export default function AdminExchangeMenusPage() {
-  const { state, setState } = useMockStore();
+  const { state } = useMockStore();
   if (state.auth.role !== "admin") return null;
 
+  const [menus, setMenus] = useState<ExchangeMenu[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
   const [editing, setEditing] = useState<ExchangeMenu | null>(null);
   const [addOpen, setAddOpen] = useState(false);
   const [archiveTarget, setArchiveTarget] = useState<ExchangeMenu | null>(null);
@@ -27,6 +33,22 @@ export default function AdminExchangeMenusPage() {
   const [pricePoints, setPricePoints] = useState<number>(1000);
   const [category, setCategory] = useState<MenuCategory>("lodging");
   const [sortOrder, setSortOrder] = useState<number>(1);
+
+  async function loadMenus() {
+    setIsLoading(true);
+    try {
+      const data = await getAdminExchangeMenus();
+      setMenus(data);
+    } catch (error) {
+      toast(error instanceof Error ? error.message : "読み込みに失敗しました", "danger");
+    } finally {
+      setIsLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    loadMenus();
+  }, []);
 
   function resetForm() {
     setName("");
@@ -38,7 +60,7 @@ export default function AdminExchangeMenusPage() {
 
   function openAdd() {
     resetForm();
-    setSortOrder(state.exchangeMenus.length + 1);
+    setSortOrder(menus.length + 1);
     setAddOpen(true);
   }
 
@@ -47,87 +69,93 @@ export default function AdminExchangeMenusPage() {
     setName(menu.name);
     setDescription(menu.description ?? "");
     setPricePoints(menu.pricePoints);
-    setCategory(menu.category);
+    setCategory(menu.category as MenuCategory);
     setSortOrder(menu.sortOrder);
   }
 
-  function addMenu() {
+  async function addMenu() {
     if (!name.trim() || pricePoints <= 0) {
       toast("名称・ポイント価格を入力してください", "warning");
       return;
     }
-    const now = new Date().toISOString();
-    const menu: ExchangeMenu = {
-      id: `em-${nanoid(8)}`,
+    const result = await createExchangeMenu({
       name: name.trim(),
       description: description.trim() || undefined,
       pricePoints,
       category,
       sortOrder,
       status: "active",
-      updatedAt: now,
-    };
-    setState((prev) => ({ ...prev, exchangeMenus: [...prev.exchangeMenus, menu] }));
-    toast("メニューを追加しました", "success");
-    setAddOpen(false);
-    resetForm();
+    });
+    if (result.success) {
+      toast("メニューを追加しました", "success");
+      setAddOpen(false);
+      resetForm();
+      await loadMenus();
+    } else {
+      toast(result.error || "追加に失敗しました", "danger");
+    }
   }
 
-  function saveEdit() {
+  async function saveEdit() {
     if (!editing) return;
     if (!name.trim() || pricePoints <= 0) {
       toast("名称・ポイント価格を入力してください", "warning");
       return;
     }
-    const now = new Date().toISOString();
-    const id = editing.id;
-    setState((prev) => ({
-      ...prev,
-      exchangeMenus: prev.exchangeMenus.map((m) =>
-        m.id === id
-          ? {
-              ...m,
-              name: name.trim(),
-              description: description.trim() || undefined,
-              pricePoints,
-              category,
-              sortOrder,
-              updatedAt: now,
-            }
-          : m
-      ),
-    }));
-    toast("メニューを更新しました", "success");
-    setEditing(null);
-    resetForm();
+    const result = await updateExchangeMenu(editing.id, {
+      name: name.trim(),
+      description: description.trim() || undefined,
+      pricePoints,
+      category,
+      sortOrder,
+      status: editing.status as "active" | "archived",
+    });
+    if (result.success) {
+      toast("メニューを更新しました", "success");
+      setEditing(null);
+      resetForm();
+      await loadMenus();
+    } else {
+      toast(result.error || "更新に失敗しました", "danger");
+    }
   }
 
-  function archive(menu: ExchangeMenu) {
-    setState((prev) => ({
-      ...prev,
-      exchangeMenus: prev.exchangeMenus.map((m) =>
-        m.id === menu.id
-          ? { ...m, status: "archived", updatedAt: new Date().toISOString() }
-          : m
-      ),
-    }));
-    toast(`${menu.name} をアーカイブしました`, "info");
-    setArchiveTarget(null);
+  async function archive(menu: ExchangeMenu) {
+    const result = await updateExchangeMenu(menu.id, {
+      name: menu.name,
+      description: menu.description || undefined,
+      pricePoints: menu.pricePoints,
+      category: menu.category as any,
+      sortOrder: menu.sortOrder,
+      status: "archived",
+    });
+    if (result.success) {
+      toast(`${menu.name} をアーカイブしました`, "info");
+      setArchiveTarget(null);
+      await loadMenus();
+    } else {
+      toast(result.error || "アーカイブに失敗しました", "danger");
+    }
   }
 
-  function restore(menu: ExchangeMenu) {
-    setState((prev) => ({
-      ...prev,
-      exchangeMenus: prev.exchangeMenus.map((m) =>
-        m.id === menu.id
-          ? { ...m, status: "active", updatedAt: new Date().toISOString() }
-          : m
-      ),
-    }));
-    toast(`${menu.name} を復帰しました`, "success");
+  async function restore(menu: ExchangeMenu) {
+    const result = await updateExchangeMenu(menu.id, {
+      name: menu.name,
+      description: menu.description || undefined,
+      pricePoints: menu.pricePoints,
+      category: menu.category as any,
+      sortOrder: menu.sortOrder,
+      status: "active",
+    });
+    if (result.success) {
+      toast(`${menu.name} を復帰しました`, "success");
+      await loadMenus();
+    } else {
+      toast(result.error || "復帰に失敗しました", "danger");
+    }
   }
 
-  const sortedMenus = [...state.exchangeMenus].sort((a, b) => a.sortOrder - b.sortOrder);
+  const sortedMenus = [...menus].sort((a, b) => a.sortOrder - b.sortOrder);
 
   return (
     <PageContainer>

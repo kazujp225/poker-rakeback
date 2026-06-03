@@ -2,7 +2,115 @@
 
 import { db } from "@/lib/db"
 import { requireAuth, requirePlayer } from "@/lib/auth/require-role"
+import { z } from "zod"
 import type { ActionResult } from "./types"
+
+// ---------------------------------------------------------------------------
+// 交換メニューマスタ管理 (Admin / General)
+// ---------------------------------------------------------------------------
+
+const menuSchema = z.object({
+  name: z.string().min(1).max(120),
+  description: z.string().max(400).optional(),
+  pricePoints: z.number().int().positive(),
+  category: z.enum(["lodging", "meal", "other"]),
+  status: z.enum(["active", "archived"]),
+  sortOrder: z.number().int().min(0),
+})
+
+type MenuInput = z.infer<typeof menuSchema>
+
+export async function getExchangeMenus() {
+  return db.exchangeMenu.findMany({
+    where: { status: "active" },
+    orderBy: { sortOrder: "asc" },
+  })
+}
+
+export async function getAdminExchangeMenus() {
+  const user = await requireAuth()
+  if (user.role !== "admin") {
+    throw new Error("この操作の権限がありません")
+  }
+  return db.exchangeMenu.findMany({
+    orderBy: { sortOrder: "asc" },
+  })
+}
+
+export async function createExchangeMenu(input: MenuInput): Promise<ActionResult<{ id: string }>> {
+  const user = await requireAuth()
+  if (user.role !== "admin") {
+    return { success: false, error: "この操作の権限がありません" }
+  }
+
+  const parsed = menuSchema.safeParse(input)
+  if (!parsed.success) {
+    return { success: false, error: "入力内容を確認してください" }
+  }
+
+  const d = parsed.data
+  try {
+    const item = await db.exchangeMenu.create({
+      data: {
+        name: d.name,
+        description: d.description || null,
+        pricePoints: d.pricePoints,
+        category: d.category,
+        status: d.status,
+        sortOrder: d.sortOrder,
+      },
+    })
+    return { success: true, data: { id: item.id } }
+  } catch (e) {
+    return { success: false, error: e instanceof Error ? e.message : "作成に失敗しました" }
+  }
+}
+
+export async function updateExchangeMenu(id: string, input: MenuInput): Promise<ActionResult> {
+  const user = await requireAuth()
+  if (user.role !== "admin") {
+    return { success: false, error: "この操作の権限がありません" }
+  }
+
+  const parsed = menuSchema.safeParse(input)
+  if (!parsed.success) {
+    return { success: false, error: "入力内容を確認してください" }
+  }
+
+  const d = parsed.data
+  try {
+    await db.exchangeMenu.update({
+      where: { id },
+      data: {
+        name: d.name,
+        description: d.description || null,
+        pricePoints: d.pricePoints,
+        category: d.category,
+        status: d.status,
+        sortOrder: d.sortOrder,
+      },
+    })
+    return { success: true, data: undefined }
+  } catch (e) {
+    return { success: false, error: e instanceof Error ? e.message : "更新に失敗しました" }
+  }
+}
+
+export async function deleteExchangeMenu(id: string): Promise<ActionResult> {
+  const user = await requireAuth()
+  if (user.role !== "admin") {
+    return { success: false, error: "この操作の権限がありません" }
+  }
+
+  try {
+    await db.exchangeMenu.delete({
+      where: { id },
+    })
+    return { success: true, data: undefined }
+  } catch (e) {
+    return { success: false, error: e instanceof Error ? e.message : "削除に失敗しました" }
+  }
+}
 
 // ---------------------------------------------------------------------------
 // 申請 (Player)
@@ -17,6 +125,20 @@ export async function createExchangeRequest(
 
   try {
     const result = await db.$transaction(async (tx) => {
+      // 0. メニューの検証 (DBの正しい値を確認)
+      const menu = await tx.exchangeMenu.findUnique({
+        where: { id: menuId },
+      })
+      if (!menu) {
+        throw new Error("メニューが見つかりません")
+      }
+      if (menu.status !== "active") {
+        throw new Error("このメニューは現在無効です")
+      }
+      if (menu.pricePoints !== pointsUsed) {
+        throw new Error("ポイント数が一致しません")
+      }
+
       // 1. 最新の残高を取得
       const latest = await tx.pointLedgerEntry.findFirst({
         where: {
@@ -42,7 +164,7 @@ export async function createExchangeRequest(
         },
       })
 
-      // 3. PointLedgerEntryを作成 (残高差し引きの予約)
+      // 3. PointLedgerEntryを作成 (残残高差し引きの予約)
       const balanceAfter = currentBalance - pointsUsed
       await tx.pointLedgerEntry.create({
         data: {
@@ -53,7 +175,7 @@ export async function createExchangeRequest(
           relatedExchangeId: request.id,
           status: "applied",
           effectiveAt: new Date(),
-          note: menuName,
+          note: menu.name, // DBからの正しい名前を使用
         },
       })
 
@@ -76,6 +198,9 @@ export async function getMyExchangeRequests() {
   return db.pointExchangeRequest.findMany({
     where: { playerId: user.id },
     orderBy: { requestedAt: "desc" },
+    include: {
+      menu: true,
+    },
   })
 }
 
@@ -102,6 +227,7 @@ export async function getAdminExchangeRequests(filter: string = "requested") {
           email: true,
         },
       },
+      menu: true,
     },
   })
 }
