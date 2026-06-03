@@ -23,7 +23,7 @@ test("ジャーニーC: 管理者操作 (管理者 一郎)", async ({ page }) =>
   // 2. /admin/dashboard、サマリーカード表示
   await page.waitForURL(/\/admin\/dashboard/, { timeout: 10_000 });
   await expect(page.getByRole("heading", { name: "ダッシュボード" })).toBeVisible();
-  await expect(page.getByText("稼働中プレイヤー")).toBeVisible();
+  await expect(page.getByText("登録プレイヤー")).toBeVisible();
 
   // 3. /admin/promo-applications に移動、pendingのkenta_bluffの申込が表示
   await page.goto("/admin/promo-applications");

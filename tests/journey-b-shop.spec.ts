@@ -22,7 +22,7 @@ test("ジャーニーB: 店舗スタッフ席操作 (Juan / Metro + Maria / Sola
 
   // /shop/dashboard 遷移
   await page.waitForURL(/\/shop\/dashboard/, { timeout: 10_000 });
-  await expect(page.getByRole("heading", { name: "席ダッシュボード" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "フロア管理" })).toBeVisible();
 
   // テーブルタブが表示されている（Metro には Table 1-3 がある）
   const tableTab2 = page.locator("button").filter({ hasText: /Table 2/ });
