@@ -1,7 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { nanoid } from "nanoid";
+import { useEffect, useMemo, useState } from "react";
 import { useMockStore } from "@/lib/mock-store/provider";
 import { PageContainer, PageHeader } from "@/components/ui/page";
 import { Card } from "@/components/ui/card";
@@ -11,10 +10,18 @@ import { DataTable, EmptyRow, TBody, TD, TH, THead, TR } from "@/components/ui/t
 import { ConfirmModal, Modal } from "@/components/ui/modal";
 import { FieldLabel, FormRow, Input } from "@/components/ui/input";
 import { toast } from "@/components/ui/toaster";
-import type { PokerTable } from "@/lib/mock-store/types";
+import type { PokerTable } from "@/generated/prisma/client";
+import {
+  createTable,
+  getTables,
+  updateTable,
+  archiveTable,
+} from "@/lib/actions/master";
 
 export default function ShopTablesPage() {
-  const { state, setState } = useMockStore();
+  const { state } = useMockStore();
+  const [tables, setTables] = useState<PokerTable[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
   const [createOpen, setCreateOpen] = useState(false);
   const [editTarget, setEditTarget] = useState<PokerTable | null>(null);
   const [archiveTarget, setArchiveTarget] = useState<PokerTable | null>(null);
@@ -24,19 +31,34 @@ export default function ShopTablesPage() {
   if (state.auth.role !== "shop_staff") return null;
   const roomId = state.auth.roomId;
 
-  const tables = useMemo(() => {
-    return state.tables
-      .filter((t) => t.roomId === roomId)
-      .slice()
-      .sort((a, b) => a.sortOrder - b.sortOrder);
-  }, [state.tables, roomId]);
+  async function loadTables() {
+    setIsLoading(true);
+    try {
+      const data = await getTables(roomId);
+      setTables(data);
+    } catch (error) {
+      toast("テーブル情報の取得に失敗しました", "danger");
+    } finally {
+      setIsLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    if (roomId) {
+      loadTables();
+    }
+  }, [roomId]);
+
+  const sortedTables = useMemo(() => {
+    return [...tables].sort((a, b) => a.sortOrder - b.sortOrder);
+  }, [tables]);
 
   function openCreate() {
     setForm({ name: "", seatCount: 9 });
     setCreateOpen(true);
   }
 
-  function submitCreate() {
+  async function submitCreate() {
     const name = form.name.trim();
     if (!name) {
       toast("テーブル名を入力してください", "warning");
@@ -46,21 +68,20 @@ export default function ShopTablesPage() {
       toast("席数は1〜20の範囲で指定してください", "warning");
       return;
     }
-    setState((prev) => {
-      const sameRoom = prev.tables.filter((t) => t.roomId === roomId);
-      const maxOrder = sameRoom.reduce((m, t) => Math.max(m, t.sortOrder), 0);
-      const newTable: PokerTable = {
-        id: `t-${nanoid(8)}`,
-        roomId,
-        name,
-        seatCount: form.seatCount,
-        sortOrder: maxOrder + 1,
-        status: "active",
-      };
-      return { ...prev, tables: [...prev.tables, newTable] };
+    const maxOrder = tables.reduce((m, t) => Math.max(m, t.sortOrder), 0);
+    const result = await createTable({
+      roomId,
+      name,
+      seatCount: form.seatCount,
+      sortOrder: maxOrder + 1,
     });
-    toast("テーブルを追加しました", "success");
-    setCreateOpen(false);
+    if (result.success) {
+      toast("テーブルを追加しました", "success");
+      setCreateOpen(false);
+      await loadTables();
+    } else {
+      toast(result.error || "テーブル追加に失敗しました", "danger");
+    }
   }
 
   function openEdit(t: PokerTable) {
@@ -68,7 +89,7 @@ export default function ShopTablesPage() {
     setForm({ name: t.name, seatCount: t.seatCount });
   }
 
-  function submitEdit() {
+  async function submitEdit() {
     if (!editTarget) return;
     const name = form.name.trim();
     if (!name) {
@@ -79,38 +100,43 @@ export default function ShopTablesPage() {
       toast("席数は1〜20の範囲で指定してください", "warning");
       return;
     }
-    setState((prev) => ({
-      ...prev,
-      tables: prev.tables.map((t) =>
-        t.id === editTarget.id ? { ...t, name, seatCount: form.seatCount } : t
-      ),
-    }));
-    toast("テーブル情報を更新しました", "success");
-    setEditTarget(null);
+    const result = await updateTable(editTarget.id, roomId, {
+      name,
+      seatCount: form.seatCount,
+    });
+    if (result.success) {
+      toast("テーブル情報を更新しました", "success");
+      setEditTarget(null);
+      await loadTables();
+    } else {
+      toast(result.error || "テーブル更新に失敗しました", "danger");
+    }
   }
 
-  function submitArchive() {
+  async function submitArchive() {
     if (!archiveTarget) return;
-    setState((prev) => ({
-      ...prev,
-      tables: prev.tables.map((t) =>
-        t.id === archiveTarget.id ? { ...t, status: "archived" } : t
-      ),
-    }));
-    toast("テーブルをアーカイブしました", "info");
-    setArchiveTarget(null);
+    const result = await archiveTable(archiveTarget.id, roomId);
+    if (result.success) {
+      toast("テーブルをアーカイブしました", "info");
+      setArchiveTarget(null);
+      await loadTables();
+    } else {
+      toast(result.error || "アーカイブに失敗しました", "danger");
+    }
   }
 
-  function submitRestore() {
+  async function submitRestore() {
     if (!restoreTarget) return;
-    setState((prev) => ({
-      ...prev,
-      tables: prev.tables.map((t) =>
-        t.id === restoreTarget.id ? { ...t, status: "active" } : t
-      ),
-    }));
-    toast("テーブルを復帰しました", "success");
-    setRestoreTarget(null);
+    const result = await updateTable(restoreTarget.id, roomId, {
+      status: "active",
+    });
+    if (result.success) {
+      toast("テーブルを復帰しました", "success");
+      setRestoreTarget(null);
+      await loadTables();
+    } else {
+      toast(result.error || "復帰に失敗しました", "danger");
+    }
   }
 
   return (
@@ -125,7 +151,11 @@ export default function ShopTablesPage() {
         }
       />
 
-      {tables.length === 0 ? (
+      {isLoading ? (
+        <Card>
+          <p className="text-[14px] text-[#6B7280]">読み込み中...</p>
+        </Card>
+      ) : sortedTables.length === 0 ? (
         <Card>
           <p className="text-[14px] text-[#6B7280]">テーブルがまだありません。右上から追加してください。</p>
         </Card>
@@ -141,8 +171,7 @@ export default function ShopTablesPage() {
             </TR>
           </THead>
           <TBody>
-            {tables.length === 0 && <EmptyRow colSpan={5}>テーブルがありません</EmptyRow>}
-            {tables.map((t) => (
+            {sortedTables.map((t) => (
               <TR key={t.id}>
                 <TD className="tabular-nums">{t.sortOrder}</TD>
                 <TD className="font-bold text-[#E5E7EB]">{t.name}</TD>

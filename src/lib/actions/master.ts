@@ -130,7 +130,7 @@ export async function createTable(
 
 export async function getTables(roomId: string) {
   return db.pokerTable.findMany({
-    where: { roomId, status: "active" },
+    where: { roomId },
     orderBy: { sortOrder: "asc" },
   })
 }
@@ -138,7 +138,7 @@ export async function getTables(roomId: string) {
 export async function updateTable(
   id: string,
   roomId: string,
-  input: { name?: string; seatCount?: number; sortOrder?: number },
+  input: { name?: string; seatCount?: number; sortOrder?: number; status?: string },
 ): Promise<ActionResult> {
   await requireShopContext(roomId)
   try {
