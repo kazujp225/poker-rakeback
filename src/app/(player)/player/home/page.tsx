@@ -180,14 +180,6 @@ export default function PlayerHomePage() {
           </div>
           <div className="grid gap-2">
             <Link
-              href="/"
-              className="flex items-center justify-between rounded-[4px] border px-4 py-3 text-[13px] font-bold transition-colors"
-              style={{ borderColor: BORDER }}
-            >
-              <span>トップページ・ニュース</span>
-              <span style={{ color: PINK }}>→</span>
-            </Link>
-            <Link
               href="/player/session"
               className="flex items-center justify-between rounded-[4px] border px-4 py-3 text-[13px] font-bold transition-colors"
               style={{ borderColor: BORDER }}
