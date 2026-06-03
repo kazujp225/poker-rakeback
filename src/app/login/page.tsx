@@ -96,7 +96,7 @@ function LoginPageInner() {
           }
         } else {
           // タイミング問題でセッションが取れなかった場合のフォールバック推測
-          const emailLower = loginEmail.toLowerCase();
+          const emailLower = (loginEmail || "").toLowerCase();
           if (emailLower.includes("staff")) {
             redirectTo = "/shop/dashboard";
           } else if (emailLower.includes("admin")) {

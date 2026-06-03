@@ -4,6 +4,8 @@ import { useAuth } from "@/lib/hooks/use-auth";
 import { INK, PINK } from "@/lib/theme";
 import { AppFrame, UnauthenticatedMessage } from "@/components/app-frame";
 
+import { useState, useEffect } from "react";
+
 const tabs = [
   { href: "/shop/dashboard", label: "席", labelEn: "SEAT" },
   { href: "/shop/promo-approvals", label: "認証", labelEn: "AUTH" },
@@ -12,7 +14,20 @@ const tabs = [
 ] as const;
 
 export function ShopFrame({ children }: { children: React.ReactNode }) {
-  const { user, isAuthenticated, signOut } = useAuth();
+  const { user, isAuthenticated, isLoading, signOut } = useAuth();
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  if (!mounted || isLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center" style={{ background: "#0B0E11", color: INK }}>
+        <p className="text-[13px] text-[#6B7280]">読み込み中...</p>
+      </div>
+    );
+  }
 
   if (!isAuthenticated || user?.role !== "shop_staff") {
     return <UnauthenticatedMessage message="店舗スタッフとしてログインしてください。" />;
