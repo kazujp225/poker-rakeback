@@ -28,11 +28,13 @@ export function MockResetButton() {
         open={open}
         onClose={() => setOpen(false)}
         onConfirm={async () => {
-          resetAll();
           setOpen(false);
-          await signOut({ redirect: false });
-          toast("ログアウトしました", "info");
-          router.push("/login");
+          // localStorageのクリア（モックのリセット）
+          if (typeof window !== "undefined") {
+            window.localStorage.removeItem("poker-rakeback-mock-store");
+          }
+          // NextAuthのログアウトを行い、ログイン画面へフルリダイレクト（リロード）
+          await signOut({ callbackUrl: "/login" });
         }}
         title="ログアウトしますか？"
         description="ブラウザのローカルキャッシュがクリアされ、ログイン画面に戻ります。"
