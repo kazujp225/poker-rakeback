@@ -106,8 +106,12 @@ export function MainColumn({
                 <br />
                 BANANA.
               </h1>
-              <p className="relative z-10 mt-4 max-w-[28rem] text-[15px] leading-8" style={{ color: INK, opacity: 0.82 }}>
+              <p
+                className="relative z-10 mt-4 max-w-[28rem] text-[15px] leading-8"
+                style={{ color: INK, opacity: 0.82, wordBreak: "auto-phrase" }}
+              >
                 海外ポーカールームでのプレイ時間を、円建てポイントへ。
+                <br />
                 ニュースやキャンペーンを縦スクロールでお届けします。
               </p>
 
