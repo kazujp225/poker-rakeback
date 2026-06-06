@@ -30,7 +30,15 @@ export async function POST(req: NextRequest) {
     const user = await requirePlayer();
     const playerId = user.id;
 
-    const formData = await req.formData();
+    let formData: FormData;
+    try {
+      formData = await req.formData();
+    } catch {
+      return NextResponse.json(
+        { error: "ファイルは10MB以下にしてください" },
+        { status: 400 }
+      );
+    }
     const passportFile = formData.get("passport") as File | null;
     const selfieFile = formData.get("selfie") as File | null;
 
