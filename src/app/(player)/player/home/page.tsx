@@ -87,14 +87,10 @@ export default function PlayerHomePage() {
   const warnings = uniqueAvailabilities
     .map((av) => {
       if (!av || !av.endDate) return null;
-      const days = daysUntil(av.endDate);
-      const isPast = days < 0;
 
-      // 過去の予定の場合、現在その国でアクティブなセッションがある時のみ警告バナーを出す
-      if (isPast) {
-        const isCurrentlyPlayingInCountry = activeCountryId === av.countryId;
-        if (!isCurrentlyPlayingInCountry) return null;
-      }
+      // 現在その国でアクティブなセッションがある時のみ警告バナーを出す
+      const isCurrentlyPlayingInCountry = activeCountryId === av.countryId;
+      if (!isCurrentlyPlayingInCountry) return null;
 
       const warn = getEndDateWarning(av.endDate);
       if (!warn || !warn.level) return null;

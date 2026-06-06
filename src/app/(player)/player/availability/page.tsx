@@ -292,17 +292,10 @@ export default function AvailabilityPage() {
                 const isEditing = editingId === a.id;
                 const country = countries.find((c) => c.id === a.countryId);
 
-                // 過去の予定の場合、現在その国でアクティブなセッションがある時のみ警告バナーを出す
-                const days = daysUntil(a.endDate);
-                const isPast = days < 0;
-                let shouldShowWarning = !!warning.level;
-                if (isPast && warning.level) {
-                  const activeCountryId = activeSession?.room?.countryId;
-                  const isCurrentlyPlayingInCountry = activeCountryId === a.countryId;
-                  if (!isCurrentlyPlayingInCountry) {
-                    shouldShowWarning = false;
-                  }
-                }
+                // 現在その国でアクティブなセッションがある時のみ警告バナーを出す
+                const activeCountryId = activeSession?.room?.countryId;
+                const isCurrentlyPlayingInCountry = activeCountryId === a.countryId;
+                const shouldShowWarning = !!warning.level && isCurrentlyPlayingInCountry;
 
                 return (
                   <div key={a.id} className="px-4 py-3.5">
