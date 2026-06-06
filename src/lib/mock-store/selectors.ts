@@ -43,11 +43,10 @@ export function getActiveSessionsInRoom(state: MockState, roomId: string): Sessi
 }
 
 export function getPlayerBalance(state: MockState, playerId: string): number {
-  const entries = state.ledger
-    .filter((e) => e.playerId === playerId && e.status === "applied")
-    .sort((a, b) => (a.createdAt < b.createdAt ? -1 : 1));
-  if (entries.length === 0) return 0;
-  return entries[entries.length - 1].balanceAfter;
+  const entries = state.ledger.filter(
+    (e) => e.playerId === playerId && (e.status === "applied" || e.status === "approved")
+  );
+  return entries.reduce((sum, e) => sum + e.pointsDelta, 0);
 }
 
 export function getPendingPointsOfPlayer(state: MockState, playerId: string): number {

@@ -16,15 +16,14 @@ async function getPlayerBalanceWithTx(
   client: { pointLedgerEntry: typeof db.pointLedgerEntry },
   playerId: string,
 ): Promise<number> {
-  const latest = await client.pointLedgerEntry.findFirst({
+  const agg = await client.pointLedgerEntry.aggregate({
     where: {
       playerId,
       status: { in: ["approved", "applied"] },
     },
-    orderBy: { createdAt: "desc" },
-    select: { balanceAfter: true },
+    _sum: { pointsDelta: true },
   })
-  return latest?.balanceAfter ?? 0
+  return agg._sum.pointsDelta ?? 0
 }
 
 // ---------------------------------------------------------------------------
