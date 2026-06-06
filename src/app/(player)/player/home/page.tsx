@@ -12,6 +12,21 @@ import {
   getRoomById,
 } from "@/lib/mock-store/selectors";
 
+function daysUntil(dateStr: string): number {
+  const target = new Date(dateStr + "T00:00:00");
+  const now = new Date();
+  now.setHours(0, 0, 0, 0);
+  return Math.ceil((target.getTime() - now.getTime()) / (24 * 3600 * 1000));
+}
+
+function getEndDateWarning(endDate: string): { level: "danger" | "warning" | null; message: string } {
+  const days = daysUntil(endDate);
+  if (days < -7) return { level: "danger", message: `終了日から${Math.abs(days)}日経過 — プロモ終了済み` };
+  if (days < 0) return { level: "warning", message: `終了日から${Math.abs(days)}日経過（猶予あと${7 + days}日）` };
+  if (days <= 7) return { level: "warning", message: `終了日まであと${days}日` };
+  return { level: null, message: "" };
+}
+
 export default function PlayerHomePage() {
   const { state } = useMockStore();
   const { auth } = state;
@@ -50,6 +65,46 @@ export default function PlayerHomePage() {
   const anyApproved = approvedRooms.length > 0;
   const balance = getPlayerBalance(state, playerId);
   const pendingPts = getPendingPointsOfPlayer(state, playerId);
+
+  // 稼働予定の警告を取得
+  const userAvailabilities = (state.availabilities ?? []).filter(
+    (av) => av && av.playerId === playerId
+  );
+  const uniqueAvailabilities = Array.from(
+    new Map(
+      userAvailabilities.map((av) => {
+        const id = av?.id || "";
+        const originalId = id.includes("-") ? id.split("-")[0] : id;
+        return [originalId, av];
+      })
+    ).values()
+  );
+
+  const activeCountryId = active
+    ? state.rooms.find((r) => r.id === active.roomId)?.countryId
+    : null;
+
+  const warnings = uniqueAvailabilities
+    .map((av) => {
+      if (!av || !av.endDate) return null;
+      const days = daysUntil(av.endDate);
+      const isPast = days < 0;
+
+      // 過去の予定の場合、現在その国でアクティブなセッションがある時のみ警告バナーを出す
+      if (isPast) {
+        const isCurrentlyPlayingInCountry = activeCountryId === av.countryId;
+        if (!isCurrentlyPlayingInCountry) return null;
+      }
+
+      const warn = getEndDateWarning(av.endDate);
+      if (!warn || !warn.level) return null;
+      const country = (state.countries ?? []).find((c) => c && c.id === av.countryId);
+      return {
+        level: warn.level,
+        message: `${country?.name ?? "登録国"}: ${warn.message}`,
+      };
+    })
+    .filter((w): w is { level: "danger" | "warning"; message: string } => w !== null);
 
   // 次の行動カード
   let nextTitle = "";
@@ -102,6 +157,46 @@ export default function PlayerHomePage() {
             {player.screenName}さん、お帰りなさい
           </p>
         </div>
+
+        {/* 終了日警告バナー（大きく出す） */}
+        {warnings.map((warn, i) => (
+          <div
+            key={i}
+            className="mb-6 rounded-[8px] border-l-[6px] p-5 flex items-start gap-3.5"
+            style={{
+              borderColor: warn.level === "danger" ? "#E8192C" : "#EAB308",
+              background: warn.level === "danger" ? "rgba(232, 25, 44, 0.12)" : "rgba(234, 179, 8, 0.12)",
+              color: INK,
+            }}
+          >
+            <span className="text-[20px] shrink-0 leading-none mt-0.5">
+              {warn.level === "danger" ? "⚠️" : "💡"}
+            </span>
+            <div className="flex-1">
+              <h3
+                className="text-[14px] font-black tracking-wide"
+                style={{ color: warn.level === "danger" ? "#FF808B" : "#FDE047" }}
+              >
+                {warn.level === "danger" ? "稼働予定終了（プロモ終了）" : "稼働予定の終了が近づいています"}
+              </h3>
+              <p className="mt-1 text-[13px] font-bold opacity-90 leading-relaxed">
+                {warn.message}
+              </p>
+              <div className="mt-3">
+                <Link
+                  href="/player/availability"
+                  className="inline-flex h-8 items-center justify-center rounded-full px-4 text-[11px] font-black tracking-wider transition-opacity hover:opacity-80"
+                  style={{
+                    background: warn.level === "danger" ? "#E8192C" : "#EAB308",
+                    color: warn.level === "danger" ? "#FFF8F6" : "#0B0E11",
+                  }}
+                >
+                  予定を変更する
+                </Link>
+              </div>
+            </div>
+          </div>
+        ))}
 
         {/* Next Action Card */}
         <div

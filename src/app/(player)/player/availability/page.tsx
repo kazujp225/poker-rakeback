@@ -51,6 +51,7 @@ export default function AvailabilityPage() {
 
   const [countries, setCountries] = useState<Country[]>([]);
   const [availabilities, setAvailabilities] = useState<PlayerAvailability[]>([]);
+  const [activeSession, setActiveSession] = useState<any | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -70,12 +71,16 @@ export default function AvailabilityPage() {
 
   const fetchData = useCallback(async () => {
     if (!playerId) return;
-    const [cs, avs] = await Promise.all([
+    const [cs, avs, activeSess] = await Promise.all([
       getActiveCountries(),
       getMyAvailabilities(playerId),
+      import("@/lib/actions/sessions").then(({ getActiveSessionWithDetails }) =>
+        getActiveSessionWithDetails(playerId)
+      ),
     ]);
     setCountries(cs);
     setAvailabilities(avs);
+    setActiveSession(activeSess);
     if (cs.length > 0 && !countryId) setCountryId(cs[0].id);
   }, [playerId, countryId]);
 
@@ -286,10 +291,23 @@ export default function AvailabilityPage() {
                 const warning = getEndDateWarning(a.endDate);
                 const isEditing = editingId === a.id;
                 const country = countries.find((c) => c.id === a.countryId);
+
+                // 過去の予定の場合、現在その国でアクティブなセッションがある時のみ警告バナーを出す
+                const days = daysUntil(a.endDate);
+                const isPast = days < 0;
+                let shouldShowWarning = !!warning.level;
+                if (isPast && warning.level) {
+                  const activeCountryId = activeSession?.room?.countryId;
+                  const isCurrentlyPlayingInCountry = activeCountryId === a.countryId;
+                  if (!isCurrentlyPlayingInCountry) {
+                    shouldShowWarning = false;
+                  }
+                }
+
                 return (
                   <div key={a.id} className="px-4 py-3.5">
                     {/* 警告 */}
-                    {warning.level && (
+                    {shouldShowWarning && warning.level && (
                       <div
                         className="rounded-[3px] border px-3 py-2 mb-2 text-[12px] font-bold"
                         style={{
