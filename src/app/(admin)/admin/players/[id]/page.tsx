@@ -10,11 +10,12 @@ import { DataTable, EmptyRow, TBody, TD, TH, THead, TR } from "@/components/ui/t
 import { StageTag } from "@/components/ui/stage-tag";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
-import { FieldLabel, FormRow, Textarea } from "@/components/ui/input";
+import { FieldLabel, FormRow, Textarea, Input } from "@/components/ui/input";
 import { formatJst, formatJstDate, getCountryById } from "@/lib/mock-store/selectors";
 import type { RegistrationStage } from "@/lib/mock-store/types";
 import { approveKyc, rejectKyc } from "@/lib/actions/kyc";
 import { approvePromoApplication, rejectPromoApplication } from "@/lib/actions/promo-applications";
+import { createUnapprovedPointAllocation } from "@/lib/actions/points";
 
 type PlayerDetail = {
   id: string;
@@ -107,6 +108,15 @@ export default function AdminPlayerDetailPage({
   const [rejectPromoTarget, setRejectPromoTarget] = useState<string | null>(null);
 
   const [availabilities, setAvailabilities] = useState<any[]>([]);
+  const [allocations, setAllocations] = useState<any[]>([]);
+
+  // 新規未承認ポイントフォームの状態
+  const [promoIdInput, setPromoIdInput] = useState("PROMO-40H");
+  const [totalPointsInput, setTotalPointsInput] = useState("4000");
+  const [requiredHoursInput, setRequiredHoursInput] = useState("40");
+  const [pointsPerHourInput, setPointsPerHourInput] = useState("100");
+  const [formError, setFormError] = useState("");
+  const [formSuccess, setFormSuccess] = useState("");
 
   const fetchData = useCallback(() => {
     fetch(`/api/players/detail?id=${encodeURIComponent(id)}`)
@@ -118,12 +128,66 @@ export default function AdminPlayerDetailPage({
         if (data.sessions) setSessions(data.sessions);
         if (data.ledger) setLedger(data.ledger);
         if (data.availabilities) setAvailabilities(data.availabilities);
+        if (data.allocations) setAllocations(data.allocations);
       })
       .catch(() => {})
       .finally(() => setLoading(false));
   }, [id]);
 
   useEffect(() => { fetchData(); }, [fetchData]);
+
+  // totalPoints と requiredHours が変わったら pointsPerHour を自動計算
+  useEffect(() => {
+    const total = parseInt(totalPointsInput, 10);
+    const hours = parseInt(requiredHoursInput, 10);
+    if (!isNaN(total) && !isNaN(hours) && hours > 0) {
+      setPointsPerHourInput(Math.floor(total / hours).toString());
+    }
+  }, [totalPointsInput, requiredHoursInput]);
+
+  const handleGrantUnapprovedPoints = (e: React.FormEvent) => {
+    e.preventDefault();
+    setFormError("");
+    setFormSuccess("");
+
+    const totalPoints = parseInt(totalPointsInput, 10);
+    const requiredHours = parseInt(requiredHoursInput, 10);
+    const pointsPerHour = parseInt(pointsPerHourInput, 10);
+
+    if (!promoIdInput.trim()) {
+      setFormError("プロモーションIDを入力してください");
+      return;
+    }
+    if (isNaN(totalPoints) || totalPoints <= 0) {
+      setFormError("付与ポイントは正の整数を入力してください");
+      return;
+    }
+    if (isNaN(requiredHours) || requiredHours <= 0) {
+      setFormError("必要稼働時間は正の整数を入力してください");
+      return;
+    }
+    if (isNaN(pointsPerHour) || pointsPerHour <= 0) {
+      setFormError("時間あたりポイントは正の整数を入力してください");
+      return;
+    }
+
+    startTransition(async () => {
+      const res = await createUnapprovedPointAllocation({
+        playerId: id,
+        promotionId: promoIdInput,
+        totalPoints,
+        requiredHours,
+        pointsPerHour,
+      });
+
+      if (res.success) {
+        setFormSuccess("未承認ポイントを付与しました");
+        fetchData();
+      } else {
+        setFormError(res.error || "付与に失敗しました");
+      }
+    });
+  };
 
   if (loading) {
     return <PageContainer><p className="text-[13px] text-[#6B7280] py-8 text-center">読み込み中...</p></PageContainer>;
@@ -384,6 +448,107 @@ export default function AdminPlayerDetailPage({
             ))}
           </TBody>
         </DataTable>
+      </div>
+
+      {/* 未承認ポイント (事前配布プロモポイント) */}
+      <SectionHeader title="未承認ポイント（事前配布プロモ）" />
+      <div className="grid gap-6 lg:grid-cols-3 mb-8">
+        {/* 一覧テーブル (左側 2カラム) */}
+        <div className="lg:col-span-2">
+          <DataTable>
+            <THead>
+              <TR>
+                <TH>プロモーションID</TH>
+                <TH className="text-right">付与ポイント</TH>
+                <TH className="text-right">必要時間</TH>
+                <TH className="text-right">消化時間</TH>
+                <TH className="text-right">残ポイント</TH>
+                <TH>ステータス</TH>
+                <TH>登録日</TH>
+              </TR>
+            </THead>
+            <TBody>
+              {allocations.length === 0 && <EmptyRow colSpan={7}>付与済みの未承認ポイントはありません</EmptyRow>}
+              {allocations.map((a) => (
+                <TR key={a.id}>
+                  <TD className="font-mono text-[13px]">{a.promotionId}</TD>
+                  <TD className="text-right tabular-nums">{a.totalPoints.toLocaleString()} pt</TD>
+                  <TD className="text-right tabular-nums">{a.requiredHours} h</TD>
+                  <TD className="text-right tabular-nums">{a.completedHours} h</TD>
+                  <TD className="text-right tabular-nums font-bold text-[#E5E7EB]">{a.remainingPoints.toLocaleString()} pt</TD>
+                  <TD>
+                    {a.status === "active" && <StatusTag tone="info">アクティブ</StatusTag>}
+                    {a.status === "completed" && <StatusTag tone="success">完了</StatusTag>}
+                    {a.status === "inactive" && <StatusTag tone="danger">非アクティブ</StatusTag>}
+                  </TD>
+                  <TD className="text-[12px]">{formatJstDate(a.createdAt)}</TD>
+                </TR>
+              ))}
+            </TBody>
+          </DataTable>
+        </div>
+
+        {/* 付与フォーム (右側 1カラム) */}
+        <div>
+          <Card>
+            <h3 className="text-[15px] font-bold text-white mb-4">新規ポイント付与</h3>
+            {formError && (
+              <div className="p-3 mb-4 text-[13px] text-[#dc1e32] bg-[#dc1e32]/10 border border-[#dc1e32]/20 rounded">
+                {formError}
+              </div>
+            )}
+            {formSuccess && (
+              <div className="p-3 mb-4 text-[13px] text-[#00772f] bg-[#00772f]/10 border border-[#00772f]/20 rounded">
+                {formSuccess}
+              </div>
+            )}
+            <form onSubmit={handleGrantUnapprovedPoints}>
+              <FormRow>
+                <FieldLabel required>プロモーションID</FieldLabel>
+                <Input
+                  value={promoIdInput}
+                  onChange={(e) => setPromoIdInput(e.target.value)}
+                  placeholder="例: PROMO-40H"
+                  required
+                />
+              </FormRow>
+              <FormRow>
+                <FieldLabel required>付与ポイント (pt)</FieldLabel>
+                <Input
+                  type="number"
+                  value={totalPointsInput}
+                  onChange={(e) => setTotalPointsInput(e.target.value)}
+                  placeholder="例: 4000"
+                  required
+                />
+              </FormRow>
+              <FormRow>
+                <FieldLabel required>必要稼働時間 (時間)</FieldLabel>
+                <Input
+                  type="number"
+                  value={requiredHoursInput}
+                  onChange={(e) => setRequiredHoursInput(e.target.value)}
+                  placeholder="例: 40"
+                  required
+                />
+              </FormRow>
+              <FormRow>
+                <FieldLabel required>時間あたりポイント (pt/時間)</FieldLabel>
+                <Input
+                  type="number"
+                  value={pointsPerHourInput}
+                  onChange={(e) => setPointsPerHourInput(e.target.value)}
+                  placeholder="例: 100"
+                  required
+                />
+                <span className="text-[11px] text-[#6B7280] mt-1 block">※ 1時間稼働するごとに付与されるポイント数</span>
+              </FormRow>
+              <Button type="submit" className="w-full mt-2" disabled={isPending}>
+                {isPending ? "処理中..." : "ポイントを付与する"}
+              </Button>
+            </form>
+          </Card>
+        </div>
       </div>
 
       {/* Ledger */}

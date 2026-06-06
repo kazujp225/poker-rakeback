@@ -1,5 +1,6 @@
 "use server"
 
+import { z } from "zod"
 import { db } from "@/lib/db"
 import { requireAuth, requireAdmin, requirePlayer } from "@/lib/auth/require-role"
 import type { ActionResult } from "./types"
@@ -293,6 +294,49 @@ export async function getPlayerPointsSummary(playerId: string) {
     pendingCount: pendingGrant._count + pendingBonus._count,
     totalEarned: (earnedGrant._sum.pointsDelta ?? 0) + (earnedBonus._sum.pointsDelta ?? 0),
     expiresAt: latestExpiry?.expiresAt ?? null,
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Create Unapproved Point Allocation (Admin Only)
+// ---------------------------------------------------------------------------
+
+const createAllocationSchema = z.object({
+  playerId: z.string().min(1),
+  promotionId: z.string().min(1),
+  totalPoints: z.number().int().positive(),
+  pointsPerHour: z.number().int().positive(),
+  requiredHours: z.number().int().positive(),
+})
+
+export async function createUnapprovedPointAllocation(
+  input: z.infer<typeof createAllocationSchema>,
+): Promise<ActionResult> {
+  const user = await requireAdmin()
+  const parsed = createAllocationSchema.safeParse(input)
+  if (!parsed.success) {
+    return { success: false, error: "入力内容を確認してください" }
+  }
+
+  const { playerId, promotionId, totalPoints, pointsPerHour, requiredHours } = parsed.data
+
+  try {
+    await db.unapprovedPointAllocation.create({
+      data: {
+        playerId,
+        promotionId,
+        totalPoints,
+        remainingPoints: totalPoints,
+        pointsPerHour,
+        requiredHours,
+        completedHours: 0,
+        status: "active",
+      },
+    })
+    return { success: true, data: undefined }
+  } catch (e) {
+    const message = e instanceof Error ? e.message : "未承認ポイントの付与に失敗しました"
+    return { success: false, error: message }
   }
 }
 
