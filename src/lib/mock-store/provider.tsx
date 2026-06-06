@@ -257,6 +257,70 @@ export function MockStoreProvider({ children }: { children: React.ReactNode }) {
             })
           );
 
+          // DBのセッション（Sessions）情報をモックストアに同期
+          import("@/lib/actions/sessions").then(({ getActiveSessionWithDetails, getPlayerSessionHistory }) => {
+            Promise.all([
+              getActiveSessionWithDetails(profile.id),
+              getPlayerSessionHistory(profile.id, 30),
+            ]).then(([activeSess, historySess]) => {
+              setStateRaw((prev) => {
+                const dbSessions: any[] = [];
+                if (activeSess) {
+                  dbSessions.push({
+                    id: activeSess.id,
+                    playerId: activeSess.playerId,
+                    roomId: activeSess.roomId,
+                    status: activeSess.status,
+                    startedAt: activeSess.startedAt.toISOString(),
+                    endedAt: activeSess.endedAt?.toISOString() ?? null,
+                    totalPlayMinutes: activeSess.totalPlayMinutes ?? null,
+                    totalBreakMinutes: activeSess.totalBreakMinutes ?? null,
+                    endedByActorType: activeSess.endedByActorType ?? null,
+                    endedByActorId: activeSess.endedByActorId ?? null,
+                    currentTableId: activeSess.currentTableId ?? null,
+                    currentRateLabel: activeSess.currentRateLabel ?? null,
+                    currentRateAmountMinor: activeSess.currentRateAmountMinor ?? null,
+                    currentCurrencyCode: activeSess.currentCurrencyCode ?? null,
+                    currentSeatNo: activeSess.currentSeatNo ?? null,
+                    createdAt: activeSess.createdAt.toISOString(),
+                    updatedAt: activeSess.updatedAt.toISOString(),
+                  });
+                }
+                for (const s of historySess || []) {
+                  if (activeSess && s.id === activeSess.id) continue;
+                  dbSessions.push({
+                    id: s.id,
+                    playerId: s.playerId,
+                    roomId: s.roomId,
+                    status: s.status,
+                    startedAt: s.startedAt.toISOString(),
+                    endedAt: s.endedAt?.toISOString() ?? null,
+                    totalPlayMinutes: s.totalPlayMinutes ?? null,
+                    totalBreakMinutes: s.totalBreakMinutes ?? null,
+                    endedByActorType: s.endedByActorType ?? null,
+                    endedByActorId: s.endedByActorId ?? null,
+                    currentTableId: s.currentTableId ?? null,
+                    currentRateLabel: s.currentRateLabel ?? null,
+                    currentRateAmountMinor: s.currentRateAmountMinor ?? null,
+                    currentCurrencyCode: s.currentCurrencyCode ?? null,
+                    currentSeatNo: s.currentSeatNo ?? null,
+                    createdAt: s.createdAt.toISOString(),
+                    updatedAt: s.updatedAt.toISOString(),
+                  });
+                }
+
+                const otherSessions = prev.sessions.filter(
+                  (s) => s.playerId !== profile.id
+                );
+
+                return {
+                  ...prev,
+                  sessions: [...otherSessions, ...dbSessions],
+                };
+              });
+            });
+          });
+
           // DBの交換メニュー情報をモックストアに同期
           import("@/lib/actions/exchange").then(({ getExchangeMenus }) =>
             getExchangeMenus().then((menus) => {
