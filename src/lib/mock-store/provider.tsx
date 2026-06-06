@@ -129,7 +129,7 @@ export function MockStoreProvider({ children }: { children: React.ReactNode }) {
                 }));
 
                 const otherLedger = prev.ledger.filter(
-                  (e) => e.playerId !== profile.id || !history.some((h) => h.id === e.id)
+                  (e) => e.playerId !== profile.id
                 );
 
                 return {
