@@ -5,31 +5,8 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useState, Suspense } from "react";
 import { signIn } from "next-auth/react";
 import { toast } from "@/components/ui/toaster";
-import { INK, PINK, SURFACE_MUTED, headingEn, BORDER, SURFACE_SECONDARY } from "@/lib/theme";
+import { INK, PINK, SURFACE_MUTED, headingEn, BORDER } from "@/lib/theme";
 import type { Role } from "@/lib/types/role";
-
-const ROLE_OPTIONS: { value: Role; label: string; labelEn: string }[] = [
-  { value: "player", label: "プレイヤー", labelEn: "PLAYER" },
-  { value: "shop_staff", label: "店舗スタッフ", labelEn: "SHOP" },
-  { value: "admin", label: "管理者", labelEn: "ADMIN" },
-];
-
-const DEMO_ACCOUNTS: Record<Role, { email: string; name: string; detail?: string }[]> = {
-  player: [
-    { email: "taro@example.com", name: "taro_poker", detail: "tier3 (稼働可)" },
-    { email: "hanako@example.com", name: "hanako_aces", detail: "tier2_approved" },
-    { email: "kenta@example.com", name: "kenta_bluff", detail: "tier2_applied" },
-    { email: "newbie@example.com", name: "new_player", detail: "tier1 (仮登録)" },
-  ],
-  shop_staff: [
-    { email: "staff@metrocard.ph", name: "Juan (Metro)", detail: "Metro Card Club" },
-    { email: "staff@solaire.ph", name: "Maria (Solaire)", detail: "Solaire Poker Room" },
-    { email: "staff@rwm.ph", name: "Pedro (RWM)", detail: "Resorts World Manila" },
-  ],
-  admin: [
-    { email: "admin@example.com", name: "管理者 一郎" },
-  ],
-};
 
 const ROLE_REDIRECT: Record<Role, string> = {
   player: "/player/home",
@@ -49,7 +26,6 @@ function LoginPageInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const callbackUrl = searchParams.get("callbackUrl");
-  const [role, setRole] = useState<Role>("player");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -117,10 +93,6 @@ function LoginPageInner() {
     } finally {
       setLoading(false);
     }
-  }
-
-  function quickSignIn(demoEmail: string) {
-    handleLogin(demoEmail, "password123");
   }
 
   function onSubmit(e: React.FormEvent) {
@@ -215,69 +187,6 @@ function LoginPageInner() {
             </div>
           </div>
         </form>
-
-        {/* Demo Quick Login */}
-        <div className="mb-4">
-          <div className="text-[10px] font-black tracking-[0.18em] mb-3" style={{ color: PINK }}>
-            DEMO ACCOUNTS
-          </div>
-          <p className="mb-3 text-[11px]" style={{ color: INK, opacity: 0.5 }}>
-            タップで即ログイン（パスワード: password123）
-          </p>
-          <div className="flex gap-2 mb-4">
-            {ROLE_OPTIONS.map((opt) => (
-              <button
-                key={opt.value}
-                type="button"
-                onClick={() => setRole(opt.value)}
-                className="flex-1 rounded-full border py-2 text-center transition-colors"
-                style={{
-                  borderColor: role === opt.value ? INK : "rgba(255,255,255,0.05)",
-                  background: role === opt.value ? SURFACE_SECONDARY : "transparent",
-                  color: role === opt.value ? "#fff" : INK,
-                }}
-              >
-                <div className="text-[10px] font-black tracking-[0.14em]">{opt.labelEn}</div>
-                <div className="mt-0.5 text-[11px] font-bold">{opt.label}</div>
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div
-          className="overflow-hidden rounded-[6px] border"
-          style={{ borderColor: BORDER, background: "transparent" }}
-        >
-          <div className="px-3 py-3">
-            {DEMO_ACCOUNTS[role].map((account) => (
-              <button
-                key={account.email}
-                type="button"
-                disabled={loading}
-                onClick={() => quickSignIn(account.email)}
-                className="mt-2 w-full rounded-[4px] border p-3.5 text-left transition-colors first:mt-0 disabled:opacity-50"
-                style={{ borderColor: "rgba(36,25,22,0.14)", background: "rgba(255,253,247,0.6)" }}
-              >
-                <div className="flex items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    <div className="truncate text-[15px] font-black">{account.name}</div>
-                    <div className="mt-0.5 truncate text-[11px]" style={{ color: INK, opacity: 0.5 }}>
-                      {account.email}
-                    </div>
-                  </div>
-                  {account.detail && (
-                    <span
-                      className="inline-block shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-black tracking-[0.08em]"
-                      style={{ background: "rgba(255,255,255,0.05)", color: INK }}
-                    >
-                      {account.detail}
-                    </span>
-                  )}
-                </div>
-              </button>
-            ))}
-          </div>
-        </div>
 
         {/* Sign up CTA */}
         <div

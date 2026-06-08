@@ -4,13 +4,13 @@ import { z } from "zod"
 import bcrypt from "bcryptjs"
 import { db } from "@/lib/db"
 import { authConfig } from "@/lib/auth.config"
+import type { Role } from "@/lib/types/role"
 
 const loginSchema = z.object({
   email: z.string().email(),
   password: z.string().min(1),
 })
 
-import type { Role } from "@/lib/types/role"
 export type { Role }
 
 export type SessionUser = {
@@ -40,12 +40,12 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         password: { label: "Password", type: "password" },
       },
       async authorize(credentials) {
+        const parsed = loginSchema.safeParse(credentials)
+        if (!parsed.success) return null
+
+        const { email, password } = parsed.data
+
         try {
-          const parsed = loginSchema.safeParse(credentials)
-          if (!parsed.success) return null
-
-          const { email, password } = parsed.data
-
           // Try admin first
           const admin = await db.admin.findUnique({ where: { email } })
           if (admin && admin.status === "active") {
