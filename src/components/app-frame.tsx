@@ -46,7 +46,25 @@ export function AppFrame({ children, tabs, logoText, logoHref, headerRight }: Ap
         </div>
       </header>
 
-      <main className="mx-auto max-w-[560px]">{children}</main>
+      <main className="mx-auto max-w-[560px]">
+        {children}
+
+        {/* デザイン選びリンク（フッター） */}
+        <div className="flex justify-center py-8 pb-4">
+          <Link
+            href="/design-selector"
+            className="flex items-center gap-2 px-5 py-2.5 rounded-full text-[12px] font-bold transition-all hover:scale-105 active:scale-95"
+            style={{
+              background: "rgba(255,255,255,0.06)",
+              border: `1px solid rgba(255,255,255,0.1)`,
+              color: "rgba(255,255,255,0.5)",
+            }}
+          >
+            <span className="text-[15px]">🎨</span>
+            <span>デザイン選び</span>
+          </Link>
+        </div>
+      </main>
 
       <nav
         className="fixed bottom-0 left-0 right-0 z-40 border-t"
