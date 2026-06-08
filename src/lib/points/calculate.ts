@@ -180,17 +180,20 @@ export function buildSessionEndUpdates(
 
   // ミッション消化分の台帳エントリ
   for (const mc of result.missionConsumptions) {
+    const mission = activeMissions.find((a) => a.id === mc.allocationId);
     newLedger.push({
       id: `le-${nanoid(8)}`,
       playerId,
       entryType: "point2_activate",
-      pointsDelta: 0,
+      pointsDelta: mc.missionCompleted ? (mission?.totalPoints ?? 0) : 0,
       balanceAfter: 0,
       relatedSessionId: sessionId,
       status: "applied",
       effectiveAt: now,
       createdAt: now,
-      note: `ミッション${mc.missionCompleted ? "完了" : "進捗"}: ${mc.hoursConsumed.toFixed(1)}h消化 (${mc.pointsConsumed}pt)`,
+      note: mc.missionCompleted
+        ? `ミッション完了特典: ${mission?.totalPoints ?? 0}pt 一括反映`
+        : `ミッション進捗: ${mc.hoursConsumed.toFixed(1)}h消化 (${mc.pointsConsumed}pt)`,
     });
   }
 
