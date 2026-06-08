@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import Link from "next/link";
 
 // ─── 1. デザインテーマ案 10種類 ───────────────────────────────────────────────
@@ -135,6 +135,22 @@ export default function DesignSelectorPage() {
   const [activeTheme, setActiveTheme] = useState("cyberpunk");
   const [activeColor, setActiveColor] = useState("red");
   const [activePage, setActivePage] = useState("player");
+  const [errorLog, setErrorLog] = useState<string[]>([]);
+
+  useEffect(() => {
+    const handleError = (e: ErrorEvent) => {
+      setErrorLog((prev) => [...prev, `${e.message} at ${e.filename}:${e.lineno}:${e.colno}`]);
+    };
+    const handleUnhandledRejection = (e: PromiseRejectionEvent) => {
+      setErrorLog((prev) => [...prev, `Promise rejected: ${e.reason?.message || e.reason}`]);
+    };
+    window.addEventListener("error", handleError);
+    window.addEventListener("unhandledrejection", handleUnhandledRejection);
+    return () => {
+      window.removeEventListener("error", handleError);
+      window.removeEventListener("unhandledrejection", handleUnhandledRejection);
+    };
+  }, []);
 
   // ポーカーテーブルのシート状態（インタラクティブデモ用）
   const [seats, setSeats] = useState<Record<number, "active" | "break" | "empty">>({
@@ -172,6 +188,14 @@ export default function DesignSelectorPage() {
 
   return (
     <div className="min-h-screen bg-[#07090e] text-[#b3b9c9] flex flex-col lg:flex-row">
+      {errorLog.length > 0 && (
+        <div className="fixed top-0 left-0 right-0 z-[9999] bg-[#dc1e32] text-white p-4 text-[12px] font-mono overflow-y-auto max-h-[150px] border-b border-black">
+          <h4 className="font-bold mb-1">【デバッグログ】ブラウザでエラーが発生しています:</h4>
+          {errorLog.map((log, i) => (
+            <div key={i} className="border-t border-white/20 py-1">{log}</div>
+          ))}
+        </div>
+      )}
       {/* ─── 左側: コントロールパネル ─────────────────────────────────────────────── */}
       <div className="w-full lg:w-[420px] shrink-0 border-b lg:border-b-0 lg:border-r border-[#1a2130] bg-[#0c101b] p-6 flex flex-col gap-6 overflow-y-auto max-h-screen">
         <div>
