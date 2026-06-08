@@ -2,17 +2,187 @@
 
 import { useState, useMemo, useEffect } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useMockStore } from "@/lib/mock-store/provider";
-import { THEMES, COLORS, THEME_STYLES } from "@/lib/theme";
 
+// ─── 1. デザインテーマ案 10種類 ───────────────────────────────────────────────
+const THEMES = [
+  { id: "cyberpunk", name: "Cyberpunk Neo", desc: "ネオンカラー、近未来サイバーパンク調のデジタルスタイル" },
+  { id: "midnight", name: "Midnight Luxury", desc: "高級感ある深みのあるパープルとゴールドの輝き" },
+  { id: "nordic", name: "Nordic Clean", desc: "洗練されたモノトーンとシンプルな北欧調ミニマリズム" },
+  { id: "sunset", name: "Vibrant Sunset", desc: "夕暮れのようなグラデーションと暖色系アクティブスタイル" },
+  { id: "emerald", name: "Emerald Casino", desc: "伝統的なカジノのエメラルドグリーンとクラシックゴールド" },
+  { id: "carbon", name: "Carbon Tech", desc: "炭素繊維をイメージしたダークグレーとシャープなライム" },
+  { id: "tokyo", name: "Tokyo Neon Night", desc: "東京の夜をイメージしたシアンとマゼンタのコントラスト" },
+  { id: "slate", name: "Minimal Slate", desc: "ニュアンスグレーを基調としたフラットでモダンな外観" },
+  { id: "royal", name: "Royal Velvet", desc: "気品あるロイヤルブルーとプラチナシルバーの上質な質感" },
+  { id: "glass", name: "Aero Glass", desc: "すりガラス（グラスモルフィズム）と鮮やかな背景グラブ" },
+];
+
+// ─── 2. 個別色合い 5種類 ───────────────────────────────────────────────────
+const COLORS = [
+  { id: "red", name: "Passion Red", primary: "#EF4444", secondary: "#FEE2E2", primaryBg: "rgba(239, 68, 68, 0.1)", glow: "rgba(239, 68, 68, 0.4)" },
+  { id: "blue", name: "Ocean Blue", primary: "#3B82F6", secondary: "#DBEAFE", primaryBg: "rgba(59, 130, 246, 0.1)", glow: "rgba(59, 130, 246, 0.4)" },
+  { id: "green", name: "Forest Green", primary: "#10B981", secondary: "#D1FAE5", primaryBg: "rgba(16, 185, 129, 0.1)", glow: "rgba(16, 185, 129, 0.4)" },
+  { id: "gold", name: "Golden Hour", primary: "#F59E0B", secondary: "#FEF3C7", primaryBg: "rgba(245, 158, 11, 0.1)", glow: "rgba(245, 158, 11, 0.4)" },
+  { id: "purple", name: "Royal Purple", primary: "#8B5CF6", secondary: "#EDE9FE", primaryBg: "rgba(139, 92, 246, 0.1)", glow: "rgba(139, 92, 246, 0.4)" },
+];
+
+// ─── 3. 各テーマの固有スタイル（色だけでなく、フォント、角丸、枠線の太さ・種類、シャドウ、すりガラス、ボタン形状を明確に差別化） ─────────────────────────────────────────────────
+const THEME_STYLES: Record<string, any> = {
+  cyberpunk: {
+    bg: "#000000",
+    cardBg: "#0d0f12",
+    border: "#EF4444",
+    borderWidth: "2px",
+    borderStyle: "solid",
+    text: "#ffffff",
+    textMuted: "#9ca3af",
+    fontFamily: '"Courier New", Courier, monospace',
+    cardRadius: "0px",
+    buttonRadius: "0px",
+    shadow: "0 0 12px rgba(239, 68, 68, 0.4)",
+    backdropBlur: "0px",
+    glow: true,
+  },
+  midnight: {
+    bg: "#0a071b",
+    cardBg: "rgba(25, 18, 52, 0.6)",
+    border: "rgba(245, 158, 11, 0.2)",
+    borderWidth: "1px",
+    borderStyle: "solid",
+    text: "#f5f3ff",
+    textMuted: "#c0bcf2",
+    fontFamily: "Georgia, serif",
+    cardRadius: "14px",
+    buttonRadius: "9999px",
+    shadow: "0 20px 40px rgba(0,0,0,0.6)",
+    backdropBlur: "10px",
+    glow: false,
+  },
+  nordic: {
+    bg: "#0f172a",
+    cardBg: "#1e293b",
+    border: "rgba(255,255,255,0.06)",
+    borderWidth: "1px",
+    borderStyle: "solid",
+    text: "#f8fafc",
+    textMuted: "#94a3b8",
+    fontFamily: '"Helvetica Neue", Arial, sans-serif',
+    cardRadius: "2px",
+    buttonRadius: "2px",
+    shadow: "none",
+    backdropBlur: "0px",
+    glow: false,
+  },
+  sunset: {
+    bg: "linear-gradient(135deg, #1b0f1a 0%, #0f070b 100%)",
+    cardBg: "rgba(27, 15, 26, 0.8)",
+    border: "transparent",
+    borderWidth: "0px",
+    borderStyle: "none",
+    text: "#fff5fa",
+    textMuted: "#d9aed7",
+    fontFamily: "system-ui, sans-serif",
+    cardRadius: "20px",
+    buttonRadius: "20px",
+    shadow: "0 10px 25px rgba(232, 25, 44, 0.15)",
+    backdropBlur: "8px",
+    glow: false,
+  },
+  emerald: {
+    bg: "#021209",
+    cardBg: "#052613",
+    border: "#D4AF37",
+    borderWidth: "3px",
+    borderStyle: "double",
+    text: "#f0faf3",
+    textMuted: "#9ec9af",
+    fontFamily: '"Times New Roman", Times, serif',
+    cardRadius: "8px",
+    buttonRadius: "6px",
+    shadow: "inset 0 0 20px rgba(0,0,0,0.6)",
+    backdropBlur: "0px",
+    glow: false,
+  },
+  carbon: {
+    bg: "#121212",
+    cardBg: "#1e1e1e",
+    border: "rgba(255,255,255,0.1)",
+    borderWidth: "1px",
+    borderStyle: "solid",
+    text: "#f5f5f5",
+    textMuted: "#a0a0a0",
+    fontFamily: '"Share Tech Mono", monospace',
+    cardRadius: "4px",
+    buttonRadius: "4px",
+    shadow: "0 0 8px rgba(0,0,0,0.5)",
+    backdropBlur: "0px",
+    glow: true,
+  },
+  tokyo: {
+    bg: "#03030d",
+    cardBg: "#0c0d24",
+    border: "#00FFFF",
+    borderWidth: "1px",
+    borderStyle: "solid",
+    text: "#f0f2fa",
+    textMuted: "#8e91c7",
+    fontFamily: '"Zen Dots", sans-serif',
+    cardRadius: "4px",
+    buttonRadius: "0px",
+    shadow: "0 0 15px rgba(0,255,255,0.4), 0 0 30px rgba(255,0,255,0.2)",
+    backdropBlur: "0px",
+    glow: true,
+  },
+  slate: {
+    bg: "#1e293b",
+    cardBg: "#334155",
+    border: "rgba(255, 255, 255, 0.08)",
+    borderWidth: "1px",
+    borderStyle: "solid",
+    text: "#f8fafc",
+    textMuted: "#cbd5e1",
+    fontFamily: "system-ui, sans-serif",
+    cardRadius: "6px",
+    buttonRadius: "6px",
+    shadow: "0 2px 8px rgba(0,0,0,0.15)",
+    backdropBlur: "0px",
+    glow: false,
+  },
+  royal: {
+    bg: "#040e21",
+    cardBg: "#091c3d",
+    border: "rgba(255, 255, 255, 0.15)",
+    borderWidth: "1px",
+    borderStyle: "solid",
+    text: "#f3f7fc",
+    textMuted: "#a2bcdb",
+    fontFamily: '"Playfair Display", serif',
+    cardRadius: "10px",
+    buttonRadius: "9999px",
+    shadow: "0 12px 24px rgba(0,0,0,0.4)",
+    backdropBlur: "0px",
+    glow: false,
+  },
+  glass: {
+    bg: "#060913",
+    cardBg: "rgba(255, 255, 255, 0.03)",
+    border: "rgba(255, 255, 255, 0.12)",
+    borderWidth: "1px",
+    borderStyle: "solid",
+    text: "#ffffff",
+    textMuted: "rgba(255, 255, 255, 0.6)",
+    fontFamily: '"Montserrat", sans-serif',
+    cardRadius: "24px",
+    buttonRadius: "9999px",
+    shadow: "0 8px 32px 0 rgba(0, 0, 0, 0.37)",
+    backdropBlur: "16px",
+    glow: false,
+  },
+};
 
 export default function DesignSelectorPage() {
-  const { state, setState, signInAs } = useMockStore();
-  const router = useRouter();
-
-  const activeTheme = state.activeTheme || "cyberpunk";
-  const activeColor = state.activeColor || "red";
+  const [activeTheme, setActiveTheme] = useState("cyberpunk");
+  const [activeColor, setActiveColor] = useState("red");
   const [activePage, setActivePage] = useState("player");
   const [errorLog, setErrorLog] = useState<string[]>([]);
 
@@ -43,20 +213,6 @@ export default function DesignSelectorPage() {
     8: "active",
     9: "empty",
   });
-
-  const handlePageClick = (pageId: string) => {
-    setActivePage(pageId);
-    if (pageId === "player") {
-      signInAs({ role: "player", playerId: "p-taro" });
-      router.push("/player/home");
-    } else if (pageId === "admin") {
-      signInAs({ role: "admin", adminId: "admin-ichiro" });
-      router.push("/admin/dashboard");
-    } else if (pageId === "table") {
-      signInAs({ role: "shop_staff", staffId: "staff-metro", roomId: "room-metro" });
-      router.push("/shop/tables");
-    }
-  };
 
   const handleSeatClick = (seatNo: number) => {
     setSeats((prev) => {
@@ -112,7 +268,7 @@ export default function DesignSelectorPage() {
             ].map((p) => (
               <button
                 key={p.id}
-                onClick={() => handlePageClick(p.id)}
+                onClick={() => setActivePage(p.id)}
                 className={`py-2 px-3 text-[12px] font-bold rounded transition-colors ${
                   activePage === p.id ? "bg-[#E8192C] text-white" : "bg-[#141b2b] text-[#8e99b0] hover:bg-[#1a2336]"
                 }`}
@@ -130,7 +286,7 @@ export default function DesignSelectorPage() {
             {COLORS.map((c) => (
               <button
                 key={c.id}
-                onClick={() => setState((prev) => ({ ...prev, activeColor: c.id }))}
+                onClick={() => setActiveColor(c.id)}
                 className={`w-9 h-9 rounded-full relative transition-transform hover:scale-110 ${
                   activeColor === c.id ? "ring-2 ring-white scale-105" : ""
                 }`}
@@ -153,7 +309,7 @@ export default function DesignSelectorPage() {
             {THEMES.map((t) => (
               <button
                 key={t.id}
-                onClick={() => setState((prev) => ({ ...prev, activeTheme: t.id }))}
+                onClick={() => setActiveTheme(t.id)}
                 className={`p-3 text-left rounded border transition-all ${
                   activeTheme === t.id
                     ? "bg-[#1d273a] border-[#E8192C] text-white"
@@ -208,8 +364,12 @@ export default function DesignSelectorPage() {
               <div className="flex justify-between items-end">
                 <div>
                   <span
-                    className="inline-block rounded-full px-2.5 py-0.5 text-[9px] font-bold tracking-[0.14em]"
-                    style={{ background: palette.primary, color: activeTheme === "glass" ? "#fff" : style.bg }}
+                    className="inline-block px-2.5 py-0.5 text-[9px] font-bold tracking-[0.14em]"
+                    style={{
+                      background: palette.primary,
+                      color: activeTheme === "glass" ? "#fff" : style.bg,
+                      borderRadius: style.buttonRadius || "9999px"
+                    }}
                   >
                     POINTS
                   </span>
@@ -218,11 +378,15 @@ export default function DesignSelectorPage() {
                   </h2>
                 </div>
                 <button
-                  className="px-4 py-2 text-[11px] font-black rounded-full border transition-opacity hover:opacity-80"
+                  className="px-4 py-2 text-[11px] font-black border transition-opacity hover:opacity-80"
                   style={{
                     background: palette.primary,
                     borderColor: style.border,
+                    borderWidth: style.borderWidth || "1px",
+                    borderStyle: style.borderStyle || "solid",
+                    borderRadius: style.buttonRadius || "9999px",
                     color: "#fff",
+                    boxShadow: style.shadow || "none"
                   }}
                 >
                   EXCHANGE
@@ -231,12 +395,15 @@ export default function DesignSelectorPage() {
 
               {/* 残高カード */}
               <div
-                className={`p-5 border ${style.backdropBlur || ""}`}
+                className="p-5 border"
                 style={{
                   background: style.cardBg,
                   borderColor: style.border,
+                  borderWidth: style.borderWidth || "1px",
+                  borderStyle: style.borderStyle || "solid",
                   borderRadius: style.cardRadius,
-                  boxShadow: style.glow ? `0 0 15px ${palette.glow}` : "none",
+                  boxShadow: style.shadow || "none",
+                  backdropFilter: style.backdropBlur ? `blur(${style.backdropBlur})` : "none",
                 }}
               >
                 <p className="text-[9px] font-bold tracking-widest mb-1" style={{ color: palette.primary }}>
@@ -249,23 +416,30 @@ export default function DesignSelectorPage() {
 
               {/* 進行中ミッション（事前配布プロモ） */}
               <div
-                className={`p-5 border ${style.backdropBlur || ""}`}
+                className="p-5 border"
                 style={{
                   background: style.cardBg,
                   borderColor: style.border,
+                  borderWidth: style.borderWidth || "1px",
+                  borderStyle: style.borderStyle || "solid",
                   borderRadius: style.cardRadius,
-                  boxShadow: style.glow ? `0 0 15px ${palette.glow}` : "none",
+                  boxShadow: style.shadow || "none",
+                  backdropFilter: style.backdropBlur ? `blur(${style.backdropBlur})` : "none",
                 }}
               >
                 <span
-                  className="inline-block rounded-full px-2 py-0.5 text-[8px] font-black tracking-wider mb-2"
-                  style={{ background: palette.primaryBg || "rgba(255,255,255,0.1)", color: palette.primary }}
+                  className="inline-block px-2 py-0.5 text-[8px] font-black tracking-wider mb-2"
+                  style={{
+                    background: palette.primaryBg || "rgba(255,255,255,0.1)",
+                    color: palette.primary,
+                    borderRadius: style.buttonRadius || "9999px"
+                  }}
                 >
                   ACTIVE PROMO MISSION
                 </span>
                 <h3 className="text-[16px] font-black" style={{ color: style.text }}>PROMO-40H</h3>
                 <p className="text-[11px] mt-1.5 leading-relaxed" style={{ color: style.textMuted }}>
-                  本プロモーションの条件達成まで、通常のプレイポイントは一時的にお休みとなります。
+                  本プロモーション of 条件達成まで、通常のプレイポイントは一時的にお休みとなります。
                 </p>
 
                 <div className="grid grid-cols-2 gap-4 mt-4">
@@ -279,8 +453,8 @@ export default function DesignSelectorPage() {
                   </div>
                 </div>
 
-                <div className="w-full bg-black/30 h-2 rounded-full overflow-hidden border mt-4" style={{ borderColor: style.border }}>
-                  <div className="h-full rounded-full transition-all" style={{ background: palette.primary, width: "30%" }} />
+                <div className="w-full bg-black/30 h-2 overflow-hidden border mt-4" style={{ borderColor: style.border, borderRadius: style.cardRadius }}>
+                  <div className="h-full transition-all" style={{ background: palette.primary, width: "30%" }} />
                 </div>
                 <div className="text-right text-[10px] mt-1.5 font-mono" style={{ color: style.textMuted }}>30% 達成</div>
               </div>
@@ -293,15 +467,18 @@ export default function DesignSelectorPage() {
                   style={{
                     background: style.cardBg,
                     borderColor: style.border,
+                    borderWidth: style.borderWidth || "1px",
+                    borderStyle: style.borderStyle || "solid",
                     borderRadius: style.cardRadius,
                     color: style.text,
+                    boxShadow: style.shadow || "none",
                   }}
                 >
                   {[
                     { type: "稼動ポイント付与", pts: "+56", time: "2026/06/06 23:00" },
                     { type: "稼動ポイント付与", pts: "+461", time: "2026/06/06 17:22" },
                   ].map((h, i) => (
-                    <div key={i} className="p-4 flex justify-between items-center" style={{ borderColor: style.border }}>
+                    <div key={i} className="p-4 flex justify-between items-center" style={{ borderColor: style.border, borderWidth: style.borderWidth || "1px", borderStyle: style.borderStyle || "solid" }}>
                       <div>
                         <div className="text-[13px] font-bold">{h.type}</div>
                         <div className="text-[10px] mt-0.5" style={{ color: style.textMuted }}>{h.time}</div>
@@ -332,8 +509,12 @@ export default function DesignSelectorPage() {
                   </p>
                 </div>
                 <span
-                  className="rounded px-2.5 py-1 text-[10px] font-bold"
-                  style={{ background: palette.primaryBg || "rgba(255,255,255,0.1)", color: palette.primary }}
+                  className="px-2.5 py-1 text-[10px] font-bold"
+                  style={{
+                    background: palette.primaryBg || "rgba(255,255,255,0.1)",
+                    color: palette.primary,
+                    borderRadius: style.buttonRadius || "4px"
+                  }}
                 >
                   本人確認済
                 </span>
@@ -343,14 +524,28 @@ export default function DesignSelectorPage() {
               <div className="grid grid-cols-2 gap-4">
                 <div
                   className="p-4 border"
-                  style={{ background: style.cardBg, borderColor: style.border, borderRadius: style.cardRadius }}
+                  style={{
+                    background: style.cardBg,
+                    borderColor: style.border,
+                    borderWidth: style.borderWidth || "1px",
+                    borderStyle: style.borderStyle || "solid",
+                    borderRadius: style.cardRadius,
+                    boxShadow: style.shadow || "none",
+                  }}
                 >
                   <span className="text-[10px] block mb-1" style={{ color: style.textMuted }}>ポイント残高</span>
                   <span className="text-[22px] font-black" style={{ color: style.text }}>4,517 <span className="text-[11px] font-normal opacity-50">pt</span></span>
                 </div>
                 <div
                   className="p-4 border"
-                  style={{ background: style.cardBg, borderColor: style.border, borderRadius: style.cardRadius }}
+                  style={{
+                    background: style.cardBg,
+                    borderColor: style.border,
+                    borderWidth: style.borderWidth || "1px",
+                    borderStyle: style.borderStyle || "solid",
+                    borderRadius: style.cardRadius,
+                    boxShadow: style.shadow || "none",
+                  }}
                 >
                   <span className="text-[10px] block mb-1" style={{ color: style.textMuted }}>累計稼働セッション</span>
                   <span className="text-[22px] font-black" style={{ color: style.text }}>14 <span className="text-[11px] font-normal opacity-50">回</span></span>
@@ -360,7 +555,14 @@ export default function DesignSelectorPage() {
               {/* 本人確認（KYC）管理テーブル */}
               <div
                 className="border p-5"
-                style={{ background: style.cardBg, borderColor: style.border, borderRadius: style.cardRadius }}
+                style={{
+                  background: style.cardBg,
+                  borderColor: style.border,
+                  borderWidth: style.borderWidth || "1px",
+                  borderStyle: style.borderStyle || "solid",
+                  borderRadius: style.cardRadius,
+                  boxShadow: style.shadow || "none",
+                }}
               >
                 <h3 className="text-[14px] font-bold mb-4" style={{ color: style.text }}>本人確認（KYC）</h3>
                 <div className="overflow-x-auto">
@@ -377,16 +579,25 @@ export default function DesignSelectorPage() {
                         <td className="py-3">2026/06/06</td>
                         <td className="py-3">
                           <span
-                            className="inline-block rounded px-1.5 py-0.5 text-[9px] font-bold"
-                            style={{ background: palette.primaryBg || "rgba(255,255,255,0.1)", color: palette.primary }}
+                            className="inline-block px-1.5 py-0.5 text-[9px] font-bold"
+                            style={{
+                              background: palette.primaryBg || "rgba(255,255,255,0.1)",
+                              color: palette.primary,
+                              borderRadius: style.buttonRadius || "4px"
+                            }}
                           >
                             審査待ち
                           </span>
                         </td>
                         <td className="py-3 text-right">
                           <button
-                            className="px-3 py-1 rounded text-[10px] font-bold hover:opacity-80"
-                            style={{ background: palette.primary, color: "#fff" }}
+                            className="px-3 py-1 text-[10px] font-bold hover:opacity-80 border"
+                            style={{
+                              background: palette.primary,
+                              borderColor: style.border,
+                              borderRadius: style.buttonRadius || "4px",
+                              color: "#fff"
+                            }}
                           >
                             承認
                           </button>
@@ -400,7 +611,14 @@ export default function DesignSelectorPage() {
               {/* 新規ポイント付与フォーム */}
               <div
                 className="border p-5"
-                style={{ background: style.cardBg, borderColor: style.border, borderRadius: style.cardRadius }}
+                style={{
+                  background: style.cardBg,
+                  borderColor: style.border,
+                  borderWidth: style.borderWidth || "1px",
+                  borderStyle: style.borderStyle || "solid",
+                  borderRadius: style.cardRadius,
+                  boxShadow: style.shadow || "none",
+                }}
               >
                 <h3 className="text-[14px] font-bold mb-4" style={{ color: style.text }}>新規ポイント付与 (事前配布)</h3>
                 <div className="space-y-4">
@@ -411,7 +629,11 @@ export default function DesignSelectorPage() {
                         type="text"
                         defaultValue="4000"
                         className="w-full h-9 px-3 text-[12px] bg-black/40 border rounded focus:outline-none"
-                        style={{ borderColor: style.border, color: style.text }}
+                        style={{
+                          borderColor: style.border,
+                          color: style.text,
+                          borderRadius: style.buttonRadius || "4px"
+                        }}
                       />
                     </div>
                     <div>
@@ -420,13 +642,22 @@ export default function DesignSelectorPage() {
                         type="text"
                         defaultValue="40"
                         className="w-full h-9 px-3 text-[12px] bg-black/40 border rounded focus:outline-none"
-                        style={{ borderColor: style.border, color: style.text }}
+                        style={{
+                          borderColor: style.border,
+                          color: style.text,
+                          borderRadius: style.buttonRadius || "4px"
+                        }}
                       />
                     </div>
                   </div>
                   <button
-                    className="w-full h-9 rounded text-[12px] font-bold transition-opacity hover:opacity-80"
-                    style={{ background: palette.primary, color: "#fff" }}
+                    className="w-full h-9 text-[12px] font-bold transition-opacity hover:opacity-80 border"
+                    style={{
+                      background: palette.primary,
+                      borderColor: style.border,
+                      borderRadius: style.buttonRadius || "4px",
+                      color: "#fff"
+                    }}
                   >
                     ポイントを付与する
                   </button>
@@ -537,13 +768,16 @@ export default function DesignSelectorPage() {
                     <button
                       key={s.seatNo}
                       onClick={() => handleSeatClick(s.seatNo)}
-                      className="absolute w-10 h-10 sm:w-11 sm:h-11 rounded-full border flex items-center justify-center text-[13px] font-black transition-all hover:scale-110 active:scale-95"
+                      className="absolute w-10 h-10 sm:w-11 sm:h-11 border flex items-center justify-center text-[13px] font-black transition-all hover:scale-110 active:scale-95"
                       style={{
                         transform: `translate(${x}px, ${y}px)`,
                         background: seatColor,
                         borderColor: seatBorderColor,
                         color: fontColor,
                         boxShadow: glowStyle,
+                        borderRadius: style.buttonRadius || "9999px",
+                        borderWidth: style.borderWidth || "1px",
+                        borderStyle: style.borderStyle || "solid",
                       }}
                       title={`席 #${s.seatNo} - クリックで切替`}
                     >
@@ -554,9 +788,13 @@ export default function DesignSelectorPage() {
 
                 {/* ディーラーボタン (D) フローティング */}
                 <div
-                  className="absolute w-6 h-6 rounded-full bg-white border border-[#000] text-black font-black text-[10px] flex items-center justify-center shadow"
+                  className="absolute w-6 h-6 border font-black text-[10px] flex items-center justify-center shadow"
                   style={{
                     transform: "translate(0px, -70px)",
+                    background: palette.primary,
+                    borderColor: style.border,
+                    borderRadius: style.buttonRadius || "9999px",
+                    color: "#fff",
                   }}
                   title="ディーラーボタン"
                 >

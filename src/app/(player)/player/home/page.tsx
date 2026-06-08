@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useMockStore } from "@/lib/mock-store/provider";
-import { DARK, INK, PINK, SURFACE_MUTED, headingEn, BORDER, SURFACE_DARK } from "@/lib/theme";
+import { DARK, INK, PINK, SURFACE_MUTED, headingEn, BORDER } from "@/lib/theme";
 import {
   formatJst,
   getActiveSessionOfPlayer,
@@ -35,7 +35,7 @@ export default function PlayerHomePage() {
 
   if (auth.role !== "player") {
     return (
-      <div className="min-h-screen" style={{ background: SURFACE_DARK, color: INK }}>
+      <div className="min-h-screen" style={{ background: "#0B0E11", color: INK }}>
         <div className="mx-auto max-w-[640px] px-4 pt-16 text-center">
           <div
             className="rounded-[6px] border p-8"
@@ -135,7 +135,7 @@ export default function PlayerHomePage() {
   }
 
   return (
-    <div className="min-h-screen" style={{ background: SURFACE_DARK, color: INK }}>
+    <div className="min-h-screen" style={{ background: "#0B0E11", color: INK }}>
       <div className="mx-auto max-w-[640px] px-4 pt-8 pb-16">
         {/* Header */}
         <div className="mb-8">
