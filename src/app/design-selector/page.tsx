@@ -263,7 +263,7 @@ export default function DesignSelectorPage() {
         {activeTheme === "glass" && (
           <>
             <div
-              className="absolute w-[300px] h-[300px] rounded-full blur-[100px] opacity-30 transition-colors duration-500"
+              className="absolute w-[300px] h-[300px] rounded-full blur-[100px] opacity-30 transition-colors duration-500 pointer-events-none"
               style={{
                 top: "10%",
                 left: "20%",
@@ -271,7 +271,7 @@ export default function DesignSelectorPage() {
               }}
             />
             <div
-              className="absolute w-[250px] h-[250px] rounded-full blur-[80px] opacity-20 transition-colors duration-500"
+              className="absolute w-[250px] h-[250px] rounded-full blur-[80px] opacity-20 transition-colors duration-500 pointer-events-none"
               style={{
                 bottom: "15%",
                 right: "15%",
@@ -596,8 +596,8 @@ export default function DesignSelectorPage() {
                   // 楕円周上での配置計算
                   const radiusX = 200; // X軸半径
                   const radiusY = 110; // Y軸半径
-                  const x = Math.cos(rad) * radiusX;
-                  const y = Math.sin(rad) * radiusY;
+                  const x = Math.round(Math.cos(rad) * radiusX);
+                  const y = Math.round(Math.sin(rad) * radiusY);
 
                   const status = seats[s.seatNo];
                   let seatColor = "rgba(255,255,255,0.06)";
