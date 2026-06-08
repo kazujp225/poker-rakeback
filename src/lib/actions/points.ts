@@ -340,3 +340,14 @@ export async function createUnapprovedPointAllocation(
   }
 }
 
+export async function getMyUnapprovedAllocations() {
+  const user = await requireAuth()
+  if (user.role !== "player") {
+    throw new Error("この操作の権限がありません")
+  }
+  return db.unapprovedPointAllocation.findMany({
+    where: { playerId: user.id },
+    orderBy: { createdAt: "desc" },
+  })
+}
+

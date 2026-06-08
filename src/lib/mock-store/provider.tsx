@@ -372,6 +372,37 @@ export function MockStoreProvider({ children }: { children: React.ReactNode }) {
               });
             })
           );
+
+          // DBの未承認ポイント（事前配布プロモ）をモックストアに同期
+          import("@/lib/actions/points").then(({ getMyUnapprovedAllocations }) =>
+            getMyUnapprovedAllocations().then((allocations) => {
+              if (!allocations) return;
+              setStateRaw((prev) => {
+                const dbAllocations = allocations.map((a) => ({
+                  id: a.id,
+                  playerId: a.playerId,
+                  promotionId: a.promotionId,
+                  totalPoints: a.totalPoints,
+                  remainingPoints: a.remainingPoints,
+                  pointsPerHour: a.pointsPerHour,
+                  requiredHours: a.requiredHours,
+                  completedHours: a.completedHours,
+                  status: a.status as any,
+                  createdAt: toISO(a.createdAt),
+                  activatedAt: toISOOpt(a.activatedAt),
+                }));
+
+                const otherAllocations = (prev.unapprovedPointAllocations ?? []).filter(
+                  (a) => a.playerId !== profile.id
+                );
+
+                return {
+                  ...prev,
+                  unapprovedPointAllocations: [...otherAllocations, ...dbAllocations],
+                };
+              });
+            })
+          );
         })
       );
     } else if (role === "admin") {

@@ -10,6 +10,8 @@ import {
   getPendingPointsOfPlayer,
   getPlayerBalance,
   getRoomById,
+  isPlayerOnMission,
+  getActiveMissionsForPlayer,
 } from "@/lib/mock-store/selectors";
 
 function daysUntil(dateStr: string): number {
@@ -216,6 +218,49 @@ export default function PlayerHomePage() {
             </Link>
           )}
         </div>
+
+        {/* 未承認ポイント（ミッション）進行中表示 */}
+        {isPlayerOnMission(state, playerId) && (() => {
+          const activeMissions = getActiveMissionsForPlayer(state, playerId);
+          const mission = activeMissions[0]; // 最初のミッション
+          if (!mission) return null;
+          return (
+            <div
+              className="mb-6 rounded-[6px] border p-5"
+              style={{ borderColor: "#dc1e3230", background: "rgba(220, 30, 50, 0.05)" }}
+            >
+              <div className="text-[10px] font-black tracking-[0.18em] mb-2" style={{ color: "#E8192C" }}>
+                ACTIVE PROMO MISSION
+              </div>
+              <h2 className="text-[18px] font-black text-white">{mission.promotionId}</h2>
+              <p className="mt-1 text-[13px] opacity-70">
+                本プロモーションの条件達成まで、通常のプレイポイントは一時的にお休みとなります。
+              </p>
+              
+              <div className="mt-4 grid grid-cols-2 gap-4">
+                <div>
+                  <p className="text-[10px] font-black tracking-[0.1em] opacity-50 mb-0.5">ミッション残高</p>
+                  <p className="text-[20px] font-black tabular-nums">{mission.remainingPoints.toLocaleString()} / {mission.totalPoints.toLocaleString()} pt</p>
+                </div>
+                <div>
+                  <p className="text-[10px] font-black tracking-[0.1em] opacity-50 mb-0.5">消化時間</p>
+                  <p className="text-[20px] font-black tabular-nums">{mission.completedHours} / {mission.requiredHours} 時間</p>
+                </div>
+              </div>
+
+              {/* プログレスバー */}
+              <div className="mt-4 w-full bg-[#22262E] rounded-full h-2.5 overflow-hidden border border-[#374151]">
+                <div
+                  className="bg-[#E8192C] h-2.5 rounded-full"
+                  style={{ width: `${Math.min(100, (mission.completedHours / mission.requiredHours) * 100)}%` }}
+                />
+              </div>
+              <p className="text-right text-[11px] opacity-40 mt-1.5 font-mono">
+                {Math.round((mission.completedHours / mission.requiredHours) * 100)}% 達成
+              </p>
+            </div>
+          );
+        })()}
 
         {/* Stats Grid */}
         <div className="grid gap-3 md:grid-cols-3 mb-6">
