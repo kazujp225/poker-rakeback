@@ -375,3 +375,56 @@ export async function rejectExchangeRequest(
     return { success: false, error: message }
   }
 }
+
+// ---------------------------------------------------------------------------
+// マイチケット (Player) — 承認済み / 使用済みチケット一覧
+// ---------------------------------------------------------------------------
+
+export async function getMyTickets() {
+  const user = await requirePlayer()
+  return db.pointExchangeRequest.findMany({
+    where: {
+      playerId: user.id,
+      status: { in: ["approved", "completed"] },
+    },
+    orderBy: { requestedAt: "desc" },
+    include: {
+      menu: true,
+    },
+  })
+}
+
+// ---------------------------------------------------------------------------
+// 使用済みにする (Player)
+// ---------------------------------------------------------------------------
+
+export async function markTicketAsUsed(
+  requestId: string
+): Promise<ActionResult<undefined>> {
+  const user = await requirePlayer()
+
+  try {
+    await db.$transaction(async (tx) => {
+      const request = await tx.pointExchangeRequest.findUnique({
+        where: { id: requestId },
+      })
+      if (!request) throw new Error("チケットが見つかりません")
+      if (request.playerId !== user.id) throw new Error("このチケットの操作権限がありません")
+      if (request.status !== "approved") throw new Error("このチケットは使用できません")
+
+      await tx.pointExchangeRequest.update({
+        where: { id: requestId },
+        data: {
+          status: "completed",
+          processedAt: new Date(),
+          note: (request.note ? request.note + " / " : "") + "プレイヤーが使用済みに変更",
+        },
+      })
+    })
+
+    return { success: true, data: undefined }
+  } catch (e) {
+    const message = e instanceof Error ? e.message : "使用済みへの変更に失敗しました"
+    return { success: false, error: message }
+  }
+}

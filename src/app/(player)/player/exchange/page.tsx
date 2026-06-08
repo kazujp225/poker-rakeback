@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useMockStore } from "@/lib/mock-store/provider";
 import { DARK, INK, PINK, SURFACE_MUTED, headingEn, BORDER } from "@/lib/theme";
 import { toast } from "@/components/ui/toaster";
@@ -117,6 +118,13 @@ export default function ExchangePage() {
           <p className="mt-2 text-[13px] leading-6" style={{ opacity: 0.72 }}>
             宿泊・食事券などへの交換リクエスト
           </p>
+          <Link
+            href="/player/tickets"
+            className="inline-flex items-center gap-1.5 mt-3 text-[12px] font-bold transition-opacity hover:opacity-80"
+            style={{ color: PINK }}
+          >
+            🎫 マイチケットを見る →
+          </Link>
         </div>
 
         {/* Balance Alert */}
