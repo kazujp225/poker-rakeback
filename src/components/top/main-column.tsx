@@ -330,6 +330,22 @@ export function MainColumn({
               </div>
             </div>
           </div>
+
+            {/* デザイン選びボタン */}
+            <div className="px-5 pt-6 pb-2">
+              <Link
+                href="/design-selector"
+                className="flex items-center justify-center gap-2.5 w-full h-12 rounded-full text-[13px] font-black tracking-[0.1em] transition-all hover:scale-[1.02] active:scale-95"
+                style={{
+                  background: "rgba(255,255,255,0.06)",
+                  border: "1px solid rgba(255,255,255,0.12)",
+                  color: INK,
+                }}
+              >
+                <span className="text-[16px]">🎨</span>
+                <span>デザイン選び</span>
+              </Link>
+            </div>
         </div>
       </footer>
     </>
