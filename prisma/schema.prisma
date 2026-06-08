@@ -471,6 +471,7 @@ model PointExchangeRequest {
   menuId             String
   pointsUsed         Int
   status             String    @default("requested") // requested | approved | rejected | completed | cancelled
+  verificationCode   String?   // 照合用コード (例: #1082)。承認時に自動生成
   requestedAt        DateTime  @default(now())
   processedAt        DateTime?
   processedByAdminId String?

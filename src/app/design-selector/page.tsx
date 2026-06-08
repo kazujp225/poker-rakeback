@@ -408,488 +408,521 @@ export default function DesignSelectorPage() {
 
       {/* ─── 右側: プレビューエリア ──────────────────────────────────────────────── */}
       <div
-        className="flex-1 p-4 md:p-8 flex flex-col justify-center items-center transition-colors duration-300 relative overflow-hidden"
-        style={{
-          background: style.bg,
-          fontFamily: style.fontFamily,
-        }}
+        className="flex-1 p-4 md:p-8 flex flex-col justify-center items-center bg-[#07090e] transition-colors duration-300 relative overflow-hidden min-h-[850px]"
       >
         {/* Aero Glass テーマ用 動的背景グラブ */}
         {activeTheme === "glass" && (
           <>
             <div
-              className="absolute w-[300px] h-[300px] rounded-full blur-[100px] opacity-30 transition-colors duration-500 pointer-events-none"
+              className="absolute w-[300px] h-[300px] rounded-full blur-[100px] opacity-35 transition-colors duration-500 pointer-events-none"
               style={{
-                top: "10%",
-                left: "20%",
+                top: "20%",
+                left: "30%",
                 background: palette.primary,
               }}
             />
             <div
-              className="absolute w-[250px] h-[250px] rounded-full blur-[80px] opacity-20 transition-colors duration-500 pointer-events-none"
+              className="absolute w-[250px] h-[250px] rounded-full blur-[80px] opacity-25 transition-colors duration-500 pointer-events-none"
               style={{
-                bottom: "15%",
-                right: "15%",
+                bottom: "20%",
+                right: "30%",
                 background: "#E8192C",
               }}
             />
           </>
         )}
 
-        <div className="w-full max-w-[640px] z-10 transition-all">
-          {/* ─────────────────────────────────────────────────────────────────
-              ページA: プレイヤー画面
-              ───────────────────────────────────────────────────────────────── */}
-          {activePage === "player" && (
-            <div className="space-y-6">
-              {/* ヘッダー */}
-              <div className="flex justify-between items-end">
-                <div>
-                  <span
-                    className="inline-block px-2.5 py-0.5 text-[9px] font-bold tracking-[0.14em]"
-                    style={{
-                      background: palette.primary,
-                      color: activeTheme === "glass" ? "#fff" : style.bg,
-                      borderRadius: style.buttonRadius || "9999px"
-                    }}
-                  >
-                    POINTS
-                  </span>
-                  <h2 className="text-[28px] font-black tracking-tight mt-1" style={{ color: style.text }}>
-                    Points.
-                  </h2>
-                </div>
-                <button
-                  className="px-4 py-2 text-[11px] font-black border transition-opacity hover:opacity-80"
-                  style={{
-                    background: palette.primary,
-                    borderColor: style.border,
-                    borderWidth: style.borderWidth || "1px",
-                    borderStyle: style.borderStyle || "solid",
-                    borderRadius: style.buttonRadius || "9999px",
-                    color: "#fff",
-                    boxShadow: style.shadow || "none"
-                  }}
-                >
-                  EXCHANGE
-                </button>
-              </div>
-
-              {/* 残高カード */}
-              <div
-                className="p-5 border"
-                style={{
-                  background: style.cardBg,
-                  borderColor: style.border,
-                  borderWidth: style.borderWidth || "1px",
-                  borderStyle: style.borderStyle || "solid",
-                  borderRadius: style.cardRadius,
-                  boxShadow: style.shadow || "none",
-                  backdropFilter: style.backdropBlur ? `blur(${style.backdropBlur})` : "none",
-                }}
-              >
-                <p className="text-[9px] font-bold tracking-widest mb-1" style={{ color: palette.primary }}>
-                  TOTAL BALANCE
-                </p>
-                <p className="text-[42px] font-black leading-none tracking-tight" style={{ color: style.text }}>
-                  4,517 <span className="text-[14px] font-medium opacity-50 ml-1">pt</span>
-                </p>
-              </div>
-
-              {/* 進行中ミッション（事前配布プロモ） */}
-              <div
-                className="p-5 border"
-                style={{
-                  background: style.cardBg,
-                  borderColor: style.border,
-                  borderWidth: style.borderWidth || "1px",
-                  borderStyle: style.borderStyle || "solid",
-                  borderRadius: style.cardRadius,
-                  boxShadow: style.shadow || "none",
-                  backdropFilter: style.backdropBlur ? `blur(${style.backdropBlur})` : "none",
-                }}
-              >
-                <span
-                  className="inline-block px-2 py-0.5 text-[8px] font-black tracking-wider mb-2"
-                  style={{
-                    background: palette.primaryBg || "rgba(255,255,255,0.1)",
-                    color: palette.primary,
-                    borderRadius: style.buttonRadius || "9999px"
-                  }}
-                >
-                  ACTIVE PROMO MISSION
-                </span>
-                <h3 className="text-[16px] font-black" style={{ color: style.text }}>PROMO-40H</h3>
-                <p className="text-[11px] mt-1.5 leading-relaxed" style={{ color: style.textMuted }}>
-                  本プロモーション of 条件達成まで、通常のプレイポイントは一時的にお休みとなります。
-                </p>
-
-                <div className="grid grid-cols-2 gap-4 mt-4">
-                  <div>
-                    <span className="text-[9px] block opacity-40 mb-0.5">ミッション残高</span>
-                    <span className="text-[18px] font-black" style={{ color: style.text }}>4,000 / 4,000 pt</span>
-                  </div>
-                  <div>
-                    <span className="text-[9px] block opacity-40 mb-0.5">消化時間</span>
-                    <span className="text-[18px] font-black" style={{ color: style.text }}>0 / 40 時間</span>
-                  </div>
-                </div>
-
-                <div className="w-full bg-black/30 h-2 overflow-hidden border mt-4" style={{ borderColor: style.border, borderRadius: style.cardRadius }}>
-                  <div className="h-full transition-all" style={{ background: palette.primary, width: "30%" }} />
-                </div>
-                <div className="text-right text-[10px] mt-1.5 font-mono" style={{ color: style.textMuted }}>30% 達成</div>
-              </div>
-
-              {/* 履歴 */}
-              <div className="space-y-3">
-                <span className="text-[10px] font-bold tracking-wider" style={{ color: palette.primary }}>HISTORY</span>
-                <div
-                  className="border divide-y overflow-hidden"
-                  style={{
-                    background: style.cardBg,
-                    borderColor: style.border,
-                    borderWidth: style.borderWidth || "1px",
-                    borderStyle: style.borderStyle || "solid",
-                    borderRadius: style.cardRadius,
-                    color: style.text,
-                    boxShadow: style.shadow || "none",
-                  }}
-                >
-                  {[
-                    { type: "稼動ポイント付与", pts: "+56", time: "2026/06/06 23:00" },
-                    { type: "稼動ポイント付与", pts: "+461", time: "2026/06/06 17:22" },
-                  ].map((h, i) => (
-                    <div key={i} className="p-4 flex justify-between items-center" style={{ borderColor: style.border, borderWidth: style.borderWidth || "1px", borderStyle: style.borderStyle || "solid" }}>
-                      <div>
-                        <div className="text-[13px] font-bold">{h.type}</div>
-                        <div className="text-[10px] mt-0.5" style={{ color: style.textMuted }}>{h.time}</div>
-                      </div>
-                      <span className="text-[15px] font-black" style={{ color: palette.primary }}>
-                        {h.pts}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </div>
+        {/* スマートフォンモックアップフレーム (iPhone風) */}
+        <div
+          className="relative w-[375px] h-[780px] rounded-[52px] border-[12px] border-[#1e293b] bg-black shadow-2xl flex flex-col overflow-hidden transition-all z-10"
+          style={{
+            borderColor: activeTheme === "cyberpunk" ? palette.primary : "#1e293b",
+            boxShadow: style.glow
+              ? `0 25px 50px -12px rgba(0,0,0,0.8), 0 0 25px ${palette.glow}`
+              : "0 25px 50px -12px rgba(0,0,0,0.8)",
+          }}
+        >
+          {/* 上部ノッチ/ステータスバー */}
+          <div className="absolute top-0 inset-x-0 h-8 bg-black z-30 flex justify-between items-center px-6 text-[10px] text-white/80 font-mono pointer-events-none">
+            <span>15:00</span>
+            {/* ダイナミックアイランド風ノッチ */}
+            <div className="w-[110px] h-[18px] bg-black rounded-full absolute left-1/2 -translate-x-1/2 top-1.5" />
+            <div className="flex items-center gap-1.5">
+              <span>📶</span>
+              <span>🔋</span>
             </div>
-          )}
+          </div>
 
-          {/* ─────────────────────────────────────────────────────────────────
-              ページB: 管理者画面
-              ───────────────────────────────────────────────────────────────── */}
-          {activePage === "admin" && (
-            <div className="space-y-6">
-              {/* ヘッダー */}
-              <div className="flex justify-between items-center border-b pb-4" style={{ borderColor: style.border }}>
-                <div>
-                  <h2 className="text-[22px] font-black" style={{ color: style.text }}>
-                    taro_poker
-                  </h2>
-                  <p className="text-[11px]" style={{ color: style.textMuted }}>
-                    taro@example.com / YAMADA TARO
-                  </p>
-                </div>
-                <span
-                  className="px-2.5 py-1 text-[10px] font-bold"
-                  style={{
-                    background: palette.primaryBg || "rgba(255,255,255,0.1)",
-                    color: palette.primary,
-                    borderRadius: style.buttonRadius || "4px"
-                  }}
-                >
-                  本人確認済
-                </span>
-              </div>
-
-              {/* サマリーカード */}
-              <div className="grid grid-cols-2 gap-4">
-                <div
-                  className="p-4 border"
-                  style={{
-                    background: style.cardBg,
-                    borderColor: style.border,
-                    borderWidth: style.borderWidth || "1px",
-                    borderStyle: style.borderStyle || "solid",
-                    borderRadius: style.cardRadius,
-                    boxShadow: style.shadow || "none",
-                  }}
-                >
-                  <span className="text-[10px] block mb-1" style={{ color: style.textMuted }}>ポイント残高</span>
-                  <span className="text-[22px] font-black" style={{ color: style.text }}>4,517 <span className="text-[11px] font-normal opacity-50">pt</span></span>
-                </div>
-                <div
-                  className="p-4 border"
-                  style={{
-                    background: style.cardBg,
-                    borderColor: style.border,
-                    borderWidth: style.borderWidth || "1px",
-                    borderStyle: style.borderStyle || "solid",
-                    borderRadius: style.cardRadius,
-                    boxShadow: style.shadow || "none",
-                  }}
-                >
-                  <span className="text-[10px] block mb-1" style={{ color: style.textMuted }}>累計稼働セッション</span>
-                  <span className="text-[22px] font-black" style={{ color: style.text }}>14 <span className="text-[11px] font-normal opacity-50">回</span></span>
-                </div>
-              </div>
-
-              {/* 本人確認（KYC）管理テーブル */}
-              <div
-                className="border p-5"
-                style={{
-                  background: style.cardBg,
-                  borderColor: style.border,
-                  borderWidth: style.borderWidth || "1px",
-                  borderStyle: style.borderStyle || "solid",
-                  borderRadius: style.cardRadius,
-                  boxShadow: style.shadow || "none",
-                }}
-              >
-                <h3 className="text-[14px] font-bold mb-4" style={{ color: style.text }}>本人確認（KYC）</h3>
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-[12px]">
-                    <thead>
-                      <tr className="border-b" style={{ borderColor: style.border, color: style.textMuted }}>
-                        <th className="pb-2 font-bold">提出日</th>
-                        <th className="pb-2 font-bold">ステータス</th>
-                        <th className="pb-2 font-bold text-right">操作</th>
-                      </tr>
-                    </thead>
-                    <tbody style={{ color: style.text }}>
-                      <tr className="border-b" style={{ borderColor: style.border }}>
-                        <td className="py-3">2026/06/06</td>
-                        <td className="py-3">
-                          <span
-                            className="inline-block px-1.5 py-0.5 text-[9px] font-bold"
-                            style={{
-                              background: palette.primaryBg || "rgba(255,255,255,0.1)",
-                              color: palette.primary,
-                              borderRadius: style.buttonRadius || "4px"
-                            }}
-                          >
-                            審査待ち
-                          </span>
-                        </td>
-                        <td className="py-3 text-right">
-                          <button
-                            className="px-3 py-1 text-[10px] font-bold hover:opacity-80 border"
-                            style={{
-                              background: palette.primary,
-                              borderColor: style.border,
-                              borderRadius: style.buttonRadius || "4px",
-                              color: "#fff"
-                            }}
-                          >
-                            承認
-                          </button>
-                        </td>
-                      </tr>
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-
-              {/* 新規ポイント付与フォーム */}
-              <div
-                className="border p-5"
-                style={{
-                  background: style.cardBg,
-                  borderColor: style.border,
-                  borderWidth: style.borderWidth || "1px",
-                  borderStyle: style.borderStyle || "solid",
-                  borderRadius: style.cardRadius,
-                  boxShadow: style.shadow || "none",
-                }}
-              >
-                <h3 className="text-[14px] font-bold mb-4" style={{ color: style.text }}>新規ポイント付与 (事前配布)</h3>
-                <div className="space-y-4">
-                  <div className="grid grid-cols-2 gap-4">
-                    <div>
-                      <label className="text-[10px] block mb-1" style={{ color: style.textMuted }}>付与ポイント</label>
-                      <input
-                        type="text"
-                        defaultValue="4000"
-                        className="w-full h-9 px-3 text-[12px] bg-black/40 border rounded focus:outline-none"
-                        style={{
-                          borderColor: style.border,
-                          color: style.text,
-                          borderRadius: style.buttonRadius || "4px"
-                        }}
-                      />
-                    </div>
-                    <div>
-                      <label className="text-[10px] block mb-1" style={{ color: style.textMuted }}>必要時間 (時間)</label>
-                      <input
-                        type="text"
-                        defaultValue="40"
-                        className="w-full h-9 px-3 text-[12px] bg-black/40 border rounded focus:outline-none"
-                        style={{
-                          borderColor: style.border,
-                          color: style.text,
-                          borderRadius: style.buttonRadius || "4px"
-                        }}
-                      />
-                    </div>
+          {/* スマホ画面内のスクロール領域 */}
+          <div
+            className="flex-1 overflow-y-auto pt-10 pb-6 px-4 scrollbar-none flex flex-col"
+            style={{
+              background: style.bg,
+              fontFamily: style.fontFamily,
+              color: style.text,
+            }}
+          >
+            {/* ─────────────────────────────────────────────────────────────────
+                ページA: プレイヤー画面
+                ───────────────────────────────────────────────────────────────── */}
+            {activePage === "player" && (
+              <div className="space-y-6">
+                {/* ヘッダー */}
+                <div className="flex justify-between items-end">
+                  <div>
+                    <span
+                      className="inline-block px-2.5 py-0.5 text-[9px] font-bold tracking-[0.14em]"
+                      style={{
+                        background: palette.primary,
+                        color: activeTheme === "glass" ? "#fff" : style.bg,
+                        borderRadius: style.buttonRadius || "9999px"
+                      }}
+                    >
+                      POINTS
+                    </span>
+                    <h2 className="text-[28px] font-black tracking-tight mt-1" style={{ color: style.text }}>
+                      Points.
+                    </h2>
                   </div>
                   <button
-                    className="w-full h-9 text-[12px] font-bold transition-opacity hover:opacity-80 border"
+                    className="px-4 py-2 text-[11px] font-black border transition-opacity hover:opacity-80"
                     style={{
                       background: palette.primary,
                       borderColor: style.border,
-                      borderRadius: style.buttonRadius || "4px",
-                      color: "#fff"
+                      borderWidth: style.borderWidth || "1px",
+                      borderStyle: style.borderStyle || "solid",
+                      borderRadius: style.buttonRadius || "9999px",
+                      color: "#fff",
+                      boxShadow: style.shadow || "none"
                     }}
                   >
-                    ポイントを付与する
+                    EXCHANGE
                   </button>
                 </div>
-              </div>
-            </div>
-          )}
 
-          {/* ─────────────────────────────────────────────────────────────────
-              ページC: ポーカーテーブル画面 (画像ベースのレイアウト)
-              ───────────────────────────────────────────────────────────────── */}
-          {activePage === "table" && (
-            <div className="space-y-6">
-              {/* ヘッダー情報 */}
-              <div className="flex justify-between items-center">
-                <div>
-                  <span className="text-[10px] font-bold" style={{ color: palette.primary }}>SHOP DASHBOARD</span>
-                  <h2 className="text-[20px] font-black mt-1" style={{ color: style.text }}>フロア管理</h2>
-                </div>
-                <div className="flex gap-4 text-center">
-                  <div>
-                    <span className="text-[18px] font-black tabular-nums" style={{ color: palette.primary }}>{counts.active}</span>
-                    <span className="text-[9px] block" style={{ color: style.textMuted }}>稼働中</span>
-                  </div>
-                  <div>
-                    <span className="text-[18px] font-black tabular-nums" style={{ color: "#F59E0B" }}>{counts.break}</span>
-                    <span className="text-[9px] block" style={{ color: style.textMuted }}>休憩中</span>
-                  </div>
-                  <div>
-                    <span className="text-[18px] font-black tabular-nums" style={{ color: style.textMuted }}>{counts.empty}</span>
-                    <span className="text-[9px] block" style={{ color: style.textMuted }}>空席</span>
-                  </div>
-                </div>
-              </div>
-
-              {/* テーブル選択タブ */}
-              <div className="flex gap-2 border-b pb-1" style={{ borderColor: style.border }}>
-                <span
-                  className="px-4 py-2 text-[12px] font-bold cursor-pointer border-b-2"
-                  style={{
-                    color: palette.primary,
-                    borderColor: palette.primary,
-                  }}
-                >
-                  Table 1 <span className="opacity-50 text-[10px] ml-1">{counts.active + counts.break}/9</span>
-                </span>
-                <span className="px-4 py-2 text-[12px] font-bold opacity-40">Table 2</span>
-                <span className="px-4 py-2 text-[12px] font-bold opacity-40">Table 3</span>
-              </div>
-
-              {/* ポーカーテーブルのビジュアル */}
-              <div className="flex justify-center items-center py-12 relative min-h-[380px]">
-                {/* 楕円のポーカーテーブル本体 */}
+                {/* 残高カード */}
                 <div
-                  className="w-[340px] sm:w-[420px] h-[180px] sm:h-[220px] rounded-full border-8 relative flex items-center justify-center transition-colors"
+                  className="p-5 border"
                   style={{
-                    background: activeTheme === "emerald" ? "#062b16" : "rgba(255, 255, 255, 0.02)",
+                    background: style.cardBg,
                     borderColor: style.border,
-                    boxShadow: style.glow ? `inset 0 0 30px ${palette.glow}, 0 0 20px rgba(0,0,0,0.5)` : "0 0 20px rgba(0,0,0,0.5)",
+                    borderWidth: style.borderWidth || "1px",
+                    borderStyle: style.borderStyle || "solid",
+                    borderRadius: style.cardRadius,
+                    boxShadow: style.shadow || "none",
+                    backdropFilter: style.backdropBlur ? `blur(${style.backdropBlur})` : "none",
                   }}
                 >
-                  <div className="text-center">
-                    <p className="text-[16px] font-black text-white">Table 1</p>
-                    <p className="text-[10px] mt-1" style={{ color: style.textMuted }}>
-                      {counts.active + counts.break}/9 着席
+                  <p className="text-[9px] font-bold tracking-widest mb-1" style={{ color: palette.primary }}>
+                    TOTAL BALANCE
+                  </p>
+                  <p className="text-[42px] font-black leading-none tracking-tight" style={{ color: style.text }}>
+                    4,517 <span className="text-[14px] font-medium opacity-50 ml-1">pt</span>
+                  </p>
+                </div>
+
+                {/* 進行中ミッション（事前配布プロモ） */}
+                <div
+                  className="p-5 border"
+                  style={{
+                    background: style.cardBg,
+                    borderColor: style.border,
+                    borderWidth: style.borderWidth || "1px",
+                    borderStyle: style.borderStyle || "solid",
+                    borderRadius: style.cardRadius,
+                    boxShadow: style.shadow || "none",
+                    backdropFilter: style.backdropBlur ? `blur(${style.backdropBlur})` : "none",
+                  }}
+                >
+                  <span
+                    className="inline-block px-2 py-0.5 text-[8px] font-black tracking-wider mb-2"
+                    style={{
+                      background: palette.primaryBg || "rgba(255,255,255,0.1)",
+                      color: palette.primary,
+                      borderRadius: style.buttonRadius || "9999px"
+                    }}
+                  >
+                    ACTIVE PROMO MISSION
+                  </span>
+                  <h3 className="text-[16px] font-black" style={{ color: style.text }}>PROMO-40H</h3>
+                  <p className="text-[11px] mt-1.5 leading-relaxed" style={{ color: style.textMuted }}>
+                    本プロモーション of 条件達成まで、通常のプレイポイントは一時的にお休みとなります。
+                  </p>
+
+                  <div className="grid grid-cols-2 gap-4 mt-4">
+                    <div>
+                      <span className="text-[9px] block opacity-40 mb-0.5">ミッション残高</span>
+                      <span className="text-[18px] font-black" style={{ color: style.text }}>4,000 / 4,000 pt</span>
+                    </div>
+                    <div>
+                      <span className="text-[9px] block opacity-40 mb-0.5">消化時間</span>
+                      <span className="text-[18px] font-black" style={{ color: style.text }}>0 / 40 時間</span>
+                    </div>
+                  </div>
+
+                  <div className="w-full bg-black/30 h-2 overflow-hidden border mt-4" style={{ borderColor: style.border, borderRadius: style.cardRadius }}>
+                    <div className="h-full transition-all" style={{ background: palette.primary, width: "30%" }} />
+                  </div>
+                  <div className="text-right text-[10px] mt-1.5 font-mono" style={{ color: style.textMuted }}>30% 達成</div>
+                </div>
+
+                {/* 履歴 */}
+                <div className="space-y-3">
+                  <span className="text-[10px] font-bold tracking-wider" style={{ color: palette.primary }}>HISTORY</span>
+                  <div
+                    className="border divide-y overflow-hidden"
+                    style={{
+                      background: style.cardBg,
+                      borderColor: style.border,
+                      borderWidth: style.borderWidth || "1px",
+                      borderStyle: style.borderStyle || "solid",
+                      borderRadius: style.cardRadius,
+                      color: style.text,
+                      boxShadow: style.shadow || "none",
+                    }}
+                  >
+                    {[
+                      { type: "稼動ポイント付与", pts: "+56", time: "2026/06/06 23:00" },
+                      { type: "稼動ポイント付与", pts: "+461", time: "2026/06/06 17:22" },
+                    ].map((h, i) => (
+                      <div key={i} className="p-4 flex justify-between items-center" style={{ borderColor: style.border, borderWidth: style.borderWidth || "1px", borderStyle: style.borderStyle || "solid" }}>
+                        <div>
+                          <div className="text-[13px] font-bold">{h.type}</div>
+                          <div className="text-[10px] mt-0.5" style={{ color: style.textMuted }}>{h.time}</div>
+                        </div>
+                        <span className="text-[15px] font-black" style={{ color: palette.primary }}>
+                          {h.pts}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* ─────────────────────────────────────────────────────────────────
+                ページB: 管理者画面
+                ───────────────────────────────────────────────────────────────── */}
+            {activePage === "admin" && (
+              <div className="space-y-6">
+                {/* ヘッダー */}
+                <div className="flex justify-between items-center border-b pb-4" style={{ borderColor: style.border }}>
+                  <div>
+                    <h2 className="text-[20px] font-black" style={{ color: style.text }}>
+                      taro_poker
+                    </h2>
+                    <p className="text-[10px]" style={{ color: style.textMuted }}>
+                      taro@example.com / YAMADA TARO
                     </p>
                   </div>
+                  <span
+                    className="px-2 py-0.5 text-[9px] font-bold shrink-0"
+                    style={{
+                      background: palette.primaryBg || "rgba(255,255,255,0.1)",
+                      color: palette.primary,
+                      borderRadius: style.buttonRadius || "4px"
+                    }}
+                  >
+                    本人確認済
+                  </span>
                 </div>
 
-                {/* 周囲の席 (9人席) 絶対配置 */}
-                {[
-                  { seatNo: 1, angle: -50 },
-                  { seatNo: 2, angle: 0 },
-                  { seatNo: 3, angle: 50 },
-                  { seatNo: 4, angle: 120 },
-                  { seatNo: 5, angle: 180 },
-                  { seatNo: 6, angle: 240 },
-                  { seatNo: 7, angle: -120 },
-                  { seatNo: 8, angle: -180 },
-                  { seatNo: 9, angle: -240 },
-                ].map((s) => {
-                  const rad = (s.angle * Math.PI) / 180;
-                  // 楕円周上での配置計算
-                  const radiusX = 200; // X軸半径
-                  const radiusY = 110; // Y軸半径
-                  const x = Math.round(Math.cos(rad) * radiusX);
-                  const y = Math.round(Math.sin(rad) * radiusY);
+                {/* サマリーカード */}
+                <div className="grid grid-cols-2 gap-3">
+                  <div
+                    className="p-3 border"
+                    style={{
+                      background: style.cardBg,
+                      borderColor: style.border,
+                      borderWidth: style.borderWidth || "1px",
+                      borderStyle: style.borderStyle || "solid",
+                      borderRadius: style.cardRadius,
+                      boxShadow: style.shadow || "none",
+                    }}
+                  >
+                    <span className="text-[9px] block mb-0.5" style={{ color: style.textMuted }}>ポイント残高</span>
+                    <span className="text-[18px] font-black" style={{ color: style.text }}>4,517 <span className="text-[10px] font-normal opacity-50">pt</span></span>
+                  </div>
+                  <div
+                    className="p-3 border"
+                    style={{
+                      background: style.cardBg,
+                      borderColor: style.border,
+                      borderWidth: style.borderWidth || "1px",
+                      borderStyle: style.borderStyle || "solid",
+                      borderRadius: style.cardRadius,
+                      boxShadow: style.shadow || "none",
+                    }}
+                  >
+                    <span className="text-[9px] block mb-0.5" style={{ color: style.textMuted }}>累計稼働セッション</span>
+                    <span className="text-[18px] font-black" style={{ color: style.text }}>14 <span className="text-[10px] font-normal opacity-50">回</span></span>
+                  </div>
+                </div>
 
-                  const status = seats[s.seatNo];
-                  let seatColor = "rgba(255,255,255,0.06)";
-                  let seatBorderColor = style.border;
-                  let fontColor = style.text;
-                  let glowStyle = "none";
-
-                  if (status === "active") {
-                    seatColor = palette.primaryBg || "rgba(255,255,255,0.1)";
-                    seatBorderColor = palette.primary;
-                    fontColor = "#fff";
-                    glowStyle = `0 0 8px ${palette.glow}`;
-                  } else if (status === "break") {
-                    seatColor = "rgba(245, 158, 11, 0.1)";
-                    seatBorderColor = "#F59E0B";
-                    fontColor = "#F59E0B";
-                    glowStyle = "0 0 8px rgba(245, 158, 11, 0.4)";
-                  }
-
-                  return (
-                    <button
-                      key={s.seatNo}
-                      onClick={() => handleSeatClick(s.seatNo)}
-                      className="absolute w-10 h-10 sm:w-11 sm:h-11 border flex items-center justify-center text-[13px] font-black transition-all hover:scale-110 active:scale-95"
-                      style={{
-                        transform: `translate(${x}px, ${y}px)`,
-                        background: seatColor,
-                        borderColor: seatBorderColor,
-                        color: fontColor,
-                        boxShadow: glowStyle,
-                        borderRadius: style.buttonRadius || "9999px",
-                        borderWidth: style.borderWidth || "1px",
-                        borderStyle: style.borderStyle || "solid",
-                      }}
-                      title={`席 #${s.seatNo} - クリックで切替`}
-                    >
-                      {s.seatNo}
-                    </button>
-                  );
-                })}
-
-                {/* ディーラーボタン (D) フローティング */}
+                {/* 本人確認（KYC）管理テーブル */}
                 <div
-                  className="absolute w-6 h-6 border font-black text-[10px] flex items-center justify-center shadow"
+                  className="border p-4"
                   style={{
-                    transform: "translate(0px, -70px)",
-                    background: palette.primary,
+                    background: style.cardBg,
                     borderColor: style.border,
-                    borderRadius: style.buttonRadius || "9999px",
-                    color: "#fff",
+                    borderWidth: style.borderWidth || "1px",
+                    borderStyle: style.borderStyle || "solid",
+                    borderRadius: style.cardRadius,
+                    boxShadow: style.shadow || "none",
                   }}
-                  title="ディーラーボタン"
                 >
-                  D
+                  <h3 className="text-[13px] font-bold mb-3" style={{ color: style.text }}>本人確認（KYC）</h3>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-[11px]">
+                      <thead>
+                        <tr className="border-b" style={{ borderColor: style.border, color: style.textMuted }}>
+                          <th className="pb-1.5 font-bold">提出日</th>
+                          <th className="pb-1.5 font-bold">状態</th>
+                          <th className="pb-1.5 font-bold text-right">操作</th>
+                        </tr>
+                      </thead>
+                      <tbody style={{ color: style.text }}>
+                        <tr className="border-b" style={{ borderColor: style.border }}>
+                          <td className="py-2">2026/06/06</td>
+                          <td className="py-2">
+                            <span
+                              className="inline-block px-1.5 py-0.5 text-[8px] font-bold"
+                              style={{
+                                background: palette.primaryBg || "rgba(255,255,255,0.1)",
+                                color: palette.primary,
+                                borderRadius: style.buttonRadius || "4px"
+                              }}
+                            >
+                              審査待ち
+                            </span>
+                          </td>
+                          <td className="py-2 text-right">
+                            <button
+                              className="px-2.5 py-0.5 text-[9px] font-bold hover:opacity-80 border"
+                              style={{
+                                background: palette.primary,
+                                borderColor: style.border,
+                                borderRadius: style.buttonRadius || "4px",
+                                color: "#fff"
+                              }}
+                            >
+                              承認
+                            </button>
+                          </td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+
+                {/* 新規ポイント付与フォーム */}
+                <div
+                  className="border p-4"
+                  style={{
+                    background: style.cardBg,
+                    borderColor: style.border,
+                    borderWidth: style.borderWidth || "1px",
+                    borderStyle: style.borderStyle || "solid",
+                    borderRadius: style.cardRadius,
+                    boxShadow: style.shadow || "none",
+                  }}
+                >
+                  <h3 className="text-[13px] font-bold mb-3" style={{ color: style.text }}>新規ポイント付与 (事前配布)</h3>
+                  <div className="space-y-3">
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="text-[9px] block mb-1" style={{ color: style.textMuted }}>付与ポイント</label>
+                        <input
+                          type="text"
+                          defaultValue="4000"
+                          className="w-full h-8 px-2.5 text-[11px] bg-black/40 border rounded focus:outline-none"
+                          style={{
+                            borderColor: style.border,
+                            color: style.text,
+                            borderRadius: style.buttonRadius || "4px"
+                          }}
+                        />
+                      </div>
+                      <div>
+                        <label className="text-[9px] block mb-1" style={{ color: style.textMuted }}>必要時間 (時間)</label>
+                        <input
+                          type="text"
+                          defaultValue="40"
+                          className="w-full h-8 px-2.5 text-[11px] bg-black/40 border rounded focus:outline-none"
+                          style={{
+                            borderColor: style.border,
+                            color: style.text,
+                            borderRadius: style.buttonRadius || "4px"
+                          }}
+                        />
+                      </div>
+                    </div>
+                    <button
+                      className="w-full h-8 text-[11px] font-bold transition-opacity hover:opacity-80 border"
+                      style={{
+                        background: palette.primary,
+                        borderColor: style.border,
+                        borderRadius: style.buttonRadius || "4px",
+                        color: "#fff"
+                      }}
+                    >
+                      ポイントを付与する
+                    </button>
+                  </div>
                 </div>
               </div>
+            )}
 
-              {/* 操作ガイド */}
-              <p className="text-center text-[11px]" style={{ color: style.textMuted }}>
-                ※席番号 (1〜9) をクリックすると、席の状態を **[空席] ⇄ [稼働中(青)] ⇄ [休憩中(黄)]** に切り替えられます。
-              </p>
-            </div>
-          )}
+            {/* ─────────────────────────────────────────────────────────────────
+                ページC: ポーカーテーブル画面 (画像ベースのレイアウト)
+                ───────────────────────────────────────────────────────────────── */}
+            {activePage === "table" && (
+              <div className="space-y-4 flex-1 flex flex-col justify-between">
+                <div>
+                  {/* ヘッダー情報 */}
+                  <div className="flex justify-between items-center mb-3">
+                    <div>
+                      <span className="text-[9px] font-bold" style={{ color: palette.primary }}>SHOP DASHBOARD</span>
+                      <h2 className="text-[18px] font-black mt-0.5" style={{ color: style.text }}>フロア管理</h2>
+                    </div>
+                    <div className="flex gap-2 text-center">
+                      <div>
+                        <span className="text-[14px] font-black tabular-nums" style={{ color: palette.primary }}>{counts.active}</span>
+                        <span className="text-[8px] block" style={{ color: style.textMuted }}>稼働中</span>
+                      </div>
+                      <div>
+                        <span className="text-[14px] font-black tabular-nums" style={{ color: "#F59E0B" }}>{counts.break}</span>
+                        <span className="text-[8px] block" style={{ color: style.textMuted }}>休憩</span>
+                      </div>
+                      <div>
+                        <span className="text-[14px] font-black tabular-nums" style={{ color: style.textMuted }}>{counts.empty}</span>
+                        <span className="text-[8px] block" style={{ color: style.textMuted }}>空席</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* テーブル選択タブ */}
+                  <div className="flex gap-2 border-b pb-1 text-[11px]" style={{ borderColor: style.border }}>
+                    <span
+                      className="px-2 py-1 font-bold cursor-pointer border-b-2"
+                      style={{
+                        color: palette.primary,
+                        borderColor: palette.primary,
+                      }}
+                    >
+                      Table 1 <span className="opacity-50 text-[9px] ml-1">{counts.active + counts.break}/9</span>
+                    </span>
+                    <span className="px-2 py-1 font-bold opacity-40">Table 2</span>
+                    <span className="px-2 py-1 font-bold opacity-40">Table 3</span>
+                  </div>
+                </div>
+
+                {/* ポーカーテーブルのビジュアル */}
+                <div className="flex justify-center items-center py-8 relative min-h-[240px] my-auto">
+                  {/* 楕円のポーカーテーブル本体 */}
+                  <div
+                    className="w-[200px] h-[110px] rounded-full border-4 relative flex items-center justify-center transition-colors"
+                    style={{
+                      background: activeTheme === "emerald" ? "#062b16" : "rgba(255, 255, 255, 0.02)",
+                      borderColor: style.border,
+                      boxShadow: style.glow ? `inset 0 0 20px ${palette.glow}, 0 0 12px rgba(0,0,0,0.5)` : "0 0 12px rgba(0,0,0,0.5)",
+                    }}
+                  >
+                    <div className="text-center">
+                      <p className="text-[12px] font-black text-white">Table 1</p>
+                      <p className="text-[8px] mt-0.5" style={{ color: style.textMuted }}>
+                        {counts.active + counts.break}/9 着席
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* 周囲の席 (9人席) 絶対配置 */}
+                  {[
+                    { seatNo: 1, angle: -50 },
+                    { seatNo: 2, angle: 0 },
+                    { seatNo: 3, angle: 50 },
+                    { seatNo: 4, angle: 120 },
+                    { seatNo: 5, angle: 180 },
+                    { seatNo: 6, angle: 240 },
+                    { seatNo: 7, angle: -120 },
+                    { seatNo: 8, angle: -180 },
+                    { seatNo: 9, angle: -240 },
+                  ].map((s) => {
+                    const rad = (s.angle * Math.PI) / 180;
+                    // 楕円周上での配置計算 (スマホ用に縮小)
+                    const radiusX = 120; // X軸半径
+                    const radiusY = 70; // Y軸半径
+                    const x = Math.round(Math.cos(rad) * radiusX);
+                    const y = Math.round(Math.sin(rad) * radiusY);
+
+                    const status = seats[s.seatNo];
+                    let seatColor = "rgba(255,255,255,0.04)";
+                    let seatBorderColor = style.border;
+                    let fontColor = style.text;
+                    let glowStyle = "none";
+
+                    if (status === "active") {
+                      seatColor = palette.primaryBg || "rgba(255,255,255,0.1)";
+                      seatBorderColor = palette.primary;
+                      fontColor = "#fff";
+                      glowStyle = `0 0 6px ${palette.glow}`;
+                    } else if (status === "break") {
+                      seatColor = "rgba(245, 158, 11, 0.1)";
+                      seatBorderColor = "#F59E0B";
+                      fontColor = "#F59E0B";
+                      glowStyle = "0 0 6px rgba(245, 158, 11, 0.3)";
+                    }
+
+                    return (
+                      <button
+                        key={s.seatNo}
+                        onClick={() => handleSeatClick(s.seatNo)}
+                        className="absolute w-8 h-8 border flex items-center justify-center text-[10px] font-black transition-all hover:scale-110 active:scale-95"
+                        style={{
+                          transform: `translate(${x}px, ${y}px)`,
+                          background: seatColor,
+                          borderColor: seatBorderColor,
+                          color: fontColor,
+                          boxShadow: glowStyle,
+                          borderRadius: style.buttonRadius || "9999px",
+                          borderWidth: style.borderWidth || "1px",
+                          borderStyle: style.borderStyle || "solid",
+                        }}
+                        title={`席 #${s.seatNo} - クリックで切替`}
+                      >
+                        {s.seatNo}
+                      </button>
+                    );
+                  })}
+
+                  {/* ディーラーボタン (D) フローティング */}
+                  <div
+                    className="absolute w-5 h-5 border font-black text-[9px] flex items-center justify-center shadow"
+                    style={{
+                      transform: "translate(0px, -42px)",
+                      background: palette.primary,
+                      borderColor: style.border,
+                      borderRadius: style.buttonRadius || "9999px",
+                      color: "#fff",
+                    }}
+                    title="ディーラーボタン"
+                  >
+                    D
+                  </div>
+                </div>
+
+                {/* 操作ガイド */}
+                <p className="text-center text-[9px] leading-relaxed" style={{ color: style.textMuted }}>
+                  ※席番号 (1〜9) をクリックすると、席の状態を **[空席] ⇄ [稼働中(青)] ⇄ [休憩中(黄)]** に切り替えられます。
+                </p>
+              </div>
+            )}
+          </div>
+
+          {/* 下部ホームインジケータ */}
+          <div className="absolute bottom-1.5 inset-x-0 h-4 bg-transparent z-30 flex justify-center items-center pointer-events-none">
+            <div className="w-[110px] h-[4px] bg-white/30 rounded-full" />
+          </div>
         </div>
       </div>
     </div>
