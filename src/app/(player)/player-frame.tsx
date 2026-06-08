@@ -11,6 +11,7 @@ const tabs = [
   { href: "/player/availability", label: "予定", labelEn: "PLAN" },
   { href: "/player/session", label: "稼働", labelEn: "PLAY" },
   { href: "/player/points", label: "ポイント", labelEn: "PT" },
+  { href: "/player/tickets", label: "チケット", labelEn: "TICKET" },
   { href: "/player/profile", label: "マイページ", labelEn: "MY" },
 ] as const;
 
