@@ -3,7 +3,7 @@
 import { useState, useMemo, useEffect } from "react";
 import Link from "next/link";
 
-// ─── 1. デザインテーマ案 10種類 ───────────────────────────────────────────────
+// ─── 1. デザインテーマ案 15種類 ───────────────────────────────────────────────
 const THEMES = [
   { id: "cyberpunk", name: "Cyberpunk Neo", desc: "ネオンカラー、近未来サイバーパンク調のデジタルスタイル" },
   { id: "midnight", name: "Midnight Luxury", desc: "高級感ある深みのあるパープルとゴールドの輝き" },
@@ -15,6 +15,12 @@ const THEMES = [
   { id: "slate", name: "Minimal Slate", desc: "ニュアンスグレーを基調としたフラットでモダンな外観" },
   { id: "royal", name: "Royal Velvet", desc: "気品あるロイヤルブルーとプラチナシルバーの上質な質感" },
   { id: "glass", name: "Aero Glass", desc: "すりガラス（グラスモルフィズム）と鮮やかな背景グラブ" },
+  // ─── 追加 5種（異なる方向性） ───
+  { id: "retro", name: "Retro Arcade", desc: "8bitピクセルアート風、ドット絵テイストのレトロゲーム感" },
+  { id: "washi", name: "和紙 Washi", desc: "和紙の質感と墨文字を彷彿とさせる日本伝統の落ち着き" },
+  { id: "brutalist", name: "Brutalist Raw", desc: "装飾を排した生々しいコンクリート調ブルータリズム" },
+  { id: "aurora", name: "Aurora Borealis", desc: "オーロラのように揺らめく幻想的なグラデーション空間" },
+  { id: "steampunk", name: "Steampunk Brass", desc: "真鍮と歯車のヴィンテージ機械仕掛けスタイル" },
 ];
 
 // ─── 2. 個別色合い 5種類 ───────────────────────────────────────────────────
@@ -178,6 +184,82 @@ const THEME_STYLES: Record<string, any> = {
     backdropBlur: "16px",
     glow: false,
   },
+  // ─── 追加 5種 ─────────────────────────────────────────────────
+  retro: {
+    bg: "#1a1a2e",
+    cardBg: "#16213e",
+    border: "#e2e22e",
+    borderWidth: "3px",
+    borderStyle: "dashed",
+    text: "#e2e22e",
+    textMuted: "#a0a05a",
+    fontFamily: '"Press Start 2P", "Courier New", monospace',
+    cardRadius: "0px",
+    buttonRadius: "0px",
+    shadow: "4px 4px 0px #e2e22e",
+    backdropBlur: "0px",
+    glow: true,
+  },
+  washi: {
+    bg: "#1c1a17",
+    cardBg: "#2a2520",
+    border: "rgba(210, 180, 140, 0.3)",
+    borderWidth: "1px",
+    borderStyle: "solid",
+    text: "#e8dcc8",
+    textMuted: "#9c8b75",
+    fontFamily: '"Noto Serif JP", "Yu Mincho", serif',
+    cardRadius: "3px",
+    buttonRadius: "2px",
+    shadow: "0 2px 12px rgba(0,0,0,0.3)",
+    backdropBlur: "0px",
+    glow: false,
+  },
+  brutalist: {
+    bg: "#e8e4df",
+    cardBg: "#d4cfc8",
+    border: "#000000",
+    borderWidth: "4px",
+    borderStyle: "solid",
+    text: "#111111",
+    textMuted: "#555555",
+    fontFamily: '"Impact", "Arial Black", sans-serif',
+    cardRadius: "0px",
+    buttonRadius: "0px",
+    shadow: "6px 6px 0px #000000",
+    backdropBlur: "0px",
+    glow: false,
+  },
+  aurora: {
+    bg: "linear-gradient(160deg, #0d0b21 0%, #0a1628 40%, #0b1d20 100%)",
+    cardBg: "rgba(15, 20, 40, 0.7)",
+    border: "rgba(100, 220, 200, 0.2)",
+    borderWidth: "1px",
+    borderStyle: "solid",
+    text: "#e0f0f0",
+    textMuted: "#7ab8b0",
+    fontFamily: '"Quicksand", "Nunito", sans-serif',
+    cardRadius: "16px",
+    buttonRadius: "12px",
+    shadow: "0 0 20px rgba(100, 220, 200, 0.1), 0 8px 30px rgba(0,0,0,0.3)",
+    backdropBlur: "12px",
+    glow: true,
+  },
+  steampunk: {
+    bg: "#1a1008",
+    cardBg: "#2a1f10",
+    border: "#b8860b",
+    borderWidth: "2px",
+    borderStyle: "ridge",
+    text: "#f0d9a0",
+    textMuted: "#a08050",
+    fontFamily: '"Copperplate", "Palatino", serif',
+    cardRadius: "6px",
+    buttonRadius: "4px",
+    shadow: "inset 0 1px 0 rgba(255,215,0,0.15), 0 4px 12px rgba(0,0,0,0.6)",
+    backdropBlur: "0px",
+    glow: false,
+  },
 };
 
 export default function DesignSelectorPage() {
@@ -304,7 +386,7 @@ export default function DesignSelectorPage() {
 
         {/* コントロール: テーマ */}
         <div className="flex-1 flex flex-col">
-          <label className="text-[11px] font-bold tracking-wider text-[#939db5] uppercase block mb-2">ベーステーマ（10種）</label>
+          <label className="text-[11px] font-bold tracking-wider text-[#939db5] uppercase block mb-2">ベーステーマ（15種）</label>
           <div className="flex flex-col gap-2 overflow-y-auto max-h-[300px] lg:max-h-none pr-1">
             {THEMES.map((t) => (
               <button
