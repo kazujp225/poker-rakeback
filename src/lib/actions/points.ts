@@ -14,9 +14,10 @@ export async function getPlayerBalance(playerId: string): Promise<number> {
 }
 
 async function getPlayerBalanceWithTx(
-  client: { pointLedgerEntry: typeof db.pointLedgerEntry },
+  client: { pointLedgerEntry: typeof db.pointLedgerEntry; unapprovedPointAllocation?: typeof db.unapprovedPointAllocation },
   playerId: string,
 ): Promise<number> {
+  // 1. 承認済みの台帳エントリの合計
   const agg = await client.pointLedgerEntry.aggregate({
     where: {
       playerId,
@@ -24,7 +25,22 @@ async function getPlayerBalanceWithTx(
     },
     _sum: { pointsDelta: true },
   })
-  return agg._sum.pointsDelta ?? 0
+  const ledgerBalance = agg._sum.pointsDelta ?? 0
+
+  // 2. 事前配布プロモ（アクティブなミッション）の残ポイントを加算
+  //    → 稼働後の承認を待たずにプレイヤーが即使用可能
+  if (client.unapprovedPointAllocation) {
+    const promoAgg = await client.unapprovedPointAllocation.aggregate({
+      where: {
+        playerId,
+        status: "active",
+      },
+      _sum: { remainingPoints: true },
+    })
+    return ledgerBalance + (promoAgg._sum.remainingPoints ?? 0)
+  }
+
+  return ledgerBalance
 }
 
 // ---------------------------------------------------------------------------

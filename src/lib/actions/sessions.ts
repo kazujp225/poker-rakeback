@@ -229,18 +229,19 @@ async function applySessionPoints(
       }
     })
 
-    // ミッション消化分の台帳エントリ (pointsDelta: 0, 完了時は totalPoints)
+    // ミッション消化分の台帳エントリ（プロモポイントは remainingPoints 経由で
+    //   即時残高に反映済みのため、pointsDelta は常に 0。完了時のログのみ記録）
     await tx.pointLedgerEntry.create({
       data: {
         playerId,
         entryType: "point2_activate",
-        pointsDelta: mc.missionCompleted ? mission.totalPoints : 0,
+        pointsDelta: 0,
         balanceAfter: 0,
         relatedSessionId: sessionId,
         status: "applied",
         effectiveAt: now,
         note: mc.missionCompleted
-          ? `ミッション完了特典: ${mission.totalPoints}pt 一括反映`
+          ? `ミッション完了: ${mission.totalPoints}pt プロモ達成`
           : `ミッション進捗: ${mc.hoursConsumed.toFixed(1)}h消化 (${mc.pointsConsumed}pt)`,
       }
     })
