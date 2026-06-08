@@ -427,7 +427,7 @@ export default function AdminPlayerDetailPage({
       <div className="mb-8">
         <DataTable>
           <THead>
-            <TR><TH>店舗</TH><TH>ステータス</TH><TH>レート</TH><TH>開始</TH><TH>終了</TH><TH className="text-right">稼働(分)</TH></TR>
+            <TR><TH>店舗</TH><TH>ステータス</TH><TH className="hidden sm:table-cell">レート</TH><TH>開始</TH><TH className="hidden sm:table-cell">終了</TH><TH className="text-right">稼働(分)</TH></TR>
           </THead>
           <TBody>
             {sessions.length === 0 && <EmptyRow colSpan={6} />}
@@ -440,9 +440,9 @@ export default function AdminPlayerDetailPage({
                   {s.status === "completed" && <StatusTag tone="success">完了</StatusTag>}
                   {s.status === "force_closed" && <StatusTag tone="danger">強制終了</StatusTag>}
                 </TD>
-                <TD>{s.currentRateLabel ?? "-"}</TD>
-                <TD className="text-[12px]">{formatJst(s.startedAt)}</TD>
-                <TD className="text-[12px]">{s.endedAt ? formatJst(s.endedAt) : "-"}</TD>
+                <TD className="hidden sm:table-cell">{s.currentRateLabel ?? "-"}</TD>
+                <TD>{formatJst(s.startedAt)}</TD>
+                <TD className="hidden sm:table-cell">{s.endedAt ? formatJst(s.endedAt) : "-"}</TD>
                 <TD className="text-right tabular-nums">{s.totalPlayMinutes ?? "-"}</TD>
               </TR>
             ))}
@@ -458,30 +458,30 @@ export default function AdminPlayerDetailPage({
           <DataTable>
             <THead>
               <TR>
-                <TH>プロモーションID</TH>
-                <TH className="text-right">付与ポイント</TH>
-                <TH className="text-right">必要時間</TH>
-                <TH className="text-right">消化時間</TH>
-                <TH className="text-right">残ポイント</TH>
-                <TH>ステータス</TH>
-                <TH>登録日</TH>
+                <TH>プロモID</TH>
+                <TH className="text-right">付与pt</TH>
+                <TH className="text-right hidden sm:table-cell">必要時間</TH>
+                <TH className="text-right hidden sm:table-cell">消化時間</TH>
+                <TH className="text-right">残pt</TH>
+                <TH>状態</TH>
+                <TH className="hidden sm:table-cell">登録日</TH>
               </TR>
             </THead>
             <TBody>
               {allocations.length === 0 && <EmptyRow colSpan={7}>付与済みの未承認ポイントはありません</EmptyRow>}
               {allocations.map((a) => (
                 <TR key={a.id}>
-                  <TD className="font-mono text-[13px]">{a.promotionId}</TD>
-                  <TD className="text-right tabular-nums">{a.totalPoints.toLocaleString()} pt</TD>
-                  <TD className="text-right tabular-nums">{a.requiredHours} h</TD>
-                  <TD className="text-right tabular-nums">{a.completedHours} h</TD>
-                  <TD className="text-right tabular-nums font-bold text-[#E5E7EB]">{a.remainingPoints.toLocaleString()} pt</TD>
+                  <TD className="font-mono">{a.promotionId}</TD>
+                  <TD className="text-right tabular-nums">{a.totalPoints.toLocaleString()}</TD>
+                  <TD className="text-right tabular-nums hidden sm:table-cell">{a.requiredHours}h</TD>
+                  <TD className="text-right tabular-nums hidden sm:table-cell">{a.completedHours}h</TD>
+                  <TD className="text-right tabular-nums font-bold text-[#E5E7EB]">{a.remainingPoints.toLocaleString()}</TD>
                   <TD>
-                    {a.status === "active" && <StatusTag tone="info">アクティブ</StatusTag>}
+                    {a.status === "active" && <StatusTag tone="info">稼働</StatusTag>}
                     {a.status === "completed" && <StatusTag tone="success">完了</StatusTag>}
-                    {a.status === "inactive" && <StatusTag tone="danger">非アクティブ</StatusTag>}
+                    {a.status === "inactive" && <StatusTag tone="danger">停止</StatusTag>}
                   </TD>
-                  <TD className="text-[12px]">{formatJstDate(a.createdAt)}</TD>
+                  <TD className="hidden sm:table-cell">{formatJstDate(a.createdAt)}</TD>
                 </TR>
               ))}
             </TBody>

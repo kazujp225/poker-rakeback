@@ -3,8 +3,8 @@ import type { HTMLAttributes, TdHTMLAttributes, ThHTMLAttributes } from "react";
 
 export function DataTable({ className, ...props }: HTMLAttributes<HTMLTableElement>) {
   return (
-    <div className="overflow-x-auto border border-[#2A2E36] rounded-[3px] bg-transparent">
-      <table className={cn("w-full text-[14px]", className)} {...props} />
+    <div className="overflow-x-auto max-w-full border border-[#2A2E36] rounded-[3px] bg-transparent">
+      <table className={cn("w-full text-[13px] sm:text-[14px]", className)} {...props} />
     </div>
   );
 }
@@ -25,7 +25,7 @@ export function TH({ className, ...props }: ThHTMLAttributes<HTMLTableCellElemen
   return (
     <th
       className={cn(
-        "text-left px-3 h-11 font-bold text-[#E5E7EB] whitespace-nowrap",
+        "text-left px-2 sm:px-3 h-11 font-bold text-[#E5E7EB] whitespace-nowrap text-[12px] sm:text-[13px]",
         className
       )}
       {...props}
@@ -34,7 +34,7 @@ export function TH({ className, ...props }: ThHTMLAttributes<HTMLTableCellElemen
 }
 
 export function TD({ className, ...props }: TdHTMLAttributes<HTMLTableCellElement>) {
-  return <td className={cn("px-3 py-2 text-[#9CA3AF]", className)} {...props} />;
+  return <td className={cn("px-2 sm:px-3 py-2 text-[#9CA3AF] text-[12px] sm:text-[13px]", className)} {...props} />;
 }
 
 export function EmptyRow({ colSpan, children }: { colSpan: number; children?: React.ReactNode }) {
