@@ -3,6 +3,7 @@ import "./globals.css";
 import { MockStoreProvider } from "@/lib/mock-store/provider";
 import { SessionProvider } from "@/components/auth/session-provider";
 import { Toaster } from "@/components/ui/toaster";
+import { DesignSelectorFloatingButton } from "@/components/design-selector-floating-button";
 
 export const metadata: Metadata = {
   title: "Poker Banana — 稼働管理システム",
@@ -21,6 +22,7 @@ export default function RootLayout({
           <MockStoreProvider>
             {children}
             <Toaster />
+            <DesignSelectorFloatingButton />
           </MockStoreProvider>
         </SessionProvider>
       </body>

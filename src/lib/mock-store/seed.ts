@@ -443,5 +443,7 @@ export function buildSeed(): MockState {
       },
     ],
     auth: { role: null },
+    activeTheme: "cyberpunk",
+    activeColor: "red",
   };
 }

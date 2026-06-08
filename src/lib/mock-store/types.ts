@@ -350,4 +350,6 @@ export type MockState = {
   kycVerifications: KycVerification[];
   promotions: Promotion[];
   auth: AuthState;
+  activeTheme: string;
+  activeColor: string;
 };

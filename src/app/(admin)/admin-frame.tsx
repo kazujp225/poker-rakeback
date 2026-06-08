@@ -1,7 +1,7 @@
 "use client";
 
 import { useAuth } from "@/lib/hooks/use-auth";
-import { INK, PINK } from "@/lib/theme";
+import { INK, PINK, SURFACE_DARK } from "@/lib/theme";
 import { AppFrame, UnauthenticatedMessage } from "@/components/app-frame";
 
 import { useState, useEffect } from "react";
@@ -25,7 +25,7 @@ export function AdminFrame({ children }: { children: React.ReactNode }) {
 
   if (!mounted || isLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center" style={{ background: "#0B0E11", color: INK }}>
+      <div className="min-h-screen flex items-center justify-center" style={{ background: SURFACE_DARK, color: INK }}>
         <p className="text-[13px] text-[#6B7280]">読み込み中...</p>
       </div>
     );

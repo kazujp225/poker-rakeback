@@ -11,6 +11,7 @@ import {
 import { useSession } from "next-auth/react";
 import type { AuthState, MockState } from "./types";
 import { buildSeed } from "./seed";
+import { THEME_STYLES, COLORS } from "@/lib/theme";
 
 const STORAGE_KEY = "poker-rakeback-mock-v3";
 
@@ -63,6 +64,29 @@ export function MockStoreProvider({ children }: { children: React.ReactNode }) {
   // SSRとのhydrationズレを防ぐため、初期はseedで同じ値にする
   const [state, setStateRaw] = useState<MockState>(() => buildSeed());
   const [hydrated, setHydrated] = useState(false);
+
+  // Apply theme & color styling globally
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+
+    const activeTheme = state.activeTheme || "cyberpunk";
+    const activeColor = state.activeColor || "red";
+
+    const themeStyle = THEME_STYLES[activeTheme] || THEME_STYLES.cyberpunk;
+    const palette = COLORS.find((c) => c.id === activeColor) || COLORS[0];
+
+    const root = document.documentElement;
+    root.style.setProperty("--theme-bg", themeStyle.bg);
+    root.style.setProperty("--theme-card-bg", themeStyle.cardBg);
+    root.style.setProperty("--theme-border", themeStyle.border);
+    root.style.setProperty("--theme-text", themeStyle.text);
+    root.style.setProperty("--theme-text-muted", themeStyle.textMuted);
+    root.style.setProperty("--theme-primary", palette.primary);
+    root.style.setProperty("--theme-primary-hover", palette.primary);
+    root.style.setProperty("--theme-primary-glow", palette.glow);
+    root.style.setProperty("--theme-card-radius", themeStyle.cardRadius);
+    root.style.setProperty("--font-family-sans", themeStyle.fontFamily);
+  }, [state.activeTheme, state.activeColor]);
 
   // Sync NextAuth session → mock store auth + fetch real data from DB
   const { data: session } = useSession();

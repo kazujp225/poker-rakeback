@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { INK, PINK, SURFACE_MUTED, headingEn, BORDER } from "@/lib/theme";
+import { INK, PINK, SURFACE_MUTED, headingEn, BORDER, SURFACE_DARK } from "@/lib/theme";
 
 type Tab = {
   readonly href: string;
@@ -22,10 +22,10 @@ export function AppFrame({ children, tabs, logoText, logoHref, headerRight }: Ap
   const pathname = usePathname();
 
   return (
-    <div className="min-h-screen pb-[72px]" style={{ background: "#0B0E11", color: INK }}>
+    <div className="min-h-screen pb-[72px]" style={{ background: SURFACE_DARK, color: INK }}>
       <header
         className="sticky top-0 z-30 border-b"
-        style={{ borderColor: BORDER, background: "rgba(11,14,17,0.95)" }}
+        style={{ borderColor: BORDER, background: "var(--theme-bg, rgba(11,14,17,0.95))" }}
       >
         <div className="mx-auto flex h-14 max-w-[560px] items-center justify-between px-4">
           <Link href={logoHref} className="flex items-center gap-2.5">
@@ -50,7 +50,7 @@ export function AppFrame({ children, tabs, logoText, logoHref, headerRight }: Ap
 
       <nav
         className="fixed bottom-0 left-0 right-0 z-40 border-t"
-        style={{ borderColor: "rgba(255,255,255,0.12)", background: "#14171C" }}
+        style={{ borderColor: "rgba(255,255,255,0.12)", background: "var(--theme-card-bg, #14171C)" }}
       >
         <div className="mx-auto grid max-w-[560px]" style={{ gridTemplateColumns: `repeat(${tabs.length}, 1fr)` }}>
           {tabs.map((t) => {
@@ -85,7 +85,7 @@ export function AppFrame({ children, tabs, logoText, logoHref, headerRight }: Ap
 
 export function UnauthenticatedMessage({ message }: { readonly message: string }) {
   return (
-    <div className="min-h-screen" style={{ background: "#0B0E11", color: INK }}>
+    <div className="min-h-screen" style={{ background: SURFACE_DARK, color: INK }}>
       <div className="mx-auto max-w-[560px] p-6">
         <p className="text-[14px]">{message}</p>
         <Link href="/login" className="mt-2 inline-block font-bold" style={{ color: PINK }}>
