@@ -139,16 +139,25 @@ export async function createExchangeRequest(
         throw new Error("ポイント数が一致しません")
       }
 
-      // 1. 最新の残高を取得
-      const latest = await tx.pointLedgerEntry.findFirst({
+      // 1. 最新の残高を取得（プロモポイント含む）
+      const ledgerAgg = await tx.pointLedgerEntry.aggregate({
         where: {
           playerId: user.id,
           status: { in: ["approved", "applied"] },
         },
-        orderBy: { createdAt: "desc" },
-        select: { balanceAfter: true },
+        _sum: { pointsDelta: true },
       })
-      const currentBalance = latest?.balanceAfter ?? 0
+      const ledgerBalance = ledgerAgg._sum.pointsDelta ?? 0
+
+      // 事前配布プロモ（アクティブ）の残ポイントを加算
+      const promoAgg = await tx.unapprovedPointAllocation.aggregate({
+        where: {
+          playerId: user.id,
+          status: "active",
+        },
+        _sum: { remainingPoints: true },
+      })
+      const currentBalance = ledgerBalance + (promoAgg._sum.remainingPoints ?? 0)
 
       if (currentBalance < pointsUsed) {
         throw new Error("残高が不足しています")
