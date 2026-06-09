@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { useMockStore } from "@/lib/mock-store/provider";
 import { PageContainer, PageHeader } from "@/components/ui/page";
+import { Button } from "@/components/ui/button";
+import { registerPlayerCard } from "@/lib/actions/player-cards";
 import { StatusTag } from "@/components/ui/status-tag";
 import { DataTable, EmptyRow, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { Input } from "@/components/ui/input";
@@ -46,6 +48,7 @@ export default function ShopPlayersPage() {
   const [query, setQuery] = useState("");
   const [dbPlayers, setDbPlayers] = useState<PlayerRow[]>([]);
   const [availabilities, setAvailabilities] = useState<any[]>([]);
+  const [playerCards, setPlayerCards] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
   if (state.auth.role !== "shop_staff") return null;
@@ -53,15 +56,20 @@ export default function ShopPlayersPage() {
   const room = getRoomById(state, roomId);
   const shopCountryId = room?.countryId;
 
-  useEffect(() => {
+  const fetchData = () => {
     fetch("/api/players/shop-list")
       .then((res) => res.json())
       .then((data) => {
         if (data?.players) setDbPlayers(data.players);
         if (data?.availabilities) setAvailabilities(data.availabilities);
+        if (data?.playerCards) setPlayerCards(data.playerCards);
       })
       .catch(() => {})
       .finally(() => setLoading(false));
+  };
+
+  useEffect(() => {
+    fetchData();
   }, []);
 
   const filtered = useMemo(() => {
@@ -95,6 +103,7 @@ export default function ShopPlayersPage() {
             <TR>
               <TH>スクリーンネーム</TH>
               <TH>実名 (アルファベット)</TH>
+              <TH>プレイヤーズカード</TH>
               <TH>稼働予定</TH>
               <TH>登録ステージ</TH>
               <TH>最終活動</TH>
@@ -110,6 +119,7 @@ export default function ShopPlayersPage() {
                 .sort((a, b) => (a.startDate > b.startDate ? -1 : 1));
               const upcoming = avails.filter((a) => a.endDate >= new Date().toISOString().slice(0, 10));
               const stage = p.registrationStage as RegistrationStage;
+              const card = playerCards.find((c) => c.playerId === p.id);
               return (
                 <TR key={p.id}>
                   <TD>
@@ -117,6 +127,14 @@ export default function ShopPlayersPage() {
                     <div className="text-[11px] text-[#6B7280]">{p.realNameAlpha}</div>
                   </TD>
                   <TD>{p.email}</TD>
+                  <TD>
+                    <ShopPlayerCardCell
+                      playerId={p.id}
+                      roomId={roomId}
+                      card={card}
+                      onSaveSuccess={fetchData}
+                    />
+                  </TD>
                   <TD>
                     {upcoming.length === 0 ? (
                       <span className="text-[12px] text-[#6B7280]">-</span>
@@ -155,5 +173,95 @@ export default function ShopPlayersPage() {
         </DataTable>
       )}
     </PageContainer>
+  );
+}
+
+function ShopPlayerCardCell({
+  playerId,
+  roomId,
+  card,
+  onSaveSuccess,
+}: {
+  playerId: string;
+  roomId: string;
+  card: any;
+  onSaveSuccess: () => void;
+}) {
+  const { state, setState } = useMockStore();
+  const [val, setVal] = useState(card?.cardNumber ?? "");
+  const [isPending, setIsPending] = useState(false);
+
+  useEffect(() => {
+    setVal(card?.cardNumber ?? "");
+  }, [card]);
+
+  const hasChanged = val !== (card?.cardNumber ?? "");
+
+  const handleSave = async () => {
+    if (!val.trim()) return;
+    setIsPending(true);
+    try {
+      const res = await registerPlayerCard(playerId, roomId, val);
+      if (res.success) {
+        // モックストアの同期
+        setState((prev) => {
+          const exists = prev.playerCards.some(
+            (c) => c.playerId === playerId && c.roomId === roomId
+          );
+          const newCard = {
+            id: res.data?.cardId || `card-${playerId}-${roomId}`,
+            playerId,
+            roomId,
+            cardNumber: val,
+            registeredByActorType: "shop_staff" as const,
+            registeredByActorId: state.auth.role === "shop_staff" ? state.auth.staffId : "shop_staff",
+            createdAt: new Date().toISOString(),
+          };
+          const updatedCards = exists
+            ? prev.playerCards.map((c) =>
+                c.playerId === playerId && c.roomId === roomId ? newCard : c
+              )
+            : [...prev.playerCards, newCard];
+
+          const updatedPlayers = prev.players.map((pl) =>
+            pl.id === playerId ? { ...pl, registrationStage: "tier3" as const } : pl
+          );
+
+          return {
+            ...prev,
+            playerCards: updatedCards,
+            players: updatedPlayers,
+          };
+        });
+
+        onSaveSuccess();
+      } else {
+        alert(res.error || "保存に失敗しました");
+      }
+    } catch {
+      alert("通信エラーが発生しました");
+    } finally {
+      setIsPending(false);
+    }
+  };
+
+  return (
+    <div className="flex items-center gap-1.5 max-w-[220px]">
+      <Input
+        value={val}
+        onChange={(e) => setVal(e.target.value)}
+        placeholder="未登録"
+        disabled={isPending}
+        className="!h-8 !py-1 text-[12px] min-w-[100px]"
+      />
+      <Button
+        size="sm"
+        disabled={!hasChanged || !val.trim() || isPending}
+        onClick={handleSave}
+        className="h-8 shrink-0 text-[11px] px-2"
+      >
+        {isPending ? "保存..." : "保存"}
+      </Button>
+    </div>
   );
 }

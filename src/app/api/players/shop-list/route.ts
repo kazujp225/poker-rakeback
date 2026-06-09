@@ -32,7 +32,7 @@ export async function GET() {
       return NextResponse.json({ players: [] });
     }
 
-    const [players, availabilities] = await Promise.all([
+    const [players, availabilities, playerCards] = await Promise.all([
       db.player.findMany({
         where: { id: { in: [...playerIds] } },
         select: {
@@ -49,6 +49,12 @@ export async function GET() {
         where: { playerId: { in: [...playerIds] } },
         orderBy: { endDate: "desc" },
       }),
+      db.playerCard.findMany({
+        where: {
+          playerId: { in: [...playerIds] },
+          roomId,
+        },
+      }),
     ]);
 
     return NextResponse.json({
@@ -64,6 +70,15 @@ export async function GET() {
         endDate: a.endDate.toISOString().slice(0, 10),
         timeSlots: a.timeSlots,
         createdAt: a.createdAt.toISOString(),
+      })),
+      playerCards: playerCards.map((c) => ({
+        id: c.id,
+        playerId: c.playerId,
+        roomId: c.roomId,
+        cardNumber: c.cardNumber,
+        registeredByActorType: c.registeredByActorType,
+        registeredByActorId: c.registeredByActorId,
+        createdAt: c.createdAt.toISOString(),
       })),
     });
   } catch {

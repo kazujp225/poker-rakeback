@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useMockStore } from "@/lib/mock-store/provider";
 import { INK, PINK, BORDER, inputCls } from "@/lib/theme";
 import { toast } from "@/components/ui/toaster";
@@ -74,6 +74,10 @@ function PlayerCardRow({
   const { state } = useMockStore();
   const existing = getPlayerCardForRoom(state, playerId, room.id);
   const [cardNumber, setCardNumber] = useState(existing?.cardNumber ?? "");
+
+  useEffect(() => {
+    setCardNumber(existing?.cardNumber ?? "");
+  }, [existing?.cardNumber]);
 
   return (
     <div

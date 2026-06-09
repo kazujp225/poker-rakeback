@@ -154,9 +154,9 @@ export function SeatMap({
           border = "rgba(59,130,246,0.6)";
           fg = "#93c5fd";
         } else if (status === "on_break") {
-          bg = "rgba(255,255,255,0.05)";
-          border = "rgba(255,255,255,0.15)";
-          fg = "rgba(255,255,255,0.4)";
+          bg = "rgba(239,68,68,0.2)";
+          border = "rgba(239,68,68,0.6)";
+          fg = "#f87171";
         }
 
         const clickable = onSelect && (!isOccupied || isSelected || allowOccupied);

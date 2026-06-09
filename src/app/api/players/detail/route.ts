@@ -25,7 +25,7 @@ export async function GET(req: NextRequest) {
     });
     if (!player) return NextResponse.json({ error: "not found" }, { status: 404 });
 
-    const [promos, kyc, sessions, ledger, availabilities, allocations] = await Promise.all([
+    const [promos, kyc, sessions, ledger, availabilities, allocations, playerCards] = await Promise.all([
       db.promoApplication.findMany({
         where: { playerId: id },
         include: { shopApprovals: true },
@@ -49,6 +49,10 @@ export async function GET(req: NextRequest) {
         orderBy: { endDate: "desc" },
       }),
       db.unapprovedPointAllocation.findMany({
+        where: { playerId: id },
+        orderBy: { createdAt: "desc" },
+      }),
+      db.playerCard.findMany({
         where: { playerId: id },
         orderBy: { createdAt: "desc" },
       }),
@@ -121,6 +125,14 @@ export async function GET(req: NextRequest) {
         status: a.status,
         activatedAt: serialize(a.activatedAt),
         createdAt: a.createdAt.toISOString(),
+      })),
+      playerCards: playerCards.map((c) => ({
+        id: c.id,
+        roomId: c.roomId,
+        cardNumber: c.cardNumber,
+        registeredByActorType: c.registeredByActorType,
+        registeredByActorId: c.registeredByActorId,
+        createdAt: c.createdAt.toISOString(),
       })),
     });
   } catch {

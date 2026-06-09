@@ -16,6 +16,7 @@ import type { RegistrationStage } from "@/lib/mock-store/types";
 import { approveKyc, rejectKyc } from "@/lib/actions/kyc";
 import { approvePromoApplication, rejectPromoApplication } from "@/lib/actions/promo-applications";
 import { createUnapprovedPointAllocation } from "@/lib/actions/points";
+import { registerPlayerCard } from "@/lib/actions/player-cards";
 
 type PlayerDetail = {
   id: string;
@@ -93,9 +94,10 @@ export default function AdminPlayerDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = use(params);
-  const { state } = useMockStore();
+  const { state, setState } = useMockStore();
 
   const [player, setPlayer] = useState<PlayerDetail | null>(null);
+  const [playerCards, setPlayerCards] = useState<any[]>([]);
   const [promos, setPromos] = useState<PromoRow[]>([]);
   const [kyc, setKyc] = useState<KycRow[]>([]);
   const [sessions, setSessions] = useState<SessionRow[]>([]);
@@ -129,6 +131,7 @@ export default function AdminPlayerDetailPage({
         if (data.ledger) setLedger(data.ledger);
         if (data.availabilities) setAvailabilities(data.availabilities);
         if (data.allocations) setAllocations(data.allocations);
+        if (data.playerCards) setPlayerCards(data.playerCards);
       })
       .catch(() => {})
       .finally(() => setLoading(false));
@@ -387,6 +390,73 @@ export default function AdminPlayerDetailPage({
         </DataTable>
       </div>
 
+      {/* Players Cards */}
+      <SectionHeader title="プレイヤーズカード番号" />
+      <div className="mb-8">
+        <DataTable>
+          <THead>
+            <TR>
+              <TH>店舗名</TH>
+              <TH>カード番号</TH>
+              <TH>登録者ロール</TH>
+              <TH>登録日</TH>
+              <TH className="text-right">操作</TH>
+            </TR>
+          </THead>
+          <TBody>
+            {state.rooms.map((room) => {
+              const card = playerCards.find((c) => c.roomId === room.id);
+              return (
+                <PlayerCardEditRow
+                  key={room.id}
+                  room={room}
+                  card={card}
+                  playerId={id}
+                  onSave={async (cardNumber) => {
+                    const res = await registerPlayerCard(id, room.id, cardNumber);
+                    if (res.success) {
+                      // モックストアの同期
+                      setState((prev) => {
+                        const exists = prev.playerCards.some(
+                          (c) => c.playerId === id && c.roomId === room.id
+                        );
+                        const newCard = {
+                          id: res.data?.cardId || `card-${id}-${room.id}`,
+                          playerId: id,
+                          roomId: room.id,
+                          cardNumber,
+                          registeredByActorType: "admin" as const,
+                          registeredByActorId: state.auth.role === "admin" ? state.auth.adminId : "admin",
+                          createdAt: new Date().toISOString(),
+                        };
+                        const updatedCards = exists
+                          ? prev.playerCards.map((c) =>
+                              c.playerId === id && c.roomId === room.id ? newCard : c
+                            )
+                          : [...prev.playerCards, newCard];
+
+                        const updatedPlayers = prev.players.map((p) =>
+                          p.id === id ? { ...p, registrationStage: "tier3" as const } : p
+                        );
+
+                        return {
+                          ...prev,
+                          playerCards: updatedCards,
+                          players: updatedPlayers,
+                        };
+                      });
+                      fetchData();
+                    } else {
+                      alert(res.error || "保存に失敗しました");
+                    }
+                  }}
+                />
+              );
+            })}
+          </TBody>
+        </DataTable>
+      </div>
+
       {/* Availability */}
       <SectionHeader title="稼働予定" />
       <div className="mb-8">
@@ -596,5 +666,68 @@ export default function AdminPlayerDetailPage({
         isPending={isPending}
       />
     </PageContainer>
+  );
+}
+
+function PlayerCardEditRow({
+  room,
+  card,
+  playerId,
+  onSave,
+}: {
+  room: any;
+  card: any;
+  playerId: string;
+  onSave: (cardNumber: string) => Promise<void>;
+}) {
+  const [inputVal, setInputVal] = useState(card?.cardNumber ?? "");
+  const [isPending, setIsPending] = useState(false);
+
+  useEffect(() => {
+    setInputVal(card?.cardNumber ?? "");
+  }, [card]);
+
+  const hasChanged = inputVal !== (card?.cardNumber ?? "");
+
+  const handleSave = async () => {
+    if (!inputVal.trim()) return;
+    setIsPending(true);
+    try {
+      await onSave(inputVal);
+    } finally {
+      setIsPending(false);
+    }
+  };
+
+  const actorLabel: Record<string, string> = {
+    player: "プレイヤー",
+    shop_staff: "店舗スタッフ",
+    admin: "管理者",
+  };
+
+  return (
+    <TR>
+      <TD className="font-bold text-[#E5E7EB]">{room.name}</TD>
+      <TD>
+        <Input
+          value={inputVal}
+          onChange={(e) => setInputVal(e.target.value)}
+          placeholder="カード番号を入力"
+          disabled={isPending}
+          className="max-w-[200px]"
+        />
+      </TD>
+      <TD>{card ? (actorLabel[card.registeredByActorType] ?? card.registeredByActorType) : "-"}</TD>
+      <TD className="text-[12px]">{card ? formatJst(card.createdAt) : "-"}</TD>
+      <TD className="text-right">
+        <Button
+          size="sm"
+          disabled={!hasChanged || !inputVal.trim() || isPending}
+          onClick={handleSave}
+        >
+          {isPending ? "保存中..." : "保存"}
+        </Button>
+      </TD>
+    </TR>
   );
 }

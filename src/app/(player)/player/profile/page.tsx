@@ -15,7 +15,7 @@ import { getMyKycVerification } from "@/lib/actions/kyc";
 import { getApprovedRoomsForPlayer } from "@/lib/actions/sessions";
 
 export default function ProfilePage() {
-  const { state } = useMockStore();
+  const { state, setState } = useMockStore();
   const { auth } = state;
 
   const [player, setPlayer] = useState<any>(null);
@@ -174,12 +174,44 @@ export default function ProfilePage() {
         playerId={playerId}
         approvedRooms={approvedRooms}
         onRegister={async (roomId, cardNumber) => {
-          const res = await registerPlayerCard(roomId, cardNumber);
+          const res = await registerPlayerCard(playerId, roomId, cardNumber);
           if (!res.success) {
             toast(res.error || "カード番号の保存に失敗しました", "danger");
             return;
           }
           toast("プレイヤーズカード番号を保存しました", "success");
+
+          // クライアントモックストアの同期
+          setState((prev) => {
+            const exists = prev.playerCards.some(
+              (c) => c.playerId === playerId && c.roomId === roomId
+            );
+            const newCard = {
+              id: res.data?.cardId || `card-${playerId}-${roomId}`,
+              playerId,
+              roomId,
+              cardNumber,
+              registeredByActorType: "player" as const,
+              registeredByActorId: playerId,
+              createdAt: new Date().toISOString(),
+            };
+            const updatedCards = exists
+              ? prev.playerCards.map((c) =>
+                  c.playerId === playerId && c.roomId === roomId ? newCard : c
+                )
+              : [...prev.playerCards, newCard];
+
+            const updatedPlayers = prev.players.map((p) =>
+              p.id === playerId ? { ...p, registrationStage: "tier3" as const } : p
+            );
+
+            return {
+              ...prev,
+              playerCards: updatedCards,
+              players: updatedPlayers,
+            };
+          });
+
           await loadProfile();
         }}
       />
