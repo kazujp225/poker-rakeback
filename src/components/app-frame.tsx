@@ -35,7 +35,7 @@ export function AppFrame({ children, tabs, logoText, logoHref, headerRight }: Ap
   };
 
   return (
-    <div className="min-h-screen pb-[72px]" style={{ background: "#0B0E11", color: INK }}>
+    <div className="min-h-screen" style={{ background: "#0B0E11", color: INK, paddingBottom: "calc(72px + env(safe-area-inset-bottom))" }}>
       <header
         className="sticky top-0 z-30 border-b"
         style={{ borderColor: BORDER, background: "rgba(11,14,17,0.95)" }}
@@ -95,7 +95,11 @@ export function AppFrame({ children, tabs, logoText, logoHref, headerRight }: Ap
 
       <nav
         className="fixed bottom-0 left-0 right-0 z-40 border-t"
-        style={{ borderColor: "rgba(255,255,255,0.12)", background: "#14171C" }}
+        style={{
+          borderColor: "rgba(255,255,255,0.12)",
+          background: "#14171C",
+          paddingBottom: "env(safe-area-inset-bottom)",
+        }}
       >
         <div className="mx-auto grid max-w-[560px]" style={{ gridTemplateColumns: `repeat(${tabs.length}, 1fr)` }}>
           {tabs.map((t) => {
@@ -104,17 +108,17 @@ export function AppFrame({ children, tabs, logoText, logoHref, headerRight }: Ap
               <Link
                 key={t.href}
                 href={t.href}
-                className="relative flex flex-col items-center justify-center py-2.5"
+                className="relative flex flex-col items-center justify-center py-2 px-0.5 text-center min-w-0"
                 style={{ borderTop: active ? `2px solid ${PINK}` : "2px solid transparent" }}
               >
                 <span
-                  className="text-[9px] font-black tracking-[0.12em]"
+                  className="text-[8px] sm:text-[9px] font-black tracking-[0.05em] sm:tracking-[0.12em] uppercase truncate w-full"
                   style={{ color: active ? PINK : "rgba(255,255,255,0.55)" }}
                 >
                   {t.labelEn}
                 </span>
                 <span
-                  className="mt-0.5 text-[11px] font-bold"
+                  className="mt-0.5 text-[9px] sm:text-[11px] font-bold truncate w-full"
                   style={{ color: active ? INK : "rgba(255,255,255,0.4)" }}
                 >
                   {getTabLabel(t.href, locale === "en" ? t.labelEn : t.label)}
