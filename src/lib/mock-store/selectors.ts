@@ -46,7 +46,12 @@ export function getPlayerBalance(state: MockState, playerId: string): number {
   const entries = state.ledger.filter(
     (e) => e.playerId === playerId && (e.status === "applied" || e.status === "approved")
   );
-  return entries.reduce((sum, e) => sum + e.pointsDelta, 0);
+  const rawNormalBalance = entries.reduce((sum, e) => sum + e.pointsDelta, 0);
+  const rawPromoBalance = getUnapprovedPointsBalance(state, playerId);
+
+  const normalBalance = Math.max(0, rawNormalBalance);
+  const promoBalance = Math.max(0, rawPromoBalance + Math.min(0, rawNormalBalance));
+  return Math.max(0, normalBalance + promoBalance);
 }
 
 export function getPendingPointsOfPlayer(state: MockState, playerId: string): number {

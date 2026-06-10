@@ -37,10 +37,10 @@ async function getPlayerBalanceWithTx(
       },
       _sum: { remainingPoints: true },
     })
-    return ledgerBalance + (promoAgg._sum.remainingPoints ?? 0)
+    return Math.max(0, ledgerBalance + (promoAgg._sum.remainingPoints ?? 0))
   }
 
-  return ledgerBalance
+  return Math.max(0, ledgerBalance)
 }
 
 // ---------------------------------------------------------------------------
