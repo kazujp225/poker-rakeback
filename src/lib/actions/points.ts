@@ -337,8 +337,12 @@ export async function getPlayerPointsSummary(playerId: string) {
     },
     _sum: { pointsDelta: true },
   })
-  const normalBalance = ledgerAgg._sum.pointsDelta ?? 0
-  const promoBalance = promoAllocation._sum.remainingPoints ?? 0
+  const rawNormalBalance = ledgerAgg._sum.pointsDelta ?? 0
+  const rawPromoBalance = promoAllocation._sum.remainingPoints ?? 0
+  // 通常ポイントがマイナスになる場合（交換・失効等で超過消費）は0にフロアし、
+  // その差分をプロモ側に吸収させる
+  const normalBalance = Math.max(0, rawNormalBalance)
+  const promoBalance = Math.max(0, rawPromoBalance + Math.min(0, rawNormalBalance))
 
   return {
     currentBalance: balance,

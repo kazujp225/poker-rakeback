@@ -345,6 +345,16 @@ export default function PlayerHomePage() {
           const activeMissions = getActiveMissionsForPlayer(state, playerId);
           const mission = activeMissions[0];
           if (!mission) return null;
+
+          // プロモ申込の訪問終了日が過ぎていたら非表示
+          const promoApp = state.promoApplications.find(
+            (a) => a.playerId === playerId && (a.adminStatus === "approved" || a.adminStatus === "pending")
+          );
+          if (promoApp?.visitEndDate) {
+            const today = new Date().toISOString().slice(0, 10);
+            if (promoApp.visitEndDate < today) return null;
+          }
+
           return (
             <div
               className="mb-6 rounded-[6px] border p-5"
