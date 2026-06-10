@@ -1,9 +1,11 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useMockStore } from "@/lib/mock-store/provider";
 import { DARK, INK, PINK, SURFACE_MUTED, headingEn, BORDER } from "@/lib/theme";
 import { useI18n } from "@/lib/i18n";
+import { getPlayerPointsSummary } from "@/lib/actions/points";
 import {
   formatJst,
   getActiveSessionOfPlayer,
@@ -82,14 +84,28 @@ export default function PlayerHomePage() {
   const player = state.players.find((p) => p.id === playerId);
   if (!player) return null;
 
+  const [dbSummary, setDbSummary] = useState<any>(null);
+
+  useEffect(() => {
+    if (playerId) {
+      getPlayerPointsSummary(playerId)
+        .then((s) => {
+          setDbSummary(s);
+        })
+        .catch((err) => {
+          console.error("Failed to fetch points summary from DB:", err);
+        });
+    }
+  }, [playerId]);
+
   const active = getActiveSessionOfPlayer(state, playerId);
   const approvedRooms = getApprovedRoomsForPlayer(state, playerId);
   const pending = state.promoApplications.find(
     (a) => a.playerId === playerId && a.adminStatus === "pending"
   );
   const anyApproved = approvedRooms.length > 0;
-  const balance = getPlayerBalance(state, playerId);
-  const pendingPts = getPendingPointsOfPlayer(state, playerId);
+  const balance = dbSummary !== null ? dbSummary.currentBalance : getPlayerBalance(state, playerId);
+  const pendingPts = dbSummary !== null ? dbSummary.pendingPoints : getPendingPointsOfPlayer(state, playerId);
 
   const userAvailabilities = (state.availabilities ?? []).filter(
     (av) => av && av.playerId === playerId
