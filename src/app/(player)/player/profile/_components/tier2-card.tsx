@@ -258,7 +258,7 @@ export function Tier2Card({
               ))}
             </select>
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="text-[10px] font-black tracking-[0.18em] mb-2 block" style={{ color: PINK }}>
                 訪問開始日 <span className="text-[#c62828]">*</span>
