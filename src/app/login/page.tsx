@@ -23,9 +23,9 @@ const DEMO_ACCOUNTS: Record<Role, { email: string; name: string; detail?: string
     { email: "newbie@example.com", name: "new_player", detail: "tier1 (仮登録)" },
   ],
   shop_staff: [
-    { email: "staff@metrocard.ph", name: "Juan (Metro)", detail: "Metro Card Club" },
-    { email: "staff@solaire.ph", name: "Maria (Solaire)", detail: "Solaire Poker Room" },
-    { email: "staff@rwm.ph", name: "Pedro (RWM)", detail: "Resorts World Manila" },
+    { email: "staff@metrocard.ph", name: "Metro Card Club" },
+    { email: "staff@solaire.ph", name: "Solaire Poker Room" },
+    { email: "staff@rwm.ph", name: "Resorts World Manila" },
   ],
   admin: [
     { email: "admin@example.com", name: "管理者 一郎" },

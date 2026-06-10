@@ -96,9 +96,9 @@ export function buildSeed(): MockState {
       { id: "admin-ichiro", email: "admin@example.com", name: "管理者 一郎", status: "active", createdAt: iso(daysAgo(90)) },
     ],
     shopStaffs: [
-      { id: "staff-metro", email: "staff@metrocard.ph", name: "Juan (Metro)", roomId: "room-metro", mustChangePassword: false, status: "active", createdAt: iso(daysAgo(60)) },
-      { id: "staff-solaire", email: "staff@solaire.ph", name: "Maria (Solaire)", roomId: "room-solaire", mustChangePassword: false, status: "active", createdAt: iso(daysAgo(60)) },
-      { id: "staff-rwm", email: "staff@rwm.ph", name: "Pedro (RWM)", roomId: "room-rwm", mustChangePassword: true, status: "active", createdAt: iso(daysAgo(5)) },
+      { id: "staff-metro", email: "staff@metrocard.ph", name: "Metro Card Club", roomId: "room-metro", mustChangePassword: false, status: "active", createdAt: iso(daysAgo(60)) },
+      { id: "staff-solaire", email: "staff@solaire.ph", name: "Solaire Poker Room", roomId: "room-solaire", mustChangePassword: false, status: "active", createdAt: iso(daysAgo(60)) },
+      { id: "staff-rwm", email: "staff@rwm.ph", name: "Resorts World Manila", roomId: "room-rwm", mustChangePassword: true, status: "active", createdAt: iso(daysAgo(5)) },
     ],
     promoApplications: [
       {
