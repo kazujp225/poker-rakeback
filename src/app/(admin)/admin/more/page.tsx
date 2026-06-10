@@ -15,6 +15,7 @@ const sections: { title: string; items: Item[] }[] = [
     items: [
       { href: "/admin/kyc-verifications", label: "本人確認（KYC）", description: "新規プレイヤーのパスポート写真確認・承認" },
       { href: "/admin/point-exchanges", label: "ポイント交換承認", description: "プレイヤーからの交換リクエスト承認" },
+      { href: "/admin/movements", label: "テーブル移動履歴", description: "全プレイヤー横断のテーブル移動履歴を検索・確認" },
     ],
   },
   {

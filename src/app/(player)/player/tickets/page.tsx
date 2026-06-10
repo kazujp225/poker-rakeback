@@ -252,6 +252,33 @@ export default function TicketsPage() {
                     </span>
                   </div>
 
+                  {ticket.status === "approved" && (
+                    <div
+                      className="mt-4 p-4 rounded-[6px] border border-dashed text-[12px] leading-5 space-y-3"
+                      style={{ borderColor: BORDER, background: "rgba(255,255,255,0.02)" }}
+                    >
+                      <div>
+                        <span className="font-bold text-[#E5E7EB] block mb-0.5">🔑 照合用コード</span>
+                        <span className="font-mono text-[16px] font-black" style={{ color: PINK }}>
+                          {ticket.verificationCode ?? "-"}
+                        </span>
+                      </div>
+                      <div className="pt-3 border-t" style={{ borderColor: BORDER }}>
+                        <span className="font-bold text-[#E5E7EB] block mb-1">💬 公式LINEで予約・確認</span>
+                        <p className="opacity-70 mb-2">上記の照合用コードを公式LINEに送信してご予約を完了させてください。</p>
+                        <a
+                          href="https://line.me/R/ti/p/@poker-banana"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 font-black text-[#00c853] hover:underline"
+                        >
+                          <span>💬 BANANA公式LINEを開く</span>
+                          <span className="text-[10px]">↗</span>
+                        </a>
+                      </div>
+                    </div>
+                  )}
+
                   {/* Use button (only for approved) */}
                   {ticket.status === "approved" && (
                     <button

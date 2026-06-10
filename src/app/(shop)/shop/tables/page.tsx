@@ -10,34 +10,55 @@ import { DataTable, EmptyRow, TBody, TD, TH, THead, TR } from "@/components/ui/t
 import { ConfirmModal, Modal } from "@/components/ui/modal";
 import { FieldLabel, FormRow, Input } from "@/components/ui/input";
 import { toast } from "@/components/ui/toaster";
-import type { PokerTable } from "@/generated/prisma/client";
+import { cn } from "@/lib/cn";
+import type { PokerTable, RateOption } from "@/generated/prisma/client";
 import {
   createTable,
   getTables,
   updateTable,
   archiveTable,
+  createRateOption,
+  getRateOptions,
+  archiveRateOption,
 } from "@/lib/actions/master";
 
 export default function ShopTablesPage() {
   const { state } = useMockStore();
   const [tables, setTables] = useState<PokerTable[]>([]);
+  const [rateOptions, setRateOptions] = useState<RateOption[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [activeTab, setActiveTab] = useState<"tables" | "rates">("tables");
+
+  // テーブル用ステート
   const [createOpen, setCreateOpen] = useState(false);
   const [editTarget, setEditTarget] = useState<PokerTable | null>(null);
   const [archiveTarget, setArchiveTarget] = useState<PokerTable | null>(null);
   const [restoreTarget, setRestoreTarget] = useState<PokerTable | null>(null);
   const [form, setForm] = useState({ name: "", seatCount: 9 });
 
+  // レート用ステート
+  const [createRateOpen, setCreateRateOpen] = useState(false);
+  const [archiveRateTarget, setArchiveRateTarget] = useState<RateOption | null>(null);
+  const [rateForm, setRateForm] = useState({
+    label: "",
+    amountMinor: 200,
+    currencyCode: "PHP",
+  });
+
   if (state.auth.role !== "shop_staff") return null;
   const roomId = state.auth.roomId;
 
-  async function loadTables() {
+  async function loadData() {
     setIsLoading(true);
     try {
-      const data = await getTables(roomId);
-      setTables(data);
+      const [tData, rData] = await Promise.all([
+        getTables(roomId),
+        getRateOptions(roomId),
+      ]);
+      setTables(tData);
+      setRateOptions(rData);
     } catch (error) {
-      toast("テーブル情報の取得に失敗しました", "danger");
+      toast("情報の取得に失敗しました", "danger");
     } finally {
       setIsLoading(false);
     }
@@ -45,7 +66,7 @@ export default function ShopTablesPage() {
 
   useEffect(() => {
     if (roomId) {
-      loadTables();
+      loadData();
     }
   }, [roomId]);
 
@@ -53,6 +74,11 @@ export default function ShopTablesPage() {
     return [...tables].sort((a, b) => a.sortOrder - b.sortOrder);
   }, [tables]);
 
+  const sortedRates = useMemo(() => {
+    return [...rateOptions].sort((a, b) => a.sortOrder - b.sortOrder);
+  }, [rateOptions]);
+
+  // テーブル操作関数
   function openCreate() {
     setForm({ name: "", seatCount: 9 });
     setCreateOpen(true);
@@ -78,7 +104,7 @@ export default function ShopTablesPage() {
     if (result.success) {
       toast("テーブルを追加しました", "success");
       setCreateOpen(false);
-      await loadTables();
+      await loadData();
     } else {
       toast(result.error || "テーブル追加に失敗しました", "danger");
     }
@@ -107,7 +133,7 @@ export default function ShopTablesPage() {
     if (result.success) {
       toast("テーブル情報を更新しました", "success");
       setEditTarget(null);
-      await loadTables();
+      await loadData();
     } else {
       toast(result.error || "テーブル更新に失敗しました", "danger");
     }
@@ -119,7 +145,7 @@ export default function ShopTablesPage() {
     if (result.success) {
       toast("テーブルをアーカイブしました", "info");
       setArchiveTarget(null);
-      await loadTables();
+      await loadData();
     } else {
       toast(result.error || "アーカイブに失敗しました", "danger");
     }
@@ -133,71 +159,188 @@ export default function ShopTablesPage() {
     if (result.success) {
       toast("テーブルを復帰しました", "success");
       setRestoreTarget(null);
-      await loadTables();
+      await loadData();
     } else {
       toast(result.error || "復帰に失敗しました", "danger");
+    }
+  }
+
+  // レート操作関数
+  async function submitCreateRate() {
+    const label = rateForm.label.trim();
+    if (!label) {
+      toast("レート名を入力してください", "warning");
+      return;
+    }
+    if (rateForm.amountMinor <= 0) {
+      toast("金額を入力してください", "warning");
+      return;
+    }
+    const maxOrder = rateOptions.reduce((m, r) => Math.max(m, r.sortOrder), 0);
+    const result = await createRateOption({
+      roomId,
+      label,
+      amountMinor: rateForm.amountMinor,
+      currencyCode: rateForm.currencyCode.trim().toUpperCase(),
+      sortOrder: maxOrder + 1,
+    });
+    if (result.success) {
+      toast("レートを追加しました", "success");
+      setCreateRateOpen(false);
+      await loadData();
+    } else {
+      toast(result.error || "レート追加に失敗しました", "danger");
+    }
+  }
+
+  async function submitArchiveRate() {
+    if (!archiveRateTarget) return;
+    const result = await archiveRateOption(archiveRateTarget.id, roomId);
+    if (result.success) {
+      toast("レートをアーカイブしました", "info");
+      setArchiveRateTarget(null);
+      await loadData();
+    } else {
+      toast(result.error || "アーカイブに失敗しました", "danger");
     }
   }
 
   return (
     <PageContainer>
       <PageHeader
-        title="テーブルマスタ"
-        description="自店舗のテーブル情報を管理します"
+        title="テーブル・レートマスタ"
+        description="自店舗のテーブルとレート情報を管理します"
         actions={
-          <Button size="sm" onClick={openCreate}>
-            ＋ テーブル追加
-          </Button>
+          activeTab === "tables" ? (
+            <Button size="sm" onClick={openCreate}>
+              ＋ テーブル追加
+            </Button>
+          ) : (
+            <Button size="sm" onClick={() => {
+              setRateForm({ label: "", amountMinor: 200, currencyCode: "PHP" });
+              setCreateRateOpen(true);
+            }}>
+              ＋ レート追加
+            </Button>
+          )
         }
       />
+
+      <div className="flex gap-2 mb-4 border-b border-[#2A2E36] pb-2">
+        <button
+          onClick={() => setActiveTab("tables")}
+          className={cn(
+            "px-4 py-2 font-bold text-[14px] border-b-2 transition-colors",
+            activeTab === "tables"
+              ? "border-[#3B72E8] text-[#93B5FF]"
+              : "border-transparent text-[#6B7280] hover:text-[#E5E7EB]"
+          )}
+        >
+          テーブル
+        </button>
+        <button
+          onClick={() => setActiveTab("rates")}
+          className={cn(
+            "px-4 py-2 font-bold text-[14px] border-b-2 transition-colors",
+            activeTab === "rates"
+              ? "border-[#3B72E8] text-[#93B5FF]"
+              : "border-transparent text-[#6B7280] hover:text-[#E5E7EB]"
+          )}
+        >
+          選択可能なレート
+        </button>
+      </div>
 
       {isLoading ? (
         <Card>
           <p className="text-[14px] text-[#6B7280]">読み込み中...</p>
         </Card>
-      ) : sortedTables.length === 0 ? (
+      ) : activeTab === "tables" ? (
+        sortedTables.length === 0 ? (
+          <Card>
+            <p className="text-[14px] text-[#6B7280]">テーブルがまだありません。右上から追加してください。</p>
+          </Card>
+        ) : (
+          <DataTable>
+            <THead>
+              <TR>
+                <TH>表示順</TH>
+                <TH>名称</TH>
+                <TH>席数</TH>
+                <TH>状態</TH>
+                <TH className="text-right">操作</TH>
+              </TR>
+            </THead>
+            <TBody>
+              {sortedTables.map((t) => (
+                <TR key={t.id}>
+                  <TD className="tabular-nums">{t.sortOrder}</TD>
+                  <TD className="font-bold text-[#E5E7EB]">{t.name}</TD>
+                  <TD className="tabular-nums">{t.seatCount}</TD>
+                  <TD>
+                    {t.status === "active" ? (
+                      <StatusTag tone="success">稼働中</StatusTag>
+                    ) : (
+                      <StatusTag tone="neutral">アーカイブ</StatusTag>
+                    )}
+                  </TD>
+                  <TD className="text-right">
+                    <div className="flex justify-end gap-2">
+                      <Button size="sm" variant="ghost" onClick={() => openEdit(t)}>
+                        編集
+                      </Button>
+                      {t.status === "active" ? (
+                        <Button size="sm" variant="danger" onClick={() => setArchiveTarget(t)} title="アーカイブ">
+                          <span className="text-[16px]">&#x1F5D1;&#xFE0E;</span>
+                        </Button>
+                      ) : (
+                        <Button size="sm" variant="secondary" onClick={() => setRestoreTarget(t)}>
+                          復帰
+                        </Button>
+                      )}
+                    </div>
+                  </TD>
+                </TR>
+              ))}
+            </TBody>
+          </DataTable>
+        )
+      ) : sortedRates.length === 0 ? (
         <Card>
-          <p className="text-[14px] text-[#6B7280]">テーブルがまだありません。右上から追加してください。</p>
+          <p className="text-[14px] text-[#6B7280]">レートがまだありません。右上から追加してください。</p>
         </Card>
       ) : (
         <DataTable>
           <THead>
             <TR>
               <TH>表示順</TH>
-              <TH>名称</TH>
-              <TH>席数</TH>
+              <TH>レート表示名</TH>
+              <TH>最小通貨単位</TH>
+              <TH>通貨コード</TH>
               <TH>状態</TH>
               <TH className="text-right">操作</TH>
             </TR>
           </THead>
           <TBody>
-            {sortedTables.map((t) => (
-              <TR key={t.id}>
-                <TD className="tabular-nums">{t.sortOrder}</TD>
-                <TD className="font-bold text-[#E5E7EB]">{t.name}</TD>
-                <TD className="tabular-nums">{t.seatCount}</TD>
+            {sortedRates.map((ro) => (
+              <TR key={ro.id}>
+                <TD className="tabular-nums">{ro.sortOrder}</TD>
+                <TD className="font-bold text-[#E5E7EB]">{ro.label}</TD>
+                <TD className="tabular-nums">{ro.amountMinor}</TD>
+                <TD>{ro.currencyCode}</TD>
                 <TD>
-                  {t.status === "active" ? (
-                    <StatusTag tone="success">稼働中</StatusTag>
+                  {ro.status === "active" ? (
+                    <StatusTag tone="success">有効</StatusTag>
                   ) : (
                     <StatusTag tone="neutral">アーカイブ</StatusTag>
                   )}
                 </TD>
                 <TD className="text-right">
-                  <div className="flex justify-end gap-2">
-                    <Button size="sm" variant="ghost" onClick={() => openEdit(t)}>
-                      編集
+                  {ro.status === "active" && (
+                    <Button size="sm" variant="danger" onClick={() => setArchiveRateTarget(ro)} title="アーカイブ">
+                      <span className="text-[16px]">&#x1F5D1;&#xFE0E;</span>
                     </Button>
-                    {t.status === "active" ? (
-                      <Button size="sm" variant="danger" onClick={() => setArchiveTarget(t)} title="アーカイブ">
-                        <span className="text-[16px]">&#x1F5D1;&#xFE0E;</span>
-                      </Button>
-                    ) : (
-                      <Button size="sm" variant="secondary" onClick={() => setRestoreTarget(t)}>
-                        復帰
-                      </Button>
-                    )}
-                  </div>
+                  )}
                 </TD>
               </TR>
             ))}
@@ -205,6 +348,7 @@ export default function ShopTablesPage() {
         </DataTable>
       )}
 
+      {/* テーブル追加モーダル */}
       <Modal
         open={createOpen}
         onClose={() => setCreateOpen(false)}
@@ -236,6 +380,7 @@ export default function ShopTablesPage() {
         </FormRow>
       </Modal>
 
+      {/* テーブル編集モーダル */}
       <Modal
         open={editTarget !== null}
         onClose={() => setEditTarget(null)}
@@ -266,6 +411,45 @@ export default function ShopTablesPage() {
         </FormRow>
       </Modal>
 
+      {/* レート追加モーダル */}
+      <Modal
+        open={createRateOpen}
+        onClose={() => setCreateRateOpen(false)}
+        title="レート追加"
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setCreateRateOpen(false)}>キャンセル</Button>
+            <Button onClick={submitCreateRate}>追加</Button>
+          </>
+        }
+      >
+        <FormRow>
+          <FieldLabel required>レート表示名</FieldLabel>
+          <Input
+            value={rateForm.label}
+            onChange={(e) => setRateForm((rf) => ({ ...rf, label: e.target.value }))}
+            placeholder="例: 1/2 PHP, 2/5 PHP"
+          />
+        </FormRow>
+        <FormRow>
+          <FieldLabel required>最小通貨単位（金額）</FieldLabel>
+          <Input
+            type="number"
+            value={rateForm.amountMinor}
+            onChange={(e) => setRateForm((rf) => ({ ...rf, amountMinor: Number(e.target.value) }))}
+          />
+        </FormRow>
+        <FormRow>
+          <FieldLabel required>通貨コード</FieldLabel>
+          <Input
+            value={rateForm.currencyCode}
+            onChange={(e) => setRateForm((rf) => ({ ...rf, currencyCode: e.target.value }))}
+            placeholder="PHP, USD など"
+          />
+        </FormRow>
+      </Modal>
+
+      {/* アーカイブ確認モーダル */}
       <ConfirmModal
         open={archiveTarget !== null}
         onClose={() => setArchiveTarget(null)}
@@ -283,6 +467,17 @@ export default function ShopTablesPage() {
         description={`「${restoreTarget?.name ?? ""}」を再び稼働中にします。`}
         confirmLabel="復帰"
         confirmVariant="primary"
+      />
+
+      {/* レートアーカイブ確認モーダル */}
+      <ConfirmModal
+        open={archiveRateTarget !== null}
+        onClose={() => setArchiveRateTarget(null)}
+        onConfirm={submitArchiveRate}
+        title="レートをアーカイブしますか？"
+        description={`「${archiveRateTarget?.label ?? ""}」をアーカイブ状態にします。新規セッション等の選択肢から除外されます。`}
+        confirmLabel="アーカイブ"
+        confirmVariant="danger"
       />
     </PageContainer>
   );

@@ -248,20 +248,128 @@ async function applySessionPoints(
   }
 
   // 5. 通常ポイントの付与申請 (status: "pending")
+  const expiresAt = new Date(now.getTime() + 365 * 24 * 60 * 60 * 1000)
+
   if (result.regularGrant && result.regularGrant.points > 0) {
+    const session = await tx.session.findUnique({
+      where: { id: sessionId },
+      include: { room: true },
+    })
+    const countryId = session?.room?.countryId
+
+    let appliedExchangeRate = 1.0
+    let sourceCurrencyCode = session?.currentCurrencyCode ?? "JPY"
+
+    if (countryId) {
+      const rate = await tx.exchangeRate.findFirst({
+        where: { countryId, effectiveTo: null },
+        orderBy: { effectiveFrom: "desc" },
+      })
+      if (rate) {
+        appliedExchangeRate = rate.pointsPerCurrencyUnit
+        sourceCurrencyCode = rate.currencyCode
+      }
+    }
+
+    const sourceAmountMinor = result.regularGrant.points
+    const pointsDelta = Math.round(sourceAmountMinor * appliedExchangeRate)
+
     await tx.pointLedgerEntry.create({
       data: {
         playerId,
         entryType: "grant",
-        pointsDelta: result.regularGrant.points,
+        pointsDelta,
         balanceAfter: 0,
         relatedSessionId: sessionId,
         relatedRuleId: result.regularGrant.ruleId ?? undefined,
         status: "pending",
         effectiveAt: now,
+        expiresAt,
+        sourceCurrencyCode,
+        sourceAmountMinor,
+        appliedExchangeRate,
       }
     })
   }
+
+  // 6. 達成報酬型（achievement）の判定とボーナスポイント自動算出
+  const promo = await tx.promoApplication.findFirst({
+    where: { playerId, adminStatus: "approved" },
+    orderBy: { createdAt: "asc" },
+  })
+  const playerObj = await tx.player.findUnique({ where: { id: playerId } })
+  const baseDate = promo ? promo.createdAt : (playerObj?.createdAt || now)
+
+  const diffTime = now.getTime() - baseDate.getTime()
+  const diffDays = Math.floor(diffTime / (24 * 60 * 60 * 1000))
+  const coolIndex = Math.floor(diffDays / 30)
+  const coolStart = new Date(baseDate.getTime() + coolIndex * 30 * 24 * 60 * 60 * 1000)
+  const coolEnd = new Date(baseDate.getTime() + (coolIndex + 1) * 30 * 24 * 60 * 60 * 1000)
+
+  // このクール期間中（[coolStart, coolEnd]）の全セッションの合計稼働時間（分）を取得
+  const sessionsInCool = await tx.session.findMany({
+    where: {
+      playerId,
+      status: { in: ["completed", "force_closed"] },
+      endedAt: {
+        gte: coolStart,
+        lte: coolEnd,
+      },
+    },
+    select: { totalPlayMinutes: true },
+  })
+  const totalCoolPlayMinutes = sessionsInCool.reduce((sum: number, s: any) => sum + (s.totalPlayMinutes ?? 0), 0)
+
+  // 達成報酬型（achievement）ルールの判定
+  const achievementRules = pointRules.filter((r: any) => r.type === "achievement")
+  for (const rule of achievementRules) {
+    const params = rule.params as { thresholdMinutes?: number; bonusPoints?: number }
+    const thresholdMinutes = params.thresholdMinutes ?? 0
+    const bonusPoints = params.bonusPoints ?? 0
+
+    if (thresholdMinutes > 0 && bonusPoints > 0) {
+      if (totalCoolPlayMinutes >= thresholdMinutes) {
+        // 重複チェック
+        const alreadyGranted = await tx.pointLedgerEntry.findFirst({
+          where: {
+            playerId,
+            entryType: "grant_bonus",
+            relatedRuleId: rule.id,
+            createdAt: {
+              gte: coolStart,
+              lte: coolEnd,
+            },
+          },
+        })
+
+        if (!alreadyGranted) {
+          await tx.pointLedgerEntry.create({
+            data: {
+              playerId,
+              entryType: "grant_bonus",
+              pointsDelta: bonusPoints,
+              balanceAfter: 0,
+              relatedRuleId: rule.id,
+              status: "pending",
+              effectiveAt: now,
+              expiresAt,
+              note: `達成報酬ボーナス: クール通算稼働${Math.floor(totalCoolPlayMinutes / 60)}h達成`,
+            },
+          })
+        }
+      }
+    }
+  }
+
+  // 7. 有効期限の自動更新（最終稼働日から1年間）
+  await tx.pointLedgerEntry.updateMany({
+    where: {
+      playerId,
+      status: { in: ["applied", "approved", "pending"] },
+      expiresAt: { not: null },
+    },
+    data: { expiresAt },
+  })
 }
 
 export async function endSession(sessionId: string): Promise<ActionResult> {
@@ -920,5 +1028,115 @@ export async function staffTransferSeat(
     return { success: true, data: undefined }
   } catch (e) {
     return { success: false, error: e instanceof Error ? e.message : "席移動に失敗しました" }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Update Session Log & Recalculate Points
+// ---------------------------------------------------------------------------
+
+const updateSessionSchema = z.object({
+  sessionId: z.string().min(1),
+  startedAt: z.string().min(1),
+  endedAt: z.string().min(1),
+  rateLabel: z.string().min(1),
+  rateAmountMinor: z.number().int().nonnegative(),
+  currencyCode: z.string().length(3),
+  totalPlayMinutes: z.number().int().nonnegative(),
+  totalBreakMinutes: z.number().int().nonnegative(),
+})
+
+export async function updateSessionLog(
+  input: z.infer<typeof updateSessionSchema>,
+): Promise<ActionResult> {
+  const user = await requireAuth()
+  const parsed = updateSessionSchema.safeParse(input)
+  if (!parsed.success) return { success: false, error: "入力内容を確認してください" }
+
+  const {
+    sessionId,
+    startedAt,
+    endedAt,
+    rateLabel,
+    rateAmountMinor,
+    currencyCode,
+    totalPlayMinutes,
+    totalBreakMinutes,
+  } = parsed.data
+
+  try {
+    const session = await db.session.findUnique({
+      where: { id: sessionId },
+    })
+    if (!session) return { success: false, error: "セッションが見つかりません" }
+
+    // 権限検証
+    if (user.role === "shop_staff" && user.scopeId !== session.roomId) {
+      return { success: false, error: "このセッションの編集権限がありません" }
+    } else if (user.role !== "admin" && user.role !== "shop_staff") {
+      return { success: false, error: "編集権限がありません" }
+    }
+
+    const previousPlayMinutes = session.totalPlayMinutes ?? 0
+
+    await db.$transaction(async (tx) => {
+      // 1. セッションレコードの更新
+      await tx.session.update({
+        where: { id: sessionId },
+        data: {
+          startedAt: new Date(startedAt),
+          endedAt: new Date(endedAt),
+          currentRateLabel: rateLabel,
+          currentRateAmountMinor: rateAmountMinor,
+          currentCurrencyCode: currencyCode,
+          totalPlayMinutes,
+          totalBreakMinutes,
+          updatedAt: new Date(),
+        },
+      })
+
+      // 2. 編集履歴用のイベントを生成
+      await tx.sessionEvent.create({
+        data: {
+          sessionId,
+          eventType: "seat_change",
+          occurredAt: new Date(),
+          performedByActorType: user.role === "admin" ? "admin" : "shop_staff",
+          performedByActorId: user.id,
+          note: `セッションログ編集 (稼働:${totalPlayMinutes}分, レート:${rateLabel})`,
+        },
+      })
+
+      // 3. 以前のポイント進捗の差し戻し
+      const previousAllocations = await tx.unapprovedPointAllocation.findMany({
+        where: { playerId: session.playerId, status: { in: ["active", "completed"] } },
+      })
+      for (const mission of previousAllocations) {
+        const elapsedHours = previousPlayMinutes / 60
+        const undoneHours = Math.max(0, mission.completedHours - elapsedHours)
+        
+        await tx.unapprovedPointAllocation.update({
+          where: { id: mission.id },
+          data: {
+            completedHours: undoneHours,
+            status: "active",
+          },
+        })
+      }
+
+      // 以前の ledger エントリを物理削除
+      await tx.pointLedgerEntry.deleteMany({
+        where: { relatedSessionId: sessionId },
+      })
+
+      // 4. 新しい稼働時間とレートに基づいてポイントを自動再計算して適用
+      if (totalPlayMinutes > 0) {
+        await applySessionPoints(tx, session.playerId, sessionId, totalPlayMinutes, new Date())
+      }
+    })
+
+    return { success: true, data: undefined }
+  } catch (e) {
+    return { success: false, error: e instanceof Error ? e.message : "再計算に失敗しました" }
   }
 }

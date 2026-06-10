@@ -355,6 +355,7 @@ export function MockStoreProvider({ children }: { children: React.ReactNode }) {
                   menuId: r.menuId,
                   pointsUsed: r.pointsUsed,
                   status: r.status as any,
+                  verificationCode: r.verificationCode ?? undefined,
                   requestedAt: toISO(r.requestedAt),
                   processedAt: toISOOpt(r.processedAt),
                   processedByAdminId: r.processedByAdminId ?? undefined,

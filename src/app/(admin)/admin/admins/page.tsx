@@ -9,7 +9,7 @@ import { FieldLabel, FormRow, Input } from "@/components/ui/input";
 import { toast } from "@/components/ui/toaster";
 import { Alert } from "@/components/ui/alert";
 import { DataTable, EmptyRow, TBody, TD, TH, THead, TR } from "@/components/ui/table";
-import { createAdmin, getAdmins, resetAdminPassword } from "@/lib/actions/admin-users";
+import { createAdmin, getAdmins, resetAdminPassword, deleteAdmin } from "@/lib/actions/admin-users";
 
 type AdminRow = {
   id: string;
@@ -26,6 +26,7 @@ export default function AdminAdminsPage() {
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
   const [generated, setGenerated] = useState<{ name: string; password: string } | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<AdminRow | null>(null);
 
   const loadData = useCallback(async () => {
     const data = await getAdmins();
@@ -70,6 +71,25 @@ export default function AdminAdminsPage() {
     toast("パスワードをリセットしました", "success");
   }
 
+  async function handleDelete() {
+    if (!deleteTarget) return;
+    setLoading(true);
+    try {
+      const result = await deleteAdmin(deleteTarget.id);
+      if (!result.success) {
+        toast(result.error, "danger");
+        return;
+      }
+      toast(`${deleteTarget.name} を削除しました`, "success");
+      setDeleteTarget(null);
+      await loadData();
+    } catch {
+      toast("削除に失敗しました", "warning");
+    } finally {
+      setLoading(false);
+    }
+  }
+
   function formatDate(d: Date | string) {
     const date = typeof d === "string" ? new Date(d) : d;
     return date.toLocaleDateString("ja-JP");
@@ -79,7 +99,7 @@ export default function AdminAdminsPage() {
     <PageContainer>
       <PageHeader
         title="管理者アカウント"
-        description="管理者の作成・パスワードリセット"
+        description="管理者の作成・パスワードリセット・削除"
         actions={<Button onClick={() => setAddOpen(true)}>＋ 管理者を追加</Button>}
       />
 
@@ -116,7 +136,7 @@ export default function AdminAdminsPage() {
           {admins.length === 0 && <EmptyRow colSpan={5} />}
           {admins.map((a) => (
             <TR key={a.id}>
-              <TD className="font-bold text-[#E5E7EB]">{a.name}</TD>
+              <TD className="font-bold text-[#E5E7EB] whitespace-nowrap">{a.name}</TD>
               <TD className="text-[12px]">{a.email}</TD>
               <TD>
                 {a.status === "active" ? (
@@ -125,17 +145,33 @@ export default function AdminAdminsPage() {
                   <StatusTag tone="neutral">停止中</StatusTag>
                 )}
               </TD>
-              <TD className="text-[12px]">{formatDate(a.createdAt)}</TD>
+              <TD className="text-[12px] whitespace-nowrap">{formatDate(a.createdAt)}</TD>
               <TD className="text-right">
-                <Button size="sm" variant="secondary" onClick={() => handleResetPassword(a)}>
-                  PW再発行
-                </Button>
+                <div className="flex items-center justify-end gap-2">
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    className="whitespace-nowrap"
+                    onClick={() => handleResetPassword(a)}
+                  >
+                    PW再発行
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="danger"
+                    className="whitespace-nowrap"
+                    onClick={() => setDeleteTarget(a)}
+                  >
+                    削除
+                  </Button>
+                </div>
               </TD>
             </TR>
           ))}
         </TBody>
       </DataTable>
 
+      {/* 管理者追加モーダル */}
       <Modal
         open={addOpen}
         onClose={() => setAddOpen(false)}
@@ -158,6 +194,30 @@ export default function AdminAdminsPage() {
           <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="admin@example.com" />
         </FormRow>
       </Modal>
+
+      {/* 削除確認モーダル */}
+      <Modal
+        open={!!deleteTarget}
+        onClose={() => setDeleteTarget(null)}
+        title="管理者を削除"
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setDeleteTarget(null)}>キャンセル</Button>
+            <Button variant="danger" onClick={handleDelete} disabled={loading}>
+              {loading ? "削除中..." : "削除する"}
+            </Button>
+          </>
+        }
+      >
+        <div className="text-[14px] leading-6">
+          <p>
+            <span className="font-bold text-[#E5E7EB]">{deleteTarget?.name}</span>
+            <span className="text-[#9CA3AF] ml-2">({deleteTarget?.email})</span>
+          </p>
+          <p className="mt-3 text-[#F87171] font-bold">この操作は取り消せません。本当に削除しますか？</p>
+        </div>
+      </Modal>
     </PageContainer>
   );
 }
+

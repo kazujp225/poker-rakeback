@@ -113,11 +113,12 @@ function calculateRegularPoints(
     };
   }
   const rule = rules[0];
-  const params = rule.params as { minutesPerPoint?: number };
+  const params = rule.params as { minutesPerPoint?: number; pointsPerUnit?: number };
   const minutesPerPoint = params.minutesPerPoint ?? DEFAULT_MINUTES_PER_POINT;
+  const pointsPerUnit = params.pointsPerUnit ?? 1;
   return {
     playMinutes,
-    points: Math.floor(playMinutes / minutesPerPoint),
+    points: Math.floor(playMinutes / minutesPerPoint) * pointsPerUnit,
     ruleId: rule.id,
   };
 }
@@ -178,6 +179,21 @@ export function buildSessionEndUpdates(
 
   const newLedger = [...prev.ledger];
 
+  // セッションと店舗情報から現在の換算レートを特定
+  const session = prev.sessions.find((s) => s.id === sessionId);
+  const room = session ? prev.rooms.find((r) => r.id === session.roomId) : undefined;
+  const countryId = room ? room.countryId : undefined;
+
+  // 最新の換算レート（effectiveTo がない、または最新のもの）を取得
+  const rate = countryId
+    ? prev.exchangeRates
+        .filter((r) => r.countryId === countryId && !r.effectiveTo)
+        .sort((a, b) => (new Date(a.effectiveFrom).getTime() < new Date(b.effectiveFrom).getTime() ? 1 : -1))[0]
+    : undefined;
+
+  const appliedExchangeRate = rate ? rate.pointsPerCurrencyUnit : 1.0;
+  const sourceCurrencyCode = rate ? rate.currencyCode : (session?.currentCurrencyCode ?? "JPY");
+
   // ミッション消化分の台帳エントリ
   for (const mc of result.missionConsumptions) {
     const mission = activeMissions.find((a) => a.id === mc.allocationId);
@@ -198,20 +214,109 @@ export function buildSessionEndUpdates(
   }
 
   // 通常ポイント付与分
+  const expiresAt = new Date(new Date(now).getTime() + 365 * 24 * 60 * 60 * 1000).toISOString();
+
   if (result.regularGrant && result.regularGrant.points > 0) {
+    const sourceAmountMinor = result.regularGrant.points;
+    const pointsDelta = Math.round(sourceAmountMinor * appliedExchangeRate);
+
     newLedger.push({
       id: `le-${nanoid(8)}`,
       playerId,
       entryType: "grant",
-      pointsDelta: result.regularGrant.points,
+      pointsDelta,
       balanceAfter: 0, // pending のため承認時に確定
       relatedSessionId: sessionId,
       relatedRuleId: result.regularGrant.ruleId ?? undefined,
       status: "pending",
       effectiveAt: now,
       createdAt: now,
+      expiresAt,
+      sourceCurrencyCode,
+      sourceAmountMinor,
+      appliedExchangeRate,
     });
   }
+
+  // 6. 達成報酬型（achievement）の判定とボーナスポイント自動算出
+  const promo = (prev.promoApplications ?? [])
+    .filter((p) => p.playerId === playerId && p.adminStatus === "approved")
+    .sort((a, b) => (a.createdAt < b.createdAt ? -1 : 1))[0];
+
+  const playerObj = prev.players?.find((p) => p.id === playerId);
+  const baseDateStr = promo ? promo.createdAt : (playerObj?.createdAt ?? now);
+  const baseDate = new Date(baseDateStr);
+  const nowDate = new Date(now);
+
+  const diffTime = nowDate.getTime() - baseDate.getTime();
+  const diffDays = Math.floor(diffTime / (24 * 60 * 60 * 1000));
+  const coolIndex = Math.floor(diffDays / 30);
+  const coolStart = new Date(baseDate.getTime() + coolIndex * 30 * 24 * 60 * 60 * 1000);
+  const coolEnd = new Date(baseDate.getTime() + (coolIndex + 1) * 30 * 24 * 60 * 60 * 1000);
+
+  // このクール期間中（[coolStart, coolEnd]）の全セッションの合計稼働時間（分）を取得
+  const updatedSessions = prev.sessions.map((s) => {
+    if (s.id === sessionId) {
+      return { ...s, endedAt: now, totalPlayMinutes: playMinutes, status: "completed" as const };
+    }
+    return s;
+  });
+
+  const sessionsInCool = updatedSessions.filter((s) => {
+    if (s.playerId !== playerId) return false;
+    if (s.status !== "completed" && s.status !== "force_closed") return false;
+    if (!s.endedAt) return false;
+    const endedTime = new Date(s.endedAt).getTime();
+    return endedTime >= coolStart.getTime() && endedTime <= coolEnd.getTime();
+  });
+
+  const totalCoolPlayMinutes = sessionsInCool.reduce((sum, s) => sum + (s.totalPlayMinutes ?? 0), 0);
+
+  // 達成報酬型（achievement）ルールの判定
+  const achievementRules = prev.pointRules.filter((r) => r.type === "achievement" && r.status === "active");
+  for (const rule of achievementRules) {
+    const params = rule.params as { thresholdMinutes?: number; bonusPoints?: number };
+    const thresholdMinutes = params.thresholdMinutes ?? 0;
+    const bonusPoints = params.bonusPoints ?? 0;
+
+    if (thresholdMinutes > 0 && bonusPoints > 0) {
+      if (totalCoolPlayMinutes >= thresholdMinutes) {
+        // 重複チェック
+        const alreadyGranted = newLedger.some(
+          (e) =>
+            e.playerId === playerId &&
+            e.entryType === "grant_bonus" &&
+            e.relatedRuleId === rule.id &&
+            new Date(e.createdAt).getTime() >= coolStart.getTime() &&
+            new Date(e.createdAt).getTime() <= coolEnd.getTime()
+        );
+
+        if (!alreadyGranted) {
+          newLedger.push({
+            id: `le-${nanoid(8)}`,
+            playerId,
+            entryType: "grant_bonus",
+            pointsDelta: bonusPoints,
+            balanceAfter: 0,
+            relatedRuleId: rule.id,
+            status: "pending",
+            effectiveAt: now,
+            createdAt: now,
+            expiresAt,
+            note: `達成報酬ボーナス: クール通算稼働${Math.floor(totalCoolPlayMinutes / 60)}h達成`,
+          });
+        }
+      }
+    }
+  }
+
+  // 7. 有効期限の自動延長（最終稼働日から1年間）
+  const finalLedger = newLedger.map((e) => {
+    if (e.playerId === playerId && ["applied", "approved", "pending"].includes(e.status) && e.expiresAt) {
+      return { ...e, expiresAt };
+    }
+    return e;
+  });
 
   // ミッション進捗を更新（丸め誤差ガード付き）
   const newAllocations = prev.unapprovedPointAllocations.map((a) => {
@@ -228,7 +333,7 @@ export function buildSessionEndUpdates(
     };
   });
 
-  return { result, newLedger, newAllocations };
+  return { result, newLedger: finalLedger, newAllocations };
 }
 
 /** イベントベースで実稼働時間を算出（selectors の computePlayMinutes と同等の純粋関数版） */

@@ -237,7 +237,19 @@ export function buildSeed(): MockState {
       { id: "em-4", name: "食事券 2,000円相当", description: "現地レストランで利用可", pricePoints: 1500, category: "meal", status: "active", sortOrder: 4, updatedAt: iso(daysAgo(30)) },
       { id: "em-5", name: "食事券 1,000円相当", description: "現地レストランで利用可", pricePoints: 800, category: "meal", status: "active", sortOrder: 5, updatedAt: iso(daysAgo(30)) },
     ],
-    exchangeRequests: [],
+    exchangeRequests: [
+      {
+        id: "erq-1",
+        playerId: "p-taro",
+        menuId: "em-4",
+        pointsUsed: 1500,
+        status: "approved",
+        verificationCode: "#1082",
+        requestedAt: iso(daysAgo(3)),
+        processedAt: iso(daysAgo(2)),
+        processedByAdminId: "admin-ichiro",
+      }
+    ],
     unapprovedPointAllocations: [
       {
         id: "upa-taro-1",

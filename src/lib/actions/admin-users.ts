@@ -42,7 +42,7 @@ export async function createAdmin(
 export async function getAdmins() {
   await requireAdmin();
   return db.admin.findMany({
-    where: { status: "active" },
+    where: { status: { in: ["active", "suspended"] } },
     select: {
       id: true,
       email: true,
@@ -64,6 +64,19 @@ export async function suspendAdmin(id: string): Promise<ActionResult> {
     return { success: true, data: undefined };
   } catch {
     return { success: false, error: "管理者の停止に失敗しました" };
+  }
+}
+
+export async function deleteAdmin(id: string): Promise<ActionResult> {
+  const user = await requireAdmin();
+  if (user.id === id) {
+    return { success: false, error: "自分自身を削除することはできません" };
+  }
+  try {
+    await db.admin.delete({ where: { id } });
+    return { success: true, data: undefined };
+  } catch {
+    return { success: false, error: "管理者の削除に失敗しました" };
   }
 }
 

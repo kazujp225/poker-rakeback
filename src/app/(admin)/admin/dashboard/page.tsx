@@ -7,7 +7,7 @@ import { PageContainer, PageHeader, SectionHeader } from "@/components/ui/page";
 import { Card } from "@/components/ui/card";
 import { DataTable, EmptyRow, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { StageTag } from "@/components/ui/stage-tag";
-import { formatJst } from "@/lib/mock-store/selectors";
+import { formatJst, formatJstDate } from "@/lib/mock-store/selectors";
 import type { RegistrationStage } from "@/lib/mock-store/types";
 
 type PlayerRow = {
@@ -53,14 +53,25 @@ export default function AdminDashboardPage() {
   const activePlayers = dbPlayers.filter((p) => p.registrationStage !== "deleted");
   const recentPlayers = dbPlayers.slice(0, 5);
 
+  const runningPlayersCount = state.sessions.filter(
+    (s) => s.status === "active" || s.status === "on_break"
+  ).length;
+
+  const todayJst = formatJstDate(new Date().toISOString());
+  const todayPendingPoints = state.ledger
+    .filter((e) => e.entryType === "grant" && e.status === "pending" && formatJstDate(e.createdAt) === todayJst)
+    .reduce((sum, e) => sum + e.pointsDelta, 0);
+
   return (
     <PageContainer>
       <PageHeader title="ダッシュボード" description="全体サマリーと直近の動き" />
 
-      <div className="grid gap-3 grid-cols-2 md:grid-cols-5 mb-8">
+      <div className="grid gap-3 grid-cols-2 md:grid-cols-7 mb-8">
         <StatCard label="登録プレイヤー" value={activePlayers.length} tone="info" />
+        <StatCard label="稼働中プレイヤー" value={runningPlayersCount} tone="success" />
+        <StatCard label="本日付与予定" value={todayPendingPoints} tone="success" />
         <StatCard label="KYC 承認待ち" value={dbPendingKyc} tone="warning" />
-        <StatCard label="プロモ申込 承認待ち" value={dbPendingPromos} tone="warning" />
+        <StatCard label="プロモ 承認待ち" value={dbPendingPromos} tone="warning" />
         <StatCard label="ポイント承認待ち" value={pendingPoints.length} tone="warning" />
         <StatCard label="交換申請" value={pendingExchanges.length} tone="danger" />
       </div>

@@ -16,7 +16,10 @@ import type { RegistrationStage } from "@/lib/mock-store/types";
 import { approveKyc, rejectKyc } from "@/lib/actions/kyc";
 import { approvePromoApplication, rejectPromoApplication } from "@/lib/actions/promo-applications";
 import { createUnapprovedPointAllocation } from "@/lib/actions/points";
+import { updateSessionLog } from "@/lib/actions/sessions";
 import { registerPlayerCard } from "@/lib/actions/player-cards";
+import { nanoid } from "nanoid";
+import { buildSessionEndUpdates } from "@/lib/points/calculate";
 
 type PlayerDetail = {
   id: string;
@@ -41,7 +44,31 @@ type PromoRow = {
 };
 
 type KycRow = { id: string; status: string; createdAt: string; reviewedAt: string | null };
-type SessionRow = { id: string; roomName: string; status: string; currentRateLabel: string | null; startedAt: string; endedAt: string | null; totalPlayMinutes: number | null };
+type SessionRow = {
+  id: string;
+  roomName: string;
+  status: string;
+  currentRateLabel: string | null;
+  currentRateAmountMinor: number | null;
+  currentCurrencyCode: string | null;
+  startedAt: string;
+  endedAt: string | null;
+  totalPlayMinutes: number | null;
+  totalBreakMinutes: number | null;
+};
+
+// ISO → datetime-local の value（"YYYY-MM-DDTHH:mm"）。ローカル時刻ベースで扱う
+function isoToLocalInput(iso: string): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function localInputToIso(v: string): string {
+  // "YYYY-MM-DDTHH:mm" を new Date() で解釈（ローカル扱い）→ ISO
+  return new Date(v).toISOString();
+}
 type LedgerRow = { id: string; entryType: string; pointsDelta: number; balanceAfter: number; status: string; createdAt: string };
 
 // ─── 却下理由入力モーダル ─────────────────────────────────────────────────────
@@ -119,6 +146,119 @@ export default function AdminPlayerDetailPage({
   const [pointsPerHourInput, setPointsPerHourInput] = useState("100");
   const [formError, setFormError] = useState("");
   const [formSuccess, setFormSuccess] = useState("");
+
+  // ログ編集用ステート
+  const [logEditOpen, setLogEditOpen] = useState(false);
+  const [editingSession, setEditingSession] = useState<SessionRow | null>(null);
+  const [startedAtInput, setStartedAtInput] = useState("");
+  const [endedAtInput, setEndedAtInput] = useState("");
+  const [rateLabelInput, setRateLabelInput] = useState("");
+  const [rateAmountInput, setRateAmountInput] = useState(0);
+  const [currencyCodeInput, setCurrencyCodeInput] = useState("PHP");
+  const [playMinInput, setPlayMinInput] = useState(0);
+  const [breakMinInput, setBreakMinInput] = useState(0);
+
+  const openLogEdit = (s: SessionRow) => {
+    setEditingSession(s);
+    setStartedAtInput(isoToLocalInput(s.startedAt));
+    setEndedAtInput(s.endedAt ? isoToLocalInput(s.endedAt) : "");
+    setRateLabelInput(s.currentRateLabel ?? "");
+    setRateAmountInput(s.currentRateAmountMinor ?? 0);
+    setCurrencyCodeInput(s.currentCurrencyCode ?? "PHP");
+    setPlayMinInput(s.totalPlayMinutes ?? 0);
+    setBreakMinInput(s.totalBreakMinutes ?? 0);
+    setLogEditOpen(true);
+  };
+
+  const handleSaveLog = () => {
+    if (!editingSession) return;
+    const startIso = localInputToIso(startedAtInput);
+    const endIso = endedAtInput ? localInputToIso(endedAtInput) : new Date().toISOString();
+
+    startTransition(async () => {
+      const res = await updateSessionLog({
+        sessionId: editingSession.id,
+        startedAt: startIso,
+        endedAt: endIso,
+        rateLabel: rateLabelInput,
+        rateAmountMinor: rateAmountInput,
+        currencyCode: currencyCodeInput,
+        totalPlayMinutes: playMinInput,
+        totalBreakMinutes: breakMinInput,
+      });
+
+      if (res.success) {
+        // モックストアの同期
+        setState((prev) => {
+          const previousPlayMinutes = editingSession.totalPlayMinutes ?? 0;
+          const revertedAllocations = prev.unapprovedPointAllocations.map((a) => {
+            if (a.playerId === id && (a.status === "active" || a.status === "completed")) {
+              const elapsedHours = previousPlayMinutes / 60;
+              return {
+                ...a,
+                completedHours: Math.max(0, a.completedHours - elapsedHours),
+                status: "active" as const,
+              };
+            }
+            return a;
+          });
+
+          const clearedLedger = prev.ledger.filter((e) => e.relatedSessionId !== editingSession.id);
+
+          const updatedSessions = prev.sessions.map((s) =>
+            s.id === editingSession.id
+              ? {
+                  ...s,
+                  startedAt: startIso,
+                  endedAt: endIso,
+                  currentRateLabel: rateLabelInput,
+                  currentRateAmountMinor: rateAmountInput,
+                  currentCurrencyCode: currencyCodeInput,
+                  totalPlayMinutes: playMinInput,
+                  totalBreakMinutes: breakMinInput,
+                }
+              : s
+          );
+
+          const newEvent = {
+            id: `se-${nanoid(8)}`,
+            sessionId: editingSession.id,
+            eventType: "seat_change" as const,
+            occurredAt: new Date().toISOString(),
+            performedByActorType: "admin" as const,
+            performedByActorId: state.auth.role === "admin" ? state.auth.adminId : "admin",
+            note: `セッションログ編集 (稼働:${playMinInput}分, レート:${rateLabelInput})`,
+          };
+
+          const tempState = {
+            ...prev,
+            sessions: updatedSessions,
+            unapprovedPointAllocations: revertedAllocations,
+            ledger: clearedLedger,
+          };
+
+          const { newLedger, newAllocations } = buildSessionEndUpdates(tempState, {
+            playerId: id,
+            sessionId: editingSession.id,
+            now: new Date().toISOString(),
+          });
+
+          return {
+            ...prev,
+            sessions: updatedSessions,
+            sessionEvents: [...prev.sessionEvents, newEvent],
+            ledger: newLedger,
+            unapprovedPointAllocations: newAllocations,
+          };
+        });
+
+        setLogEditOpen(false);
+        fetchData(); // 画面の表示を最新の DB の値と同期
+      } else {
+        alert(res.error || "更新に失敗しました");
+      }
+    });
+  };
 
   const fetchData = useCallback(() => {
     fetch(`/api/players/detail?id=${encodeURIComponent(id)}`)
@@ -497,10 +637,10 @@ export default function AdminPlayerDetailPage({
       <div className="mb-8">
         <DataTable>
           <THead>
-            <TR><TH>店舗</TH><TH>ステータス</TH><TH className="hidden sm:table-cell">レート</TH><TH>開始</TH><TH className="hidden sm:table-cell">終了</TH><TH className="text-right">稼働(分)</TH></TR>
+            <TR><TH>店舗</TH><TH>ステータス</TH><TH className="hidden sm:table-cell">レート</TH><TH>開始</TH><TH className="hidden sm:table-cell">終了</TH><TH className="text-right">稼働(分)</TH><TH className="text-right">操作</TH></TR>
           </THead>
           <TBody>
-            {sessions.length === 0 && <EmptyRow colSpan={6} />}
+            {sessions.length === 0 && <EmptyRow colSpan={7} />}
             {sessions.map((s) => (
               <TR key={s.id}>
                 <TD>{s.roomName}</TD>
@@ -514,6 +654,13 @@ export default function AdminPlayerDetailPage({
                 <TD>{formatJst(s.startedAt)}</TD>
                 <TD className="hidden sm:table-cell">{s.endedAt ? formatJst(s.endedAt) : "-"}</TD>
                 <TD className="text-right tabular-nums">{s.totalPlayMinutes ?? "-"}</TD>
+                <TD className="text-right">
+                  {!["active", "on_break"].includes(s.status) && (
+                    <Button size="sm" onClick={() => openLogEdit(s)}>
+                      編集
+                    </Button>
+                  )}
+                </TD>
               </TR>
             ))}
           </TBody>
@@ -665,6 +812,91 @@ export default function AdminPlayerDetailPage({
         onConfirm={(reason) => rejectPromoTarget && handleRejectPromo(rejectPromoTarget, reason)}
         isPending={isPending}
       />
+
+      {/* ─── セッションログ編集モーダル ────────────────────────────────── */}
+      <Modal
+        open={logEditOpen}
+        onClose={() => setLogEditOpen(false)}
+        title="セッションログを編集"
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setLogEditOpen(false)}>キャンセル</Button>
+            <Button onClick={handleSaveLog} disabled={isPending}>
+              {isPending ? "保存中..." : "保存（再計算）"}
+            </Button>
+          </>
+        }
+      >
+        <FormRow>
+          <FieldLabel required>開始日時</FieldLabel>
+          <Input
+            type="datetime-local"
+            value={startedAtInput}
+            onChange={(e) => setStartedAtInput(e.target.value)}
+            disabled={isPending}
+          />
+        </FormRow>
+        <FormRow>
+          <FieldLabel required>終了日時</FieldLabel>
+          <Input
+            type="datetime-local"
+            value={endedAtInput}
+            onChange={(e) => setEndedAtInput(e.target.value)}
+            disabled={isPending}
+          />
+        </FormRow>
+        <div className="grid grid-cols-2 gap-3">
+          <FormRow>
+            <FieldLabel required>稼働時間 (分)</FieldLabel>
+            <Input
+              type="number"
+              min={0}
+              value={playMinInput}
+              onChange={(e) => setPlayMinInput(Number(e.target.value))}
+              disabled={isPending}
+            />
+          </FormRow>
+          <FormRow>
+            <FieldLabel required>休憩時間 (分)</FieldLabel>
+            <Input
+              type="number"
+              min={0}
+              value={breakMinInput}
+              onChange={(e) => setBreakMinInput(Number(e.target.value))}
+              disabled={isPending}
+            />
+          </FormRow>
+        </div>
+        <FormRow>
+          <FieldLabel required>レート名</FieldLabel>
+          <Input
+            value={rateLabelInput}
+            onChange={(e) => setRateLabelInput(e.target.value)}
+            disabled={isPending}
+          />
+        </FormRow>
+        <div className="grid grid-cols-2 gap-3">
+          <FormRow>
+            <FieldLabel required>基準額（最小単位）</FieldLabel>
+            <Input
+              type="number"
+              min={0}
+              value={rateAmountInput}
+              onChange={(e) => setRateAmountInput(Number(e.target.value))}
+              disabled={isPending}
+            />
+          </FormRow>
+          <FormRow>
+            <FieldLabel required>通貨コード</FieldLabel>
+            <Input
+              maxLength={3}
+              value={currencyCodeInput}
+              onChange={(e) => setCurrencyCodeInput(e.target.value.toUpperCase())}
+              disabled={isPending}
+            />
+          </FormRow>
+        </div>
+      </Modal>
     </PageContainer>
   );
 }

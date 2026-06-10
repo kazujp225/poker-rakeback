@@ -3,6 +3,7 @@ import "./globals.css";
 import { MockStoreProvider } from "@/lib/mock-store/provider";
 import { SessionProvider } from "@/components/auth/session-provider";
 import { Toaster } from "@/components/ui/toaster";
+import { I18nProvider } from "@/lib/i18n";
 
 export const metadata: Metadata = {
   title: "Poker Banana — 稼働管理システム",
@@ -18,10 +19,12 @@ export default function RootLayout({
     <html lang="ja">
       <body suppressHydrationWarning>
         <SessionProvider>
-          <MockStoreProvider>
-            {children}
-            <Toaster />
-          </MockStoreProvider>
+          <I18nProvider>
+            <MockStoreProvider>
+              {children}
+              <Toaster />
+            </MockStoreProvider>
+          </I18nProvider>
         </SessionProvider>
       </body>
     </html>

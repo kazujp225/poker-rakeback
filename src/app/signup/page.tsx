@@ -15,6 +15,7 @@ import {
   zScreenName,
 } from "@/lib/validations/common";
 import { DARK, INK, PINK, SURFACE_MUTED, headingEn, BORDER, SURFACE_SECONDARY } from "@/lib/theme";
+import { useI18n, type Locale } from "@/lib/i18n";
 
 const signupSchema = z.object({
   email: zEmail,
@@ -26,24 +27,26 @@ const signupSchema = z.object({
 
 type FieldConfig = {
   key: "email" | "realName" | "dateOfBirth" | "screenName" | "password";
-  label: string;
+  labelKey: string;
   labelEn: string;
   type?: string;
-  placeholder: string;
-  help?: string;
+  placeholderKey?: string;
+  placeholderStatic?: string;
+  helpKey?: string;
   transform?: (v: string) => string;
 };
 
 const FIELDS: FieldConfig[] = [
-  { key: "email", label: "メールアドレス", labelEn: "EMAIL", type: "email", placeholder: "taro@example.com" },
-  { key: "realName", label: "本名（アルファベット大文字）", labelEn: "REAL NAME", placeholder: "TARO YAMADA", help: "パスポート記載の英字と完全一致させてください", transform: (v) => v.toUpperCase() },
-  { key: "dateOfBirth", label: "生年月日（パスポート同一）", labelEn: "DATE OF BIRTH", type: "date", placeholder: "1990-01-01", help: "パスポートに記載の生年月日と一致させてください" },
-  { key: "screenName", label: "スクリーンネーム", labelEn: "SCREEN NAME", placeholder: "taro_poker" },
-  { key: "password", label: "パスワード", labelEn: "PASSWORD", type: "password", placeholder: "6文字以上" },
+  { key: "email", labelKey: "email", labelEn: "EMAIL", type: "email", placeholderStatic: "taro@example.com" },
+  { key: "realName", labelKey: "real_name", labelEn: "REAL NAME", placeholderStatic: "TARO YAMADA", helpKey: "real_name_help", transform: (v) => v.toUpperCase() },
+  { key: "dateOfBirth", labelKey: "dob", labelEn: "DATE OF BIRTH", type: "date", placeholderStatic: "1990-01-01", helpKey: "dob_help" },
+  { key: "screenName", labelKey: "screen_name", labelEn: "SCREEN NAME", placeholderStatic: "taro_poker" },
+  { key: "password", labelKey: "password", labelEn: "PASSWORD", type: "password", placeholderKey: "password_placeholder" },
 ];
 
 export default function SignupPage() {
   const router = useRouter();
+  const { locale, setLocale, t } = useI18n();
 
   const [values, setValues] = useState({ email: "", realName: "", dateOfBirth: "", screenName: "", password: "" });
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -100,16 +103,16 @@ export default function SignupPage() {
       });
 
       if (signInResult?.error) {
-        setServerError("登録は完了しましたが、自動ログインに失敗しました。ログインページからお試しください。");
+        setServerError(t("signup_success_auto_login_fail"));
         setLoading(false);
         return;
       }
 
-      toast("登録しました（①仮登録）", "success");
+      toast(t("success_registration"), "success");
       router.push("/player/home");
       router.refresh();
     } catch {
-      setServerError("登録処理でエラーが発生しました");
+      setServerError(t("registration_error"));
       setLoading(false);
     }
   }
@@ -128,13 +131,27 @@ export default function SignupPage() {
               <div style={{ ...headingEn, color: INK, fontSize: 18 }}>signup.</div>
             </div>
           </Link>
-          <Link
-            href="/login"
-            className="rounded-full border px-4 py-1.5 text-[11px] font-black tracking-[0.1em]"
-            style={{ borderColor: BORDER, color: INK }}
-          >
-            LOG IN
-          </Link>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                const locales: Locale[] = ["ja", "en", "zh", "hk", "ko"];
+                const next = locales[(locales.indexOf(locale) + 1) % locales.length];
+                setLocale(next);
+              }}
+              className="rounded-full border px-2 py-0.5 text-[9px] font-black tracking-[0.05em] hover:bg-[#22262E] transition-colors flex items-center justify-center min-w-[32px] h-[26px]"
+              style={{ borderColor: BORDER, color: INK }}
+            >
+              {locale === "ja" ? "JA" : locale === "en" ? "EN" : locale === "zh" ? "简" : locale === "hk" ? "繁" : "KO"}
+            </button>
+            <Link
+              href="/login"
+              className="rounded-full border px-4 py-1.5 text-[11px] font-black tracking-[0.1em]"
+              style={{ borderColor: BORDER, color: INK }}
+            >
+              LOG IN
+            </Link>
+          </div>
         </div>
       </header>
 
@@ -151,13 +168,13 @@ export default function SignupPage() {
             ENTRY.
           </h1>
           <p className="mt-3 text-[13px] leading-7" style={{ color: INK, opacity: 0.72 }}>
-            プロモ利用前の第1段階の登録です。ログイン後にパスポート情報などを追加できます。
+            {t("signup_desc")}
           </p>
         </div>
 
         {/* Stepper */}
         <div className="mb-6 flex items-center gap-2">
-          {["1. 仮登録", "2. プロモ申込", "3. カード登録"].map((step, i) => (
+          {[t("step_pre_reg"), t("step_promo"), t("step_card")].map((step, i) => (
             <div key={step} className="flex items-center gap-2">
               {i > 0 && <div className="h-px w-4" style={{ background: "rgba(255,255,255,0.05)" }} />}
               <span
@@ -183,10 +200,10 @@ export default function SignupPage() {
             <div className="flex items-center justify-between px-5 pt-5 pb-2">
               <div>
                 <div className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>
-                  REGISTRATION FORM
+                  {t("reg_form")}
                 </div>
                 <div className="mt-1 text-[13px] font-bold" style={{ opacity: 0.6 }}>
-                  必須項目をすべて入力してください
+                  {t("required_fields_desc")}
                 </div>
               </div>
             </div>
@@ -195,6 +212,10 @@ export default function SignupPage() {
               {FIELDS.map((field) => {
                 const hasError = !!errors[field.key];
                 const isFocused = focusedField === field.key;
+                const label = t(field.labelKey);
+                const placeholder = field.placeholderKey ? t(field.placeholderKey) : (field.placeholderStatic ?? "");
+                const help = field.helpKey ? t(field.helpKey) : undefined;
+
                 return (
                   <div key={field.key} className="mt-4 first:mt-2">
                     <label className="mb-1.5 block">
@@ -202,7 +223,7 @@ export default function SignupPage() {
                         {field.labelEn}
                       </span>
                       <span className="ml-2 text-[12px] font-bold" style={{ color: INK, opacity: 0.7 }}>
-                        {field.label}
+                        {label}
                       </span>
                     </label>
                     <input
@@ -211,7 +232,7 @@ export default function SignupPage() {
                       onChange={(e) => updateField(field.key, field.transform ? field.transform(e.target.value) : e.target.value)}
                       onFocus={() => setFocusedField(field.key)}
                       onBlur={() => setFocusedField(null)}
-                      placeholder={field.placeholder}
+                      placeholder={placeholder}
                       className="w-full rounded-[3px] border px-4 py-3 text-[15px] font-bold outline-none transition-colors"
                       style={{
                         borderColor: hasError ? "#dc1e32" : isFocused ? PINK : "rgba(255,255,255,0.05)",
@@ -224,9 +245,9 @@ export default function SignupPage() {
                         {errors[field.key]}
                       </p>
                     )}
-                    {field.help && !hasError && (
+                    {help && !hasError && (
                       <p className="mt-1 text-[11px]" style={{ color: INK, opacity: 0.45 }}>
-                        {field.help}
+                        {help}
                       </p>
                     )}
                   </div>
@@ -247,7 +268,7 @@ export default function SignupPage() {
               className="h-9 px-8 inline-flex items-center justify-center rounded-full border text-[11px] font-black tracking-[0.1em] transition-colors disabled:opacity-50"
               style={{ background: PINK, color: "#FFF8F6", borderColor: BORDER }}
             >
-              {loading ? "REGISTERING..." : "SIGN UP / 登録する"}
+              {loading ? t("registering_button") : `${t("register_button").toUpperCase()}`}
             </button>
           </div>
         </form>
@@ -258,15 +279,15 @@ export default function SignupPage() {
           style={{ borderColor: BORDER, background: "transparent" }}
         >
           <div className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>
-            ALREADY HAVE AN ACCOUNT?
+            {locale === "en" ? "ALREADY HAVE AN ACCOUNT?" : locale === "ja" ? "既にアカウントをお持ちの方" : t("already_have_account").toUpperCase()}
           </div>
-          <p className="mt-2 text-[14px] font-bold">既にアカウントをお持ちの方</p>
+          <p className="mt-2 text-[14px] font-bold">{t("already_have_account")}</p>
           <Link
             href="/login"
             className="mt-4 inline-flex h-12 items-center justify-center rounded-full border px-8 text-[13px] font-black tracking-[0.1em] transition-colors"
             style={{ background: DARK, color: "#FFF8F6", borderColor: BORDER }}
           >
-            LOG IN / ログイン
+            {locale === "en" ? "LOG IN" : `LOG IN / ${t("login")}`}
           </Link>
         </div>
 
@@ -277,7 +298,7 @@ export default function SignupPage() {
             className="text-[12px] font-bold"
             style={{ color: PINK }}
           >
-            ← トップページへ戻る
+            {t("back_to_top")}
           </Link>
         </div>
       </div>

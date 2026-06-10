@@ -7,6 +7,7 @@ import { signIn } from "next-auth/react";
 import { toast } from "@/components/ui/toaster";
 import { INK, PINK, SURFACE_MUTED, headingEn, BORDER, SURFACE_SECONDARY } from "@/lib/theme";
 import type { Role } from "@/lib/types/role";
+import { useI18n, type Locale } from "@/lib/i18n";
 
 const ROLE_OPTIONS: { value: Role; label: string; labelEn: string }[] = [
   { value: "player", label: "プレイヤー", labelEn: "PLAYER" },
@@ -54,6 +55,7 @@ function LoginPageInner() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const { locale, setLocale, t } = useI18n();
 
   async function handleLogin(loginEmail: string, loginPassword: string) {
     setLoading(true);
@@ -67,16 +69,14 @@ function LoginPageInner() {
       });
 
       if (result?.error) {
-        setError("メールアドレスまたはパスワードが正しくありません");
+        setError(locale === "en" ? "Incorrect email or password" : "メールアドレスまたはパスワードが正しくありません");
         setLoading(false);
         return;
       }
 
-      // セッションからDBが判定した実際のロールを取得してリダイレクト
       let redirectTo = "/login";
       try {
         let session = null;
-        // セッションがブラウザCookieに反映されるのを待つためリトライを入れる
         for (let i = 0; i < 5; i++) {
           const res = await fetch("/api/auth/session");
           session = await res.json();
@@ -88,14 +88,12 @@ function LoginPageInner() {
 
         const sessionRole = session?.user?.role as Role | undefined;
         if (sessionRole && ROLE_REDIRECT[sessionRole]) {
-          // プレイヤーかつcallbackUrlがある場合はそちらへ
           if (sessionRole === "player" && callbackUrl) {
             redirectTo = callbackUrl;
           } else {
             redirectTo = ROLE_REDIRECT[sessionRole];
           }
         } else {
-          // タイミング問題でセッションが取れなかった場合のフォールバック推測
           const emailLower = (loginEmail || "").toLowerCase();
           if (emailLower.includes("staff")) {
             redirectTo = "/shop/dashboard";
@@ -106,14 +104,14 @@ function LoginPageInner() {
           }
         }
       } catch {
-        redirectTo = "/player/home"; // フォールバック
+        redirectTo = "/player/home";
       }
 
-      toast("ログインしました", "success");
+      toast(locale === "en" ? "Logged in successfully" : "ログインしました", "success");
       router.push(redirectTo);
       router.refresh();
     } catch {
-      setError("ログインに失敗しました");
+      setError(locale === "en" ? "Failed to log in" : "ログインに失敗しました");
     } finally {
       setLoading(false);
     }
@@ -127,6 +125,10 @@ function LoginPageInner() {
     e.preventDefault();
     handleLogin(email, password);
   }
+
+  const getRoleLabel = (opt: { label: string; labelEn: string }) => {
+    return locale === "en" ? opt.labelEn : opt.label;
+  };
 
   return (
     <div className="min-h-screen" style={{ background: "#0B0E11", color: INK }}>
@@ -142,13 +144,27 @@ function LoginPageInner() {
               <div style={{ ...headingEn, color: INK, fontSize: 18 }}>login.</div>
             </div>
           </Link>
-          <Link
-            href="/signup"
-            className="rounded-full border px-4 py-1.5 text-[11px] font-black tracking-[0.1em]"
-            style={{ borderColor: BORDER, color: INK }}
-          >
-            SIGN UP
-          </Link>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                const locales: Locale[] = ["ja", "en", "zh", "hk", "ko"];
+                const next = locales[(locales.indexOf(locale) + 1) % locales.length];
+                setLocale(next);
+              }}
+              className="rounded-full border px-2 py-0.5 text-[9px] font-black tracking-[0.05em] hover:bg-[#22262E] transition-colors flex items-center justify-center min-w-[32px] h-[26px]"
+              style={{ borderColor: BORDER, color: INK }}
+            >
+              {locale === "ja" ? "JA" : locale === "en" ? "EN" : locale === "zh" ? "简" : locale === "hk" ? "繁" : "KO"}
+            </button>
+            <Link
+              href="/signup"
+              className="rounded-full border px-4 py-1.5 text-[11px] font-black tracking-[0.1em]"
+              style={{ borderColor: BORDER, color: INK }}
+            >
+              SIGN UP
+            </Link>
+          </div>
         </div>
       </header>
 
@@ -159,7 +175,7 @@ function LoginPageInner() {
             LOG IN.
           </h1>
           <p className="mt-3 text-[13px] leading-7" style={{ color: INK, opacity: 0.72 }}>
-            メールアドレスとパスワードでログイン。ロールはサーバー側で自動判別されます。
+            {t("login_desc")}
           </p>
         </div>
 
@@ -177,7 +193,7 @@ function LoginPageInner() {
             <div className="px-5 pb-5 space-y-4">
               <div>
                 <label className="text-[11px] font-bold block mb-1.5" style={{ opacity: 0.6 }}>
-                  メールアドレス
+                  {t("email")}
                 </label>
                 <input
                   type="email"
@@ -190,7 +206,7 @@ function LoginPageInner() {
               </div>
               <div>
                 <label className="text-[11px] font-bold block mb-1.5" style={{ opacity: 0.6 }}>
-                  パスワード
+                  {t("password")}
                 </label>
                 <input
                   type="password"
@@ -210,7 +226,7 @@ function LoginPageInner() {
                 className="flex h-12 w-full items-center justify-center rounded-full border text-[13px] font-black tracking-[0.1em] transition-colors disabled:opacity-50"
                 style={{ background: PINK, color: "#FFF8F6", borderColor: BORDER }}
               >
-                {loading ? "LOGGING IN..." : "LOG IN"}
+                {loading ? (locale === "en" ? "LOGGING IN..." : "ログイン中...") : t("login").toUpperCase()}
               </button>
             </div>
           </div>
@@ -222,7 +238,7 @@ function LoginPageInner() {
             DEMO ACCOUNTS
           </div>
           <p className="mb-3 text-[11px]" style={{ color: INK, opacity: 0.5 }}>
-            タップで即ログイン（パスワード: password123）
+            {t("demo_accounts_desc")}
           </p>
           <div className="flex gap-2 mb-4">
             {ROLE_OPTIONS.map((opt) => (
@@ -238,7 +254,7 @@ function LoginPageInner() {
                 }}
               >
                 <div className="text-[10px] font-black tracking-[0.14em]">{opt.labelEn}</div>
-                <div className="mt-0.5 text-[11px] font-bold">{opt.label}</div>
+                <div className="mt-0.5 text-[11px] font-bold">{getRoleLabel(opt)}</div>
               </button>
             ))}
           </div>
@@ -287,13 +303,13 @@ function LoginPageInner() {
           <div className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>
             NEW HERE?
           </div>
-          <p className="mt-2 text-[14px] font-bold">はじめての方は新規登録へ</p>
+          <p className="mt-2 text-[14px] font-bold">{t("new_here_desc")}</p>
           <Link
             href="/signup"
             className="mt-4 inline-flex h-12 items-center justify-center rounded-full border px-8 text-[13px] font-black tracking-[0.1em] transition-colors"
             style={{ background: PINK, color: "#FFF8F6", borderColor: BORDER }}
           >
-            SIGN UP / 新規登録
+            {locale === "en" ? "SIGN UP" : "新規登録"}
           </Link>
         </div>
 
@@ -304,7 +320,7 @@ function LoginPageInner() {
             className="text-[12px] font-bold"
             style={{ color: PINK }}
           >
-            ← トップページへ戻る
+            {t("back_to_top")}
           </Link>
         </div>
       </div>

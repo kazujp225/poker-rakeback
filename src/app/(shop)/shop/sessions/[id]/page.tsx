@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { use, useMemo, useState } from "react";
+import { use, useMemo, useState, useTransition } from "react";
 import { nanoid } from "nanoid";
+import { updateSessionLog } from "@/lib/actions/sessions";
 import { useMockStore } from "@/lib/mock-store/provider";
 import { PageContainer, PageHeader } from "@/components/ui/page";
 import { Card } from "@/components/ui/card";
@@ -71,6 +72,29 @@ export default function ShopSessionDetailPage({ params }: { params: Promise<{ id
   const staffId = state.auth.staffId;
 
   const session = state.sessions.find((s) => s.id === id);
+
+  // ログ編集用ステート
+  const [logEditOpen, setLogEditOpen] = useState(false);
+  const [startedAtInput, setStartedAtInput] = useState(session ? isoToLocalInput(session.startedAt) : "");
+  const [endedAtInput, setEndedAtInput] = useState(session?.endedAt ? isoToLocalInput(session.endedAt) : "");
+  const [rateLabelInput, setRateLabelInput] = useState(session?.currentRateLabel ?? "");
+  const [rateAmountInput, setRateAmountInput] = useState(session?.currentRateAmountMinor ?? 0);
+  const [currencyCodeInput, setCurrencyCodeInput] = useState(session?.currentCurrencyCode ?? "PHP");
+  const [playMinInput, setPlayMinInput] = useState(session?.totalPlayMinutes ?? 0);
+  const [breakMinInput, setBreakMinInput] = useState(session?.totalBreakMinutes ?? 0);
+  const [isPending, startTransition] = useTransition();
+
+  const openLogEdit = () => {
+    if (!session) return;
+    setStartedAtInput(isoToLocalInput(session.startedAt));
+    setEndedAtInput(session.endedAt ? isoToLocalInput(session.endedAt) : "");
+    setRateLabelInput(session.currentRateLabel ?? "");
+    setRateAmountInput(session.currentRateAmountMinor ?? 0);
+    setCurrencyCodeInput(session.currentCurrencyCode ?? "PHP");
+    setPlayMinInput(session.totalPlayMinutes ?? 0);
+    setBreakMinInput(session.totalBreakMinutes ?? 0);
+    setLogEditOpen(true);
+  };
   const events = useMemo(() => getSessionEvents(state, id), [state, id]);
 
   if (!session) {
@@ -171,6 +195,96 @@ export default function ShopSessionDetailPage({ params }: { params: Promise<{ id
     setEndOpen(false);
   }
 
+  const handleSaveLog = () => {
+    if (!session) return;
+    const startIso = localInputToIso(startedAtInput);
+    const endIso = endedAtInput ? localInputToIso(endedAtInput) : new Date().toISOString();
+
+    startTransition(async () => {
+      const res = await updateSessionLog({
+        sessionId: session.id,
+        startedAt: startIso,
+        endedAt: endIso,
+        rateLabel: rateLabelInput,
+        rateAmountMinor: rateAmountInput,
+        currencyCode: currencyCodeInput,
+        totalPlayMinutes: playMinInput,
+        totalBreakMinutes: breakMinInput,
+      });
+
+      if (res.success) {
+        // モックストアの同期
+        setState((prev) => {
+          const previousPlayMinutes = session.totalPlayMinutes ?? 0;
+          const revertedAllocations = prev.unapprovedPointAllocations.map((a) => {
+            if (a.playerId === session.playerId && (a.status === "active" || a.status === "completed")) {
+              const elapsedHours = previousPlayMinutes / 60;
+              return {
+                ...a,
+                completedHours: Math.max(0, a.completedHours - elapsedHours),
+                status: "active" as const,
+              };
+            }
+            return a;
+          });
+
+          const clearedLedger = prev.ledger.filter((e) => e.relatedSessionId !== session.id);
+
+          const updatedSessions = prev.sessions.map((s) =>
+            s.id === session.id
+              ? {
+                  ...s,
+                  startedAt: startIso,
+                  endedAt: endIso,
+                  currentRateLabel: rateLabelInput,
+                  currentRateAmountMinor: rateAmountInput,
+                  currentCurrencyCode: currencyCodeInput,
+                  totalPlayMinutes: playMinInput,
+                  totalBreakMinutes: breakMinInput,
+                }
+              : s
+          );
+
+          const newEvent = {
+            id: `se-${nanoid(8)}`,
+            sessionId: session.id,
+            eventType: "seat_change" as const,
+            occurredAt: new Date().toISOString(),
+            performedByActorType: "shop_staff" as const,
+            performedByActorId: staffId,
+            note: `セッションログ編集 (稼働:${playMinInput}分, レート:${rateLabelInput})`,
+          };
+
+          const tempState = {
+            ...prev,
+            sessions: updatedSessions,
+            unapprovedPointAllocations: revertedAllocations,
+            ledger: clearedLedger,
+          };
+
+          const { newLedger, newAllocations } = buildSessionEndUpdates(tempState, {
+            playerId: session.playerId,
+            sessionId: session.id,
+            now: new Date().toISOString(),
+          });
+
+          return {
+            ...prev,
+            sessions: updatedSessions,
+            sessionEvents: [...prev.sessionEvents, newEvent],
+            ledger: newLedger,
+            unapprovedPointAllocations: newAllocations,
+          };
+        });
+
+        toast("セッション情報を更新し、ポイントを再計算しました", "success");
+        setLogEditOpen(false);
+      } else {
+        alert(res.error || "更新に失敗しました");
+      }
+    });
+  };
+
   function openEdit(ev: SessionEvent) {
     setEditTarget(ev);
     setEditValue(isoToLocalInput(ev.occurredAt));
@@ -215,9 +329,13 @@ export default function ShopSessionDetailPage({ params }: { params: Promise<{ id
             <Link href="/shop/sessions">
               <Button variant="ghost" size="sm">一覧へ戻る</Button>
             </Link>
-            {isActiveLike && (
+            {isActiveLike ? (
               <Button variant="danger" size="sm" onClick={() => setEndOpen(true)}>
                 強制終了
+              </Button>
+            ) : (
+              <Button size="sm" onClick={openLogEdit}>
+                ログ編集
               </Button>
             )}
           </div>
@@ -333,6 +451,91 @@ export default function ShopSessionDetailPage({ params }: { params: Promise<{ id
             対象: {eventLabel[editTarget.eventType]} / 元: {formatJst(editTarget.occurredAt)}
           </div>
         )}
+      </Modal>
+
+      {/* ─── セッションログ編集モーダル ────────────────────────────────── */}
+      <Modal
+        open={logEditOpen}
+        onClose={() => setLogEditOpen(false)}
+        title="セッションログを編集"
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setLogEditOpen(false)}>キャンセル</Button>
+            <Button onClick={handleSaveLog} disabled={isPending}>
+              {isPending ? "保存中..." : "保存（再計算）"}
+            </Button>
+          </>
+        }
+      >
+        <FormRow>
+          <FieldLabel required>開始日時</FieldLabel>
+          <Input
+            type="datetime-local"
+            value={startedAtInput}
+            onChange={(e) => setStartedAtInput(e.target.value)}
+            disabled={isPending}
+          />
+        </FormRow>
+        <FormRow>
+          <FieldLabel required>終了日時</FieldLabel>
+          <Input
+            type="datetime-local"
+            value={endedAtInput}
+            onChange={(e) => setEndedAtInput(e.target.value)}
+            disabled={isPending}
+          />
+        </FormRow>
+        <div className="grid grid-cols-2 gap-3">
+          <FormRow>
+            <FieldLabel required>稼働時間 (分)</FieldLabel>
+            <Input
+              type="number"
+              min={0}
+              value={playMinInput}
+              onChange={(e) => setPlayMinInput(Number(e.target.value))}
+              disabled={isPending}
+            />
+          </FormRow>
+          <FormRow>
+            <FieldLabel required>休憩時間 (分)</FieldLabel>
+            <Input
+              type="number"
+              min={0}
+              value={breakMinInput}
+              onChange={(e) => setBreakMinInput(Number(e.target.value))}
+              disabled={isPending}
+            />
+          </FormRow>
+        </div>
+        <FormRow>
+          <FieldLabel required>レート名</FieldLabel>
+          <Input
+            value={rateLabelInput}
+            onChange={(e) => setRateLabelInput(e.target.value)}
+            disabled={isPending}
+          />
+        </FormRow>
+        <div className="grid grid-cols-2 gap-3">
+          <FormRow>
+            <FieldLabel required>基準額（最小単位）</FieldLabel>
+            <Input
+              type="number"
+              min={0}
+              value={rateAmountInput}
+              onChange={(e) => setRateAmountInput(Number(e.target.value))}
+              disabled={isPending}
+            />
+          </FormRow>
+          <FormRow>
+            <FieldLabel required>通貨コード</FieldLabel>
+            <Input
+              maxLength={3}
+              value={currencyCodeInput}
+              onChange={(e) => setCurrencyCodeInput(e.target.value.toUpperCase())}
+              disabled={isPending}
+            />
+          </FormRow>
+        </div>
       </Modal>
     </PageContainer>
   );

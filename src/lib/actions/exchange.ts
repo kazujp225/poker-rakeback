@@ -261,11 +261,13 @@ export async function approveExchangeRequest(requestId: string): Promise<ActionR
 
       const now = new Date()
 
-      // 1. 申請ステータスを approved に更新
+      // 1. 申請ステータスを approved に更新、照合用コードを自動生成
+      const verificationCode = "#" + Math.floor(1000 + Math.random() * 9000).toString()
       await tx.pointExchangeRequest.update({
         where: { id: requestId },
         data: {
           status: "approved",
+          verificationCode,
           processedAt: now,
           processedByAdminId: user.id,
         },

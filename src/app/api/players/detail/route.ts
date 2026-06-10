@@ -92,9 +92,12 @@ export async function GET(req: NextRequest) {
         roomName: s.room.name,
         status: s.status,
         currentRateLabel: s.currentRateLabel,
+        currentRateAmountMinor: s.currentRateAmountMinor,
+        currentCurrencyCode: s.currentCurrencyCode,
         startedAt: s.startedAt.toISOString(),
         endedAt: serialize(s.endedAt),
         totalPlayMinutes: s.totalPlayMinutes,
+        totalBreakMinutes: s.totalBreakMinutes,
       })),
       ledger: ledger.map((e) => ({
         id: e.id,

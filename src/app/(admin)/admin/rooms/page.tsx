@@ -10,7 +10,7 @@ import { FieldLabel, FormRow, Input } from "@/components/ui/input";
 import { toast } from "@/components/ui/toaster";
 import { DataTable, EmptyRow, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { cn } from "@/lib/cn";
-import { createRoom, getRooms, archiveRoom as archiveRoomAction, getCountries } from "@/lib/actions/master";
+import { createRoom, getRooms, archiveRoom as archiveRoomAction, getCountries, createCountry, archiveCountry } from "@/lib/actions/master";
 
 type Country = Awaited<ReturnType<typeof getCountries>>[number];
 type Room = Awaited<ReturnType<typeof getRooms>>[number];
@@ -23,6 +23,13 @@ export default function AdminRoomsPage() {
   const [newName, setNewName] = useState("");
   const [newAddress, setNewAddress] = useState("");
   const [archiveTarget, setArchiveTarget] = useState<Room | null>(null);
+  
+  const [addCountryOpen, setAddCountryOpen] = useState(false);
+  const [newCountryName, setNewCountryName] = useState("");
+  const [newCountryCode, setNewCountryCode] = useState("");
+  const [newCountryCurrency, setNewCountryCurrency] = useState("");
+  const [newCountryTimezone, setNewCountryTimezone] = useState("Asia/Tokyo");
+  const [archiveCountryTarget, setArchiveCountryTarget] = useState<Country | null>(null);
   const [loading, setLoading] = useState(false);
 
   const loadAll = useCallback(async () => {
@@ -35,6 +42,38 @@ export default function AdminRoomsPage() {
   }, [selectedCountry]);
 
   useEffect(() => { loadAll(); }, []);  // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function handleAddCountry() {
+    if (!newCountryName.trim()) { toast("国名を入力してください", "warning"); return; }
+    if (newCountryCode.trim().length !== 2) { toast("国コードは2文字で入力してください", "warning"); return; }
+    if (newCountryCurrency.trim().length !== 3) { toast("通貨コードは3文字で入力してください", "warning"); return; }
+    if (!newCountryTimezone.trim()) { toast("タイムゾーンを入力してください", "warning"); return; }
+    setLoading(true);
+    const result = await createCountry({
+      name: newCountryName.trim(),
+      code: newCountryCode.trim().toUpperCase(),
+      currencyCode: newCountryCurrency.trim().toUpperCase(),
+      timezone: newCountryTimezone.trim(),
+    });
+    setLoading(false);
+    if (!result.success) { toast(result.error || "国の追加に失敗しました", "warning"); return; }
+    toast("国を追加しました", "success");
+    setAddCountryOpen(false);
+    setNewCountryName("");
+    setNewCountryCode("");
+    setNewCountryCurrency("");
+    setNewCountryTimezone("Asia/Tokyo");
+    await loadAll();
+  }
+
+  async function handleArchiveCountry(country: Country) {
+    const result = await archiveCountry(country.id);
+    if (!result.success) { toast(result.error || "国のアーカイブに失敗しました", "warning"); return; }
+    toast(`${country.name} をアーカイブしました`, "info");
+    setArchiveCountryTarget(null);
+    setSelectedCountry("");
+    await loadAll();
+  }
 
   async function handleAddRoom() {
     if (!newName.trim()) { toast("ルーム名を入力してください", "warning"); return; }
@@ -64,28 +103,42 @@ export default function AdminRoomsPage() {
       <PageHeader
         title="国・ルーム管理"
         description="国タブを切り替えてポーカールームを管理します"
-        actions={<Button onClick={() => setAddOpen(true)}>＋ ルームを追加</Button>}
+        actions={
+          <div className="flex gap-2">
+            <Button variant="secondary" onClick={() => setAddCountryOpen(true)}>＋ 国を追加</Button>
+            <Button onClick={() => setAddOpen(true)}>＋ ルームを追加</Button>
+          </div>
+        }
       />
 
       <Card className="mb-4">
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2 items-center">
           {countries.map((c) => {
             const active = c.id === selectedCountry;
             const count = rooms.filter((r) => r.countryId === c.id).length;
             return (
-              <button
-                key={c.id}
-                onClick={() => setSelectedCountry(c.id)}
-                className={cn(
-                  "px-4 h-10 rounded-[2px] border text-[14px] font-bold flex items-center gap-2",
-                  active
-                    ? "bg-[#1E2A4A] border-[#3B72E8] text-[#93B5FF]"
-                    : "bg-transparent border-[#2A2E36] text-[#E5E7EB] hover:bg-[#22262E]"
-                )}
-              >
-                <span>{c.name}</span>
-                <span className="text-[11px] text-[#6B7280]">({count})</span>
-              </button>
+              <div key={c.id} className={cn(
+                "flex items-center gap-1 rounded-[2px] border p-1",
+                active ? "bg-[#1E2A4A] border-[#3B72E8]" : "bg-transparent border-[#2A2E36]"
+              )}>
+                <button
+                  onClick={() => setSelectedCountry(c.id)}
+                  className={cn(
+                    "px-3 h-8 text-[13px] font-bold flex items-center gap-2",
+                    active ? "text-[#93B5FF]" : "text-[#E5E7EB] hover:text-[#93B5FF]"
+                  )}
+                >
+                  <span>{c.name}</span>
+                  <span className="text-[11px] text-[#6B7280]">({count})</span>
+                </button>
+                <button
+                  onClick={() => setArchiveCountryTarget(c)}
+                  className="p-1 text-[#6B7280] hover:text-[#dc1e32] transition-colors"
+                  title="国をアーカイブ"
+                >
+                  <span className="text-[14px]">&#x1F5D1;&#xFE0E;</span>
+                </button>
+              </div>
             );
           })}
         </div>
@@ -120,6 +173,7 @@ export default function AdminRoomsPage() {
         </TBody>
       </DataTable>
 
+      {/* ルーム追加モーダル */}
       <Modal
         open={addOpen}
         onClose={() => setAddOpen(false)}
@@ -141,12 +195,54 @@ export default function AdminRoomsPage() {
         </FormRow>
       </Modal>
 
+      {/* 国追加モーダル */}
+      <Modal
+        open={addCountryOpen}
+        onClose={() => setAddCountryOpen(false)}
+        title="国を追加"
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setAddCountryOpen(false)}>キャンセル</Button>
+            <Button onClick={handleAddCountry} disabled={loading}>{loading ? "追加中..." : "追加"}</Button>
+          </>
+        }
+      >
+        <FormRow>
+          <FieldLabel required>国名</FieldLabel>
+          <Input value={newCountryName} onChange={(e) => setNewCountryName(e.target.value)} placeholder="例: フィリピン" />
+        </FormRow>
+        <FormRow>
+          <FieldLabel required>国コード (2文字)</FieldLabel>
+          <Input value={newCountryCode} onChange={(e) => setNewCountryCode(e.target.value)} placeholder="例: PH, JP, KR" maxLength={2} />
+        </FormRow>
+        <FormRow>
+          <FieldLabel required>通貨コード (3文字)</FieldLabel>
+          <Input value={newCountryCurrency} onChange={(e) => setNewCountryCurrency(e.target.value)} placeholder="例: PHP, JPY, KRW" maxLength={3} />
+        </FormRow>
+        <FormRow>
+          <FieldLabel required>タイムゾーン</FieldLabel>
+          <Input value={newCountryTimezone} onChange={(e) => setNewCountryTimezone(e.target.value)} placeholder="例: Asia/Manila, Asia/Tokyo" />
+        </FormRow>
+      </Modal>
+
+      {/* ルームアーカイブ確認 */}
       <ConfirmModal
         open={archiveTarget !== null}
         onClose={() => setArchiveTarget(null)}
         onConfirm={() => archiveTarget && handleArchive(archiveTarget)}
         title="ルームをアーカイブしますか？"
         description={`${archiveTarget?.name ?? ""} をアーカイブします。新規セッション等の選択肢から除外されます。`}
+        confirmLabel="アーカイブ"
+        confirmVariant="danger"
+      />
+
+      {/* 国アーカイブ確認 */}
+      <ConfirmModal
+        open={archiveCountryTarget !== null}
+        onClose={() => setArchiveCountryTarget(null)}
+        onConfirm={() => archiveCountryTarget && handleArchiveCountry(archiveCountryTarget)}
+        title="国をアーカイブしますか？"
+        description={`${archiveCountryTarget?.name ?? ""} をアーカイブします。紐づくルーム（店舗）も選択肢から除外されます。`}
         confirmLabel="アーカイブ"
         confirmVariant="danger"
       />

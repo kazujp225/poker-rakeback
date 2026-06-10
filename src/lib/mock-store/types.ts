@@ -267,6 +267,7 @@ export type PointExchangeRequest = {
   menuId: string;
   pointsUsed: number;
   status: "requested" | "approved" | "rejected" | "completed" | "cancelled";
+  verificationCode?: string;
   requestedAt: string;
   processedAt?: string;
   processedByAdminId?: string;
