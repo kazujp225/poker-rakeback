@@ -91,49 +91,54 @@ export function PlayerDashboard({ playerId }: { playerId: string }) {
           {(points?.currentBalance ?? 0).toLocaleString()}
           <span className="text-[14px] font-bold ml-2" style={{ opacity: 0.5 }}>pt</span>
         </p>
+        <p className="text-[11px] mt-2" style={{ opacity: 0.4 }}>
+          通常 + プロモの合計（交換時はこの合計が利用可能）
+        </p>
       </div>
 
-      {/* ポイントカード — 2種類 */}
+      {/* ポイントカード — 通常 / プロモ */}
       <div className="grid grid-cols-2 gap-3">
-        {/* 稼働ポイント */}
+        {/* 通常ポイント */}
         <div
           className="rounded-[6px] border p-4"
           style={{ borderColor: BORDER, background: "transparent" }}
         >
           <span
-            className="inline-block rounded-full px-2 py-0.5 text-[9px] font-black tracking-[0.14em] mb-3"
+            className="inline-block rounded-full px-2.5 py-0.5 text-[9px] font-black tracking-[0.14em] mb-3"
             style={{ background: PINK, color: "#FFF8F6" }}
           >
-            PLAYTIME
+            通常
           </span>
           <p className="text-[22px] font-black tabular-nums leading-none">
-            {(points?.earnedPlaytime ?? 0).toLocaleString()}
+            {(points?.normalBalance ?? 0).toLocaleString()}
             <span className="text-[11px] font-bold ml-1" style={{ opacity: 0.5 }}>pt</span>
           </p>
-          {(points?.pendingPlaytime ?? 0) > 0 && (
+          <p className="text-[10px] mt-2" style={{ opacity: 0.4 }}>稼働・ボーナス承認済み</p>
+          {(points?.pendingPoints ?? 0) > 0 && (
             <p className="text-[11px] mt-1.5" style={{ color: "#b8860b" }}>
-              +{(points.pendingPlaytime).toLocaleString()} 審査中
+              +{(points.pendingPoints).toLocaleString()} 審査中
             </p>
           )}
         </div>
-        {/* ボーナスポイント */}
+        {/* プロモポイント */}
         <div
           className="rounded-[6px] border p-4"
-          style={{ borderColor: BORDER, background: "transparent" }}
+          style={{ borderColor: "#7C3AED40", background: "rgba(124,58,237,0.05)" }}
         >
           <span
-            className="inline-block rounded-full px-2 py-0.5 text-[9px] font-black tracking-[0.14em] mb-3"
-            style={{ background: SURFACE_MUTED, color: INK }}
+            className="inline-block rounded-full px-2.5 py-0.5 text-[9px] font-black tracking-[0.14em] mb-3"
+            style={{ background: "#7C3AED", color: "#FFF" }}
           >
-            BONUS
+            プロモ
           </span>
           <p className="text-[22px] font-black tabular-nums leading-none">
-            {(points?.earnedBonus ?? 0).toLocaleString()}
+            {(points?.promoBalance ?? 0).toLocaleString()}
             <span className="text-[11px] font-bold ml-1" style={{ opacity: 0.5 }}>pt</span>
           </p>
-          {(points?.pendingBonus ?? 0) > 0 && (
-            <p className="text-[11px] mt-1.5" style={{ color: "#b8860b" }}>
-              +{(points.pendingBonus).toLocaleString()} 審査中
+          <p className="text-[10px] mt-2" style={{ opacity: 0.4 }}>事前配布・達成型</p>
+          {(points?.promoActiveCount ?? 0) > 0 && (
+            <p className="text-[11px] mt-1.5" style={{ color: "#7C3AED" }}>
+              {points.promoActiveCount}件のプロモ進行中
             </p>
           )}
         </div>

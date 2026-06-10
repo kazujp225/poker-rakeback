@@ -50,6 +50,7 @@ function PointTypeCard({
   pending,
   pendingCount,
   accent,
+  promoActiveCount,
 }: {
   label: string;
   sublabel: string;
@@ -57,17 +58,22 @@ function PointTypeCard({
   pending: number;
   pendingCount: number;
   accent: string;
+  promoActiveCount?: number;
 }) {
+  const isPromo = accent === "#7C3AED";
   return (
     <div
       className="rounded-[6px] border p-5 flex flex-col gap-3"
-      style={{ borderColor: BORDER, background: "transparent" }}
+      style={{
+        borderColor: isPromo ? "#7C3AED40" : BORDER,
+        background: isPromo ? "rgba(124,58,237,0.05)" : "transparent",
+      }}
     >
       {/* Type badge */}
       <div className="flex items-center gap-2">
         <span
           className="inline-block rounded-full px-3 py-1 text-[10px] font-black tracking-[0.18em]"
-          style={{ background: accent, color: accent === PINK ? "#FFF8F6" : INK }}
+          style={{ background: accent, color: "#FFF" }}
         >
           {label}
         </span>
@@ -76,8 +82,8 @@ function PointTypeCard({
 
       {/* 承認済み */}
       <div>
-        <p className="text-[10px] font-black tracking-[0.14em] mb-1" style={{ color: PINK }}>
-          承認済み
+        <p className="text-[10px] font-black tracking-[0.14em] mb-1" style={{ color: accent }}>
+          {isPromo ? "残高" : "承認済み"}
         </p>
         <p className="text-[28px] font-black tabular-nums leading-none">
           {approved.toLocaleString()}
@@ -99,6 +105,13 @@ function PointTypeCard({
             <span className="text-[11px] font-bold ml-1" style={{ opacity: 0.5 }}>pt</span>
           </p>
         </div>
+      )}
+
+      {/* プロモ進行中 */}
+      {isPromo && (promoActiveCount ?? 0) > 0 && (
+        <p className="text-[11px]" style={{ color: "#7C3AED" }}>
+          {promoActiveCount}件のプロモ進行中
+        </p>
       )}
     </div>
   );
@@ -202,23 +215,24 @@ export default function PointsPage() {
           )}
         </div>
 
-        {/* 2種類ポイントカード */}
+        {/* 2種類ポイントカード — 通常 / プロモ */}
         <div className="grid grid-cols-2 gap-3 mb-8">
           <PointTypeCard
-            label="PLAYTIME"
-            sublabel={"稼働時間に応じて\n付与されるポイント"}
-            approved={summary?.earnedPlaytime ?? 0}
-            pending={summary?.pendingPlaytime ?? 0}
-            pendingCount={summary?.pendingPlaytimeCount ?? 0}
+            label="通常"
+            sublabel={"稼働時間やボーナスで\n獲得したポイント"}
+            approved={summary?.normalBalance ?? 0}
+            pending={summary?.pendingPoints ?? 0}
+            pendingCount={summary?.pendingCount ?? 0}
             accent={PINK}
           />
           <PointTypeCard
-            label="BONUS"
-            sublabel={"キャンペーン達成で\n付与されるおまけポイント"}
-            approved={summary?.earnedBonus ?? 0}
-            pending={summary?.pendingBonus ?? 0}
-            pendingCount={summary?.pendingBonusCount ?? 0}
-            accent={SURFACE_MUTED}
+            label="プロモ"
+            sublabel={"事前配布・達成型の\n仮想ポイント"}
+            approved={summary?.promoBalance ?? 0}
+            pending={0}
+            pendingCount={0}
+            accent="#7C3AED"
+            promoActiveCount={summary?.promoActiveCount ?? 0}
           />
         </div>
 

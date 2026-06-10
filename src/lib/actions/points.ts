@@ -290,6 +290,7 @@ export async function getPlayerPointsSummary(playerId: string) {
     earnedGrant,
     earnedBonus,
     latestExpiry,
+    promoAllocation,
   ] = await Promise.all([
     getPlayerBalance(playerId),
     // 稼働ポイント審査中
@@ -320,10 +321,32 @@ export async function getPlayerPointsSummary(playerId: string) {
       orderBy: { expiresAt: "desc" },
       select: { expiresAt: true },
     }),
+    // プロモポイント（事前配布の残高）
+    db.unapprovedPointAllocation.aggregate({
+      where: { playerId, status: "active" },
+      _sum: { remainingPoints: true, totalPoints: true },
+      _count: true,
+    }),
   ])
+
+  // 台帳のみの合計（通常ポイント）
+  const ledgerAgg = await db.pointLedgerEntry.aggregate({
+    where: {
+      playerId,
+      status: { in: ["approved", "applied"] },
+    },
+    _sum: { pointsDelta: true },
+  })
+  const normalBalance = ledgerAgg._sum.pointsDelta ?? 0
+  const promoBalance = promoAllocation._sum.remainingPoints ?? 0
 
   return {
     currentBalance: balance,
+    // 通常ポイント vs プロモポイント
+    normalBalance,
+    promoBalance,
+    promoTotalAllocated: promoAllocation._sum.totalPoints ?? 0,
+    promoActiveCount: promoAllocation._count,
     // 稼働ポイント（プレイ時間ベース）
     pendingPlaytime: pendingGrant._sum.pointsDelta ?? 0,
     pendingPlaytimeCount: pendingGrant._count,
