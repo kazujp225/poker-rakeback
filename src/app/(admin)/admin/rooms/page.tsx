@@ -164,8 +164,8 @@ export default function AdminRoomsPage() {
                 <StatusTag tone="success">有効</StatusTag>
               </TD>
               <TD className="text-right">
-                <Button size="sm" variant="ghost" onClick={() => setArchiveTarget(r)} title="アーカイブ">
-                  <span className="text-[16px]">&#x1F5D1;&#xFE0E;</span>
+                <Button size="sm" variant="secondary" onClick={() => setArchiveTarget(r)} title="削除">
+                  削除
                 </Button>
               </TD>
             </TR>

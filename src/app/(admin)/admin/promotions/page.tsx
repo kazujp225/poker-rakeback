@@ -262,8 +262,8 @@ export default function AdminPromotionsPage() {
                     編集
                   </Button>
                   {p.status !== "archived" && (
-                    <Button size="sm" variant="ghost" onClick={() => setArchiveTarget(p)} title="アーカイブ">
-                      <span className="text-[16px]">&#x1F5D1;&#xFE0E;</span>
+                    <Button size="sm" variant="secondary" onClick={() => setArchiveTarget(p)} title="削除">
+                      削除
                     </Button>
                   )}
                 </div>

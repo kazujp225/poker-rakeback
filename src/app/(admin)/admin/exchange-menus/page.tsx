@@ -206,8 +206,8 @@ export default function AdminExchangeMenusPage() {
                     編集
                   </Button>
                   {m.status === "active" ? (
-                    <Button size="sm" variant="ghost" onClick={() => setArchiveTarget(m)} title="アーカイブ">
-                      <span className="text-[16px]">&#x1F5D1;&#xFE0E;</span>
+                    <Button size="sm" variant="secondary" onClick={() => setArchiveTarget(m)} title="削除">
+                      削除
                     </Button>
                   ) : (
                     <Button size="sm" variant="secondary" onClick={() => restore(m)}>
