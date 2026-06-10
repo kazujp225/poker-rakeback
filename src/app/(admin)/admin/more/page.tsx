@@ -23,13 +23,14 @@ const sections: { title: string; items: Item[] }[] = [
     items: [
       { href: "/admin/players", label: "プレイヤー管理", description: "全プレイヤー一覧・詳細" },
       { href: "/admin/rooms", label: "国・ルーム管理", description: "国と店舗の親子構造を管理" },
-      { href: "/admin/shop-staffs", label: "店舗スタッフ管理", description: "アカウント作成・パスワード発行" },
+      { href: "/admin/shop-staffs", label: "店舗アカウント管理", description: "アカウント作成・パスワード発行" },
       { href: "/admin/admins", label: "管理者アカウント", description: "管理者の追加・パスワードリセット" },
     ],
   },
   {
     title: "ポイント設計",
     items: [
+      { href: "/admin/room-point-settings", label: "店舗別ポイント設定", description: "店舗ごとの時間あたり付与ポイントを設定" },
       { href: "/admin/campaigns", label: "キャンペーン/ルール", description: "継続付与型・達成報酬型のルール" },
       { href: "/admin/exchange-rates", label: "換算レート", description: "地域通貨→円建てポイント" },
       { href: "/admin/exchange-menus", label: "交換メニュー", description: "宿泊・食事券などの交換先" },

@@ -32,13 +32,13 @@ export default function AdminShopStaffsPage() {
   const [staffs, setStaffs] = useState<StaffRow[]>([]);
   const [rooms, setRooms] = useState<RoomOption[]>([]);
   const [addOpen, setAddOpen] = useState(false);
-  const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [roomId, setRoomId] = useState("");
   const [loading, setLoading] = useState(false);
   const [generated, setGenerated] = useState<{
-    name: string;
+    email: string;
     password: string;
+    roomName: string;
   } | null>(null);
 
   const loadData = useCallback(async () => {
@@ -58,15 +58,15 @@ export default function AdminShopStaffsPage() {
   }, [loadData]);
 
   async function handleCreate() {
-    if (!name.trim() || !email.trim() || !roomId) {
-      toast("氏名・メール・所属ルームを入力してください", "warning");
+    if (!email.trim() || !roomId) {
+      toast("メールと所属ルームを入力してください", "warning");
       return;
     }
     setLoading(true);
     try {
+      const selectedRoom = rooms.find((r) => r.id === roomId);
       const result = await createShopStaff({
         email: email.trim(),
-        name: name.trim(),
         roomId,
       });
 
@@ -76,10 +76,13 @@ export default function AdminShopStaffsPage() {
         return;
       }
 
-      setGenerated({ name: name.trim(), password: result.data.initialPassword });
-      toast("店舗スタッフを作成しました", "success");
+      setGenerated({
+        email: email.trim(),
+        password: result.data.initialPassword,
+        roomName: selectedRoom?.name ?? "",
+      });
+      toast("店舗アカウントを作成しました", "success");
       setAddOpen(false);
-      setName("");
       setEmail("");
       await loadData();
     } catch {
@@ -97,14 +100,17 @@ export default function AdminShopStaffsPage() {
   return (
     <PageContainer>
       <PageHeader
-        title="店舗スタッフ管理"
-        description="店舗スタッフの作成と一覧。1スタッフにつき1店舗のみ所属できます"
-        actions={<Button onClick={() => setAddOpen(true)}>＋ スタッフを作成</Button>}
+        title="店舗アカウント管理"
+        description="店舗アカウントの作成と一覧。1アカウントにつき1店舗を割り当てます"
+        actions={<Button onClick={() => setAddOpen(true)}>＋ アカウントを作成</Button>}
       />
 
       {generated && (
         <div className="mb-4">
-          <Alert tone="success" title={`初期パスワードを発行しました: ${generated.name}`}>
+          <Alert tone="success" title={`初期パスワードを発行しました: ${generated.roomName}`}>
+            <div className="text-[14px] text-[#E5E7EB] mt-1">
+              メール: <span className="font-mono font-bold">{generated.email}</span>
+            </div>
             <div className="text-[14px] text-[#E5E7EB] mt-1">
               初期パスワード:
               <span className="font-mono font-bold ml-2 px-2 py-0.5 bg-transparent rounded border border-[#374151]">
@@ -112,7 +118,7 @@ export default function AdminShopStaffsPage() {
               </span>
             </div>
             <p className="text-[12px] text-[#9CA3AF] mt-2">
-              この画面を閉じると再表示できません。スタッフ本人に安全に共有してください。
+              この画面を閉じると再表示できません。店舗に安全に共有してください。
             </p>
             <div className="mt-2">
               <Button size="sm" variant="secondary" onClick={() => setGenerated(null)}>
@@ -126,7 +132,7 @@ export default function AdminShopStaffsPage() {
       <DataTable>
         <THead>
           <TR>
-            <TH>氏名</TH>
+            <TH>アカウント名</TH>
             <TH>メール</TH>
             <TH>所属ルーム</TH>
             <TH>初回PW</TH>
@@ -164,7 +170,7 @@ export default function AdminShopStaffsPage() {
       <Modal
         open={addOpen}
         onClose={() => setAddOpen(false)}
-        title="店舗スタッフを作成"
+        title="店舗アカウントを作成"
         footer={
           <>
             <Button variant="ghost" onClick={() => setAddOpen(false)}>
@@ -176,10 +182,6 @@ export default function AdminShopStaffsPage() {
           </>
         }
       >
-        <FormRow>
-          <FieldLabel required>氏名</FieldLabel>
-          <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="例: 山田 太郎" />
-        </FormRow>
         <FormRow>
           <FieldLabel required>メール</FieldLabel>
           <Input
@@ -199,8 +201,12 @@ export default function AdminShopStaffsPage() {
               </option>
             ))}
           </Select>
+          <p className="text-[11px] text-[#9CA3AF] mt-1">
+            アカウント名はルーム名から自動生成されます
+          </p>
         </FormRow>
       </Modal>
     </PageContainer>
   );
 }
+

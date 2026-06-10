@@ -1,7 +1,7 @@
 "use server"
 
 import { db } from "@/lib/db"
-import { requireAdmin } from "@/lib/auth/require-role"
+import { requireAdmin, requireAuth } from "@/lib/auth/require-role"
 import { z } from "zod"
 import type { ActionResult } from "./types"
 
@@ -23,7 +23,10 @@ const pointRuleSchema = z.object({
 })
 
 export async function getCampaigns() {
-  await requireAdmin()
+  const user = await requireAuth()
+  if (user.role === "player") {
+    throw new Error("この操作の権限がありません")
+  }
   return db.campaign.findMany({
     include: {
       rules: true,

@@ -223,6 +223,7 @@ export default function ProfilePage() {
         player={player}
         application={application}
         shopApprovals={shopApprovals}
+        kycApproved={kycVerification?.status === "approved"}
         onMockSubmit={() => {
           loadProfile();
         }}

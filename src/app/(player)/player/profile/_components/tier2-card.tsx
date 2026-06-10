@@ -26,6 +26,7 @@ export function Tier2Card({
   player,
   application,
   shopApprovals,
+  kycApproved = false,
   onMockSubmit,
 }: {
   player: Player;
@@ -36,6 +37,7 @@ export function Tier2Card({
     shopStatus: "pending" | "approved" | "rejected";
     rejectReason?: string;
   }>;
+  kycApproved?: boolean;
   onMockSubmit: (countryId: string, visitStart: string, visitEnd: string) => void;
 }) {
   const { state } = useMockStore();
@@ -225,6 +227,19 @@ export function Tier2Card({
               </div>
             </div>
           )}
+        </div>
+      ) : !kycApproved ? (
+        <div
+          className="rounded-[3px] border px-4 py-5 text-center"
+          style={{ borderColor: "#b8860b", background: "rgba(250,180,0,0.08)" }}
+        >
+          <p className="text-[11px] font-black tracking-[0.14em] mb-1" style={{ color: "#fbbf24" }}>🔒 KYC REQUIRED</p>
+          <p className="text-[14px] font-bold" style={{ color: INK }}>
+            プロモ申し込みはKYC承認後に利用できます
+          </p>
+          <p className="text-[12px] mt-2 opacity-50">
+            上の「本人確認（KYC）」セクションからパスポート写真を提出し、管理者の承認を受けてください。
+          </p>
         </div>
       ) : (
         <form onSubmit={handleSubmit} className="space-y-4">

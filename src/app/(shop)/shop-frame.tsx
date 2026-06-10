@@ -10,6 +10,7 @@ import { toast } from "@/components/ui/toaster";
 
 const tabs = [
   { href: "/shop/dashboard", label: "席", labelEn: "SEAT" },
+  { href: "/shop/point-approvals", label: "ポイント", labelEn: "POINT" },
   { href: "/shop/promo-approvals", label: "認証", labelEn: "AUTH" },
   { href: "/shop/sessions", label: "履歴", labelEn: "LOG" },
   { href: "/shop/more", label: "その他", labelEn: "MORE" },

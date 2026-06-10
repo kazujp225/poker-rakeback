@@ -182,10 +182,23 @@ export async function approvePoints(
       const entries = await tx.pointLedgerEntry.findMany({
         where: { id: { in: entryIds }, status: "pending" },
         orderBy: { createdAt: "asc" },
+        include: {
+          relatedSession: { select: { roomId: true } },
+        },
       })
 
       if (entries.length === 0) {
         throw new Error("承認対象のポイントがありません")
+      }
+
+      // shop_staffは自店舗のセッションに紐づくエントリのみ承認可能
+      if (user.role === "shop_staff" && user.scopeId) {
+        const outOfScope = entries.some(
+          (e) => e.relatedSession?.roomId && e.relatedSession.roomId !== user.scopeId,
+        )
+        if (outOfScope) {
+          throw new Error("他店舗のポイントを承認する権限がありません")
+        }
       }
 
       // Group by player and update balances
@@ -230,6 +243,20 @@ export async function rejectPoints(
   const user = await requireAuth()
   if (user.role === "player") {
     return { success: false, error: "この操作の権限がありません" }
+  }
+
+  // shop_staffは自店舗のセッションに紐づくエントリのみ却下可能
+  if (user.role === "shop_staff" && user.scopeId) {
+    const entries = await db.pointLedgerEntry.findMany({
+      where: { id: { in: entryIds }, status: "pending" },
+      include: { relatedSession: { select: { roomId: true } } },
+    })
+    const outOfScope = entries.some(
+      (e) => e.relatedSession?.roomId && e.relatedSession.roomId !== user.scopeId,
+    )
+    if (outOfScope) {
+      return { success: false, error: "他店舗のポイントを却下する権限がありません" }
+    }
   }
 
   const result = await db.pointLedgerEntry.updateMany({

@@ -14,7 +14,7 @@ import type { ActionResult } from "./types"
 
 const createStaffSchema = z.object({
   email: zEmail,
-  name: z.string().min(1).max(100),
+  name: z.string().max(100).optional(),
   roomId: z.string().min(1),
 })
 
@@ -30,6 +30,13 @@ export async function createShopStaff(
     return { success: false, error: "このメールアドレスは既に使用されています" }
   }
 
+  // 氏名が未入力の場合はルーム名から自動生成
+  let staffName = parsed.data.name?.trim() || ""
+  if (!staffName) {
+    const room = await db.room.findUnique({ where: { id: parsed.data.roomId }, select: { name: true } })
+    staffName = room ? `${room.name} アカウント` : "店舗アカウント"
+  }
+
   const initialPassword = nanoid(12)
   const passwordHash = await bcrypt.hash(initialPassword, 12)
 
@@ -37,7 +44,7 @@ export async function createShopStaff(
     data: {
       email: parsed.data.email,
       passwordHash,
-      name: parsed.data.name,
+      name: staffName,
       roomId: parsed.data.roomId,
       mustChangePassword: true,
     },
