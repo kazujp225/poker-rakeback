@@ -33,7 +33,7 @@ export async function createShopStaff(
   // 氏名が未入力の場合はルーム名から自動生成
   let staffName = parsed.data.name?.trim() || ""
   if (!staffName) {
-    const room = await db.room.findUnique({ where: { id: parsed.data.roomId }, select: { name: true } })
+    const room = await db.pokerRoom.findUnique({ where: { id: parsed.data.roomId }, select: { name: true } })
     staffName = room ? `${room.name} アカウント` : "店舗アカウント"
   }
 
