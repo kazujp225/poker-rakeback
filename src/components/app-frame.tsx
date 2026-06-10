@@ -27,7 +27,8 @@ export function AppFrame({ children, tabs, logoText, logoHref, headerRight }: Ap
     if (href.endsWith("/home") || href.endsWith("/dashboard")) return t("home");
     if (href.endsWith("/profile") || href.endsWith("/players")) return t("profile");
     if (href.endsWith("/kyc-verifications")) return t("kyc_verification");
-    if (href.endsWith("/session") || href.endsWith("/point-approvals") || href.endsWith("/tickets") || href.endsWith("/promo-applications") || href.endsWith("/movements")) return t("history");
+    if (href.endsWith("/promo-applications")) return t("promo_verification");
+    if (href.endsWith("/session") || href.endsWith("/point-approvals") || href.endsWith("/tickets") || href.endsWith("/movements")) return t("history");
     if (href.endsWith("/exchange") || href.endsWith("/point-exchanges")) return t("exchange");
     if (href.endsWith("/more") || href.endsWith("/content")) return t("more");
     return fallback;
