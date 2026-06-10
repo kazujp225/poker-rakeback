@@ -162,11 +162,11 @@ export default function PlayerHomePage() {
            : "稼働画面へ"
     };
   } else if (player.registrationStage === "tier1") {
-    nextTitle = locale === "en" ? "Get Ready by Registering Promo"
-              : locale === "zh" ? "申请推广，做好准备"
-              : locale === "hk" ? "申請推廣，做好準備"
-              : locale === "ko" ? "프로모션 신청으로 활성 준비를 하세요"
-              : "プロモ申込で稼働準備をしよう";
+    nextTitle = locale === "en" ? "Verify KYC & Apply for Promo"
+              : locale === "zh" ? "验证KYC并申请推广"
+              : locale === "hk" ? "驗證KYC並申請推廣"
+              : locale === "ko" ? "KYC 인증을 하고 프로모션을 신청하자"
+              : "KYC認証をしてプロモを申し込もう";
     nextBody = locale === "en" ? "Upload your passport and flight tickets to get room verification."
              : locale === "zh" ? "上传护照和机票照片以获得店铺验证。"
              : locale === "hk" ? "上傳護照和機票照片以獲得店鋪驗證。"
