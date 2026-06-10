@@ -255,7 +255,7 @@ export default function AdminExchangeMenusPage() {
           <FieldLabel>説明</FieldLabel>
           <Textarea value={description} onChange={(e) => setDescription(e.target.value)} />
         </FormRow>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <FormRow>
             <FieldLabel required>カテゴリ</FieldLabel>
             <Select

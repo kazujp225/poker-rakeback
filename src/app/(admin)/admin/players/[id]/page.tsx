@@ -845,7 +845,7 @@ export default function AdminPlayerDetailPage({
             disabled={isPending}
           />
         </FormRow>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <FormRow>
             <FieldLabel required>稼働時間 (分)</FieldLabel>
             <Input
@@ -875,7 +875,7 @@ export default function AdminPlayerDetailPage({
             disabled={isPending}
           />
         </FormRow>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <FormRow>
             <FieldLabel required>基準額（最小単位）</FieldLabel>
             <Input

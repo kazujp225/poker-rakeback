@@ -303,7 +303,7 @@ export default function AdminCampaignsPage() {
           <FieldLabel>説明</FieldLabel>
           <Textarea value={cDesc} onChange={(e) => setCDesc(e.target.value)} disabled={isProcessing} />
         </FormRow>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <FormRow>
             <FieldLabel required>開始日</FieldLabel>
             <Input type="date" value={cStart} onChange={(e) => setCStart(e.target.value)} disabled={isProcessing} />
@@ -372,7 +372,7 @@ export default function AdminCampaignsPage() {
           />
         </FormRow>
         {ruleType === "continuous" ? (
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <FormRow>
               <FieldLabel required>付与間隔（分）</FieldLabel>
               <Input
@@ -395,7 +395,7 @@ export default function AdminCampaignsPage() {
             </FormRow>
           </div>
         ) : (
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <FormRow>
               <FieldLabel required>通算閾値（分）</FieldLabel>
               <Input

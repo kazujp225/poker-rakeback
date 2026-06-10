@@ -300,7 +300,7 @@ export default function AdminPromotionsPage() {
           </>
         }
       >
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <FormRow>
             <FieldLabel required>種別</FieldLabel>
             <Select value={kind} onChange={(e) => setKind(e.target.value as Kind)}>
@@ -359,7 +359,7 @@ export default function AdminPromotionsPage() {
             placeholder="プロモ申込（管理者承認）が完了していること&#10;対象店舗でのプレイヤーズカード登録"
           />
         </FormRow>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <FormRow>
             <FieldLabel>画像キー</FieldLabel>
             <Input
@@ -385,7 +385,7 @@ export default function AdminPromotionsPage() {
             placeholder={kind === "ad" ? "例: JOPT" : "任意"}
           />
         </FormRow>
-        <div className="grid grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <FormRow>
             <FieldLabel required>配置</FieldLabel>
             <Select
@@ -413,7 +413,7 @@ export default function AdminPromotionsPage() {
             </div>
           </FormRow>
         </div>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <FormRow>
             <FieldLabel required>表示開始</FieldLabel>
             <Input

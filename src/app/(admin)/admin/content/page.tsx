@@ -120,7 +120,7 @@ function ContentForm({
   return (
     <div className="space-y-4">
       {/* 種別 + ステータス */}
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <FormRow>
           <FieldLabel required>種別</FieldLabel>
           <Select value={values.kind} onChange={(e) => set("kind", e.target.value as "promo" | "ad")}>
@@ -192,7 +192,7 @@ function ContentForm({
       </div>
 
       {/* スポンサー名 + 配置 */}
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <FormRow>
           <FieldLabel>スポンサー名</FieldLabel>
           <Input
@@ -211,7 +211,7 @@ function ContentForm({
       </div>
 
       {/* 表示期間 */}
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <FormRow>
           <FieldLabel>表示開始日</FieldLabel>
           <Input
