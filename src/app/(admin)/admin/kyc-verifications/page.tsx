@@ -246,7 +246,7 @@ function KycDetailContent({ row }: { row: KycRow }) {
     <div className="space-y-4">
       <div className="rounded-[3px] border border-[#2a2d35] p-4">
         <div className="text-[10px] font-black tracking-[0.12em] text-[#6B7280] mb-2">PLAYER INFO</div>
-        <div className="grid grid-cols-2 gap-3 text-[13px]">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-[13px] break-all">
           <div><span className="text-[#6B7280]">スクリーンネーム:</span> <span className="text-[#E5E7EB] font-bold">{row.playerName}</span></div>
           <div><span className="text-[#6B7280]">メール:</span> <span className="text-[#E5E7EB]">{row.playerEmail}</span></div>
           <div><span className="text-[#6B7280]">本名:</span> <span className="text-[#E5E7EB] font-bold">{row.playerRealName}</span></div>
@@ -286,7 +286,7 @@ function KycDetailContent({ row }: { row: KycRow }) {
       {row.status !== "pending" && (
         <div className="rounded-[3px] border border-[#2a2d35] p-4">
           <div className="text-[10px] font-black tracking-[0.12em] text-[#6B7280] mb-2">REVIEW RESULT</div>
-          <div className="grid grid-cols-2 gap-3 text-[13px]">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-[13px] break-all">
             <div>
               <span className="text-[#6B7280]">結果:</span>{" "}
               {row.status === "approved" ? <span className="text-[#00772f] font-bold">承認</span> : <span className="text-[#c62828] font-bold">却下</span>}
