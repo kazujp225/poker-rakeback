@@ -25,14 +25,10 @@ export async function GET(req: NextRequest) {
     });
     if (!player) return NextResponse.json({ error: "not found" }, { status: 404 });
 
-    const [promos, kyc, sessions, ledger, availabilities, allocations, playerCards] = await Promise.all([
+    const [promos, sessions, ledger, availabilities, allocations, playerCards] = await Promise.all([
       db.promoApplication.findMany({
         where: { playerId: id },
         include: { shopApprovals: true },
-        orderBy: { createdAt: "desc" },
-      }),
-      db.kycVerification.findMany({
-        where: { playerId: id },
         orderBy: { createdAt: "desc" },
       }),
       db.session.findMany({
@@ -80,12 +76,6 @@ export async function GET(req: NextRequest) {
           roomId: sa.roomId,
           shopStatus: sa.shopStatus,
         })),
-      })),
-      kyc: kyc.map((k) => ({
-        id: k.id,
-        status: k.status,
-        createdAt: k.createdAt.toISOString(),
-        reviewedAt: serialize(k.reviewedAt),
       })),
       sessions: sessions.map((s) => ({
         id: s.id,

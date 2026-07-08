@@ -13,7 +13,6 @@ import { Modal } from "@/components/ui/modal";
 import { FieldLabel, FormRow, Textarea, Input } from "@/components/ui/input";
 import { formatJst, formatJstDate, getCountryById } from "@/lib/mock-store/selectors";
 import type { RegistrationStage } from "@/lib/mock-store/types";
-import { approveKyc, rejectKyc } from "@/lib/actions/kyc";
 import { approvePromoApplication, rejectPromoApplication } from "@/lib/actions/promo-applications";
 import { createUnapprovedPointAllocation } from "@/lib/actions/points";
 import { updateSessionLog } from "@/lib/actions/sessions";
@@ -43,7 +42,6 @@ type PromoRow = {
   reviewedAt: string | null;
 };
 
-type KycRow = { id: string; status: string; createdAt: string; reviewedAt: string | null };
 type SessionRow = {
   id: string;
   roomName: string;
@@ -126,14 +124,12 @@ export default function AdminPlayerDetailPage({
   const [player, setPlayer] = useState<PlayerDetail | null>(null);
   const [playerCards, setPlayerCards] = useState<any[]>([]);
   const [promos, setPromos] = useState<PromoRow[]>([]);
-  const [kyc, setKyc] = useState<KycRow[]>([]);
   const [sessions, setSessions] = useState<SessionRow[]>([]);
   const [ledger, setLedger] = useState<LedgerRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [isPending, startTransition] = useTransition();
 
   // 却下モーダル管理
-  const [rejectKycTarget, setRejectKycTarget] = useState<string | null>(null);
   const [rejectPromoTarget, setRejectPromoTarget] = useState<string | null>(null);
 
   const [availabilities, setAvailabilities] = useState<any[]>([]);
@@ -266,7 +262,6 @@ export default function AdminPlayerDetailPage({
       .then((data) => {
         if (data.player) setPlayer(data.player);
         if (data.promos) setPromos(data.promos);
-        if (data.kyc) setKyc(data.kyc);
         if (data.sessions) setSessions(data.sessions);
         if (data.ledger) setLedger(data.ledger);
         if (data.availabilities) setAvailabilities(data.availabilities);
@@ -354,22 +349,6 @@ export default function AdminPlayerDetailPage({
     .filter((e) => e.status === "pending" && e.entryType === "grant")
     .reduce((sum, e) => sum + e.pointsDelta, 0);
 
-  // ─── KYC承認 ────────────────────────────────────────────────────────────────
-
-  function handleApproveKyc(kycId: string) {
-    startTransition(async () => {
-      const r = await approveKyc(kycId);
-      if (r.success) fetchData();
-    });
-  }
-
-  function handleRejectKyc(kycId: string, reason: string) {
-    startTransition(async () => {
-      const r = await rejectKyc(kycId, reason);
-      if (r.success) { setRejectKycTarget(null); fetchData(); }
-    });
-  }
-
   // ─── プロモ申込承認 ──────────────────────────────────────────────────────────
 
   function handleApprovePromo(promoId: string) {
@@ -419,59 +398,6 @@ export default function AdminPlayerDetailPage({
           <p className="text-[14px] font-bold">{formatJst(player.lastActiveAt ?? undefined)}</p>
         </Card>
       </div>
-
-      {/* KYC */}
-      {kyc.length > 0 && (
-        <>
-          <SectionHeader title="本人確認（KYC）" />
-          <div className="mb-8">
-            <DataTable>
-              <THead>
-                <TR>
-                  <TH>ステータス</TH>
-                  <TH>提出日</TH>
-                  <TH>審査日</TH>
-                  <TH className="text-right">操作</TH>
-                </TR>
-              </THead>
-              <TBody>
-                {kyc.map((k) => (
-                  <TR key={k.id}>
-                    <TD>
-                      {k.status === "pending" && <StatusTag tone="warning">承認待ち</StatusTag>}
-                      {k.status === "approved" && <StatusTag tone="success">承認済</StatusTag>}
-                      {k.status === "rejected" && <StatusTag tone="danger">却下</StatusTag>}
-                    </TD>
-                    <TD className="text-[12px]">{formatJst(k.createdAt)}</TD>
-                    <TD className="text-[12px]">{k.reviewedAt ? formatJst(k.reviewedAt) : "-"}</TD>
-                    <TD className="text-right">
-                      {k.status === "pending" && (
-                        <div className="flex justify-end gap-2">
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            disabled={isPending}
-                            onClick={() => setRejectKycTarget(k.id)}
-                          >
-                            却下
-                          </Button>
-                          <Button
-                            size="sm"
-                            disabled={isPending}
-                            onClick={() => handleApproveKyc(k.id)}
-                          >
-                            承認
-                          </Button>
-                        </div>
-                      )}
-                    </TD>
-                  </TR>
-                ))}
-              </TBody>
-            </DataTable>
-          </div>
-        </>
-      )}
 
       {/* Promo applications */}
       <SectionHeader title="プロモ申込" />
@@ -794,15 +720,6 @@ export default function AdminPlayerDetailPage({
           ))}
         </TBody>
       </DataTable>
-
-      {/* KYC却下モーダル */}
-      <RejectModal
-        open={rejectKycTarget !== null}
-        title="KYCを却下しますか？"
-        onClose={() => setRejectKycTarget(null)}
-        onConfirm={(reason) => rejectKycTarget && handleRejectKyc(rejectKycTarget, reason)}
-        isPending={isPending}
-      />
 
       {/* プロモ却下モーダル */}
       <RejectModal
