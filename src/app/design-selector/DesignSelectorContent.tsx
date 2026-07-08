@@ -1935,8 +1935,8 @@ export default function DesignSelectorContent() {
                   onClick={openProfileImageEditor}
                   className="flex h-7 w-7 items-center justify-center rounded-full bg-white/90 text-[10px] font-black shadow-xs transition-transform hover:scale-105 active:scale-95"
                   style={{ color: palette.primary }}
-                  aria-label="プロフィール画像を変更"
-                  title="プロフィール画像を変更"
+                  aria-label="プロフィールメニューを開く"
+                  title="プロフィールメニューを開く"
                 >
                   PB
                 </button>
@@ -1960,84 +1960,119 @@ export default function DesignSelectorContent() {
           </div>
 
           {isProfileImageEditorOpen && (
-            <div className="absolute inset-0 z-40 flex items-end bg-black/35">
+            <div className="absolute inset-0 z-40 flex items-stretch justify-start bg-black/35">
               <button
                 type="button"
                 className="absolute inset-0 cursor-default"
-                aria-label="プロフィール画像変更を閉じる"
+                aria-label="プロフィールメニューを閉じる"
                 onClick={() => setIsProfileImageEditorOpen(false)}
               />
               <div
-                className="relative w-full rounded-t-[28px] border px-5 pb-7 pt-5 shadow-2xl"
+                className="relative flex h-full w-[290px] flex-col border-r px-5 pb-6 pt-12 shadow-2xl"
                 style={{
                   background: style.cardBg,
                   borderColor: style.border,
                   color: style.text,
                 }}
               >
-                <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-slate-300" />
                 <div className="flex items-start justify-between gap-3">
                   <div>
                     <p className="text-[10px] font-black uppercase tracking-widest" style={{ color: style.textMuted }}>
-                      Profile image
+                      Profile
                     </p>
-                    <h3 className="mt-1 text-[17px] font-black">プロフィール画像</h3>
+                    <h3 className="mt-1 text-[18px] font-black">プロフィールメニュー</h3>
                   </div>
-                  <span
-                    className={`rounded-full px-2.5 py-1 text-[10px] font-black ${
-                      profileImageStatus === "saved"
-                        ? "bg-emerald-100 text-emerald-700"
-                        : "bg-amber-100 text-amber-700"
-                    }`}
+                  <button
+                    type="button"
+                    onClick={() => setIsProfileImageEditorOpen(false)}
+                    className="flex h-8 w-8 items-center justify-center rounded-full border text-[14px] font-black"
+                    style={{ borderColor: style.border, color: style.text }}
+                    aria-label="閉じる"
                   >
-                    {profileImageStatus === "saved" ? "保存済み" : "未保存"}
-                  </span>
+                    x
+                  </button>
                 </div>
 
-                <div className="mt-5 flex items-center gap-4">
+                <div className="mt-6 flex items-center gap-4">
                   <div
-                    className="flex h-20 w-20 shrink-0 items-center justify-center rounded-full text-[24px] font-black text-white shadow-lg"
+                    className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full text-[20px] font-black text-white shadow-lg"
                     style={{ background: palette.primary }}
                   >
                     PB
                   </div>
                   <div className="min-w-0 flex-1">
-                    <p className="text-[12px] font-bold" style={{ color: style.text }}>
+                    <p className="text-[13px] font-black" style={{ color: style.text }}>
                       taro_poker
                     </p>
                     <p className="mt-1 text-[10px] leading-relaxed" style={{ color: style.textMuted }}>
-                      プレビュー用のプロフィール画像変更です。実装時は画像アップロードに接続します。
+                      プロフィール画像とテーマ状態を確認できます。
                     </p>
                   </div>
                 </div>
 
-                <div className="mt-5 grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={markProfileImageEditing}
-                    className="rounded-xl border px-3 py-3 text-[11px] font-black"
-                    style={{ borderColor: style.border, color: style.text }}
-                  >
-                    画像を選択
-                  </button>
-                  <button
-                    type="button"
-                    onClick={markProfileImageEditing}
-                    className="rounded-xl border px-3 py-3 text-[11px] font-black text-rose-600"
-                    style={{ borderColor: style.border }}
-                  >
-                    削除
-                  </button>
+                <div className="mt-6 rounded-2xl border p-3" style={{ borderColor: style.border }}>
+                  <div className="mb-3 flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-black" style={{ color: style.text }}>
+                      プロフィール画像
+                    </span>
+                    <span
+                      className={`rounded-full px-2.5 py-1 text-[10px] font-black ${
+                        profileImageStatus === "saved"
+                          ? "bg-emerald-100 text-emerald-700"
+                          : "bg-amber-100 text-amber-700"
+                      }`}
+                    >
+                      {profileImageStatus === "saved" ? "保存済み" : "未保存"}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={markProfileImageEditing}
+                      className="rounded-xl border px-3 py-2.5 text-[11px] font-black"
+                      style={{ borderColor: style.border, color: style.text }}
+                    >
+                      画像を選択
+                    </button>
+                    <button
+                      type="button"
+                      onClick={markProfileImageEditing}
+                      className="rounded-xl border px-3 py-2.5 text-[11px] font-black text-rose-600"
+                      style={{ borderColor: style.border }}
+                    >
+                      削除
+                    </button>
+                  </div>
                 </div>
 
-                <div className="mt-3 flex gap-2">
+                <div className="mt-3 rounded-2xl border p-3" style={{ borderColor: style.border }}>
+                  <span className="text-[11px] font-black" style={{ color: style.text }}>
+                    テーマ状態
+                  </span>
+                  <div className="mt-3 space-y-2 text-[11px]">
+                    <div className="flex items-center justify-between gap-2">
+                      <span style={{ color: style.textMuted }}>現在適用中</span>
+                      <span className="rounded-full bg-[#3B82F6] px-2 py-0.5 text-[9px] font-black text-white">
+                        {THEMES.find((t) => t.id === activeTheme)?.name ?? activeTheme}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span style={{ color: style.textMuted }}>保存済み</span>
+                      <span className="rounded-full border border-[#10B981] bg-[#ECFDF5] px-2 py-0.5 text-[9px] font-black text-[#047857]">
+                        {THEMES.find((t) => t.id === savedTheme)?.name ?? savedTheme}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="mt-auto flex gap-2 pt-5">
                   <button
                     type="button"
                     onClick={() => setIsProfileImageEditorOpen(false)}
                     className="flex-1 rounded-full border px-4 py-3 text-[11px] font-black"
                     style={{ borderColor: style.border, color: style.text }}
                   >
-                    キャンセル
+                    閉じる
                   </button>
                   <button
                     type="button"
