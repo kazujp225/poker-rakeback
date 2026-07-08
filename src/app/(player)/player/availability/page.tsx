@@ -193,7 +193,7 @@ export default function AvailabilityPage() {
             Availability.
           </h1>
           <p className="mt-2 text-[13px] leading-6" style={{ opacity: 0.72 }}>
-            訪問予定の日程と時間帯を登録。終了日から1週間の猶予期間があります。
+            訪問予定の日程と時間帯を登録。終了日から7日以内であれば予定を変更できます。
           </p>
         </div>
 
