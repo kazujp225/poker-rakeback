@@ -1,0 +1,71 @@
+"use client";
+
+import { useState } from "react";
+import { BORDER, INK, PINK } from "@/lib/theme";
+import { useI18n, type Locale } from "@/lib/i18n";
+
+const LANGUAGES: Array<{ locale: Locale; code: string; label: string }> = [
+  { locale: "ja", code: "JA", label: "日本語" },
+  { locale: "en", code: "EN", label: "English" },
+  { locale: "zh", code: "简", label: "简体中文" },
+  { locale: "hk", code: "繁", label: "繁體中文" },
+  { locale: "ko", code: "KO", label: "한국어" },
+];
+
+export function LanguageMenu() {
+  const { locale, setLocale, t } = useI18n();
+  const [open, setOpen] = useState(false);
+  const current = LANGUAGES.find((item) => item.locale === locale) ?? LANGUAGES[0];
+
+  return (
+    <div className="relative" onBlur={(e) => {
+      if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false);
+    }}>
+      <button
+        type="button"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label={t("select_language")}
+        onClick={() => setOpen((v) => !v)}
+        className="inline-flex h-[30px] min-w-[48px] items-center justify-center gap-1.5 rounded-full border px-2 text-[9px] font-black tracking-[0.05em] transition-colors hover:bg-[#22262E]"
+        style={{ borderColor: BORDER, color: INK }}
+      >
+        <span className="flex flex-col gap-[2px]" aria-hidden="true">
+          <span className="block h-[1.5px] w-3 rounded-full" style={{ background: INK }} />
+          <span className="block h-[1.5px] w-3 rounded-full" style={{ background: INK }} />
+          <span className="block h-[1.5px] w-3 rounded-full" style={{ background: INK }} />
+        </span>
+        <span>{current.code}</span>
+      </button>
+
+      {open && (
+        <div
+          role="menu"
+          className="absolute right-0 top-[calc(100%+8px)] z-50 w-40 overflow-hidden rounded-[6px] border py-1 shadow-xl"
+          style={{ borderColor: BORDER, background: "#14171C" }}
+        >
+          {LANGUAGES.map((item) => {
+            const active = item.locale === locale;
+            return (
+              <button
+                key={item.locale}
+                type="button"
+                role="menuitemradio"
+                aria-checked={active}
+                onClick={() => {
+                  setLocale(item.locale);
+                  setOpen(false);
+                }}
+                className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left text-[12px] font-bold transition-colors hover:bg-[#22262E]"
+                style={{ color: active ? PINK : INK }}
+              >
+                <span>{item.label}</span>
+                <span className="text-[10px] font-black">{item.code}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}

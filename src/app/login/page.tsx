@@ -7,7 +7,8 @@ import { signIn } from "next-auth/react";
 import { toast } from "@/components/ui/toaster";
 import { INK, PINK, SURFACE_MUTED, headingEn, BORDER, SURFACE_SECONDARY } from "@/lib/theme";
 import type { Role } from "@/lib/types/role";
-import { useI18n, type Locale } from "@/lib/i18n";
+import { useI18n } from "@/lib/i18n";
+import { LanguageMenu } from "@/components/language-menu";
 
 const ROLE_OPTIONS: { value: Role; label: string; labelEn: string }[] = [
   { value: "player", label: "プレイヤー", labelEn: "PLAYER" },
@@ -55,7 +56,7 @@ function LoginPageInner() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
-  const { locale, setLocale, t } = useI18n();
+  const { locale, t } = useI18n();
 
   async function handleLogin(loginEmail: string, loginPassword: string) {
     setLoading(true);
@@ -145,18 +146,7 @@ function LoginPageInner() {
             </div>
           </Link>
           <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                const locales: Locale[] = ["ja", "en", "zh", "hk", "ko"];
-                const next = locales[(locales.indexOf(locale) + 1) % locales.length];
-                setLocale(next);
-              }}
-              className="rounded-full border px-2 py-0.5 text-[9px] font-black tracking-[0.05em] hover:bg-[#22262E] transition-colors flex items-center justify-center min-w-[32px] h-[26px]"
-              style={{ borderColor: BORDER, color: INK }}
-            >
-              {locale === "ja" ? "JA" : locale === "en" ? "EN" : locale === "zh" ? "简" : locale === "hk" ? "繁" : "KO"}
-            </button>
+            <LanguageMenu />
             <Link
               href="/signup"
               className="rounded-full border px-4 py-1.5 text-[11px] font-black tracking-[0.1em]"

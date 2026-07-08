@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { INK, PINK, SURFACE_MUTED, headingEn, BORDER } from "@/lib/theme";
-import { useI18n, type Locale } from "@/lib/i18n";
+import { useI18n } from "@/lib/i18n";
+import { LanguageMenu } from "@/components/language-menu";
 
 type Tab = {
   readonly href: string;
@@ -21,7 +22,7 @@ type AppFrameProps = {
 
 export function AppFrame({ children, tabs, logoText, logoHref, headerRight }: AppFrameProps) {
   const pathname = usePathname();
-  const { locale, setLocale, t } = useI18n();
+  const { locale, t } = useI18n();
 
   const getTabLabel = (href: string, fallback: string) => {
     if (href.endsWith("/home") || href.endsWith("/dashboard")) return t("home");
@@ -55,18 +56,7 @@ export function AppFrame({ children, tabs, logoText, logoHref, headerRight }: Ap
             </div>
           </Link>
           <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={() => {
-                const locales: Locale[] = ["ja", "en", "zh", "hk", "ko"];
-                const next = locales[(locales.indexOf(locale) + 1) % locales.length];
-                setLocale(next);
-              }}
-              className="rounded-full border px-2 py-0.5 text-[9px] font-black tracking-[0.05em] hover:bg-[#22262E] transition-colors flex items-center justify-center min-w-[32px]"
-              style={{ borderColor: BORDER, color: INK }}
-            >
-              {locale === "ja" ? "JA" : locale === "en" ? "EN" : locale === "zh" ? "简" : locale === "hk" ? "繁" : "KO"}
-            </button>
+            <LanguageMenu />
             {headerRight}
           </div>
         </div>
