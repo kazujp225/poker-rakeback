@@ -89,6 +89,8 @@ export default function DesignSelectorContent() {
   const [activeTheme, setActiveTheme] = useState("light_modern");
   const [savedTheme, setSavedTheme] = useState("light_modern");
   const [activeColor, setActiveColor] = useState("blue");
+  const [isProfileImageEditorOpen, setIsProfileImageEditorOpen] = useState(false);
+  const [profileImageStatus, setProfileImageStatus] = useState<"saved" | "editing">("saved");
   
   // システム (全15種) × 表示画面 (8種)
   const [activeSystem, setActiveSystem] = useState<string>("standard");
@@ -110,8 +112,18 @@ export default function DesignSelectorContent() {
     setSavedTheme(activeTheme);
   };
 
-  const openProfilePreview = () => {
-    setActivePage("player");
+  const openProfileImageEditor = () => {
+    setProfileImageStatus("saved");
+    setIsProfileImageEditorOpen(true);
+  };
+
+  const markProfileImageEditing = () => {
+    setProfileImageStatus("editing");
+  };
+
+  const saveProfileImage = () => {
+    setProfileImageStatus("saved");
+    setIsProfileImageEditorOpen(false);
   };
 
   useEffect(() => {
@@ -1419,11 +1431,11 @@ export default function DesignSelectorContent() {
           <div className="flex gap-2 items-start">
             <button
               type="button"
-              onClick={openProfilePreview}
+              onClick={openProfileImageEditor}
               className="w-8 h-8 rounded-full flex items-center justify-center text-white text-[12px] font-bold transition-transform hover:scale-105 active:scale-95"
               style={{ background: c.bg }}
-              aria-label="プロフィールプレビューを開く"
-              title="プロフィールを表示"
+              aria-label="プロフィール画像を変更"
+              title="プロフィール画像を変更"
             >
               PB
             </button>
@@ -1507,10 +1519,10 @@ export default function DesignSelectorContent() {
             <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={openProfilePreview}
+                onClick={openProfileImageEditor}
                 className="w-8 h-8 rounded-full bg-[#5865F2] flex items-center justify-center text-white text-[11px] font-bold transition-transform hover:scale-105 active:scale-95"
-                aria-label="プロフィールプレビューを開く"
-                title="プロフィールを表示"
+                aria-label="プロフィール画像を変更"
+                title="プロフィール画像を変更"
               >
                 T
               </button>
@@ -1934,6 +1946,100 @@ export default function DesignSelectorContent() {
             {activePage === "login" && renderLoginView()}
             {activePage === "more" && renderMoreView()}
           </div>
+
+          {isProfileImageEditorOpen && (
+            <div className="absolute inset-0 z-40 flex items-end bg-black/35">
+              <button
+                type="button"
+                className="absolute inset-0 cursor-default"
+                aria-label="プロフィール画像変更を閉じる"
+                onClick={() => setIsProfileImageEditorOpen(false)}
+              />
+              <div
+                className="relative w-full rounded-t-[28px] border px-5 pb-7 pt-5 shadow-2xl"
+                style={{
+                  background: style.cardBg,
+                  borderColor: style.border,
+                  color: style.text,
+                }}
+              >
+                <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-slate-300" />
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <p className="text-[10px] font-black uppercase tracking-widest" style={{ color: style.textMuted }}>
+                      Profile image
+                    </p>
+                    <h3 className="mt-1 text-[17px] font-black">プロフィール画像</h3>
+                  </div>
+                  <span
+                    className={`rounded-full px-2.5 py-1 text-[10px] font-black ${
+                      profileImageStatus === "saved"
+                        ? "bg-emerald-100 text-emerald-700"
+                        : "bg-amber-100 text-amber-700"
+                    }`}
+                  >
+                    {profileImageStatus === "saved" ? "保存済み" : "未保存"}
+                  </span>
+                </div>
+
+                <div className="mt-5 flex items-center gap-4">
+                  <div
+                    className="flex h-20 w-20 shrink-0 items-center justify-center rounded-full text-[24px] font-black text-white shadow-lg"
+                    style={{ background: palette.primary }}
+                  >
+                    PB
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[12px] font-bold" style={{ color: style.text }}>
+                      taro_poker
+                    </p>
+                    <p className="mt-1 text-[10px] leading-relaxed" style={{ color: style.textMuted }}>
+                      プレビュー用のプロフィール画像変更です。実装時は画像アップロードに接続します。
+                    </p>
+                  </div>
+                </div>
+
+                <div className="mt-5 grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={markProfileImageEditing}
+                    className="rounded-xl border px-3 py-3 text-[11px] font-black"
+                    style={{ borderColor: style.border, color: style.text }}
+                  >
+                    画像を選択
+                  </button>
+                  <button
+                    type="button"
+                    onClick={markProfileImageEditing}
+                    className="rounded-xl border px-3 py-3 text-[11px] font-black text-rose-600"
+                    style={{ borderColor: style.border }}
+                  >
+                    削除
+                  </button>
+                </div>
+
+                <div className="mt-3 flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setIsProfileImageEditorOpen(false)}
+                    className="flex-1 rounded-full border px-4 py-3 text-[11px] font-black"
+                    style={{ borderColor: style.border, color: style.text }}
+                  >
+                    キャンセル
+                  </button>
+                  <button
+                    type="button"
+                    onClick={saveProfileImage}
+                    className="flex-1 rounded-full px-4 py-3 text-[11px] font-black text-white disabled:opacity-55"
+                    style={{ background: palette.primary }}
+                    disabled={profileImageStatus === "saved"}
+                  >
+                    保存する
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
 
           {/* 下部ホームインジケータ */}
           <div className="absolute bottom-1.5 inset-x-0 h-4 bg-transparent z-30 flex justify-center items-center pointer-events-none">
