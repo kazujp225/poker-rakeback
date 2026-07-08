@@ -174,7 +174,7 @@ export function PlayerDashboard({ playerId }: { playerId: string }) {
             <div className="text-center py-4 bg-black/20 rounded-[4px]">
               <p className="text-[10px] font-black tracking-[0.18em] mb-1" style={{ color: PINK }}>PLAY TIME</p>
               <div className="text-[40px] tabular-nums font-bold" style={headingEn}>
-                {Math.floor(playMinutes / 60)}:{String(playMinutes % 60).padStart(2, "0")}
+                {String(Math.floor(playMinutes / 60)).padStart(2, "0")}:{String(playMinutes % 60).padStart(2, "0")}
               </div>
             </div>
           </div>
