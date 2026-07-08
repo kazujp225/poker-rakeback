@@ -3,13 +3,13 @@ import Credentials from "next-auth/providers/credentials"
 import { z } from "zod"
 import bcrypt from "bcryptjs"
 import { authConfig } from "@/lib/auth.config"
+import type { Role } from "@/lib/types/role"
 
 const loginSchema = z.object({
   email: z.string().email(),
   password: z.string().min(1),
 })
 
-import type { Role } from "@/lib/types/role"
 export type { Role }
 
 export type SessionUser = {
@@ -18,6 +18,17 @@ export type SessionUser = {
   name: string
   role: Role
   scopeId?: string // roomId for shop_staff
+}
+
+const LOCAL_DEMO_USERS: Record<string, SessionUser> = {
+  "taro@example.com": { id: "p-taro", email: "taro@example.com", name: "taro_poker", role: "player" },
+  "hanako@example.com": { id: "p-hanako", email: "hanako@example.com", name: "hanako_aces", role: "player" },
+  "kenta@example.com": { id: "p-kenta", email: "kenta@example.com", name: "kenta_bluff", role: "player" },
+  "newbie@example.com": { id: "p-newbie", email: "newbie@example.com", name: "new_player", role: "player" },
+  "admin@example.com": { id: "admin-ichiro", email: "admin@example.com", name: "管理者 一郎", role: "admin" },
+  "staff@metrocard.ph": { id: "staff-metro", email: "staff@metrocard.ph", name: "Metro Card Club", role: "shop_staff", scopeId: "room-metro" },
+  "staff@solaire.ph": { id: "staff-solaire", email: "staff@solaire.ph", name: "Solaire Poker Room", role: "shop_staff", scopeId: "room-solaire" },
+  "staff@rwm.ph": { id: "staff-rwm", email: "staff@rwm.ph", name: "Resorts World Manila", role: "shop_staff", scopeId: "room-rwm" },
 }
 
 declare module "next-auth" {
@@ -44,6 +55,13 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           if (!parsed.success) return null
 
           const { email, password } = parsed.data
+          const normalizedEmail = email.toLowerCase()
+
+          if (process.env.NODE_ENV !== "production" && password === "password123") {
+            const demoUser = LOCAL_DEMO_USERS[normalizedEmail]
+            if (demoUser) return demoUser
+          }
+
           const { db } = await import("@/lib/db")
 
           // Try admin first
