@@ -1454,7 +1454,7 @@ export default function DesignSelectorContent() {
           </div>
           <div className="grid grid-cols-2 gap-2">
             <div className="p-3 bg-white border border-slate-100 rounded-lg text-center">
-              <span className="text-[8px] text-slate-400 block">店舗</span>
+              <span className="text-[8px] text-slate-400 block">ポーカールーム</span>
               <span className="text-[18px] font-black text-slate-700">2</span>
             </div>
             <div className="p-3 bg-white border border-slate-100 rounded-lg text-center">
@@ -1472,12 +1472,12 @@ export default function DesignSelectorContent() {
           <h2 className="text-[24px] font-black" style={{ color: style.text }}>taro_poker</h2>
           <div className="flex gap-6 text-[12px]" style={{ color: style.textMuted }}>
             <span><strong className="font-black" style={{ color: style.text }}>4,517</strong> pt</span>
-            <span><strong className="font-black" style={{ color: style.text }}>2</strong> 店舗</span>
+            <span><strong className="font-black" style={{ color: style.text }}>2</strong> ルーム</span>
           </div>
           <div className="border-t" style={{ borderColor: style.border }} />
           <div className="p-4 border" style={{ borderColor: style.border, borderRadius: '4px' }}>
             <span className="text-[10px] font-bold" style={{ color: style.textMuted }}>稼働可能</span>
-            <p className="text-[12px] font-bold mt-1" style={{ color: style.text }}>承認済み店舗でセッションを開始</p>
+            <p className="text-[12px] font-bold mt-1" style={{ color: style.text }}>承認済みポーカールームでセッションを開始</p>
             <button className="mt-3 px-5 py-2 text-[11px] font-black text-white rounded-full" style={{ background: activeSystem === "x" ? "#1DA1F2" : "#06C167" }}>稼働開始</button>
           </div>
           {["稼働履歴", "ポイント交換", "プロフィール"].map((l, i) => (
@@ -1498,7 +1498,7 @@ export default function DesignSelectorContent() {
             <h2 className="text-[22px] font-black mt-1">taro_poker</h2>
             <div className="flex justify-center gap-6 mt-3 text-[11px]">
               <div><span className="text-[20px] font-black block">4,517</span>ポイント</div>
-              <div><span className="text-[20px] font-black block">2</span>店舗</div>
+              <div><span className="text-[20px] font-black block">2</span>ルーム</div>
             </div>
           </div>
           <button className="w-full py-3 text-[12px] font-black text-white rounded-lg" style={{ background: palette.primary }}>🎯 稼働を開始する</button>
@@ -1532,7 +1532,7 @@ export default function DesignSelectorContent() {
           <div className="p-3 rounded-lg border border-[#5865F2]/30" style={{ background: '#2f3136' }}>
             <span className="text-[9px] font-bold text-[#8e9297]"># ステータス</span>
             <div className="flex justify-between mt-2"><span className="text-[11px] text-[#dcddde]">ポイント</span><span className="text-[14px] font-black text-[#5865F2]">4,517 pt</span></div>
-            <div className="flex justify-between mt-1"><span className="text-[11px] text-[#dcddde]">店舗</span><span className="text-[14px] font-black text-[#dcddde]">2</span></div>
+            <div className="flex justify-between mt-1"><span className="text-[11px] text-[#dcddde]">ポーカールーム</span><span className="text-[14px] font-black text-[#dcddde]">2</span></div>
           </div>
           <button className="w-full py-2.5 text-[11px] font-bold text-white rounded" style={{ background: '#5865F2' }}>⚔ 稼働を開始する</button>
           {["# 稼働履歴", "# ポイント交換", "# プロフィール"].map((l, i) => (
@@ -1552,7 +1552,7 @@ export default function DesignSelectorContent() {
             <button className="mt-2 px-4 py-1.5 text-[10px] font-bold text-white rounded" style={{ background: c.primary }}>開始する</button>
           </div>
           <div className="grid grid-cols-3 gap-2 text-center">
-            {[{ l: "ポイント", v: "4,517" }, { l: "店舗", v: "2" }, { l: "最終稼働", v: "06/16" }].map((s, i) => (
+            {[{ l: "ポイント", v: "4,517" }, { l: "ポーカールーム", v: "2" }, { l: "最終稼働", v: "06/16" }].map((s, i) => (
               <div key={i} className="p-2 bg-white border border-slate-100 rounded"><span className="text-[7px] text-slate-400 block">{s.l}</span><span className="text-[16px] font-black text-slate-800">{s.v}</span></div>
             ))}
           </div>
@@ -1568,7 +1568,7 @@ export default function DesignSelectorContent() {
             <span className="text-[18px] font-black text-slate-800 block mt-0.5">taro_poker さん</span>
           </div>
           <div className="bg-white rounded-lg border border-slate-100 shadow-sm divide-y divide-slate-50">
-            {[{ l: "ポイント残高", v: "4,517 pt", color: c }, { l: "店舗数", v: "2 店舗", color: "#334155" }, { l: "最終稼働日", v: "06/16 02:56", color: "#334155" }].map((r, i) => (
+            {[{ l: "ポイント残高", v: "4,517 pt", color: c }, { l: "ポーカールーム数", v: "2 ルーム", color: "#334155" }, { l: "最終稼働日", v: "06/16 02:56", color: "#334155" }].map((r, i) => (
               <div key={i} className="px-4 py-3 flex justify-between items-center"><span className="text-[11px] text-slate-500">{r.l}</span><span className="text-[13px] font-bold" style={{ color: r.color }}>{r.v}</span></div>
             ))}
           </div>
@@ -1589,7 +1589,7 @@ export default function DesignSelectorContent() {
           <div className="border-t" style={{ borderColor: style.border }} />
           <table className="w-full text-[11px]" style={{ color: style.text }}>
             <tbody>
-              {[["ポイント残高", "4,517 pt"], ["店舗", "2"], ["最終稼働日", "06/16 02:56"]].map(([k, v], i) => (
+              {[["ポイント残高", "4,517 pt"], ["ポーカールーム", "2"], ["最終稼働日", "06/16 02:56"]].map(([k, v], i) => (
                 <tr key={i} className="border-b" style={{ borderColor: style.border }}><td className="py-2.5 font-normal" style={{ color: style.textMuted }}>{k}</td><td className="py-2.5 text-right font-bold">{v}</td></tr>
               ))}
             </tbody>
@@ -1601,8 +1601,8 @@ export default function DesignSelectorContent() {
     return (
       <div className={`space-y-4 ${tableConfig.font}`}>
         <div><span className="text-[10px] font-bold uppercase tracking-widest" style={{ color: palette.primary }}>HOME</span><h2 className="text-[28px] font-black tracking-tight mt-1" style={{ color: style.text }}>Hello,</h2><p className="text-[12px] mt-0.5" style={{ color: style.textMuted }}>taro_pokerさん、お帰りなさい</p></div>
-        <div className="p-4 border" style={{ background: style.cardBg, borderColor: style.border, borderRadius: style.cardRadius }}><span className="text-[9px] font-bold uppercase tracking-widest" style={{ color: palette.primary }}>NEXT ACTION</span><h3 className="text-[14px] font-black mt-1" style={{ color: style.text }}>稼働開始できます</h3><p className="text-[10px] mt-1" style={{ color: style.textMuted }}>承認済みの店舗を選んでセッションを開始してください。</p><button className="mt-3 px-4 py-2 text-[10px] font-bold text-white" style={{ background: palette.primary, borderRadius: style.buttonRadius || '6px' }}>稼働を開始する</button></div>
-        <div className="grid grid-cols-3 gap-2">{[{ label: "ポイント残高", value: "4,517", unit: "pt" }, { label: "店舗", value: "2", unit: "店舗" }, { label: "最終稼働日", value: "06/16", unit: "02:56" }].map((s, i) => (<div key={i} className="p-3 border" style={{ background: style.cardBg, borderColor: style.border, borderRadius: style.cardRadius }}><span className="text-[8px] font-bold" style={{ color: palette.primary }}>{s.label}</span><div className="text-[18px] font-black mt-1" style={{ color: style.text }}>{s.value}<span className="text-[9px] font-normal" style={{ color: style.textMuted }}>{s.unit}</span></div></div>))}</div>
+        <div className="p-4 border" style={{ background: style.cardBg, borderColor: style.border, borderRadius: style.cardRadius }}><span className="text-[9px] font-bold uppercase tracking-widest" style={{ color: palette.primary }}>NEXT ACTION</span><h3 className="text-[14px] font-black mt-1" style={{ color: style.text }}>稼働開始できます</h3><p className="text-[10px] mt-1" style={{ color: style.textMuted }}>承認済みのポーカールームを選んでセッションを開始してください。</p><button className="mt-3 px-4 py-2 text-[10px] font-bold text-white" style={{ background: palette.primary, borderRadius: style.buttonRadius || '6px' }}>稼働を開始する</button></div>
+        <div className="grid grid-cols-3 gap-2">{[{ label: "ポイント残高", value: "4,517", unit: "pt" }, { label: "ポーカールーム", value: "2", unit: "ルーム" }, { label: "最終稼働日", value: "06/16", unit: "02:56" }].map((s, i) => (<div key={i} className="p-3 border" style={{ background: style.cardBg, borderColor: style.border, borderRadius: style.cardRadius }}><span className="text-[8px] font-bold" style={{ color: palette.primary }}>{s.label}</span><div className="text-[18px] font-black mt-1" style={{ color: style.text }}>{s.value}<span className="text-[9px] font-normal" style={{ color: style.textMuted }}>{s.unit}</span></div></div>))}</div>
         <div><span className="text-[9px] font-bold uppercase tracking-widest" style={{ color: palette.primary }}>QUICK LINKS</span><div className="mt-2 divide-y" style={{ borderColor: style.border }}>{["稼働履歴", "ポイント交換", "プロフィール"].map((link, i) => (<div key={i} className="flex justify-between items-center py-3 text-[11px] font-bold" style={{ borderColor: style.border, color: style.text }}><span>{link}</span><span style={{ color: palette.primary }}>→</span></div>))}</div></div>
       </div>
     );

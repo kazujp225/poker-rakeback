@@ -171,7 +171,7 @@ export default function PlayerHomePage() {
              : locale === "zh" ? "上传护照和机票照片以获得店铺验证。"
              : locale === "hk" ? "上傳護照和機票照片以獲得店鋪驗證。"
              : locale === "ko" ? "실명, 여권 및 항공권 사진을 등록하여 매장 인증을 받으세요."
-             : "本名・パスポート・フライトチケットを提出して対象店舗の認証を受けます。";
+             : "本名・パスポート・フライトチケットを提出して対象ポーカールームの認証を受けます。";
     nextCta = {
       href: "/player/profile",
       label: locale === "en" ? "Apply for Promotion"
@@ -196,12 +196,12 @@ export default function PlayerHomePage() {
               : locale === "zh" ? "等待店铺验证"
               : locale === "hk" ? "等待店鋪驗證"
               : locale === "ko" ? "매장 승인 대기 중"
-              : "対象店舗の認証待ち";
+              : "対象ポーカールームの認証待ち";
     nextBody = locale === "en" ? "Waiting for rooms to approve. Once at least one room approves, you can start a session."
              : locale === "zh" ? "正在等待该地区店铺验证。至少有一家店铺通过后即可开始活跃。"
              : locale === "hk" ? "正在等待該地區店鋪驗證。至少有一家店鋪通過後即可開始活躍。"
              : locale === "ko" ? "해당 지역 매장의 인증을 대기 중입니다. 1개 매장 이상 인증 시 세션을 시작할 수 있습니다."
-             : "地域内の各店舗の認証を待っています。1店舗以上承認されると稼働開始できます。";
+             : "地域内の各ポーカールームの認証を待っています。1ルーム以上承認されると稼働開始できます。";
     nextCta = {
       href: "/player/profile",
       label: locale === "en" ? "View Status"
@@ -220,7 +220,7 @@ export default function PlayerHomePage() {
              : locale === "zh" ? "选择已通过验证的店铺开始活跃会话。"
              : locale === "hk" ? "選擇已通過驗證的店鋪開始活躍會話。"
              : locale === "ko" ? "인증된 매장을 선택하여 세션을 시작해 주세요."
-             : "承認済みの店舗を選んでセッションを開始してください。";
+             : "承認済みのポーカールームを選んでセッションを開始してください。";
     nextCta = { href: "/player/session/start", label: t("start_session") };
   }
 
@@ -434,12 +434,12 @@ export default function PlayerHomePage() {
             style={{ borderColor: BORDER, background: "transparent" }}
           >
             <div className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>
-              {locale === "en" ? "ROOMS" : locale === "zh" ? "店铺" : locale === "hk" ? "店鋪" : locale === "ko" ? "매장" : "店舗"}
+              {locale === "en" ? "ROOMS" : locale === "zh" ? "店铺" : locale === "hk" ? "店鋪" : locale === "ko" ? "매장" : "ポーカールーム"}
             </div>
             <p className="mt-2 text-[28px] font-black tabular-nums">
               {approvedRooms.length}
               <span className="text-[13px] font-bold" style={{ opacity: 0.5 }}>
-                {locale === "en" ? "Rooms" : locale === "zh" ? "家" : locale === "hk" ? "間" : locale === "ko" ? "개" : "店舗"}
+                {locale === "en" ? "Rooms" : locale === "zh" ? "家" : locale === "hk" ? "間" : locale === "ko" ? "개" : "ルーム"}
               </span>
             </p>
           </div>
