@@ -18,36 +18,34 @@ export function PlayerCardsCard({
 }) {
   const canRegister = approvedRooms.length > 0;
 
-  const statusBadge = canRegister
-    ? { text: "登録可", bg: PINK, fg: "#fff" }
-    : { text: "STEP 2 承認後に利用可", bg: "#22262E", fg: "#999" };
-
   return (
     <div
-      className="rounded-[6px] border px-6 py-6 mb-6"
-      style={{ borderColor: BORDER, background: "transparent" }}
+      className="rounded-[6px] border px-5 py-5 mb-6"
+      style={{ borderColor: `${BORDER}66`, background: "transparent" }}
     >
-      <div className="flex items-center justify-between mb-1">
-        <p className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>STEP 3</p>
+      <div className="flex items-center justify-between gap-3 mb-2">
+        <p className="text-[10px] font-black tracking-[0.16em]" style={{ color: `${INK}99` }}>OPTIONAL</p>
         <span
-          className="inline-block rounded-full px-3 py-0.5 text-[10px] font-black tracking-[0.18em]"
-          style={{ background: statusBadge.bg, color: statusBadge.fg }}
+          className="inline-block rounded-full border px-2.5 py-0.5 text-[10px] font-bold"
+          style={{ borderColor: `${BORDER}99`, color: `${INK}99` }}
         >
-          {statusBadge.text}
+          任意
         </span>
       </div>
-      <h3 className="text-[18px] font-bold mb-1">プレイヤーズカード番号</h3>
-      <p className="text-[13px] opacity-50 mb-4">承認された店舗ごとにカード番号を登録</p>
+      <h3 className="text-[15px] font-bold mb-1">プレイヤーズカード番号</h3>
+      <p className="text-[12px] opacity-50 mb-4">
+        必須ではありません。必要な店舗がある場合のみ登録してください。
+      </p>
 
       {!canRegister ? (
         <div
-          className="rounded-[3px] border px-4 py-3"
-          style={{ borderColor: BORDER + "30", background: "transparent" }}
+          className="rounded-[3px] border px-3 py-2.5"
+          style={{ borderColor: `${BORDER}33`, background: "transparent" }}
         >
-          <p className="text-[13px]">まだ承認された店舗がありません。プロモ申込の承認が完了するとこの項目が有効になります。</p>
+          <p className="text-[12px] opacity-55">店舗承認後に、必要に応じて登録できます。</p>
         </div>
       ) : (
-        <div className="space-y-3">
+        <div className="space-y-2.5">
           {approvedRooms.map((room) => (
             <PlayerCardRow
               key={room.id}
@@ -81,14 +79,14 @@ function PlayerCardRow({
 
   return (
     <div
-      className="rounded-[3px] border px-4 py-4"
-      style={{ borderColor: BORDER + "30", background: "transparent" }}
+      className="rounded-[3px] border px-3 py-3"
+      style={{ borderColor: `${BORDER}33`, background: "transparent" }}
     >
-      <div className="flex items-center justify-between mb-3">
-        <span className="text-[14px] font-bold">{room.name}</span>
+      <div className="flex items-center justify-between mb-2.5">
+        <span className="text-[13px] font-bold">{room.name}</span>
         {existing && (
           <span
-            className="inline-block rounded-full px-3 py-0.5 text-[10px] font-black tracking-[0.18em]"
+            className="inline-block rounded-full px-2.5 py-0.5 text-[10px] font-bold"
             style={{ background: "#e6f9ec", color: "#00772f" }}
           >
             登録済
@@ -104,7 +102,7 @@ function PlayerCardRow({
           onChange={(e) => setCardNumber(e.target.value)}
         />
         <button
-          className="shrink-0 rounded-full border-2 px-5 py-3 text-[13px] font-bold transition-opacity hover:opacity-80 disabled:opacity-40"
+          className="shrink-0 rounded-full border px-4 py-2.5 text-[12px] font-bold transition-opacity hover:opacity-80 disabled:opacity-40"
           style={{ borderColor: BORDER, background: PINK, color: "#FFF8F6" }}
           onClick={() => {
             const parsed = zCardNumber.safeParse(cardNumber);

@@ -356,7 +356,7 @@ export default function AdminPromotionsPage() {
           <Textarea
             value={termsText}
             onChange={(e) => setTermsText(e.target.value)}
-            placeholder="プロモ申込（管理者承認）が完了していること&#10;対象店舗でのプレイヤーズカード登録"
+            placeholder="プロモ申込（管理者承認）が完了していること&#10;必要に応じて対象店舗のプレイヤーズカード番号を登録"
           />
         </FormRow>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

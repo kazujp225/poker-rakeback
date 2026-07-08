@@ -501,14 +501,9 @@ export default function AdminPlayerDetailPage({
                             )
                           : [...prev.playerCards, newCard];
 
-                        const updatedPlayers = prev.players.map((p) =>
-                          p.id === id ? { ...p, registrationStage: "tier3" as const } : p
-                        );
-
                         return {
                           ...prev,
                           playerCards: updatedCards,
-                          players: updatedPlayers,
                         };
                       });
                       fetchData();

@@ -22,8 +22,8 @@ const stageTone: Record<RegistrationStage, "neutral" | "info" | "success" | "war
 const stageLabel: Record<RegistrationStage, string> = {
   tier1: "Tier1 未申請",
   tier2_applied: "Tier2 申請中",
-  tier2_approved: "Tier2 承認済",
-  tier3: "Tier3 登録完了",
+  tier2_approved: "登録完了",
+  tier3: "登録完了",
 };
 
 const SLOT_LABEL: Record<TimeSlot, string> = {
@@ -223,14 +223,9 @@ function ShopPlayerCardCell({
               )
             : [...prev.playerCards, newCard];
 
-          const updatedPlayers = prev.players.map((pl) =>
-            pl.id === playerId ? { ...pl, registrationStage: "tier3" as const } : pl
-          );
-
           return {
             ...prev,
             playerCards: updatedCards,
-            players: updatedPlayers,
           };
         });
 

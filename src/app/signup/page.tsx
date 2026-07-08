@@ -167,7 +167,7 @@ export default function SignupPage() {
 
         {/* Stepper */}
         <div className="mb-6 flex items-center gap-2">
-          {[t("step_pre_reg"), t("step_promo"), t("step_card")].map((step, i) => (
+          {[t("step_pre_reg"), t("step_promo")].map((step, i) => (
             <div key={step} className="flex items-center gap-2">
               {i > 0 && <div className="h-px w-4" style={{ background: "rgba(255,255,255,0.05)" }} />}
               <span

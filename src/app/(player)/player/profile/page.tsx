@@ -99,19 +99,19 @@ export default function ProfilePage() {
   }
 
   const getSubtitle = () => {
-    if (locale === "en") return "Progress of 3-step registration and settings";
-    if (locale === "zh") return "3阶段注册进度与设置";
-    if (locale === "hk") return "3階段註冊進度與設置";
-    if (locale === "ko") return "3단계 가입 진행 상황 및 설정";
-    return "3段階登録の進捗と各種設定";
+    if (locale === "en") return "Registration progress and optional settings";
+    if (locale === "zh") return "注册进度与可选设置";
+    if (locale === "hk") return "註冊進度與可選設置";
+    if (locale === "ko") return "가입 진행 상황 및 선택 설정";
+    return "登録の進捗と任意設定";
   };
 
   const getStepLabels = () => {
-    if (locale === "en") return ["1. Reg", "2. Promo App", "3. Card Number"];
-    if (locale === "zh") return ["1. 注册", "2. 申请推广", "3. 会员卡号"];
-    if (locale === "hk") return ["1. 註冊", "2. 申請推廣", "3. 會員卡號"];
-    if (locale === "ko") return ["1. 가입", "2. 프로모션 신청", "3. 카드 번호"];
-    return ["1. 仮登録", "2. プロモ申込", "3. プレイヤーズカード"];
+    if (locale === "en") return ["1. Reg", "2. Promo App"];
+    if (locale === "zh") return ["1. 注册", "2. 申请推广"];
+    if (locale === "hk") return ["1. 註冊", "2. 申請推廣"];
+    if (locale === "ko") return ["1. 가입", "2. 프로모션 신청"];
+    return ["1. 仮登録", "2. プロモ申込"];
   };
   const stepLabels = getStepLabels();
   const initialRegistrationComplete = Boolean(player.dateOfBirth);
@@ -163,12 +163,6 @@ export default function ProfilePage() {
             label={stepLabels[1]}
             active={player.registrationStage !== "tier1"}
             done={player.registrationStage === "tier2_approved" || player.registrationStage === "tier3"}
-          />
-          <span className="text-[12px] opacity-30">&rarr;</span>
-          <StepBadge
-            label={stepLabels[2]}
-            active={player.registrationStage === "tier2_approved" || player.registrationStage === "tier3"}
-            done={player.registrationStage === "tier3"}
           />
         </div>
       </div>
@@ -302,7 +296,7 @@ export default function ProfilePage() {
         shopApprovals={shopApprovals}
       />
 
-      {/* Stage 3: Player cards */}
+      {/* Optional: Player cards */}
       <PlayerCardsCard
         playerId={playerId}
         approvedRooms={approvedRooms}
@@ -334,14 +328,9 @@ export default function ProfilePage() {
                 )
               : [...prev.playerCards, newCard];
 
-            const updatedPlayers = prev.players.map((p) =>
-              p.id === playerId ? { ...p, registrationStage: "tier3" as const } : p
-            );
-
             return {
               ...prev,
               playerCards: updatedCards,
-              players: updatedPlayers,
             };
           });
 

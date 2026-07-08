@@ -197,11 +197,11 @@ export default function PlayerHomePage() {
               : locale === "hk" ? "等待店鋪驗證"
               : locale === "ko" ? "매장 승인 대기 중"
               : "対象店舗の認証待ち";
-    nextBody = locale === "en" ? "Waiting for rooms to approve. Once approved, you can register player card."
-             : locale === "zh" ? "正在等待该地区店铺验证。至少有一家店铺通过后即可登记会员卡。"
-             : locale === "hk" ? "正在等待該地區店鋪驗證。至少有一家店鋪通過後即可登記會員卡。"
-             : locale === "ko" ? "해당 지역 매장의 인증을 대기 중입니다. 1개 매장 이상 인증 시 카드 등록이 가능해집니다."
-             : "地域内の各店舗の認証を待っています。1店舗以上承認されるとプレイヤーズカード登録が可能になります。";
+    nextBody = locale === "en" ? "Waiting for rooms to approve. Once at least one room approves, you can start a session."
+             : locale === "zh" ? "正在等待该地区店铺验证。至少有一家店铺通过后即可开始活跃。"
+             : locale === "hk" ? "正在等待該地區店鋪驗證。至少有一家店鋪通過後即可開始活躍。"
+             : locale === "ko" ? "해당 지역 매장의 인증을 대기 중입니다. 1개 매장 이상 인증 시 세션을 시작할 수 있습니다."
+             : "地域内の各店舗の認証を待っています。1店舗以上承認されると稼働開始できます。";
     nextCta = {
       href: "/player/profile",
       label: locale === "en" ? "View Status"
@@ -209,25 +209,6 @@ export default function PlayerHomePage() {
            : locale === "hk" ? "查看驗證進度"
            : locale === "ko" ? "인증 현황 보기"
            : "認証状況を見る"
-    };
-  } else if (player.registrationStage !== "tier3") {
-    nextTitle = locale === "en" ? "Register Your Player Card at Room"
-              : locale === "zh" ? "在店铺登记您的会员卡号"
-              : locale === "hk" ? "在店鋪登記您的會員卡號"
-              : locale === "ko" ? "매장에서 플레이어 카드 번호를 등록해 주세요"
-              : "現地でプレイヤーズカード番号を登録しよう";
-    nextBody = locale === "en" ? "You can register your card number for each approved room."
-             : locale === "zh" ? "您可以为每家已通过验证的店铺登记卡号。"
-             : locale === "hk" ? "您可以為每間已通過驗證的店鋪登記卡號。"
-             : locale === "ko" ? "인증 완료된 매장별로 카드 번호를 등록할 수 있습니다."
-             : "承認された店舗ごとにカード番号を登録できます。";
-    nextCta = {
-      href: "/player/profile",
-      label: locale === "en" ? "Register Card"
-           : locale === "zh" ? "登记卡号"
-           : locale === "hk" ? "登記卡號"
-           : locale === "ko" ? "카드 번호 등록"
-           : "カード番号を登録"
     };
   } else {
     nextTitle = locale === "en" ? "Ready to Start Session"
