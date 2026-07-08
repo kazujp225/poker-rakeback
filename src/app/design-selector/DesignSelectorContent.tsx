@@ -204,7 +204,7 @@ export default function DesignSelectorContent() {
       case "tinder": return { name: "🔥 Tinder", bg: "#ffffff", text: "#ef4444", border: "#e2e8f0" };
       case "transit": return { name: "🚌 乗換案内", bg: "#10B981", text: "#ffffff" };
       case "notion": return { name: "📝 Notion Workspace", bg: "#ffffff", text: "#000000", border: "#e2e8f0" };
-      default: return { name: "🍌 POKER BANANA", bg: palette.primaryBg, text: palette.primary };
+      default: return { name: "POKER BANANA", bg: palette.primaryBg, text: palette.primary };
     }
   }, [activeSystem, palette]);
 
@@ -1929,7 +1929,19 @@ export default function DesignSelectorContent() {
                 borderBottom: brandHeader.border ? `1px solid ${brandHeader.border}` : "none" 
               }}
             >
-              <span className="flex items-center gap-1.5">{brandHeader.name}</span>
+              <span className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={openProfileImageEditor}
+                  className="flex h-7 w-7 items-center justify-center rounded-full bg-white/90 text-[10px] font-black shadow-xs transition-transform hover:scale-105 active:scale-95"
+                  style={{ color: palette.primary }}
+                  aria-label="プロフィール画像を変更"
+                  title="プロフィール画像を変更"
+                >
+                  PB
+                </button>
+                <span>{brandHeader.name}</span>
+              </span>
               <div className="flex gap-2.5 text-[12px] opacity-80">
                 <span>🔍</span>
                 <span>⚙️</span>
