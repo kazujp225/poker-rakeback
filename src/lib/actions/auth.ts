@@ -2,14 +2,12 @@
 
 import { z } from "zod"
 import bcrypt from "bcryptjs"
-import { db } from "@/lib/db"
+import { nanoid } from "nanoid"
 import { signIn } from "@/lib/auth"
 import { requireAuth } from "@/lib/auth/require-role"
 import {
   zEmail,
   zPassword,
-  zAlphaUpper,
-  zDateOfBirth,
   zScreenName,
 } from "@/lib/validations/common"
 
@@ -18,7 +16,7 @@ import {
 // ---------------------------------------------------------------------------
 
 type ActionResult =
-  | { success: true }
+  | { success: true; tempPassword?: string }
   | { success: false; error: string; fieldErrors?: Record<string, string> }
 
 // ---------------------------------------------------------------------------
@@ -27,18 +25,12 @@ type ActionResult =
 
 const signUpSchema = z.object({
   email: zEmail,
-  password: zPassword,
-  realName: zAlphaUpper,
-  dateOfBirth: zDateOfBirth,
   screenName: zScreenName,
 })
 
 export async function signUpPlayer(formData: FormData): Promise<ActionResult> {
   const raw = {
     email: formData.get("email"),
-    password: formData.get("password"),
-    realName: formData.get("realName"),
-    dateOfBirth: formData.get("dateOfBirth"),
     screenName: formData.get("screenName"),
   }
 
@@ -52,38 +44,49 @@ export async function signUpPlayer(formData: FormData): Promise<ActionResult> {
     return { success: false, error: "入力内容を確認してください", fieldErrors }
   }
 
-  const { email, password, realName, dateOfBirth, screenName } = parsed.data
+  const { email, screenName } = parsed.data
 
-  const existing = await db.player.findUnique({ where: { email } })
-  if (existing) {
+  try {
+    const { db } = await import("@/lib/db")
+
+    const existing = await db.player.findUnique({ where: { email } })
+    if (existing) {
+      return {
+        success: false,
+        error: "このメールアドレスは既に登録されています",
+        fieldErrors: { email: "このメールアドレスは既に登録されています" },
+      }
+    }
+
+    const password = `temp-${nanoid(32)}`
+    const passwordHash = await bcrypt.hash(password, 12)
+
+    await db.player.create({
+      data: {
+        email,
+        passwordHash,
+        realNameAlpha: "",
+        dateOfBirth: "",
+        screenName: screenName.trim(),
+        status: "active",
+        registrationStage: "tier1",
+      },
+    })
+
+    return { success: true, tempPassword: password }
+  } catch (error) {
+    const message = error instanceof Error ? error.message : ""
+    if (message.includes("DATABASE_URL")) {
+      return {
+        success: false,
+        error: "DB接続設定（DATABASE_URL）がないため登録できません。Render本番URLで試すか、ローカルの.envにDATABASE_URLを設定してください。",
+      }
+    }
     return {
       success: false,
-      error: "このメールアドレスは既に登録されています",
-      fieldErrors: { email: "このメールアドレスは既に登録されています" },
+      error: `登録に失敗しました${message ? `: ${message}` : ""}`,
     }
   }
-
-  const passwordHash = await bcrypt.hash(password, 12)
-
-  await db.player.create({
-    data: {
-      email,
-      passwordHash,
-      realNameAlpha: realName,
-      dateOfBirth,
-      screenName: screenName.trim(),
-      status: "active",
-      registrationStage: "tier1",
-    },
-  })
-
-  await signIn("credentials", {
-    email,
-    password,
-    redirect: false,
-  })
-
-  return { success: true }
 }
 
 // ---------------------------------------------------------------------------
@@ -156,6 +159,7 @@ export async function changeShopStaffPassword(
     return { success: false, error: "入力内容を確認してください" }
   }
 
+  const { db } = await import("@/lib/db")
   const staff = await db.shopStaff.findUnique({ where: { id: staffId } })
   if (!staff) {
     return { success: false, error: "スタッフが見つかりません" }

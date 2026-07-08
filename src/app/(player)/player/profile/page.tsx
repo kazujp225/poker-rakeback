@@ -10,7 +10,7 @@ import { KycCard } from "./_components/kyc-card";
 import { Tier2Card } from "./_components/tier2-card";
 import { PlayerCardsCard } from "./_components/player-cards-card";
 import { registerPlayerCard } from "@/lib/actions/player-cards";
-import { getMyPlayerProfile } from "@/lib/actions/players";
+import { completeInitialRegistration, getMyPlayerProfile } from "@/lib/actions/players";
 import { getMyKycVerification } from "@/lib/actions/kyc";
 import { getApprovedRoomsForPlayer } from "@/lib/actions/sessions";
 import { useI18n } from "@/lib/i18n";
@@ -26,6 +26,14 @@ export default function ProfilePage() {
   const [shopApprovals, setShopApprovals] = useState<any[]>([]);
   const [approvedRooms, setApprovedRooms] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [initialValues, setInitialValues] = useState({
+    realName: "",
+    dateOfBirth: "",
+    phone: "",
+    password: "",
+  });
+  const [initialErrors, setInitialErrors] = useState<Record<string, string>>({});
+  const [initialSaving, setInitialSaving] = useState(false);
 
   if (auth.role !== "player") {
     return (
@@ -56,6 +64,14 @@ export default function ProfilePage() {
         getApprovedRoomsForPlayer(playerId),
       ]);
       setPlayer(profileData);
+      if (profileData) {
+        setInitialValues({
+          realName: profileData.realNameAlpha ?? "",
+          dateOfBirth: profileData.dateOfBirth ?? "",
+          phone: profileData.phone ?? "",
+          password: "",
+        });
+      }
       setKycVerification(kycData);
       setApprovedRooms(approvedRoomsData);
 
@@ -105,6 +121,7 @@ export default function ProfilePage() {
     return ["1. 仮登録", "2. プロモ申込", "3. プレイヤーズカード"];
   };
   const stepLabels = getStepLabels();
+  const initialRegistrationComplete = Boolean(player.realNameAlpha && player.dateOfBirth);
 
   const getCompletedText = () => {
     if (locale === "en") return "COMPLETED";
@@ -147,7 +164,7 @@ export default function ProfilePage() {
       >
         <p className="text-[10px] font-black tracking-[0.18em] mb-3" style={{ color: PINK }}>REGISTRATION STATUS</p>
         <div className="flex items-center gap-2 flex-wrap">
-          <StepBadge label={stepLabels[0]} active done />
+          <StepBadge label={stepLabels[0]} active done={initialRegistrationComplete} />
           <span className="text-[12px] opacity-30">&rarr;</span>
           <StepBadge
             label={stepLabels[1]}
@@ -172,21 +189,79 @@ export default function ProfilePage() {
           <p className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>STEP 1</p>
           <span
             className="inline-block rounded-full px-3 py-0.5 text-[10px] font-black tracking-[0.18em]"
-            style={{ background: "#e6f9ec", color: "#00772f" }}
+            style={{
+              background: initialRegistrationComplete ? "#e6f9ec" : "rgba(232,25,44,0.12)",
+              color: initialRegistrationComplete ? "#00772f" : PINK,
+            }}
           >
-            {getCompletedText()}
+            {initialRegistrationComplete ? getCompletedText() : "INPUT REQUIRED"}
           </span>
         </div>
         <h3 className="text-[18px] font-bold mb-1">{getStep1Title()}</h3>
-        <p className="text-[13px] opacity-50 mb-4">{getStep1Desc()}</p>
-        <div className="grid md:grid-cols-2 gap-4">
+        <p className="text-[13px] opacity-50 mb-4">
+          {initialRegistrationComplete
+            ? getStep1Desc()
+            : "仮登録が完了しました。本名・生年月日・ログイン用パスワードを登録すると次のステップへ進めます。"}
+        </p>
+        <form
+          className="grid md:grid-cols-2 gap-4"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            setInitialSaving(true);
+            setInitialErrors({});
+
+            const formData = new FormData();
+            formData.set("realName", initialValues.realName);
+            formData.set("dateOfBirth", initialValues.dateOfBirth);
+            formData.set("phone", initialValues.phone);
+            formData.set("password", initialValues.password);
+
+            const res = await completeInitialRegistration(formData);
+            setInitialSaving(false);
+            if (!res.success) {
+              setInitialErrors(res.fieldErrors ?? {});
+              toast(res.error || "初回登録情報の保存に失敗しました", "danger");
+              return;
+            }
+
+            toast("初回登録情報を保存しました", "success");
+            setState((prev) => ({
+              ...prev,
+              players: prev.players.map((p) =>
+                p.id === playerId
+                  ? {
+                      ...p,
+                      realNameAlpha: initialValues.realName,
+                      dateOfBirth: initialValues.dateOfBirth,
+                      phone: initialValues.phone || undefined,
+                    }
+                  : p
+              ),
+            }));
+            await loadProfile();
+          }}
+        >
           <div>
             <label className="text-[10px] font-black tracking-[0.18em] mb-2 block" style={{ color: PINK }}>{t("real_name")}</label>
-            <input className={inputCls + " disabled:opacity-50"} style={{ borderColor: BORDER, background: "transparent", color: INK }} defaultValue={player.realNameAlpha} disabled />
+            <input
+              className={inputCls}
+              style={{ borderColor: initialErrors.realName ? "#dc1e32" : BORDER, background: "transparent", color: INK }}
+              value={initialValues.realName}
+              onChange={(e) => setInitialValues((prev) => ({ ...prev, realName: e.target.value.toUpperCase() }))}
+              placeholder="TARO YAMADA"
+            />
+            {initialErrors.realName && <p className="mt-1 text-[11px] font-bold" style={{ color: "#dc1e32" }}>{initialErrors.realName}</p>}
           </div>
           <div>
             <label className="text-[10px] font-black tracking-[0.18em] mb-2 block" style={{ color: PINK }}>{t("dob")}</label>
-            <input className={inputCls + " disabled:opacity-50"} style={{ borderColor: BORDER, background: "transparent", color: INK }} defaultValue={player.dateOfBirth} disabled />
+            <input
+              type="date"
+              className={inputCls}
+              style={{ borderColor: initialErrors.dateOfBirth ? "#dc1e32" : BORDER, background: "transparent", color: INK }}
+              value={initialValues.dateOfBirth}
+              onChange={(e) => setInitialValues((prev) => ({ ...prev, dateOfBirth: e.target.value }))}
+            />
+            {initialErrors.dateOfBirth && <p className="mt-1 text-[11px] font-bold" style={{ color: "#dc1e32" }}>{initialErrors.dateOfBirth}</p>}
           </div>
           <div>
             <label className="text-[10px] font-black tracking-[0.18em] mb-2 block" style={{ color: PINK }}>{t("screen_name")}</label>
@@ -204,9 +279,40 @@ export default function ProfilePage() {
                : locale === "ko" ? "전화번호 (선택)"
                : "電話番号（任意）"}
             </label>
-            <input className={inputCls + " disabled:opacity-50"} style={{ borderColor: BORDER, background: "transparent", color: INK }} defaultValue={player.phone ?? ""} disabled />
+            <input
+              className={inputCls}
+              style={{ borderColor: initialErrors.phone ? "#dc1e32" : BORDER, background: "transparent", color: INK }}
+              value={initialValues.phone}
+              onChange={(e) => setInitialValues((prev) => ({ ...prev, phone: e.target.value }))}
+              placeholder="+81..."
+            />
+            {initialErrors.phone && <p className="mt-1 text-[11px] font-bold" style={{ color: "#dc1e32" }}>{initialErrors.phone}</p>}
           </div>
-        </div>
+          <div>
+            <label className="text-[10px] font-black tracking-[0.18em] mb-2 block" style={{ color: PINK }}>
+              {t("password")}
+            </label>
+            <input
+              type="password"
+              className={inputCls}
+              style={{ borderColor: initialErrors.password ? "#dc1e32" : BORDER, background: "transparent", color: INK }}
+              value={initialValues.password}
+              onChange={(e) => setInitialValues((prev) => ({ ...prev, password: e.target.value }))}
+              placeholder={initialRegistrationComplete ? "変更する場合のみ入力" : "6文字以上"}
+            />
+            {initialErrors.password && <p className="mt-1 text-[11px] font-bold" style={{ color: "#dc1e32" }}>{initialErrors.password}</p>}
+          </div>
+          <div className="md:col-span-2">
+            <button
+              type="submit"
+              disabled={initialSaving}
+              className="rounded-full border px-6 py-3 text-[13px] font-black tracking-[0.1em] disabled:opacity-50"
+              style={{ background: PINK, color: "#FFF8F6", borderColor: BORDER }}
+            >
+              {initialSaving ? "SAVING..." : initialRegistrationComplete ? "UPDATE" : "SAVE & CONTINUE"}
+            </button>
+          </div>
+        </form>
       </div>
 
       {/* KYC: Identity verification */}

@@ -8,25 +8,19 @@ import { toast } from "@/components/ui/toaster";
 import { z } from "zod";
 import {
   flatten,
-  zAlphaUpper,
-  zDateOfBirth,
   zEmail,
-  zPassword,
   zScreenName,
 } from "@/lib/validations/common";
 import { DARK, INK, PINK, SURFACE_MUTED, headingEn, BORDER, SURFACE_SECONDARY } from "@/lib/theme";
 import { useI18n, type Locale } from "@/lib/i18n";
 
 const signupSchema = z.object({
-  email: zEmail,
-  realName: zAlphaUpper,
-  dateOfBirth: zDateOfBirth,
   screenName: zScreenName,
-  password: zPassword,
+  email: zEmail,
 });
 
 type FieldConfig = {
-  key: "email" | "realName" | "dateOfBirth" | "screenName" | "password";
+  key: "screenName" | "email";
   labelKey: string;
   labelEn: string;
   type?: string;
@@ -37,18 +31,15 @@ type FieldConfig = {
 };
 
 const FIELDS: FieldConfig[] = [
+  { key: "screenName", labelKey: "screen_name", labelEn: "HANDLE NAME", placeholderStatic: "taro_poker" },
   { key: "email", labelKey: "email", labelEn: "EMAIL", type: "email", placeholderStatic: "taro@example.com" },
-  { key: "realName", labelKey: "real_name", labelEn: "REAL NAME", placeholderStatic: "TARO YAMADA", helpKey: "real_name_help", transform: (v) => v.toUpperCase() },
-  { key: "dateOfBirth", labelKey: "dob", labelEn: "DATE OF BIRTH", type: "date", placeholderStatic: "1990-01-01", helpKey: "dob_help" },
-  { key: "screenName", labelKey: "screen_name", labelEn: "SCREEN NAME", placeholderStatic: "taro_poker" },
-  { key: "password", labelKey: "password", labelEn: "PASSWORD", type: "password", placeholderKey: "password_placeholder" },
 ];
 
 export default function SignupPage() {
   const router = useRouter();
   const { locale, setLocale, t } = useI18n();
 
-  const [values, setValues] = useState({ email: "", realName: "", dateOfBirth: "", screenName: "", password: "" });
+  const [values, setValues] = useState({ screenName: "", email: "" });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [focusedField, setFocusedField] = useState<string | null>(null);
   const [serverError, setServerError] = useState("");
@@ -80,9 +71,6 @@ export default function SignupPage() {
     try {
       const formData = new FormData();
       formData.set("email", values.email);
-      formData.set("password", values.password);
-      formData.set("realName", values.realName);
-      formData.set("dateOfBirth", values.dateOfBirth);
       formData.set("screenName", values.screenName.trim());
 
       const { signUpPlayer } = await import("@/lib/actions/auth");
@@ -95,10 +83,15 @@ export default function SignupPage() {
         return;
       }
 
-      // Sign in after successful registration
+      if (!result.tempPassword) {
+        setServerError(t("signup_success_auto_login_fail"));
+        setLoading(false);
+        return;
+      }
+
       const signInResult = await signIn("credentials", {
         email: values.email,
-        password: values.password,
+        password: result.tempPassword,
         redirect: false,
       });
 
@@ -109,7 +102,7 @@ export default function SignupPage() {
       }
 
       toast(t("success_registration"), "success");
-      router.push("/player/home");
+      router.push("/player/profile");
       router.refresh();
     } catch {
       setServerError(t("registration_error"));
@@ -168,7 +161,7 @@ export default function SignupPage() {
             ENTRY.
           </h1>
           <p className="mt-3 text-[13px] leading-7" style={{ color: INK, opacity: 0.72 }}>
-            {t("signup_desc")}
+            初回はハンドルネームとメールアドレスだけで仮登録できます。残りの情報は次の画面で入力します。
           </p>
         </div>
 
@@ -203,7 +196,7 @@ export default function SignupPage() {
                   {t("reg_form")}
                 </div>
                 <div className="mt-1 text-[13px] font-bold" style={{ opacity: 0.6 }}>
-                  {t("required_fields_desc")}
+                  ハンドルネーム・メールアドレスのみ
                 </div>
               </div>
             </div>

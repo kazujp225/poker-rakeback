@@ -3,6 +3,10 @@ import type { Role } from "@/lib/types/role"
 
 export const authConfig = {
   providers: [],
+  secret:
+    process.env.AUTH_SECRET ??
+    process.env.NEXTAUTH_SECRET ??
+    (process.env.NODE_ENV === "production" ? undefined : "local-development-auth-secret"),
   session: { strategy: "jwt" },
   pages: {
     signIn: "/login",

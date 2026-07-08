@@ -2,7 +2,6 @@ import NextAuth, { type DefaultSession } from "next-auth"
 import Credentials from "next-auth/providers/credentials"
 import { z } from "zod"
 import bcrypt from "bcryptjs"
-import { db } from "@/lib/db"
 import { authConfig } from "@/lib/auth.config"
 
 const loginSchema = z.object({
@@ -45,6 +44,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           if (!parsed.success) return null
 
           const { email, password } = parsed.data
+          const { db } = await import("@/lib/db")
 
           // Try admin first
           const admin = await db.admin.findUnique({ where: { email } })
