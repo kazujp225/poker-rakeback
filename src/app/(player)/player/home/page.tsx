@@ -162,16 +162,16 @@ export default function PlayerHomePage() {
            : "稼働画面へ"
     };
   } else if (player.registrationStage === "tier1") {
-    nextTitle = locale === "en" ? "Verify KYC & Apply for Promo"
-              : locale === "zh" ? "验证KYC并申请推广"
-              : locale === "hk" ? "驗證KYC並申請推廣"
-              : locale === "ko" ? "KYC 인증을 하고 프로모션을 신청하자"
-              : "KYC認証をしてプロモを申し込もう";
-    nextBody = locale === "en" ? "Upload your passport and flight tickets to get room verification."
+    nextTitle = locale === "en" ? "Apply for Promo"
+              : locale === "zh" ? "申请推广"
+              : locale === "hk" ? "申請推廣"
+              : locale === "ko" ? "프로모션을 신청하자"
+              : "プロモを申し込もう";
+    nextBody = locale === "en" ? "Submit your legal name, passport, and flight ticket to get room verification."
              : locale === "zh" ? "上传护照和机票照片以获得店铺验证。"
              : locale === "hk" ? "上傳護照和機票照片以獲得店鋪驗證。"
-             : locale === "ko" ? "여권 및 항공권 사진을 등록하여 매장 인증을 받으세요."
-             : "パスポート・フライトチケットを登録して対象店舗の認証を受けます。";
+             : locale === "ko" ? "실명, 여권 및 항공권 사진을 등록하여 매장 인증을 받으세요."
+             : "本名・パスポート・フライトチケットを提出して対象店舗の認証を受けます。";
     nextCta = {
       href: "/player/profile",
       label: locale === "en" ? "Apply for Promotion"

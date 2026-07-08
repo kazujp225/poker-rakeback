@@ -5,7 +5,6 @@ import { z } from "zod"
 import { db } from "@/lib/db"
 import { requireAuth } from "@/lib/auth/require-role"
 import {
-  zAlphaUpper,
   zDateOfBirth,
   zPassword,
 } from "@/lib/validations/common"
@@ -32,7 +31,6 @@ export async function getMyPlayerProfile() {
 }
 
 const initialRegistrationSchema = z.object({
-  realName: zAlphaUpper,
   dateOfBirth: zDateOfBirth,
   password: z.string().optional(),
   phone: z.string().trim().max(32, "電話番号は32文字以内").optional(),
@@ -50,14 +48,13 @@ export async function completeInitialRegistration(formData: FormData): Promise<A
 
   const player = await db.player.findUnique({
     where: { id: user.id },
-    select: { realNameAlpha: true, dateOfBirth: true },
+    select: { dateOfBirth: true },
   })
   if (!player) {
     return { success: false, error: "プレイヤーが見つかりません" }
   }
 
   const raw = {
-    realName: formData.get("realName"),
     dateOfBirth: formData.get("dateOfBirth"),
     password: formData.get("password"),
     phone: formData.get("phone") || undefined,
@@ -75,7 +72,7 @@ export async function completeInitialRegistration(formData: FormData): Promise<A
 
   const password = parsed.data.password?.trim() ?? ""
   const fieldErrors: Record<string, string> = {}
-  const isInitialIncomplete = !player.realNameAlpha || !player.dateOfBirth
+  const isInitialIncomplete = !player.dateOfBirth
   if (isInitialIncomplete || password.length > 0) {
     const passwordResult = zPassword.safeParse(password)
     if (!passwordResult.success) {
@@ -91,7 +88,6 @@ export async function completeInitialRegistration(formData: FormData): Promise<A
   await db.player.update({
     where: { id: user.id },
     data: {
-      realNameAlpha: parsed.data.realName,
       dateOfBirth: parsed.data.dateOfBirth,
       phone: parsed.data.phone?.trim() || null,
       ...(passwordHash ? { passwordHash } : {}),

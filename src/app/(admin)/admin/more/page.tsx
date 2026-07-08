@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useMockStore } from "@/lib/mock-store/provider";
 import { PageContainer, PageHeader } from "@/components/ui/page";
@@ -13,7 +12,7 @@ const sections: { title: string; items: Item[] }[] = [
   {
     title: "運用",
     items: [
-      { href: "/admin/kyc-verifications", label: "本人確認（KYC）", description: "新規プレイヤーのパスポート写真確認・承認" },
+      { href: "/admin/promo-applications", label: "プロモ申請承認", description: "本名・パスポート画像・航空券画像を確認して承認" },
       { href: "/admin/point-exchanges", label: "ポイント交換承認", description: "プレイヤーからの交換リクエスト承認" },
       { href: "/admin/movements", label: "テーブル移動履歴", description: "全プレイヤー横断のテーブル移動履歴を検索・確認" },
     ],
@@ -48,18 +47,6 @@ export default function AdminMorePage() {
   const { state } = useMockStore();
   const pendingExchanges = state.exchangeRequests.filter((r) => r.status === "requested").length;
 
-  const [pendingKyc, setPendingKyc] = useState(0);
-  useEffect(() => {
-    fetch("/api/kyc/list")
-      .then((res) => res.json())
-      .then((data) => {
-        if (data?.records) {
-          setPendingKyc(data.records.filter((r: { status: string }) => r.status === "pending").length);
-        }
-      })
-      .catch(() => {});
-  }, []);
-
   return (
     <PageContainer>
       <PageHeader title="その他" description="管理者機能の一覧" />
@@ -73,7 +60,6 @@ export default function AdminMorePage() {
               {s.items.map((it) => {
                 const badge =
                   (it.href === "/admin/point-exchanges" && pendingExchanges > 0) ? pendingExchanges
-                  : (it.href === "/admin/kyc-verifications" && pendingKyc > 0) ? pendingKyc
                   : null;
                 return (
                   <Link key={it.href} href={it.href}>

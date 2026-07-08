@@ -6,12 +6,10 @@ import { useMockStore } from "@/lib/mock-store/provider";
 import { INK, PINK, SURFACE_MUTED, headingEn, BORDER, inputCls } from "@/lib/theme";
 import { toast } from "@/components/ui/toaster";
 import { MockResetButton } from "@/components/mock-reset-button";
-import { KycCard } from "./_components/kyc-card";
 import { Tier2Card } from "./_components/tier2-card";
 import { PlayerCardsCard } from "./_components/player-cards-card";
 import { registerPlayerCard } from "@/lib/actions/player-cards";
 import { completeInitialRegistration, getMyPlayerProfile } from "@/lib/actions/players";
-import { getMyKycVerification } from "@/lib/actions/kyc";
 import { getApprovedRoomsForPlayer } from "@/lib/actions/sessions";
 import { useI18n } from "@/lib/i18n";
 
@@ -21,13 +19,11 @@ export default function ProfilePage() {
   const { auth } = state;
 
   const [player, setPlayer] = useState<any>(null);
-  const [kycVerification, setKycVerification] = useState<any>(null);
   const [application, setApplication] = useState<any>(null);
   const [shopApprovals, setShopApprovals] = useState<any[]>([]);
   const [approvedRooms, setApprovedRooms] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [initialValues, setInitialValues] = useState({
-    realName: "",
     dateOfBirth: "",
     phone: "",
     password: "",
@@ -58,21 +54,18 @@ export default function ProfilePage() {
   async function loadProfile() {
     setIsLoading(true);
     try {
-      const [profileData, kycData, approvedRoomsData] = await Promise.all([
+      const [profileData, approvedRoomsData] = await Promise.all([
         getMyPlayerProfile(),
-        getMyKycVerification(),
         getApprovedRoomsForPlayer(playerId),
       ]);
       setPlayer(profileData);
       if (profileData) {
         setInitialValues({
-          realName: profileData.realNameAlpha ?? "",
           dateOfBirth: profileData.dateOfBirth ?? "",
           phone: profileData.phone ?? "",
           password: "",
         });
       }
-      setKycVerification(kycData);
       setApprovedRooms(approvedRoomsData);
 
       const res = await fetch("/api/promo/me");
@@ -121,7 +114,7 @@ export default function ProfilePage() {
     return ["1. 仮登録", "2. プロモ申込", "3. プレイヤーズカード"];
   };
   const stepLabels = getStepLabels();
-  const initialRegistrationComplete = Boolean(player.realNameAlpha && player.dateOfBirth);
+  const initialRegistrationComplete = Boolean(player.dateOfBirth);
 
   const getCompletedText = () => {
     if (locale === "en") return "COMPLETED";
@@ -201,7 +194,7 @@ export default function ProfilePage() {
         <p className="text-[13px] opacity-50 mb-4">
           {initialRegistrationComplete
             ? getStep1Desc()
-            : "仮登録が完了しました。本名・生年月日・ログイン用パスワードを登録すると次のステップへ進めます。"}
+            : "仮登録が完了しました。生年月日・ログイン用パスワードを登録すると次のステップへ進めます。本名はプロモ申請時に提出します。"}
         </p>
         <form
           className="grid md:grid-cols-2 gap-4"
@@ -211,7 +204,6 @@ export default function ProfilePage() {
             setInitialErrors({});
 
             const formData = new FormData();
-            formData.set("realName", initialValues.realName);
             formData.set("dateOfBirth", initialValues.dateOfBirth);
             formData.set("phone", initialValues.phone);
             formData.set("password", initialValues.password);
@@ -231,7 +223,6 @@ export default function ProfilePage() {
                 p.id === playerId
                   ? {
                       ...p,
-                      realNameAlpha: initialValues.realName,
                       dateOfBirth: initialValues.dateOfBirth,
                       phone: initialValues.phone || undefined,
                     }
@@ -241,17 +232,6 @@ export default function ProfilePage() {
             await loadProfile();
           }}
         >
-          <div>
-            <label className="text-[10px] font-black tracking-[0.18em] mb-2 block" style={{ color: PINK }}>{t("real_name")}</label>
-            <input
-              className={inputCls}
-              style={{ borderColor: initialErrors.realName ? "#dc1e32" : BORDER, background: "transparent", color: INK }}
-              value={initialValues.realName}
-              onChange={(e) => setInitialValues((prev) => ({ ...prev, realName: e.target.value.toUpperCase() }))}
-              placeholder="TARO YAMADA"
-            />
-            {initialErrors.realName && <p className="mt-1 text-[11px] font-bold" style={{ color: "#dc1e32" }}>{initialErrors.realName}</p>}
-          </div>
           <div>
             <label className="text-[10px] font-black tracking-[0.18em] mb-2 block" style={{ color: PINK }}>{t("dob")}</label>
             <input
@@ -315,24 +295,11 @@ export default function ProfilePage() {
         </form>
       </div>
 
-      {/* KYC: Identity verification */}
-      <KycCard
-        playerId={playerId}
-        kyc={kycVerification}
-        onMockSubmit={() => {
-          loadProfile();
-        }}
-      />
-
       {/* Stage 2: Promo application */}
       <Tier2Card
         player={player}
         application={application}
         shopApprovals={shopApprovals}
-        kycApproved={kycVerification?.status === "approved"}
-        onMockSubmit={() => {
-          loadProfile();
-        }}
       />
 
       {/* Stage 3: Player cards */}

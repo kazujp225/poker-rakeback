@@ -3,6 +3,7 @@ import { requirePlayer } from "@/lib/auth/require-role";
 import { db } from "@/lib/db";
 import { getSupabaseAdmin, KYC_BUCKET } from "@/lib/supabase-storage";
 import { nanoid } from "nanoid";
+import { zAlphaUpper } from "@/lib/validations/common";
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
 const ALLOWED_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
@@ -18,11 +19,20 @@ export async function POST(req: NextRequest) {
     const playerId = user.id;
 
     const formData = await req.formData();
+    const realName = formData.get("realName") as string;
     const countryId = formData.get("countryId") as string;
     const visitStartDate = formData.get("visitStartDate") as string;
     const visitEndDate = formData.get("visitEndDate") as string;
     const passportFile = formData.get("passport") as File | null;
     const flightFile = formData.get("flight") as File | null;
+
+    const parsedRealName = zAlphaUpper.safeParse(realName);
+    if (!parsedRealName.success) {
+      return NextResponse.json(
+        { error: parsedRealName.error.issues[0]?.message ?? "本名を確認してください" },
+        { status: 400 },
+      );
+    }
 
     if (!countryId || !visitStartDate || !visitEndDate) {
       return NextResponse.json({ error: "必須項目が不足しています" }, { status: 400 });
@@ -65,23 +75,28 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: `フライトチケットアップロード失敗: ${fErr.message}` }, { status: 500 });
     }
 
-    // Create DB record
-    const app = await db.promoApplication.create({
-      data: {
-        playerId,
-        countryId,
-        passportImageKey: passportKey,
-        flightTicketImageKey: flightKey,
-        visitStartDate,
-        visitEndDate,
-        adminStatus: "pending",
-      },
-    });
+    const app = await db.$transaction(async (tx) => {
+      const created = await tx.promoApplication.create({
+        data: {
+          playerId,
+          countryId,
+          passportImageKey: passportKey,
+          flightTicketImageKey: flightKey,
+          visitStartDate,
+          visitEndDate,
+          adminStatus: "pending",
+        },
+      });
 
-    // Update player registration stage
-    await db.player.update({
-      where: { id: playerId },
-      data: { registrationStage: "tier2_applied" },
+      await tx.player.update({
+        where: { id: playerId },
+        data: {
+          realNameAlpha: parsedRealName.data,
+          registrationStage: "tier2_applied",
+        },
+      });
+
+      return created;
     });
 
     return NextResponse.json({ success: true, id: app.id });

@@ -28,19 +28,12 @@ export default function AdminDashboardPage() {
   const pendingExchanges = state.exchangeRequests.filter((r) => r.status === "requested");
 
   const [dbPlayers, setDbPlayers] = useState<PlayerRow[]>([]);
-  const [dbPendingKyc, setDbPendingKyc] = useState(0);
   const [dbPendingPromos, setDbPendingPromos] = useState(0);
 
   useEffect(() => {
     fetch("/api/players/list")
       .then((res) => res.json())
       .then((data) => { if (data?.players) setDbPlayers(data.players); })
-      .catch(() => {});
-    fetch("/api/kyc/list")
-      .then((res) => res.json())
-      .then((data) => {
-        if (data?.records) setDbPendingKyc(data.records.filter((r: { status: string }) => r.status === "pending").length);
-      })
       .catch(() => {});
     fetch("/api/promo/list")
       .then((res) => res.json())
@@ -66,11 +59,10 @@ export default function AdminDashboardPage() {
     <PageContainer>
       <PageHeader title="ダッシュボード" description="全体サマリーと直近の動き" />
 
-      <div className="grid gap-3 grid-cols-2 md:grid-cols-7 mb-8">
+      <div className="grid gap-3 grid-cols-2 md:grid-cols-6 mb-8">
         <StatCard label="登録プレイヤー" value={activePlayers.length} tone="info" />
         <StatCard label="稼働中プレイヤー" value={runningPlayersCount} tone="success" />
         <StatCard label="本日付与予定" value={todayPendingPoints} tone="success" />
-        <StatCard label="KYC 承認待ち" value={dbPendingKyc} tone="warning" />
         <StatCard label="プロモ 承認待ち" value={dbPendingPromos} tone="warning" />
         <StatCard label="ポイント承認待ち" value={pendingPoints.length} tone="warning" />
         <StatCard label="交換申請" value={pendingExchanges.length} tone="danger" />

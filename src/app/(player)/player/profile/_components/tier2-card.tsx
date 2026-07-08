@@ -2,10 +2,10 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useMockStore } from "@/lib/mock-store/provider";
-import { INK, PINK, SURFACE_MUTED, SURFACE_TRANSPARENT, BORDER, inputCls } from "@/lib/theme";
+import { INK, PINK, SURFACE_MUTED, BORDER, inputCls } from "@/lib/theme";
 import { toast } from "@/components/ui/toaster";
 import { validateImageFile } from "@/lib/utils/file-validation";
-import { zIsoDate } from "@/lib/validations/common";
+import { zAlphaUpper, zIsoDate } from "@/lib/validations/common";
 import type { Player, PromoApplication } from "@/lib/mock-store/types";
 
 type DbApplication = {
@@ -26,8 +26,6 @@ export function Tier2Card({
   player,
   application,
   shopApprovals,
-  kycApproved = false,
-  onMockSubmit,
 }: {
   player: Player;
   application: PromoApplication | undefined;
@@ -37,10 +35,9 @@ export function Tier2Card({
     shopStatus: "pending" | "approved" | "rejected";
     rejectReason?: string;
   }>;
-  kycApproved?: boolean;
-  onMockSubmit: (countryId: string, visitStart: string, visitEnd: string) => void;
 }) {
   const { state } = useMockStore();
+  const [realName, setRealName] = useState(player.realNameAlpha ?? "");
   const [countryId, setCountryId] = useState("c-ph");
   const [visitStart, setVisitStart] = useState("");
   const [visitEnd, setVisitEnd] = useState("");
@@ -80,7 +77,12 @@ export function Tier2Card({
 
     const passportFile = passportRef.current?.files?.[0];
     const flightFile = flightRef.current?.files?.[0];
+    const parsedRealName = zAlphaUpper.safeParse(realName);
 
+    if (!parsedRealName.success) {
+      toast(parsedRealName.error.issues[0]?.message ?? "本名を確認してください", "danger");
+      return;
+    }
     if (!visitStart || !visitEnd || !passportFile || !flightFile) {
       toast("すべての項目を入力してください", "danger");
       return;
@@ -110,6 +112,7 @@ export function Tier2Card({
     setSubmitting(true);
     try {
       const formData = new FormData();
+      formData.append("realName", parsedRealName.data);
       formData.append("countryId", countryId);
       formData.append("visitStartDate", visitStart);
       formData.append("visitEndDate", visitEnd);
@@ -162,7 +165,7 @@ export function Tier2Card({
         </span>
       </div>
       <h3 className="text-[18px] font-bold mb-1">プロモ申込</h3>
-      <p className="text-[13px] opacity-50 mb-4">パスポート・フライトチケット画像を提出し、管理者承認と対象店舗の認証を受けます</p>
+      <p className="text-[13px] opacity-50 mb-4">本名・パスポート画像・航空券画像を提出し、管理者承認と対象店舗の認証を受けます</p>
 
       {hasActive && effectiveApp ? (
         <div className="space-y-4">
@@ -228,21 +231,21 @@ export function Tier2Card({
             </div>
           )}
         </div>
-      ) : !kycApproved ? (
-        <div
-          className="rounded-[3px] border px-4 py-5 text-center"
-          style={{ borderColor: "#b8860b", background: "rgba(250,180,0,0.08)" }}
-        >
-          <p className="text-[11px] font-black tracking-[0.14em] mb-1" style={{ color: "#fbbf24" }}>🔒 KYC REQUIRED</p>
-          <p className="text-[14px] font-bold" style={{ color: INK }}>
-            プロモ申し込みはKYC承認後に利用できます
-          </p>
-          <p className="text-[12px] mt-2 opacity-50">
-            上の「本人確認（KYC）」セクションからパスポート写真を提出し、管理者の承認を受けてください。
-          </p>
-        </div>
       ) : (
         <form onSubmit={handleSubmit} className="space-y-4">
+          <div>
+            <label className="text-[10px] font-black tracking-[0.18em] mb-2 block" style={{ color: PINK }}>
+              本名（アルファベット表記） <span className="text-[#c62828]">*</span>
+            </label>
+            <input
+              className={inputCls}
+              style={{ borderColor: "#555", background: "transparent", color: INK }}
+              value={realName}
+              onChange={(e) => setRealName(e.target.value.toUpperCase())}
+              placeholder="TARO YAMADA"
+            />
+            <p className="text-[12px] mt-1 opacity-50">パスポート記載の英字と完全一致させてください</p>
+          </div>
           <div>
             <label className="text-[10px] font-black tracking-[0.18em] mb-2 block" style={{ color: PINK }}>
               訪問予定国 <span className="text-[#c62828]">*</span>

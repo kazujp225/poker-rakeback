@@ -8,7 +8,6 @@ import { useState, useEffect } from "react";
 
 const tabs = [
   { href: "/admin/dashboard", label: "ダッシュ", labelEn: "DASH" },
-  { href: "/admin/kyc-verifications", label: "本人確認", labelEn: "KYC" },
   { href: "/admin/promo-applications", label: "プロモ", labelEn: "PROMO" },
   { href: "/admin/point-approvals", label: "ポイント", labelEn: "POINT" },
   { href: "/admin/content", label: "CMS", labelEn: "CMS" },
