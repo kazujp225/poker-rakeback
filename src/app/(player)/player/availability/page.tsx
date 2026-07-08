@@ -10,6 +10,7 @@ import {
   type PlayerAvailability,
 } from "@/lib/actions/availability";
 import { getActiveCountries } from "@/lib/actions/sessions";
+import { getMyUnapprovedAllocations } from "@/lib/actions/points";
 import { INK, PINK, SURFACE_MUTED, headingEn, BORDER } from "@/lib/theme";
 import { toast } from "@/components/ui/toaster";
 
@@ -43,6 +44,15 @@ function getEndDateWarning(endDate: string): { level: "danger" | "warning" | nul
 }
 
 type Country = Awaited<ReturnType<typeof getActiveCountries>>[number];
+type ActivePromoAllocation = Awaited<ReturnType<typeof getMyUnapprovedAllocations>>[number];
+type PromoApplicationView = {
+  id: string;
+  countryId: string;
+  visitStartDate: string;
+  visitEndDate: string;
+  adminStatus: "pending" | "approved" | "rejected";
+  shopApprovals?: Array<{ roomId: string; shopStatus: string }>;
+};
 
 // ─── メインページ ────────────────────────────────────────────────────────────
 
@@ -51,6 +61,8 @@ export default function AvailabilityPage() {
 
   const [countries, setCountries] = useState<Country[]>([]);
   const [availabilities, setAvailabilities] = useState<PlayerAvailability[]>([]);
+  const [promoApplication, setPromoApplication] = useState<PromoApplicationView | null>(null);
+  const [promoAllocations, setPromoAllocations] = useState<ActivePromoAllocation[]>([]);
   const [activeSession, setActiveSession] = useState<any | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -71,16 +83,20 @@ export default function AvailabilityPage() {
 
   const fetchData = useCallback(async () => {
     if (!playerId) return;
-    const [cs, avs, activeSess] = await Promise.all([
+    const [cs, avs, activeSess, allocations, promoRes] = await Promise.all([
       getActiveCountries(),
       getMyAvailabilities(playerId),
       import("@/lib/actions/sessions").then(({ getActiveSessionWithDetails }) =>
         getActiveSessionWithDetails(playerId)
       ),
+      getMyUnapprovedAllocations().catch(() => []),
+      fetch("/api/promo/me").then((res) => res.json()).catch(() => ({ application: null })),
     ]);
     setCountries(cs);
     setAvailabilities(avs);
     setActiveSession(activeSess);
+    setPromoAllocations(allocations.filter((a) => a.status === "active"));
+    setPromoApplication(promoRes?.application ?? null);
     if (cs.length > 0 && !countryId) setCountryId(cs[0].id);
   }, [playerId, countryId]);
 
@@ -156,6 +172,10 @@ export default function AvailabilityPage() {
     background: "#0B0E11",
     color: INK,
   };
+  const approvedShopCount = promoApplication?.shopApprovals?.filter((s) => s.shopStatus === "approved").length ?? 0;
+  const applicationCountry = promoApplication
+    ? countries.find((c) => c.id === promoApplication.countryId)
+    : null;
 
   return (
     <div className="min-h-screen" style={{ background: "#0B0E11", color: INK }}>
@@ -175,6 +195,75 @@ export default function AvailabilityPage() {
           <p className="mt-2 text-[13px] leading-6" style={{ opacity: 0.72 }}>
             訪問予定の日程と時間帯を登録。終了日から1週間の猶予期間があります。
           </p>
+        </div>
+
+        {/* ── 適用中プロモ ── */}
+        <div className="mb-8 rounded-[6px] border p-5" style={{ borderColor: `${BORDER}99`, background: "transparent" }}>
+          <div className="flex items-center justify-between gap-3 mb-3">
+            <div>
+              <p className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>
+                ACTIVE PROMO
+              </p>
+              <h2 className="mt-1 text-[16px] font-black">適用中のプロモーション</h2>
+            </div>
+            <span
+              className="rounded-full border px-3 py-1 text-[10px] font-black"
+              style={{
+                borderColor: `${BORDER}99`,
+                color: promoAllocations.length > 0 || promoApplication?.adminStatus === "approved" ? "#9EF0B7" : `${INK}80`,
+              }}
+            >
+              {promoAllocations.length > 0 || promoApplication?.adminStatus === "approved" ? "適用中" : "未適用"}
+            </span>
+          </div>
+
+          {promoAllocations.length > 0 ? (
+            <div className="space-y-3">
+              {promoAllocations.map((promo) => {
+                const completed = Math.min(promo.completedHours, promo.requiredHours);
+                const progress = promo.requiredHours > 0
+                  ? Math.min(100, Math.round((completed / promo.requiredHours) * 100))
+                  : 0;
+                return (
+                  <div key={promo.id} className="rounded-[4px] border p-3" style={{ borderColor: `${BORDER}55` }}>
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <p className="text-[13px] font-black">{promo.promotionId}</p>
+                        <p className="mt-1 text-[12px]" style={{ opacity: 0.58 }}>
+                          {completed}h / {promo.requiredHours}h 消化
+                        </p>
+                      </div>
+                      <div className="text-right">
+                        <p className="text-[14px] font-black tabular-nums">{promo.remainingPoints.toLocaleString()}pt</p>
+                        <p className="text-[10px] font-bold" style={{ opacity: 0.5 }}>残り</p>
+                      </div>
+                    </div>
+                    <div className="mt-3 h-1.5 rounded-full overflow-hidden" style={{ background: "rgba(255,255,255,0.08)" }}>
+                      <div className="h-full rounded-full" style={{ width: `${progress}%`, background: PINK }} />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          ) : promoApplication?.adminStatus === "approved" ? (
+            <div className="rounded-[4px] border p-3" style={{ borderColor: `${BORDER}55` }}>
+              <p className="text-[13px] font-black">{applicationCountry?.name ?? "承認済みプロモ申込"}</p>
+              <p className="mt-1 text-[12px]" style={{ opacity: 0.58 }}>
+                対象期間: {formatDate(promoApplication.visitStartDate)} 〜 {formatDate(promoApplication.visitEndDate)}
+              </p>
+              <p className="mt-1 text-[12px]" style={{ opacity: 0.58 }}>
+                店舗承認: {approvedShopCount}件
+              </p>
+            </div>
+          ) : promoApplication?.adminStatus === "pending" ? (
+            <p className="text-[13px] leading-6" style={{ opacity: 0.62 }}>
+              プロモ申込は管理者確認中です。承認後、この画面で適用内容を確認できます。
+            </p>
+          ) : (
+            <p className="text-[13px] leading-6" style={{ opacity: 0.62 }}>
+              現在適用中のプロモーションはありません。プロモ申込後、承認された内容がここに表示されます。
+            </p>
+          )}
         </div>
 
         {/* ── 入力フォーム ── */}
