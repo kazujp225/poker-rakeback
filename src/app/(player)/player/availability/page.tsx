@@ -22,6 +22,12 @@ const SLOT_LABEL: Record<string, string> = {
   evening: "夜間",
   night: "深夜",
 };
+const SLOT_TIME_RANGE: Record<string, string> = {
+  morning: "06:00-12:00",
+  afternoon: "12:00-18:00",
+  evening: "18:00-24:00",
+  night: "00:00-06:00",
+};
 const ALL_SLOTS = ["morning", "afternoon", "evening", "night"] as const;
 
 function formatDate(iso: string) {
@@ -322,11 +328,11 @@ export default function AvailabilityPage() {
               <label className="block text-[12px] font-black mb-2">
                 時間帯（複数選択可） <span style={{ color: PINK }}>*</span>
               </label>
-              <div className="flex flex-wrap gap-2">
+              <div className="grid grid-cols-2 gap-2">
                 {ALL_SLOTS.map((s) => (
                   <label
                     key={s}
-                    className="inline-flex items-center gap-1.5 rounded-full border px-4 h-10 cursor-pointer transition-colors"
+                    className="flex min-h-[58px] cursor-pointer items-center justify-between gap-2 rounded-[6px] border px-4 py-2 transition-colors"
                     style={{
                       borderColor: slots[s] ? PINK : "#555",
                       background: slots[s] ? PINK : "transparent",
@@ -339,10 +345,22 @@ export default function AvailabilityPage() {
                       onChange={(e) => setSlots((prev) => ({ ...prev, [s]: e.target.checked }))}
                       className="sr-only"
                     />
-                    <span className="text-[12px] font-black">{SLOT_LABEL[s]}</span>
+                    <span className="flex flex-col">
+                      <span className="text-[13px] font-black">{SLOT_LABEL[s]}</span>
+                      <span className="text-[10px] font-bold" style={{ opacity: slots[s] ? 0.82 : 0.55 }}>
+                        {SLOT_TIME_RANGE[s]}
+                      </span>
+                    </span>
+                    <span
+                      className="h-2.5 w-2.5 rounded-full"
+                      style={{ background: slots[s] ? "#fff" : "#555" }}
+                    />
                   </label>
                 ))}
               </div>
+              <p className="mt-2 text-[11px] leading-5" style={{ opacity: 0.55 }}>
+                午前 06:00-12:00 / 午後 12:00-18:00 / 夜間 18:00-24:00 / 深夜 00:00-06:00
+              </p>
             </div>
 
             <button
@@ -413,6 +431,7 @@ export default function AvailabilityPage() {
                               style={{ background: PINK, color: "#FFF8F6" }}
                             >
                               {SLOT_LABEL[s] ?? s}
+                              <span className="ml-1 font-bold opacity-80">{SLOT_TIME_RANGE[s] ?? ""}</span>
                             </span>
                           ))}
                         </div>
