@@ -200,6 +200,7 @@ export default function AvailabilityPage() {
           </h1>
           <p className="mt-2 text-[13px] leading-6" style={{ opacity: 0.72 }}>
             訪問予定の日程と時間帯を登録。終了日から7日以内であれば予定を変更できます。
+            予定を登録すると、店舗側が来店予定を把握でき、プロモーション対象として管理されます。
           </p>
         </div>
 
