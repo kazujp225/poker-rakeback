@@ -203,16 +203,6 @@ export default function AvailabilityPage() {
           </p>
         </div>
 
-        {/* ── 予定登録の目的 ── */}
-        <div className="mb-8 rounded-[6px] border px-4 py-3" style={{ borderColor: `${BORDER}99`, background: "rgba(255,255,255,0.03)" }}>
-          <p className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>
-            WHY REGISTER?
-          </p>
-          <p className="mt-2 text-[13px] leading-6" style={{ opacity: 0.72 }}>
-            予定を登録すると、店舗側が来店予定を把握できます。プロモーション対象として管理されます。
-          </p>
-        </div>
-
         {/* ── 適用中プロモ ── */}
         <div className="mb-8 rounded-[6px] border p-5" style={{ borderColor: `${BORDER}99`, background: "transparent" }}>
           <div className="flex items-center justify-between gap-3 mb-3">
@@ -287,6 +277,9 @@ export default function AvailabilityPage() {
           <div className="text-[10px] font-black tracking-[0.18em] mb-4" style={{ color: PINK }}>
             NEW ENTRY
           </div>
+          <p className="mb-4 text-[12px] leading-6" style={{ opacity: 0.62 }}>
+            登録した予定は、店舗側の来店予定確認とプロモーション管理に使われます。
+          </p>
           <form onSubmit={handleAdd}>
             {/* 訪問国 */}
             <div className="mb-4">
