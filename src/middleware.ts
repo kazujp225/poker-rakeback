@@ -20,6 +20,12 @@ const ROLE_PREFIX_MAP: Record<string, Role> = {
 
 const { auth } = NextAuth(authConfig)
 
+function currentOrigin(req: Parameters<Parameters<typeof auth>[0]>[0]) {
+  const host = req.headers.get("host") ?? req.nextUrl.host
+  const proto = req.headers.get("x-forwarded-proto") ?? req.nextUrl.protocol.replace(":", "") ?? "http"
+  return `${proto}://${host}`
+}
+
 export default auth((req) => {
   const { pathname } = req.nextUrl
 
@@ -29,7 +35,7 @@ export default auth((req) => {
 
   const session = req.auth
   if (!session?.user) {
-    const loginUrl = new URL("/login", req.url)
+    const loginUrl = new URL("/login", currentOrigin(req))
     loginUrl.searchParams.set("callbackUrl", pathname)
     return NextResponse.redirect(loginUrl)
   }
@@ -38,7 +44,8 @@ export default auth((req) => {
   for (const [prefix, requiredRole] of Object.entries(ROLE_PREFIX_MAP)) {
     if (pathname.startsWith(prefix)) {
       if (userRole !== requiredRole && userRole !== "admin") {
-        return NextResponse.redirect(new URL("/login", req.url))
+        const loginUrl = new URL("/login", currentOrigin(req))
+        return NextResponse.redirect(loginUrl)
       }
     }
   }
