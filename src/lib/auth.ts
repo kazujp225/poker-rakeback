@@ -3,14 +3,81 @@ import Credentials from "next-auth/providers/credentials"
 import { z } from "zod"
 import bcrypt from "bcryptjs"
 import { authConfig } from "@/lib/auth.config"
-import type { Role } from "@/lib/types/role"
 
 const loginSchema = z.object({
   email: z.string().email(),
   password: z.string().min(1),
 })
 
+import type { Role } from "@/lib/types/role"
 export type { Role }
+
+const LOCAL_DEMO_PASSWORD = "password123"
+
+const LOCAL_DEMO_USERS: Record<
+  string,
+  { id: string; name: string; role: Role; scopeId?: string }
+> = {
+  "admin@example.com": {
+    id: "admin-ichiro",
+    name: "管理者 一郎",
+    role: "admin",
+  },
+  "staff@metrocard.ph": {
+    id: "staff-metro",
+    name: "Metro Card Club",
+    role: "shop_staff",
+    scopeId: "room-metro",
+  },
+  "staff@solaire.ph": {
+    id: "staff-solaire",
+    name: "Solaire Poker Room",
+    role: "shop_staff",
+    scopeId: "room-solaire",
+  },
+  "staff@rwm.ph": {
+    id: "staff-rwm",
+    name: "Resorts World Manila",
+    role: "shop_staff",
+    scopeId: "room-rwm",
+  },
+  "taro@example.com": {
+    id: "p-taro",
+    name: "taro_poker",
+    role: "player",
+  },
+  "hanako@example.com": {
+    id: "p-hanako",
+    name: "hanako_aces",
+    role: "player",
+  },
+  "kenta@example.com": {
+    id: "p-kenta",
+    name: "kenta_bluff",
+    role: "player",
+  },
+  "newbie@example.com": {
+    id: "p-newbie",
+    name: "new_player",
+    role: "player",
+  },
+}
+
+function getLocalDemoUser(email: string, password: string) {
+  if (process.env.NODE_ENV === "production") return null
+  if (password !== LOCAL_DEMO_PASSWORD) return null
+
+  const demo = LOCAL_DEMO_USERS[email.toLowerCase()]
+  if (!demo) return null
+
+  return {
+    id: demo.id,
+    email,
+    name: demo.name,
+    role: demo.role,
+    scopeId: demo.scopeId,
+  }
+}
 
 export type SessionUser = {
   id: string
@@ -18,17 +85,6 @@ export type SessionUser = {
   name: string
   role: Role
   scopeId?: string // roomId for shop_staff
-}
-
-const LOCAL_DEMO_USERS: Record<string, SessionUser> = {
-  "taro@example.com": { id: "p-taro", email: "taro@example.com", name: "taro_poker", role: "player" },
-  "hanako@example.com": { id: "p-hanako", email: "hanako@example.com", name: "hanako_aces", role: "player" },
-  "kenta@example.com": { id: "p-kenta", email: "kenta@example.com", name: "kenta_bluff", role: "player" },
-  "newbie@example.com": { id: "p-newbie", email: "newbie@example.com", name: "new_player", role: "player" },
-  "admin@example.com": { id: "admin-ichiro", email: "admin@example.com", name: "管理者 一郎", role: "admin" },
-  "staff@metrocard.ph": { id: "staff-metro", email: "staff@metrocard.ph", name: "Metro Card Club", role: "shop_staff", scopeId: "room-metro" },
-  "staff@solaire.ph": { id: "staff-solaire", email: "staff@solaire.ph", name: "Solaire Poker Room", role: "shop_staff", scopeId: "room-solaire" },
-  "staff@rwm.ph": { id: "staff-rwm", email: "staff@rwm.ph", name: "Resorts World Manila", role: "shop_staff", scopeId: "room-rwm" },
 }
 
 declare module "next-auth" {
@@ -50,17 +106,19 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         password: { label: "Password", type: "password" },
       },
       async authorize(credentials) {
+        const rawEmail =
+          typeof credentials?.email === "string" ? credentials.email : ""
+        const rawPassword =
+          typeof credentials?.password === "string" ? credentials.password : ""
+
+        const localDemoUser = getLocalDemoUser(rawEmail, rawPassword)
+        if (localDemoUser) return localDemoUser
+
         try {
           const parsed = loginSchema.safeParse(credentials)
           if (!parsed.success) return null
 
           const { email, password } = parsed.data
-          const normalizedEmail = email.toLowerCase()
-
-          if (process.env.NODE_ENV !== "production" && password === "password123") {
-            const demoUser = LOCAL_DEMO_USERS[normalizedEmail]
-            if (demoUser) return demoUser
-          }
 
           const { db } = await import("@/lib/db")
 
@@ -109,7 +167,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
 
           return null
         } catch {
-          return null
+          return getLocalDemoUser(rawEmail, rawPassword)
         }
       },
     }),
