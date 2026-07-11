@@ -191,10 +191,15 @@ export default function TicketsPage() {
             {tab === "available" && (
               <Link
                 href="/player/exchange"
-                className="inline-block mt-4 text-[12px] font-bold"
-                style={{ color: PINK }}
+                className="mt-4 inline-flex items-center gap-2 rounded-full border px-4 py-2 text-[12px] font-black tracking-[0.06em] transition-transform hover:-translate-y-0.5"
+                style={{
+                  background: PINK,
+                  color: "#FFF8F6",
+                  borderColor: "rgba(255,255,255,0.14)",
+                }}
               >
-                ポイント交換へ →
+                ポイント交換へ
+                <span aria-hidden="true">→</span>
               </Link>
             )}
           </div>
@@ -324,11 +329,12 @@ export default function TicketsPage() {
         <div className="mt-8 text-center">
           <Link
             href="/player/exchange"
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-[12px] font-bold transition-all hover:scale-105 active:scale-95"
+            className="inline-flex items-center gap-2 rounded-full border px-5 py-2.5 text-[12px] font-black tracking-[0.06em] transition-transform hover:-translate-y-0.5"
             style={{
-              background: "rgba(255,255,255,0.06)",
-              border: "1px solid rgba(255,255,255,0.1)",
-              color: "rgba(255,255,255,0.6)",
+              background: PINK,
+              border: "1px solid rgba(255,255,255,0.14)",
+              color: "#FFF8F6",
+              boxShadow: "0 6px 18px rgba(232,25,44,0.22)",
             }}
           >
             <span>💱</span>
