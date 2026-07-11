@@ -159,6 +159,13 @@ export default function AdminCampaignsPage() {
   const selectedCampaign = campaigns.find((c) => c.id === selectedCampaignId);
   const rulesOfSelected = selectedCampaign?.rules ?? [];
 
+  const pointsPerHour = useMemo(() => {
+    if (ruleType !== "continuous") return null;
+    if (!Number.isFinite(minutesPerPoint) || !Number.isFinite(pointsPerUnit)) return null;
+    if (minutesPerPoint <= 0 || pointsPerUnit <= 0) return null;
+    return (60 / minutesPerPoint) * pointsPerUnit;
+  }, [ruleType, minutesPerPoint, pointsPerUnit]);
+
   return (
     <PageContainer>
       <PageHeader
@@ -393,6 +400,14 @@ export default function AdminCampaignsPage() {
                 disabled={isProcessing}
               />
             </FormRow>
+            {pointsPerHour !== null && (
+              <div className="rounded-[6px] border border-[#D1D5DB] bg-[#0F172A] px-3 py-2">
+                <p className="text-[11px] text-[#9CA3AF]">計算結果（リアルタイム）</p>
+                <p className="mt-1 text-[14px] font-semibold text-[#93B5FF]">
+                  1時間あたり {pointsPerHour % 1 === 0 ? pointsPerHour.toFixed(0) : pointsPerHour.toFixed(2)}pt
+                </p>
+              </div>
+            )}
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
