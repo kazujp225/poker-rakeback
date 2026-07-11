@@ -28,7 +28,7 @@ export function buildSeed(): MockState {
     tables: [
       { id: "table-room-metro-1", roomId: "room-metro", name: "Table 1", seatCount: 9, sortOrder: 1, status: "active" },
       { id: "table-room-metro-2", roomId: "room-metro", name: "Table 2", seatCount: 9, sortOrder: 2, status: "active" },
-      { id: "table-room-metro-3", roomId: "room-metro", name: "Table 3", seatCount: 9, sortOrder: 3, status: "active" },
+      { id: "table-room-metro-3", roomId: "room-metro", name: "Table 3", seatCount: 11, sortOrder: 3, status: "active" },
       { id: "table-room-solaire-1", roomId: "room-solaire", name: "Table A", seatCount: 9, sortOrder: 1, status: "active" },
       { id: "table-room-solaire-2", roomId: "room-solaire", name: "Table B", seatCount: 9, sortOrder: 2, status: "active" },
       { id: "table-room-rwm-1", roomId: "room-rwm", name: "Table 01", seatCount: 9, sortOrder: 1, status: "active" },

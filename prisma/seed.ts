@@ -85,7 +85,7 @@ async function main() {
     await prisma.pokerTable.upsert({
       where: { id: `table-${t.roomId}-${t.sortOrder}` },
       update: {},
-      create: { id: `table-${t.roomId}-${t.sortOrder}`, ...t, seatCount: 9 },
+      create: { id: `table-${t.roomId}-${t.sortOrder}`, ...t, seatCount: t.roomId === metro.id && t.sortOrder === 3 ? 11 : 9 },
     })
   }
 
