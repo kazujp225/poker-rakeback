@@ -118,13 +118,31 @@ export default function ExchangePage() {
           <p className="mt-2 text-[13px] leading-6" style={{ opacity: 0.72 }}>
             宿泊・食事券などへの交換リクエスト
           </p>
-          <Link
-            href="/player/tickets"
-            className="inline-flex items-center gap-1.5 mt-3 text-[12px] font-bold transition-opacity hover:opacity-80"
-            style={{ color: PINK }}
-          >
-            🎫 マイチケットを見る →
-          </Link>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <Link
+              href="/player/points"
+              className="inline-flex items-center gap-2 rounded-full border px-4 py-2 text-[12px] font-black tracking-[0.06em] transition-transform hover:-translate-y-0.5"
+              style={{
+                background: "transparent",
+                color: INK,
+                borderColor: BORDER,
+              }}
+            >
+              ← 戻る
+            </Link>
+            <Link
+              href="/player/tickets"
+              className="inline-flex items-center gap-2 rounded-full border px-4 py-2 text-[12px] font-black tracking-[0.06em] transition-transform hover:-translate-y-0.5"
+              style={{
+                background: PINK,
+                color: "#FFF8F6",
+                borderColor: "rgba(255,255,255,0.14)",
+              }}
+            >
+              交換済みチケットを見る
+              <span aria-hidden="true">→</span>
+            </Link>
+          </div>
         </div>
 
         {/* Balance Alert */}
