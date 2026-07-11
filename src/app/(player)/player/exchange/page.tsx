@@ -107,13 +107,13 @@ export default function ExchangePage() {
             className="inline-block rounded-full px-3 py-1 text-[10px] font-black tracking-[0.18em]"
             style={{ background: PINK, color: "#FFF8F6" }}
           >
-            EXCHANGE
+            POINT EXCHANGE
           </span>
           <h1
             className="mt-3"
             style={{ ...headingEn, color: INK, fontSize: "clamp(32px, 10vw, 48px)" }}
           >
-            Exchange.
+            Point Exchange.
           </h1>
           <p className="mt-2 text-[13px] leading-6" style={{ opacity: 0.72 }}>
             宿泊・食事券などへの交換リクエスト

@@ -189,10 +189,10 @@ export default function PointsPage() {
           </div>
           <Link
             href="/player/exchange"
-            className="inline-flex h-11 items-center justify-center rounded-full border px-6 text-[12px] font-black tracking-[0.1em]"
+            className="inline-flex h-11 items-center justify-center rounded-full border px-6 text-[12px] font-black tracking-[0.08em]"
             style={{ background: PINK, color: "#FFF8F6", borderColor: BORDER }}
           >
-            EXCHANGE
+            ポイント交換
           </Link>
         </div>
 

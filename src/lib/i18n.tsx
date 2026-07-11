@@ -16,7 +16,7 @@ const translations = {
     "kyc_verification": "KYC認証",
     "promo_verification": "プロモ認証",
     "history": "履歴",
-    "exchange": "交換",
+    "exchange": "ポイント交換",
     "loading": "読み込み中...",
 
     "login_desc": "メールアドレスとパスワードでログイン。ロールはサーバー側で自動判別されます。",
@@ -111,7 +111,7 @@ const translations = {
     "kyc_verification": "KYC",
     "promo_verification": "Promo",
     "history": "History",
-    "exchange": "Exchange",
+    "exchange": "Point Exchange",
     "loading": "Loading...",
 
     "login_desc": "Log in with your email and password. Your role will be automatically detected.",
@@ -186,7 +186,7 @@ const translations = {
     "kyc_verification": "KYC认证",
     "promo_verification": "推广认证",
     "history": "历史记录",
-    "exchange": "兑换",
+    "exchange": "积分兑换",
     "loading": "加载中...",
 
     "login_desc": "使用您的电子邮件和密码登录。系统会自动识别您的角色。",
@@ -258,7 +258,7 @@ const translations = {
     "kyc_verification": "KYC認證",
     "promo_verification": "推廣認證",
     "history": "歷史記錄",
-    "exchange": "兌換",
+    "exchange": "積分兌換",
     "loading": "載入中...",
 
     "login_desc": "使用您的電子郵件和密碼登錄。系統會自動識別您的角色。",
@@ -330,7 +330,7 @@ const translations = {
     "kyc_verification": "KYC 인증",
     "promo_verification": "프로모션 승인",
     "history": "이력",
-    "exchange": "교환",
+    "exchange": "포인트 교환",
     "loading": "로딩 중...",
 
     "login_desc": "이메일과 비밀번호로 로그인하세요. 역할은 서버에서 자동으로 판별됩니다.",
