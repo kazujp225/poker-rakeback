@@ -22,6 +22,11 @@ const pointRuleSchema = z.object({
   status: z.enum(["active", "inactive"]),
 })
 
+const duplicateCampaignSchema = z.object({
+  startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+})
+
 export async function getCampaigns() {
   const user = await requireAuth()
   if (user.role === "player") {
@@ -53,6 +58,60 @@ export async function createCampaign(input: z.infer<typeof campaignSchema>): Pro
     return { success: true, data: { id: item.id } }
   } catch (e) {
     return { success: false, error: "作成に失敗しました" }
+  }
+}
+
+export async function duplicateCampaign(
+  sourceCampaignId: string,
+  input: z.infer<typeof duplicateCampaignSchema>,
+): Promise<ActionResult<{ id: string }>> {
+  await requireAdmin()
+  const parsed = duplicateCampaignSchema.safeParse(input)
+  if (!parsed.success) return { success: false, error: "入力内容を確認してください" }
+  if (parsed.data.startDate > parsed.data.endDate) {
+    return { success: false, error: "開始日は終了日以前にしてください" }
+  }
+
+  try {
+    const source = await db.campaign.findUnique({
+      where: { id: sourceCampaignId },
+      include: { rules: true },
+    })
+
+    if (!source) {
+      return { success: false, error: "複製元のキャンペーンが見つかりません" }
+    }
+
+    const duplicated = await db.$transaction(async (tx) => {
+      const campaign = await tx.campaign.create({
+        data: {
+          name: source.name,
+          description: source.description,
+          startDate: parsed.data.startDate,
+          endDate: parsed.data.endDate,
+          status: "active",
+        },
+      })
+
+      if (source.rules.length > 0) {
+        await tx.pointRule.createMany({
+          data: source.rules.map((rule) => ({
+            campaignId: campaign.id,
+            type: rule.type,
+            targetRoomId: rule.targetRoomId,
+            targetRateLabel: rule.targetRateLabel,
+            params: rule.params,
+            status: rule.status,
+          })),
+        })
+      }
+
+      return campaign
+    })
+
+    return { success: true, data: { id: duplicated.id } }
+  } catch {
+    return { success: false, error: "複製に失敗しました" }
   }
 }
 

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { nanoid } from "nanoid";
 import { useMockStore } from "@/lib/mock-store/provider";
 import { PageContainer, PageHeader, SectionHeader } from "@/components/ui/page";
 import { Card } from "@/components/ui/card";
@@ -11,11 +12,11 @@ import { FieldLabel, FormRow, Input, Select, Textarea } from "@/components/ui/in
 import { toast } from "@/components/ui/toaster";
 import { DataTable, EmptyRow, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { formatJstDate } from "@/lib/mock-store/selectors";
-import type { PointRuleType } from "@/lib/mock-store/types";
-import type { Campaign, PointRule, PokerRoom } from "@/generated/prisma/client";
+import type { Campaign, PointRule, PointRuleType, PokerRoom } from "@/lib/mock-store/types";
 import {
   getCampaigns,
   createCampaign,
+  duplicateCampaign,
   updateCampaign,
   createPointRule,
 } from "@/lib/actions/campaigns";
@@ -25,24 +26,29 @@ type RuleWithCampaign = PointRule;
 type CampaignWithRules = Campaign & { rules: PointRule[] };
 
 export default function AdminCampaignsPage() {
-  const { state } = useMockStore();
+  const { state, setState } = useMockStore();
   if (state.auth.role !== "admin") return null;
 
   const [campaigns, setCampaigns] = useState<CampaignWithRules[]>([]);
   const [rooms, setRooms] = useState<PokerRoom[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isProcessing, setIsProcessing] = useState(false);
+  const [localMode, setLocalMode] = useState(false);
 
   const [campaignOpen, setCampaignOpen] = useState(false);
+  const [duplicateOpen, setDuplicateOpen] = useState(false);
   const [ruleOpen, setRuleOpen] = useState(false);
   const [selectedCampaignId, setSelectedCampaignId] = useState<string>("");
   const [archiveTarget, setArchiveTarget] = useState<Campaign | null>(null);
+  const [duplicateSource, setDuplicateSource] = useState<CampaignWithRules | null>(null);
 
   // campaign form state
   const [cName, setCName] = useState("");
   const [cDesc, setCDesc] = useState("");
   const [cStart, setCStart] = useState("");
   const [cEnd, setCEnd] = useState("");
+  const [duplicateStart, setDuplicateStart] = useState("");
+  const [duplicateEnd, setDuplicateEnd] = useState("");
 
   // rule form state
   const [ruleCampaignId, setRuleCampaignId] = useState<string>("");
@@ -54,6 +60,20 @@ export default function AdminCampaignsPage() {
   const [thresholdMinutes, setThresholdMinutes] = useState(600);
   const [bonusPoints, setBonusPoints] = useState(500);
 
+  function syncFromMockStore() {
+    const mockCampaigns: CampaignWithRules[] = state.campaigns.map((campaign) => ({
+      ...campaign,
+      description: campaign.description ?? undefined,
+      rules: state.pointRules.filter((rule) => rule.campaignId === campaign.id),
+    }));
+    setCampaigns(mockCampaigns);
+    setRooms(state.rooms);
+    if (mockCampaigns.length > 0) {
+      setSelectedCampaignId((prev) => prev || mockCampaigns[0].id);
+      setRuleCampaignId((prev) => prev || mockCampaigns[0].id);
+    }
+  }
+
   async function loadData() {
     setIsLoading(true);
     try {
@@ -61,6 +81,7 @@ export default function AdminCampaignsPage() {
         getCampaigns(),
         getRooms(),
       ]);
+      setLocalMode(false);
       setCampaigns(campaignData);
       setRooms(roomData);
       
@@ -69,8 +90,10 @@ export default function AdminCampaignsPage() {
         setSelectedCampaignId((prev) => prev || campaignData[0].id);
         setRuleCampaignId((prev) => prev || campaignData[0].id);
       }
-    } catch (e) {
-      toast("データの読み込みに失敗しました", "danger");
+    } catch {
+      setLocalMode(true);
+      syncFromMockStore();
+      toast("DATABASE_URL がないため、ローカルモックデータで表示しています", "info");
     } finally {
       setIsLoading(false);
     }
@@ -80,9 +103,45 @@ export default function AdminCampaignsPage() {
     loadData();
   }, []);
 
+  useEffect(() => {
+    if (!localMode) return;
+    syncFromMockStore();
+  }, [localMode, state]);
+
   async function addCampaign() {
     if (!cName.trim() || !cStart || !cEnd) {
       toast("名前・開始日・終了日を入力してください", "warning");
+      return;
+    }
+    if (cStart > cEnd) {
+      toast("開始日は終了日以前にしてください", "warning");
+      return;
+    }
+    if (localMode) {
+      const id = `cp-${nanoid(10)}`;
+      setState((prev) => ({
+        ...prev,
+        campaigns: [
+          {
+            id,
+            name: cName.trim(),
+            description: cDesc.trim() || undefined,
+            startDate: cStart,
+            endDate: cEnd,
+            status: "active",
+            createdAt: new Date().toISOString(),
+          },
+          ...prev.campaigns,
+        ],
+      }));
+      toast("キャンペーンを作成しました", "success");
+      setCampaignOpen(false);
+      setCName("");
+      setCDesc("");
+      setCStart("");
+      setCEnd("");
+      setSelectedCampaignId(id);
+      setRuleCampaignId(id);
       return;
     }
     setIsProcessing(true);
@@ -111,7 +170,89 @@ export default function AdminCampaignsPage() {
     }
   }
 
+  function openDuplicateModal(campaign: CampaignWithRules) {
+    setDuplicateSource(campaign);
+    setDuplicateStart(campaign.startDate);
+    setDuplicateEnd(campaign.endDate);
+    setDuplicateOpen(true);
+  }
+
+  async function addDuplicatedCampaign() {
+    if (!duplicateSource || !duplicateStart || !duplicateEnd) {
+      toast("開始日・終了日を入力してください", "warning");
+      return;
+    }
+    if (duplicateStart > duplicateEnd) {
+      toast("開始日は終了日以前にしてください", "warning");
+      return;
+    }
+    if (localMode) {
+      const campaignId = `cp-${nanoid(10)}`;
+      const createdAt = new Date().toISOString();
+      setState((prev) => ({
+        ...prev,
+        campaigns: [
+          {
+            id: campaignId,
+            name: duplicateSource.name,
+            description: duplicateSource.description ?? undefined,
+            startDate: duplicateStart,
+            endDate: duplicateEnd,
+            status: "active",
+            createdAt,
+          },
+          ...prev.campaigns,
+        ],
+        pointRules: [
+          ...duplicateSource.rules.map((rule) => ({
+            ...rule,
+            id: `pr-${nanoid(10)}`,
+            campaignId,
+            params: { ...rule.params },
+            createdAt,
+          })),
+          ...prev.pointRules,
+        ],
+      }));
+      toast("キャンペーンを複製しました", "success");
+      setDuplicateOpen(false);
+      setSelectedCampaignId(campaignId);
+      setRuleCampaignId(campaignId);
+      setDuplicateSource(null);
+      return;
+    }
+
+    setIsProcessing(true);
+    const result = await duplicateCampaign(duplicateSource.id, {
+      startDate: duplicateStart,
+      endDate: duplicateEnd,
+    });
+    setIsProcessing(false);
+
+    if (result.success && result.data) {
+      toast("キャンペーンを複製しました", "success");
+      setDuplicateOpen(false);
+      setSelectedCampaignId(result.data.id);
+      setRuleCampaignId(result.data.id);
+      setDuplicateSource(null);
+      await loadData();
+    } else {
+      toast(result.error || "複製に失敗しました", "danger");
+    }
+  }
+
   async function endCampaign(c: Campaign) {
+    if (localMode) {
+      setState((prev) => ({
+        ...prev,
+        campaigns: prev.campaigns.map((campaign) =>
+          campaign.id === c.id ? { ...campaign, status: "ended" } : campaign
+        ),
+      }));
+      toast(`${c.name} を終了にしました`, "info");
+      setArchiveTarget(null);
+      return;
+    }
     setIsProcessing(true);
     const result = await updateCampaign(c.id, {
       status: "ended",
@@ -135,6 +276,29 @@ export default function AdminCampaignsPage() {
       ruleType === "continuous"
         ? { minutesPerPoint, pointsPerUnit }
         : { thresholdMinutes, bonusPoints };
+    if (localMode) {
+      setState((prev) => ({
+        ...prev,
+        pointRules: [
+          {
+            id: `pr-${nanoid(10)}`,
+            campaignId: ruleCampaignId,
+            type: ruleType,
+            targetRoomId: ruleRoomId || undefined,
+            targetRateLabel: ruleRateLabel.trim() || undefined,
+            params,
+            status: "active",
+            createdAt: new Date().toISOString(),
+          },
+          ...prev.pointRules,
+        ],
+      }));
+      toast("ポイントルールを追加しました", "success");
+      setRuleOpen(false);
+      setRuleRoomId("");
+      setRuleRateLabel("");
+      return;
+    }
     setIsProcessing(true);
     const result = await createPointRule({
       campaignId: ruleCampaignId,
@@ -181,6 +345,14 @@ export default function AdminCampaignsPage() {
         }
       />
 
+      {localMode && (
+        <Card className="mb-6">
+          <p className="text-[13px] text-[#9CA3AF]">
+            `DATABASE_URL` 未設定のため、この画面はローカルモックデータで動作しています。作成・複製・終了・ルール追加はブラウザ内のモックストアに保存されます。
+          </p>
+        </Card>
+      )}
+
       <SectionHeader title="キャンペーン一覧" />
       {isLoading ? (
         <p className="text-[13px] text-[#6B7280] py-8 text-center">読み込み中...</p>
@@ -221,13 +393,16 @@ export default function AdminCampaignsPage() {
                     {formatJstDate(c.startDate)} 〜 {formatJstDate(c.endDate)} / ルール{rulesCount}件
                   </p>
                 </button>
-                {c.status === "active" && (
-                  <div className="mt-3 flex justify-end">
+                <div className="mt-3 flex justify-end gap-2">
+                  <Button size="sm" variant="secondary" onClick={() => openDuplicateModal(c)} disabled={isProcessing}>
+                    複製
+                  </Button>
+                  {c.status === "active" && (
                     <Button size="sm" variant="ghost" onClick={() => setArchiveTarget(c)} disabled={isProcessing}>
                       終了にする
                     </Button>
-                  </div>
-                )}
+                  )}
+                </div>
               </Card>
             );
           })}
@@ -318,6 +493,69 @@ export default function AdminCampaignsPage() {
           <FormRow>
             <FieldLabel required>終了日</FieldLabel>
             <Input type="date" value={cEnd} onChange={(e) => setCEnd(e.target.value)} disabled={isProcessing} />
+          </FormRow>
+        </div>
+      </Modal>
+
+      <Modal
+        open={duplicateOpen}
+        onClose={() => {
+          setDuplicateOpen(false);
+          setDuplicateSource(null);
+        }}
+        title="キャンペーンを複製"
+        footer={
+          <>
+            <Button
+              variant="ghost"
+              onClick={() => {
+                setDuplicateOpen(false);
+                setDuplicateSource(null);
+              }}
+              disabled={isProcessing}
+            >
+              キャンセル
+            </Button>
+            <Button onClick={addDuplicatedCampaign} disabled={isProcessing || !duplicateSource}>
+              複製して作成
+            </Button>
+          </>
+        }
+      >
+        <FormRow>
+          <FieldLabel>名称</FieldLabel>
+          <Input value={duplicateSource?.name ?? ""} disabled />
+        </FormRow>
+        <FormRow>
+          <FieldLabel>説明</FieldLabel>
+          <Textarea value={duplicateSource?.description ?? ""} disabled />
+        </FormRow>
+        <div className="rounded-[6px] border border-[#2A2E36] bg-[#111418] px-4 py-3 mb-3">
+          <p className="text-[12px] text-[#9CA3AF]">
+            ルール {duplicateSource?.rules.length ?? 0} 件、対象店舗・対象レートを含めて複製します。
+          </p>
+          <p className="mt-1 text-[12px] text-[#6B7280]">
+            複製後は開始日・終了日のみ変更できます。
+          </p>
+        </div>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <FormRow>
+            <FieldLabel required>開始日</FieldLabel>
+            <Input
+              type="date"
+              value={duplicateStart}
+              onChange={(e) => setDuplicateStart(e.target.value)}
+              disabled={isProcessing}
+            />
+          </FormRow>
+          <FormRow>
+            <FieldLabel required>終了日</FieldLabel>
+            <Input
+              type="date"
+              value={duplicateEnd}
+              onChange={(e) => setDuplicateEnd(e.target.value)}
+              disabled={isProcessing}
+            />
           </FormRow>
         </div>
       </Modal>
