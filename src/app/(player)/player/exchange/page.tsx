@@ -152,6 +152,7 @@ export default function ExchangePage() {
         <div className="grid gap-3 md:grid-cols-2 mb-8">
           {menus.map((m) => {
             const canRequest = balance >= m.pricePoints;
+            const shortage = Math.max(m.pricePoints - balance, 0);
             return (
               <div
                 key={m.id}
@@ -159,7 +160,7 @@ export default function ExchangePage() {
                 style={{
                   borderColor: BORDER,
                   background: "transparent",
-                  opacity: canRequest ? 1 : 0.5,
+                  opacity: canRequest ? 1 : 0.82,
                 }}
               >
                 <div className="flex items-start justify-between gap-3 mb-3">
@@ -177,21 +178,39 @@ export default function ExchangePage() {
                     <span className="text-[11px] font-bold" style={{ opacity: 0.5 }}>pt</span>
                   </div>
                 </div>
-                <div className="flex justify-end">
-                  <button
-                    type="button"
-                    disabled={!canRequest || isLoading || isSubmitting}
-                    onClick={() => setSelected(m.id)}
-                    className="inline-flex h-10 items-center justify-center rounded-full border px-5 text-[11px] font-black tracking-[0.1em] transition-colors disabled:cursor-not-allowed"
-                    style={{
-                      background: canRequest ? DARK : "rgba(255,255,255,0.05)",
-                      color: canRequest ? "#fff" : INK,
-                      borderColor: BORDER,
-                      opacity: canRequest ? 1 : 0.4,
-                    }}
-                  >
-                    {canRequest ? "交換を申請" : "残高不足"}
-                  </button>
+                <div className="flex flex-col items-end gap-1.5">
+                  {canRequest ? (
+                    <button
+                      type="button"
+                      disabled={isLoading || isSubmitting}
+                      onClick={() => setSelected(m.id)}
+                      className="inline-flex h-10 items-center justify-center rounded-full border px-5 text-[11px] font-black tracking-[0.1em] transition-colors disabled:cursor-not-allowed"
+                      style={{
+                        background: DARK,
+                        color: "#fff",
+                        borderColor: BORDER,
+                      }}
+                    >
+                      交換を申請
+                    </button>
+                  ) : (
+                    <>
+                      <span
+                        className="inline-flex h-10 items-center justify-center rounded-full border px-5 text-[11px] font-black tracking-[0.08em]"
+                        style={{
+                          background: "rgba(255,255,255,0.05)",
+                          color: INK,
+                          borderColor: BORDER,
+                          opacity: 0.72,
+                        }}
+                      >
+                        残高不足
+                      </span>
+                      <p className="text-right text-[11px] font-bold leading-4" style={{ color: PINK }}>
+                        あと{shortage.toLocaleString()}ptで交換可能
+                      </p>
+                    </>
+                  )}
                 </div>
               </div>
             );
