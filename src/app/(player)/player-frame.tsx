@@ -5,19 +5,21 @@ import { useAuth } from "@/lib/hooks/use-auth";
 import { useState, useEffect } from "react";
 import { INK, BORDER } from "@/lib/theme";
 import { AppFrame } from "@/components/app-frame";
-
-const tabs = [
-  { href: "/player/home", label: "ホーム", labelEn: "HOME" },
-  { href: "/player/availability", label: "予定", labelEn: "PLAN" },
-  { href: "/player/session", label: "稼働", labelEn: "PLAY" },
-  { href: "/player/points", label: "ポイント", labelEn: "PT" },
-  { href: "/player/tickets", label: "チケット", labelEn: "TICKET" },
-  { href: "/player/profile", label: "マイページ", labelEn: "MY" },
-] as const;
+import { useI18n } from "@/lib/i18n";
 
 export function PlayerFrame({ children }: { children: React.ReactNode }) {
   const { user, isLoading, signOut } = useAuth();
+  const { locale, t } = useI18n();
   const [mounted, setMounted] = useState(false);
+
+  const tabs = [
+    { href: "/player/home", label: t("home"), labelEn: locale === "en" ? "HOME" : t("home") },
+    { href: "/player/availability", label: t("plan"), labelEn: locale === "en" ? "SCHEDULE" : t("plan") },
+    { href: "/player/session", label: t("play"), labelEn: locale === "en" ? "PLAY" : t("play") },
+    { href: "/player/points", label: t("points"), labelEn: locale === "en" ? "POINTS" : t("points") },
+    { href: "/player/tickets", label: t("tickets"), labelEn: locale === "en" ? "TICKETS" : t("tickets") },
+    { href: "/player/profile", label: t("my_page"), labelEn: locale === "en" ? "MY PAGE" : t("my_page") },
+  ] as const;
 
   useEffect(() => {
     setMounted(true);
@@ -34,7 +36,7 @@ export function PlayerFrame({ children }: { children: React.ReactNode }) {
   return (
     <AppFrame
       tabs={tabs}
-      logoText="player."
+      logoText={t("player")}
       logoHref="/player/home"
       headerRight={
         <>
@@ -48,7 +50,7 @@ export function PlayerFrame({ children }: { children: React.ReactNode }) {
               className="rounded-full border px-3 py-1 text-[10px] font-black tracking-[0.08em]"
               style={{ borderColor: "rgba(255,255,255,0.05)", color: INK }}
             >
-              OUT
+              {t("logout")}
             </button>
           ) : (
             <Link
@@ -56,7 +58,7 @@ export function PlayerFrame({ children }: { children: React.ReactNode }) {
               className="rounded-full border px-3 py-1 text-[10px] font-black tracking-[0.08em]"
               style={{ borderColor: BORDER, color: INK }}
             >
-              LOGIN
+              {t("login")}
             </Link>
           )}
         </>

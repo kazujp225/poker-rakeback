@@ -26,9 +26,14 @@ export function AppFrame({ children, tabs, logoText, logoHref, headerRight }: Ap
 
   const getTabLabel = (href: string, fallback: string) => {
     if (href.endsWith("/home") || href.endsWith("/dashboard")) return t("home");
-    if (href.endsWith("/profile") || href.endsWith("/players")) return t("profile");
+    if (href.endsWith("/availability")) return t("plan");
+    if (href.endsWith("/session")) return t("play");
+    if (href.endsWith("/points")) return t("points");
+    if (href.endsWith("/tickets")) return t("tickets");
+    if (href.endsWith("/profile")) return t("my_page");
+    if (href.endsWith("/players")) return t("profile");
     if (href.endsWith("/promo-applications")) return t("promo_verification");
-    if (href.endsWith("/session") || href.endsWith("/point-approvals") || href.endsWith("/tickets") || href.endsWith("/movements")) return t("history");
+    if (href.endsWith("/point-approvals") || href.endsWith("/movements")) return t("history");
     if (href.endsWith("/exchange") || href.endsWith("/point-exchanges")) return t("exchange");
     if (href.endsWith("/more") || href.endsWith("/content")) return t("more");
     return fallback;

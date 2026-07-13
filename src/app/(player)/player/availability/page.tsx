@@ -11,28 +11,19 @@ import {
 } from "@/lib/actions/availability";
 import { getActiveCountries } from "@/lib/actions/sessions";
 import { getMyUnapprovedAllocations } from "@/lib/actions/points";
-import { INK, PINK, SURFACE_MUTED, headingEn, BORDER } from "@/lib/theme";
+import { INK, PINK, headingEn, BORDER } from "@/lib/theme";
 import { toast } from "@/components/ui/toaster";
+import { useI18n, type Locale } from "@/lib/i18n";
+import {
+  AVAILABILITY_COPY,
+  AVAILABILITY_SLOTS,
+  AVAILABILITY_SLOT_TIMES,
+  formatAvailabilityDate,
+  getLocalizedActionError,
+  getLocalizedCountryName,
+} from "@/lib/availability-i18n";
 
 // ─── 定数 ───────────────────────────────────────────────────────────────────
-
-const SLOT_LABEL: Record<string, string> = {
-  morning: "午前",
-  afternoon: "午後",
-  evening: "夜間",
-  night: "深夜",
-};
-const SLOT_TIME_RANGE: Record<string, string> = {
-  morning: "06:00-12:00",
-  afternoon: "12:00-18:00",
-  evening: "18:00-24:00",
-  night: "00:00-06:00",
-};
-const ALL_SLOTS = ["morning", "afternoon", "evening", "night"] as const;
-
-function formatDate(iso: string) {
-  return iso.replace(/-/g, "/");
-}
 
 function daysUntil(dateStr: string): number {
   const target = new Date(dateStr + "T00:00:00");
@@ -41,11 +32,12 @@ function daysUntil(dateStr: string): number {
   return Math.ceil((target.getTime() - now.getTime()) / (24 * 3600 * 1000));
 }
 
-function getEndDateWarning(endDate: string): { level: "danger" | "warning" | null; message: string } {
+function getEndDateWarning(endDate: string, locale: Locale): { level: "danger" | "warning" | null; message: string } {
+  const copy = AVAILABILITY_COPY[locale];
   const days = daysUntil(endDate);
-  if (days < -7) return { level: "danger", message: `終了日から${Math.abs(days)}日経過 — プロモ終了済み` };
-  if (days < 0) return { level: "warning", message: `終了日から${Math.abs(days)}日経過（猶予あと${7 + days}日）` };
-  if (days <= 7) return { level: "warning", message: `終了日まであと${days}日` };
+  if (days < -7) return { level: "danger", message: copy.promotionEnded(Math.abs(days)) };
+  if (days < 0) return { level: "warning", message: copy.gracePeriod(Math.abs(days), 7 + days) };
+  if (days <= 7) return { level: "warning", message: copy.daysRemaining(days) };
   return { level: null, message: "" };
 }
 
@@ -64,6 +56,8 @@ type PromoApplicationView = {
 
 export default function AvailabilityPage() {
   const { data: sessionData, status } = useSession();
+  const { locale } = useI18n();
+  const copy = AVAILABILITY_COPY[locale];
 
   const [countries, setCountries] = useState<Country[]>([]);
   const [availabilities, setAvailabilities] = useState<PlayerAvailability[]>([]);
@@ -128,7 +122,7 @@ export default function AvailabilityPage() {
       <div className="min-h-screen" style={{ background: "#0B0E11", color: INK }}>
         <div className="mx-auto max-w-[640px] px-4 pt-16 text-center">
           <div className="rounded-[6px] border p-8" style={{ borderColor: BORDER, background: "transparent" }}>
-            <p className="text-[14px] font-bold">プレイヤーとしてログインしてください。</p>
+            <p className="text-[14px] font-bold">{copy.loginRequired}</p>
           </div>
         </div>
       </div>
@@ -137,39 +131,39 @@ export default function AvailabilityPage() {
 
   async function handleAdd(e: React.FormEvent) {
     e.preventDefault();
-    const selected = ALL_SLOTS.filter((k) => slots[k]);
-    if (!startDate || !endDate) { toast("日付を入力してください", "danger"); return; }
-    if (endDate <= startDate) { toast("終了日は開始日より後にしてください", "danger"); return; }
-    if (selected.length === 0) { toast("時間帯を1つ以上選択してください", "danger"); return; }
+    const selected = AVAILABILITY_SLOTS.filter((k) => slots[k]);
+    if (!startDate || !endDate) { toast(copy.dateRequired, "danger"); return; }
+    if (endDate <= startDate) { toast(copy.endAfterStart, "danger"); return; }
+    if (selected.length === 0) { toast(copy.slotRequired, "danger"); return; }
 
     setIsSubmitting(true);
     const result = await addAvailability({ countryId, startDate, endDate, timeSlots: selected });
     setIsSubmitting(false);
 
     if (result.success) {
-      toast("稼働可能日を登録しました", "success");
+      toast(copy.addSuccess, "success");
       setStartDate(""); setEndDate("");
       await fetchData();
     } else {
-      toast(result.error, "danger");
+      toast(getLocalizedActionError(locale, result.error, copy.addFailed), "danger");
     }
   }
 
   async function handleDelete(id: string) {
     const result = await deleteAvailability(id);
-    if (result.success) { toast("削除しました", "info"); await fetchData(); }
-    else toast(result.error, "danger");
+    if (result.success) { toast(copy.deleteSuccess, "info"); await fetchData(); }
+    else toast(getLocalizedActionError(locale, result.error, copy.deleteFailed), "danger");
   }
 
   async function handleUpdateEndDate(id: string) {
-    if (!editEndDate) { toast("新しい終了日を入力してください", "danger"); return; }
+    if (!editEndDate) { toast(copy.newEndDateRequired, "danger"); return; }
     const result = await updateAvailabilityEndDate(id, editEndDate);
     if (result.success) {
-      toast("終了日を更新しました", "success");
+      toast(copy.updateSuccess, "success");
       setEditingId(null); setEditEndDate("");
       await fetchData();
     } else {
-      toast(result.error, "danger");
+      toast(getLocalizedActionError(locale, result.error, copy.updateFailed), "danger");
     }
   }
 
@@ -193,13 +187,13 @@ export default function AvailabilityPage() {
             className="inline-block rounded-full px-3 py-1 text-[10px] font-black tracking-[0.18em]"
             style={{ background: PINK, color: "#FFF8F6" }}
           >
-            SCHEDULE
+            {copy.scheduleLabel}
           </span>
           <h1 className="mt-3" style={{ ...headingEn, color: INK, fontSize: "clamp(32px, 10vw, 48px)" }}>
-            Availability.
+            {copy.pageTitle}
           </h1>
           <p className="mt-2 text-[13px] leading-6" style={{ opacity: 0.72 }}>
-            訪問予定の日程と時間帯を登録。終了日から7日以内であれば予定を変更できます。
+            {copy.pageDescription}
           </p>
         </div>
 
@@ -208,9 +202,9 @@ export default function AvailabilityPage() {
           <div className="flex items-center justify-between gap-3 mb-3">
             <div>
               <p className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>
-                ACTIVE PROMO
+                {copy.activePromoLabel}
               </p>
-              <h2 className="mt-1 text-[16px] font-black">適用中のプロモーション</h2>
+              <h2 className="mt-1 text-[16px] font-black">{copy.activePromoTitle}</h2>
             </div>
             <span
               className="rounded-full border px-3 py-1 text-[10px] font-black"
@@ -219,7 +213,7 @@ export default function AvailabilityPage() {
                 color: promoAllocations.length > 0 || promoApplication?.adminStatus === "approved" ? "#9EF0B7" : `${INK}80`,
               }}
             >
-              {promoAllocations.length > 0 || promoApplication?.adminStatus === "approved" ? "適用中" : "未適用"}
+              {promoAllocations.length > 0 || promoApplication?.adminStatus === "approved" ? copy.active : copy.inactive}
             </span>
           </div>
 
@@ -236,12 +230,12 @@ export default function AvailabilityPage() {
                       <div>
                         <p className="text-[13px] font-black">{promo.promotionId}</p>
                         <p className="mt-1 text-[12px]" style={{ opacity: 0.58 }}>
-                          {completed}h / {promo.requiredHours}h 消化
+                          {copy.consumedHours(completed, promo.requiredHours)}
                         </p>
                       </div>
                       <div className="text-right">
-                        <p className="text-[14px] font-black tabular-nums">{promo.remainingPoints.toLocaleString()}pt</p>
-                        <p className="text-[10px] font-bold" style={{ opacity: 0.5 }}>残り</p>
+                        <p className="text-[14px] font-black tabular-nums">{copy.remainingPoints(promo.remainingPoints)}</p>
+                        <p className="text-[10px] font-bold" style={{ opacity: 0.5 }}>{copy.remaining}</p>
                       </div>
                     </div>
                     <div className="mt-3 h-1.5 rounded-full overflow-hidden" style={{ background: "rgba(255,255,255,0.08)" }}>
@@ -253,21 +247,26 @@ export default function AvailabilityPage() {
             </div>
           ) : promoApplication?.adminStatus === "approved" ? (
             <div className="rounded-[4px] border p-3" style={{ borderColor: `${BORDER}55` }}>
-              <p className="text-[13px] font-black">{applicationCountry?.name ?? "承認済みプロモ申込"}</p>
-              <p className="mt-1 text-[12px]" style={{ opacity: 0.58 }}>
-                対象期間: {formatDate(promoApplication.visitStartDate)} 〜 {formatDate(promoApplication.visitEndDate)}
+              <p className="text-[13px] font-black">
+                {applicationCountry ? getLocalizedCountryName(applicationCountry, locale) : copy.approvedPromoApplication}
               </p>
               <p className="mt-1 text-[12px]" style={{ opacity: 0.58 }}>
-                店舗承認: {approvedShopCount}件
+                {copy.targetPeriod(
+                  formatAvailabilityDate(promoApplication.visitStartDate, locale),
+                  formatAvailabilityDate(promoApplication.visitEndDate, locale),
+                )}
+              </p>
+              <p className="mt-1 text-[12px]" style={{ opacity: 0.58 }}>
+                {copy.shopApprovals(approvedShopCount)}
               </p>
             </div>
           ) : promoApplication?.adminStatus === "pending" ? (
             <p className="text-[13px] leading-6" style={{ opacity: 0.62 }}>
-              プロモ申込は管理者確認中です。承認後、この画面で適用内容を確認できます。
+              {copy.promoPending}
             </p>
           ) : (
             <p className="text-[13px] leading-6" style={{ opacity: 0.62 }}>
-              現在適用中のプロモーションはありません。プロモ申込後、承認された内容がここに表示されます。
+              {copy.noActivePromo}
             </p>
           )}
         </div>
@@ -275,16 +274,16 @@ export default function AvailabilityPage() {
         {/* ── 入力フォーム ── */}
         <div className="mb-8 rounded-[6px] border p-5" style={{ borderColor: BORDER, background: "transparent" }}>
           <div className="text-[10px] font-black tracking-[0.18em] mb-4" style={{ color: PINK }}>
-            NEW ENTRY
+            {copy.newEntryLabel}
           </div>
           <p className="mb-4 text-[12px] leading-6" style={{ opacity: 0.62 }}>
-            登録した予定は、店舗側の来店予定確認とプロモーション管理に使われます。
+            {copy.formDescription}
           </p>
           <form onSubmit={handleAdd}>
             {/* 訪問国 */}
             <div className="mb-4">
               <label className="block text-[12px] font-black mb-1.5">
-                訪問国 <span style={{ color: PINK }}>*</span>
+                {copy.country} <span style={{ color: PINK }}>*</span>
               </label>
               <select
                 value={countryId}
@@ -293,7 +292,7 @@ export default function AvailabilityPage() {
                 style={inputStyle}
               >
                 {countries.map((c) => (
-                  <option key={c.id} value={c.id}>{c.name}</option>
+                  <option key={c.id} value={c.id}>{getLocalizedCountryName(c, locale)}</option>
                 ))}
               </select>
             </div>
@@ -302,7 +301,7 @@ export default function AvailabilityPage() {
             <div className="grid grid-cols-2 gap-3 mb-4">
               <div>
                 <label className="block text-[12px] font-black mb-1.5">
-                  開始日 <span style={{ color: PINK }}>*</span>
+                  {copy.startDate} <span style={{ color: PINK }}>*</span>
                 </label>
                 <input
                   type="date"
@@ -314,7 +313,7 @@ export default function AvailabilityPage() {
               </div>
               <div>
                 <label className="block text-[12px] font-black mb-1.5">
-                  終了日 <span style={{ color: PINK }}>*</span>
+                  {copy.endDate} <span style={{ color: PINK }}>*</span>
                 </label>
                 <input
                   type="date"
@@ -329,10 +328,10 @@ export default function AvailabilityPage() {
             {/* 時間帯チップ */}
             <div className="mb-5">
               <label className="block text-[12px] font-black mb-2">
-                時間帯（複数選択可） <span style={{ color: PINK }}>*</span>
+                {copy.timeSlots} <span style={{ color: PINK }}>*</span>
               </label>
               <div className="grid grid-cols-2 gap-2">
-                {ALL_SLOTS.map((s) => (
+                {AVAILABILITY_SLOTS.map((s) => (
                   <label
                     key={s}
                     className="flex min-h-[58px] cursor-pointer items-center justify-between gap-2 rounded-[6px] border px-4 py-2 transition-colors"
@@ -349,9 +348,9 @@ export default function AvailabilityPage() {
                       className="sr-only"
                     />
                     <span className="flex flex-col">
-                      <span className="text-[13px] font-black">{SLOT_LABEL[s]}</span>
+                      <span className="text-[13px] font-black">{copy.slotLabels[s]}</span>
                       <span className="text-[10px] font-bold" style={{ opacity: slots[s] ? 0.82 : 0.55 }}>
-                        {SLOT_TIME_RANGE[s]}
+                        {AVAILABILITY_SLOT_TIMES[s]}
                       </span>
                     </span>
                     <span
@@ -362,7 +361,7 @@ export default function AvailabilityPage() {
                 ))}
               </div>
               <p className="mt-2 text-[11px] leading-5" style={{ opacity: 0.55 }}>
-                午前 06:00-12:00 / 午後 12:00-18:00 / 夜間 18:00-24:00 / 深夜 00:00-06:00
+                {AVAILABILITY_SLOTS.map((slot) => `${copy.slotLabels[slot]} ${AVAILABILITY_SLOT_TIMES[slot]}`).join(" / ")}
               </p>
             </div>
 
@@ -372,7 +371,7 @@ export default function AvailabilityPage() {
               className="inline-flex h-11 items-center justify-center rounded-full border px-6 text-[12px] font-black tracking-[0.1em] transition-opacity hover:opacity-80 disabled:opacity-50"
               style={{ background: PINK, color: "#FFF8F6", borderColor: PINK }}
             >
-              {isSubmitting ? "登録中..." : "追加する"}
+              {isSubmitting ? copy.submitting : copy.add}
             </button>
           </form>
         </div>
@@ -383,22 +382,22 @@ export default function AvailabilityPage() {
             className="inline-block rounded-full px-3 py-1 text-[10px] font-black tracking-[0.18em]"
             style={{ background: PINK, color: "#FFF8F6" }}
           >
-            REGISTERED
+            {copy.registeredLabel}
           </span>
           <h2 className="mt-3" style={{ ...headingEn, color: INK, fontSize: "clamp(22px, 7vw, 32px)" }}>
-            Your Schedule.
+            {copy.scheduleTitle}
           </h2>
         </div>
 
         <div className="overflow-hidden rounded-[6px] border" style={{ borderColor: BORDER, background: "transparent" }}>
           {availabilities.length === 0 ? (
             <div className="p-6 text-center">
-              <p className="text-[13px] font-bold" style={{ opacity: 0.5 }}>まだ登録がありません</p>
+              <p className="text-[13px] font-bold" style={{ opacity: 0.5 }}>{copy.noEntries}</p>
             </div>
           ) : (
             <div className="divide-y" style={{ borderColor: "rgba(255,255,255,0.05)" }}>
               {availabilities.map((a) => {
-                const warning = getEndDateWarning(a.endDate);
+                const warning = getEndDateWarning(a.endDate, locale);
                 const isEditing = editingId === a.id;
                 const country = countries.find((c) => c.id === a.countryId);
 
@@ -426,30 +425,32 @@ export default function AvailabilityPage() {
                     <div className="flex items-center justify-between gap-3">
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <span className="text-[13px] font-black">{country?.name ?? "-"}</span>
+                          <span className="text-[13px] font-black">{getLocalizedCountryName(country, locale)}</span>
                           {a.timeSlots.map((s) => (
                             <span
                               key={s}
                               className="inline-block rounded-full px-2.5 py-0.5 text-[10px] font-black tracking-[0.08em]"
                               style={{ background: PINK, color: "#FFF8F6" }}
                             >
-                              {SLOT_LABEL[s] ?? s}
-                              <span className="ml-1 font-bold opacity-80">{SLOT_TIME_RANGE[s] ?? ""}</span>
+                              {copy.slotLabels[s as keyof typeof copy.slotLabels] ?? s}
+                              <span className="ml-1 font-bold opacity-80">
+                                {AVAILABILITY_SLOT_TIMES[s as keyof typeof AVAILABILITY_SLOT_TIMES] ?? ""}
+                              </span>
                             </span>
                           ))}
                         </div>
                         <p className="mt-1 text-[12px]" style={{ opacity: 0.5 }}>
-                          {formatDate(a.startDate)} 〜 {formatDate(a.endDate)}
+                          {formatAvailabilityDate(a.startDate, locale)} - {formatAvailabilityDate(a.endDate, locale)}
                         </p>
                       </div>
-                      <div className="flex gap-2">
+                      <div className="flex shrink-0 flex-col items-end gap-2 sm:flex-row">
                         <button
                           type="button"
                           onClick={() => { setEditingId(a.id); setEditEndDate(a.endDate); }}
                           className="rounded-full border px-3 py-1 text-[11px] font-black transition-colors"
                           style={{ borderColor: "#555", color: INK }}
                         >
-                          終了日変更
+                          {copy.changeEndDate}
                         </button>
                         <button
                           type="button"
@@ -457,15 +458,15 @@ export default function AvailabilityPage() {
                           className="rounded-full border px-3 py-1 text-[11px] font-black transition-colors"
                           style={{ borderColor: "rgba(255,255,255,0.05)", color: INK }}
                         >
-                          削除
+                          {copy.delete}
                         </button>
                       </div>
                     </div>
 
                     {/* インライン編集 */}
                     {isEditing && (
-                      <div className="mt-3 flex items-center gap-2">
-                        <label className="text-[11px] font-black shrink-0">新しい終了日:</label>
+                      <div className="mt-3 flex flex-wrap items-center gap-2">
+                        <label className="text-[11px] font-black shrink-0">{copy.newEndDate}</label>
                         <input
                           type="date"
                           value={editEndDate}
@@ -479,7 +480,7 @@ export default function AvailabilityPage() {
                           className="rounded-full border px-3 py-1 text-[11px] font-black"
                           style={{ background: PINK, color: "#FFF8F6", borderColor: PINK }}
                         >
-                          保存
+                          {copy.save}
                         </button>
                         <button
                           type="button"
@@ -487,7 +488,7 @@ export default function AvailabilityPage() {
                           className="rounded-full border px-3 py-1 text-[11px] font-black"
                           style={{ borderColor: "rgba(255,255,255,0.05)", color: INK }}
                         >
-                          取消
+                          {copy.cancel}
                         </button>
                       </div>
                     )}

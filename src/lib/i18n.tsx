@@ -93,6 +93,11 @@ const translations = {
     "rate_name": "レート名",
     "base_unit": "基準額（最小単位）",
     "player": "プレイヤー",
+    "plan": "予定",
+    "play": "稼働",
+    "points": "ポイント",
+    "tickets": "チケット",
+    "my_page": "マイページ",
     "elapsed": "経過",
     "force_exit": "退出（強制終了）",
     "force_end_title": "セッションを強制終了しますか？",
@@ -195,6 +200,11 @@ const translations = {
     "rate_name": "Rate Name",
     "base_unit": "Base Amount (Minor Unit)",
     "player": "Player",
+    "plan": "Schedule",
+    "play": "Play",
+    "points": "Points",
+    "tickets": "Tickets",
+    "my_page": "My Page",
     "elapsed": "Elapsed",
     "force_exit": "Force End",
     "force_end_title": "Force end this session?",
@@ -296,6 +306,11 @@ const translations = {
     "rate_name": "级别名称",
     "base_unit": "基准金额（最小单位）",
     "player": "玩家",
+    "plan": "日程",
+    "play": "活跃",
+    "points": "积分",
+    "tickets": "票券",
+    "my_page": "我的",
     "elapsed": "已进行",
     "force_exit": "退出（强制结束）",
     "force_end_title": "要强制结束此会话吗？",
@@ -395,6 +410,11 @@ const translations = {
     "rate_name": "級別名稱",
     "base_unit": "基準金額（最小單位）",
     "player": "玩家",
+    "plan": "日程",
+    "play": "活躍",
+    "points": "積分",
+    "tickets": "票券",
+    "my_page": "我的",
     "elapsed": "已進行",
     "force_exit": "退出（強制結束）",
     "force_end_title": "要強制結束此會話嗎？",
@@ -494,6 +514,11 @@ const translations = {
     "rate_name": "레이트 이름",
     "base_unit": "기준 금액（최소 단위）",
     "player": "플레이어",
+    "plan": "일정",
+    "play": "플레이",
+    "points": "포인트",
+    "tickets": "티켓",
+    "my_page": "마이페이지",
     "elapsed": "경과",
     "force_exit": "퇴장（강제 종료）",
     "force_end_title": "세션을 강제 종료할까요?",
@@ -545,6 +570,17 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
       setLocaleState(saved);
     }
   }, []);
+
+  useEffect(() => {
+    const languageTags: Record<Locale, string> = {
+      ja: "ja",
+      en: "en",
+      zh: "zh-Hans",
+      hk: "zh-Hant",
+      ko: "ko",
+    };
+    document.documentElement.lang = languageTags[locale];
+  }, [locale]);
 
   const setLocale = (newLocale: Locale) => {
     setLocaleState(newLocale);
