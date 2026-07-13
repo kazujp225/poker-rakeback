@@ -227,6 +227,7 @@ const translations = {
     "cancel": "Cancel",
     "languages": "Language",
     "select_language": "Change Language",
+    "design_selection": "Design Selection",
   },
   zh: {
     "login_required": "请作为玩家登录。",
@@ -325,6 +326,7 @@ const translations = {
     "cancel": "取消",
     "languages": "语言",
     "select_language": "切换语言",
+    "design_selection": "设计选择",
   },
   hk: {
     "login_required": "請作為玩家登錄。",
@@ -423,6 +425,7 @@ const translations = {
     "cancel": "取消",
     "languages": "語言",
     "select_language": "切換語言",
+    "design_selection": "設計選擇",
   },
   ko: {
     "login_required": "플레이어로 로그인해 주세요.",
@@ -521,6 +524,7 @@ const translations = {
     "cancel": "취소",
     "languages": "언어",
     "select_language": "언어 설정",
+    "design_selection": "디자인 선택",
   }
 };
 

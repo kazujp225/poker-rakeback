@@ -77,7 +77,7 @@ export function AppFrame({ children, tabs, logoText, logoHref, headerRight }: Ap
             }}
           >
             <span className="text-[15px]">🎨</span>
-            <span>デザイン選び</span>
+            <span>{t("design_selection")}</span>
           </Link>
         </div>
       </main>
