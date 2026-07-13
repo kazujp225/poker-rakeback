@@ -102,7 +102,7 @@ export default function AdminMovementsPage() {
         }
       />
 
-      <DataTable>
+      <DataTable paginated>
         <THead>
           <TR>
             <TH>日時</TH>

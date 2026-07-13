@@ -228,3 +228,28 @@ h4 {
 ::-webkit-scrollbar-track {
   background: transparent;
 }
+
+/* Keep row actions reachable without horizontal scrolling on narrow screens. */
+@media (max-width: 639px) {
+  .data-table-sticky-actions th:last-child,
+  .data-table-sticky-actions td:last-child {
+    position: sticky;
+    right: 0;
+    white-space: nowrap;
+    box-shadow: -8px 0 12px rgba(11, 14, 17, 0.72);
+  }
+
+  .data-table-sticky-actions th:last-child {
+    z-index: 4;
+    background: #22262E;
+  }
+
+  .data-table-sticky-actions td:last-child {
+    z-index: 2;
+    background: #0B0E11;
+  }
+
+  .data-table-sticky-actions tbody tr:hover td:last-child {
+    background: #2A2E36;
+  }
+}

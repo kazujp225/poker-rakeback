@@ -165,7 +165,7 @@ export default function AdminExchangeMenusPage() {
         actions={<Button onClick={openAdd}>＋ メニューを追加</Button>}
       />
 
-      <DataTable>
+      <DataTable paginated stickyActions>
         <THead>
           <TR>
             <TH className="w-12 text-right">順</TH>
@@ -206,8 +206,8 @@ export default function AdminExchangeMenusPage() {
                     編集
                   </Button>
                   {m.status === "active" ? (
-                    <Button size="sm" variant="secondary" onClick={() => setArchiveTarget(m)} title="削除">
-                      削除
+                    <Button size="sm" variant="secondary" onClick={() => setArchiveTarget(m)} title="無効化">
+                      無効化
                     </Button>
                   ) : (
                     <Button size="sm" variant="secondary" onClick={() => restore(m)}>

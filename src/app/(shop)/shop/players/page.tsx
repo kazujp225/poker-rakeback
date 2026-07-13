@@ -98,7 +98,7 @@ export default function ShopPlayersPage() {
       {loading ? (
         <p className="text-[13px] text-[#6B7280] py-8 text-center">読み込み中...</p>
       ) : (
-        <DataTable>
+        <DataTable paginated>
           <THead>
             <TR>
               <TH>スクリーンネーム</TH>

@@ -122,7 +122,7 @@ export default function AdminAdminsPage() {
         </div>
       )}
 
-      <DataTable>
+      <DataTable paginated stickyActions>
         <THead>
           <TR>
             <TH>氏名</TH>
@@ -220,4 +220,3 @@ export default function AdminAdminsPage() {
     </PageContainer>
   );
 }
-

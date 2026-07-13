@@ -261,7 +261,7 @@ export default function ShopTablesPage() {
             <p className="text-[14px] text-[#6B7280]">テーブルがまだありません。右上から追加してください。</p>
           </Card>
         ) : (
-          <DataTable>
+          <DataTable paginated stickyActions>
             <THead>
               <TR>
                 <TH>表示順</TH>
@@ -290,8 +290,8 @@ export default function ShopTablesPage() {
                         編集
                       </Button>
                       {t.status === "active" ? (
-                        <Button size="sm" variant="secondary" onClick={() => setArchiveTarget(t)} title="削除">
-                          削除
+                        <Button size="sm" variant="secondary" onClick={() => setArchiveTarget(t)} title="無効化">
+                          無効化
                         </Button>
                       ) : (
                         <Button size="sm" variant="secondary" onClick={() => setRestoreTarget(t)}>
@@ -310,7 +310,7 @@ export default function ShopTablesPage() {
           <p className="text-[14px] text-[#6B7280]">レートがまだありません。右上から追加してください。</p>
         </Card>
       ) : (
-        <DataTable>
+        <DataTable paginated stickyActions>
           <THead>
             <TR>
               <TH>表示順</TH>
@@ -337,8 +337,8 @@ export default function ShopTablesPage() {
                 </TD>
                 <TD className="text-right">
                   {ro.status === "active" && (
-                    <Button size="sm" variant="secondary" onClick={() => setArchiveRateTarget(ro)} title="削除">
-                      削除
+                    <Button size="sm" variant="secondary" onClick={() => setArchiveRateTarget(ro)} title="無効化">
+                      無効化
                     </Button>
                   )}
                 </TD>

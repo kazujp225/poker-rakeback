@@ -375,7 +375,7 @@ export default function AdminContentPage() {
   return (
     <PageContainer>
       <PageHeader
-        title="コンテンツ管理（CMS）"
+        title="コンテンツ管理"
         description="トップページに表示するプロモーション・広告を管理します"
         actions={
           <div className="flex flex-wrap gap-2">
@@ -399,7 +399,7 @@ export default function AdminContentPage() {
       {loading ? (
         <p className="text-[13px] text-[#6B7280] py-8 text-center">読み込み中...</p>
       ) : (
-        <DataTable>
+        <DataTable paginated stickyActions>
           <THead>
             <TR>
               <TH>タイトル</TH>

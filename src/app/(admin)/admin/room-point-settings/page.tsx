@@ -230,7 +230,7 @@ export default function RoomPointSettingsPage() {
       )}
 
       <SectionHeader title="店舗一覧" description="店舗ごとのポイント付与レートを確認・編集できます" />
-      <DataTable>
+      <DataTable paginated stickyActions>
         <THead>
           <TR>
             <TH>店舗名</TH>

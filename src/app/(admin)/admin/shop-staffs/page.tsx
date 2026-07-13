@@ -129,7 +129,7 @@ export default function AdminShopStaffsPage() {
         </div>
       )}
 
-      <DataTable>
+      <DataTable paginated>
         <THead>
           <TR>
             <TH>アカウント名</TH>
@@ -209,4 +209,3 @@ export default function AdminShopStaffsPage() {
     </PageContainer>
   );
 }
-

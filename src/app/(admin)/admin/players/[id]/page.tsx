@@ -70,6 +70,17 @@ function localInputToIso(v: string): string {
 }
 type LedgerRow = { id: string; entryType: string; pointsDelta: number; balanceAfter: number; status: string; createdAt: string };
 
+type ExchangeRequestRow = {
+  id: string;
+  menuName: string;
+  pointsUsed: number;
+  status: string;
+  verificationCode: string | null;
+  requestedAt: string;
+  processedAt: string | null;
+  note: string | null;
+};
+
 // ─── 却下理由入力モーダル ─────────────────────────────────────────────────────
 
 function RejectModal({
@@ -127,6 +138,7 @@ export default function AdminPlayerDetailPage({
   const [promos, setPromos] = useState<PromoRow[]>([]);
   const [sessions, setSessions] = useState<SessionRow[]>([]);
   const [ledger, setLedger] = useState<LedgerRow[]>([]);
+  const [exchangeRequests, setExchangeRequests] = useState<ExchangeRequestRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [isPending, startTransition] = useTransition();
 
@@ -268,6 +280,7 @@ export default function AdminPlayerDetailPage({
         if (data.availabilities) setAvailabilities(data.availabilities);
         if (data.allocations) setAllocations(data.allocations);
         if (data.playerCards) setPlayerCards(data.playerCards);
+        if (data.exchangeRequests) setExchangeRequests(data.exchangeRequests);
       })
       .catch(() => {})
       .finally(() => setLoading(false));
@@ -691,6 +704,49 @@ export default function AdminPlayerDetailPage({
             </form>
           </Card>
         </div>
+      </div>
+
+      <SectionHeader title="ポイント交換履歴" />
+      <div className="mb-8">
+        <DataTable paginated>
+          <THead>
+            <TR>
+              <TH>申請日時</TH>
+              <TH>交換メニュー</TH>
+              <TH className="text-right">消費pt</TH>
+              <TH>ステータス</TH>
+              <TH>処理日時</TH>
+              <TH>照合コード</TH>
+            </TR>
+          </THead>
+          <TBody>
+            {exchangeRequests.length === 0 && (
+              <EmptyRow colSpan={6}>交換履歴はありません</EmptyRow>
+            )}
+            {exchangeRequests.map((request) => (
+              <TR key={request.id}>
+                <TD className="text-[12px] whitespace-nowrap">{formatJst(request.requestedAt)}</TD>
+                <TD className="font-bold text-[#E5E7EB]">{request.menuName}</TD>
+                <TD className="text-right tabular-nums font-bold">
+                  {request.pointsUsed.toLocaleString()}
+                </TD>
+                <TD>
+                  {request.status === "requested" && <StatusTag tone="warning">申請中</StatusTag>}
+                  {request.status === "approved" && <StatusTag tone="info">承認済</StatusTag>}
+                  {request.status === "rejected" && <StatusTag tone="danger">却下</StatusTag>}
+                  {request.status === "completed" && <StatusTag tone="success">使用済</StatusTag>}
+                  {request.status === "cancelled" && <StatusTag tone="neutral">キャンセル</StatusTag>}
+                </TD>
+                <TD className="text-[12px] whitespace-nowrap">
+                  {request.processedAt ? formatJst(request.processedAt) : "-"}
+                </TD>
+                <TD className="font-mono font-bold text-[#E5E7EB]">
+                  {request.verificationCode ?? "-"}
+                </TD>
+              </TR>
+            ))}
+          </TBody>
+        </DataTable>
       </div>
 
       {/* Ledger */}

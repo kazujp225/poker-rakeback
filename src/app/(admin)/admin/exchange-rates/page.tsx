@@ -130,7 +130,7 @@ export default function AdminExchangeRatesPage() {
       )}
 
       <SectionHeader title="レート履歴" />
-      <DataTable>
+      <DataTable paginated>
         <THead>
           <TR>
             <TH>国</TH>

@@ -1,10 +1,125 @@
-import { cn } from "@/lib/cn";
-import type { HTMLAttributes, TdHTMLAttributes, ThHTMLAttributes } from "react";
+"use client";
 
-export function DataTable({ className, ...props }: HTMLAttributes<HTMLTableElement>) {
+import { cn } from "@/lib/cn";
+import {
+  Children,
+  cloneElement,
+  isValidElement,
+  useEffect,
+  useState,
+  type HTMLAttributes,
+  type ReactElement,
+  type ReactNode,
+  type TdHTMLAttributes,
+  type ThHTMLAttributes,
+} from "react";
+
+const DEFAULT_PAGE_SIZES = [10, 25, 50] as const;
+
+type DataTableProps = HTMLAttributes<HTMLTableElement> & {
+  paginated?: boolean;
+  stickyActions?: boolean;
+  initialPageSize?: number;
+  pageSizeOptions?: readonly number[];
+};
+
+export function DataTable({
+  className,
+  children,
+  paginated = false,
+  stickyActions = false,
+  initialPageSize = 10,
+  pageSizeOptions = DEFAULT_PAGE_SIZES,
+  ...props
+}: DataTableProps) {
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(initialPageSize);
+  const tableChildren = Children.toArray(children);
+  const body = tableChildren.find(
+    (child) => isValidElement(child) && child.type === TBody
+  ) as ReactElement<{ children?: ReactNode }> | undefined;
+  const bodyRows = body ? Children.toArray(body.props.children) : [];
+  const dataRows = bodyRows.filter(
+    (row) => !(isValidElement(row) && row.type === EmptyRow)
+  );
+  const totalRows = dataRows.length;
+  const totalPages = Math.max(1, Math.ceil(totalRows / pageSize));
+  const safePage = Math.min(page, totalPages);
+  const rowSignature = dataRows
+    .map((row, index) => (isValidElement(row) ? String(row.key ?? index) : String(index)))
+    .join("|");
+
+  useEffect(() => {
+    setPage(1);
+  }, [rowSignature]);
+
+  const visibleRows = totalRows === 0
+    ? bodyRows
+    : dataRows.slice((safePage - 1) * pageSize, safePage * pageSize);
+  const renderedChildren = paginated && body
+    ? tableChildren.map((child) =>
+        child === body ? cloneElement(body, undefined, visibleRows) : child
+      )
+    : children;
+  const firstVisible = totalRows === 0 ? 0 : (safePage - 1) * pageSize + 1;
+  const lastVisible = Math.min(safePage * pageSize, totalRows);
+
   return (
-    <div className="overflow-x-auto max-w-full border border-[#2A2E36] rounded-[3px] bg-transparent">
-      <table className={cn("w-full text-[13px] sm:text-[14px]", className)} {...props} />
+    <div>
+      <div className="overflow-x-auto max-w-full border border-[#2A2E36] rounded-[3px] bg-transparent">
+        <table
+          className={cn(
+            "w-full text-[13px] sm:text-[14px]",
+            stickyActions && "data-table-sticky-actions",
+            className
+          )}
+          {...props}
+        >
+          {renderedChildren}
+        </table>
+      </div>
+      {paginated && totalRows > 0 && (
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-3 text-[12px] text-[#9CA3AF]">
+          <span className="tabular-nums">
+            {firstVisible}〜{lastVisible} / {totalRows}件
+          </span>
+          <div className="flex items-center gap-2">
+            <label className="flex items-center gap-2">
+              <span>表示件数</span>
+              <select
+                aria-label="表示件数"
+                value={pageSize}
+                onChange={(event) => {
+                  setPageSize(Number(event.target.value));
+                  setPage(1);
+                }}
+                className="h-8 rounded-[2px] border border-[#374151] bg-[#1A1D24] px-2 text-[12px] text-[#E5E7EB]"
+              >
+                {pageSizeOptions.map((size) => (
+                  <option key={size} value={size}>{size}件</option>
+                ))}
+              </select>
+            </label>
+            <button
+              type="button"
+              className="h-8 rounded-[2px] border border-[#374151] px-3 font-bold text-[#E5E7EB] disabled:cursor-not-allowed disabled:opacity-30"
+              disabled={safePage === 1}
+              onClick={() => setPage((current) => Math.max(1, current - 1))}
+            >
+              前へ
+            </button>
+            <span className="min-w-14 text-center tabular-nums">{safePage} / {totalPages}</span>
+            <button
+              type="button"
+              className="h-8 rounded-[2px] border border-[#374151] px-3 font-bold text-[#E5E7EB] disabled:cursor-not-allowed disabled:opacity-30"
+              disabled={safePage === totalPages}
+              onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
+            >
+              次へ
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

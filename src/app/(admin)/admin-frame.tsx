@@ -10,7 +10,7 @@ const tabs = [
   { href: "/admin/dashboard", label: "ダッシュ", labelEn: "DASH" },
   { href: "/admin/promo-applications", label: "プロモ", labelEn: "PROMO" },
   { href: "/admin/point-approvals", label: "ポイント", labelEn: "POINT" },
-  { href: "/admin/content", label: "CMS", labelEn: "CMS" },
+  { href: "/admin/content", label: "コンテンツ", labelEn: "CONTENT" },
   { href: "/admin/more", label: "その他", labelEn: "MORE" },
 ] as const;
 

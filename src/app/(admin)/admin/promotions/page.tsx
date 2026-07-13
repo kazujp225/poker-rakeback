@@ -186,7 +186,7 @@ export default function AdminPromotionsPage() {
   return (
     <PageContainer>
       <PageHeader
-        title="プロモ・広告CMS"
+        title="プロモ・広告コンテンツ"
         description="自社プロモーションと広告枠を1画面で管理します（kindで区別）"
         actions={
           <div className="flex gap-2">
@@ -216,7 +216,7 @@ export default function AdminPromotionsPage() {
         }
       />
 
-      <DataTable>
+      <DataTable paginated stickyActions>
         <THead>
           <TR>
             <TH className="w-12 text-right">順</TH>
@@ -262,8 +262,8 @@ export default function AdminPromotionsPage() {
                     編集
                   </Button>
                   {p.status !== "archived" && (
-                    <Button size="sm" variant="secondary" onClick={() => setArchiveTarget(p)} title="削除">
-                      削除
+                    <Button size="sm" variant="secondary" onClick={() => setArchiveTarget(p)} title="無効化">
+                      無効化
                     </Button>
                   )}
                 </div>

@@ -108,7 +108,7 @@ export default function ShopPromoApprovalsPage() {
       {loading ? (
         <p className="text-[13px] text-[#6B7280] py-8 text-center">読み込み中...</p>
       ) : (
-        <DataTable>
+        <DataTable paginated stickyActions>
           <THead>
             <TR>
               <TH>プレイヤー</TH>

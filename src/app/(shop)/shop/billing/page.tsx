@@ -255,7 +255,7 @@ export default function ShopBillingPage() {
         </div>
       </Card>
 
-      <DataTable>
+      <DataTable paginated>
         <THead>
           <TR>
             <TH>プレイヤー</TH>

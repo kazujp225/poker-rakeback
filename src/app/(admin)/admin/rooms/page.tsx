@@ -145,7 +145,7 @@ export default function AdminRoomsPage() {
       </Card>
 
       <SectionHeader title={currentCountryName} />
-      <DataTable>
+      <DataTable paginated stickyActions>
         <THead>
           <TR>
             <TH>ルーム名</TH>
@@ -164,8 +164,8 @@ export default function AdminRoomsPage() {
                 <StatusTag tone="success">有効</StatusTag>
               </TD>
               <TD className="text-right">
-                <Button size="sm" variant="secondary" onClick={() => setArchiveTarget(r)} title="削除">
-                  削除
+                <Button size="sm" variant="secondary" onClick={() => setArchiveTarget(r)} title="無効化">
+                  無効化
                 </Button>
               </TD>
             </TR>

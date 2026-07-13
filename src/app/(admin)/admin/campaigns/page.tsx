@@ -439,7 +439,7 @@ export default function AdminCampaignsPage() {
         title={`ポイントルール（${selectedCampaign?.name ?? "-"}）`}
         description="継続付与型 = 時間比例 / 達成報酬型 = 通算時間の閾値でボーナス"
       />
-      <DataTable>
+      <DataTable paginated>
         <THead>
           <TR>
             <TH>タイプ</TH>

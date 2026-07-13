@@ -157,7 +157,7 @@ export default function ShopPointApprovalsPage() {
           <p className="text-[14px] text-[#6B7280]">保留中のポイント付与はありません。</p>
         </Card>
       ) : (
-        <DataTable>
+        <DataTable paginated stickyActions>
           <THead>
             <TR>
               <TH className="w-10">

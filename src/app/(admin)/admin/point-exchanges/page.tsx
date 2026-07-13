@@ -109,7 +109,7 @@ export default function AdminPointExchangesPage() {
         }
       />
 
-      <DataTable>
+      <DataTable paginated stickyActions>
         <THead>
           <TR>
             <TH>申請日時</TH>
