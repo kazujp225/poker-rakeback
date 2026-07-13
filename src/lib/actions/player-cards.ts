@@ -20,25 +20,34 @@ export async function registerPlayerCard(
       return { success: false, error: "自店舗以外のデータは編集できません" }
     }
 
-    const card = await db.playerCard.upsert({
-      where: {
-        playerId_roomId: {
+    const card = await db.$transaction(async (tx) => {
+      const savedCard = await tx.playerCard.upsert({
+        where: {
+          playerId_roomId: {
+            playerId,
+            roomId,
+          },
+        },
+        update: {
+          cardNumber,
+          registeredByActorType: user.role as any,
+          registeredByActorId: user.id,
+        },
+        create: {
           playerId,
           roomId,
+          cardNumber,
+          registeredByActorType: user.role as any,
+          registeredByActorId: user.id,
         },
-      },
-      update: {
-        cardNumber,
-        registeredByActorType: user.role as any,
-        registeredByActorId: user.id,
-      },
-      create: {
-        playerId,
-        roomId,
-        cardNumber,
-        registeredByActorType: user.role as any,
-        registeredByActorId: user.id,
-      },
+      })
+
+      await tx.player.update({
+        where: { id: playerId },
+        data: { registrationStage: "tier3" },
+      })
+
+      return savedCard
     })
 
     return { success: true, data: { cardId: card.id } }

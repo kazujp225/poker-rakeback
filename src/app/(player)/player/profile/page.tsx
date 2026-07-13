@@ -106,14 +106,7 @@ export default function ProfilePage() {
     return "登録の進捗と任意設定";
   };
 
-  const getStepLabels = () => {
-    if (locale === "en") return ["1. Reg", "2. Promo App"];
-    if (locale === "zh") return ["1. 注册", "2. 申请推广"];
-    if (locale === "hk") return ["1. 註冊", "2. 申請推廣"];
-    if (locale === "ko") return ["1. 가입", "2. 프로모션 신청"];
-    return ["1. 仮登録", "2. プロモ申込"];
-  };
-  const stepLabels = getStepLabels();
+  const stepLabels = [t("step_pre_reg"), t("step_promo"), t("step_card")];
   const initialRegistrationComplete = Boolean(player.dateOfBirth);
 
   const getCompletedText = () => {
@@ -163,6 +156,12 @@ export default function ProfilePage() {
             label={stepLabels[1]}
             active={player.registrationStage !== "tier1"}
             done={player.registrationStage === "tier2_approved" || player.registrationStage === "tier3"}
+          />
+          <span className="text-[12px] opacity-30">&rarr;</span>
+          <StepBadge
+            label={stepLabels[2]}
+            active={player.registrationStage === "tier2_approved" || player.registrationStage === "tier3"}
+            done={player.registrationStage === "tier3"}
           />
         </div>
       </div>
@@ -330,6 +329,11 @@ export default function ProfilePage() {
 
             return {
               ...prev,
+              players: prev.players.map((player) =>
+                player.id === playerId
+                  ? { ...player, registrationStage: "tier3" }
+                  : player
+              ),
               playerCards: updatedCards,
             };
           });
