@@ -10,6 +10,7 @@ import {
   resumeSession,
   changeSeat,
   endSession,
+  requestSessionEndCorrection,
   getTablesForRoom,
 } from "@/lib/actions/sessions";
 import { DARK, INK, PINK, SURFACE_MUTED, headingEn, BORDER, inputCls } from "@/lib/theme";
@@ -43,6 +44,16 @@ function formatMinutes(m: number) {
   return h > 0 ? `${h}時間${min}分` : `${min}分`;
 }
 
+function isoToLocalInput(iso: string | Date) {
+  const d = new Date(iso);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function localInputToIso(value: string) {
+  return new Date(value).toISOString();
+}
+
 function labelOf(t: string) {
   switch (t) {
     case "start": return "開始";
@@ -52,6 +63,7 @@ function labelOf(t: string) {
     case "transfer": return "テーブル移動";
     case "end": return "終了";
     case "force_end": return "強制終了";
+    case "end_request": return "終了時刻修正依頼";
     default: return t;
   }
 }
@@ -98,6 +110,9 @@ export default function ActiveSessionPage() {
   const [transferOpen, setTransferOpen] = useState(false);
   const [seatMoveOpen, setSeatMoveOpen] = useState(false);
   const [endOpen, setEndOpen] = useState(false);
+  const [endRequestOpen, setEndRequestOpen] = useState(false);
+  const [requestedEndAt, setRequestedEndAt] = useState("");
+  const [endRequestReason, setEndRequestReason] = useState("");
 
   const playerId = sessionData?.user?.id ?? "";
 
@@ -155,6 +170,7 @@ export default function ActiveSessionPage() {
   }
 
   const isBreak = session.status === "on_break";
+  const pendingEndRequest = session.events.find((event) => event.eventType === "end_request");
   const { playMs, breakMs } = computePlayMs(session.events, now);
 
   async function onBreak() {
@@ -215,6 +231,33 @@ export default function ActiveSessionPage() {
     }
     setIsActing(false);
     setEndOpen(false);
+  }
+
+  function openEndRequest() {
+    setRequestedEndAt(isoToLocalInput(new Date(now)));
+    setEndRequestReason("");
+    setEndRequestOpen(true);
+  }
+
+  async function onEndRequest() {
+    if (!session || !requestedEndAt) {
+      toast("終了時刻を入力してください", "warning");
+      return;
+    }
+    setIsActing(true);
+    const r = await requestSessionEndCorrection({
+      sessionId: session.id,
+      endedAt: localInputToIso(requestedEndAt),
+      reason: endRequestReason,
+    });
+    if (r.success) {
+      toast("終了時刻の修正依頼を申請しました", "success");
+      setEndRequestOpen(false);
+      await fetchSession();
+    } else {
+      toast(r.error, "danger");
+    }
+    setIsActing(false);
   }
 
   return (
@@ -319,7 +362,28 @@ export default function ActiveSessionPage() {
           >
             稼働を終了する
           </button>
+          <button
+            className="w-full rounded-full border px-6 py-3 text-[13px] font-bold transition-opacity hover:opacity-80 disabled:opacity-40"
+            style={{ borderColor: BORDER, background: "transparent", color: INK }}
+            onClick={openEndRequest}
+            disabled={isActing || !!pendingEndRequest}
+          >
+            {pendingEndRequest ? "終了時刻修正を申請中" : "終了時刻の修正を申請"}
+          </button>
         </div>
+
+        {pendingEndRequest && (
+          <div
+            className="rounded-[6px] border px-5 py-4 mb-6"
+            style={{ borderColor: `${PINK}66`, background: `${PINK}12` }}
+          >
+            <p className="text-[12px] font-bold" style={{ color: PINK }}>終了時刻修正依頼を申請中</p>
+            <p className="text-[12px] mt-1 opacity-70">
+              希望終了時刻: {formatJst(pendingEndRequest.occurredAt)}
+            </p>
+            <p className="text-[11px] mt-1 opacity-50">店舗または管理者が内容を確認してログを修正します。</p>
+          </div>
+        )}
 
         {/* Event history */}
         <div
@@ -369,6 +433,62 @@ export default function ActiveSessionPage() {
         confirmLabel="終了する"
         confirmVariant="danger"
       />
+      <Modal
+        open={endRequestOpen}
+        onClose={() => setEndRequestOpen(false)}
+        title="終了時刻の修正を申請"
+        footer={
+          <>
+            <button
+              className="rounded-full border px-5 py-2 text-[13px] font-bold"
+              style={{ borderColor: BORDER, background: "transparent", color: INK }}
+              onClick={() => setEndRequestOpen(false)}
+            >
+              キャンセル
+            </button>
+            <button
+              className="rounded-full border px-5 py-2 text-[13px] font-bold disabled:opacity-50"
+              style={{ borderColor: BORDER, background: PINK, color: "#FFF8F6" }}
+              onClick={onEndRequest}
+              disabled={isActing || !requestedEndAt}
+            >
+              {isActing ? "申請中..." : "申請する"}
+            </button>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          <div>
+            <label className="text-[10px] font-black tracking-[0.18em] mb-2 block" style={{ color: PINK }}>
+              実際の終了時刻
+            </label>
+            <input
+              type="datetime-local"
+              value={requestedEndAt}
+              min={isoToLocalInput(session.startedAt)}
+              max={isoToLocalInput(new Date(now))}
+              onChange={(e) => setRequestedEndAt(e.target.value)}
+              className={inputCls}
+              style={{ borderColor: BORDER, background: "transparent", color: INK }}
+            />
+          </div>
+          <div>
+            <label className="text-[10px] font-black tracking-[0.18em] mb-2 block" style={{ color: PINK }}>
+              申請理由（任意）
+            </label>
+            <textarea
+              value={endRequestReason}
+              onChange={(e) => setEndRequestReason(e.target.value)}
+              maxLength={500}
+              rows={3}
+              placeholder="終了ボタンを押し忘れた理由など"
+              className={inputCls}
+              style={{ borderColor: BORDER, background: "transparent", color: INK }}
+            />
+          </div>
+          <p className="text-[11px] opacity-55">申請後、店舗または管理者の確認が完了するまで稼働中として扱われます。</p>
+        </div>
+      </Modal>
     </div>
   );
 }

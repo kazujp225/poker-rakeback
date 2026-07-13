@@ -20,6 +20,7 @@ type SessionRow = {
   totalPlayMinutes: number | null;
   totalBreakMinutes: number | null;
   currentRateLabel: string | null;
+  endRequestAt: string | null;
 };
 
 const statusTone: Record<string, "info" | "warning" | "success" | "danger"> = {
@@ -115,6 +116,9 @@ export default function ShopSessionsPage() {
                 </TD>
                 <TD>
                   <StatusTag tone={statusTone[s.status] ?? "neutral"}>{statusLabel[s.status] ?? s.status}</StatusTag>
+                  {s.endRequestAt && ["active", "on_break"].includes(s.status) && (
+                    <div className="mt-1 text-[10px] font-bold text-[#D97706]">終了時刻修正依頼</div>
+                  )}
                 </TD>
                 <TD className="text-right">
                   <Link href={`/shop/sessions/${s.id}`}>

@@ -10,6 +10,12 @@ export async function GET() {
       include: {
         player: { select: { screenName: true, realNameAlpha: true } },
         currentTable: { select: { name: true } },
+        events: {
+          where: { eventType: "end_request" },
+          select: { occurredAt: true },
+          orderBy: { createdAt: "desc" },
+          take: 1,
+        },
       },
       orderBy: { createdAt: "desc" },
       take: 100,
@@ -27,6 +33,7 @@ export async function GET() {
         currentTableName: s.currentTable?.name ?? null,
         currentRateLabel: s.currentRateLabel,
         currentSeatNo: s.currentSeatNo,
+        endRequestAt: s.events[0]?.occurredAt?.toISOString() ?? null,
       })),
     });
   } catch { return NextResponse.json({ sessions: [] }); }

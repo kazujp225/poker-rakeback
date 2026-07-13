@@ -53,6 +53,7 @@ type SessionRow = {
   endedAt: string | null;
   totalPlayMinutes: number | null;
   totalBreakMinutes: number | null;
+  endRequestAt: string | null;
 };
 
 // ISO → datetime-local の value（"YYYY-MM-DDTHH:mm"）。ローカル時刻ベースで扱う
@@ -570,13 +571,16 @@ export default function AdminPlayerDetailPage({
                   {s.status === "on_break" && <StatusTag tone="warning">休憩中</StatusTag>}
                   {s.status === "completed" && <StatusTag tone="success">完了</StatusTag>}
                   {s.status === "force_closed" && <StatusTag tone="danger">強制終了</StatusTag>}
+                  {s.endRequestAt && ["active", "on_break"].includes(s.status) && (
+                    <div className="mt-1 text-[10px] font-bold text-[#D97706]">終了時刻修正依頼</div>
+                  )}
                 </TD>
                 <TD className="hidden sm:table-cell">{s.currentRateLabel ?? "-"}</TD>
                 <TD>{formatJst(s.startedAt)}</TD>
                 <TD className="hidden sm:table-cell">{s.endedAt ? formatJst(s.endedAt) : "-"}</TD>
                 <TD className="text-right tabular-nums">{s.totalPlayMinutes ?? "-"}</TD>
                 <TD className="text-right">
-                  {!["active", "on_break"].includes(s.status) && (
+                  {(!["active", "on_break"].includes(s.status) || s.endRequestAt) && (
                     <Button size="sm" onClick={() => openLogEdit(s)}>
                       編集
                     </Button>

@@ -437,6 +437,69 @@ export async function endSession(sessionId: string): Promise<ActionResult> {
 }
 
 // ---------------------------------------------------------------------------
+// Player end-time correction request
+// ---------------------------------------------------------------------------
+
+const endCorrectionRequestSchema = z.object({
+  sessionId: z.string().min(1),
+  endedAt: z.string().datetime(),
+  reason: z.string().trim().max(500).optional(),
+})
+
+export async function requestSessionEndCorrection(
+  input: z.infer<typeof endCorrectionRequestSchema>,
+): Promise<ActionResult> {
+  const user = await requireAuth()
+  if (user.role !== "player") {
+    return { success: false, error: "プレイヤーのみ申請できます" }
+  }
+
+  const parsed = endCorrectionRequestSchema.safeParse(input)
+  if (!parsed.success) return { success: false, error: "終了時刻と申請理由を確認してください" }
+
+  const requestedEndAt = new Date(parsed.data.endedAt)
+  const now = new Date()
+  if (requestedEndAt > now) {
+    return { success: false, error: "終了時刻は現在時刻以前にしてください" }
+  }
+
+  try {
+    await db.$transaction(async (tx) => {
+      const session = await tx.session.findUnique({
+        where: { id: parsed.data.sessionId },
+        include: { events: { orderBy: { occurredAt: "asc" } } },
+      })
+      if (!session) throw new Error("セッションが見つかりません")
+      if (session.playerId !== user.id) throw new Error("他のプレイヤーのセッションは申請できません")
+      if (session.status !== "active" && session.status !== "on_break") {
+        throw new Error("稼働中のセッションのみ申請できます")
+      }
+      if (requestedEndAt < session.startedAt) {
+        throw new Error("終了時刻は開始時刻以降にしてください")
+      }
+      if (session.events.some((event) => event.eventType === "end_request")) {
+        throw new Error("終了時刻修正依頼はすでに申請済みです")
+      }
+
+      await tx.sessionEvent.create({
+        data: {
+          sessionId: session.id,
+          eventType: "end_request",
+          occurredAt: requestedEndAt,
+          performedByActorType: "player",
+          performedByActorId: user.id,
+          note: parsed.data.reason || "終了時刻の修正依頼",
+        },
+      })
+    })
+
+    return { success: true, data: undefined }
+  } catch (e) {
+    return { success: false, error: e instanceof Error ? e.message : "修正依頼の申請に失敗しました" }
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Force End (admin/shop_staff)
 // ---------------------------------------------------------------------------
 
@@ -1078,6 +1141,7 @@ export async function updateSessionLog(
     }
 
     const previousPlayMinutes = session.totalPlayMinutes ?? 0
+    const closingActiveSession = session.status === "active" || session.status === "on_break"
 
     await db.$transaction(async (tx) => {
       // 1. セッションレコードの更新
@@ -1091,6 +1155,13 @@ export async function updateSessionLog(
           currentCurrencyCode: currencyCode,
           totalPlayMinutes,
           totalBreakMinutes,
+          ...(closingActiveSession
+            ? {
+                status: "completed",
+                endedByActorType: user.role,
+                endedByActorId: user.id,
+              }
+            : {}),
           updatedAt: new Date(),
         },
       })
@@ -1099,13 +1170,22 @@ export async function updateSessionLog(
       await tx.sessionEvent.create({
         data: {
           sessionId,
-          eventType: "seat_change",
-          occurredAt: new Date(),
+          eventType: closingActiveSession ? "end" : "seat_change",
+          occurredAt: closingActiveSession ? new Date(endedAt) : new Date(),
           performedByActorType: user.role === "admin" ? "admin" : "shop_staff",
           performedByActorId: user.id,
-          note: `セッションログ編集 (稼働:${totalPlayMinutes}分, レート:${rateLabel})`,
+          note: closingActiveSession
+            ? `終了時刻修正依頼を承認 (稼働:${totalPlayMinutes}分)`
+            : `セッションログ編集 (稼働:${totalPlayMinutes}分, レート:${rateLabel})`,
         },
       })
+
+      if (closingActiveSession) {
+        await tx.player.update({
+          where: { id: session.playerId },
+          data: { lastActiveAt: new Date(endedAt) },
+        })
+      }
 
       // 3. 以前のポイント進捗の差し戻し
       const previousAllocations = await tx.unapprovedPointAllocation.findMany({

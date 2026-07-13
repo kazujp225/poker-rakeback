@@ -33,7 +33,15 @@ export async function GET(req: NextRequest) {
       }),
       db.session.findMany({
         where: { playerId: id },
-        include: { room: { select: { name: true } } },
+        include: {
+          room: { select: { name: true } },
+          events: {
+            where: { eventType: "end_request" },
+            select: { occurredAt: true },
+            orderBy: { createdAt: "desc" },
+            take: 1,
+          },
+        },
         orderBy: { createdAt: "desc" },
       }),
       db.pointLedgerEntry.findMany({
@@ -88,6 +96,7 @@ export async function GET(req: NextRequest) {
         endedAt: serialize(s.endedAt),
         totalPlayMinutes: s.totalPlayMinutes,
         totalBreakMinutes: s.totalBreakMinutes,
+        endRequestAt: s.events[0]?.occurredAt?.toISOString() ?? null,
       })),
       ledger: ledger.map((e) => ({
         id: e.id,
