@@ -86,12 +86,14 @@ export function SeatMap({
   seats,
   selectedSeat,
   onSelect,
+  breakLabel = "休憩",
   allowOccupied = false,
 }: {
   seatCount: number;
   seats?: SeatInfo[];
   selectedSeat?: number | null;
   onSelect?: (seatNo: number) => void;
+  breakLabel?: string;
   /** trueにすると占有席もタップ可能（スタッフ管理画面用） */
   allowOccupied?: boolean;
 }) {
@@ -188,7 +190,7 @@ export function SeatMap({
               </span>
             )}
             {status === "on_break" && !seat?.playerName && (
-              <span className="text-[6px] leading-none mt-0.5">休憩</span>
+              <span className="text-[6px] leading-none mt-0.5">{breakLabel}</span>
             )}
           </button>
         );

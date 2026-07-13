@@ -18,6 +18,7 @@ import { Modal, ConfirmModal } from "@/components/ui/modal";
 import { FieldLabel, FormRow, Input, Select } from "@/components/ui/input";
 import { toast } from "@/components/ui/toaster";
 import { SeatMap } from "@/components/ui/seat-map";
+import { useI18n } from "@/lib/i18n";
 
 // ─── 型 ─────────────────────────────────────────────────────────────────────
 
@@ -29,11 +30,11 @@ type Picked = {
 
 // ─── ヘルパー ─────────────────────────────────────────────────────────────────
 
-function formatDuration(ms: number): string {
+function formatDuration(ms: number, hourLabel: string, minuteLabel: string): string {
   const h = Math.floor(ms / 3600000);
   const m = Math.floor((ms % 3600000) / 60000);
-  if (h > 0) return `${h}時間${m}分`;
-  return `${m}分`;
+  if (h > 0) return `${h}${hourLabel}${m}${minuteLabel}`;
+  return `${m}${minuteLabel}`;
 }
 
 // ─── StatCard ────────────────────────────────────────────────────────────────
@@ -78,6 +79,7 @@ function TransferModal({
   onSubmit: (tableId: string, seatNo: number, rateLabel: string, rateAmountMinor: number) => void;
   isPending: boolean;
 }) {
+  const { t } = useI18n();
   const [tableId, setTableId] = useState(session.currentTableId ?? tables[0]?.id ?? "");
   const [seatNo, setSeatNo] = useState(session.currentSeatNo ?? 1);
   const [rateLabel, setRateLabel] = useState(session.currentRateLabel ?? "");
@@ -87,21 +89,21 @@ function TransferModal({
     <Modal
       open={open}
       onClose={onClose}
-      title="テーブル移動"
+      title={t("table_move")}
       footer={
         <>
-          <Button variant="ghost" onClick={onClose}>キャンセル</Button>
+          <Button variant="ghost" onClick={onClose}>{t("cancel")}</Button>
           <Button
             onClick={() => onSubmit(tableId, seatNo, rateLabel, rateAmount)}
             disabled={isPending}
           >
-            {isPending ? "移動中..." : "移動"}
+            {isPending ? t("moving") : t("move")}
           </Button>
         </>
       }
     >
       <FormRow>
-        <FieldLabel required>移動先テーブル</FieldLabel>
+        <FieldLabel required>{t("destination_table")}</FieldLabel>
         <Select value={tableId} onChange={(e) => setTableId(e.target.value)}>
           {tables.map((t) => (
             <option key={t.id} value={t.id}>{t.name}</option>
@@ -110,7 +112,7 @@ function TransferModal({
       </FormRow>
       <div className="grid grid-cols-2 gap-3">
         <FormRow>
-          <FieldLabel required>席番号</FieldLabel>
+          <FieldLabel required>{t("seat_number")}</FieldLabel>
           <Input
             type="number"
             min={1}
@@ -120,12 +122,12 @@ function TransferModal({
           />
         </FormRow>
         <FormRow>
-          <FieldLabel required>レート名</FieldLabel>
+          <FieldLabel required>{t("rate_name")}</FieldLabel>
           <Input value={rateLabel} onChange={(e) => setRateLabel(e.target.value)} />
         </FormRow>
       </div>
       <FormRow>
-        <FieldLabel required>基準額（最小単位）</FieldLabel>
+        <FieldLabel required>{t("base_unit")}</FieldLabel>
         <Input
           type="number"
           min={0}
@@ -141,6 +143,7 @@ function TransferModal({
 
 export default function ShopDashboardPage() {
   const { data: sessionData, status } = useSession();
+  const { t } = useI18n();
   const [tables, setTables] = useState<FloorTable[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedTableId, setSelectedTableId] = useState<string>("");
@@ -196,7 +199,7 @@ export default function ShopDashboardPage() {
         setTransferOpen(false);
         setEndOpen(false);
       } else {
-        toast(result.error ?? "操作に失敗しました", "danger");
+        toast(result.error ?? t("operation_failed"), "danger");
       }
     });
   }
@@ -227,7 +230,7 @@ export default function ShopDashboardPage() {
   if (status === "loading" || loading) {
     return (
       <PageContainer>
-        <p className="text-[13px] text-[#6B7280] py-8 text-center">読み込み中...</p>
+        <p className="text-[13px] text-[#6B7280] py-8 text-center">{t("loading")}</p>
       </PageContainer>
     );
   }
@@ -236,7 +239,7 @@ export default function ShopDashboardPage() {
     return (
       <PageContainer>
         <p className="text-[13px] text-[#6B7280] py-8 text-center">
-          店舗スタッフとしてログインしてください。
+          {t("shop_login_required")}
         </p>
       </PageContainer>
     );
@@ -249,21 +252,21 @@ export default function ShopDashboardPage() {
   return (
     <PageContainer>
       <div className="flex items-center justify-between mb-4">
-        <PageHeader title="フロア管理" description="席をタップして操作します" />
+        <PageHeader title={t("floor_title")} description={t("floor_desc")} />
         <button
           type="button"
           onClick={fetchFloor}
           className="text-[12px] text-[#6B7280] hover:text-white transition-colors px-3 py-1.5 rounded border border-[#2A2E36]"
         >
-          ↻ 更新
+          ↻ {t("refresh")}
         </button>
       </div>
 
       {/* サマリカード */}
       <div className="grid grid-cols-3 gap-2 mb-4">
-        <StatCard label="稼働中" value={countActive} tone="info" />
-        <StatCard label="休憩中" value={countBreak} tone="warning" />
-        <StatCard label="空席" value={emptySeats} tone="neutral" />
+        <StatCard label={t("active_status")} value={countActive} tone="info" />
+        <StatCard label={t("break_status")} value={countBreak} tone="warning" />
+        <StatCard label={t("empty_seat")} value={emptySeats} tone="neutral" />
       </div>
 
       <div className="space-y-4">
@@ -297,12 +300,13 @@ export default function ShopDashboardPage() {
           <div className="flex items-center justify-between mb-3">
             <h3 className="text-[16px] font-bold">{selectedTable?.name ?? "-"}</h3>
             <span className="text-[11px] text-[#6B7280]">
-              {selectedTable?.sessions.length ?? 0}/{selectedTable?.seatCount ?? 0} 着席
+              {selectedTable?.sessions.length ?? 0}/{selectedTable?.seatCount ?? 0} {t("seated")}
             </span>
           </div>
           <SeatMap
             seatCount={selectedTable?.seatCount ?? 9}
             seats={selectedSeats}
+            breakLabel={t("break")}
             allowOccupied
             onSelect={(seatNo) => {
               const ses = selectedTable?.sessions.find((s) => s.currentSeatNo === seatNo);
@@ -314,7 +318,7 @@ export default function ShopDashboardPage() {
         {/* アクティブセッション一覧（テキスト） */}
         {selectedTable && selectedTable.sessions.length > 0 && (
           <Card>
-            <h3 className="text-[13px] font-bold text-[#9CA3AF] mb-3">着席中プレイヤー</h3>
+            <h3 className="text-[13px] font-bold text-[#9CA3AF] mb-3">{t("seated_players")}</h3>
             <div className="space-y-2">
               {selectedTable.sessions
                 .sort((a, b) => (a.currentSeatNo ?? 0) - (b.currentSeatNo ?? 0))
@@ -339,17 +343,17 @@ export default function ShopDashboardPage() {
                       <div className="flex-1 min-w-0">
                         <div className="text-[13px] font-bold truncate">{s.playerName}</div>
                         <div className="text-[11px] text-[#6B7280]">
-                          {s.currentRateLabel} · {formatDuration(elapsed)}
+                          {s.currentRateLabel} · {formatDuration(elapsed, t("hours"), t("minutes"))}
                         </div>
                       </div>
                       <div>
                         {s.status === "active" ? (
                           <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#1E2A4A] text-[#93B5FF]">
-                            稼働中
+                            {t("active_status")}
                           </span>
                         ) : (
                           <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#2A2010] text-[#FBBF24]">
-                            休憩中
+                            {t("break_status")}
                           </span>
                         )}
                       </div>
@@ -365,27 +369,27 @@ export default function ShopDashboardPage() {
       <Modal
         open={!!picked}
         onClose={() => setPicked(null)}
-        title={picked ? `席 #${picked.seatNo} の操作` : ""}
+        title={picked ? `${t("seat")} #${picked.seatNo} ${t("operation")}` : ""}
       >
         {picked?.session ? (
           <div className="space-y-3">
             {/* プレイヤー情報カード */}
             <div className="p-3 rounded-[2px] bg-[#22262E]">
-              <div className="text-[12px] text-[#6B7280]">プレイヤー</div>
+              <div className="text-[12px] text-[#6B7280]">{t("player")}</div>
               <div className="font-bold">{picked.session.playerName}</div>
               <div className="text-[11px] text-[#9CA3AF] mt-0.5">{picked.session.playerRealName}</div>
               <div className="text-[12px] text-[#9CA3AF] mt-2">
-                {picked.session.currentRateLabel} ／ 経過:{" "}
-                {formatDuration(now - new Date(picked.session.startedAt).getTime())}
+                {picked.session.currentRateLabel} ／ {t("elapsed")}: {" "}
+                {formatDuration(now - new Date(picked.session.startedAt).getTime(), t("hours"), t("minutes"))}
               </div>
               <div className="mt-1">
                 {picked.session.status === "active" ? (
                   <span className="inline-block text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#1E2A4A] text-[#93B5FF]">
-                    稼働中
+                    {t("active_status")}
                   </span>
                 ) : (
                   <span className="inline-block text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#2A2010] text-[#FBBF24]">
-                    休憩中
+                    {t("break_status")}
                   </span>
                 )}
               </div>
@@ -400,7 +404,7 @@ export default function ShopDashboardPage() {
                   handleAction(() => staffForceBreak(picked.session!.id))
                 }
               >
-                休憩にする
+                {t("break")}
               </Button>
             ) : (
               <Button
@@ -410,7 +414,7 @@ export default function ShopDashboardPage() {
                   handleAction(() => staffForceResume(picked.session!.id))
                 }
               >
-                復帰させる
+                {t("resume")}
               </Button>
             )}
             <Button
@@ -419,7 +423,7 @@ export default function ShopDashboardPage() {
               disabled={isPending}
               onClick={() => setTransferOpen(true)}
             >
-              テーブル移動
+              {t("table_move")}
             </Button>
             <Button
               fullWidth
@@ -427,12 +431,12 @@ export default function ShopDashboardPage() {
               disabled={isPending}
               onClick={() => setEndOpen(true)}
             >
-              退出（強制終了）
+              {t("force_exit")}
             </Button>
           </div>
         ) : (
           <p className="text-[14px] text-[#9CA3AF]">
-            この席は空席です。プレイヤー自身が着席操作を行います。
+            {t("empty_seat_description")}
           </p>
         )}
       </Modal>
@@ -467,9 +471,9 @@ export default function ShopDashboardPage() {
           onConfirm={() =>
             handleAction(() => staffForceEnd(pickedSession.id))
           }
-          title="セッションを強制終了しますか？"
-          description={`${pickedSession.playerName} のセッションを終了します。稼働時間は現在までで確定します。`}
-          confirmLabel="強制終了"
+          title={t("force_end_title")}
+          description={t("force_end_description").replace("{player}", pickedSession.playerName)}
+          confirmLabel={t("force_exit")}
           confirmVariant="danger"
         />
       )}
