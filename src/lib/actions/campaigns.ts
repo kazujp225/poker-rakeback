@@ -2,6 +2,7 @@
 
 import { db } from "@/lib/db"
 import { requireAdmin, requireAuth } from "@/lib/auth/require-role"
+import { Prisma } from "@/generated/prisma/client"
 import { z } from "zod"
 import type { ActionResult } from "./types"
 
@@ -100,7 +101,7 @@ export async function duplicateCampaign(
             type: rule.type,
             targetRoomId: rule.targetRoomId,
             targetRateLabel: rule.targetRateLabel,
-            params: rule.params,
+            params: rule.params === null ? Prisma.JsonNull : rule.params,
             status: rule.status,
           })),
         })

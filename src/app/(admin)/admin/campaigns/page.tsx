@@ -81,14 +81,40 @@ export default function AdminCampaignsPage() {
         getCampaigns(),
         getRooms(),
       ]);
+      const normalizedCampaigns: CampaignWithRules[] = campaignData.map((campaign) => ({
+        id: campaign.id,
+        name: campaign.name,
+        description: campaign.description ?? undefined,
+        startDate: campaign.startDate,
+        endDate: campaign.endDate,
+        status: campaign.status as Campaign["status"],
+        createdAt: campaign.createdAt.toISOString(),
+        rules: campaign.rules.map((rule) => ({
+          id: rule.id,
+          campaignId: rule.campaignId,
+          type: rule.type as PointRuleType,
+          targetRoomId: rule.targetRoomId ?? undefined,
+          targetRateLabel: rule.targetRateLabel ?? undefined,
+          params: rule.params as PointRule["params"],
+          status: rule.status as PointRule["status"],
+          createdAt: rule.createdAt.toISOString(),
+        })),
+      }));
+      const normalizedRooms: PokerRoom[] = roomData.map((room) => ({
+        id: room.id,
+        countryId: room.countryId,
+        name: room.name,
+        address: room.address ?? undefined,
+        status: room.status as PokerRoom["status"],
+      }));
       setLocalMode(false);
-      setCampaigns(campaignData);
-      setRooms(roomData);
+      setCampaigns(normalizedCampaigns);
+      setRooms(normalizedRooms);
       
       // 最初の一件をデフォルト選択にする
-      if (campaignData.length > 0) {
-        setSelectedCampaignId((prev) => prev || campaignData[0].id);
-        setRuleCampaignId((prev) => prev || campaignData[0].id);
+      if (normalizedCampaigns.length > 0) {
+        setSelectedCampaignId((prev) => prev || normalizedCampaigns[0].id);
+        setRuleCampaignId((prev) => prev || normalizedCampaigns[0].id);
       }
     } catch {
       setLocalMode(true);
@@ -229,7 +255,7 @@ export default function AdminCampaignsPage() {
     });
     setIsProcessing(false);
 
-    if (result.success && result.data) {
+    if (result.success) {
       toast("キャンペーンを複製しました", "success");
       setDuplicateOpen(false);
       setSelectedCampaignId(result.data.id);
