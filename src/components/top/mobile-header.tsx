@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { LanguageMenu } from "@/components/language-menu";
 import { INK, PINK, SURFACE_MUTED, BORDER } from "@/lib/theme";
 import { BrandMark } from "./brand-mark";
 
@@ -28,20 +29,23 @@ export function MobileHeader({
           </div>
         </Link>
 
-        <button
-          type="button"
-          aria-label="menu"
-          aria-expanded={menuOpen}
-          onClick={() => setMenuOpen((prev) => !prev)}
-          className="flex h-11 w-11 items-center justify-center rounded-full border"
-          style={{ borderColor: BORDER, background: menuOpen ? PINK : "#1A1D24" }}
-        >
-          <span className="flex w-5 flex-col gap-[4px]">
-            {[0, 1, 2].map((line) => (
-              <span key={line} className="block h-[2px] rounded-full transition-all" style={{ background: menuOpen ? "#fff" : INK }} />
-            ))}
-          </span>
-        </button>
+        <div className="flex items-center gap-2">
+          <LanguageMenu />
+          <button
+            type="button"
+            aria-label="menu"
+            aria-expanded={menuOpen}
+            onClick={() => setMenuOpen((prev) => !prev)}
+            className="flex h-11 w-11 items-center justify-center rounded-full border"
+            style={{ borderColor: BORDER, background: menuOpen ? PINK : "#1A1D24" }}
+          >
+            <span className="flex w-5 flex-col gap-[4px]">
+              {[0, 1, 2].map((line) => (
+                <span key={line} className="block h-[2px] rounded-full transition-all" style={{ background: menuOpen ? "#fff" : INK }} />
+              ))}
+            </span>
+          </button>
+        </div>
       </div>
 
       {menuOpen && (

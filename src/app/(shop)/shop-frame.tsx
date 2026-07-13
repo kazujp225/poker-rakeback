@@ -7,19 +7,20 @@ import { AppFrame, UnauthenticatedMessage } from "@/components/app-frame";
 import { useMockStore } from "@/lib/mock-store/provider";
 import { changeShopStaffPassword } from "@/lib/actions/auth";
 import { toast } from "@/components/ui/toaster";
-
-const tabs = [
-  { href: "/shop/dashboard", label: "席", labelEn: "SEAT" },
-  { href: "/shop/point-approvals", label: "ポイント", labelEn: "POINT" },
-  { href: "/shop/promo-approvals", label: "認証", labelEn: "AUTH" },
-  { href: "/shop/sessions", label: "履歴", labelEn: "LOG" },
-  { href: "/shop/more", label: "その他", labelEn: "MORE" },
-] as const;
+import { useI18n } from "@/lib/i18n";
 
 export function ShopFrame({ children }: { children: React.ReactNode }) {
   const { user, isAuthenticated, isLoading, signOut } = useAuth();
   const [mounted, setMounted] = useState(false);
   const { state, setState } = useMockStore();
+  const { locale, t } = useI18n();
+  const tabs = [
+    { href: "/shop/dashboard", label: t("seat"), labelEn: locale === "en" ? "SEAT" : t("seat") },
+    { href: "/shop/point-approvals", label: t("points"), labelEn: locale === "en" ? "POINT" : t("points") },
+    { href: "/shop/promo-approvals", label: t("promo_verification"), labelEn: locale === "en" ? "AUTH" : t("promo_verification") },
+    { href: "/shop/sessions", label: t("history"), labelEn: locale === "en" ? "LOG" : t("history") },
+    { href: "/shop/more", label: t("more"), labelEn: locale === "en" ? "MORE" : t("more") },
+  ] as const;
 
   useEffect(() => {
     setMounted(true);
@@ -52,7 +53,7 @@ export function ShopFrame({ children }: { children: React.ReactNode }) {
   return (
     <AppFrame
       tabs={mustChange ? [] : tabs}
-      logoText="shop."
+      logoText={t("shop")}
       logoHref={mustChange ? "#" : "/shop/dashboard"}
       headerRight={
         <>
@@ -65,7 +66,7 @@ export function ShopFrame({ children }: { children: React.ReactNode }) {
             className="rounded-full border px-3 py-1 text-[10px] font-black tracking-[0.08em]"
             style={{ borderColor: "rgba(255,255,255,0.05)", color: INK }}
           >
-            OUT
+            {t("logout")}
           </button>
         </>
       }

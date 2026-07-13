@@ -1,22 +1,23 @@
 "use client";
 
 import { useAuth } from "@/lib/hooks/use-auth";
-import { INK, PINK } from "@/lib/theme";
+import { INK } from "@/lib/theme";
 import { AppFrame, UnauthenticatedMessage } from "@/components/app-frame";
+import { useI18n } from "@/lib/i18n";
 
 import { useState, useEffect } from "react";
 
-const tabs = [
-  { href: "/admin/dashboard", label: "ダッシュ", labelEn: "DASH" },
-  { href: "/admin/promo-applications", label: "プロモ", labelEn: "PROMO" },
-  { href: "/admin/point-approvals", label: "ポイント", labelEn: "POINT" },
-  { href: "/admin/content", label: "コンテンツ", labelEn: "CONTENT" },
-  { href: "/admin/more", label: "その他", labelEn: "MORE" },
-] as const;
-
 export function AdminFrame({ children }: { children: React.ReactNode }) {
   const { user, isAuthenticated, isLoading, signOut } = useAuth();
+  const { locale, t } = useI18n();
   const [mounted, setMounted] = useState(false);
+  const tabs = [
+    { href: "/admin/dashboard", label: t("dashboard"), labelEn: locale === "en" ? "DASH" : t("dashboard") },
+    { href: "/admin/promo-applications", label: t("promo_verification"), labelEn: locale === "en" ? "PROMO" : t("promo_verification") },
+    { href: "/admin/point-approvals", label: t("points"), labelEn: locale === "en" ? "POINT" : t("points") },
+    { href: "/admin/content", label: t("content"), labelEn: locale === "en" ? "CONTENT" : t("content") },
+    { href: "/admin/more", label: t("more"), labelEn: locale === "en" ? "MORE" : t("more") },
+  ] as const;
 
   useEffect(() => {
     setMounted(true);
@@ -37,7 +38,7 @@ export function AdminFrame({ children }: { children: React.ReactNode }) {
   return (
     <AppFrame
       tabs={tabs}
-      logoText="admin."
+      logoText={t("admin")}
       logoHref="/admin/dashboard"
       headerRight={
         <>
@@ -48,7 +49,7 @@ export function AdminFrame({ children }: { children: React.ReactNode }) {
             className="rounded-full border px-3 py-1 text-[10px] font-black tracking-[0.08em]"
             style={{ borderColor: "rgba(255,255,255,0.05)", color: INK }}
           >
-            OUT
+            {t("logout")}
           </button>
         </>
       }

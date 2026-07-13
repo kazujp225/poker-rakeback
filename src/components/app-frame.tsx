@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { INK, PINK, SURFACE_MUTED, headingEn, BORDER } from "@/lib/theme";
-import { useI18n } from "@/lib/i18n";
 import { LanguageMenu } from "@/components/language-menu";
+import { useI18n } from "@/lib/i18n";
 
 type Tab = {
   readonly href: string;
@@ -22,22 +22,7 @@ type AppFrameProps = {
 
 export function AppFrame({ children, tabs, logoText, logoHref, headerRight }: AppFrameProps) {
   const pathname = usePathname();
-  const { locale, t } = useI18n();
-
-  const getTabLabel = (href: string, fallback: string) => {
-    if (href.endsWith("/home") || href.endsWith("/dashboard")) return t("home");
-    if (href.endsWith("/availability")) return t("plan");
-    if (href.endsWith("/session")) return t("play");
-    if (href.endsWith("/points")) return t("points");
-    if (href.endsWith("/tickets")) return t("tickets");
-    if (href.endsWith("/profile")) return t("my_page");
-    if (href.endsWith("/players")) return t("profile");
-    if (href.endsWith("/promo-applications")) return t("promo_verification");
-    if (href.endsWith("/point-approvals") || href.endsWith("/movements")) return t("history");
-    if (href.endsWith("/exchange") || href.endsWith("/point-exchanges")) return t("exchange");
-    if (href.endsWith("/more") || href.endsWith("/content")) return t("more");
-    return fallback;
-  };
+  const { t } = useI18n();
 
   return (
     <div className="min-h-screen" style={{ background: "#0B0E11", color: INK, paddingBottom: "calc(72px + env(safe-area-inset-bottom))" }}>
@@ -115,7 +100,7 @@ export function AppFrame({ children, tabs, logoText, logoHref, headerRight }: Ap
                   className="mt-0.5 text-[9px] sm:text-[11px] font-bold truncate w-full"
                   style={{ color: active ? INK : "rgba(255,255,255,0.4)" }}
                 >
-                  {getTabLabel(t.href, locale === "en" ? t.labelEn : t.label)}
+                  {t.label}
                 </span>
               </Link>
             );

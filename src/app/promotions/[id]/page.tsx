@@ -13,6 +13,7 @@ import { formatJstDate } from "@/lib/mock-store/selectors";
 import { DARK, INK, PINK, SURFACE_MUTED, headingEn, BORDER , SURFACE_SECONDARY } from "@/lib/theme";
 import type { Promotion } from "@/lib/mock-store/types";
 import { submitContact } from "@/lib/actions/contact";
+import { LanguageMenu } from "@/components/language-menu";
 
 type MetaRow = { label: string; value: string };
 
@@ -547,13 +548,16 @@ function HeaderBar({ invert = false }: { invert?: boolean }) {
           </span>
           banana
         </Link>
-        <Link
-          href="/"
-          className="font-franklin italic font-bold text-[12px] tracking-widest"
-          style={{ color: PINK }}
-        >
-          ← BACK
-        </Link>
+        <div className="flex items-center gap-3">
+          <LanguageMenu />
+          <Link
+            href="/"
+            className="font-franklin italic font-bold text-[12px] tracking-widest"
+            style={{ color: PINK }}
+          >
+            ← BACK
+          </Link>
+        </div>
       </div>
     </header>
   );

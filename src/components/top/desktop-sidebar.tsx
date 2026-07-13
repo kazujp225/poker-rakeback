@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { LanguageMenu } from "@/components/language-menu";
 import { INK, PINK, SURFACE_MUTED, SURFACE_DARK, headingEn } from "@/lib/theme";
 
 export function DesktopSidebar({ navItems }: { navItems: { href: string; label: string }[] }) {
@@ -6,7 +7,10 @@ export function DesktopSidebar({ navItems }: { navItems: { href: string; label: 
     <aside className="sticky top-0 hidden h-screen self-start border-l lg:block" style={{ borderColor: "rgba(255,255,255,0.05)", background: SURFACE_DARK }}>
       <div className="flex h-screen flex-col px-6 py-8 text-white">
         <div className="rounded-[6px] border px-4 py-4" style={{ borderColor: "rgba(255,255,255,0.03)", background: "rgba(255,255,255,0.03)" }}>
-          <div className="text-[10px] font-black tracking-[0.2em]" style={{ color: SURFACE_MUTED }}>OFFICIAL MENU</div>
+          <div className="flex items-center justify-between gap-3">
+            <div className="text-[10px] font-black tracking-[0.2em]" style={{ color: SURFACE_MUTED }}>OFFICIAL MENU</div>
+            <LanguageMenu />
+          </div>
           <div className="mt-3 text-[28px]" style={{ ...headingEn, color: "#FFF8F6" }}>MENU.</div>
         </div>
 

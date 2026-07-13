@@ -132,7 +132,7 @@ export default function SignupPage() {
               className="rounded-full border px-4 py-1.5 text-[11px] font-black tracking-[0.1em]"
               style={{ borderColor: BORDER, color: INK }}
             >
-              LOG IN
+              {t("login")}
             </Link>
           </div>
         </div>
@@ -270,7 +270,7 @@ export default function SignupPage() {
             className="mt-4 inline-flex h-12 items-center justify-center rounded-full border px-8 text-[13px] font-black tracking-[0.1em] transition-colors"
             style={{ background: DARK, color: "#FFF8F6", borderColor: BORDER }}
           >
-            {locale === "en" ? "LOG IN" : `LOG IN / ${t("login")}`}
+            {t("login")}
           </Link>
         </div>
 

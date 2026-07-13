@@ -152,7 +152,7 @@ function LoginPageInner() {
               className="rounded-full border px-4 py-1.5 text-[11px] font-black tracking-[0.1em]"
               style={{ borderColor: BORDER, color: INK }}
             >
-              SIGN UP
+              {t("register_button")}
             </Link>
           </div>
         </div>

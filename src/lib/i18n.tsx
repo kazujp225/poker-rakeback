@@ -1,6 +1,7 @@
 "use client";
 
 import React, { createContext, useContext, useState, useEffect } from "react";
+import { GlobalI18nBridge } from "@/components/global-i18n-bridge";
 
 export type Locale = "ja" | "en" | "zh" | "hk" | "ko";
 
@@ -93,6 +94,9 @@ const translations = {
     "rate_name": "レート名",
     "base_unit": "基準額（最小単位）",
     "player": "プレイヤー",
+    "shop": "店舗スタッフ",
+    "admin": "管理者",
+    "content": "コンテンツ",
     "plan": "予定",
     "play": "稼働",
     "points": "ポイント",
@@ -200,6 +204,9 @@ const translations = {
     "rate_name": "Rate Name",
     "base_unit": "Base Amount (Minor Unit)",
     "player": "Player",
+    "shop": "Room Staff",
+    "admin": "Admin",
+    "content": "Content",
     "plan": "Schedule",
     "play": "Play",
     "points": "Points",
@@ -306,6 +313,9 @@ const translations = {
     "rate_name": "级别名称",
     "base_unit": "基准金额（最小单位）",
     "player": "玩家",
+    "shop": "店铺员工",
+    "admin": "管理员",
+    "content": "内容",
     "plan": "日程",
     "play": "活跃",
     "points": "积分",
@@ -410,6 +420,9 @@ const translations = {
     "rate_name": "級別名稱",
     "base_unit": "基準金額（最小單位）",
     "player": "玩家",
+    "shop": "店鋪員工",
+    "admin": "管理員",
+    "content": "內容",
     "plan": "日程",
     "play": "活躍",
     "points": "積分",
@@ -514,6 +527,9 @@ const translations = {
     "rate_name": "레이트 이름",
     "base_unit": "기준 금액（최소 단위）",
     "player": "플레이어",
+    "shop": "매장 직원",
+    "admin": "관리자",
+    "content": "콘텐츠",
     "plan": "일정",
     "play": "플레이",
     "points": "포인트",
@@ -594,7 +610,7 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <I18nContext.Provider value={{ locale, setLocale, t }}>
-      {children}
+      <GlobalI18nBridge locale={locale}>{children}</GlobalI18nBridge>
     </I18nContext.Provider>
   );
 }
