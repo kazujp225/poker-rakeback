@@ -56,9 +56,7 @@ function LoginPageInner() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
-  const [showDemoAccounts, setShowDemoAccounts] = useState(false);
   const { locale, t } = useI18n();
-  const canUseDemoAccounts = process.env.NODE_ENV !== "production";
 
   async function handleLogin(loginEmail: string, loginPassword: string) {
     setLoading(true);
@@ -224,81 +222,46 @@ function LoginPageInner() {
           </div>
         </form>
 
-        {canUseDemoAccounts && (
-          <div className="mb-4 rounded-[6px] border" style={{ borderColor: "rgba(255,255,255,0.08)", background: "transparent" }}>
-            <button
-              type="button"
-              onClick={() => setShowDemoAccounts((prev) => !prev)}
-              className="flex w-full items-center justify-between px-4 py-3 text-left"
-              style={{ color: INK }}
-            >
-              <span>
-                <span className="block text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>
-                  DEV LOGIN
-                </span>
-                <span className="mt-1 block text-[11px] font-bold" style={{ opacity: 0.55 }}>
-                  ローカル確認用の仮ログイン
-                </span>
-              </span>
-              <span className="text-[14px] font-black" style={{ opacity: 0.5 }}>
-                {showDemoAccounts ? "−" : "+"}
-              </span>
-            </button>
-
-            {showDemoAccounts && (
-              <div className="border-t px-3 py-3" style={{ borderColor: "rgba(255,255,255,0.08)" }}>
-                <p className="mb-3 text-[11px]" style={{ color: INK, opacity: 0.5 }}>
-                  {t("demo_accounts_desc")}
-                </p>
-                <div className="flex gap-2 mb-3">
-                  {ROLE_OPTIONS.map((opt) => (
-                    <button
-                      key={opt.value}
-                      type="button"
-                      onClick={() => setRole(opt.value)}
-                      className="flex-1 rounded-full border py-2 text-center transition-colors"
-                      style={{
-                        borderColor: role === opt.value ? INK : "rgba(255,255,255,0.08)",
-                        background: role === opt.value ? SURFACE_SECONDARY : "transparent",
-                        color: role === opt.value ? "#fff" : INK,
-                      }}
-                    >
-                      <div className="text-[10px] font-black tracking-[0.14em]">{opt.labelEn}</div>
-                      <div className="mt-0.5 text-[11px] font-bold">{getRoleLabel(opt)}</div>
-                    </button>
-                  ))}
-                </div>
-                {DEMO_ACCOUNTS[role].map((account) => (
-                  <button
-                    key={account.email}
-                    type="button"
-                    disabled={loading}
-                    onClick={() => quickSignIn(account.email)}
-                    className="mt-2 w-full rounded-[4px] border p-3 text-left transition-colors first:mt-0 disabled:opacity-50"
-                    style={{ borderColor: "rgba(255,255,255,0.08)", background: "rgba(255,255,255,0.03)" }}
-                  >
-                    <div className="flex items-center justify-between gap-3">
-                      <div className="min-w-0">
-                        <div className="truncate text-[13px] font-black">{account.name}</div>
-                        <div className="mt-0.5 truncate text-[11px]" style={{ color: INK, opacity: 0.5 }}>
-                          {account.email}
-                        </div>
-                      </div>
-                      {account.detail && (
-                        <span
-                          className="inline-block shrink-0 rounded-full px-2 py-0.5 text-[9px] font-black tracking-[0.08em]"
-                          style={{ background: "rgba(255,255,255,0.06)", color: INK }}
-                        >
-                          {account.detail}
-                        </span>
-                      )}
-                    </div>
-                  </button>
-                ))}
-              </div>
-            )}
+        <div className="mb-4">
+          <div className="mb-3 text-[11px] font-bold" style={{ color: INK, opacity: 0.5 }}>
+            {t("demo_accounts_desc")}
           </div>
-        )}
+          <div className="mb-3 flex gap-2">
+            {ROLE_OPTIONS.map((opt) => (
+              <button
+                key={opt.value}
+                type="button"
+                onClick={() => setRole(opt.value)}
+                className="flex-1 rounded-full border py-2 text-center transition-colors"
+                style={{
+                  borderColor: role === opt.value ? INK : "rgba(255,255,255,0.08)",
+                  background: role === opt.value ? SURFACE_SECONDARY : "transparent",
+                  color: role === opt.value ? "#fff" : INK,
+                }}
+              >
+                <div className="text-[10px] font-black tracking-[0.14em]">{opt.labelEn}</div>
+                <div className="mt-0.5 text-[11px] font-bold">{getRoleLabel(opt)}</div>
+              </button>
+            ))}
+          </div>
+          <div className="space-y-2">
+            {DEMO_ACCOUNTS[role].map((account) => (
+              <button
+                key={account.email}
+                type="button"
+                disabled={loading}
+                onClick={() => quickSignIn(account.email)}
+                className="w-full rounded-[4px] border p-3 text-left transition-colors disabled:opacity-50"
+                style={{ borderColor: "rgba(255,255,255,0.08)", background: "rgba(255,255,255,0.03)" }}
+              >
+                <div className="truncate text-[13px] font-black">{account.name}</div>
+                <div className="mt-0.5 truncate text-[11px]" style={{ color: INK, opacity: 0.5 }}>
+                  {account.email}
+                </div>
+              </button>
+            ))}
+          </div>
+        </div>
 
         {/* Sign up CTA */}
         <div
