@@ -5,7 +5,7 @@ const nextConfig: NextConfig = {
   images: {
     unoptimized: true,
   },
-  serverExternalPackages: ["pg"],
+  serverExternalPackages: ["pg", "@prisma/client", ".prisma/client"],
 };
 
 export default nextConfig;
