@@ -1,9 +1,10 @@
 "use server"
 
 import { db } from "@/lib/db"
-import { requireAuth, requirePlayer } from "@/lib/auth/require-role"
+import { requireAdmin, requireAuth, requirePlayer } from "@/lib/auth/require-role"
 import { z } from "zod"
 import type { ActionResult } from "./types"
+import { calculatePlayerBalance, lockPlayerBalance } from "@/lib/points/balance"
 
 // ---------------------------------------------------------------------------
 // 交換メニューマスタ管理 (Admin / General)
@@ -121,80 +122,16 @@ export async function createExchangeRequest(
   pointsUsed: number,
   menuName: string
 ): Promise<ActionResult<{ requestId: string }>> {
-  const user = await requirePlayer()
+  await requirePlayer()
+  void menuId
+  void pointsUsed
+  void menuName
 
-  try {
-    const result = await db.$transaction(async (tx) => {
-      // 0. メニューの検証 (DBの正しい値を確認)
-      const menu = await tx.exchangeMenu.findUnique({
-        where: { id: menuId },
-      })
-      if (!menu) {
-        throw new Error("メニューが見つかりません")
-      }
-      if (menu.status !== "active") {
-        throw new Error("このメニューは現在無効です")
-      }
-      if (menu.pricePoints !== pointsUsed) {
-        throw new Error("ポイント数が一致しません")
-      }
-
-      // 1. 最新の残高を取得（プロモポイント含む）
-      const ledgerAgg = await tx.pointLedgerEntry.aggregate({
-        where: {
-          playerId: user.id,
-          status: { in: ["approved", "applied"] },
-        },
-        _sum: { pointsDelta: true },
-      })
-      const ledgerBalance = ledgerAgg._sum.pointsDelta ?? 0
-
-      // 事前配布プロモ（アクティブ）の残ポイントを加算
-      const promoAgg = await tx.unapprovedPointAllocation.aggregate({
-        where: {
-          playerId: user.id,
-          status: "active",
-        },
-        _sum: { remainingPoints: true },
-      })
-      const currentBalance = ledgerBalance + (promoAgg._sum.remainingPoints ?? 0)
-
-      if (currentBalance < pointsUsed) {
-        throw new Error("残高が不足しています")
-      }
-
-      // 2. PointExchangeRequestを作成
-      const request = await tx.pointExchangeRequest.create({
-        data: {
-          playerId: user.id,
-          menuId,
-          pointsUsed,
-          status: "requested",
-        },
-      })
-
-      // 3. PointLedgerEntryを作成 (残残高差し引きの予約)
-      const balanceAfter = currentBalance - pointsUsed
-      await tx.pointLedgerEntry.create({
-        data: {
-          playerId: user.id,
-          entryType: "exchange_reserve",
-          pointsDelta: -pointsUsed,
-          balanceAfter,
-          relatedExchangeId: request.id,
-          status: "applied",
-          effectiveAt: new Date(),
-          note: menu.name, // DBからの正しい名前を使用
-        },
-      })
-
-      return request.id
-    })
-
-    return { success: true, data: { requestId: result } }
-  } catch (e) {
-    const message = e instanceof Error ? e.message : "交換申請に失敗しました"
-    return { success: false, error: message }
+  // 旧画面を保持したブラウザからServer Actionが再送されても、
+  // チケット交換用の残高予約を新規作成しない。
+  return {
+    success: false,
+    error: "ポイント交換制度は終了しました。プレイヤー画面の「PAY / 使う」からQR決済をご利用ください",
   }
 }
 
@@ -218,10 +155,7 @@ export async function getMyExchangeRequests() {
 // ---------------------------------------------------------------------------
 
 export async function getAdminExchangeRequests(filter: string = "requested") {
-  const user = await requireAuth()
-  if (user.role === "player") {
-    throw new Error("この操作の権限がありません")
-  }
+  await requireAdmin()
 
   const statusFilter = filter === "all" ? undefined : filter
 
@@ -260,11 +194,24 @@ export async function approveExchangeRequest(requestId: string): Promise<ActionR
       if (request.status !== "requested") throw new Error("すでに処理済みの申請です")
 
       const now = new Date()
+      await lockPlayerBalance(tx, request.playerId)
+      const reserveCount = await tx.pointLedgerEntry.count({
+        where: {
+          playerId: request.playerId,
+          relatedExchangeId: requestId,
+          entryType: "exchange_reserve",
+          pointsDelta: -request.pointsUsed,
+          status: { in: ["approved", "applied"] },
+        },
+      })
+      if (reserveCount !== 1) {
+        throw new Error("旧交換申請のポイント予約を確認できないため処理を停止しました")
+      }
 
       // 1. 申請ステータスを approved に更新、照合用コードを自動生成
       const verificationCode = "#" + Math.floor(1000 + Math.random() * 9000).toString()
-      await tx.pointExchangeRequest.update({
-        where: { id: requestId },
+      const updated = await tx.pointExchangeRequest.updateMany({
+        where: { id: requestId, status: "requested" },
         data: {
           status: "approved",
           verificationCode,
@@ -272,17 +219,10 @@ export async function approveExchangeRequest(requestId: string): Promise<ActionR
           processedByAdminId: user.id,
         },
       })
+      if (updated.count !== 1) throw new Error("すでに処理済みの申請です")
 
       // 2. 最新の残高を取得して confirm 台帳を記録（差分0、残高維持）
-      const latest = await tx.pointLedgerEntry.findFirst({
-        where: {
-          playerId: request.playerId,
-          status: { in: ["approved", "applied"] },
-        },
-        orderBy: { createdAt: "desc" },
-        select: { balanceAfter: true },
-      })
-      const currentBalance = latest?.balanceAfter ?? 0
+      const currentBalance = await calculatePlayerBalance(tx, request.playerId)
 
       await tx.pointLedgerEntry.create({
         data: {
@@ -329,10 +269,23 @@ export async function rejectExchangeRequest(
       if (request.status !== "requested") throw new Error("すでに処理済みの申請です")
 
       const now = new Date()
+      await lockPlayerBalance(tx, request.playerId)
+      const reserveCount = await tx.pointLedgerEntry.count({
+        where: {
+          playerId: request.playerId,
+          relatedExchangeId: requestId,
+          entryType: "exchange_reserve",
+          pointsDelta: -request.pointsUsed,
+          status: { in: ["approved", "applied"] },
+        },
+      })
+      if (reserveCount !== 1) {
+        throw new Error("旧交換申請のポイント予約を確認できないため返金を停止しました")
+      }
 
       // 1. 申請ステータスを rejected に更新
-      await tx.pointExchangeRequest.update({
-        where: { id: requestId },
+      const updated = await tx.pointExchangeRequest.updateMany({
+        where: { id: requestId, status: "requested" },
         data: {
           status: "rejected",
           processedAt: now,
@@ -340,17 +293,10 @@ export async function rejectExchangeRequest(
           note: reason,
         },
       })
+      if (updated.count !== 1) throw new Error("すでに処理済みの申請です")
 
       // 2. 最新の残高を取得
-      const latest = await tx.pointLedgerEntry.findFirst({
-        where: {
-          playerId: request.playerId,
-          status: { in: ["approved", "applied"] },
-        },
-        orderBy: { createdAt: "desc" },
-        select: { balanceAfter: true },
-      })
-      const currentBalance = latest?.balanceAfter ?? 0
+      const currentBalance = await calculatePlayerBalance(tx, request.playerId)
 
       // 3. cancel 台帳を記録（ポイント返却、残高加算）
       const newBalance = currentBalance + request.pointsUsed
@@ -363,6 +309,9 @@ export async function rejectExchangeRequest(
           relatedExchangeId: requestId,
           status: "applied",
           effectiveAt: now,
+          expiresAt: new Date(
+            now.getTime() + 365 * 24 * 60 * 60 * 1000,
+          ),
           approvedByActorType: "admin",
           approvedByActorId: user.id,
           approvedAt: now,

@@ -18,6 +18,8 @@ function entryTypeLabel(entryType: string): string {
     exchange_reserve: "ポイント交換",
     exchange_confirm: "ポイント交換（確定）",
     exchange_cancel: "ポイント交換（取消）",
+    purchase: "店舗サービス利用",
+    purchase_refund: "店舗サービス利用（返金）",
     adjust: "調整",
     point2_preload: "プロモ仮ポイント付与",
     point2_activate: "プロモポイント確定",
@@ -188,11 +190,11 @@ export default function PointsPage() {
             </p>
           </div>
           <Link
-            href="/player/exchange"
+            href="/player/pay"
             className="inline-flex h-11 items-center justify-center rounded-full border px-6 text-[12px] font-black tracking-[0.08em]"
             style={{ background: PINK, color: "#FFF8F6", borderColor: BORDER }}
           >
-            ポイント交換
+            QRでポイントを使う
           </Link>
         </div>
 
@@ -227,7 +229,7 @@ export default function PointsPage() {
           />
           <PointTypeCard
             label="プロモ"
-            sublabel={"事前配布・達成型の\n仮想ポイント"}
+            sublabel={"条件達成後に確定する\nプロモポイント"}
             approved={summary?.promoBalance ?? 0}
             pending={0}
             pendingCount={0}
@@ -245,7 +247,7 @@ export default function PointsPage() {
             HISTORY
           </span>
           <h2 className="mt-3" style={{ ...headingEn, color: INK, fontSize: "clamp(22px, 7vw, 32px)" }}>
-            ポイント交換履歴
+            ポイント履歴
           </h2>
         </div>
 

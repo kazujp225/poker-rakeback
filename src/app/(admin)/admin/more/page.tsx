@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useMockStore } from "@/lib/mock-store/provider";
 import { PageContainer, PageHeader } from "@/components/ui/page";
 import { Card } from "@/components/ui/card";
 import { MockResetButton } from "@/components/mock-reset-button";
@@ -13,7 +12,7 @@ const sections: { title: string; items: Item[] }[] = [
     title: "運用",
     items: [
       { href: "/admin/promo-applications", label: "プロモ申請承認", description: "本名・パスポート画像・航空券画像を確認して承認" },
-      { href: "/admin/point-exchanges", label: "ポイント交換承認", description: "プレイヤーからの交換リクエスト承認" },
+      { href: "/admin/point-purchases", label: "ポイント決済履歴", description: "全店舗のQR会計を確認" },
       { href: "/admin/movements", label: "テーブル移動履歴", description: "全プレイヤー横断のテーブル移動履歴を検索・確認" },
     ],
   },
@@ -32,7 +31,7 @@ const sections: { title: string; items: Item[] }[] = [
       { href: "/admin/room-point-settings", label: "店舗別ポイント設定", description: "店舗ごとの時間あたり付与ポイントを設定" },
       { href: "/admin/campaigns", label: "キャンペーン/ルール", description: "継続付与型・達成報酬型のルール" },
       { href: "/admin/exchange-rates", label: "換算レート", description: "地域通貨→円建てポイント" },
-      { href: "/admin/exchange-menus", label: "交換メニュー", description: "宿泊・食事券などの交換先" },
+      { href: "/admin/store-products", label: "店舗商品一覧", description: "各店舗が登録した宿泊・食事などの商品を監査" },
     ],
   },
   {
@@ -44,9 +43,6 @@ const sections: { title: string; items: Item[] }[] = [
 ];
 
 export default function AdminMorePage() {
-  const { state } = useMockStore();
-  const pendingExchanges = state.exchangeRequests.filter((r) => r.status === "requested").length;
-
   return (
     <PageContainer>
       <PageHeader title="その他" description="管理者機能の一覧" />
@@ -58,9 +54,6 @@ export default function AdminMorePage() {
             </div>
             <div className="space-y-2">
               {s.items.map((it) => {
-                const badge =
-                  (it.href === "/admin/point-exchanges" && pendingExchanges > 0) ? pendingExchanges
-                  : null;
                 return (
                   <Link key={it.href} href={it.href}>
                     <Card className="!p-4 hover:bg-[#22262E] transition-colors">
@@ -69,11 +62,6 @@ export default function AdminMorePage() {
                           <div className="font-bold text-[15px] text-[#E5E7EB]">{it.label}</div>
                           <div className="text-[12px] text-[#6B7280] mt-0.5">{it.description}</div>
                         </div>
-                        {badge !== null && (
-                          <span className="text-[11px] font-bold bg-[#dc1e32] text-white rounded-full h-5 min-w-5 px-1.5 flex items-center justify-center">
-                            {badge}
-                          </span>
-                        )}
                       </div>
                     </Card>
                   </Link>

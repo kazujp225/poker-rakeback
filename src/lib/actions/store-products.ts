@@ -1,0 +1,206 @@
+"use server"
+
+import { revalidatePath } from "next/cache"
+import { z } from "zod"
+import { db } from "@/lib/db"
+import { requireRole, requireShopStaff } from "@/lib/auth/require-role"
+import type { ActionResult } from "./types"
+
+const productCategorySchema = z.enum(["lodging", "meal", "other"])
+const productStatusSchema = z.enum(["active", "archived"])
+
+const storeProductSchema = z.object({
+  name: z.string().trim().min(1, "商品名を入力してください").max(120, "商品名は120文字以内で入力してください"),
+  description: z.string().trim().max(500, "説明は500文字以内で入力してください").optional(),
+  pricePoints: z
+    .number()
+    .int("価格は整数で入力してください")
+    .min(1, "価格は1ポイント以上で入力してください")
+    .max(100_000_000, "価格は1億ポイント以下で入力してください"),
+  stockQuantity: z
+    .number()
+    .int("在庫数は整数で入力してください")
+    .min(0, "在庫数は0以上で入力してください")
+    .max(1_000_000, "在庫数は100万以下で入力してください")
+    .nullable(),
+  category: productCategorySchema,
+  status: productStatusSchema,
+  sortOrder: z
+    .number()
+    .int("表示順は整数で入力してください")
+    .min(0, "表示順は0以上で入力してください")
+    .max(9_999, "表示順は9999以下で入力してください"),
+})
+
+const productIdSchema = z.string().trim().min(1, "商品IDが不正です").max(128, "商品IDが不正です")
+
+export type StoreProductInput = z.infer<typeof storeProductSchema>
+
+function validationError(error: z.ZodError): string {
+  return error.issues[0]?.message ?? "入力内容を確認してください"
+}
+
+async function requireActiveProductStaff() {
+  const user = await requireShopStaff()
+  const staff = await db.shopStaff.findFirst({
+    where: {
+      id: user.id,
+      roomId: user.scopeId,
+      status: "active",
+      room: { status: "active" },
+    },
+    select: { id: true, roomId: true },
+  })
+  if (!staff) {
+    throw new Error("店舗アカウントが無効か、店舗情報が変更されています")
+  }
+  return { user, staff }
+}
+
+/**
+ * 店舗スタッフには自店舗の商品だけを返す。
+ * 管理者は監査用途として全店舗の商品を閲覧できる。
+ */
+export async function getStoreProducts() {
+  const user = await requireRole("shop_staff", "admin")
+
+  if (user.role === "shop_staff" && !user.scopeId) {
+    throw new Error("店舗スコープが設定されていません")
+  }
+  if (user.role === "shop_staff") {
+    const staff = await db.shopStaff.findFirst({
+      where: { id: user.id, roomId: user.scopeId, status: "active" },
+      select: { id: true },
+    })
+    if (!staff) throw new Error("店舗アカウントが無効です")
+  }
+
+  return db.storeProduct.findMany({
+    where: user.role === "shop_staff" ? { roomId: user.scopeId } : undefined,
+    include: {
+      room: {
+        select: {
+          id: true,
+          name: true,
+        },
+      },
+    },
+    orderBy: [
+      { roomId: "asc" },
+      { sortOrder: "asc" },
+      { createdAt: "asc" },
+    ],
+  })
+}
+
+export async function createStoreProduct(
+  input: StoreProductInput,
+): Promise<ActionResult<{ id: string }>> {
+  const { user, staff } = await requireActiveProductStaff()
+  const parsed = storeProductSchema.safeParse(input)
+
+  if (!parsed.success) {
+    return { success: false, error: validationError(parsed.error) }
+  }
+
+  try {
+    const product = await db.storeProduct.create({
+      data: {
+        roomId: staff.roomId,
+        createdByStaffId: user.id,
+        name: parsed.data.name,
+        description: parsed.data.description || null,
+        pricePoints: parsed.data.pricePoints,
+        stockQuantity: parsed.data.stockQuantity,
+        category: parsed.data.category,
+        status: parsed.data.status,
+        sortOrder: parsed.data.sortOrder,
+      },
+    })
+
+    revalidatePath("/shop/products")
+    return { success: true, data: { id: product.id } }
+  } catch {
+    return { success: false, error: "商品の追加に失敗しました" }
+  }
+}
+
+export async function updateStoreProduct(
+  productId: string,
+  input: StoreProductInput,
+): Promise<ActionResult> {
+  const { staff } = await requireActiveProductStaff()
+  const parsedId = productIdSchema.safeParse(productId)
+  const parsed = storeProductSchema.safeParse(input)
+
+  if (!parsedId.success) {
+    return { success: false, error: validationError(parsedId.error) }
+  }
+  if (!parsed.success) {
+    return { success: false, error: validationError(parsed.error) }
+  }
+
+  try {
+    const result = await db.storeProduct.updateMany({
+      where: {
+        id: parsedId.data,
+        roomId: staff.roomId,
+      },
+      data: {
+        name: parsed.data.name,
+        description: parsed.data.description || null,
+        pricePoints: parsed.data.pricePoints,
+        stockQuantity: parsed.data.stockQuantity,
+        category: parsed.data.category,
+        status: parsed.data.status,
+        sortOrder: parsed.data.sortOrder,
+      },
+    })
+
+    if (result.count === 0) {
+      return { success: false, error: "商品が見つからないか、編集権限がありません" }
+    }
+
+    revalidatePath("/shop/products")
+    return { success: true, data: undefined }
+  } catch {
+    return { success: false, error: "商品の更新に失敗しました" }
+  }
+}
+
+export async function updateStoreProductStatus(
+  productId: string,
+  status: "active" | "archived",
+): Promise<ActionResult> {
+  const { staff } = await requireActiveProductStaff()
+  const parsedId = productIdSchema.safeParse(productId)
+  const parsedStatus = productStatusSchema.safeParse(status)
+
+  if (!parsedId.success) {
+    return { success: false, error: validationError(parsedId.error) }
+  }
+  if (!parsedStatus.success) {
+    return { success: false, error: "公開状態が不正です" }
+  }
+
+  try {
+    const result = await db.storeProduct.updateMany({
+      where: {
+        id: parsedId.data,
+        roomId: staff.roomId,
+      },
+      data: {
+        status: parsedStatus.data,
+      },
+    })
+
+    if (result.count === 0) {
+      return { success: false, error: "商品が見つからないか、変更権限がありません" }
+    }
+
+    revalidatePath("/shop/products")
+    return { success: true, data: undefined }
+  } catch {
+    return { success: false, error: "公開状態の変更に失敗しました" }
+  }
+}

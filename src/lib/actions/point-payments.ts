@@ -1,0 +1,1234 @@
+"use server";
+
+import { createHash, randomBytes, randomInt } from "node:crypto";
+import { z } from "zod";
+import { db } from "@/lib/db";
+import {
+  requireAdmin,
+  requirePlayer,
+  requireShopStaff,
+} from "@/lib/auth/require-role";
+import { getPlayerBalance } from "./points";
+import { calculatePlayerBalance, lockPlayerBalance } from "@/lib/points/balance";
+import type { ActionResult } from "./types";
+import type { Prisma } from "@/generated/prisma/client";
+
+const PAYMENT_CODE_TTL_MS = 3 * 60 * 1000;
+const PAYMENT_TOKEN_PREFIX = "banana-points://pay/";
+const SERIALIZABLE_RETRY_COUNT = 3;
+const MANUAL_CODE_WINDOW_MS = 5 * 60 * 1000;
+const MANUAL_CODE_ATTEMPT_LIMIT = 60;
+const MANUAL_CODE_BLOCK_MS = 15 * 60 * 1000;
+const PLAYER_CODE_ISSUE_LIMIT_PER_HOUR = 60;
+const POINT_VALIDITY_MS = 365 * 24 * 60 * 60 * 1000;
+const CLIENT_IDEMPOTENCY_KEY = z
+  .string()
+  .min(8)
+  .max(100)
+  .refine((value) => !value.startsWith("sys:"), {
+    message: "予約済みの処理キーです",
+  });
+
+type PaymentTokenClient =
+  | typeof db
+  | Prisma.TransactionClient;
+
+function hashPaymentToken(token: string) {
+  return createHash("sha256").update(token).digest("hex");
+}
+
+function normalizePaymentCode(value: string) {
+  const code = value.trim();
+  if (/^\d{8}$/.test(code)) {
+    return { shortCode: code };
+  }
+
+  if (code.startsWith(PAYMENT_TOKEN_PREFIX)) {
+    return { tokenHash: hashPaymentToken(code.slice(PAYMENT_TOKEN_PREFIX.length)) };
+  }
+
+  try {
+    const url = new URL(code);
+    const queryToken = url.searchParams.get("token");
+    if (queryToken) {
+      return { tokenHash: hashPaymentToken(queryToken) };
+    }
+    if (url.protocol === "banana-points:" && url.hostname === "pay") {
+      const raw = url.pathname.replace(/^\/+/, "");
+      if (raw) return { tokenHash: hashPaymentToken(raw) };
+    }
+  } catch {
+    // URLではない場合は、生トークンとして扱う。
+  }
+
+  return { tokenHash: hashPaymentToken(code) };
+}
+
+function isManualShortCode(value: string) {
+  return /^\d{8}$/.test(value.trim());
+}
+
+/**
+ * 8桁コードだけを永続ストレージでレート制限する。
+ * 256-bitのQRトークンは総当たり対象にならないため、店舗の連続会計を妨げない。
+ */
+async function enforceManualCodeRateLimit(staffId: string, code: string) {
+  if (!isManualShortCode(code)) return;
+
+  let state: { blockedUntil: Date | null } | undefined;
+  let lastError: unknown;
+
+  for (let attempt = 0; attempt < SERIALIZABLE_RETRY_COUNT; attempt += 1) {
+    try {
+      state = await db.$transaction(
+        async (tx) => {
+          const now = new Date();
+          const current = await tx.paymentCodeRateLimit.findUnique({
+            where: { staffId },
+          });
+
+          if (current?.blockedUntil && current.blockedUntil > now) {
+            return { blockedUntil: current.blockedUntil };
+          }
+
+          const windowExpired =
+            !current ||
+            current.windowStartedAt.getTime() + MANUAL_CODE_WINDOW_MS <=
+              now.getTime();
+          const attemptCount = windowExpired
+            ? 1
+            : current.attemptCount + 1;
+          const blockedUntil =
+            attemptCount > MANUAL_CODE_ATTEMPT_LIMIT
+              ? new Date(now.getTime() + MANUAL_CODE_BLOCK_MS)
+              : null;
+
+          await tx.paymentCodeRateLimit.upsert({
+            where: { staffId },
+            create: {
+              staffId,
+              windowStartedAt: now,
+              attemptCount,
+              blockedUntil,
+            },
+            update: {
+              windowStartedAt: windowExpired
+                ? now
+                : current.windowStartedAt,
+              attemptCount,
+              blockedUntil,
+            },
+          });
+
+          return { blockedUntil };
+        },
+        { isolationLevel: "Serializable" },
+      );
+      break;
+    } catch (error) {
+      lastError = error;
+      const prismaCode = (error as { code?: string }).code;
+      if (prismaCode !== "P2002" && prismaCode !== "P2034") break;
+    }
+  }
+
+  if (!state) {
+    throw lastError ?? new Error("受付コードを確認できませんでした");
+  }
+  if (state.blockedUntil && state.blockedUntil > new Date()) {
+    throw new Error(
+      "受付コードの試行回数が多すぎます。QRコードを読み取るか、15分後にもう一度お試しください",
+    );
+  }
+}
+
+async function findPaymentToken(client: PaymentTokenClient, code: string) {
+  const normalized = normalizePaymentCode(code);
+  if ("shortCode" in normalized) {
+    const active = await client.paymentQrToken.findUnique({
+      where: { activeShortCode: normalized.shortCode },
+      include: {
+        player: {
+          select: {
+            id: true,
+            screenName: true,
+            realNameAlpha: true,
+            status: true,
+          },
+        },
+      },
+    });
+    if (active) return active;
+
+    // 使用済み・期限切れを分かりやすく返すため、同じ表示コードの
+    // 最新履歴をフォールバックとして確認する。
+    return client.paymentQrToken.findFirst({
+      where: { shortCode: normalized.shortCode },
+      orderBy: { createdAt: "desc" },
+      include: {
+        player: {
+          select: {
+            id: true,
+            screenName: true,
+            realNameAlpha: true,
+            status: true,
+          },
+        },
+      },
+    });
+  }
+
+  return client.paymentQrToken.findUnique({
+    where: { id: normalized.tokenHash },
+    include: {
+      player: {
+        select: {
+          id: true,
+          screenName: true,
+          realNameAlpha: true,
+          status: true,
+        },
+      },
+    },
+  });
+}
+
+function validateUsableToken(
+  token: Awaited<ReturnType<typeof findPaymentToken>>,
+  now = new Date(),
+) {
+  if (!token) throw new Error("QRコードまたは受付コードが正しくありません");
+  if (token.usedAt) throw new Error("このQRコードはすでに使用されています");
+  if (token.expiresAt <= now) throw new Error("QRコードの有効期限が切れています");
+  if (token.player.status !== "active") {
+    throw new Error("このプレイヤーのアカウントは現在利用できません");
+  }
+  return token;
+}
+
+async function requireActiveShopStaff() {
+  const user = await requireShopStaff();
+  const staff = await db.shopStaff.findFirst({
+    where: {
+      id: user.id,
+      roomId: user.scopeId,
+      status: "active",
+      room: { status: "active" },
+    },
+    select: { id: true, roomId: true },
+  });
+  if (!staff) {
+    throw new Error("店舗アカウントが無効か、店舗情報が変更されています");
+  }
+  return { user, staff };
+}
+
+export async function getPlayerWallet() {
+  const user = await requirePlayer();
+
+  const [player, balance, products, purchases] = await Promise.all([
+    db.player.findUnique({
+      where: { id: user.id },
+      select: { screenName: true, status: true },
+    }),
+    getPlayerBalance(user.id),
+    db.storeProduct.findMany({
+      where: {
+        status: "active",
+        OR: [{ stockQuantity: null }, { stockQuantity: { gt: 0 } }],
+        room: { status: "active" },
+      },
+      orderBy: [
+        { room: { name: "asc" } },
+        { sortOrder: "asc" },
+        { updatedAt: "desc" },
+      ],
+      select: {
+        id: true,
+        name: true,
+        description: true,
+        pricePoints: true,
+        category: true,
+        stockQuantity: true,
+        room: { select: { id: true, name: true } },
+      },
+    }),
+    db.pointPurchase.findMany({
+      where: { playerId: user.id },
+      orderBy: { purchasedAt: "desc" },
+      take: 30,
+      select: {
+        id: true,
+        productName: true,
+        productCategory: true,
+        pointsUsed: true,
+        status: true,
+        purchasedAt: true,
+        room: { select: { id: true, name: true } },
+      },
+    }),
+  ]);
+
+  if (!player || player.status !== "active") {
+    throw new Error("プレイヤー情報を確認できません");
+  }
+
+  return {
+    balance,
+    player: { screenName: player.screenName },
+    products,
+    purchases,
+  };
+}
+
+export async function createPlayerPaymentCode(): Promise<
+  ActionResult<{
+    token: string;
+    shortCode: string;
+    expiresAt: string;
+    playerName: string;
+    balance: number;
+  }>
+> {
+  const user = await requirePlayer();
+
+  try {
+    const player = await db.player.findUnique({
+      where: { id: user.id },
+      select: { screenName: true, status: true },
+    });
+    if (!player || player.status !== "active") {
+      return { success: false, error: "プレイヤー情報を確認できません" };
+    }
+
+    const now = new Date();
+    const expiresAt = new Date(now.getTime() + PAYMENT_CODE_TTL_MS);
+    let created:
+      | { rawToken: string; shortCode: string }
+      | undefined;
+
+    for (let attempt = 0; attempt < 5 && !created; attempt += 1) {
+      const rawToken = randomBytes(32).toString("base64url");
+      const tokenHash = hashPaymentToken(rawToken);
+      const shortCode = randomInt(0, 100_000_000).toString().padStart(8, "0");
+
+      try {
+        await db.$transaction(
+          async (tx) => {
+            await lockPlayerBalance(tx, user.id);
+            const recentIssueCount = await tx.paymentQrToken.count({
+              where: {
+                playerId: user.id,
+                createdAt: {
+                  gte: new Date(now.getTime() - 60 * 60 * 1000),
+                },
+              },
+            });
+            if (recentIssueCount >= PLAYER_CODE_ISSUE_LIMIT_PER_HOUR) {
+              throw new Error(
+                "QRコードの更新回数が多すぎます。しばらく待ってからもう一度お試しください",
+              );
+            }
+
+            await tx.paymentQrToken.updateMany({
+              where: {
+                activePlayerKey: { not: null },
+                expiresAt: { lte: now },
+              },
+              data: { activePlayerKey: null, activeShortCode: null },
+            });
+            await tx.paymentQrToken.updateMany({
+              where: {
+                playerId: user.id,
+                OR: [
+                  { activePlayerKey: { not: null } },
+                  { activeShortCode: { not: null } },
+                ],
+              },
+              data: {
+                expiresAt: now,
+                activePlayerKey: null,
+                activeShortCode: null,
+              },
+            });
+            await tx.paymentQrToken.create({
+              data: {
+                id: tokenHash,
+                playerId: user.id,
+                activePlayerKey: user.id,
+                shortCode,
+                activeShortCode: shortCode,
+                expiresAt,
+              },
+            });
+
+            // 決済・付与に使われなかった古い発行履歴は監査価値がないため削除する。
+            await tx.paymentQrToken.deleteMany({
+              where: {
+                expiresAt: {
+                  lt: new Date(now.getTime() - 24 * 60 * 60 * 1000),
+                },
+                purchase: null,
+                grantLedgerEntries: { none: {} },
+              },
+            });
+          },
+          { isolationLevel: "Serializable" },
+        );
+        created = { rawToken, shortCode };
+      } catch (error) {
+        const code = (error as { code?: string }).code;
+        if (code !== "P2002" && code !== "P2034") throw error;
+      }
+    }
+
+    if (!created) {
+      return { success: false, error: "受付コードを発行できませんでした。もう一度お試しください" };
+    }
+
+    const balance = await getPlayerBalance(user.id);
+    return {
+      success: true,
+      data: {
+        token: `${PAYMENT_TOKEN_PREFIX}${created.rawToken}`,
+        shortCode: created.shortCode,
+        expiresAt: expiresAt.toISOString(),
+        playerName: player.screenName,
+        balance,
+      },
+    };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : "QRコードの発行に失敗しました",
+    };
+  }
+}
+
+const paymentCodeSchema = z.string().trim().min(8).max(500);
+
+export async function getMyPaymentCodeStatus(
+  code: string,
+): Promise<
+  ActionResult<{
+    status: "active" | "used" | "expired";
+  }>
+> {
+  try {
+    const user = await requirePlayer();
+    const parsed = paymentCodeSchema.safeParse(code);
+    if (!parsed.success) {
+      return { success: false, error: "QRコードが正しくありません" };
+    }
+
+    const token = await findPaymentToken(db, parsed.data);
+    if (!token || token.playerId !== user.id) {
+      return { success: false, error: "QRコードを確認できません" };
+    }
+
+    const status = token.usedAt
+      ? "used"
+      : token.expiresAt <= new Date()
+        ? "expired"
+        : "active";
+    return { success: true, data: { status } };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : "QRコードを確認できません",
+    };
+  }
+}
+
+export async function lookupPlayerPaymentCode(
+  code: string,
+): Promise<
+  ActionResult<{
+    playerName: string;
+    balance: number;
+    expiresAt: string;
+  }>
+> {
+  try {
+    const { user } = await requireActiveShopStaff();
+    const parsed = paymentCodeSchema.safeParse(code);
+    if (!parsed.success) {
+      return { success: false, error: "8桁の受付コードを入力するか、QRコードを読み取ってください" };
+    }
+    await enforceManualCodeRateLimit(user.id, parsed.data);
+
+    const token = validateUsableToken(await findPaymentToken(db, parsed.data));
+    const balance = await calculatePlayerBalance(db, token.playerId);
+
+    return {
+      success: true,
+      data: {
+        playerName: token.player.screenName,
+        balance,
+        expiresAt: token.expiresAt.toISOString(),
+      },
+    };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : "プレイヤーを確認できませんでした",
+    };
+  }
+}
+
+const qrGrantSchema = z.object({
+  paymentCode: paymentCodeSchema,
+  points: z.number().int().positive().max(100_000_000),
+  note: z.string().trim().min(1).max(300),
+  idempotencyKey: CLIENT_IDEMPOTENCY_KEY,
+});
+
+export async function grantPointsFromPaymentCode(
+  input: z.infer<typeof qrGrantSchema>,
+): Promise<
+  ActionResult<{
+    entryId: string;
+    playerName: string;
+    points: number;
+    balanceAfter: number;
+  }>
+> {
+  const parsed = qrGrantSchema.safeParse(input);
+  if (!parsed.success) {
+    return { success: false, error: "付与ポイントと理由を確認してください" };
+  }
+
+  try {
+    const { user, staff } = await requireActiveShopStaff();
+    await enforceManualCodeRateLimit(user.id, parsed.data.paymentCode);
+    const requestToken = await findPaymentToken(db, parsed.data.paymentCode);
+    if (!requestToken) {
+      return { success: false, error: "QRコードまたは受付コードが正しくありません" };
+    }
+
+    const matchesRequest = (entry: {
+      playerId: string;
+      entryType: string;
+      pointsDelta: number;
+      sourceRoomId: string | null;
+      createdByActorType: string | null;
+      createdByActorId: string | null;
+      note: string | null;
+      sourcePaymentTokenId: string | null;
+    }) =>
+      entry.playerId === requestToken.playerId &&
+      entry.entryType === "grant" &&
+      entry.pointsDelta === parsed.data.points &&
+      entry.sourceRoomId === staff.roomId &&
+      entry.createdByActorType === "shop_staff" &&
+      entry.createdByActorId === user.id &&
+      entry.note === parsed.data.note &&
+      entry.sourcePaymentTokenId === requestToken.id;
+
+    const prior = await db.pointLedgerEntry.findUnique({
+      where: { idempotencyKey: parsed.data.idempotencyKey },
+      select: {
+        id: true,
+        playerId: true,
+        entryType: true,
+        pointsDelta: true,
+        sourceRoomId: true,
+        createdByActorType: true,
+        createdByActorId: true,
+        note: true,
+        sourcePaymentTokenId: true,
+        balanceAfter: true,
+      },
+    });
+    if (prior) {
+      if (!matchesRequest(prior)) {
+        return { success: false, error: "付与キーが別の処理で使用されています" };
+      }
+      return {
+        success: true,
+        data: {
+          entryId: prior.id,
+          playerName: requestToken.player.screenName,
+          points: prior.pointsDelta,
+          balanceAfter: prior.balanceAfter,
+        },
+      };
+    }
+
+    let result:
+      | { entryId: string; playerName: string; points: number; balanceAfter: number }
+      | undefined;
+    let lastError: unknown;
+
+    for (let attempt = 0; attempt < SERIALIZABLE_RETRY_COUNT; attempt += 1) {
+      try {
+        result = await db.$transaction(
+          async (tx) => {
+            const duplicate = await tx.pointLedgerEntry.findUnique({
+              where: { idempotencyKey: parsed.data.idempotencyKey },
+              select: {
+                id: true,
+                playerId: true,
+                entryType: true,
+                pointsDelta: true,
+                sourceRoomId: true,
+                createdByActorType: true,
+                createdByActorId: true,
+                note: true,
+                sourcePaymentTokenId: true,
+                balanceAfter: true,
+              },
+            });
+            if (duplicate) {
+              if (!matchesRequest(duplicate)) {
+                throw new Error("付与キーが別の処理で使用されています");
+              }
+              return {
+                entryId: duplicate.id,
+                playerName: requestToken.player.screenName,
+                points: duplicate.pointsDelta,
+                balanceAfter: duplicate.balanceAfter,
+              };
+            }
+
+            const now = new Date();
+            const activeStaff = await tx.shopStaff.findFirst({
+              where: {
+                id: user.id,
+                roomId: staff.roomId,
+                status: "active",
+                room: { status: "active" },
+              },
+              select: { id: true },
+            });
+            if (!activeStaff) {
+              throw new Error("店舗アカウントまたは店舗が現在利用できません");
+            }
+
+            const token = validateUsableToken(
+              await findPaymentToken(tx, parsed.data.paymentCode),
+              now,
+            );
+            // 購入処理と同じ順序（player → token）でロックし、
+            // 同じQRへの「付与」と「購入」の競合を安全に直列化する。
+            await lockPlayerBalance(tx, token.playerId);
+            const tokenResult = await tx.paymentQrToken.updateMany({
+              where: {
+                id: token.id,
+                usedAt: null,
+                expiresAt: { gt: now },
+              },
+              data: {
+                usedAt: now,
+                activePlayerKey: null,
+                activeShortCode: null,
+              },
+            });
+            if (tokenResult.count !== 1) {
+              throw new Error("QRコードはすでに使用されたか、有効期限が切れています");
+            }
+
+            const proposedExpiry = new Date(now.getTime() + POINT_VALIDITY_MS);
+            const currentAccountExpiry =
+              await tx.pointLedgerEntry.aggregate({
+                where: {
+                  playerId: token.playerId,
+                  pointsDelta: { gt: 0 },
+                  status: { in: ["applied", "approved", "pending"] },
+                  expiresAt: { gt: now },
+                },
+                _max: { expiresAt: true },
+              });
+            const accountExpiresAt =
+              currentAccountExpiry._max.expiresAt &&
+              currentAccountExpiry._max.expiresAt > proposedExpiry
+                ? currentAccountExpiry._max.expiresAt
+                : proposedExpiry;
+            const currentBalance = await calculatePlayerBalance(tx, token.playerId);
+            const balanceAfter = currentBalance + parsed.data.points;
+            const entry = await tx.pointLedgerEntry.create({
+              data: {
+                playerId: token.playerId,
+                entryType: "grant",
+                pointsDelta: parsed.data.points,
+                balanceAfter,
+                idempotencyKey: parsed.data.idempotencyKey,
+                status: "applied",
+                approvedByActorType: "shop_staff",
+                approvedByActorId: user.id,
+                approvedAt: now,
+                effectiveAt: now,
+                expiresAt: accountExpiresAt,
+                sourceRoomId: staff.roomId,
+                sourcePaymentTokenId: token.id,
+                createdByActorType: "shop_staff",
+                createdByActorId: user.id,
+                note: parsed.data.note,
+              },
+            });
+            await tx.pointLedgerEntry.updateMany({
+              where: {
+                playerId: token.playerId,
+                pointsDelta: { gt: 0 },
+                status: { in: ["applied", "approved", "pending"] },
+                expiresAt: { gt: now, not: accountExpiresAt },
+              },
+              data: { expiresAt: accountExpiresAt },
+            });
+            return {
+              entryId: entry.id,
+              playerName: token.player.screenName,
+              points: parsed.data.points,
+              balanceAfter,
+            };
+          },
+          { isolationLevel: "Serializable" },
+        );
+        break;
+      } catch (error) {
+        lastError = error;
+        const code = (error as { code?: string }).code;
+        if (code !== "P2034" && code !== "P2002") break;
+      }
+    }
+
+    if (!result) {
+      const retried = await db.pointLedgerEntry.findUnique({
+        where: { idempotencyKey: parsed.data.idempotencyKey },
+        select: {
+          id: true,
+          playerId: true,
+          entryType: true,
+          pointsDelta: true,
+          sourceRoomId: true,
+          createdByActorType: true,
+          createdByActorId: true,
+          note: true,
+          sourcePaymentTokenId: true,
+          balanceAfter: true,
+        },
+      });
+      if (retried && matchesRequest(retried)) {
+        result = {
+          entryId: retried.id,
+          playerName: requestToken.player.screenName,
+          points: retried.pointsDelta,
+          balanceAfter: retried.balanceAfter,
+        };
+      } else {
+        throw lastError ?? new Error("ポイント付与が混み合っています");
+      }
+    }
+
+    return { success: true, data: result };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : "ポイント付与に失敗しました",
+    };
+  }
+}
+
+const purchaseSchema = z.object({
+  paymentCode: paymentCodeSchema,
+  productId: z.string().min(1).max(100),
+  expectedPricePoints: z.number().int().positive(),
+  idempotencyKey: CLIENT_IDEMPOTENCY_KEY,
+});
+
+function purchaseRequestHash(roomId: string, tokenId: string, productId: string) {
+  return createHash("sha256")
+    .update(`${roomId}\u0000${tokenId}\u0000${productId}`)
+    .digest("hex");
+}
+
+type PurchaseReceipt = {
+  purchaseId: string;
+  playerName: string;
+  productName: string;
+  pointsUsed: number;
+  balanceAfter: number;
+  purchasedAt: string;
+};
+
+async function receiptForPurchase(purchaseId: string): Promise<PurchaseReceipt> {
+  const purchase = await db.pointPurchase.findUnique({
+    where: { id: purchaseId },
+    include: {
+      player: { select: { screenName: true } },
+      ledger: {
+        where: { entryType: "purchase", status: "applied" },
+        orderBy: { createdAt: "desc" },
+        take: 1,
+        select: { balanceAfter: true },
+      },
+    },
+  });
+  if (!purchase) throw new Error("決済結果を確認できません");
+  return {
+    purchaseId: purchase.id,
+    playerName: purchase.player.screenName,
+    productName: purchase.productName,
+    pointsUsed: purchase.pointsUsed,
+    balanceAfter: purchase.ledger[0]?.balanceAfter ?? 0,
+    purchasedAt: purchase.purchasedAt.toISOString(),
+  };
+}
+
+export async function completePointPurchase(
+  input: z.infer<typeof purchaseSchema>,
+): Promise<ActionResult<PurchaseReceipt>> {
+  const parsed = purchaseSchema.safeParse(input);
+  if (!parsed.success) {
+    return { success: false, error: "決済内容を確認してください" };
+  }
+
+  try {
+    const { user, staff } = await requireActiveShopStaff();
+    await enforceManualCodeRateLimit(user.id, parsed.data.paymentCode);
+    const requestToken = await findPaymentToken(db, parsed.data.paymentCode);
+    if (!requestToken) {
+      return { success: false, error: "QRコードまたは受付コードが正しくありません" };
+    }
+    const requestHash = purchaseRequestHash(
+      staff.roomId,
+      requestToken.id,
+      parsed.data.productId,
+    );
+    const prior = await db.pointPurchase.findUnique({
+      where: { idempotencyKey: parsed.data.idempotencyKey },
+      select: {
+        id: true,
+        processedByStaffId: true,
+        roomId: true,
+        requestHash: true,
+        status: true,
+      },
+    });
+    if (prior) {
+      if (
+        prior.processedByStaffId !== user.id ||
+        prior.roomId !== staff.roomId ||
+        prior.requestHash !== requestHash
+      ) {
+        return { success: false, error: "決済キーが重複しています" };
+      }
+      if (prior.status !== "completed") {
+        return { success: false, error: "この決済は取り消されています" };
+      }
+      return { success: true, data: await receiptForPurchase(prior.id) };
+    }
+
+    let purchaseId: string | undefined;
+    let lastError: unknown;
+
+    for (let attempt = 0; attempt < SERIALIZABLE_RETRY_COUNT; attempt += 1) {
+      try {
+        purchaseId = await db.$transaction(
+          async (tx) => {
+            const duplicate = await tx.pointPurchase.findUnique({
+              where: { idempotencyKey: parsed.data.idempotencyKey },
+              select: {
+                id: true,
+                processedByStaffId: true,
+                roomId: true,
+                requestHash: true,
+                status: true,
+              },
+            });
+            if (duplicate) {
+              if (
+                duplicate.processedByStaffId !== user.id ||
+                duplicate.roomId !== staff.roomId ||
+                duplicate.requestHash !== requestHash
+              ) {
+                throw new Error("決済キーが重複しています");
+              }
+              if (duplicate.status !== "completed") {
+                throw new Error("この決済は取り消されています");
+              }
+              return duplicate.id;
+            }
+
+            const now = new Date();
+            const activeStaff = await tx.shopStaff.findFirst({
+              where: {
+                id: user.id,
+                roomId: staff.roomId,
+                status: "active",
+                room: { status: "active" },
+              },
+              select: { roomId: true },
+            });
+            if (!activeStaff) {
+              throw new Error("店舗アカウントまたは店舗が現在利用できません");
+            }
+            const token = validateUsableToken(
+              await findPaymentToken(tx, parsed.data.paymentCode),
+              now,
+            );
+            const product = await tx.storeProduct.findUnique({
+              where: { id: parsed.data.productId },
+            });
+            if (!product || product.roomId !== staff.roomId) {
+              throw new Error("この店舗では選択した商品を決済できません");
+            }
+            if (product.status !== "active") {
+              throw new Error("この商品は現在販売されていません");
+            }
+            if (product.pricePoints !== parsed.data.expectedPricePoints) {
+              throw new Error("商品価格が変更されました。商品を選び直してください");
+            }
+            if (product.stockQuantity !== null && product.stockQuantity <= 0) {
+              throw new Error("この商品は在庫切れです");
+            }
+
+            await lockPlayerBalance(tx, token.playerId);
+            const balance = await calculatePlayerBalance(tx, token.playerId);
+            if (balance < product.pricePoints) {
+              throw new Error(
+                `ポイントが不足しています（不足 ${(
+                  product.pricePoints - balance
+                ).toLocaleString()}pt）`,
+              );
+            }
+            const accountExpiry =
+              await tx.pointLedgerEntry.aggregate({
+                where: {
+                  playerId: token.playerId,
+                  pointsDelta: { gt: 0 },
+                  status: { in: ["approved", "applied"] },
+                  effectiveAt: { lte: now },
+                  expiresAt: { gt: now },
+                },
+                _max: { expiresAt: true },
+              });
+            const pointsExpireAt = accountExpiry._max.expiresAt;
+            if (!pointsExpireAt) {
+              throw new Error(
+                "ポイント有効期限を確認できません。管理者へお問い合わせください",
+              );
+            }
+
+            const tokenResult = await tx.paymentQrToken.updateMany({
+              where: {
+                id: token.id,
+                usedAt: null,
+                expiresAt: { gt: now },
+              },
+              data: {
+                usedAt: now,
+                activePlayerKey: null,
+                activeShortCode: null,
+              },
+            });
+            if (tokenResult.count !== 1) {
+              throw new Error("QRコードはすでに使用されたか、有効期限が切れています");
+            }
+
+            if (product.stockQuantity !== null) {
+              const stockResult = await tx.storeProduct.updateMany({
+                where: { id: product.id, stockQuantity: { gt: 0 } },
+                data: { stockQuantity: { decrement: 1 } },
+              });
+              if (stockResult.count !== 1) {
+                throw new Error("この商品は在庫切れです");
+              }
+            }
+
+            const purchase = await tx.pointPurchase.create({
+              data: {
+                playerId: token.playerId,
+                productId: product.id,
+                roomId: staff.roomId,
+                productName: product.name,
+                productCategory: product.category,
+                pointsUsed: product.pricePoints,
+                status: "completed",
+                paymentNonce: token.id,
+                idempotencyKey: parsed.data.idempotencyKey,
+                requestHash,
+                processedByStaffId: user.id,
+                stockConsumed: product.stockQuantity !== null,
+                pointsExpireAt,
+                purchasedAt: now,
+              },
+            });
+
+            const balanceAfter = balance - product.pricePoints;
+            await tx.pointLedgerEntry.create({
+              data: {
+                playerId: token.playerId,
+                entryType: "purchase",
+                pointsDelta: -product.pricePoints,
+                balanceAfter,
+                relatedPurchaseId: purchase.id,
+                status: "applied",
+                approvedByActorType: "shop_staff",
+                approvedByActorId: user.id,
+                approvedAt: now,
+                effectiveAt: now,
+                sourceRoomId: staff.roomId,
+                createdByActorType: "shop_staff",
+                createdByActorId: user.id,
+                note: `${product.name} / 店舗ポイント決済`,
+              },
+            });
+
+            return purchase.id;
+          },
+          { isolationLevel: "Serializable" },
+        );
+        break;
+      } catch (error) {
+        lastError = error;
+        if ((error as { code?: string }).code !== "P2034") break;
+      }
+    }
+
+    if (!purchaseId) {
+      const retried = await db.pointPurchase.findUnique({
+        where: { idempotencyKey: parsed.data.idempotencyKey },
+        select: {
+          id: true,
+          processedByStaffId: true,
+          roomId: true,
+          requestHash: true,
+          status: true,
+        },
+      });
+      if (
+        retried?.processedByStaffId === user.id &&
+        retried.roomId === staff.roomId &&
+        retried.requestHash === requestHash &&
+        retried.status === "completed"
+      ) {
+        purchaseId = retried.id;
+      } else {
+        throw lastError ?? new Error("決済が混み合っています。もう一度お試しください");
+      }
+    }
+
+    return { success: true, data: await receiptForPurchase(purchaseId) };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : "決済に失敗しました",
+    };
+  }
+}
+
+const voidPurchaseSchema = z.object({
+  purchaseId: z.string().min(1).max(128),
+  reason: z.string().trim().min(1).max(300),
+});
+
+type VoidReceipt = {
+  purchaseId: string;
+  refundedPoints: number;
+  balanceAfter: number;
+  voidedAt: string;
+};
+
+async function voidReceiptForPurchase(
+  purchaseId: string,
+): Promise<VoidReceipt> {
+  const purchase = await db.pointPurchase.findUnique({
+    where: { id: purchaseId },
+    include: {
+      ledger: {
+        where: { entryType: "purchase_refund", status: "applied" },
+        orderBy: { createdAt: "desc" },
+        take: 1,
+        select: { pointsDelta: true, balanceAfter: true, effectiveAt: true },
+      },
+    },
+  });
+  const refund = purchase?.ledger[0];
+  if (!purchase || purchase.status !== "voided" || !refund) {
+    throw new Error("取消結果を確認できません");
+  }
+  return {
+    purchaseId: purchase.id,
+    refundedPoints: refund.pointsDelta,
+    balanceAfter: refund.balanceAfter,
+    voidedAt: (purchase.voidedAt ?? refund.effectiveAt).toISOString(),
+  };
+}
+
+/**
+ * 誤決済を管理者が取り消し、ポイント返却と在庫復元を同一トランザクションで行う。
+ */
+export async function voidPointPurchase(
+  input: z.infer<typeof voidPurchaseSchema>,
+): Promise<ActionResult<VoidReceipt>> {
+  const user = await requireAdmin();
+  const parsed = voidPurchaseSchema.safeParse(input);
+  if (!parsed.success) {
+    return { success: false, error: "取消理由を入力してください" };
+  }
+
+  const refundKey = `sys:purchase-refund:${parsed.data.purchaseId}`;
+  let completed = false;
+  let lastError: unknown;
+
+  try {
+    for (let attempt = 0; attempt < SERIALIZABLE_RETRY_COUNT; attempt += 1) {
+      try {
+        completed = await db.$transaction(
+          async (tx) => {
+            const purchase = await tx.pointPurchase.findUnique({
+              where: { id: parsed.data.purchaseId },
+              select: {
+                id: true,
+                playerId: true,
+                productId: true,
+                roomId: true,
+                pointsUsed: true,
+                pointsExpireAt: true,
+                status: true,
+                stockConsumed: true,
+                voidReason: true,
+              },
+            });
+            if (!purchase) throw new Error("決済が見つかりません");
+            if (purchase.status === "voided") return true;
+            if (purchase.status !== "completed") {
+              throw new Error("この決済は取り消せません");
+            }
+
+            const admin = await tx.admin.findFirst({
+              where: { id: user.id, status: "active" },
+              select: { id: true },
+            });
+            if (!admin) throw new Error("管理者アカウントが無効です");
+
+            await lockPlayerBalance(tx, purchase.playerId);
+            const now = new Date();
+            const updated = await tx.pointPurchase.updateMany({
+              where: { id: purchase.id, status: "completed" },
+              data: {
+                status: "voided",
+                voidedAt: now,
+                voidedByAdminId: user.id,
+                voidReason: parsed.data.reason,
+              },
+            });
+            if (updated.count !== 1) {
+              throw new Error("取消処理が競合しました。履歴を更新してください");
+            }
+
+            const balance = await calculatePlayerBalance(tx, purchase.playerId);
+            const refundIsSpendable = purchase.pointsExpireAt > now;
+            const balanceAfter =
+              balance + (refundIsSpendable ? purchase.pointsUsed : 0);
+            await tx.pointLedgerEntry.create({
+              data: {
+                playerId: purchase.playerId,
+                entryType: "purchase_refund",
+                pointsDelta: purchase.pointsUsed,
+                balanceAfter,
+                relatedPurchaseId: purchase.id,
+                idempotencyKey: refundKey,
+                status: "applied",
+                approvedByActorType: "admin",
+                approvedByActorId: user.id,
+                approvedAt: now,
+                effectiveAt: now,
+                expiresAt: purchase.pointsExpireAt,
+                sourceRoomId: purchase.roomId,
+                createdByActorType: "admin",
+                createdByActorId: user.id,
+                note: `決済取消: ${parsed.data.reason}`,
+              },
+            });
+
+            if (purchase.stockConsumed) {
+              await tx.storeProduct.update({
+                where: { id: purchase.productId },
+                data: { stockQuantity: { increment: 1 } },
+              });
+            }
+            return true;
+          },
+          { isolationLevel: "Serializable" },
+        );
+        break;
+      } catch (error) {
+        lastError = error;
+        const prismaCode = (error as { code?: string }).code;
+        if (prismaCode !== "P2002" && prismaCode !== "P2034") break;
+      }
+    }
+
+    if (!completed) {
+      const existing = await db.pointLedgerEntry.findUnique({
+        where: { idempotencyKey: refundKey },
+        select: {
+          relatedPurchaseId: true,
+          entryType: true,
+          pointsDelta: true,
+          status: true,
+        },
+      });
+      if (
+        existing?.relatedPurchaseId !== parsed.data.purchaseId ||
+        existing.entryType !== "purchase_refund" ||
+        existing.status !== "applied" ||
+        existing.pointsDelta <= 0
+      ) {
+        throw lastError ?? new Error("決済取消が混み合っています");
+      }
+    }
+
+    return {
+      success: true,
+      data: await voidReceiptForPurchase(parsed.data.purchaseId),
+    };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : "決済取消に失敗しました",
+    };
+  }
+}
+
+export async function getShopRecentPurchases() {
+  const { staff } = await requireActiveShopStaff();
+  return db.pointPurchase.findMany({
+    where: { roomId: staff.roomId },
+    orderBy: { purchasedAt: "desc" },
+    take: 30,
+    select: {
+      id: true,
+      productName: true,
+      productCategory: true,
+      pointsUsed: true,
+      status: true,
+      purchasedAt: true,
+      voidedAt: true,
+      voidReason: true,
+      player: { select: { screenName: true } },
+    },
+  });
+}
+
+export async function getAdminPurchaseHistory() {
+  await requireAdmin();
+  return db.pointPurchase.findMany({
+    orderBy: { purchasedAt: "desc" },
+    take: 200,
+    select: {
+      id: true,
+      productName: true,
+      productCategory: true,
+      pointsUsed: true,
+      status: true,
+      purchasedAt: true,
+      voidedAt: true,
+      voidReason: true,
+      player: { select: { id: true, screenName: true, email: true } },
+      room: { select: { id: true, name: true } },
+    },
+  });
+}

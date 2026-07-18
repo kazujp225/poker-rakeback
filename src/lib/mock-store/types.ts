@@ -225,6 +225,8 @@ export type LedgerEntryType =
   | "exchange_reserve"
   | "exchange_confirm"
   | "exchange_cancel"
+  | "purchase"
+  | "purchase_refund"
   | "adjust"
   | "point2_preload"
   | "point2_activate";

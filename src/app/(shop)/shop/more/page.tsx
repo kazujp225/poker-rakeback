@@ -16,6 +16,8 @@ import { toast } from "@/components/ui/toaster";
 const items = [
   { href: "/shop/players", label: "プレイヤー", description: "自店舗のプレイヤー検索・詳細" },
   { href: "/shop/point-approvals", label: "ポイント承認", description: "自店舗のセッションに紐づく付与を承認" },
+  { href: "/shop/promo-approvals", label: "プロモ認証", description: "自店舗へのプロモ申請を確認・認証" },
+  { href: "/shop/products", label: "商品管理", description: "QR会計で販売する商品・サービスを登録" },
   { href: "/shop/billing", label: "支払金額", description: "個人別+合計の支払金額（地域通貨）" },
   { href: "/shop/tables", label: "テーブルマスタ", description: "自店舗のテーブル編集" },
 ];
@@ -77,7 +79,12 @@ export default function ShopMorePage() {
       <PageHeader title="その他" description="各種管理機能" />
       <div className="space-y-2">
         {items.map((it) => {
-          const badge = it.href === "/shop/point-approvals" && pendingPoints > 0 ? pendingPoints : null;
+          const badge =
+            it.href === "/shop/point-approvals" && pendingPoints > 0
+              ? pendingPoints
+              : it.href === "/shop/promo-approvals" && pendingPromo > 0
+                ? pendingPromo
+                : null;
           return (
             <Link key={it.href} href={it.href}>
               <Card className="!p-4 hover:bg-[#22262E] transition-colors">
@@ -107,9 +114,6 @@ export default function ShopMorePage() {
           </Card>
         </div>
 
-        <div className="text-[11px] text-[#6B7280] mt-4 px-1">
-          プロモ認証 of 承認待ち: {pendingPromo}件
-        </div>
       </div>
 
       <Modal

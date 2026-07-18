@@ -1,7 +1,14 @@
 import { NextResponse } from "next/server";
+import { requireAdmin } from "@/lib/auth/require-role";
 import { db } from "@/lib/db";
 
 export async function GET() {
+  try {
+    await requireAdmin();
+  } catch {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
   const dbUrl = process.env.DATABASE_URL || "NOT_SET";
   // パスワードなどの秘匿情報を安全にマスクする
   const maskedDbUrl = dbUrl.replace(/:([^:@]+)@/, ":****@");

@@ -10,7 +10,18 @@ export async function GET(
 ) {
   const { id } = await params;
   try {
-    const row = await db.contentItem.findFirst({ where: { id } });
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const row = await db.contentItem.findFirst({
+      where: {
+        id,
+        status: "active",
+        AND: [
+          { OR: [{ displayStart: null }, { displayStart: { lte: today } }] },
+          { OR: [{ displayEnd: null }, { displayEnd: { gte: today } }] },
+        ],
+      },
+    });
     if (!row) return NextResponse.json(null, { status: 404 });
 
     return NextResponse.json({

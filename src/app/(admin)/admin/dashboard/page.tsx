@@ -9,6 +9,7 @@ import { DataTable, EmptyRow, TBody, TD, TH, THead, TR } from "@/components/ui/t
 import { StageTag } from "@/components/ui/stage-tag";
 import { formatJst, formatJstDate } from "@/lib/mock-store/selectors";
 import type { RegistrationStage } from "@/lib/mock-store/types";
+import { getAdminPurchaseHistory } from "@/lib/actions/point-payments";
 
 type PlayerRow = {
   id: string;
@@ -25,10 +26,9 @@ export default function AdminDashboardPage() {
   const pendingPoints = state.ledger.filter(
     (e) => e.status === "pending" && e.entryType === "grant"
   );
-  const pendingExchanges = state.exchangeRequests.filter((r) => r.status === "requested");
-
   const [dbPlayers, setDbPlayers] = useState<PlayerRow[]>([]);
   const [dbPendingPromos, setDbPendingPromos] = useState(0);
+  const [todayPurchasePoints, setTodayPurchasePoints] = useState(0);
 
   useEffect(() => {
     fetch("/api/players/list")
@@ -39,6 +39,20 @@ export default function AdminDashboardPage() {
       .then((res) => res.json())
       .then((data) => {
         if (data?.records) setDbPendingPromos(data.records.filter((r: { adminStatus: string }) => r.adminStatus === "pending").length);
+      })
+      .catch(() => {});
+    getAdminPurchaseHistory()
+      .then((purchases) => {
+        const today = formatJstDate(new Date().toISOString());
+        setTodayPurchasePoints(
+          purchases
+            .filter(
+              (purchase) =>
+                purchase.status === "completed" &&
+                formatJstDate(new Date(purchase.purchasedAt).toISOString()) === today,
+            )
+            .reduce((sum, purchase) => sum + purchase.pointsUsed, 0),
+        );
       })
       .catch(() => {});
   }, []);
@@ -65,7 +79,7 @@ export default function AdminDashboardPage() {
         <StatCard label="本日付与予定" value={todayPendingPoints} tone="success" />
         <StatCard label="プロモ 承認待ち" value={dbPendingPromos} tone="warning" />
         <StatCard label="ポイント承認待ち" value={pendingPoints.length} tone="warning" />
-        <StatCard label="交換申請" value={pendingExchanges.length} tone="danger" />
+        <StatCard label="本日ポイント利用" value={todayPurchasePoints} tone="info" />
       </div>
 
       <SectionHeader title="最近の登録プレイヤー" description="直近5件" />

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/auth/require-role";
 import { db } from "@/lib/db";
+import { calculatePlayerBalance } from "@/lib/points/balance";
 
 export async function GET(req: NextRequest) {
   try {
@@ -25,7 +26,16 @@ export async function GET(req: NextRequest) {
     });
     if (!player) return NextResponse.json({ error: "not found" }, { status: 404 });
 
-    const [promos, sessions, ledger, availabilities, allocations, playerCards, exchangeRequests] = await Promise.all([
+    const [
+      promos,
+      sessions,
+      ledger,
+      availabilities,
+      allocations,
+      playerCards,
+      exchangeRequests,
+      balance,
+    ] = await Promise.all([
       db.promoApplication.findMany({
         where: { playerId: id },
         include: {
@@ -70,6 +80,7 @@ export async function GET(req: NextRequest) {
         },
         orderBy: { requestedAt: "desc" },
       }),
+      calculatePlayerBalance(db, id),
     ]);
 
     const serialize = (d: Date | null | undefined) => d?.toISOString() ?? null;
@@ -80,6 +91,7 @@ export async function GET(req: NextRequest) {
         lastActiveAt: serialize(player.lastActiveAt),
         createdAt: player.createdAt.toISOString(),
       },
+      balance,
       promos: promos.map((p) => ({
         id: p.id,
         promotionTitle: p.promotion?.title ?? "従来のプロモ申込",

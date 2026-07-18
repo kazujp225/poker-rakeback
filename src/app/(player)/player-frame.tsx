@@ -17,7 +17,7 @@ export function PlayerFrame({ children }: { children: React.ReactNode }) {
     { href: "/player/availability", label: t("plan"), labelEn: locale === "en" ? "SCHEDULE" : t("plan") },
     { href: "/player/session", label: t("play"), labelEn: locale === "en" ? "PLAY" : t("play") },
     { href: "/player/points", label: t("points"), labelEn: locale === "en" ? "POINTS" : t("points") },
-    { href: "/player/tickets", label: t("tickets"), labelEn: locale === "en" ? "TICKETS" : t("tickets") },
+    { href: "/player/pay", label: "使う", labelEn: "PAY" },
     { href: "/player/profile", label: t("my_page"), labelEn: locale === "en" ? "MY PAGE" : t("my_page") },
   ] as const;
 

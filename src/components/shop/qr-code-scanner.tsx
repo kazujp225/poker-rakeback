@@ -1,0 +1,217 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import type { IScannerControls } from "@zxing/browser";
+import { Button } from "@/components/ui/button";
+
+type QrCodeScannerProps = {
+  onScan: (value: string) => void;
+  active?: boolean;
+};
+
+function cameraErrorMessage(error: unknown): string {
+  const name =
+    error instanceof DOMException
+      ? error.name
+      : typeof error === "object" && error !== null && "name" in error
+        ? String((error as { name: unknown }).name)
+        : "";
+
+  if (name === "NotAllowedError" || name === "PermissionDeniedError") {
+    return "カメラへのアクセスが拒否されました。ブラウザの設定でカメラを許可するか、下の受付コード入力をご利用ください。";
+  }
+  if (name === "NotFoundError" || name === "DevicesNotFoundError") {
+    return "利用できるカメラが見つかりません。下の受付コード入力をご利用ください。";
+  }
+  if (name === "NotReadableError" || name === "TrackStartError") {
+    return "カメラを起動できませんでした。他のアプリでカメラを使用していないか確認してください。";
+  }
+  if (name === "OverconstrainedError" || name === "ConstraintNotSatisfiedError") {
+    return "対応するカメラを起動できませんでした。もう一度お試しください。";
+  }
+  if (name === "SecurityError") {
+    return "この環境ではカメラを利用できません。HTTPS接続を確認するか、受付コードを入力してください。";
+  }
+  return "カメラを起動できませんでした。もう一度試すか、下の受付コード入力をご利用ください。";
+}
+
+export function QrCodeScanner({
+  onScan,
+  active = true,
+}: QrCodeScannerProps) {
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const controlsRef = useRef<IScannerControls | null>(null);
+  const onScanRef = useRef(onScan);
+  const hasScannedRef = useRef(false);
+  const [restartKey, setRestartKey] = useState(0);
+  const [isStarting, setIsStarting] = useState(false);
+  const [isScanning, setIsScanning] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    onScanRef.current = onScan;
+  }, [onScan]);
+
+  useEffect(() => {
+    if (!active) return;
+
+    let cancelled = false;
+    hasScannedRef.current = false;
+    setError(null);
+    setIsStarting(true);
+    setIsScanning(false);
+
+    function stopCamera() {
+      controlsRef.current?.stop();
+      controlsRef.current = null;
+
+      const stream = videoRef.current?.srcObject;
+      if (stream instanceof MediaStream) {
+        stream.getTracks().forEach((track) => track.stop());
+      }
+      if (videoRef.current) {
+        videoRef.current.srcObject = null;
+      }
+    }
+
+    async function startCamera() {
+      if (
+        typeof navigator === "undefined" ||
+        !navigator.mediaDevices?.getUserMedia
+      ) {
+        setError(
+          "このブラウザではカメラを利用できません。下の受付コード入力をご利用ください。",
+        );
+        setIsStarting(false);
+        return;
+      }
+
+      try {
+        const { BrowserQRCodeReader } = await import("@zxing/browser");
+        if (cancelled || !videoRef.current) return;
+
+        const reader = new BrowserQRCodeReader(undefined, {
+          delayBetweenScanAttempts: 180,
+          delayBetweenScanSuccess: 500,
+        });
+        const controls = await reader.decodeFromConstraints(
+          {
+            audio: false,
+            video: {
+              facingMode: { ideal: "environment" },
+              width: { ideal: 1280 },
+              height: { ideal: 720 },
+            },
+          },
+          videoRef.current,
+          (result, _decodeError, scannerControls) => {
+            if (!result || hasScannedRef.current || cancelled) return;
+
+            const value = result.getText().trim();
+            if (!value) return;
+
+            hasScannedRef.current = true;
+            scannerControls.stop();
+            controlsRef.current = null;
+            setIsScanning(false);
+            onScanRef.current(value);
+          },
+        );
+
+        if (cancelled) {
+          controls.stop();
+          return;
+        }
+
+        controlsRef.current = controls;
+        setIsScanning(true);
+      } catch (cameraError) {
+        if (!cancelled) {
+          stopCamera();
+          setError(cameraErrorMessage(cameraError));
+        }
+      } finally {
+        if (!cancelled) setIsStarting(false);
+      }
+    }
+
+    void startCamera();
+
+    return () => {
+      cancelled = true;
+      stopCamera();
+    };
+  }, [active, restartKey]);
+
+  if (!active) return null;
+
+  return (
+    <div className="overflow-hidden rounded-[4px] border border-[#2A2E36] bg-[#0B0E11]">
+      <div className="relative aspect-square w-full overflow-hidden bg-black">
+        <video
+          ref={videoRef}
+          className="h-full w-full object-cover"
+          muted
+          playsInline
+          autoPlay
+          aria-label="QRコード読み取り用カメラ"
+        />
+
+        {!error && (
+          <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+            <div
+              className="h-[68%] w-[68%] rounded-[12px] border-2 border-white/90 shadow-[0_0_0_999px_rgba(0,0,0,0.38)]"
+              aria-hidden="true"
+            />
+          </div>
+        )}
+
+        {(isStarting || (!isScanning && !error)) && (
+          <div
+            className="absolute inset-0 flex items-center justify-center bg-black/70"
+            role="status"
+            aria-live="polite"
+          >
+            <div className="text-center">
+              <div className="mx-auto h-7 w-7 animate-spin rounded-full border-2 border-white/20 border-t-white" />
+              <p className="mt-3 text-[13px] font-bold text-white">
+                カメラを起動しています...
+              </p>
+            </div>
+          </div>
+        )}
+
+        {error && (
+          <div
+            className="absolute inset-0 flex items-center justify-center bg-[#14171C] p-5 text-center"
+            role="alert"
+          >
+            <div>
+              <div
+                className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border border-[#4B5563] text-[24px]"
+                aria-hidden="true"
+              >
+                !
+              </div>
+              <p className="mt-3 text-[13px] leading-6 text-[#D1D5DB]">
+                {error}
+              </p>
+              <Button
+                type="button"
+                variant="secondary"
+                className="mt-4"
+                onClick={() => setRestartKey((key) => key + 1)}
+              >
+                カメラを再試行
+              </Button>
+            </div>
+          </div>
+        )}
+      </div>
+
+      <p className="px-4 py-3 text-center text-[12px] text-[#9CA3AF]">
+        プレイヤー画面のQRコードを枠内に合わせてください
+      </p>
+    </div>
+  );
+}

@@ -6,6 +6,54 @@ import { requireAuth, requireShopStaff, requireShopContext } from "@/lib/auth/re
 import { zSeatNo } from "@/lib/validations/common"
 import type { ActionResult } from "./types"
 import { calculateSessionPointsV2 } from "@/lib/points/calculate"
+import { calculatePlayerBalance, lockPlayerBalance } from "@/lib/points/balance"
+import {
+  calculateRatePlaySegments,
+  dropLeadingPlayMinutes,
+  minutesAtRate,
+  reconcileRatePlaySegments,
+  selectRateScopedRule,
+} from "@/lib/points/rate-segments"
+
+type SessionActor = Awaited<ReturnType<typeof requireAuth>>
+
+async function assertSessionAccess(
+  client: any,
+  user: SessionActor,
+  session: { playerId: string; roomId: string },
+) {
+  if (user.role === "admin") {
+    const admin = await client.admin.findFirst({
+      where: { id: user.id, status: "active" },
+      select: { id: true },
+    })
+    if (!admin) throw new Error("管理者アカウントが無効です")
+    return
+  }
+  if (user.role === "player") {
+    if (session.playerId !== user.id) {
+      throw new Error("他のプレイヤーのセッションは操作できません")
+    }
+    const player = await client.player.findFirst({
+      where: { id: user.id, status: "active" },
+      select: { id: true },
+    })
+    if (!player) throw new Error("プレイヤーアカウントが無効です")
+    return
+  }
+  if (user.role === "shop_staff" && user.scopeId === session.roomId) {
+    const staff = await client.shopStaff.findFirst({
+      where: {
+        id: user.id,
+        roomId: session.roomId,
+        status: "active",
+      },
+      select: { id: true },
+    })
+    if (staff) return
+  }
+  throw new Error("このセッションを操作する権限がありません")
+}
 
 
 // ---------------------------------------------------------------------------
@@ -39,6 +87,13 @@ export async function startSession(
   const { roomId, tableId, rateLabel, rateAmountMinor, currencyCode, seatNo, startedAt, playerId: inputPlayerId } = parsed.data
 
   let playerId: string
+  const requestedStartedAt = new Date(startedAt)
+  const effectiveStartedAt =
+    user.role === "player" ? new Date() : requestedStartedAt
+  if (requestedStartedAt.getTime() > Date.now() + 60_000) {
+    return { success: false, error: "開始時刻は現在時刻以前にしてください" }
+  }
+
   if (user.role === "player") {
     playerId = user.id
   } else {
@@ -50,6 +105,21 @@ export async function startSession(
 
   try {
     const session = await db.$transaction(async (tx) => {
+      const [activePlayer, activeAdmin] = await Promise.all([
+        tx.player.findFirst({
+          where: { id: playerId, status: "active" },
+          select: { id: true },
+        }),
+        user.role === "admin"
+          ? tx.admin.findFirst({
+              where: { id: user.id, status: "active" },
+              select: { id: true },
+            })
+          : Promise.resolve({ id: user.id }),
+      ])
+      if (!activePlayer) throw new Error("プレイヤーアカウントが無効です")
+      if (!activeAdmin) throw new Error("管理者アカウントが無効です")
+
       // Check no active session
       const existing = await tx.session.findFirst({
         where: {
@@ -61,11 +131,46 @@ export async function startSession(
         throw new Error("既にアクティブなセッションがあります")
       }
 
-      const table = await tx.pokerTable.findFirst({
-        where: { id: tableId, roomId, status: "active" },
-      })
+      const [table, rate] = await Promise.all([
+        tx.pokerTable.findFirst({
+          where: {
+            id: tableId,
+            roomId,
+            status: "active",
+            room: { status: "active" },
+          },
+        }),
+        tx.rateOption.findFirst({
+          where: {
+            roomId,
+            label: rateLabel,
+            amountMinor: rateAmountMinor,
+            currencyCode,
+            status: "active",
+          },
+        }),
+      ])
       if (!table) {
         throw new Error("選択したテーブルが見つかりません")
+      }
+      if (!rate) {
+        throw new Error("選択したレートが見つからないか、内容が変更されています")
+      }
+      if (user.role === "player") {
+        const approval = await tx.shopApproval.findFirst({
+          where: {
+            roomId,
+            shopStatus: "approved",
+            promoApplication: {
+              playerId,
+              adminStatus: "approved",
+            },
+          },
+          select: { id: true },
+        })
+        if (!approval) {
+          throw new Error("この店舗ではまだ稼働開始が承認されていません")
+        }
       }
       if (seatNo > table.seatCount) {
         throw new Error("選択した席番号がテーブルの席数を超えています")
@@ -89,7 +194,7 @@ export async function startSession(
           playerId,
           roomId,
           status: "active",
-          startedAt: new Date(startedAt),
+          startedAt: effectiveStartedAt,
           currentTableId: tableId,
           currentRateLabel: rateLabel,
           currentRateAmountMinor: rateAmountMinor,
@@ -102,7 +207,7 @@ export async function startSession(
         data: {
           sessionId: newSession.id,
           eventType: "start",
-          occurredAt: new Date(startedAt),
+          occurredAt: effectiveStartedAt,
           tableId,
           rateLabel,
           rateAmountMinor,
@@ -134,15 +239,14 @@ export async function pauseSession(sessionId: string): Promise<ActionResult> {
     await db.$transaction(async (tx) => {
       const session = await tx.session.findUnique({ where: { id: sessionId } })
       if (!session) throw new Error("セッションが見つかりません")
-      if (user.role === "player" && session.playerId !== user.id) {
-        throw new Error("他のプレイヤーのセッションは操作できません")
-      }
+      await assertSessionAccess(tx, user, session)
       if (session.status !== "active") throw new Error("アクティブなセッションのみ休憩できます")
 
-      await tx.session.update({
-        where: { id: sessionId },
+      const updated = await tx.session.updateMany({
+        where: { id: sessionId, status: "active" },
         data: { status: "on_break" },
       })
+      if (updated.count !== 1) throw new Error("セッション状態が変更されました")
 
       await tx.sessionEvent.create({
         data: {
@@ -173,15 +277,14 @@ export async function resumeSession(sessionId: string): Promise<ActionResult> {
     await db.$transaction(async (tx) => {
       const session = await tx.session.findUnique({ where: { id: sessionId } })
       if (!session) throw new Error("セッションが見つかりません")
-      if (user.role === "player" && session.playerId !== user.id) {
-        throw new Error("他のプレイヤーのセッションは操作できません")
-      }
+      await assertSessionAccess(tx, user, session)
       if (session.status !== "on_break") throw new Error("休憩中のセッションのみ再開できます")
 
-      await tx.session.update({
-        where: { id: sessionId },
+      const updated = await tx.session.updateMany({
+        where: { id: sessionId, status: "on_break" },
         data: { status: "active" },
       })
+      if (updated.count !== 1) throw new Error("セッション状態が変更されました")
 
       await tx.sessionEvent.create({
         data: {
@@ -212,6 +315,32 @@ async function applySessionPoints(
   playMinutes: number,
   now: Date
 ) {
+  // QR決済・直接付与・承認処理と同じプレイヤー行を排他し、
+  // 残高集計とプロモ確定を直列化する。
+  await lockPlayerBalance(tx, playerId)
+
+  const session = await tx.session.findUnique({
+    where: { id: sessionId },
+    include: {
+      room: true,
+      events: {
+        orderBy: [
+          { occurredAt: "asc" },
+          { createdAt: "asc" },
+          { id: "asc" },
+        ],
+        select: {
+          eventType: true,
+          occurredAt: true,
+          rateLabel: true,
+        },
+      },
+    },
+  })
+  if (!session || session.playerId !== playerId) {
+    throw new Error("ポイント計算対象のセッションを確認できません")
+  }
+
   // 1. アクティブな未承認ミッションをロード
   const activeMissions = await tx.unapprovedPointAllocation.findMany({
     where: { playerId, status: "active" },
@@ -226,12 +355,67 @@ async function applySessionPoints(
     },
     include: { campaign: true }
   })
+  // 3. ミッションは全レート共通で、実際にプレイした時間をFIFO消化する。
+  const missionResult = calculateSessionPointsV2(
+    playMinutes,
+    activeMissions,
+    [],
+  )
+  const sessionRateSegments = reconcileRatePlaySegments(
+    calculateRatePlaySegments(
+      session.events,
+      session.endedAt ?? now,
+    ),
+    playMinutes,
+  )
+  const regularRateSegments = dropLeadingPlayMinutes(
+    sessionRateSegments,
+    missionResult.totalMissionMinutes,
+  )
 
-  // 3. calculateSessionPointsV2 を使って計算
-  const result = calculateSessionPointsV2(playMinutes, activeMissions, pointRules)
+  // 同じルールへ戻った区間は合算してから丸める。これにより、休憩や
+  // 同一レートへの再移動だけで端数ポイントが失われない。
+  const continuousRules = pointRules.filter(
+    (rule: any) => rule.type === "continuous",
+  )
+  const regularGrantGroups = new Map<
+    string,
+    { rule: any | null; minutes: number }
+  >()
+  for (const segment of regularRateSegments) {
+    const rule = selectRateScopedRule(
+      continuousRules,
+      session.roomId,
+      segment.rateLabel,
+    )
+    const groupKey = rule ? `rule:${rule.id}` : "default"
+    const existing = regularGrantGroups.get(groupKey)
+    if (existing) {
+      existing.minutes += segment.minutes
+    } else {
+      regularGrantGroups.set(groupKey, {
+        rule,
+        minutes: segment.minutes,
+      })
+    }
+  }
+  const regularGrants = [...regularGrantGroups.values()]
+    .map(({ rule, minutes }) =>
+      calculateSessionPointsV2(
+        minutes,
+        [],
+        rule ? [rule] : [],
+      ).regularGrant,
+    )
+    .filter(
+      (
+        grant,
+      ): grant is NonNullable<typeof grant> =>
+        Boolean(grant && grant.points > 0),
+    )
 
   // 4. ミッション進捗の更新
-  for (const mc of result.missionConsumptions) {
+  for (const mc of missionResult.missionConsumptions) {
     const mission = activeMissions.find((a: any) => a.id === mc.allocationId)
     if (!mission) continue
 
@@ -252,19 +436,25 @@ async function applySessionPoints(
       }
     })
 
-    // ミッション消化分の台帳エントリ（プロモポイントは remainingPoints 経由で
-    //   即時残高に反映済みのため、pointsDelta は常に 0。完了時のログのみ記録）
+    const currentBalance = await calculatePlayerBalance(tx, playerId)
+    const activatedPoints = mc.missionCompleted ? mission.totalPoints : 0
+
+    // プロモポイントはミッション完了時に初めて利用可能残高へ反映する。
+    // 進捗中は監査ログのみ（delta=0）。
     await tx.pointLedgerEntry.create({
       data: {
         playerId,
         entryType: "point2_activate",
-        pointsDelta: 0,
-        balanceAfter: 0,
+        pointsDelta: activatedPoints,
+        balanceAfter: currentBalance + activatedPoints,
         relatedSessionId: sessionId,
         status: "applied",
         effectiveAt: now,
+        expiresAt: mc.missionCompleted
+          ? new Date(now.getTime() + 365 * 24 * 60 * 60 * 1000)
+          : null,
         note: mc.missionCompleted
-          ? `ミッション完了: ${mission.totalPoints}pt プロモ達成`
+          ? `ミッション完了: ${mission.totalPoints}pt プロモポイント確定`
           : `ミッション進捗: ${mc.hoursConsumed.toFixed(1)}h消化 (${mc.pointsConsumed}pt)`,
       }
     })
@@ -273,15 +463,11 @@ async function applySessionPoints(
   // 5. 通常ポイントの付与申請 (status: "pending")
   const expiresAt = new Date(now.getTime() + 365 * 24 * 60 * 60 * 1000)
 
-  if (result.regularGrant && result.regularGrant.points > 0) {
-    const session = await tx.session.findUnique({
-      where: { id: sessionId },
-      include: { room: true },
-    })
-    const countryId = session?.room?.countryId
+  if (regularGrants.length > 0) {
+    const countryId = session.room.countryId
 
     let appliedExchangeRate = 1.0
-    let sourceCurrencyCode = session?.currentCurrencyCode ?? "JPY"
+    let sourceCurrencyCode = session.currentCurrencyCode ?? "JPY"
 
     if (countryId) {
       const rate = await tx.exchangeRate.findFirst({
@@ -294,25 +480,27 @@ async function applySessionPoints(
       }
     }
 
-    const sourceAmountMinor = result.regularGrant.points
-    const pointsDelta = Math.round(sourceAmountMinor * appliedExchangeRate)
+    for (const regularGrant of regularGrants) {
+      const sourceAmountMinor = regularGrant.points
+      const pointsDelta = Math.round(sourceAmountMinor * appliedExchangeRate)
 
-    await tx.pointLedgerEntry.create({
-      data: {
-        playerId,
-        entryType: "grant",
-        pointsDelta,
-        balanceAfter: 0,
-        relatedSessionId: sessionId,
-        relatedRuleId: result.regularGrant.ruleId ?? undefined,
-        status: "pending",
-        effectiveAt: now,
-        expiresAt,
-        sourceCurrencyCode,
-        sourceAmountMinor,
-        appliedExchangeRate,
-      }
-    })
+      await tx.pointLedgerEntry.create({
+        data: {
+          playerId,
+          entryType: "grant",
+          pointsDelta,
+          balanceAfter: 0,
+          relatedSessionId: sessionId,
+          relatedRuleId: regularGrant.ruleId ?? undefined,
+          status: "pending",
+          effectiveAt: now,
+          expiresAt,
+          sourceCurrencyCode,
+          sourceAmountMinor,
+          appliedExchangeRate,
+        }
+      })
+    }
   }
 
   // 6. 達成報酬型（achievement）の判定とボーナスポイント自動算出
@@ -339,16 +527,66 @@ async function applySessionPoints(
         lte: coolEnd,
       },
     },
-    select: { totalPlayMinutes: true },
+    select: {
+      roomId: true,
+      endedAt: true,
+      totalPlayMinutes: true,
+      events: {
+        orderBy: [
+          { occurredAt: "asc" },
+          { createdAt: "asc" },
+          { id: "asc" },
+        ],
+        select: {
+          eventType: true,
+          occurredAt: true,
+          rateLabel: true,
+        },
+      },
+    },
   })
-  const totalCoolPlayMinutes = sessionsInCool.reduce((sum: number, s: any) => sum + (s.totalPlayMinutes ?? 0), 0)
+  const coolSessionsWithRateSegments = sessionsInCool.map(
+    (coolSession: any) => {
+      const authoritativeMinutes = coolSession.totalPlayMinutes ?? 0
+      return {
+        ...coolSession,
+        authoritativeMinutes,
+        rateSegments: reconcileRatePlaySegments(
+          calculateRatePlaySegments(
+            coolSession.events,
+            coolSession.endedAt ?? now,
+          ),
+          authoritativeMinutes,
+        ),
+      }
+    },
+  )
 
   // 達成報酬型（achievement）ルールの判定
-  const achievementRules = pointRules.filter((r: any) => r.type === "achievement")
+  const achievementRules = pointRules.filter(
+    (rule: any) => rule.type === "achievement",
+  )
   for (const rule of achievementRules) {
     const params = rule.params as { thresholdMinutes?: number; bonusPoints?: number }
     const thresholdMinutes = params.thresholdMinutes ?? 0
     const bonusPoints = params.bonusPoints ?? 0
+    const totalCoolPlayMinutes = coolSessionsWithRateSegments
+      .filter((coolSession: any) => {
+        return !rule.targetRoomId ||
+          coolSession.roomId === rule.targetRoomId
+      })
+      .reduce(
+        (sum: number, coolSession: any) => {
+          if (!rule.targetRateLabel) {
+            return sum + coolSession.authoritativeMinutes
+          }
+          return sum + minutesAtRate(
+            coolSession.rateSegments,
+            rule.targetRateLabel,
+          )
+        },
+        0,
+      )
 
     if (thresholdMinutes > 0 && bonusPoints > 0) {
       if (totalCoolPlayMinutes >= thresholdMinutes) {
@@ -389,7 +627,8 @@ async function applySessionPoints(
     where: {
       playerId,
       status: { in: ["applied", "approved", "pending"] },
-      expiresAt: { not: null },
+      // 一度失効したクレジットは後日の稼働で復活させない。
+      expiresAt: { gt: now },
     },
     data: { expiresAt },
   })
@@ -405,9 +644,7 @@ export async function endSession(sessionId: string): Promise<ActionResult> {
         include: { events: { orderBy: { occurredAt: "asc" } } },
       })
       if (!session) throw new Error("セッションが見つかりません")
-      if (user.role === "player" && session.playerId !== user.id) {
-        throw new Error("他のプレイヤーのセッションは操作できません")
-      }
+      await assertSessionAccess(tx, user, session)
       if (session.status !== "active" && session.status !== "on_break") {
         throw new Error("アクティブまたは休憩中のセッションのみ終了できます")
       }
@@ -418,8 +655,11 @@ export async function endSession(sessionId: string): Promise<ActionResult> {
         now,
       )
 
-      await tx.session.update({
-        where: { id: sessionId },
+      const closed = await tx.session.updateMany({
+        where: {
+          id: sessionId,
+          status: { in: ["active", "on_break"] },
+        },
         data: {
           status: "completed",
           endedAt: now,
@@ -429,6 +669,9 @@ export async function endSession(sessionId: string): Promise<ActionResult> {
           endedByActorId: user.id,
         },
       })
+      if (closed.count !== 1) {
+        throw new Error("セッションはすでに終了処理されています")
+      }
 
       await tx.sessionEvent.create({
         data: {
@@ -578,6 +821,7 @@ export async function forceEndSession(sessionId: string, note?: string): Promise
         include: { events: { orderBy: { occurredAt: "asc" } } },
       })
       if (!session) throw new Error("セッションが見つかりません")
+      await assertSessionAccess(tx, user, session)
       if (session.status !== "active" && session.status !== "on_break") {
         throw new Error("アクティブまたは休憩中のセッションのみ強制終了できます")
       }
@@ -588,8 +832,11 @@ export async function forceEndSession(sessionId: string, note?: string): Promise
         now,
       )
 
-      await tx.session.update({
-        where: { id: sessionId },
+      const closed = await tx.session.updateMany({
+        where: {
+          id: sessionId,
+          status: { in: ["active", "on_break"] },
+        },
         data: {
           status: "force_closed",
           endedAt: now,
@@ -599,6 +846,9 @@ export async function forceEndSession(sessionId: string, note?: string): Promise
           endedByActorId: user.id,
         },
       })
+      if (closed.count !== 1) {
+        throw new Error("セッションはすでに終了処理されています")
+      }
 
       await tx.sessionEvent.create({
         data: {
@@ -640,7 +890,17 @@ const seatChangeSchema = z.object({
   rateLabel: z.string().optional(),
   rateAmountMinor: z.number().int().positive().optional(),
   currencyCode: z.string().length(3).optional(),
-})
+}).refine(
+  (value) => {
+    const supplied = [
+      value.rateLabel,
+      value.rateAmountMinor,
+      value.currencyCode,
+    ].filter((item) => item !== undefined).length
+    return supplied === 0 || supplied === 3
+  },
+  { message: "レート情報はすべて指定してください" },
+)
 
 export async function changeSeat(
   input: z.infer<typeof seatChangeSchema>,
@@ -657,11 +917,61 @@ export async function changeSeat(
     await db.$transaction(async (tx) => {
       const session = await tx.session.findUnique({ where: { id: sessionId } })
       if (!session) throw new Error("セッションが見つかりません")
-      if (user.role === "player" && session.playerId !== user.id) {
-        throw new Error("他のプレイヤーのセッションは操作できません")
-      }
+      await assertSessionAccess(tx, user, session)
       if (session.status !== "active") {
         throw new Error("アクティブなセッションのみ席変更できます")
+      }
+
+      const table = await tx.pokerTable.findFirst({
+        where: {
+          id: tableId,
+          roomId: session.roomId,
+          status: "active",
+          room: { status: "active" },
+        },
+      })
+      if (!table) throw new Error("選択したテーブルが見つかりません")
+      if (seatNo > table.seatCount) {
+        throw new Error("選択した席番号がテーブルの席数を超えています")
+      }
+      const occupied = await tx.session.findFirst({
+        where: {
+          id: { not: session.id },
+          currentTableId: tableId,
+          currentSeatNo: seatNo,
+          status: { in: ["active", "on_break"] },
+        },
+        select: { id: true },
+      })
+      if (occupied) throw new Error("この席は別のプレイヤーが使用中です")
+
+      if (
+        rateLabel !== undefined &&
+        rateAmountMinor !== undefined &&
+        currencyCode !== undefined
+      ) {
+        if (
+          rateLabel !== session.currentRateLabel ||
+          rateAmountMinor !== session.currentRateAmountMinor ||
+          currencyCode !== session.currentCurrencyCode
+        ) {
+          throw new Error(
+            "稼働中はポイント計算レートを変更できません。レート変更時は現在の稼働を終了し、新しく開始してください",
+          )
+        }
+        const rate = await tx.rateOption.findFirst({
+          where: {
+            roomId: session.roomId,
+            label: rateLabel,
+            amountMinor: rateAmountMinor,
+            currencyCode,
+            status: "active",
+          },
+          select: { id: true },
+        })
+        if (!rate) {
+          throw new Error("選択したレートが見つからないか、内容が変更されています")
+        }
       }
 
       const isTransfer = tableId !== session.currentTableId
@@ -706,10 +1016,24 @@ export async function changeSeat(
 // ---------------------------------------------------------------------------
 
 export async function getActiveSession(playerId: string) {
+  const user = await requireAuth()
+  if (user.role === "player" && user.id !== playerId) {
+    throw new Error("他のプレイヤーのセッションは閲覧できません")
+  }
+  if (user.role === "shop_staff") {
+    if (!user.scopeId) throw new Error("店舗スコープが設定されていません")
+    const staff = await db.shopStaff.findFirst({
+      where: { id: user.id, roomId: user.scopeId, status: "active" },
+      select: { id: true },
+    })
+    if (!staff) throw new Error("店舗アカウントが無効です")
+  }
+
   return db.session.findFirst({
     where: {
       playerId,
       status: { in: ["active", "on_break"] },
+      ...(user.role === "shop_staff" ? { roomId: user.scopeId } : {}),
     },
     include: {
       room: true,
@@ -720,7 +1044,8 @@ export async function getActiveSession(playerId: string) {
 }
 
 export async function getSessionDetail(sessionId: string) {
-  return db.session.findUnique({
+  const user = await requireAuth()
+  const session = await db.session.findUnique({
     where: { id: sessionId },
     include: {
       player: { select: { id: true, screenName: true, email: true } },
@@ -729,16 +1054,33 @@ export async function getSessionDetail(sessionId: string) {
       events: { orderBy: { occurredAt: "asc" } },
     },
   })
+  if (!session) return null
+  await assertSessionAccess(db, user, session)
+  return session
 }
 
 export async function getPlayerSessionHistory(playerId: string, limit = 10) {
+  const user = await requireAuth()
+  if (user.role === "player" && user.id !== playerId) {
+    throw new Error("他のプレイヤーのセッション履歴は閲覧できません")
+  }
+  if (user.role === "shop_staff") {
+    if (!user.scopeId) throw new Error("店舗スコープが設定されていません")
+    const staff = await db.shopStaff.findFirst({
+      where: { id: user.id, roomId: user.scopeId, status: "active" },
+      select: { id: true },
+    })
+    if (!staff) throw new Error("店舗アカウントが無効です")
+  }
+
   return db.session.findMany({
     where: {
       playerId,
       status: { in: ["completed", "force_closed"] },
+      ...(user.role === "shop_staff" ? { roomId: user.scopeId } : {}),
     },
     orderBy: { startedAt: "desc" },
-    take: limit,
+    take: Math.min(Math.max(limit, 1), 100),
     include: {
       room: true,
       currentTable: true,
@@ -752,10 +1094,24 @@ export async function getPlayerSessionHistory(playerId: string, limit = 10) {
 }
 
 export async function getActiveSessionWithDetails(playerId: string) {
+  const user = await requireAuth()
+  if (user.role === "player" && user.id !== playerId) {
+    throw new Error("他のプレイヤーのセッションは閲覧できません")
+  }
+  if (user.role === "shop_staff") {
+    if (!user.scopeId) throw new Error("店舗スコープが設定されていません")
+    const staff = await db.shopStaff.findFirst({
+      where: { id: user.id, roomId: user.scopeId, status: "active" },
+      select: { id: true },
+    })
+    if (!staff) throw new Error("店舗アカウントが無効です")
+  }
+
   return db.session.findFirst({
     where: {
       playerId,
       status: { in: ["active", "on_break"] },
+      ...(user.role === "shop_staff" ? { roomId: user.scopeId } : {}),
     },
     include: {
       room: true,
@@ -766,6 +1122,15 @@ export async function getActiveSessionWithDetails(playerId: string) {
 }
 
 export async function getFloorSnapshot(roomId: string) {
+  const user = await requireShopContext(roomId)
+  if (user.role === "shop_staff") {
+    const staff = await db.shopStaff.findFirst({
+      where: { id: user.id, roomId, status: "active" },
+      select: { id: true },
+    })
+    if (!staff) throw new Error("店舗アカウントが無効です")
+  }
+
   const tables = await db.pokerTable.findMany({
     where: { roomId, status: "active" },
     orderBy: { sortOrder: "asc" },
@@ -849,27 +1214,27 @@ function calculateSessionMinutes(
 // Master data queries for session start UI
 // ---------------------------------------------------------------------------
 
-/** プレイヤーが承認されている店舗（ポーカールーム）一覧を返す。
- *  プロモ申込の shopStatus === "approved" のものを対象とする。
- *  承認済みがない場合は全ルームを返す（開発用フォールバック）。 */
+/** プレイヤーが管理者・店舗の双方から承認されている店舗一覧を返す。 */
 export async function getApprovedRoomsForPlayer(playerId: string) {
+  const user = await requireAuth()
+  if (
+    user.role !== "admin" &&
+    (user.role !== "player" || user.id !== playerId)
+  ) {
+    throw new Error("このプレイヤーの承認店舗を閲覧する権限がありません")
+  }
+
   const approvals = await db.shopApproval.findMany({
-    where: { promoApplication: { playerId }, shopStatus: "approved" },
+    where: {
+      promoApplication: { playerId, adminStatus: "approved" },
+      shopStatus: "approved",
+    },
     select: { roomId: true },
   })
 
-  if (approvals.length > 0) {
-    const roomIds = [...new Set(approvals.map((a) => a.roomId))]
-    return db.pokerRoom.findMany({
-      where: { id: { in: roomIds } },
-      include: { country: true },
-      orderBy: { name: "asc" },
-    })
-  }
-
-  // 開発用フォールバック: 承認済みがなければ全アクティブルームを返す
+  const roomIds = [...new Set(approvals.map((approval) => approval.roomId))]
   return db.pokerRoom.findMany({
-    where: { status: "active" },
+    where: { id: { in: roomIds }, status: "active" },
     include: { country: true },
     orderBy: { name: "asc" },
   })
@@ -1102,7 +1467,14 @@ export type FloorSession = {
 }
 
 export async function getRoomFloorStatus(roomId: string): Promise<FloorTable[]> {
-  await requireShopContext(roomId)
+  const user = await requireShopContext(roomId)
+  if (user.role === "shop_staff") {
+    const staff = await db.shopStaff.findFirst({
+      where: { id: user.id, roomId, status: "active" },
+      select: { id: true },
+    })
+    if (!staff) throw new Error("店舗アカウントが無効です")
+  }
 
   const [tables, activeSessions] = await Promise.all([
     db.pokerTable.findMany({
@@ -1153,30 +1525,9 @@ export async function getRoomFloorStatus(roomId: string): Promise<FloorTable[]> 
 export async function staffForceBreak(
   sessionId: string,
 ): Promise<ActionResult> {
-  const staff = await requireShopStaff()
   try {
-    const session = await db.session.findUnique({ where: { id: sessionId } })
-    if (!session) return { success: false, error: "セッションが見つかりません" }
-    if (session.status !== "active") return { success: false, error: "稼働中のセッションのみ休憩にできます" }
-
-    await requireShopContext(session.roomId)
-
-    await db.$transaction([
-      db.sessionEvent.create({
-        data: {
-          sessionId,
-          eventType: "break",
-          occurredAt: new Date(),
-          performedByActorType: "shop_staff",
-          performedByActorId: staff.id,
-        },
-      }),
-      db.session.update({
-        where: { id: sessionId },
-        data: { status: "on_break", updatedAt: new Date() },
-      }),
-    ])
-    return { success: true, data: undefined }
+    await requireShopStaff()
+    return pauseSession(sessionId)
   } catch (e) {
     return { success: false, error: e instanceof Error ? e.message : "操作に失敗しました" }
   }
@@ -1189,30 +1540,9 @@ export async function staffForceBreak(
 export async function staffForceResume(
   sessionId: string,
 ): Promise<ActionResult> {
-  const staff = await requireShopStaff()
   try {
-    const session = await db.session.findUnique({ where: { id: sessionId } })
-    if (!session) return { success: false, error: "セッションが見つかりません" }
-    if (session.status !== "on_break") return { success: false, error: "休憩中のセッションのみ復帰できます" }
-
-    await requireShopContext(session.roomId)
-
-    await db.$transaction([
-      db.sessionEvent.create({
-        data: {
-          sessionId,
-          eventType: "resume",
-          occurredAt: new Date(),
-          performedByActorType: "shop_staff",
-          performedByActorId: staff.id,
-        },
-      }),
-      db.session.update({
-        where: { id: sessionId },
-        data: { status: "active", updatedAt: new Date() },
-      }),
-    ])
-    return { success: true, data: undefined }
+    await requireShopStaff()
+    return resumeSession(sessionId)
   } catch (e) {
     return { success: false, error: e instanceof Error ? e.message : "操作に失敗しました" }
   }
@@ -1223,46 +1553,9 @@ export async function staffForceResume(
 // ---------------------------------------------------------------------------
 
 export async function staffForceEnd(sessionId: string): Promise<ActionResult> {
-  const staff = await requireShopStaff()
   try {
-    const session = await db.session.findUnique({
-      where: { id: sessionId },
-      include: { events: { orderBy: { occurredAt: "asc" } } },
-    })
-    if (!session) return { success: false, error: "セッションが見つかりません" }
-    if (!["active", "on_break"].includes(session.status)) {
-      return { success: false, error: "終了済みのセッションです" }
-    }
-
-    await requireShopContext(session.roomId)
-
-    const now = new Date()
-    const { totalPlayMinutes, totalBreakMinutes } = calculateSessionMinutes(session.events, now)
-
-    await db.$transaction([
-      db.sessionEvent.create({
-        data: {
-          sessionId,
-          eventType: "force_end",
-          occurredAt: now,
-          performedByActorType: "shop_staff",
-          performedByActorId: staff.id,
-        },
-      }),
-      db.session.update({
-        where: { id: sessionId },
-        data: {
-          status: "force_closed",
-          endedAt: now,
-          totalPlayMinutes,
-          totalBreakMinutes,
-          endedByActorType: "shop_staff",
-          endedByActorId: staff.id,
-          updatedAt: now,
-        },
-      }),
-    ])
-    return { success: true, data: undefined }
+    await requireShopStaff()
+    return forceEndSession(sessionId, "店舗スタッフによる強制終了")
   } catch (e) {
     return { success: false, error: e instanceof Error ? e.message : "操作に失敗しました" }
   }
@@ -1290,54 +1583,25 @@ export async function staffTransferSeat(
   const { sessionId, tableId, seatNo, rateLabel, rateAmountMinor } = parsed.data
 
   try {
-    const session = await db.session.findUnique({ where: { id: sessionId } })
+    const session = await db.session.findFirst({
+      where: { id: sessionId, roomId: staff.scopeId },
+    })
     if (!session) return { success: false, error: "セッションが見つかりません" }
     if (!["active", "on_break"].includes(session.status)) {
       return { success: false, error: "終了済みのセッションです" }
     }
 
-    await requireShopContext(session.roomId)
-
-    // 席衝突チェック
-    const conflict = await db.session.findFirst({
-      where: {
-        id: { not: sessionId },
-        currentTableId: tableId,
-        currentSeatNo: seatNo,
-        status: { in: ["active", "on_break"] },
-      },
-    })
-    if (conflict) {
-      return { success: false, error: `席#${seatNo}は他のプレイヤーが使用中です` }
+    if (!session.currentCurrencyCode) {
+      return { success: false, error: "現在の通貨情報を確認できません" }
     }
-
-    await db.$transaction([
-      db.sessionEvent.create({
-        data: {
-          sessionId,
-          eventType: "transfer",
-          occurredAt: new Date(),
-          tableId,
-          seatNo,
-          rateLabel,
-          rateAmountMinor,
-          currencyCode: session.currentCurrencyCode ?? "PHP",
-          performedByActorType: "shop_staff",
-          performedByActorId: staff.id,
-        },
-      }),
-      db.session.update({
-        where: { id: sessionId },
-        data: {
-          currentTableId: tableId,
-          currentSeatNo: seatNo,
-          currentRateLabel: rateLabel,
-          currentRateAmountMinor: rateAmountMinor,
-          updatedAt: new Date(),
-        },
-      }),
-    ])
-    return { success: true, data: undefined }
+    return changeSeat({
+      sessionId,
+      tableId,
+      seatNo,
+      rateLabel,
+      rateAmountMinor,
+      currencyCode: session.currentCurrencyCode,
+    })
   } catch (e) {
     return { success: false, error: e instanceof Error ? e.message : "席移動に失敗しました" }
   }
@@ -1397,6 +1661,25 @@ export async function updateSessionLog(
     })
 
     await db.$transaction(async (tx) => {
+      await assertSessionAccess(tx, user, session)
+
+      // 残高を変更するQR決済・付与・承認と直列化する。
+      // 確定済みポイントを物理削除して、既に使われた残高を巻き戻すことはしない。
+      await lockPlayerBalance(tx, session.playerId)
+      const confirmedSessionCredit = await tx.pointLedgerEntry.findFirst({
+        where: {
+          relatedSessionId: sessionId,
+          status: { in: ["approved", "applied"] },
+          pointsDelta: { not: 0 },
+        },
+        select: { id: true },
+      })
+      if (confirmedSessionCredit) {
+        throw new Error(
+          "このセッションには確定済みポイントがあるため自動再計算できません。ポイント調整が必要な場合は管理者へ連絡してください",
+        )
+      }
+
       // 1. セッションレコードの更新
       await tx.session.update({
         where: { id: sessionId },
@@ -1451,21 +1734,21 @@ export async function updateSessionLog(
         })
       }
 
-      // 3. 以前のポイント進捗の差し戻し
-      const previousAllocations = await tx.unapprovedPointAllocation.findMany({
-        where: { playerId: session.playerId, status: { in: ["active", "completed"] } },
+      // 3. ミッション進捗は旧スキーマ上で「どのセッションが何時間消化したか」
+      // を特定できないため、他セッションの完了報酬を再オープンして二重付与
+      // しないよう、進捗がある場合は自動再計算を停止する。
+      const progressedMission = await tx.unapprovedPointAllocation.findFirst({
+        where: {
+          playerId: session.playerId,
+          status: { in: ["active", "completed"] },
+          completedHours: { gt: 0 },
+        },
+        select: { id: true },
       })
-      for (const mission of previousAllocations) {
-        const elapsedHours = previousPlayMinutes / 60
-        const undoneHours = Math.max(0, mission.completedHours - elapsedHours)
-        
-        await tx.unapprovedPointAllocation.update({
-          where: { id: mission.id },
-          data: {
-            completedHours: undoneHours,
-            status: "active",
-          },
-        })
+      if (progressedMission) {
+        throw new Error(
+          "プロモミッション進捗があるため、このセッションは自動再計算できません。管理者による個別調整が必要です",
+        )
       }
 
       // 以前の ledger エントリを物理削除

@@ -3,6 +3,7 @@
 import { z } from "zod"
 import { db } from "@/lib/db"
 import { requireAuth, requireAdmin, requirePlayer } from "@/lib/auth/require-role"
+import { calculatePlayerBalance, lockPlayerBalance } from "@/lib/points/balance"
 import type { ActionResult } from "./types"
 
 // ---------------------------------------------------------------------------
@@ -10,37 +11,11 @@ import type { ActionResult } from "./types"
 // ---------------------------------------------------------------------------
 
 export async function getPlayerBalance(playerId: string): Promise<number> {
-  return getPlayerBalanceWithTx(db, playerId)
-}
-
-async function getPlayerBalanceWithTx(
-  client: { pointLedgerEntry: typeof db.pointLedgerEntry; unapprovedPointAllocation?: typeof db.unapprovedPointAllocation },
-  playerId: string,
-): Promise<number> {
-  // 1. 承認済みの台帳エントリの合計
-  const agg = await client.pointLedgerEntry.aggregate({
-    where: {
-      playerId,
-      status: { in: ["approved", "applied"] },
-    },
-    _sum: { pointsDelta: true },
-  })
-  const ledgerBalance = agg._sum.pointsDelta ?? 0
-
-  // 2. 事前配布プロモ（アクティブなミッション）の残ポイントを加算
-  //    → 稼働後の承認を待たずにプレイヤーが即使用可能
-  if (client.unapprovedPointAllocation) {
-    const promoAgg = await client.unapprovedPointAllocation.aggregate({
-      where: {
-        playerId,
-        status: "active",
-      },
-      _sum: { remainingPoints: true },
-    })
-    return Math.max(0, ledgerBalance + (promoAgg._sum.remainingPoints ?? 0))
+  const user = await requireAuth()
+  if (user.role !== "admin" && (user.role !== "player" || user.id !== playerId)) {
+    throw new Error("この残高を閲覧する権限がありません")
   }
-
-  return Math.max(0, ledgerBalance)
+  return calculatePlayerBalance(db, playerId)
 }
 
 // ---------------------------------------------------------------------------
@@ -52,8 +27,11 @@ export async function getPointHistory(
   options?: { limit?: number; cursor?: string },
 ) {
   const user = await requireAuth()
-  if (user.role === "player" && user.id !== playerId) {
-    throw new Error("他のプレイヤーのポイント履歴は閲覧できません")
+  if (
+    user.role !== "admin" &&
+    (user.role !== "player" || user.id !== playerId)
+  ) {
+    throw new Error("このポイント履歴を閲覧する権限がありません")
   }
 
   const limit = options?.limit ?? 50
@@ -100,10 +78,7 @@ type PointFilter = "pending" | "applied" | "rejected" | "all"
 export async function getAdminPointEntries(
   filter: PointFilter = "pending",
 ): Promise<AdminPointEntry[]> {
-  const user = await requireAuth()
-  if (user.role === "player") {
-    throw new Error("この操作の権限がありません")
-  }
+  await requireAdmin()
 
   const statusFilter =
     filter === "all" ? { in: ["pending", "applied", "rejected", "approved"] } : filter
@@ -147,12 +122,31 @@ export async function getPendingPoints(roomId?: string) {
   if (user.role === "player") {
     throw new Error("この操作の権限がありません")
   }
+  if (user.role === "shop_staff" && !user.scopeId) {
+    throw new Error("店舗スコープが設定されていません")
+  }
+
+  const scopedRoomId =
+    user.role === "shop_staff" ? user.scopeId : roomId
+  if (user.role === "shop_staff") {
+    const activeStaff = await db.shopStaff.findFirst({
+      where: {
+        id: user.id,
+        roomId: user.scopeId,
+        status: "active",
+        room: { status: "active" },
+      },
+      select: { id: true },
+    })
+    if (!activeStaff) throw new Error("店舗アカウントが無効です")
+  }
 
   return db.pointLedgerEntry.findMany({
     where: {
       status: "pending",
-      ...(roomId && {
-        relatedSession: { roomId },
+      entryType: { in: ["grant", "grant_bonus"] },
+      ...(scopedRoomId && {
+        relatedSession: { roomId: scopedRoomId },
       }),
     },
     orderBy: { createdAt: "asc" },
@@ -180,7 +174,11 @@ export async function approvePoints(
   try {
     const result = await db.$transaction(async (tx) => {
       const entries = await tx.pointLedgerEntry.findMany({
-        where: { id: { in: entryIds }, status: "pending" },
+        where: {
+          id: { in: entryIds },
+          status: "pending",
+          entryType: { in: ["grant", "grant_bonus"] },
+        },
         orderBy: { createdAt: "asc" },
         include: {
           relatedSession: { select: { roomId: true } },
@@ -191,10 +189,25 @@ export async function approvePoints(
         throw new Error("承認対象のポイントがありません")
       }
 
-      // shop_staffは自店舗のセッションに紐づくエントリのみ承認可能
-      if (user.role === "shop_staff" && user.scopeId) {
+      // shop_staffは有効な自店舗セッションに紐づくエントリだけを承認できる。
+      // セッション未紐付けのボーナス等は管理者承認に限定する。
+      if (user.role === "shop_staff") {
+        if (!user.scopeId) {
+          throw new Error("店舗スコープが設定されていません")
+        }
+        const activeStaff = await tx.shopStaff.findFirst({
+          where: {
+            id: user.id,
+            roomId: user.scopeId,
+            status: "active",
+            room: { status: "active" },
+          },
+          select: { id: true },
+        })
+        if (!activeStaff) throw new Error("店舗アカウントが無効です")
+
         const outOfScope = entries.some(
-          (e) => e.relatedSession?.roomId && e.relatedSession.roomId !== user.scopeId,
+          (entry) => entry.relatedSession?.roomId !== user.scopeId,
         )
         if (outOfScope) {
           throw new Error("他店舗のポイントを承認する権限がありません")
@@ -203,15 +216,37 @@ export async function approvePoints(
 
       // Group by player and update balances
       const playerUpdates = new Map<string, number>()
+      const lockedPlayers = new Set<string>()
+      let approvedCount = 0
 
       for (const entry of entries) {
+        if (!lockedPlayers.has(entry.playerId)) {
+          await lockPlayerBalance(tx, entry.playerId)
+          lockedPlayers.add(entry.playerId)
+        }
+
+        // ロック待ちの間に別処理が承認した場合は二重処理しない。
+        const freshEntry = await tx.pointLedgerEntry.findUnique({
+          where: { id: entry.id },
+          include: {
+            relatedSession: { select: { roomId: true } },
+          },
+        })
+        if (!freshEntry || freshEntry.status !== "pending") continue
+        if (
+          user.role === "shop_staff" &&
+          freshEntry.relatedSession?.roomId !== user.scopeId
+        ) {
+          throw new Error("他店舗のポイントを承認する権限がありません")
+        }
+
         const cached = playerUpdates.get(entry.playerId)
-        const currentBalance = cached ?? await getPlayerBalanceWithTx(tx, entry.playerId)
-        const newBalance = currentBalance + entry.pointsDelta
+        const currentBalance = cached ?? await calculatePlayerBalance(tx, entry.playerId)
+        const newBalance = currentBalance + freshEntry.pointsDelta
         playerUpdates.set(entry.playerId, newBalance)
 
-        await tx.pointLedgerEntry.update({
-          where: { id: entry.id },
+        const updated = await tx.pointLedgerEntry.updateMany({
+          where: { id: entry.id, status: "pending" },
           data: {
             status: "applied",
             balanceAfter: newBalance,
@@ -220,9 +255,13 @@ export async function approvePoints(
             approvedAt: new Date(),
           },
         })
+        if (updated.count !== 1) {
+          throw new Error("ポイント承認が競合しました。もう一度お試しください")
+        }
+        approvedCount += 1
       }
 
-      return entries.length
+      return approvedCount
     })
 
     return { success: true, data: { approvedCount: result } }
@@ -246,13 +285,32 @@ export async function rejectPoints(
   }
 
   // shop_staffは自店舗のセッションに紐づくエントリのみ却下可能
-  if (user.role === "shop_staff" && user.scopeId) {
+  if (user.role === "shop_staff") {
+    if (!user.scopeId) {
+      return { success: false, error: "店舗スコープが設定されていません" }
+    }
+    const activeStaff = await db.shopStaff.findFirst({
+      where: {
+        id: user.id,
+        roomId: user.scopeId,
+        status: "active",
+        room: { status: "active" },
+      },
+      select: { id: true },
+    })
+    if (!activeStaff) {
+      return { success: false, error: "店舗アカウントが無効です" }
+    }
     const entries = await db.pointLedgerEntry.findMany({
-      where: { id: { in: entryIds }, status: "pending" },
+      where: {
+        id: { in: entryIds },
+        status: "pending",
+        entryType: { in: ["grant", "grant_bonus"] },
+      },
       include: { relatedSession: { select: { roomId: true } } },
     })
     const outOfScope = entries.some(
-      (e) => e.relatedSession?.roomId && e.relatedSession.roomId !== user.scopeId,
+      (entry) => entry.relatedSession?.roomId !== user.scopeId,
     )
     if (outOfScope) {
       return { success: false, error: "他店舗のポイントを却下する権限がありません" }
@@ -260,7 +318,14 @@ export async function rejectPoints(
   }
 
   const result = await db.pointLedgerEntry.updateMany({
-    where: { id: { in: entryIds }, status: "pending" },
+    where: {
+      id: { in: entryIds },
+      status: "pending",
+      entryType: { in: ["grant", "grant_bonus"] },
+      ...(user.role === "shop_staff"
+        ? { relatedSession: { roomId: user.scopeId } }
+        : {}),
+    },
     data: {
       status: "rejected",
       approvedByActorType: user.role,
@@ -279,8 +344,11 @@ export async function rejectPoints(
 
 export async function getPlayerPointsSummary(playerId: string) {
   const user = await requireAuth()
-  if (user.role === "player" && user.id !== playerId) {
-    throw new Error("他のプレイヤーの情報は閲覧できません")
+  if (
+    user.role !== "admin" &&
+    (user.role !== "player" || user.id !== playerId)
+  ) {
+    throw new Error("このプレイヤー情報を閲覧する権限がありません")
   }
 
   const [
@@ -291,6 +359,7 @@ export async function getPlayerPointsSummary(playerId: string) {
     earnedBonus,
     latestExpiry,
     promoAllocation,
+    activatedPromo,
   ] = await Promise.all([
     getPlayerBalance(playerId),
     // 稼働ポイント審査中
@@ -317,7 +386,7 @@ export async function getPlayerPointsSummary(playerId: string) {
     }),
     // 有効期限
     db.pointLedgerEntry.findFirst({
-      where: { playerId, expiresAt: { not: null } },
+      where: { playerId, expiresAt: { gt: new Date() } },
       orderBy: { expiresAt: "desc" },
       select: { expiresAt: true },
     }),
@@ -327,22 +396,21 @@ export async function getPlayerPointsSummary(playerId: string) {
       _sum: { remainingPoints: true, totalPoints: true },
       _count: true,
     }),
+    // 条件達成後に台帳へ確定したプロモポイント
+    db.pointLedgerEntry.aggregate({
+      where: {
+        playerId,
+        status: { in: ["approved", "applied"] },
+        entryType: "point2_activate",
+      },
+      _sum: { pointsDelta: true },
+    }),
   ])
 
-  // 台帳のみの合計（通常ポイント）
-  const ledgerAgg = await db.pointLedgerEntry.aggregate({
-    where: {
-      playerId,
-      status: { in: ["approved", "applied"] },
-    },
-    _sum: { pointsDelta: true },
-  })
-  const rawNormalBalance = ledgerAgg._sum.pointsDelta ?? 0
-  const rawPromoBalance = promoAllocation._sum.remainingPoints ?? 0
-  // 通常ポイントがマイナスになる場合（交換・失効等で超過消費）は0にフロアし、
-  // その差分をプロモ側に吸収させる
-  const normalBalance = Math.max(0, rawNormalBalance)
-  const promoBalance = Math.max(0, rawPromoBalance + Math.min(0, rawNormalBalance))
+  const totalBalance = balance
+  const activatedPromoPoints = Math.max(0, activatedPromo._sum.pointsDelta ?? 0)
+  const promoBalance = Math.min(totalBalance, activatedPromoPoints)
+  const normalBalance = totalBalance - promoBalance
 
   return {
     currentBalance: balance,
@@ -420,4 +488,3 @@ export async function getMyUnapprovedAllocations() {
     orderBy: { createdAt: "desc" },
   })
 }
-

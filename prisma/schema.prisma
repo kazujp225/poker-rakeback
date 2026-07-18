@@ -35,12 +35,14 @@ model PokerRoom {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  country     Country      @relation(fields: [countryId], references: [id])
-  tables      PokerTable[]
-  rateOptions RateOption[]
-  shopStaffs  ShopStaff[]
-  sessions    Session[]
-  playerCards PlayerCard[]
+  country        Country         @relation(fields: [countryId], references: [id])
+  tables         PokerTable[]
+  rateOptions    RateOption[]
+  shopStaffs     ShopStaff[]
+  sessions       Session[]
+  playerCards    PlayerCard[]
+  storeProducts  StoreProduct[]
+  pointPurchases PointPurchase[]
 
   @@index([countryId, status])
   @@map("poker_rooms")
@@ -104,6 +106,8 @@ model Player {
   promoApplications PromoApplication[]
   exchangeRequests  PointExchangeRequest[]
   playerCards       PlayerCard[]
+  pointPurchases    PointPurchase[]
+  paymentQrTokens   PaymentQrToken[]
 
   @@map("players")
 }
@@ -129,7 +133,8 @@ model ShopStaff {
   status             String   @default("active") // active | suspended
   createdAt          DateTime @default(now())
 
-  room PokerRoom @relation(fields: [roomId], references: [id])
+  room                 PokerRoom             @relation(fields: [roomId], references: [id])
+  paymentCodeRateLimit PaymentCodeRateLimit?
 
   @@map("shop_staffs")
 }
@@ -232,33 +237,44 @@ model PointRule {
 }
 
 model PointLedgerEntry {
-  id                  String    @id @default(cuid())
-  playerId            String
-  entryType           String // grant | grant_bonus | expire | exchange_reserve | exchange_confirm | exchange_cancel | adjust | point2_preload | point2_activate
-  pointsDelta         Int
-  balanceAfter        Int
-  coolStartAt         DateTime?
-  relatedSessionId    String?
-  relatedRuleId       String?
-  relatedExchangeId   String?
-  status              String    @default("pending") // pending | approved | rejected | applied
-  approvedByActorType String?
-  approvedByActorId   String?
-  approvedAt          DateTime?
-  effectiveAt         DateTime
-  expiresAt           DateTime?
-  sourceCurrencyCode  String?   @db.VarChar(3)
-  sourceAmountMinor   Int?
-  appliedExchangeRate Float?
-  note                String?
-  createdAt           DateTime  @default(now())
+  id                   String    @id @default(cuid())
+  playerId             String
+  entryType            String // grant | grant_bonus | expire | purchase | purchase_refund | adjust | legacy exchange_* | point2_*
+  pointsDelta          Int
+  balanceAfter         Int
+  coolStartAt          DateTime?
+  relatedSessionId     String?
+  relatedRuleId        String?
+  relatedExchangeId    String?
+  relatedPurchaseId    String?
+  sourcePaymentTokenId String?
+  idempotencyKey       String?   @unique
+  status               String    @default("pending") // pending | approved | rejected | applied
+  approvedByActorType  String?
+  approvedByActorId    String?
+  approvedAt           DateTime?
+  effectiveAt          DateTime
+  expiresAt            DateTime?
+  sourceCurrencyCode   String?   @db.VarChar(3)
+  sourceAmountMinor    Int?
+  appliedExchangeRate  Float?
+  sourceRoomId         String?
+  createdByActorType   String?
+  createdByActorId     String?
+  note                 String?
+  createdAt            DateTime  @default(now())
 
-  player         Player     @relation(fields: [playerId], references: [id])
-  relatedSession Session?   @relation(fields: [relatedSessionId], references: [id])
-  relatedRule    PointRule? @relation(fields: [relatedRuleId], references: [id])
+  player             Player          @relation(fields: [playerId], references: [id])
+  relatedSession     Session?        @relation(fields: [relatedSessionId], references: [id])
+  relatedRule        PointRule?      @relation(fields: [relatedRuleId], references: [id])
+  relatedPurchase    PointPurchase?  @relation(fields: [relatedPurchaseId], references: [id])
+  sourcePaymentToken PaymentQrToken? @relation("QrGrantToken", fields: [sourcePaymentTokenId], references: [id])
 
   @@index([playerId, createdAt(sort: Desc)])
   @@index([status, entryType])
+  @@index([relatedPurchaseId])
+  @@index([sourceRoomId, createdAt(sort: Desc)])
+  @@index([sourcePaymentTokenId])
   @@map("point_ledger_entries")
 }
 
@@ -488,6 +504,94 @@ model PointExchangeRequest {
   @@index([playerId])
   @@index([status])
   @@map("point_exchange_requests")
+}
+
+// ============================================================================
+// 店舗サービスのポイント決済
+// ============================================================================
+
+model StoreProduct {
+  id               String   @id @default(cuid())
+  roomId           String
+  name             String
+  description      String?
+  pricePoints      Int
+  category         String // lodging | meal | other
+  stockQuantity    Int? // null = 在庫数を管理しない
+  status           String   @default("active") // active | archived
+  sortOrder        Int      @default(0)
+  createdByStaffId String
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  room      PokerRoom       @relation(fields: [roomId], references: [id])
+  purchases PointPurchase[]
+
+  @@index([roomId, status, sortOrder])
+  @@map("store_products")
+}
+
+model PaymentQrToken {
+  id              String    @id // ランダムトークンのSHA-256。生トークンは保存しない
+  playerId        String
+  activePlayerKey String?   @unique // 同一プレイヤーで同時に有効なQRを1つに制限
+  shortCode       String    @db.VarChar(8)
+  activeShortCode String?   @unique @db.VarChar(8) // 使用・失効後に解放して8桁空間を再利用
+  expiresAt       DateTime
+  usedAt          DateTime?
+  createdAt       DateTime  @default(now())
+
+  player             Player             @relation(fields: [playerId], references: [id])
+  purchase           PointPurchase?
+  grantLedgerEntries PointLedgerEntry[] @relation("QrGrantToken")
+
+  @@index([playerId, expiresAt(sort: Desc)])
+  @@index([expiresAt, usedAt])
+  @@index([shortCode])
+  @@map("payment_qr_tokens")
+}
+
+model PaymentCodeRateLimit {
+  staffId         String    @id
+  windowStartedAt DateTime
+  attemptCount    Int       @default(0)
+  blockedUntil    DateTime?
+  updatedAt       DateTime  @updatedAt
+
+  staff ShopStaff @relation(fields: [staffId], references: [id], onDelete: Cascade)
+
+  @@map("payment_code_rate_limits")
+}
+
+model PointPurchase {
+  id                 String    @id @default(cuid())
+  playerId           String
+  productId          String
+  roomId             String
+  productName        String // 購入時点の商品名スナップショット
+  productCategory    String // 購入時点のカテゴリ
+  pointsUsed         Int
+  status             String    @default("completed") // completed | voided
+  paymentNonce       String    @unique // QRの一度きり利用を保証
+  idempotencyKey     String    @unique // 通信再送による二重決済を防止
+  requestHash        String // 店舗・QR・商品の組み合わせを冪等キーへ束縛
+  processedByStaffId String
+  stockConsumed      Boolean   @default(false)
+  pointsExpireAt     DateTime // 決済時点の口座ポイント期限（取消時に同じ期限で返却）
+  purchasedAt        DateTime  @default(now())
+  voidedAt           DateTime?
+  voidedByAdminId    String?
+  voidReason         String?
+
+  player       Player             @relation(fields: [playerId], references: [id])
+  product      StoreProduct       @relation(fields: [productId], references: [id])
+  room         PokerRoom          @relation(fields: [roomId], references: [id])
+  paymentToken PaymentQrToken     @relation(fields: [paymentNonce], references: [id])
+  ledger       PointLedgerEntry[]
+
+  @@index([playerId, purchasedAt(sort: Desc)])
+  @@index([roomId, purchasedAt(sort: Desc)])
+  @@map("point_purchases")
 }
 
 // ============================================================================

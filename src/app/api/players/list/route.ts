@@ -1,10 +1,12 @@
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/auth/require-role";
 import { db } from "@/lib/db";
+import { calculateAvailableBalance } from "@/lib/points/balance-calculation";
 
 export async function GET() {
   try {
     await requireAdmin();
+    const now = new Date();
     const rows = await db.player.findMany({
       select: {
         id: true,
@@ -26,12 +28,23 @@ export async function GET() {
           },
         },
         ledger: {
-          where: { status: { in: ["approved", "applied"] } },
-          select: { pointsDelta: true },
-        },
-        allocations: {
-          where: { status: "active" },
-          select: { remainingPoints: true },
+          where: {
+            status: { in: ["approved", "applied"] },
+            effectiveAt: { lte: now },
+          },
+          orderBy: [
+            { effectiveAt: "asc" },
+            { createdAt: "asc" },
+            { id: "asc" },
+          ],
+          select: {
+            id: true,
+            entryType: true,
+            pointsDelta: true,
+            effectiveAt: true,
+            expiresAt: true,
+            createdAt: true,
+          },
         },
         _count: {
           select: {
@@ -57,14 +70,7 @@ export async function GET() {
             ...p.sessions.map((session) => session.room.name),
           ]),
         ],
-        balance: Math.max(
-          0,
-          p.ledger.reduce((sum, entry) => sum + entry.pointsDelta, 0) +
-            p.allocations.reduce(
-              (sum, allocation) => sum + allocation.remainingPoints,
-              0,
-            ),
-        ),
+        balance: calculateAvailableBalance(p.ledger, now),
         exchangeHistoryCount: p._count.exchangeRequests,
         promoHistoryCount: p._count.promoApplications,
         lastActiveAt:

@@ -1,0 +1,859 @@
+"use client";
+
+import Link from "next/link";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { QrCodeScanner } from "@/components/shop/qr-code-scanner";
+import { Alert } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Modal } from "@/components/ui/modal";
+import { Input, Textarea } from "@/components/ui/input";
+import { PageContainer, PageHeader } from "@/components/ui/page";
+import { StatusTag } from "@/components/ui/status-tag";
+import { toast } from "@/components/ui/toaster";
+import {
+  completePointPurchase,
+  grantPointsFromPaymentCode,
+  getShopRecentPurchases,
+  lookupPlayerPaymentCode,
+} from "@/lib/actions/point-payments";
+import { getStoreProducts } from "@/lib/actions/store-products";
+
+type CheckoutStage = "scan" | "player" | "product" | "confirm" | "success";
+type PlayerPayment = Extract<
+  Awaited<ReturnType<typeof lookupPlayerPaymentCode>>,
+  { success: true }
+>["data"];
+type PurchaseReceipt = Extract<
+  Awaited<ReturnType<typeof completePointPurchase>>,
+  { success: true }
+>["data"];
+type StoreProduct = Awaited<ReturnType<typeof getStoreProducts>>[number];
+type RecentPurchase = Awaited<ReturnType<typeof getShopRecentPurchases>>[number];
+
+const STEPS: { key: CheckoutStage; number: number; label: string }[] = [
+  { key: "scan", number: 1, label: "読取" },
+  { key: "player", number: 2, label: "確認" },
+  { key: "product", number: 3, label: "商品" },
+  { key: "confirm", number: 4, label: "決済" },
+  { key: "success", number: 5, label: "完了" },
+];
+
+const CATEGORY_LABEL: Record<string, string> = {
+  lodging: "宿泊",
+  meal: "食事",
+  other: "その他",
+};
+
+function categoryTone(category: string): "info" | "success" | "neutral" {
+  if (category === "lodging") return "info";
+  if (category === "meal") return "success";
+  return "neutral";
+}
+
+function formatDateTime(value: string | Date): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "-";
+  return new Intl.DateTimeFormat("ja-JP", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(date);
+}
+
+export default function ShopCheckoutPage() {
+  const [stage, setStage] = useState<CheckoutStage>("scan");
+  const [manualCode, setManualCode] = useState("");
+  const [paymentCode, setPaymentCode] = useState("");
+  const [player, setPlayer] = useState<PlayerPayment | null>(null);
+  const [products, setProducts] = useState<StoreProduct[]>([]);
+  const [recentPurchases, setRecentPurchases] = useState<RecentPurchase[]>([]);
+  const [selectedProduct, setSelectedProduct] = useState<StoreProduct | null>(null);
+  const [idempotencyKey, setIdempotencyKey] = useState("");
+  const [receipt, setReceipt] = useState<PurchaseReceipt | null>(null);
+  const [lookupError, setLookupError] = useState<string | null>(null);
+  const [paymentError, setPaymentError] = useState<string | null>(null);
+  const [isLookingUp, setIsLookingUp] = useState(false);
+  const [isLoadingShopData, setIsLoadingShopData] = useState(true);
+  const [isCompleting, setIsCompleting] = useState(false);
+
+  const [grantOpen, setGrantOpen] = useState(false);
+  const [grantPoints, setGrantPoints] = useState("");
+  const [grantReason, setGrantReason] = useState("");
+  const [grantIdempotencyKey, setGrantIdempotencyKey] = useState("");
+  const [isGranting, setIsGranting] = useState(false);
+
+  const loadShopData = useCallback(async () => {
+    setIsLoadingShopData(true);
+    try {
+      const [productRows, purchaseRows] = await Promise.all([
+        getStoreProducts(),
+        getShopRecentPurchases(),
+      ]);
+      setProducts(productRows);
+      setRecentPurchases(purchaseRows);
+    } catch (error) {
+      toast(
+        error instanceof Error
+          ? error.message
+          : "店舗の商品・会計履歴を読み込めませんでした",
+        "danger",
+      );
+    } finally {
+      setIsLoadingShopData(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadShopData();
+  }, [loadShopData]);
+
+  const activeProducts = useMemo(
+    () =>
+      products
+        .filter((product) => product.status === "active")
+        .sort((a, b) => a.sortOrder - b.sortOrder),
+    [products],
+  );
+
+  const currentStep =
+    STEPS.find((item) => item.key === stage)?.number ?? STEPS[0].number;
+
+  async function lookUpPaymentCode(code: string) {
+    const normalized = code.trim();
+    if (!normalized) return;
+
+    setLookupError(null);
+    setIsLookingUp(true);
+    try {
+      const result = await lookupPlayerPaymentCode(normalized);
+      if (!result.success) {
+        setLookupError(result.error);
+        return;
+      }
+
+      setPaymentCode(normalized);
+      setPlayer(result.data);
+      setSelectedProduct(null);
+      setIdempotencyKey("");
+      setPaymentError(null);
+      setStage("player");
+    } catch (error) {
+      setLookupError(
+        error instanceof Error ? error.message : "プレイヤーを確認できませんでした",
+      );
+    } finally {
+      setIsLookingUp(false);
+    }
+  }
+
+  function submitManualCode(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!/^\d{8}$/.test(manualCode)) {
+      setLookupError("受付コードは8桁の数字で入力してください");
+      return;
+    }
+    void lookUpPaymentCode(manualCode);
+  }
+
+  function handleScannedValue(value: string) {
+    void lookUpPaymentCode(value);
+  }
+
+  function chooseProduct(product: StoreProduct) {
+    if (!player || product.status !== "active") return;
+    if (product.stockQuantity !== null && product.stockQuantity <= 0) return;
+    if (player.balance < product.pricePoints) return;
+
+    setSelectedProduct(product);
+    setIdempotencyKey(globalThis.crypto.randomUUID());
+    setPaymentError(null);
+    setStage("confirm");
+  }
+
+  async function completePurchase() {
+    if (
+      !player ||
+      !selectedProduct ||
+      !paymentCode ||
+      !idempotencyKey ||
+      isCompleting
+    ) {
+      return;
+    }
+
+    setPaymentError(null);
+    setIsCompleting(true);
+    try {
+      const result = await completePointPurchase({
+        paymentCode,
+        productId: selectedProduct.id,
+        expectedPricePoints: selectedProduct.pricePoints,
+        idempotencyKey,
+      });
+
+      if (!result.success) {
+        setPaymentError(result.error);
+        return;
+      }
+
+      setReceipt(result.data);
+      setStage("success");
+      await loadShopData();
+    } catch (error) {
+      setPaymentError(
+        error instanceof Error ? error.message : "決済を完了できませんでした",
+      );
+    } finally {
+      setIsCompleting(false);
+    }
+  }
+
+  function resetCheckout() {
+    setStage("scan");
+    setManualCode("");
+    setPaymentCode("");
+    setPlayer(null);
+    setSelectedProduct(null);
+    setIdempotencyKey("");
+    setReceipt(null);
+    setLookupError(null);
+    setPaymentError(null);
+    setGrantOpen(false);
+    setGrantPoints("");
+    setGrantReason("");
+    setGrantIdempotencyKey("");
+  }
+
+  function openGrant() {
+    setGrantPoints("");
+    setGrantReason("");
+    setGrantIdempotencyKey(globalThis.crypto.randomUUID());
+    setGrantOpen(true);
+  }
+
+  async function submitGrant() {
+    if (!player || !paymentCode || !grantIdempotencyKey || isGranting) return;
+    const points = Number(grantPoints);
+
+    if (!Number.isInteger(points) || points < 1) {
+      toast("付与ポイントは1以上の整数で入力してください", "warning");
+      return;
+    }
+    if (!grantReason.trim()) {
+      toast("付与理由を入力してください", "warning");
+      return;
+    }
+
+    setIsGranting(true);
+    try {
+      const result = await grantPointsFromPaymentCode({
+        paymentCode,
+        points,
+        note: grantReason.trim(),
+        idempotencyKey: grantIdempotencyKey,
+      });
+      if (!result.success) {
+        toast(result.error, "danger");
+        return;
+      }
+
+      toast(
+        `${result.data.playerName}さんへ${points.toLocaleString()}ptを付与しました`,
+        "success",
+      );
+      resetCheckout();
+    } catch (error) {
+      toast(
+        error instanceof Error ? error.message : "ポイント付与に失敗しました",
+        "danger",
+      );
+    } finally {
+      setIsGranting(false);
+    }
+  }
+
+  const balanceAfter =
+    player && selectedProduct
+      ? player.balance - selectedProduct.pricePoints
+      : null;
+
+  return (
+    <PageContainer>
+      <PageHeader
+        title="QR会計"
+        description="プレイヤーのQRコードを読み取り、店舗サービスをポイントで決済します"
+      />
+
+      <ol
+        className="mb-5 grid grid-cols-5 gap-1"
+        aria-label="会計の進行状況"
+      >
+        {STEPS.map((item) => {
+          const complete = item.number < currentStep;
+          const active = item.number === currentStep;
+          return (
+            <li
+              key={item.key}
+              className="min-w-0 text-center"
+              aria-current={active ? "step" : undefined}
+            >
+              <div
+                className="mx-auto flex h-7 w-7 items-center justify-center rounded-full border text-[11px] font-black"
+                style={{
+                  background: complete || active ? "#E8192C" : "transparent",
+                  borderColor: complete || active ? "#E8192C" : "#374151",
+                  color: complete || active ? "#FFFFFF" : "#6B7280",
+                }}
+              >
+                {complete ? "✓" : item.number}
+              </div>
+              <span
+                className="mt-1 block truncate text-[10px] font-bold"
+                style={{ color: active ? "#E5E7EB" : "#6B7280" }}
+              >
+                {item.label}
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+
+      {stage === "scan" && (
+        <div className="space-y-4">
+          <QrCodeScanner
+            active={!isLookingUp}
+            onScan={handleScannedValue}
+          />
+
+          <div className="flex items-center gap-3" aria-hidden="true">
+            <div className="h-px flex-1 bg-[#2A2E36]" />
+            <span className="text-[11px] font-bold text-[#6B7280]">
+              または受付コード
+            </span>
+            <div className="h-px flex-1 bg-[#2A2E36]" />
+          </div>
+
+          <form onSubmit={submitManualCode} noValidate>
+            <label
+              htmlFor="payment-code"
+              className="mb-1 block text-[14px] font-bold text-[#E5E7EB]"
+            >
+              8桁の受付コード
+            </label>
+            <div className="flex gap-2">
+              <Input
+                id="payment-code"
+                value={manualCode}
+                onChange={(event) => {
+                  setManualCode(event.target.value.replace(/\D/g, "").slice(0, 8));
+                  setLookupError(null);
+                }}
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                pattern="[0-9]{8}"
+                maxLength={8}
+                placeholder="12345678"
+                className="min-w-0 flex-1 text-center font-mono tracking-[0.22em]"
+                aria-describedby="payment-code-help"
+                disabled={isLookingUp}
+              />
+              <Button
+                type="submit"
+                className="shrink-0"
+                disabled={isLookingUp || manualCode.length !== 8}
+              >
+                {isLookingUp ? "確認中..." : "確認"}
+              </Button>
+            </div>
+            <p
+              id="payment-code-help"
+              className="mt-1 text-[12px] text-[#6B7280]"
+            >
+              カメラが使えない場合も、いつでも手入力できます
+            </p>
+          </form>
+
+          {lookupError && (
+            <Alert tone="danger" title="プレイヤーを確認できません">
+              <p>{lookupError}</p>
+            </Alert>
+          )}
+
+          <RecentPurchases
+            purchases={recentPurchases}
+            isLoading={isLoadingShopData}
+          />
+        </div>
+      )}
+
+      {stage === "player" && player && (
+        <div className="space-y-4">
+          <Card className="border-[#2A2E36] !p-5">
+            <p className="text-[11px] font-black tracking-[0.12em] text-[#E8192C]">
+              PLAYER
+            </p>
+            <h2 className="mt-2 break-words text-[24px] font-black text-white">
+              {player.playerName}
+            </h2>
+            <div className="mt-5 rounded-[3px] bg-[#22262E] p-4">
+              <p className="text-[11px] font-bold text-[#9CA3AF]">利用可能残高</p>
+              <p className="mt-1 text-[32px] font-black tabular-nums text-white">
+                {player.balance.toLocaleString()}
+                <span className="ml-1 text-[14px] text-[#9CA3AF]">pt</span>
+              </p>
+            </div>
+            <p className="mt-3 text-[11px] text-[#6B7280]">
+              QR有効期限: {formatDateTime(player.expiresAt)}
+            </p>
+          </Card>
+
+          <Alert tone="info" title="プレイヤーを確認してください">
+            <p>画面を提示したご本人であることを確認してから会計へ進んでください。</p>
+          </Alert>
+
+          <Button
+            type="button"
+            size="lg"
+            fullWidth
+            onClick={() => setStage("product")}
+          >
+            このプレイヤーで会計
+          </Button>
+          <Button
+            type="button"
+            variant="secondary"
+            fullWidth
+            onClick={openGrant}
+          >
+            このプレイヤーへポイント付与
+          </Button>
+          <Button type="button" variant="ghost" fullWidth onClick={resetCheckout}>
+            別のプレイヤーを読み取る
+          </Button>
+        </div>
+      )}
+
+      {stage === "product" && player && (
+        <div className="space-y-4">
+          <CompactPlayerCard player={player} onGrant={openGrant} />
+
+          <div>
+            <h2 className="text-[18px] font-bold text-[#E5E7EB]">
+              商品・サービスを選択
+            </h2>
+            <p className="mt-1 text-[12px] text-[#9CA3AF]">
+              タップすると決済内容の確認へ進みます
+            </p>
+          </div>
+
+          {isLoadingShopData ? (
+            <Card className="border-[#2A2E36] py-10 text-center">
+              <p className="text-[13px] text-[#9CA3AF]">商品を読み込んでいます...</p>
+            </Card>
+          ) : activeProducts.length === 0 ? (
+            <Card className="border-[#2A2E36] py-8 text-center">
+              <p className="text-[15px] font-bold text-[#E5E7EB]">
+                公開中の商品がありません
+              </p>
+              <Link
+                href="/shop/products"
+                className="mt-3 inline-flex text-[13px] font-bold text-[#E8192C] underline"
+              >
+                商品管理で登録する
+              </Link>
+            </Card>
+          ) : (
+            <div className="space-y-3">
+              {activeProducts.map((product) => {
+                const outOfStock =
+                  product.stockQuantity !== null && product.stockQuantity <= 0;
+                const insufficient = player.balance < product.pricePoints;
+                const disabled = outOfStock || insufficient;
+
+                return (
+                  <button
+                    key={product.id}
+                    type="button"
+                    onClick={() => chooseProduct(product)}
+                    disabled={disabled}
+                    className="w-full rounded-[4px] border border-[#2A2E36] bg-transparent p-4 text-left transition-colors hover:border-[#E8192C] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E8192C] disabled:cursor-not-allowed disabled:opacity-55"
+                    aria-label={`${product.name}、${product.pricePoints.toLocaleString()}ポイント${
+                      outOfStock
+                        ? "、在庫切れ"
+                        : insufficient
+                          ? "、残高不足"
+                          : "を選択"
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <StatusTag tone={categoryTone(product.category)}>
+                            {CATEGORY_LABEL[product.category] ?? "その他"}
+                          </StatusTag>
+                          {outOfStock && (
+                            <StatusTag tone="danger">在庫切れ</StatusTag>
+                          )}
+                          {insufficient && !outOfStock && (
+                            <StatusTag tone="warning">残高不足</StatusTag>
+                          )}
+                        </div>
+                        <h3 className="mt-2 break-words text-[16px] font-bold text-[#E5E7EB]">
+                          {product.name}
+                        </h3>
+                        {product.description && (
+                          <p className="mt-1 whitespace-pre-wrap text-[12px] leading-5 text-[#9CA3AF]">
+                            {product.description}
+                          </p>
+                        )}
+                      </div>
+                      <div className="shrink-0 text-right">
+                        <p className="text-[21px] font-black tabular-nums text-white">
+                          {product.pricePoints.toLocaleString()}
+                        </p>
+                        <p className="text-[11px] font-bold text-[#9CA3AF]">pt</p>
+                      </div>
+                    </div>
+                    <div className="mt-3 flex items-center justify-between border-t border-[#2A2E36] pt-3 text-[11px]">
+                      <span className="text-[#9CA3AF]">
+                        在庫:{" "}
+                        {product.stockQuantity === null
+                          ? "無制限"
+                          : `${product.stockQuantity.toLocaleString()}件`}
+                      </span>
+                      {insufficient && (
+                        <span className="font-bold text-[#FCA5A5]">
+                          あと{" "}
+                          {(
+                            product.pricePoints - player.balance
+                          ).toLocaleString()}
+                          pt
+                        </span>
+                      )}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          <Button
+            type="button"
+            variant="ghost"
+            fullWidth
+            onClick={() => setStage("player")}
+          >
+            プレイヤー確認へ戻る
+          </Button>
+        </div>
+      )}
+
+      {stage === "confirm" && player && selectedProduct && (
+        <div className="space-y-4">
+          <Card className="border-[#2A2E36] !p-0 overflow-hidden">
+            <div className="border-b border-[#2A2E36] p-4">
+              <p className="text-[11px] font-bold text-[#9CA3AF]">プレイヤー</p>
+              <p className="mt-1 text-[18px] font-black text-white">
+                {player.playerName}
+              </p>
+            </div>
+            <div className="border-b border-[#2A2E36] p-4">
+              <p className="text-[11px] font-bold text-[#9CA3AF]">商品・サービス</p>
+              <p className="mt-1 text-[16px] font-bold text-[#E5E7EB]">
+                {selectedProduct.name}
+              </p>
+            </div>
+            <dl className="space-y-3 p-4">
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-[13px] text-[#9CA3AF]">現在の残高</dt>
+                <dd className="font-bold tabular-nums text-[#E5E7EB]">
+                  {player.balance.toLocaleString()} pt
+                </dd>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-[13px] text-[#9CA3AF]">お支払い</dt>
+                <dd className="text-[20px] font-black tabular-nums text-[#E8192C]">
+                  -{selectedProduct.pricePoints.toLocaleString()} pt
+                </dd>
+              </div>
+              <div className="flex items-center justify-between gap-3 border-t border-[#2A2E36] pt-3">
+                <dt className="text-[14px] font-bold text-[#E5E7EB]">
+                  決済後残高
+                </dt>
+                <dd className="text-[24px] font-black tabular-nums text-white">
+                  {(balanceAfter ?? 0).toLocaleString()} pt
+                </dd>
+              </div>
+            </dl>
+          </Card>
+
+          <Alert tone="warning" title="決済内容をご確認ください">
+            <p>
+              「決済を確定」を押すとポイントを即時に差し引きます。このQRコードは再利用できません。
+            </p>
+          </Alert>
+
+          {paymentError && (
+            <Alert tone="danger" title="決済を完了できません">
+              <p>{paymentError}</p>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                className="mt-3"
+                onClick={resetCheckout}
+                disabled={isCompleting}
+              >
+                新しいQRを読み取る
+              </Button>
+            </Alert>
+          )}
+
+          <Button
+            type="button"
+            size="lg"
+            fullWidth
+            onClick={completePurchase}
+            disabled={isCompleting}
+          >
+            {isCompleting
+              ? "決済処理中..."
+              : `${selectedProduct.pricePoints.toLocaleString()}ptで決済を確定`}
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            fullWidth
+            onClick={() => {
+              if (!isCompleting) {
+                setPaymentError(null);
+                setStage("product");
+              }
+            }}
+            disabled={isCompleting}
+          >
+            商品選択へ戻る
+          </Button>
+        </div>
+      )}
+
+      {stage === "success" && receipt && (
+        <div className="space-y-4">
+          <Card className="border-[#00963c] !p-6 text-center">
+            <div
+              className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#00963c] text-[32px] font-black text-white"
+              aria-hidden="true"
+            >
+              ✓
+            </div>
+            <p
+              className="mt-4 text-[12px] font-black tracking-[0.14em] text-[#4ADE80]"
+              role="status"
+              aria-live="polite"
+            >
+              PAYMENT COMPLETE
+            </p>
+            <h2 className="mt-2 text-[24px] font-black text-white">
+              決済が完了しました
+            </h2>
+
+            <dl className="mt-6 space-y-3 rounded-[3px] bg-[#22262E] p-4 text-left">
+              <div className="flex items-start justify-between gap-4">
+                <dt className="shrink-0 text-[12px] text-[#9CA3AF]">プレイヤー</dt>
+                <dd className="break-words text-right text-[14px] font-bold text-white">
+                  {receipt.playerName}
+                </dd>
+              </div>
+              <div className="flex items-start justify-between gap-4">
+                <dt className="shrink-0 text-[12px] text-[#9CA3AF]">商品</dt>
+                <dd className="break-words text-right text-[14px] font-bold text-white">
+                  {receipt.productName}
+                </dd>
+              </div>
+              <div className="flex items-center justify-between gap-4">
+                <dt className="text-[12px] text-[#9CA3AF]">利用ポイント</dt>
+                <dd className="text-[18px] font-black tabular-nums text-[#E8192C]">
+                  {receipt.pointsUsed.toLocaleString()} pt
+                </dd>
+              </div>
+              <div className="flex items-center justify-between gap-4 border-t border-[#374151] pt-3">
+                <dt className="text-[13px] font-bold text-[#E5E7EB]">残高</dt>
+                <dd className="text-[22px] font-black tabular-nums text-white">
+                  {receipt.balanceAfter.toLocaleString()} pt
+                </dd>
+              </div>
+            </dl>
+
+            <p className="mt-4 text-[11px] text-[#6B7280]">
+              {formatDateTime(receipt.purchasedAt)}
+            </p>
+            <p className="mt-1 break-all text-[10px] text-[#4B5563]">
+              決済ID: {receipt.purchaseId}
+            </p>
+          </Card>
+
+          <Button type="button" size="lg" fullWidth onClick={resetCheckout}>
+            次の会計を始める
+          </Button>
+        </div>
+      )}
+
+      <Modal
+        open={grantOpen}
+        onClose={() => {
+          if (!isGranting) setGrantOpen(false);
+        }}
+        title="ポイントを手動付与"
+        footer={
+          <>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => setGrantOpen(false)}
+              disabled={isGranting}
+            >
+              キャンセル
+            </Button>
+            <Button
+              type="button"
+              onClick={submitGrant}
+              disabled={isGranting}
+            >
+              {isGranting ? "付与中..." : "残高へ付与"}
+            </Button>
+          </>
+        }
+      >
+        <div className="mb-4 rounded-[3px] bg-[#22262E] p-3">
+          <p className="text-[11px] text-[#9CA3AF]">対象プレイヤー</p>
+          <p className="mt-1 text-[16px] font-bold text-white">
+            {player?.playerName ?? "-"}
+          </p>
+        </div>
+
+        <div className="mb-4">
+          <label
+            htmlFor="grant-points"
+            className="mb-1 block text-[14px] font-bold text-[#E5E7EB]"
+          >
+            付与ポイント <span className="text-[#dc1e32]">*</span>
+          </label>
+          <Input
+            id="grant-points"
+            type="number"
+            min={1}
+            step={1}
+            inputMode="numeric"
+            value={grantPoints}
+            onChange={(event) => setGrantPoints(event.target.value)}
+            placeholder="例: 1000"
+            disabled={isGranting}
+          />
+        </div>
+
+        <div className="mb-4">
+          <label
+            htmlFor="grant-reason"
+            className="mb-1 block text-[14px] font-bold text-[#E5E7EB]"
+          >
+            付与理由 <span className="text-[#dc1e32]">*</span>
+          </label>
+          <Textarea
+            id="grant-reason"
+            value={grantReason}
+            onChange={(event) => setGrantReason(event.target.value)}
+            maxLength={200}
+            placeholder="例: 来店キャンペーン特典"
+            disabled={isGranting}
+          />
+          <p className="mt-1 text-[12px] text-[#6B7280]">
+            確定するとプレイヤー残高へ即時反映されます
+          </p>
+        </div>
+      </Modal>
+    </PageContainer>
+  );
+}
+
+function CompactPlayerCard({
+  player,
+  onGrant,
+}: {
+  player: PlayerPayment;
+  onGrant: () => void;
+}) {
+  return (
+    <Card className="border-[#2A2E36] !p-4">
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <p className="truncate text-[15px] font-bold text-[#E5E7EB]">
+            {player.playerName}
+          </p>
+          <p className="mt-0.5 text-[12px] text-[#9CA3AF]">
+            残高{" "}
+            <strong className="font-black tabular-nums text-white">
+              {player.balance.toLocaleString()} pt
+            </strong>
+          </p>
+        </div>
+        <Button type="button" size="sm" variant="secondary" onClick={onGrant}>
+          ポイント付与
+        </Button>
+      </div>
+    </Card>
+  );
+}
+
+function RecentPurchases({
+  purchases,
+  isLoading,
+}: {
+  purchases: RecentPurchase[];
+  isLoading: boolean;
+}) {
+  return (
+    <section className="pt-3" aria-labelledby="recent-purchases-title">
+      <h2
+        id="recent-purchases-title"
+        className="text-[16px] font-bold text-[#E5E7EB]"
+      >
+        直近の会計
+      </h2>
+      {isLoading ? (
+        <p className="py-4 text-[12px] text-[#9CA3AF]">読み込み中...</p>
+      ) : purchases.length === 0 ? (
+        <p className="py-4 text-[12px] text-[#6B7280]">会計履歴はありません</p>
+      ) : (
+        <div className="mt-2 divide-y divide-[#2A2E36] rounded-[3px] border border-[#2A2E36]">
+          {purchases.slice(0, 5).map((purchase) => (
+            <div
+              key={purchase.id}
+              className="flex items-start justify-between gap-3 p-3"
+            >
+              <div className="min-w-0">
+                <p className="truncate text-[13px] font-bold text-[#E5E7EB]">
+                  {purchase.productName}
+                </p>
+                <p className="mt-0.5 truncate text-[11px] text-[#9CA3AF]">
+                  {purchase.player.screenName} ·{" "}
+                  {formatDateTime(purchase.purchasedAt)}
+                </p>
+              </div>
+              <div className="shrink-0 text-right">
+                <p className="text-[13px] font-black tabular-nums text-white">
+                  {purchase.pointsUsed.toLocaleString()} pt
+                </p>
+                {purchase.status === "voided" && (
+                  <StatusTag tone="neutral">取消済み</StatusTag>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}

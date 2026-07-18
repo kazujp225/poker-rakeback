@@ -168,6 +168,129 @@ async function main() {
   ])
 
   // -----------------------------------------------------------------------
+  // Store Products
+  // -----------------------------------------------------------------------
+  const storeProducts = [
+    {
+      id: "product-metro-set-meal",
+      roomId: metro.id,
+      name: "クラブハウス・セットミール",
+      description: "メイン料理、サイド、ソフトドリンク付きの1名様用セット",
+      pricePoints: 1200,
+      category: "meal",
+      stockQuantity: null,
+      status: "active",
+      sortOrder: 1,
+      createdByStaffId: "staff-metro",
+    },
+    {
+      id: "product-metro-drinks",
+      roomId: metro.id,
+      name: "ドリンクチケット（2杯）",
+      description: "店内対象ドリンクから2杯を選べるチケット",
+      pricePoints: 500,
+      category: "meal",
+      stockQuantity: null,
+      status: "active",
+      sortOrder: 2,
+      createdByStaffId: "staff-metro",
+    },
+    {
+      id: "product-metro-transfer",
+      roomId: metro.id,
+      name: "マカティ市内送迎（片道）",
+      description: "店舗からマカティ市内のホテルまでの片道送迎",
+      pricePoints: 3000,
+      category: "other",
+      stockQuantity: 10,
+      status: "active",
+      sortOrder: 3,
+      createdByStaffId: "staff-metro",
+    },
+    {
+      id: "product-solaire-deluxe-room",
+      roomId: solaire.id,
+      name: "デラックスルーム 1泊",
+      description: "対象日のデラックスルーム1室・1泊分（空室状況による）",
+      pricePoints: 30000,
+      category: "lodging",
+      stockQuantity: 5,
+      status: "active",
+      sortOrder: 1,
+      createdByStaffId: "staff-solaire",
+    },
+    {
+      id: "product-solaire-buffet",
+      roomId: solaire.id,
+      name: "ディナービュッフェ 1名様",
+      description: "館内ビュッフェレストランのディナー利用券",
+      pricePoints: 5000,
+      category: "meal",
+      stockQuantity: 20,
+      status: "active",
+      sortOrder: 2,
+      createdByStaffId: "staff-solaire",
+    },
+    {
+      id: "product-solaire-airport-transfer",
+      roomId: solaire.id,
+      name: "空港送迎（片道）",
+      description: "ニノイ・アキノ国際空港とホテル間の片道送迎",
+      pricePoints: 4000,
+      category: "other",
+      stockQuantity: 8,
+      status: "active",
+      sortOrder: 3,
+      createdByStaffId: "staff-solaire",
+    },
+    {
+      id: "product-rwm-standard-room",
+      roomId: rwm.id,
+      name: "スタンダードルーム 1泊",
+      description: "ニューポート地区の対象ホテル・スタンダードルーム1泊分",
+      pricePoints: 22000,
+      category: "lodging",
+      stockQuantity: 8,
+      status: "active",
+      sortOrder: 1,
+      createdByStaffId: "staff-rwm",
+    },
+    {
+      id: "product-rwm-breakfast",
+      roomId: rwm.id,
+      name: "朝食ビュッフェ 1名様",
+      description: "対象ホテルレストランの朝食ビュッフェ利用券",
+      pricePoints: 3000,
+      category: "meal",
+      stockQuantity: 20,
+      status: "active",
+      sortOrder: 2,
+      createdByStaffId: "staff-rwm",
+    },
+    {
+      id: "product-rwm-late-checkout",
+      roomId: rwm.id,
+      name: "レイトチェックアウト",
+      description: "対象ホテルで午後2時まで滞在を延長できるサービス",
+      pricePoints: 2500,
+      category: "other",
+      stockQuantity: 10,
+      status: "active",
+      sortOrder: 3,
+      createdByStaffId: "staff-rwm",
+    },
+  ]
+
+  for (const product of storeProducts) {
+    const { id, ...data } = product
+    await prisma.storeProduct.upsert({
+      where: { id },
+      update: data,
+      create: product,
+    })
+  }
+
+  // -----------------------------------------------------------------------
   // Players
   // -----------------------------------------------------------------------
   await Promise.all([
@@ -225,6 +348,28 @@ async function main() {
       },
     }),
   ])
+
+  // QR会計をすぐ試せるデモ用残高
+  await prisma.pointLedgerEntry.upsert({
+    where: { id: "ledger-taro-demo-balance" },
+    update: {},
+    create: {
+      id: "ledger-taro-demo-balance",
+      playerId: "p-taro",
+      entryType: "grant",
+      pointsDelta: 50000,
+      balanceAfter: 50000,
+      status: "applied",
+      approvedByActorType: "admin",
+      approvedByActorId: "admin-ichiro",
+      approvedAt: new Date(),
+      effectiveAt: new Date(),
+      expiresAt: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000),
+      createdByActorType: "admin",
+      createdByActorId: "admin-ichiro",
+      note: "QR会計デモ用ポイント",
+    },
+  })
 
   // -----------------------------------------------------------------------
   // Campaigns & Point Rules

@@ -64,6 +64,12 @@ const LOCAL_DEMO_USERS: Record<
 }
 
 function getLocalDemoUser(email: string, password: string) {
+  if (
+    process.env.NODE_ENV === "production" &&
+    process.env.ALLOW_DEMO_AUTH !== "true"
+  ) {
+    return null
+  }
   if (password !== LOCAL_DEMO_PASSWORD) return null
 
   const demo = LOCAL_DEMO_USERS[email.toLowerCase()]

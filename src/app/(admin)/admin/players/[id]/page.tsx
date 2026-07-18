@@ -15,6 +15,7 @@ import { formatJst, formatJstDate, getCountryById } from "@/lib/mock-store/selec
 import type { RegistrationStage } from "@/lib/mock-store/types";
 import { approvePromoApplication, rejectPromoApplication } from "@/lib/actions/promo-applications";
 import { createUnapprovedPointAllocation } from "@/lib/actions/points";
+import { grantPointsToPlayer } from "@/lib/actions/grant-points";
 import { updateSessionLog } from "@/lib/actions/sessions";
 import { registerPlayerCard } from "@/lib/actions/player-cards";
 import { nanoid } from "nanoid";
@@ -144,6 +145,7 @@ export default function AdminPlayerDetailPage({
   const [promos, setPromos] = useState<PromoRow[]>([]);
   const [sessions, setSessions] = useState<SessionRow[]>([]);
   const [ledger, setLedger] = useState<LedgerRow[]>([]);
+  const [availableBalance, setAvailableBalance] = useState(0);
   const [exchangeRequests, setExchangeRequests] = useState<ExchangeRequestRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [isPending, startTransition] = useTransition();
@@ -161,6 +163,13 @@ export default function AdminPlayerDetailPage({
   const [pointsPerHourInput, setPointsPerHourInput] = useState("100");
   const [formError, setFormError] = useState("");
   const [formSuccess, setFormSuccess] = useState("");
+  const [directPointsInput, setDirectPointsInput] = useState("");
+  const [directGrantNote, setDirectGrantNote] = useState("");
+  const [directGrantKey, setDirectGrantKey] = useState("");
+  const [directGrantMessage, setDirectGrantMessage] = useState<{
+    tone: "success" | "danger";
+    text: string;
+  } | null>(null);
 
   // ログ編集用ステート
   const [logEditOpen, setLogEditOpen] = useState(false);
@@ -283,6 +292,7 @@ export default function AdminPlayerDetailPage({
         if (data.promos) setPromos(data.promos);
         if (data.sessions) setSessions(data.sessions);
         if (data.ledger) setLedger(data.ledger);
+        if (typeof data.balance === "number") setAvailableBalance(data.balance);
         if (data.availabilities) setAvailabilities(data.availabilities);
         if (data.allocations) setAllocations(data.allocations);
         if (data.playerCards) setPlayerCards(data.playerCards);
@@ -347,6 +357,53 @@ export default function AdminPlayerDetailPage({
     });
   };
 
+  const handleDirectGrant = (e: React.FormEvent) => {
+    e.preventDefault();
+    const points = Number(directPointsInput);
+    if (!Number.isInteger(points) || points <= 0) {
+      setDirectGrantMessage({
+        tone: "danger",
+        text: "付与ポイントは1以上の整数で入力してください",
+      });
+      return;
+    }
+    if (!directGrantNote.trim()) {
+      setDirectGrantMessage({
+        tone: "danger",
+        text: "監査のため付与理由を入力してください",
+      });
+      return;
+    }
+
+    setDirectGrantMessage(null);
+    const idempotencyKey =
+      directGrantKey || globalThis.crypto.randomUUID();
+    if (!directGrantKey) setDirectGrantKey(idempotencyKey);
+    startTransition(async () => {
+      const result = await grantPointsToPlayer({
+        playerId: id,
+        points,
+        note: directGrantNote.trim(),
+        idempotencyKey,
+      });
+      if (!result.success) {
+        setDirectGrantMessage({
+          tone: "danger",
+          text: result.error || "ポイント付与に失敗しました",
+        });
+        return;
+      }
+      setDirectGrantMessage({
+        tone: "success",
+        text: `${points.toLocaleString()}ptを残高へ付与しました`,
+      });
+      setDirectPointsInput("");
+      setDirectGrantNote("");
+      setDirectGrantKey("");
+      await fetchData();
+    });
+  };
+
   if (loading) {
     return <PageContainer><p className="text-[13px] text-[#6B7280] py-8 text-center">読み込み中...</p></PageContainer>;
   }
@@ -362,18 +419,7 @@ export default function AdminPlayerDetailPage({
     );
   }
 
-  const balance = Math.max(
-    0,
-    ledger
-      .filter((e) => ["approved", "applied"].includes(e.status))
-      .reduce((sum, entry) => sum + entry.pointsDelta, 0) +
-      allocations
-        .filter((allocation) => allocation.status === "active")
-        .reduce(
-          (sum, allocation) => sum + allocation.remainingPoints,
-          0,
-        ),
-  );
+  const balance = availableBalance;
   const pendingPts = ledger
     .filter((e) => e.status === "pending" && e.entryType === "grant")
     .reduce((sum, e) => sum + e.pointsDelta, 0);
@@ -700,6 +746,58 @@ export default function AdminPlayerDetailPage({
         </DataTable>
       </div>
 
+      <SectionHeader
+        title="通常ポイントを付与"
+        description="管理者からプレイヤーの利用可能残高へ即時反映します"
+      />
+      <Card className="mb-8 max-w-xl">
+        <form onSubmit={handleDirectGrant} className="space-y-4">
+          {directGrantMessage && (
+            <div
+              className={`rounded border p-3 text-[13px] ${
+                directGrantMessage.tone === "success"
+                  ? "border-[#00772f]/30 bg-[#00772f]/10 text-[#4ade80]"
+                  : "border-[#dc1e32]/30 bg-[#dc1e32]/10 text-[#fca5a5]"
+              }`}
+            >
+              {directGrantMessage.text}
+            </div>
+          )}
+          <FormRow>
+            <FieldLabel required>付与ポイント（pt）</FieldLabel>
+            <Input
+              type="number"
+              min={1}
+              step={1}
+              inputMode="numeric"
+              value={directPointsInput}
+              onChange={(event) => {
+                setDirectPointsInput(event.target.value);
+                setDirectGrantKey("");
+              }}
+              placeholder="例: 1,000"
+              required
+            />
+          </FormRow>
+          <FormRow>
+            <FieldLabel required>付与理由</FieldLabel>
+            <Textarea
+              value={directGrantNote}
+              onChange={(event) => {
+                setDirectGrantNote(event.target.value);
+                setDirectGrantKey("");
+              }}
+              placeholder="例: 来店キャンペーン"
+              maxLength={300}
+              required
+            />
+          </FormRow>
+          <Button type="submit" disabled={isPending}>
+            {isPending ? "付与中..." : "残高へ付与する"}
+          </Button>
+        </form>
+      </Card>
+
       {/* 未承認ポイント (事前配布プロモポイント) */}
       <SectionHeader title="未承認ポイント（事前配布プロモ）" />
       <div className="grid gap-6 lg:grid-cols-3 mb-8">
@@ -801,13 +899,16 @@ export default function AdminPlayerDetailPage({
         </div>
       </div>
 
-      <SectionHeader title="ポイント交換履歴" />
+      <SectionHeader
+        title="旧ポイント交換履歴"
+        description="制度変更前の交換申請を参照用に表示しています"
+      />
       <div className="mb-8">
         <DataTable paginated>
           <THead>
             <TR>
               <TH>申請日時</TH>
-              <TH>交換メニュー</TH>
+              <TH>旧交換メニュー</TH>
               <TH className="text-right">消費pt</TH>
               <TH>ステータス</TH>
               <TH>処理日時</TH>

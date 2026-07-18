@@ -15,9 +15,9 @@ export function ShopFrame({ children }: { children: React.ReactNode }) {
   const { state, setState } = useMockStore();
   const { locale, t } = useI18n();
   const tabs = [
+    { href: "/shop/checkout", label: "QR会計", labelEn: locale === "en" ? "PAY" : "QR会計" },
     { href: "/shop/dashboard", label: t("seat"), labelEn: locale === "en" ? "SEAT" : t("seat") },
     { href: "/shop/point-approvals", label: t("points"), labelEn: locale === "en" ? "POINT" : t("points") },
-    { href: "/shop/promo-approvals", label: t("promo_verification"), labelEn: locale === "en" ? "AUTH" : t("promo_verification") },
     { href: "/shop/sessions", label: t("history"), labelEn: locale === "en" ? "LOG" : t("history") },
     { href: "/shop/more", label: t("more"), labelEn: locale === "en" ? "MORE" : t("more") },
   ] as const;

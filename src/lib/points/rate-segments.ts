@@ -1,0 +1,252 @@
+export type RateTimelineEvent = {
+  eventType: string;
+  occurredAt: Date;
+  rateLabel?: string | null;
+};
+
+export type RatePlaySegment = {
+  rateLabel: string | null;
+  minutes: number;
+};
+
+export type RateScopedRule = {
+  id: string;
+  targetRoomId?: string | null;
+  targetRateLabel?: string | null;
+};
+
+const EPSILON_MINUTES = 1e-9;
+
+function normalizedRateLabel(value: string | null | undefined) {
+  const normalized = value?.trim();
+  return normalized ? normalized : null;
+}
+
+function appendSegment(
+  segments: RatePlaySegment[],
+  rateLabel: string | null,
+  minutes: number,
+) {
+  if (!Number.isFinite(minutes) || minutes <= EPSILON_MINUTES) return;
+
+  const normalizedRate = normalizedRateLabel(rateLabel);
+  const previous = segments.at(-1);
+  if (previous?.rateLabel === normalizedRate) {
+    previous.minutes += minutes;
+    return;
+  }
+  segments.push({ rateLabel: normalizedRate, minutes });
+}
+
+/**
+ * Reconstruct played time from the session event timeline.
+ *
+ * Transfers and seat changes switch the active rate without changing play/break
+ * state. A rate change recorded during a break takes effect on the next resume.
+ */
+export function calculateRatePlaySegments(
+  events: RateTimelineEvent[],
+  endTime: Date,
+): RatePlaySegment[] {
+  const endMs = endTime.getTime();
+  if (!Number.isFinite(endMs)) return [];
+
+  const ordered = events
+    .map((event, index) => ({ event, index }))
+    .filter(({ event }) => Number.isFinite(event.occurredAt.getTime()))
+    .sort(
+      (left, right) =>
+        left.event.occurredAt.getTime() -
+          right.event.occurredAt.getTime() ||
+        left.index - right.index,
+    );
+
+  const segments: RatePlaySegment[] = [];
+  let cursorMs: number | null = null;
+  let currentRate: string | null = null;
+  let hasStarted = false;
+  let hasEnded = false;
+  let isPlaying = false;
+
+  const recordUntil = (nextMs: number) => {
+    if (cursorMs !== null && isPlaying && nextMs > cursorMs) {
+      appendSegment(
+        segments,
+        currentRate,
+        (nextMs - cursorMs) / (60 * 1000),
+      );
+    }
+    cursorMs = nextMs;
+  };
+
+  for (const { event } of ordered) {
+    if (hasEnded) break;
+
+    const eventMs = event.occurredAt.getTime();
+    if (eventMs > endMs) break;
+
+    // Legacy stray events before the canonical start cannot prove a rate.
+    if (!hasStarted) {
+      if (event.eventType !== "start") continue;
+      hasStarted = true;
+      cursorMs = eventMs;
+      currentRate = normalizedRateLabel(event.rateLabel);
+      isPlaying = true;
+      continue;
+    }
+
+    recordUntil(eventMs);
+
+    switch (event.eventType) {
+      case "start":
+        // A session has one canonical start. Duplicate starts cannot reopen it
+        // or silently change its rate.
+        break;
+      case "resume":
+        currentRate = normalizedRateLabel(event.rateLabel) ?? currentRate;
+        isPlaying = true;
+        break;
+      case "break":
+        isPlaying = false;
+        break;
+      case "transfer":
+      case "seat_change":
+        // A transfer is a rate boundary. If legacy data omitted the new rate,
+        // the following time is unproven rather than attributable to the old
+        // targeted rate.
+        currentRate = normalizedRateLabel(event.rateLabel);
+        break;
+      case "end":
+      case "force_end":
+        isPlaying = false;
+        hasEnded = true;
+        break;
+    }
+  }
+
+  if (cursorMs !== null && !hasEnded) recordUntil(endMs);
+  return segments;
+}
+
+/**
+ * Reconcile event-derived segments with the authoritative stored play total.
+ *
+ * Event history can be incomplete after legacy/manual edits. Excess event time
+ * is trimmed from the end; missing time is retained as an unknown-rate segment
+ * so global rules still work while target-rate rules cannot claim unproven time.
+ */
+export function reconcileRatePlaySegments(
+  segments: RatePlaySegment[],
+  totalPlayMinutes: number,
+): RatePlaySegment[] {
+  if (!Number.isFinite(totalPlayMinutes) || totalPlayMinutes <= 0) return [];
+
+  let remaining = Math.max(0, totalPlayMinutes);
+  const reconciled: RatePlaySegment[] = [];
+
+  for (const segment of segments) {
+    if (remaining <= EPSILON_MINUTES) break;
+    if (!Number.isFinite(segment.minutes)) continue;
+    const used = Math.min(Math.max(0, segment.minutes), remaining);
+    appendSegment(reconciled, segment.rateLabel, used);
+    remaining -= used;
+  }
+
+  if (remaining > EPSILON_MINUTES) {
+    appendSegment(reconciled, null, remaining);
+  }
+  return reconciled;
+}
+
+/** Remove the earliest played minutes, used by global FIFO mission consumption. */
+export function dropLeadingPlayMinutes(
+  segments: RatePlaySegment[],
+  minutesToDrop: number,
+): RatePlaySegment[] {
+  // An invalid mission total must never leak time into regular awards.
+  if (!Number.isFinite(minutesToDrop)) return [];
+
+  let remainingToDrop = Math.max(0, minutesToDrop);
+  const remainingSegments: RatePlaySegment[] = [];
+
+  for (const segment of segments) {
+    if (!Number.isFinite(segment.minutes)) continue;
+    const segmentMinutes = Math.max(0, segment.minutes);
+    if (remainingToDrop >= segmentMinutes - EPSILON_MINUTES) {
+      remainingToDrop = Math.max(0, remainingToDrop - segmentMinutes);
+      continue;
+    }
+
+    appendSegment(
+      remainingSegments,
+      segment.rateLabel,
+      segmentMinutes - remainingToDrop,
+    );
+    remainingToDrop = 0;
+  }
+
+  return remainingSegments;
+}
+
+export function minutesAtRate(
+  segments: RatePlaySegment[],
+  rateLabel: string,
+) {
+  const normalizedTarget = normalizedRateLabel(rateLabel);
+  if (!normalizedTarget) return 0;
+
+  return segments.reduce(
+    (total, segment) =>
+      normalizedRateLabel(segment.rateLabel) === normalizedTarget &&
+      Number.isFinite(segment.minutes) &&
+      segment.minutes > 0
+        ? total + segment.minutes
+        : total,
+    0,
+  );
+}
+
+export function rateLabelsMatch(
+  rateLabel: string | null | undefined,
+  targetRateLabel: string | null | undefined,
+) {
+  const normalizedTarget = normalizedRateLabel(targetRateLabel);
+  return normalizedTarget !== null &&
+    normalizedRateLabel(rateLabel) === normalizedTarget;
+}
+
+/**
+ * Pick one continuous rule for a played segment.
+ *
+ * Explicit rate targeting wins over a room-only fallback, then an exact room
+ * target wins within the same rate tier. IDs are only a deterministic final
+ * tie-breaker, never the source of business precedence.
+ */
+export function selectRateScopedRule<T extends RateScopedRule>(
+  rules: T[],
+  roomId: string,
+  rateLabel: string | null,
+): T | null {
+  const applicable = rules.filter(
+    (rule) =>
+      (!rule.targetRoomId || rule.targetRoomId === roomId) &&
+      (!normalizedRateLabel(rule.targetRateLabel) ||
+        rateLabelsMatch(rateLabel, rule.targetRateLabel)),
+  );
+
+  applicable.sort((left, right) => {
+    const rateSpecificity =
+      Number(Boolean(normalizedRateLabel(right.targetRateLabel))) -
+      Number(Boolean(normalizedRateLabel(left.targetRateLabel)));
+    if (rateSpecificity !== 0) return rateSpecificity;
+
+    const roomSpecificity =
+      Number(Boolean(right.targetRoomId)) -
+      Number(Boolean(left.targetRoomId));
+    return roomSpecificity !== 0
+      ? roomSpecificity
+      : left.id.localeCompare(right.id);
+  });
+
+  return applicable[0] ?? null;
+}
