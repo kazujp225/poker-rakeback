@@ -5,7 +5,14 @@ import pg from "pg";
 const globalForPrisma = globalThis as unknown as { prisma: PrismaClient };
 
 function createClient(): PrismaClient {
-  const connectionString = process.env.DATABASE_URL;
+  const isProductionBuild =
+    process.env.NEXT_PHASE === "phase-production-build" ||
+    process.env.npm_lifecycle_event === "build";
+  const connectionString =
+    process.env.DATABASE_URL ||
+    (isProductionBuild
+      ? "postgresql://build:build@127.0.0.1:5432/build"
+      : undefined);
   if (!connectionString) {
     throw new Error("DATABASE_URL is not set");
   }
