@@ -3,13 +3,13 @@ import Credentials from "next-auth/providers/credentials"
 import { z } from "zod"
 import bcrypt from "bcryptjs"
 import { authConfig } from "@/lib/auth.config"
-import type { Role } from "@/lib/types/role"
 
 const loginSchema = z.object({
   email: z.string().email(),
   password: z.string().min(1),
 })
 
+import type { Role } from "@/lib/types/role"
 export type { Role }
 
 const LOCAL_DEMO_PASSWORD = "password123"

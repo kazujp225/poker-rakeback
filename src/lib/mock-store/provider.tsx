@@ -9,7 +9,6 @@ import {
   useState,
 } from "react";
 import { useSession } from "next-auth/react";
-import { usePathname } from "next/navigation";
 import type { AuthState, MockState } from "./types";
 import { buildSeed } from "./seed";
 
@@ -67,7 +66,6 @@ export function MockStoreProvider({ children }: { children: React.ReactNode }) {
 
   // Sync NextAuth session → mock store auth + fetch real data from DB
   const { data: session } = useSession();
-  const pathname = usePathname();
 
   useEffect(() => {
     if (!session?.user) return;
@@ -85,10 +83,6 @@ export function MockStoreProvider({ children }: { children: React.ReactNode }) {
 
     // Fetch full profile from DB and merge into mock store
     if (role === "player") {
-      if (pathname === "/design-selector" || pathname.startsWith("/design-selector/")) {
-        return;
-      }
-
       import("@/lib/actions/players").then(({ getMyPlayerProfile }) =>
         getMyPlayerProfile().then((profile) => {
           if (!profile) return;
@@ -413,11 +407,7 @@ export function MockStoreProvider({ children }: { children: React.ReactNode }) {
             })
           );
         })
-      ).catch((error) => {
-        if (process.env.NODE_ENV !== "production") {
-          console.warn("Skipped DB sync for mock store:", error);
-        }
-      });
+      );
     } else if (role === "admin") {
       setStateRaw((prev) => {
         if (prev.admins.some((a) => a.id === user.id)) return prev;
@@ -449,7 +439,7 @@ export function MockStoreProvider({ children }: { children: React.ReactNode }) {
         };
       });
     }
-  }, [session, pathname]);
+  }, [session]);
 
   useEffect(() => {
     const loaded = loadFromStorage();
