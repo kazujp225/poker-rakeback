@@ -39,9 +39,9 @@ function getKindConfig(kind: Promotion["kind"]) {
 }
 
 function getPromoCtaHref(isPlayerLoggedIn: boolean, promoId: string): string {
-  if (isPlayerLoggedIn) return "/player/profile";
-  // 未ログイン: ログイン後にこのプロモ詳細へ戻る
-  return `/login?callbackUrl=${encodeURIComponent(`/promotions/${promoId}`)}`;
+  const applicationPath = `/player/promotions/${promoId}/apply`;
+  if (isPlayerLoggedIn) return applicationPath;
+  return `/login?callbackUrl=${encodeURIComponent(applicationPath)}`;
 }
 
 const placementLabel: Record<Promotion["placement"], string> = {
@@ -477,7 +477,7 @@ export default function PromotionDetailPage({
               {!contactOpen && <span>→</span>}
             </button>
           ) : (
-            /* プロモの場合: 従来のリンク */
+            /* プロモの場合: プロモ別の専用申込ページ */
             <Link
               href={ctaHref}
               className="inline-flex h-12 items-center justify-between px-4 font-franklin italic font-black"

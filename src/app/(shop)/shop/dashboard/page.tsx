@@ -8,6 +8,7 @@ import {
   staffForceResume,
   staffForceEnd,
   staffTransferSeat,
+  addSeatToTable,
   type FloorTable,
   type FloorSession,
 } from "@/lib/actions/sessions";
@@ -150,6 +151,7 @@ export default function ShopDashboardPage() {
   const [picked, setPicked] = useState<Picked | null>(null);
   const [transferOpen, setTransferOpen] = useState(false);
   const [endOpen, setEndOpen] = useState(false);
+  const [addSeatOpen, setAddSeatOpen] = useState(false);
   const [now, setNow] = useState(Date.now());
   const [isPending, startTransition] = useTransition();
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -200,6 +202,20 @@ export default function ShopDashboardPage() {
         setEndOpen(false);
       } else {
         toast(result.error ?? t("operation_failed"), "danger");
+      }
+    });
+  }
+
+  function handleAddSeat() {
+    if (!selectedTable) return;
+    startTransition(async () => {
+      const result = await addSeatToTable(selectedTable.id);
+      if (result.success) {
+        toast(`席 #${result.data.seatCount} を追加しました`, "success");
+        setAddSeatOpen(false);
+        await fetchFloor();
+      } else {
+        toast(result.error, "danger");
       }
     });
   }
@@ -271,7 +287,7 @@ export default function ShopDashboardPage() {
 
       <div className="space-y-4">
         {/* テーブルタブ */}
-        <div className="flex gap-2 overflow-x-auto pb-1 -mx-4 px-4">
+        <div className="flex flex-wrap gap-2 pb-1">
           {tables.map((t) => {
             const active = t.id === selectedTableId;
             const count = t.sessions.length;
@@ -299,9 +315,19 @@ export default function ShopDashboardPage() {
         <Card>
           <div className="flex items-center justify-between mb-3">
             <h3 className="text-[16px] font-bold">{selectedTable?.name ?? "-"}</h3>
-            <span className="text-[11px] text-[#6B7280]">
-              {selectedTable?.sessions.length ?? 0}/{selectedTable?.seatCount ?? 0} {t("seated")}
-            </span>
+            <div className="flex items-center gap-2">
+              <span className="text-[11px] text-[#6B7280]">
+                {selectedTable?.sessions.length ?? 0}/{selectedTable?.seatCount ?? 0} {t("seated")}
+              </span>
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => setAddSeatOpen(true)}
+                disabled={!selectedTable || selectedTable.seatCount >= 20}
+              >
+                ＋ 席を追加する
+              </Button>
+            </div>
           </div>
           <SeatMap
             seatCount={selectedTable?.seatCount ?? 9}
@@ -347,7 +373,11 @@ export default function ShopDashboardPage() {
                         </div>
                       </div>
                       <div>
-                        {s.status === "active" ? (
+                        {s.seatConflictReportedAt ? (
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#7C2D12] text-[#FDBA74]">
+                            重複報告
+                          </span>
+                        ) : s.status === "active" ? (
                           <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#1E2A4A] text-[#93B5FF]">
                             {t("active_status")}
                           </span>
@@ -364,6 +394,49 @@ export default function ShopDashboardPage() {
           </Card>
         )}
       </div>
+
+      {/* ─── 席操作モーダル ─────────────────────────────────────────── */}
+      <Modal
+        open={addSeatOpen}
+        onClose={() => {
+          if (!isPending) setAddSeatOpen(false);
+        }}
+        title="席を追加する"
+        footer={
+          <>
+            <Button
+              variant="ghost"
+              onClick={() => setAddSeatOpen(false)}
+              disabled={isPending}
+            >
+              キャンセル
+            </Button>
+            <Button
+              onClick={handleAddSeat}
+              disabled={
+                isPending ||
+                !selectedTable ||
+                selectedTable.seatCount >= 20
+              }
+            >
+              {isPending ? "追加中..." : "1席追加する"}
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-3">
+          <p className="font-bold text-[#E5E7EB]">
+            {selectedTable?.name ?? "選択中のテーブル"}
+          </p>
+          <p>
+            現在の{selectedTable?.seatCount ?? 0}席に、新しい席
+            #{(selectedTable?.seatCount ?? 0) + 1}を追加します。
+          </p>
+          <p className="text-[11px] text-[#6B7280]">
+            座席マップとプレイヤーの稼働開始画面にすぐ反映されます。最大20席まで追加できます。
+          </p>
+        </div>
+      </Modal>
 
       {/* ─── 席操作モーダル ─────────────────────────────────────────── */}
       <Modal
@@ -396,6 +469,16 @@ export default function ShopDashboardPage() {
             </div>
 
             {/* 操作ボタン */}
+            {picked.session.seatConflictReportedAt && (
+              <div className="rounded-[3px] border border-[#F97316] bg-[#7C2D1233] px-3 py-3">
+                <p className="text-[12px] font-bold text-[#FDBA74]">
+                  終了押し忘れ・席重複の報告があります
+                </p>
+                <p className="mt-1 text-[11px] text-[#D1D5DB]">
+                  次のプレイヤーがこの席で開始できません。本人の退席を確認し、押し忘れの場合は「強制退出」で席を解放してください。
+                </p>
+              </div>
+            )}
             {picked.session.status === "active" ? (
               <Button
                 fullWidth

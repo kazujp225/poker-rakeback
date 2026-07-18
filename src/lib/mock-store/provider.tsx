@@ -153,6 +153,7 @@ export function MockStoreProvider({ children }: { children: React.ReactNode }) {
                         a.id === app.id
                           ? {
                               ...a,
+                              promotionId: app.promotionId ?? undefined,
                               countryId: app.countryId,
                               visitStartDate: app.visitStartDate,
                               visitEndDate: app.visitEndDate,
@@ -165,6 +166,7 @@ export function MockStoreProvider({ children }: { children: React.ReactNode }) {
                         {
                           id: app.id,
                           playerId: profile.id,
+                          promotionId: app.promotionId ?? undefined,
                           countryId: app.countryId,
                           passportImageKey: "mock/passport/" + profile.id + ".jpg",
                           flightTicketImageKey: "mock/flight/" + profile.id + ".jpg",

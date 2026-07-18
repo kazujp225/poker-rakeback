@@ -28,7 +28,10 @@ export async function GET(req: NextRequest) {
     const [promos, sessions, ledger, availabilities, allocations, playerCards, exchangeRequests] = await Promise.all([
       db.promoApplication.findMany({
         where: { playerId: id },
-        include: { shopApprovals: true },
+        include: {
+          promotion: { select: { title: true } },
+          shopApprovals: true,
+        },
         orderBy: { createdAt: "desc" },
       }),
       db.session.findMany({
@@ -79,6 +82,7 @@ export async function GET(req: NextRequest) {
       },
       promos: promos.map((p) => ({
         id: p.id,
+        promotionTitle: p.promotion?.title ?? "従来のプロモ申込",
         countryId: p.countryId,
         visitStartDate: p.visitStartDate,
         visitEndDate: p.visitEndDate,

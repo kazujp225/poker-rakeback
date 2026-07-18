@@ -16,6 +16,8 @@ type FilterKey = "pending" | "approved" | "rejected" | "all";
 type PromoRow = {
   id: string;
   playerId: string;
+  promotionId?: string;
+  promotionTitle: string;
   playerName: string;
   playerRealName: string;
   countryId: string;
@@ -43,6 +45,8 @@ export default function AdminPromoApplicationsPage() {
           setRows(data.records.map((r: Record<string, unknown>) => ({
             id: r.id,
             playerId: r.playerId,
+            promotionId: r.promotionId as string | undefined,
+            promotionTitle: (r.promotionTitle as string) ?? "従来のプロモ申込",
             playerName: (r.player as { screenName: string })?.screenName ?? "-",
             playerRealName: (r.player as { realNameAlpha: string })?.realNameAlpha ?? "-",
             countryId: r.countryId,
@@ -128,6 +132,7 @@ export default function AdminPromoApplicationsPage() {
           <THead>
             <TR>
               <TH>プレイヤー</TH>
+              <TH>プロモーション</TH>
               <TH>対象国</TH>
               <TH>訪問予定</TH>
               <TH>書類</TH>
@@ -138,7 +143,7 @@ export default function AdminPromoApplicationsPage() {
             </TR>
           </THead>
           <TBody>
-            {filtered.length === 0 && <EmptyRow colSpan={8}>該当する申込がありません</EmptyRow>}
+            {filtered.length === 0 && <EmptyRow colSpan={9}>該当する申込がありません</EmptyRow>}
             {filtered.map((row) => {
               const country = countries.find((c) => c.id === row.countryId);
               const pendingCount = row.shopApprovals.filter((a) => a.shopStatus === "pending").length;
@@ -149,6 +154,11 @@ export default function AdminPromoApplicationsPage() {
                   <TD>
                     <div className="font-bold text-[#E5E7EB]">{row.playerName}</div>
                     <div className="text-[12px] text-[#6B7280]">{row.playerRealName}</div>
+                  </TD>
+                  <TD>
+                    <div className="max-w-[220px] text-[12px] font-bold text-[#E5E7EB]">
+                      {row.promotionTitle}
+                    </div>
                   </TD>
                   <TD>{country?.name ?? row.countryId}</TD>
                   <TD className="text-[12px]">{formatJstDate(row.visitStartDate)}<br />〜 {formatJstDate(row.visitEndDate)}</TD>

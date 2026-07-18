@@ -14,6 +14,7 @@ type FilterKey = "pending" | "approved" | "rejected" | "all";
 
 type ApprovalRow = {
   id: string;
+  promotionTitle: string;
   playerName: string;
   playerRealName: string;
   visitStartDate: string;
@@ -40,6 +41,7 @@ export default function ShopPromoApprovalsPage() {
             const player = app?.player as { screenName: string; realNameAlpha: string } | undefined;
             return {
               id: r.id,
+              promotionTitle: (app?.promotionTitle as string) ?? "従来のプロモ申込",
               playerName: player?.screenName ?? "-",
               playerRealName: player?.realNameAlpha ?? "-",
               visitStartDate: (app?.visitStartDate as string) ?? "-",
@@ -112,6 +114,7 @@ export default function ShopPromoApprovalsPage() {
           <THead>
             <TR>
               <TH>プレイヤー</TH>
+              <TH>プロモーション</TH>
               <TH>訪問予定</TH>
               <TH>ステータス</TH>
               <TH>受信日時</TH>
@@ -119,13 +122,14 @@ export default function ShopPromoApprovalsPage() {
             </TR>
           </THead>
           <TBody>
-            {filtered.length === 0 && <EmptyRow colSpan={5}>該当する認証依頼がありません</EmptyRow>}
+            {filtered.length === 0 && <EmptyRow colSpan={6}>該当する認証依頼がありません</EmptyRow>}
             {filtered.map((row) => (
               <TR key={row.id}>
                 <TD>
                   <div className="font-bold text-[#E5E7EB]">{row.playerName}</div>
                   <div className="text-[12px] text-[#6B7280]">{row.playerRealName}</div>
                 </TD>
+                <TD className="max-w-[220px] text-[12px] font-bold">{row.promotionTitle}</TD>
                 <TD className="text-[12px]">{formatJstDate(row.visitStartDate)} 〜 {formatJstDate(row.visitEndDate)}</TD>
                 <TD>
                   {row.shopStatus === "pending" && <StatusTag tone="warning">認証待ち</StatusTag>}

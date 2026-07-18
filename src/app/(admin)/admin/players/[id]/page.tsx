@@ -33,6 +33,7 @@ type PlayerDetail = {
 
 type PromoRow = {
   id: string;
+  promotionTitle: string;
   countryId: string;
   visitStartDate: string;
   visitEndDate: string;
@@ -40,6 +41,11 @@ type PromoRow = {
   adminRejectReason?: string;
   createdAt: string;
   reviewedAt: string | null;
+  shopApprovals: {
+    id: string;
+    roomId: string;
+    shopStatus: string;
+  }[];
 };
 
 type SessionRow = {
@@ -170,7 +176,7 @@ export default function AdminPlayerDetailPage({
   const openLogEdit = (s: SessionRow) => {
     setEditingSession(s);
     setStartedAtInput(isoToLocalInput(s.startedAt));
-    setEndedAtInput(s.endedAt ? isoToLocalInput(s.endedAt) : "");
+    setEndedAtInput(s.endRequestAt ? isoToLocalInput(s.endRequestAt) : s.endedAt ? isoToLocalInput(s.endedAt) : "");
     setRateLabelInput(s.currentRateLabel ?? "");
     setRateAmountInput(s.currentRateAmountMinor ?? 0);
     setCurrencyCodeInput(s.currentCurrencyCode ?? "PHP");
@@ -356,12 +362,39 @@ export default function AdminPlayerDetailPage({
     );
   }
 
-  const balance = ledger.filter((e) => e.status === "applied").length > 0
-    ? ledger.filter((e) => e.status === "applied").sort((a, b) => (a.createdAt > b.createdAt ? -1 : 1))[0].balanceAfter
-    : 0;
+  const balance = Math.max(
+    0,
+    ledger
+      .filter((e) => ["approved", "applied"].includes(e.status))
+      .reduce((sum, entry) => sum + entry.pointsDelta, 0) +
+      allocations
+        .filter((allocation) => allocation.status === "active")
+        .reduce(
+          (sum, allocation) => sum + allocation.remainingPoints,
+          0,
+        ),
+  );
   const pendingPts = ledger
     .filter((e) => e.status === "pending" && e.entryType === "grant")
     .reduce((sum, e) => sum + e.pointsDelta, 0);
+  const usedStores = [
+    ...new Set([
+      ...playerCards
+        .filter((card) => card.cardNumber)
+        .map((card) => state.rooms.find((room) => room.id === card.roomId)?.name)
+        .filter((name): name is string => Boolean(name)),
+      ...sessions.map((session) => session.roomName),
+      ...promos.flatMap((promo) =>
+        promo.shopApprovals
+          .filter((approval) => approval.shopStatus === "approved")
+          .map(
+            (approval) =>
+              state.rooms.find((room) => room.id === approval.roomId)?.name,
+          )
+          .filter((name): name is string => Boolean(name)),
+      ),
+    ]),
+  ];
 
   // ─── プロモ申込承認 ──────────────────────────────────────────────────────────
 
@@ -391,13 +424,69 @@ export default function AdminPlayerDetailPage({
         }
       />
 
+      <Card className="mb-6">
+        <SectionHeader
+          title="プレイヤー情報"
+          description="登録情報・利用状況・各履歴をまとめて確認できます"
+        />
+        <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div>
+            <dt className="text-[11px] font-bold text-[#6B7280]">名前</dt>
+            <dd className="mt-1 font-bold text-[#E5E7EB]">{player.realNameAlpha}</dd>
+            <dd className="text-[11px] text-[#6B7280]">{player.screenName}</dd>
+          </div>
+          <div>
+            <dt className="text-[11px] font-bold text-[#6B7280]">メールアドレス</dt>
+            <dd className="mt-1 break-all text-[13px] text-[#E5E7EB]">{player.email}</dd>
+          </div>
+          <div>
+            <dt className="text-[11px] font-bold text-[#6B7280]">利用店舗</dt>
+            <dd className="mt-1">
+              {usedStores.length > 0 ? (
+                <div className="flex flex-wrap gap-1">
+                  {usedStores.map((store) => (
+                    <StatusTag key={store} tone="neutral">{store}</StatusTag>
+                  ))}
+                </div>
+              ) : (
+                <span className="text-[13px] text-[#6B7280]">-</span>
+              )}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-[11px] font-bold text-[#6B7280]">保有ポイント</dt>
+            <dd className="mt-1 text-[20px] font-bold tabular-nums text-[#E5E7EB]">
+              {balance.toLocaleString()}pt
+            </dd>
+          </div>
+          <div>
+            <dt className="text-[11px] font-bold text-[#6B7280]">交換履歴</dt>
+            <dd className="mt-1 font-bold tabular-nums text-[#E5E7EB]">
+              {exchangeRequests.length}件
+            </dd>
+          </div>
+          <div>
+            <dt className="text-[11px] font-bold text-[#6B7280]">プロモ参加履歴</dt>
+            <dd className="mt-1 font-bold tabular-nums text-[#E5E7EB]">
+              {promos.length}件
+            </dd>
+          </div>
+          <div>
+            <dt className="text-[11px] font-bold text-[#6B7280]">最終利用日</dt>
+            <dd className="mt-1 font-bold text-[#E5E7EB]">
+              {formatJst(player.lastActiveAt ?? undefined)}
+            </dd>
+          </div>
+        </dl>
+      </Card>
+
       <div className="grid gap-4 md:grid-cols-4 mb-6">
         <Card>
           <p className="text-[12px] text-[#6B7280] mb-1">登録ステータス</p>
           <StageTag stage={player.registrationStage as RegistrationStage} />
         </Card>
         <Card>
-          <p className="text-[12px] text-[#6B7280] mb-1">ポイント残高</p>
+          <p className="text-[12px] text-[#6B7280] mb-1">保有ポイント</p>
           <p className="text-[24px] font-bold tabular-nums">{balance.toLocaleString()}pt</p>
           {pendingPts > 0 && (
             <p className="text-[12px] text-[#555555] mt-1">承認待ち +{pendingPts.toLocaleString()}pt</p>
@@ -408,17 +497,18 @@ export default function AdminPlayerDetailPage({
           <p className="text-[24px] font-bold tabular-nums">{sessions.length}</p>
         </Card>
         <Card>
-          <p className="text-[12px] text-[#6B7280] mb-1">最終稼働</p>
+          <p className="text-[12px] text-[#6B7280] mb-1">最終利用日</p>
           <p className="text-[14px] font-bold">{formatJst(player.lastActiveAt ?? undefined)}</p>
         </Card>
       </div>
 
       {/* Promo applications */}
-      <SectionHeader title="プロモ申込" />
+      <SectionHeader title="プロモ参加履歴" />
       <div className="mb-8">
         <DataTable>
           <THead>
             <TR>
+              <TH>プロモーション</TH>
               <TH>国</TH>
               <TH>訪問予定</TH>
               <TH>管理者ステータス</TH>
@@ -428,11 +518,14 @@ export default function AdminPlayerDetailPage({
             </TR>
           </THead>
           <TBody>
-            {promos.length === 0 && <EmptyRow colSpan={6} />}
+            {promos.length === 0 && <EmptyRow colSpan={7} />}
             {promos.map((a) => {
               const country = getCountryById(state, a.countryId);
               return (
                 <TR key={a.id}>
+                  <TD className="font-bold text-[#E5E7EB]">
+                    {a.promotionTitle}
+                  </TD>
                   <TD>{country?.name ?? a.countryId}</TD>
                   <TD className="text-[12px]">{formatJstDate(a.visitStartDate)} 〜 {formatJstDate(a.visitEndDate)}</TD>
                   <TD>
@@ -584,8 +677,10 @@ export default function AdminPlayerDetailPage({
                   {s.status === "on_break" && <StatusTag tone="warning">休憩中</StatusTag>}
                   {s.status === "completed" && <StatusTag tone="success">完了</StatusTag>}
                   {s.status === "force_closed" && <StatusTag tone="danger">強制終了</StatusTag>}
-                  {s.endRequestAt && ["active", "on_break"].includes(s.status) && (
-                    <div className="mt-1 text-[10px] font-bold text-[#D97706]">終了時刻修正依頼</div>
+                  {s.endRequestAt && (
+                    <div className="mt-1 text-[10px] font-bold text-[#D97706]">
+                      終了時刻修正依頼: {formatJst(s.endRequestAt)}
+                    </div>
                   )}
                 </TD>
                 <TD className="hidden sm:table-cell">{s.currentRateLabel ?? "-"}</TD>
@@ -748,33 +843,6 @@ export default function AdminPlayerDetailPage({
           </TBody>
         </DataTable>
       </div>
-
-      {/* Ledger */}
-      <SectionHeader title="ポイント台帳" />
-      <DataTable>
-        <THead>
-          <TR><TH>日時</TH><TH>種別</TH><TH className="text-right">増減</TH><TH className="text-right">残高</TH><TH>ステータス</TH></TR>
-        </THead>
-        <TBody>
-          {ledger.length === 0 && <EmptyRow colSpan={5} />}
-          {ledger.map((e) => (
-            <TR key={e.id}>
-              <TD className="text-[12px]">{formatJst(e.createdAt)}</TD>
-              <TD>{e.entryType}</TD>
-              <TD className={"text-right tabular-nums font-bold " + (e.pointsDelta >= 0 ? "text-[#00772f]" : "text-[#a51826]")}>
-                {e.pointsDelta >= 0 ? "+" : ""}{e.pointsDelta.toLocaleString()}
-              </TD>
-              <TD className="text-right tabular-nums">{e.balanceAfter.toLocaleString()}</TD>
-              <TD>
-                {e.status === "applied" && <StatusTag tone="success">確定</StatusTag>}
-                {e.status === "pending" && <StatusTag tone="warning">承認待ち</StatusTag>}
-                {e.status === "approved" && <StatusTag tone="info">承認済</StatusTag>}
-                {e.status === "rejected" && <StatusTag tone="danger">却下</StatusTag>}
-              </TD>
-            </TR>
-          ))}
-        </TBody>
-      </DataTable>
 
       {/* プロモ却下モーダル */}
       <RejectModal

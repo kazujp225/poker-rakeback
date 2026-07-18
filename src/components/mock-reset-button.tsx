@@ -21,7 +21,7 @@ export function MockResetButton() {
     <>
       <div className="mt-3">
         <Button variant="danger" fullWidth onClick={() => setOpen(true)}>
-          ログアウトしてキャッシュをクリア
+          ログアウト
         </Button>
       </div>
       <ConfirmModal

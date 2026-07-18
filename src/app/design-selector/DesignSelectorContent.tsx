@@ -1003,7 +1003,7 @@ export default function DesignSelectorContent() {
               <span className="text-[9px] font-black bg-black text-white px-2 py-0.5">UBER EATS MANAGER</span>
               <h4 className="text-[18px] font-black mt-1.5">新規登録・KYC承認待ち伝票</h4>
             </div>
-            <div className="flex gap-2 border-b border-slate-100 pb-3 overflow-x-auto scrollbar-none">
+            <div className="flex flex-wrap gap-2 border-b border-slate-100 pb-3">
               {DASHBOARD_STATS.map(s => (
                 <div key={s.key} className="border border-black p-2 shrink-0 min-w-[80px]">
                   <span className="text-[7px] font-black block tracking-tighter uppercase">{s.label}</span>
@@ -1173,7 +1173,7 @@ export default function DesignSelectorContent() {
         return (
           <div className="space-y-4 font-mono text-[11px] leading-relaxed text-slate-800">
             <h3 className="font-bold border-b pb-1">📋 KYC Verification Database</h3>
-            <div className="overflow-x-auto">
+            <div className="overflow-x-hidden">
               <table className="w-full text-left border-collapse text-[10px]">
                 <thead>
                   <tr className="border-b text-slate-400">

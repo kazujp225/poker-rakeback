@@ -46,6 +46,9 @@ const eventLabel: Record<SessionEventType, string> = {
   transfer: "テーブル移動",
   end: "終了",
   force_end: "強制終了",
+  end_request: "終了時刻修正依頼",
+  end_request_approved: "終了時刻修正承認",
+  seat_conflict_report: "席の重複報告",
 };
 
 // ISO → datetime-local の value（"YYYY-MM-DDTHH:mm"）。ローカル時刻ベースで扱う

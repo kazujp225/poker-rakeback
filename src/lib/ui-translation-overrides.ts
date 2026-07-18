@@ -157,6 +157,8 @@ export const UI_TRANSLATION_OVERRIDES: readonly UiTranslationEntry[] = [
   entry("ポイント", "POINTS", "积分", "積分", "포인트"),
   entry("合計残高", "TOTAL BALANCE", "总余额", "總餘額", "총 잔액"),
   entry("ポイント交換", "POINT EXCHANGE", "积分兑换", "積分兌換", "포인트 교환"),
+  entry("公開日", "Publish Date", "发布日期", "發佈日期", "공개일"),
+  entry("公開終了日", "Publish End Date", "发布结束日期", "發佈結束日期", "공개 종료일"),
   entry("現在の残高", "YOUR BALANCE", "当前余额", "目前餘額", "현재 잔액"),
   entry("申請履歴", "REQUESTS", "申请记录", "申請記錄", "신청 이력"),
   entry("マイチケット", "MY TICKETS", "我的票券", "我的票券", "내 티켓"),

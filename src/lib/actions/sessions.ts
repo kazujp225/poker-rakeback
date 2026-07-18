@@ -61,6 +61,29 @@ export async function startSession(
         throw new Error("既にアクティブなセッションがあります")
       }
 
+      const table = await tx.pokerTable.findFirst({
+        where: { id: tableId, roomId, status: "active" },
+      })
+      if (!table) {
+        throw new Error("選択したテーブルが見つかりません")
+      }
+      if (seatNo > table.seatCount) {
+        throw new Error("選択した席番号がテーブルの席数を超えています")
+      }
+
+      // DB の部分ユニークインデックスだけに依存せず、分かりやすい重複エラーを返す。
+      // 同時実行時の最終防衛は one_player_per_seat インデックスが担う。
+      const occupied = await tx.session.findFirst({
+        where: {
+          currentTableId: tableId,
+          currentSeatNo: seatNo,
+          status: { in: ["active", "on_break"] },
+        },
+      })
+      if (occupied) {
+        throw new Error("この席は別のプレイヤーが使用中です。席をタップして押し忘れ報告を送ってください")
+      }
+
       const newSession = await tx.session.create({
         data: {
           playerId,
@@ -471,8 +494,8 @@ export async function requestSessionEndCorrection(
       })
       if (!session) throw new Error("セッションが見つかりません")
       if (session.playerId !== user.id) throw new Error("他のプレイヤーのセッションは申請できません")
-      if (session.status !== "active" && session.status !== "on_break") {
-        throw new Error("稼働中のセッションのみ申請できます")
+      if (!["active", "on_break", "completed", "force_closed"].includes(session.status)) {
+        throw new Error("このセッションは終了時刻修正を申請できません")
       }
       if (requestedEndAt < session.startedAt) {
         throw new Error("終了時刻は開始時刻以降にしてください")
@@ -480,6 +503,14 @@ export async function requestSessionEndCorrection(
       if (session.events.some((event) => event.eventType === "end_request")) {
         throw new Error("終了時刻修正依頼はすでに申請済みです")
       }
+
+      const closingForgottenSession = ["active", "on_break"].includes(session.status)
+      const eligibleEvents = session.events.filter(
+        (event) => new Date(event.occurredAt) <= requestedEndAt,
+      )
+      const correctedMinutes = closingForgottenSession
+        ? calculateSessionMinutes(eligibleEvents, requestedEndAt)
+        : null
 
       await tx.sessionEvent.create({
         data: {
@@ -491,6 +522,37 @@ export async function requestSessionEndCorrection(
           note: parsed.data.reason || "終了時刻の修正依頼",
         },
       })
+
+      // 稼働中のまま終了を押し忘れていた場合は、申請時点で仮終了して席を解放する。
+      // ポイントは店舗・管理者が申請を承認してログを確定した時に再計算する。
+      if (closingForgottenSession && correctedMinutes) {
+        await tx.session.update({
+          where: { id: session.id },
+          data: {
+            status: "completed",
+            endedAt: requestedEndAt,
+            totalPlayMinutes: correctedMinutes.totalPlayMinutes,
+            totalBreakMinutes: correctedMinutes.totalBreakMinutes,
+            endedByActorType: "player",
+            endedByActorId: user.id,
+            updatedAt: now,
+          },
+        })
+        await tx.sessionEvent.create({
+          data: {
+            sessionId: session.id,
+            eventType: "end",
+            occurredAt: requestedEndAt,
+            performedByActorType: "player",
+            performedByActorId: user.id,
+            note: "終了押し忘れ申請による仮終了（確認待ち）",
+          },
+        })
+        await tx.player.update({
+          where: { id: session.playerId },
+          data: { lastActiveAt: requestedEndAt },
+        })
+      }
     })
 
     return { success: true, data: undefined }
@@ -680,6 +742,11 @@ export async function getPlayerSessionHistory(playerId: string, limit = 10) {
     include: {
       room: true,
       currentTable: true,
+      events: {
+        where: { eventType: "end_request" },
+        orderBy: { createdAt: "desc" },
+        take: 1,
+      },
     },
   })
 }
@@ -824,12 +891,187 @@ export async function getTablesForRoom(roomId: string) {
   })
 }
 
+/**
+ * 現場でテーブルの席数が増えた場合に、座席マップから1席追加する。
+ * プレイヤーは利用可能店舗、店舗スタッフは自店舗のテーブルのみ操作可能。
+ */
+export async function addSeatToTable(
+  tableId: string,
+): Promise<ActionResult<{ seatCount: number }>> {
+  const user = await requireAuth()
+
+  try {
+    const table = await db.pokerTable.findUnique({
+      where: { id: tableId },
+      select: { id: true, roomId: true, seatCount: true, status: true },
+    })
+    if (!table || table.status !== "active") {
+      return { success: false, error: "テーブルが見つかりません" }
+    }
+
+    if (user.role === "shop_staff" && user.scopeId !== table.roomId) {
+      return { success: false, error: "この店舗のテーブルは変更できません" }
+    }
+    if (user.role === "player") {
+      const approvals = await db.shopApproval.findMany({
+        where: {
+          promoApplication: { playerId: user.id },
+          shopStatus: "approved",
+        },
+        select: { roomId: true },
+      })
+      if (
+        approvals.length > 0 &&
+        !approvals.some((approval) => approval.roomId === table.roomId)
+      ) {
+        return { success: false, error: "利用登録済み店舗のテーブルのみ変更できます" }
+      }
+    }
+    if (!["player", "shop_staff", "admin"].includes(user.role)) {
+      return { success: false, error: "席を追加する権限がありません" }
+    }
+
+    // 条件付き更新にして、同時操作があっても20席を超えないようにする。
+    const updated = await db.pokerTable.updateMany({
+      where: { id: table.id, status: "active", seatCount: { lt: 20 } },
+      data: { seatCount: { increment: 1 } },
+    })
+    if (updated.count === 0) {
+      return { success: false, error: "追加できる席数は最大20席です" }
+    }
+
+    const next = await db.pokerTable.findUnique({
+      where: { id: table.id },
+      select: { seatCount: true },
+    })
+    return { success: true, data: { seatCount: next?.seatCount ?? table.seatCount + 1 } }
+  } catch (e) {
+    return { success: false, error: e instanceof Error ? e.message : "席の追加に失敗しました" }
+  }
+}
+
 /** 指定ルームのアクティブなレートオプション一覧 */
 export async function getRateOptionsForRoom(roomId: string) {
   return db.rateOption.findMany({
     where: { roomId, status: "active" },
     orderBy: { sortOrder: "asc" },
   })
+}
+
+// ---------------------------------------------------------------------------
+// Player — Seat availability / forgotten-end conflict report
+// ---------------------------------------------------------------------------
+
+export type PlayerOccupiedSeat = {
+  sessionId: string
+  tableId: string
+  seatNo: number
+  status: "active" | "on_break"
+  isOwnSession: boolean
+  conflictReported: boolean
+}
+
+/** 開始画面用。個人情報を含めず、指定ルームの使用中座席だけを返す。 */
+export async function getPlayerOccupiedSeats(
+  roomId: string,
+): Promise<PlayerOccupiedSeat[]> {
+  const user = await requireAuth()
+  if (user.role !== "player") return []
+
+  const sessions = await db.session.findMany({
+    where: {
+      roomId,
+      currentTableId: { not: null },
+      currentSeatNo: { not: null },
+      status: { in: ["active", "on_break"] },
+    },
+    select: {
+      id: true,
+      playerId: true,
+      currentTableId: true,
+      currentSeatNo: true,
+      status: true,
+      events: {
+        where: { eventType: "seat_conflict_report" },
+        select: { id: true },
+        take: 1,
+      },
+    },
+  })
+
+  return sessions.map((session) => ({
+    sessionId: session.id,
+    tableId: session.currentTableId!,
+    seatNo: session.currentSeatNo!,
+    status: session.status as "active" | "on_break",
+    isOwnSession: session.playerId === user.id,
+    conflictReported: session.events.length > 0,
+  }))
+}
+
+const seatConflictReportSchema = z.object({
+  sessionId: z.string().min(1),
+  tableId: z.string().min(1),
+  seatNo: zSeatNo,
+})
+
+/** 他プレイヤーの終了押し忘れと思われる座席を店舗へ報告する。 */
+export async function reportSeatConflict(
+  input: z.infer<typeof seatConflictReportSchema>,
+): Promise<ActionResult> {
+  const user = await requireAuth()
+  if (user.role !== "player") {
+    return { success: false, error: "プレイヤーのみ報告できます" }
+  }
+
+  const parsed = seatConflictReportSchema.safeParse(input)
+  if (!parsed.success) return { success: false, error: "座席情報を確認してください" }
+
+  try {
+    await db.$transaction(async (tx) => {
+      const occupied = await tx.session.findFirst({
+        where: {
+          id: parsed.data.sessionId,
+          currentTableId: parsed.data.tableId,
+          currentSeatNo: parsed.data.seatNo,
+          status: { in: ["active", "on_break"] },
+        },
+        include: {
+          events: {
+            where: { eventType: "seat_conflict_report" },
+            select: { id: true },
+            take: 1,
+          },
+        },
+      })
+      if (!occupied) {
+        throw new Error("この席はすでに解放されています。画面を更新してください")
+      }
+      if (occupied.playerId === user.id) {
+        throw new Error("自分の稼働は稼働画面から終了時刻の修正を申請してください")
+      }
+      if (occupied.events.length > 0) {
+        throw new Error("この席の押し忘れはすでに店舗へ報告済みです")
+      }
+
+      await tx.sessionEvent.create({
+        data: {
+          sessionId: occupied.id,
+          eventType: "seat_conflict_report",
+          occurredAt: new Date(),
+          tableId: parsed.data.tableId,
+          seatNo: parsed.data.seatNo,
+          performedByActorType: "player",
+          performedByActorId: user.id,
+          note: "席の重複により次のプレイヤーが稼働を開始できないため確認依頼",
+        },
+      })
+    })
+
+    return { success: true, data: undefined }
+  } catch (e) {
+    return { success: false, error: e instanceof Error ? e.message : "押し忘れ報告に失敗しました" }
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -856,6 +1098,7 @@ export type FloorSession = {
   currentRateLabel: string | null
   currentRateAmountMinor: number | null
   currentCurrencyCode: string | null
+  seatConflictReportedAt: string | null
 }
 
 export async function getRoomFloorStatus(roomId: string): Promise<FloorTable[]> {
@@ -870,6 +1113,11 @@ export async function getRoomFloorStatus(roomId: string): Promise<FloorTable[]> 
       where: { roomId, status: { in: ["active", "on_break"] } },
       include: {
         player: { select: { id: true, screenName: true, realNameAlpha: true } },
+        events: {
+          where: { eventType: "seat_conflict_report" },
+          orderBy: { createdAt: "desc" },
+          take: 1,
+        },
       },
     }),
   ])
@@ -893,6 +1141,7 @@ export async function getRoomFloorStatus(roomId: string): Promise<FloorTable[]> 
         currentRateLabel: s.currentRateLabel,
         currentRateAmountMinor: s.currentRateAmountMinor,
         currentCurrencyCode: s.currentCurrencyCode,
+        seatConflictReportedAt: s.events[0]?.createdAt.toISOString() ?? null,
       })),
   }))
 }
@@ -1142,6 +1391,10 @@ export async function updateSessionLog(
 
     const previousPlayMinutes = session.totalPlayMinutes ?? 0
     const closingActiveSession = session.status === "active" || session.status === "on_break"
+    const pendingEndRequest = await db.sessionEvent.findFirst({
+      where: { sessionId, eventType: "end_request" },
+      select: { id: true },
+    })
 
     await db.$transaction(async (tx) => {
       // 1. セッションレコードの更新
@@ -1166,15 +1419,26 @@ export async function updateSessionLog(
         },
       })
 
+      // 保留中の終了時刻修正依頼を承認済みにして監査履歴を残す
+      await tx.sessionEvent.updateMany({
+        where: { sessionId, eventType: "end_request" },
+        data: {
+          eventType: "end_request_approved",
+          editedByActorType: user.role === "admin" ? "admin" : "shop_staff",
+          editedByActorId: user.id,
+          editedAt: new Date(),
+        },
+      })
+
       // 2. 編集履歴用のイベントを生成
       await tx.sessionEvent.create({
         data: {
           sessionId,
-          eventType: closingActiveSession ? "end" : "seat_change",
-          occurredAt: closingActiveSession ? new Date(endedAt) : new Date(),
+          eventType: closingActiveSession || pendingEndRequest ? "end" : "seat_change",
+          occurredAt: closingActiveSession || pendingEndRequest ? new Date(endedAt) : new Date(),
           performedByActorType: user.role === "admin" ? "admin" : "shop_staff",
           performedByActorId: user.id,
-          note: closingActiveSession
+          note: closingActiveSession || pendingEndRequest
             ? `終了時刻修正依頼を承認 (稼働:${totalPlayMinutes}分)`
             : `セッションログ編集 (稼働:${totalPlayMinutes}分, レート:${rateLabel})`,
         },

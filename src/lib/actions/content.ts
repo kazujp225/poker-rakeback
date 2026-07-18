@@ -2,6 +2,7 @@
 
 import { db } from "@/lib/db"
 import { requireAdmin } from "@/lib/auth/require-role"
+import { revalidatePath } from "next/cache"
 import { z } from "zod"
 import type { ActionResult } from "./types"
 
@@ -125,6 +126,12 @@ const contentSchema = z.object({
 
 type ContentInput = z.infer<typeof contentSchema>
 
+function revalidatePublishedContent() {
+  revalidatePath("/api/content/published")
+  revalidatePath("/")
+  revalidatePath("/player/home")
+}
+
 export async function createContent(
   input: ContentInput,
 ): Promise<ActionResult<{ id: string }>> {
@@ -152,6 +159,7 @@ export async function createContent(
         createdBy: admin.id,
       },
     })
+    revalidatePublishedContent()
     return { success: true, data: { id: item.id } }
   } catch (e) {
     return { success: false, error: e instanceof Error ? e.message : "作成に失敗しました" }
@@ -190,6 +198,7 @@ export async function updateContent(
         status: d.status,
       },
     })
+    revalidatePublishedContent()
     return { success: true, data: undefined }
   } catch (e) {
     return { success: false, error: e instanceof Error ? e.message : "更新に失敗しました" }
@@ -207,6 +216,7 @@ export async function setContentStatus(
   await requireAdmin()
   try {
     await db.contentItem.update({ where: { id }, data: { status } })
+    revalidatePublishedContent()
     return { success: true, data: undefined }
   } catch (e) {
     return { success: false, error: e instanceof Error ? e.message : "更新に失敗しました" }
@@ -221,6 +231,7 @@ export async function deleteContent(id: string): Promise<ActionResult> {
   await requireAdmin()
   try {
     await db.contentItem.delete({ where: { id } })
+    revalidatePublishedContent()
     return { success: true, data: undefined }
   } catch (e) {
     return { success: false, error: e instanceof Error ? e.message : "削除に失敗しました" }

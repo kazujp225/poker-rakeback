@@ -81,6 +81,7 @@ export type ShopStaff = {
 export type PromoApplication = {
   id: string;
   playerId: string;
+  promotionId?: string;
   countryId: string;
   passportImageKey: string;
   flightTicketImageKey: string;
@@ -139,7 +140,10 @@ export type SessionEventType =
   | "seat_change"
   | "transfer"
   | "end"
-  | "force_end";
+  | "force_end"
+  | "end_request"
+  | "end_request_approved"
+  | "seat_conflict_report";
 
 export type Session = {
   id: string;

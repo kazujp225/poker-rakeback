@@ -8,10 +8,15 @@ import {
   getApprovedRoomsForPlayer,
   getTablesForRoom,
   getRateOptionsForRoom,
+  getPlayerOccupiedSeats,
+  reportSeatConflict,
+  addSeatToTable,
+  type PlayerOccupiedSeat,
 } from "@/lib/actions/sessions";
 import { INK, PINK, headingEn, BORDER, inputCls } from "@/lib/theme";
 import { SeatMap } from "@/components/ui/seat-map";
 import { toast } from "@/components/ui/toaster";
+import { Modal } from "@/components/ui/modal";
 
 type Room = Awaited<ReturnType<typeof getApprovedRoomsForPlayer>>[number];
 type Table = Awaited<ReturnType<typeof getTablesForRoom>>[number];
@@ -32,6 +37,11 @@ export default function SessionStartPage() {
   const [rateOptions, setRateOptions] = useState<RateOption[]>([]);
   const [isLoadingRooms, setIsLoadingRooms] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [occupiedSeats, setOccupiedSeats] = useState<PlayerOccupiedSeat[]>([]);
+  const [conflictTarget, setConflictTarget] = useState<PlayerOccupiedSeat | null>(null);
+  const [isReportingConflict, setIsReportingConflict] = useState(false);
+  const [addSeatOpen, setAddSeatOpen] = useState(false);
+  const [isAddingSeat, setIsAddingSeat] = useState(false);
 
   // 選択状態
   const [countryId, setCountryId] = useState("");
@@ -59,18 +69,32 @@ export default function SessionStartPage() {
 
   // ルーム変更時にテーブル・レートを取得
   useEffect(() => {
-    if (!roomId) { setTables([]); setRateOptions([]); return; }
+    if (!roomId) {
+      setTables([]);
+      setRateOptions([]);
+      setOccupiedSeats([]);
+      return;
+    }
     Promise.all([
       getTablesForRoom(roomId),
       getRateOptionsForRoom(roomId),
-    ]).then(([t, r]) => {
+      getPlayerOccupiedSeats(roomId),
+    ]).then(([t, r, occupied]) => {
       setTables(t);
       setRateOptions(r);
+      setOccupiedSeats(occupied);
       setTableId("");
       setSeatNo(null);
       setRateOptionId("");
     });
   }, [roomId]);
+
+  async function refreshOccupiedSeats() {
+    if (!roomId) return [];
+    const occupied = await getPlayerOccupiedSeats(roomId);
+    setOccupiedSeats(occupied);
+    return occupied;
+  }
 
   // 国フィルター
   const countries = useMemo(() => {
@@ -88,6 +112,18 @@ export default function SessionStartPage() {
   const selectedTable = tables.find((t) => t.id === tableId);
   const selectedRate = rateOptions.find((r) => r.id === rateOptionId);
   const selectedRoom = rooms.find((r) => r.id === roomId);
+  const selectedTableSeats = selectedTable
+    ? Array.from({ length: selectedTable.seatCount }, (_, index) => {
+        const occupied = occupiedSeats.find(
+          (item) => item.tableId === selectedTable.id && item.seatNo === index + 1,
+        );
+        return {
+          seatNo: index + 1,
+          status: occupied?.status ?? ("empty" as const),
+          playerName: occupied ? (occupied.isOwnSession ? "自分" : "使用中") : undefined,
+        };
+      })
+    : [];
 
   if (status === "loading" || isLoadingRooms) {
     return (
@@ -142,7 +178,55 @@ export default function SessionStartPage() {
       router.push("/player/session/active");
     } else {
       toast(result.error, "danger");
+      if (result.error.includes("使用中") || result.error.includes("重複")) {
+        const occupied = await refreshOccupiedSeats();
+        const target = occupied.find(
+          (item) => item.tableId === tableId && item.seatNo === seatNo,
+        );
+        if (target) setConflictTarget(target);
+      }
     }
+  }
+
+  async function submitConflictReport() {
+    if (!conflictTarget) return;
+    setIsReportingConflict(true);
+    const result = await reportSeatConflict({
+      sessionId: conflictTarget.sessionId,
+      tableId: conflictTarget.tableId,
+      seatNo: conflictTarget.seatNo,
+    });
+
+    if (result.success) {
+      toast("店舗へ終了押し忘れを報告しました", "success");
+      setConflictTarget(null);
+      await refreshOccupiedSeats();
+    } else {
+      toast(result.error, "danger");
+      await refreshOccupiedSeats();
+      if (result.error.includes("解放")) setConflictTarget(null);
+    }
+    setIsReportingConflict(false);
+  }
+
+  async function submitAddSeat() {
+    if (!selectedTable) return;
+    setIsAddingSeat(true);
+    const result = await addSeatToTable(selectedTable.id);
+    if (result.success) {
+      setTables((current) =>
+        current.map((table) =>
+          table.id === selectedTable.id
+            ? { ...table, seatCount: result.data.seatCount }
+            : table,
+        ),
+      );
+      setAddSeatOpen(false);
+      toast(`席 #${result.data.seatCount} を追加しました`, "success");
+    } else {
+      toast(result.error, "danger");
+    }
+    setIsAddingSeat(false);
   }
 
   return (
@@ -249,11 +333,37 @@ export default function SessionStartPage() {
               席番号 <span className="text-[#c62828]">*</span>
             </label>
             {selectedTable ? (
-              <SeatMap
-                seatCount={selectedTable.seatCount}
-                selectedSeat={seatNo}
-                onSelect={setSeatNo}
-              />
+              <>
+                <SeatMap
+                  seatCount={selectedTable.seatCount}
+                  seats={selectedTableSeats}
+                  selectedSeat={seatNo}
+                  allowOccupied
+                  onSelect={(selectedSeatNo) => {
+                    const occupied = occupiedSeats.find(
+                      (item) =>
+                        item.tableId === selectedTable.id &&
+                        item.seatNo === selectedSeatNo,
+                    );
+                    if (occupied) {
+                      setConflictTarget(occupied);
+                      return;
+                    }
+                    setSeatNo(selectedSeatNo);
+                  }}
+                />
+                <div className="mt-3 flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => setAddSeatOpen(true)}
+                    disabled={selectedTable.seatCount >= 20}
+                    className="rounded-full border px-4 py-2 text-[11px] font-black transition-opacity hover:opacity-80 disabled:opacity-40"
+                    style={{ borderColor: BORDER, background: "transparent", color: INK }}
+                  >
+                    ＋ 席を追加する
+                  </button>
+                </div>
+              </>
             ) : (
               <p className="text-[12px]" style={{ opacity: 0.5 }}>テーブルを選択してください</p>
             )}
@@ -270,6 +380,124 @@ export default function SessionStartPage() {
           </button>
         </form>
       </div>
+
+      <Modal
+        open={addSeatOpen}
+        onClose={() => {
+          if (!isAddingSeat) setAddSeatOpen(false);
+        }}
+        title="席を追加する"
+        footer={
+          <>
+            <button
+              type="button"
+              className="rounded-full border px-5 py-2 text-[13px] font-bold"
+              style={{ borderColor: BORDER, background: "transparent", color: INK }}
+              onClick={() => setAddSeatOpen(false)}
+              disabled={isAddingSeat}
+            >
+              キャンセル
+            </button>
+            <button
+              type="button"
+              className="rounded-full border px-5 py-2 text-[13px] font-bold disabled:opacity-50"
+              style={{ borderColor: BORDER, background: PINK, color: "#FFF8F6" }}
+              onClick={submitAddSeat}
+              disabled={
+                isAddingSeat ||
+                !selectedTable ||
+                selectedTable.seatCount >= 20
+              }
+            >
+              {isAddingSeat ? "追加中..." : "1席追加する"}
+            </button>
+          </>
+        }
+      >
+        <div className="space-y-3 text-[13px]">
+          <p className="font-bold" style={{ color: INK }}>
+            {selectedTable?.name ?? "選択中のテーブル"}
+          </p>
+          <p>
+            現在の{selectedTable?.seatCount ?? 0}席に、新しい席
+            #{(selectedTable?.seatCount ?? 0) + 1}を追加します。
+          </p>
+          <p className="text-[11px] opacity-60">
+            実際に店舗で席が増えた場合のみ追加してください。最大20席まで登録できます。
+          </p>
+        </div>
+      </Modal>
+
+      <Modal
+        open={conflictTarget !== null}
+        onClose={() => {
+          if (!isReportingConflict) setConflictTarget(null);
+        }}
+        title={`席 #${conflictTarget?.seatNo ?? "-"} は使用中です`}
+        footer={
+          conflictTarget?.isOwnSession ? (
+            <>
+              <button
+                type="button"
+                className="rounded-full border px-5 py-2 text-[13px] font-bold"
+                style={{ borderColor: BORDER, background: "transparent", color: INK }}
+                onClick={() => setConflictTarget(null)}
+              >
+                閉じる
+              </button>
+              <button
+                type="button"
+                className="rounded-full border px-5 py-2 text-[13px] font-bold"
+                style={{ borderColor: BORDER, background: PINK, color: "#FFF8F6" }}
+                onClick={() => router.push("/player/session/active")}
+              >
+                自分の稼働を確認
+              </button>
+            </>
+          ) : (
+            <>
+              <button
+                type="button"
+                className="rounded-full border px-5 py-2 text-[13px] font-bold"
+                style={{ borderColor: BORDER, background: "transparent", color: INK }}
+                onClick={() => setConflictTarget(null)}
+                disabled={isReportingConflict}
+              >
+                別の席を選ぶ
+              </button>
+              <button
+                type="button"
+                className="rounded-full border px-5 py-2 text-[13px] font-bold disabled:opacity-50"
+                style={{ borderColor: BORDER, background: PINK, color: "#FFF8F6" }}
+                onClick={submitConflictReport}
+                disabled={isReportingConflict || !!conflictTarget?.conflictReported}
+              >
+                {isReportingConflict
+                  ? "報告中..."
+                  : conflictTarget?.conflictReported
+                    ? "店舗へ報告済み"
+                    : "終了押し忘れを報告"}
+              </button>
+            </>
+          )
+        }
+      >
+        {conflictTarget?.isOwnSession ? (
+          <div className="space-y-3 text-[13px]">
+            <p>この席は現在の自分の稼働で使用しています。</p>
+            <p className="opacity-60">
+              終了を押し忘れていた場合は、稼働画面から実際の終了時刻を申請すると席が解放されます。
+            </p>
+          </div>
+        ) : (
+          <div className="space-y-3 text-[13px]">
+            <p>別のプレイヤーの稼働が残っているため、この席では開始できません。</p>
+            <p className="opacity-60">
+              終了の押し忘れと思われる場合は店舗へ報告してください。店舗画面に重複警告が表示され、スタッフが確認して席を解放できます。
+            </p>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 }

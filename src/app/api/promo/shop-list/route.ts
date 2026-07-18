@@ -13,6 +13,7 @@ export async function GET() {
         promoApplication: {
           include: {
             player: { select: { screenName: true, realNameAlpha: true, email: true } },
+            promotion: { select: { title: true } },
           },
         },
       },
@@ -28,6 +29,8 @@ export async function GET() {
       application: {
         id: sa.promoApplication.id,
         playerId: sa.promoApplication.playerId,
+        promotionId: sa.promoApplication.promotionId,
+        promotionTitle: sa.promoApplication.promotion?.title ?? "従来のプロモ申込",
         countryId: sa.promoApplication.countryId,
         visitStartDate: sa.promoApplication.visitStartDate,
         visitEndDate: sa.promoApplication.visitEndDate,

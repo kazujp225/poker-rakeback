@@ -6,6 +6,8 @@ import { useMockStore } from "@/lib/mock-store/provider";
 import { DARK, INK, PINK, SURFACE_MUTED, headingEn, BORDER } from "@/lib/theme";
 import { useI18n } from "@/lib/i18n";
 import { getPlayerPointsSummary } from "@/lib/actions/points";
+import { PlayerHomePromotions } from "@/components/player/player-home-promotions";
+import { PlayerActivePromotions } from "@/components/player/player-active-promotions";
 import {
   formatJst,
   getActiveSessionOfPlayer,
@@ -270,6 +272,8 @@ export default function PlayerHomePage() {
           </p>
         </div>
 
+        <PlayerActivePromotions />
+
         {/* 終了日警告バナー */}
         {warnings.map((warn, i) => (
           <div
@@ -336,6 +340,8 @@ export default function PlayerHomePage() {
             </Link>
           )}
         </div>
+
+        <PlayerHomePromotions />
 
         {/* 未承認ポイント（ミッション）進行中表示 */}
         {isPlayerOnMission(state, playerId) && (() => {

@@ -3,8 +3,14 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
-import { getActiveSession, getPlayerSessionHistory } from "@/lib/actions/sessions";
-import { INK, PINK, SURFACE_MUTED, headingEn, BORDER } from "@/lib/theme";
+import {
+  getActiveSession,
+  getPlayerSessionHistory,
+  requestSessionEndCorrection,
+} from "@/lib/actions/sessions";
+import { INK, PINK, SURFACE_MUTED, headingEn, BORDER, inputCls } from "@/lib/theme";
+import { Modal } from "@/components/ui/modal";
+import { toast } from "@/components/ui/toaster";
 
 type ActiveSession = Awaited<ReturnType<typeof getActiveSession>>;
 type SessionHistory = Awaited<ReturnType<typeof getPlayerSessionHistory>>;
@@ -27,11 +33,26 @@ function formatMinutes(m: number) {
   return h > 0 ? `${h}時間${min}分` : `${min}分`;
 }
 
+function isoToLocalInput(iso: Date | string) {
+  const date = new Date(iso);
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+function localInputToIso(value: string) {
+  return new Date(value).toISOString();
+}
+
 export default function SessionIndexPage() {
   const { data: sessionData, status } = useSession();
+  const playerId = sessionData?.user?.role === "player" ? sessionData.user.id : "";
   const [active, setActive] = useState<ActiveSession>(null);
   const [history, setHistory] = useState<SessionHistory>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [correctionTarget, setCorrectionTarget] = useState<SessionHistory[number] | null>(null);
+  const [requestedEndAt, setRequestedEndAt] = useState("");
+  const [correctionReason, setCorrectionReason] = useState("");
+  const [isSubmittingCorrection, setIsSubmittingCorrection] = useState(false);
 
   useEffect(() => {
     if (status === "loading") return;
@@ -39,7 +60,6 @@ export default function SessionIndexPage() {
       setIsLoading(false);
       return;
     }
-    const playerId = sessionData.user.id;
     (async () => {
       setIsLoading(true);
       const [a, h] = await Promise.all([
@@ -68,6 +88,38 @@ export default function SessionIndexPage() {
         </div>
       </div>
     );
+  }
+
+  function openCorrectionRequest(session: SessionHistory[number]) {
+    setCorrectionTarget(session);
+    setRequestedEndAt(
+      isoToLocalInput(session.endedAt ?? new Date()),
+    );
+    setCorrectionReason("");
+  }
+
+  async function submitCorrectionRequest() {
+    if (!correctionTarget || !requestedEndAt) {
+      toast("修正後の終了時刻を入力してください", "warning");
+      return;
+    }
+
+    setIsSubmittingCorrection(true);
+    const result = await requestSessionEndCorrection({
+      sessionId: correctionTarget.id,
+      endedAt: localInputToIso(requestedEndAt),
+      reason: correctionReason,
+    });
+
+    if (result.success) {
+      const nextHistory = await getPlayerSessionHistory(playerId, 20);
+      setHistory(nextHistory);
+      setCorrectionTarget(null);
+      toast("終了時刻の修正を申請しました", "success");
+    } else {
+      toast(result.error ?? "修正申請に失敗しました", "danger");
+    }
+    setIsSubmittingCorrection(false);
   }
 
   return (
@@ -168,15 +220,125 @@ export default function SessionIndexPage() {
                 )}
               </div>
               <p className="text-[15px] font-bold mb-1">{s.room?.name}</p>
-              <div className="flex items-center gap-4 text-[13px] opacity-60">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] opacity-60">
                 <span>{s.currentRateLabel ?? "-"}</span>
                 <span className="tabular-nums">稼働 {formatMinutes(s.totalPlayMinutes ?? 0)}</span>
                 <span className="tabular-nums">休憩 {formatMinutes(s.totalBreakMinutes ?? 0)}</span>
               </div>
+              <div className="mt-2 text-[12px] tabular-nums" style={{ color: INK, opacity: 0.55 }}>
+                開始 {formatJst(s.startedAt)} ／ 終了 {s.endedAt ? formatJst(s.endedAt) : "-"}
+              </div>
+
+              {s.events[0] ? (
+                <div
+                  className="mt-4 rounded-[4px] border px-4 py-3"
+                  style={{ borderColor: "#D97706", background: "rgba(217,119,6,0.10)" }}
+                >
+                  <div className="flex items-center justify-between gap-3">
+                    <div>
+                      <p className="text-[11px] font-black" style={{ color: "#F59E0B" }}>
+                        終了時刻の修正を申請中
+                      </p>
+                      <p className="mt-1 text-[12px]">
+                        希望終了時刻: {formatJst(s.events[0].occurredAt)}
+                      </p>
+                    </div>
+                    <span
+                      className="rounded-full px-3 py-1 text-[9px] font-black tracking-[0.12em]"
+                      style={{ background: "#D97706", color: "#0B0E11" }}
+                    >
+                      PENDING
+                    </span>
+                  </div>
+                </div>
+              ) : (
+                <div className="mt-4 flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => openCorrectionRequest(s)}
+                    className="rounded-full border px-4 py-2 text-[11px] font-black transition-opacity hover:opacity-80"
+                    style={{ borderColor: BORDER, background: "transparent", color: INK }}
+                  >
+                    終了時刻の修正を申請
+                  </button>
+                </div>
+              )}
             </div>
           ))}
         </div>
       )}
+
+      <Modal
+        open={correctionTarget !== null}
+        onClose={() => {
+          if (!isSubmittingCorrection) setCorrectionTarget(null);
+        }}
+        title="終了時刻の修正を申請"
+        footer={
+          <>
+            <button
+              type="button"
+              className="rounded-full border px-5 py-2 text-[13px] font-bold"
+              style={{ borderColor: BORDER, background: "transparent", color: INK }}
+              onClick={() => setCorrectionTarget(null)}
+              disabled={isSubmittingCorrection}
+            >
+              キャンセル
+            </button>
+            <button
+              type="button"
+              className="rounded-full border px-5 py-2 text-[13px] font-bold disabled:opacity-50"
+              style={{ borderColor: BORDER, background: PINK, color: "#FFF8F6" }}
+              onClick={submitCorrectionRequest}
+              disabled={isSubmittingCorrection || !requestedEndAt}
+            >
+              {isSubmittingCorrection ? "申請中..." : "申請する"}
+            </button>
+          </>
+        }
+      >
+        {correctionTarget && (
+          <div className="space-y-4">
+            <div
+              className="rounded-[4px] border px-4 py-3 text-[12px]"
+              style={{ borderColor: BORDER, background: "rgba(255,255,255,0.02)" }}
+            >
+              <p className="font-bold">{correctionTarget.room?.name}</p>
+              <p className="mt-1 opacity-60">
+                現在の終了時刻: {correctionTarget.endedAt ? formatJst(correctionTarget.endedAt) : "-"}
+              </p>
+            </div>
+            <div>
+              <label className="mb-2 block text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>
+                修正後の終了時刻
+              </label>
+              <input
+                type="datetime-local"
+                value={requestedEndAt}
+                min={isoToLocalInput(correctionTarget.startedAt)}
+                max={isoToLocalInput(new Date())}
+                onChange={(event) => setRequestedEndAt(event.target.value)}
+                className={inputCls}
+                style={{ borderColor: BORDER, background: "transparent", color: INK }}
+              />
+            </div>
+            <div>
+              <label className="mb-2 block text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>
+                申請理由（任意）
+              </label>
+              <textarea
+                value={correctionReason}
+                onChange={(event) => setCorrectionReason(event.target.value)}
+                maxLength={500}
+                rows={3}
+                placeholder="終了時刻を修正する理由"
+                className={inputCls}
+                style={{ borderColor: BORDER, background: "transparent", color: INK }}
+              />
+            </div>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 }

@@ -213,7 +213,7 @@ function ContentForm({
       {/* 表示期間 */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <FormRow>
-          <FieldLabel>表示開始日</FieldLabel>
+          <FieldLabel>公開日</FieldLabel>
           <Input
             type="date"
             value={values.displayStart}
@@ -221,7 +221,7 @@ function ContentForm({
           />
         </FormRow>
         <FormRow>
-          <FieldLabel>表示終了日</FieldLabel>
+          <FieldLabel>公開終了日</FieldLabel>
           <Input
             type="date"
             value={values.displayEnd}
@@ -273,6 +273,7 @@ export default function AdminContentPage() {
   // モーダル管理
   const [addOpen, setAddOpen] = useState(false);
   const [editTarget, setEditTarget] = useState<ContentItem | null>(null);
+  const [unpublishTarget, setUnpublishTarget] = useState<ContentItem | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<ContentItem | null>(null);
 
   // フォーム
@@ -348,7 +349,8 @@ export default function AdminContentPage() {
     startTransition(async () => {
       const result = await setContentStatus(item.id, newStatus);
       if (result.success) {
-        toast("ステータスを変更しました", "success");
+        toast(newStatus === "draft" ? "非公開にしました" : "ステータスを変更しました", "success");
+        if (newStatus === "draft") setUnpublishTarget(null);
         await fetchItems();
       } else {
         toast(result.error ?? "変更に失敗しました", "danger");
@@ -465,7 +467,7 @@ export default function AdminContentPage() {
                         className="rounded px-2 py-1 text-[11px] font-bold transition-colors hover:bg-[#374151] disabled:opacity-40"
                         style={{ background: "#1F2937", color: "#9CA3AF" }}
                         disabled={isPending}
-                        onClick={() => handleStatusChange(item, "draft")}
+                        onClick={() => setUnpublishTarget(item)}
                       >
                         非公開
                       </button>
@@ -529,6 +531,18 @@ export default function AdminContentPage() {
       >
         <ContentForm values={formValues} onChange={setFormValues} />
       </Modal>
+
+      {/* ─── 非公開確認モーダル ───────────────────────────────────────── */}
+      <ConfirmModal
+        open={unpublishTarget !== null}
+        onClose={() => setUnpublishTarget(null)}
+        onConfirm={() =>
+          unpublishTarget && handleStatusChange(unpublishTarget, "draft")
+        }
+        title="コンテンツを非公開にしますか？"
+        description={`「${unpublishTarget?.title ?? ""}」を非公開にします。プレイヤー画面には表示されなくなります。`}
+        confirmLabel="非公開にする"
+      />
 
       {/* ─── 削除確認モーダル ─────────────────────────────────────────── */}
       <ConfirmModal

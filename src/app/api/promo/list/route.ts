@@ -8,6 +8,7 @@ export async function GET() {
     const rows = await db.promoApplication.findMany({
       include: {
         player: { select: { screenName: true, realNameAlpha: true, email: true } },
+        promotion: { select: { title: true } },
         shopApprovals: true,
       },
       orderBy: { createdAt: "desc" },
@@ -16,6 +17,8 @@ export async function GET() {
     const records = rows.map((r) => ({
       id: r.id,
       playerId: r.playerId,
+      promotionId: r.promotionId,
+      promotionTitle: r.promotion?.title ?? "従来のプロモ申込",
       countryId: r.countryId,
       passportImageKey: r.passportImageKey,
       flightTicketImageKey: r.flightTicketImageKey,

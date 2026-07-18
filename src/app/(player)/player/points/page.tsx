@@ -245,7 +245,7 @@ export default function PointsPage() {
             HISTORY
           </span>
           <h2 className="mt-3" style={{ ...headingEn, color: INK, fontSize: "clamp(22px, 7vw, 32px)" }}>
-            Ledger.
+            ポイント交換履歴
           </h2>
         </div>
 

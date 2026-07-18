@@ -44,6 +44,9 @@
 
 html,
 body {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: hidden;
   background-color: var(--color-background);
   color: var(--color-text-primary);
   font-family: var(--font-family-sans);
@@ -52,6 +55,13 @@ body {
   letter-spacing: 0.01em;
   -webkit-font-smoothing: antialiased;
   font-feature-settings: "kern" 1;
+}
+
+img,
+video,
+canvas,
+svg {
+  max-width: 100%;
 }
 
 h1,
@@ -229,27 +239,98 @@ h4 {
   background: transparent;
 }
 
-/* Keep row actions reachable without horizontal scrolling on narrow screens. */
-@media (max-width: 639px) {
-  .data-table-sticky-actions th:last-child,
-  .data-table-sticky-actions td:last-child {
-    position: sticky;
-    right: 0;
+/* Tables become labelled cards on narrow screens. No horizontal scroll needed. */
+@media (max-width: 900px) {
+  .data-table-shell {
+    overflow-x: hidden !important;
+    border: 0;
+    background: transparent;
+  }
+
+  .data-table-responsive,
+  .data-table-responsive tbody {
+    display: block;
+    width: 100%;
+  }
+
+  .data-table-responsive thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
     white-space: nowrap;
-    box-shadow: -8px 0 12px rgba(11, 14, 17, 0.72);
+    border: 0;
   }
 
-  .data-table-sticky-actions th:last-child {
-    z-index: 4;
-    background: #22262E;
-  }
-
-  .data-table-sticky-actions td:last-child {
-    z-index: 2;
+  .data-table-responsive tbody tr {
+    display: block;
+    width: 100%;
+    margin-bottom: 0.75rem;
+    padding: 0.5rem 0.75rem;
+    overflow: hidden;
+    border: 1px solid #2A2E36;
+    border-radius: 3px;
     background: #0B0E11;
   }
 
-  .data-table-sticky-actions tbody tr:hover td:last-child {
+  .data-table-responsive tbody tr:hover {
     background: #2A2E36;
+  }
+
+  .data-table-responsive tbody td {
+    position: static !important;
+    display: grid;
+    width: 100%;
+    grid-template-columns: minmax(84px, 34%) minmax(0, 1fr);
+    align-items: start;
+    gap: 0.75rem;
+    padding: 0.55rem 0;
+    overflow-wrap: anywhere;
+    white-space: normal !important;
+    text-align: left !important;
+    box-shadow: none !important;
+    background: transparent !important;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  }
+
+  .data-table-responsive tbody td:last-child {
+    border-bottom: 0;
+  }
+
+  .data-table-responsive tbody td::before {
+    min-width: 0;
+    content: attr(data-label);
+    color: #E5E7EB;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+
+  .data-table-responsive tbody td > * {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .data-table-responsive tbody td .flex {
+    flex-wrap: wrap;
+  }
+
+  .data-table-responsive .data-table-empty-row {
+    padding: 0;
+  }
+
+  .data-table-responsive .data-table-empty-row td {
+    display: block;
+    padding: 2rem 0.75rem;
+    text-align: center !important;
+    border-bottom: 0;
+  }
+
+  .data-table-responsive .data-table-empty-row td::before {
+    display: none;
   }
 }

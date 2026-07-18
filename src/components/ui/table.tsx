@@ -16,6 +16,15 @@ import {
 
 const DEFAULT_PAGE_SIZES = [10, 25, 50] as const;
 
+function nodeText(node: ReactNode): string {
+  if (typeof node === "string" || typeof node === "number") return String(node);
+  if (Array.isArray(node)) return node.map(nodeText).join("");
+  if (isValidElement<{ children?: ReactNode }>(node)) {
+    return nodeText(node.props.children);
+  }
+  return "";
+}
+
 type DataTableProps = HTMLAttributes<HTMLTableElement> & {
   paginated?: boolean;
   stickyActions?: boolean;
@@ -38,6 +47,21 @@ export function DataTable({
   const body = tableChildren.find(
     (child) => isValidElement(child) && child.type === TBody
   ) as ReactElement<{ children?: ReactNode }> | undefined;
+  const head = tableChildren.find(
+    (child) => isValidElement(child) && child.type === THead
+  ) as ReactElement<{ children?: ReactNode }> | undefined;
+  const headRow = head
+    ? Children.toArray(head.props.children).find(
+        (child) => isValidElement(child) && child.type === TR
+      ) as ReactElement<{ children?: ReactNode }> | undefined
+    : undefined;
+  const headerLabels = headRow
+    ? Children.toArray(headRow.props.children)
+        .filter((cell) => isValidElement(cell) && cell.type === TH)
+        .map((cell) =>
+          nodeText((cell as ReactElement<{ children?: ReactNode }>).props.children).trim()
+        )
+    : [];
   const bodyRows = body ? Children.toArray(body.props.children) : [];
   const dataRows = bodyRows.filter(
     (row) => !(isValidElement(row) && row.type === EmptyRow)
@@ -56,20 +80,31 @@ export function DataTable({
   const visibleRows = totalRows === 0
     ? bodyRows
     : dataRows.slice((safePage - 1) * pageSize, safePage * pageSize);
-  const renderedChildren = paginated && body
+  const responsiveRows = visibleRows.map((row) => {
+    if (!isValidElement<{ children?: ReactNode }>(row) || row.type !== TR) return row;
+    const cells = Children.toArray(row.props.children).map((cell, index) => {
+      if (!isValidElement(cell) || cell.type !== TD) return cell;
+      return cloneElement(
+        cell as ReactElement<TdHTMLAttributes<HTMLTableCellElement>>,
+        { "data-label": headerLabels[index] ?? "" } as TdHTMLAttributes<HTMLTableCellElement>,
+      );
+    });
+    return cloneElement(row, undefined, cells);
+  });
+  const renderedChildren = body
     ? tableChildren.map((child) =>
-        child === body ? cloneElement(body, undefined, visibleRows) : child
+        child === body ? cloneElement(body, undefined, responsiveRows) : child
       )
     : children;
   const firstVisible = totalRows === 0 ? 0 : (safePage - 1) * pageSize + 1;
   const lastVisible = Math.min(safePage * pageSize, totalRows);
 
   return (
-    <div>
-      <div className="overflow-x-auto max-w-full border border-[#2A2E36] rounded-[3px] bg-transparent">
+    <div className="min-w-0 max-w-full">
+      <div className="data-table-shell overflow-x-hidden max-w-full border border-[#2A2E36] rounded-[3px] bg-transparent">
         <table
           className={cn(
-            "w-full text-[13px] sm:text-[14px]",
+            "data-table-responsive w-full table-fixed text-[13px] sm:text-[14px]",
             stickyActions && "data-table-sticky-actions",
             className
           )}
@@ -83,8 +118,8 @@ export function DataTable({
           <span className="tabular-nums">
             {firstVisible}〜{lastVisible} / {totalRows}件
           </span>
-          <div className="flex items-center gap-2">
-            <label className="flex items-center gap-2">
+          <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
+            <label className="flex min-w-0 items-center gap-2">
               <span>表示件数</span>
               <select
                 aria-label="表示件数"
@@ -140,7 +175,7 @@ export function TH({ className, ...props }: ThHTMLAttributes<HTMLTableCellElemen
   return (
     <th
       className={cn(
-        "text-left px-2 sm:px-3 h-11 font-bold text-[#E5E7EB] whitespace-nowrap text-[12px] sm:text-[13px]",
+        "text-left px-2 sm:px-3 h-11 font-bold text-[#E5E7EB] whitespace-normal break-words text-[12px] sm:text-[13px]",
         className
       )}
       {...props}
@@ -149,13 +184,13 @@ export function TH({ className, ...props }: ThHTMLAttributes<HTMLTableCellElemen
 }
 
 export function TD({ className, ...props }: TdHTMLAttributes<HTMLTableCellElement>) {
-  return <td className={cn("px-2 sm:px-3 py-2 text-[#9CA3AF] text-[12px] sm:text-[13px]", className)} {...props} />;
+  return <td className={cn("px-2 sm:px-3 py-2 text-[#9CA3AF] break-words text-[12px] sm:text-[13px]", className)} {...props} />;
 }
 
 export function EmptyRow({ colSpan, children }: { colSpan: number; children?: React.ReactNode }) {
   return (
-    <tr>
-      <td colSpan={colSpan} className="px-3 py-8 text-center text-[#6B7280] text-[14px]">
+    <tr className="data-table-empty-row">
+      <td data-label="" colSpan={colSpan} className="px-3 py-8 text-center text-[#6B7280] text-[14px]">
         {children ?? "データがありません"}
       </td>
     </tr>

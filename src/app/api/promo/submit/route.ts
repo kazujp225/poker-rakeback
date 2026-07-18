@@ -20,6 +20,7 @@ export async function POST(req: NextRequest) {
 
     const formData = await req.formData();
     const realName = formData.get("realName") as string;
+    const promotionId = formData.get("promotionId") as string;
     const countryId = formData.get("countryId") as string;
     const visitStartDate = formData.get("visitStartDate") as string;
     const visitEndDate = formData.get("visitEndDate") as string;
@@ -34,8 +35,25 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    if (!countryId || !visitStartDate || !visitEndDate) {
+    if (!promotionId || !countryId || !visitStartDate || !visitEndDate) {
       return NextResponse.json({ error: "必須項目が不足しています" }, { status: 400 });
+    }
+    const isoDatePattern = /^\d{4}-\d{2}-\d{2}$/;
+    if (!isoDatePattern.test(visitStartDate) || !isoDatePattern.test(visitEndDate)) {
+      return NextResponse.json({ error: "日付形式が正しくありません" }, { status: 400 });
+    }
+    if (visitEndDate <= visitStartDate) {
+      return NextResponse.json(
+        { error: "終了日は開始日より後にしてください" },
+        { status: 400 },
+      );
+    }
+    const todayString = new Date().toISOString().slice(0, 10);
+    if (visitStartDate < todayString) {
+      return NextResponse.json(
+        { error: "訪問予定日は今日以降を指定してください" },
+        { status: 400 },
+      );
     }
     if (!passportFile || !flightFile) {
       return NextResponse.json({ error: "パスポートとフライトチケットの画像は必須です" }, { status: 400 });
@@ -48,6 +66,50 @@ export async function POST(req: NextRequest) {
       if (file.size > MAX_FILE_SIZE) {
         return NextResponse.json({ error: `${label}: 10MB以下にしてください` }, { status: 400 });
       }
+    }
+
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const country = await db.country.findFirst({
+      where: { id: countryId, status: "active" },
+      select: { id: true },
+    });
+    if (!country) {
+      return NextResponse.json({ error: "訪問予定国が見つかりません" }, { status: 400 });
+    }
+
+    const promotion = await db.contentItem.findFirst({
+      where: {
+        id: promotionId,
+        kind: "promo",
+        status: "active",
+        AND: [
+          { OR: [{ displayStart: null }, { displayStart: { lte: today } }] },
+          { OR: [{ displayEnd: null }, { displayEnd: { gte: today } }] },
+        ],
+      },
+      select: { id: true },
+    });
+    if (!promotion) {
+      return NextResponse.json(
+        { error: "このプロモーションは現在申し込めません" },
+        { status: 404 },
+      );
+    }
+
+    const existing = await db.promoApplication.findFirst({
+      where: {
+        playerId,
+        promotionId,
+        adminStatus: { in: ["pending", "approved"] },
+      },
+      select: { id: true },
+    });
+    if (existing) {
+      return NextResponse.json(
+        { error: "このプロモーションにはすでに申し込み済みです" },
+        { status: 409 },
+      );
     }
 
     const uid = nanoid(12);
@@ -79,6 +141,7 @@ export async function POST(req: NextRequest) {
       const created = await tx.promoApplication.create({
         data: {
           playerId,
+          promotionId,
           countryId,
           passportImageKey: passportKey,
           flightTicketImageKey: flightKey,

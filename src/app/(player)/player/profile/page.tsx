@@ -6,7 +6,6 @@ import { useMockStore } from "@/lib/mock-store/provider";
 import { INK, PINK, SURFACE_MUTED, headingEn, BORDER, inputCls } from "@/lib/theme";
 import { toast } from "@/components/ui/toaster";
 import { MockResetButton } from "@/components/mock-reset-button";
-import { Tier2Card } from "./_components/tier2-card";
 import { PlayerCardsCard } from "./_components/player-cards-card";
 import { registerPlayerCard } from "@/lib/actions/player-cards";
 import { completeInitialRegistration, getMyPlayerProfile } from "@/lib/actions/players";
@@ -19,8 +18,6 @@ export default function ProfilePage() {
   const { auth } = state;
 
   const [player, setPlayer] = useState<any>(null);
-  const [application, setApplication] = useState<any>(null);
-  const [shopApprovals, setShopApprovals] = useState<any[]>([]);
   const [approvedRooms, setApprovedRooms] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [initialValues, setInitialValues] = useState({
@@ -67,16 +64,6 @@ export default function ProfilePage() {
         });
       }
       setApprovedRooms(approvedRoomsData);
-
-      const res = await fetch("/api/promo/me");
-      const promoData = await res.json();
-      if (promoData?.application) {
-        setApplication(promoData.application);
-        setShopApprovals(promoData.application.shopApprovals ?? []);
-      } else {
-        setApplication(null);
-        setShopApprovals([]);
-      }
     } catch (e) {
       toast(getProfileErrorMsg(), "danger");
     } finally {
@@ -106,7 +93,7 @@ export default function ProfilePage() {
     return "登録の進捗と任意設定";
   };
 
-  const stepLabels = [t("step_pre_reg"), t("step_promo"), t("step_card")];
+  const stepLabels = [t("step_pre_reg"), t("step_card")];
   const initialRegistrationComplete = Boolean(player.dateOfBirth);
 
   const getCompletedText = () => {
@@ -154,12 +141,6 @@ export default function ProfilePage() {
           <span className="text-[12px] opacity-30">&rarr;</span>
           <StepBadge
             label={stepLabels[1]}
-            active={player.registrationStage !== "tier1"}
-            done={player.registrationStage === "tier2_approved" || player.registrationStage === "tier3"}
-          />
-          <span className="text-[12px] opacity-30">&rarr;</span>
-          <StepBadge
-            label={stepLabels[2]}
             active={player.registrationStage === "tier2_approved" || player.registrationStage === "tier3"}
             done={player.registrationStage === "tier3"}
           />
@@ -287,13 +268,6 @@ export default function ProfilePage() {
           </div>
         </form>
       </div>
-
-      {/* Stage 2: Promo application */}
-      <Tier2Card
-        player={player}
-        application={application}
-        shopApprovals={shopApprovals}
-      />
 
       {/* Optional: Player cards */}
       <PlayerCardsCard

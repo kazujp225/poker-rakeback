@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 
-// 30秒キャッシュ（同じデータを繰り返しSupabaseから取らない）
-export const revalidate = 30;
+// 管理画面で公開した内容をプレイヤー画面へ即時反映する
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
 
 export async function GET() {
   try {

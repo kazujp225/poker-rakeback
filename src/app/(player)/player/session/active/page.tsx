@@ -64,6 +64,7 @@ function labelOf(t: string) {
     case "end": return "終了";
     case "force_end": return "強制終了";
     case "end_request": return "終了時刻修正依頼";
+    case "seat_conflict_report": return "席の重複報告";
     default: return t;
   }
 }
@@ -251,9 +252,9 @@ export default function ActiveSessionPage() {
       reason: endRequestReason,
     });
     if (r.success) {
-      toast("終了時刻の修正依頼を申請しました", "success");
+      toast("終了時刻の修正を申請し、席を解放しました", "success");
       setEndRequestOpen(false);
-      await fetchSession();
+      router.push("/player/session");
     } else {
       toast(r.error, "danger");
     }
@@ -486,7 +487,9 @@ export default function ActiveSessionPage() {
               style={{ borderColor: BORDER, background: "transparent", color: INK }}
             />
           </div>
-          <p className="text-[11px] opacity-55">申請後、店舗または管理者の確認が完了するまで稼働中として扱われます。</p>
+          <p className="text-[11px] opacity-55">
+            申請するとこの稼働は仮終了し、席がすぐに解放されます。終了時刻とポイントは店舗または管理者の確認後に確定します。
+          </p>
         </div>
       </Modal>
     </div>

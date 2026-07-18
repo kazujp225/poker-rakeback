@@ -116,8 +116,10 @@ export default function ShopSessionsPage() {
                 </TD>
                 <TD>
                   <StatusTag tone={statusTone[s.status] ?? "neutral"}>{statusLabel[s.status] ?? s.status}</StatusTag>
-                  {s.endRequestAt && ["active", "on_break"].includes(s.status) && (
-                    <div className="mt-1 text-[10px] font-bold text-[#D97706]">終了時刻修正依頼</div>
+                  {s.endRequestAt && (
+                    <div className="mt-1 text-[10px] font-bold text-[#D97706]">
+                      終了時刻修正依頼: {formatJst(s.endRequestAt)}
+                    </div>
                   )}
                 </TD>
                 <TD className="text-right">

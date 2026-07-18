@@ -24,7 +24,7 @@ export function PlayerCardsCard({
       style={{ borderColor: `${BORDER}66`, background: "transparent" }}
     >
       <div className="flex items-center justify-between gap-3 mb-2">
-        <p className="text-[10px] font-black tracking-[0.16em]" style={{ color: PINK }}>STEP 3</p>
+        <p className="text-[10px] font-black tracking-[0.16em]" style={{ color: PINK }}>STEP 2</p>
         <span
           className="inline-block rounded-full border px-2.5 py-0.5 text-[10px] font-bold"
           style={{ borderColor: `${BORDER}99`, color: `${INK}99` }}
