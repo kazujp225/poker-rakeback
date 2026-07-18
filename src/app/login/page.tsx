@@ -118,13 +118,13 @@ function LoginPageInner() {
     }
   }
 
-  function quickSignIn(demoEmail: string) {
-    handleLogin(demoEmail, "password123");
-  }
-
   function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     handleLogin(email, password);
+  }
+
+  function quickSignIn(demoEmail: string) {
+    handleLogin(demoEmail, "password123");
   }
 
   const getRoleLabel = (opt: { label: string; labelEn: string }) => {
