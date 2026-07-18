@@ -7,6 +7,7 @@
     "postinstall": "prisma generate",
     "build": "prisma generate && next build",
     "build:sites": "opennextjs-cloudflare build",
+    "preview:sites": "opennextjs-cloudflare preview",
     "start": "next start",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
