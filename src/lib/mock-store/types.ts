@@ -210,10 +210,32 @@ export type PointRule = {
   campaignId: string;
   type: PointRuleType;
   targetRoomId?: string;
+  targetRoomIds?: string[];
   targetRateLabel?: string;
   params:
-    | { minutesPerPoint: number; pointsPerUnit: number }
-    | { thresholdMinutes: number; bonusPoints: number };
+    | {
+        minutesPerPoint: number;
+        pointsPerUnit: number;
+        targetRoomIds?: string[];
+        tiers?: {
+          minHours: number;
+          intervalMinutes: number;
+          points: number;
+          specialReward?: string;
+        }[];
+      }
+    | {
+        thresholdMinutes: number;
+        bonusPoints: number;
+        targetRoomIds?: string[];
+        milestones?: { thresholdHours: number; points: number }[];
+        loop?: {
+          enabled: boolean;
+          startHours: number;
+          intervalHours: number;
+          points: number;
+        };
+      };
   status: "active" | "inactive";
   createdAt: string;
 };
@@ -320,6 +342,14 @@ export type Promotion = {
   displayEnd: string;
   period?: string;           // 詳細ページに表示する開催期間（表示用文字列）
   rooms?: string;            // 対象店舗（promo の場合）
+  targetAllRooms?: boolean;
+  targetRoomIds?: string[];
+  targetRooms?: Array<{
+    id: string;
+    name: string;
+    countryId: string;
+    countryName: string;
+  }>;
   terms?: string[];          // 注意事項（箇条書き）
   sortOrder: number;
   status: "draft" | "active" | "archived";

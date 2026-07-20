@@ -1,0 +1,264 @@
+"use client";
+
+import Link from "next/link";
+import { useCallback, useEffect, useState, useTransition } from "react";
+import {
+  approveSessionCorrectionRequest,
+  getPendingSessionCorrectionRequests,
+  type AdminSessionCorrectionRequest,
+} from "@/lib/actions/sessions";
+import { formatJst } from "@/lib/mock-store/selectors";
+import { PageContainer, PageHeader } from "@/components/ui/page";
+import { Button } from "@/components/ui/button";
+import { Modal } from "@/components/ui/modal";
+import { StatusTag } from "@/components/ui/status-tag";
+import { toast } from "@/components/ui/toaster";
+
+function formatDuration(totalMinutes: number) {
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+  return `${hours}時間${minutes}分`;
+}
+
+function formatDifference(minutes: number) {
+  if (minutes === 0) return "変更なし";
+  const sign = minutes > 0 ? "+" : "-";
+  return `${sign}${formatDuration(Math.abs(minutes))}`;
+}
+
+function DifferenceText({ minutes }: { minutes: number }) {
+  const color =
+    minutes > 0
+      ? "text-[#FBBF24]"
+      : minutes < 0
+        ? "text-[#93B5FF]"
+        : "text-[#9CA3AF]";
+  return <span className={`font-bold tabular-nums ${color}`}>{formatDifference(minutes)}</span>;
+}
+
+export default function AdminSessionCorrectionsPage() {
+  const [requests, setRequests] = useState<AdminSessionCorrectionRequest[]>([]);
+  const [approveTarget, setApproveTarget] =
+    useState<AdminSessionCorrectionRequest | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [isPending, startTransition] = useTransition();
+
+  const loadRequests = useCallback(async () => {
+    try {
+      const rows = await getPendingSessionCorrectionRequests();
+      setRequests(rows);
+    } catch {
+      toast("稼働時間修正申請の読み込みに失敗しました", "danger");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadRequests();
+  }, [loadRequests]);
+
+  function handleApprove() {
+    if (!approveTarget) return;
+
+    startTransition(async () => {
+      const result = await approveSessionCorrectionRequest(approveTarget.id);
+      if (!result.success) {
+        toast(result.error, "danger");
+        return;
+      }
+
+      toast("稼働時間の修正申請を承認しました", "success");
+      setApproveTarget(null);
+      await loadRequests();
+    });
+  }
+
+  return (
+    <PageContainer>
+      <PageHeader
+        title="稼働時間修正申請"
+        description="プレイヤーから届いた終了時刻の修正申請を確認・承認します"
+        actions={
+          <StatusTag tone={requests.length > 0 ? "warning" : "success"}>
+            承認待ち {requests.length}件
+          </StatusTag>
+        }
+      />
+
+      {loading ? (
+        <p className="py-10 text-center text-[13px] text-[#6B7280]">読み込み中...</p>
+      ) : requests.length === 0 ? (
+        <div className="rounded-[3px] border border-[#2A2E36] px-4 py-10 text-center text-[14px] text-[#6B7280]">
+          承認待ちの稼働時間修正申請はありません
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {requests.map((request) => (
+            <section
+              key={request.id}
+              className="rounded-[3px] border border-[#374151] p-4"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="font-bold text-[#E5E7EB]">
+                    {request.player.screenName}
+                  </div>
+                  <div className="text-[12px] text-[#9CA3AF]">
+                    {request.player.realNameAlpha || "-"} / {request.player.email}
+                  </div>
+                </div>
+                <StatusTag tone="warning">承認待ち</StatusTag>
+              </div>
+
+              <div className="mt-3 border-t border-[#2A2E36] pt-3">
+                <div className="font-bold text-[#E5E7EB]">{request.room.name}</div>
+                <div className="mt-0.5 text-[12px] text-[#6B7280]">
+                  {request.table?.name ?? "テーブル未設定"}
+                  {request.seatNo ? ` / 席 #${request.seatNo}` : ""}
+                  {request.rateLabel ? ` / ${request.rateLabel}` : ""}
+                </div>
+              </div>
+
+              <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                <div className="rounded-[3px] bg-[#14171C] p-3">
+                  <div className="text-[10px] font-bold text-[#6B7280]">現在の記録</div>
+                  <div className="mt-1 whitespace-nowrap text-[12px]">
+                    終了 {request.currentEndedAt ? formatJst(request.currentEndedAt) : "-"}
+                  </div>
+                  <div className="mt-1 font-bold tabular-nums text-[#E5E7EB]">
+                    稼働 {formatDuration(request.currentPlayMinutes)}
+                  </div>
+                  <div className="text-[11px] text-[#6B7280]">
+                    休憩 {formatDuration(request.currentBreakMinutes)}
+                  </div>
+                </div>
+                <div className="rounded-[3px] border border-[#E8192C66] bg-[#E8192C0A] p-3">
+                  <div className="text-[10px] font-bold text-[#F87171]">申請内容</div>
+                  <div className="mt-1 whitespace-nowrap text-[12px] font-bold text-[#FBBF24]">
+                    終了 {formatJst(request.requestedEndedAt)}
+                  </div>
+                  <div className="mt-1 font-bold tabular-nums text-[#E5E7EB]">
+                    稼働 {formatDuration(request.requestedPlayMinutes)}
+                  </div>
+                  <div className="text-[11px] text-[#6B7280]">
+                    休憩 {formatDuration(request.requestedBreakMinutes)}
+                  </div>
+                </div>
+              </div>
+
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-[3px] bg-[#22262E] px-3 py-2">
+                <span className="text-[11px] font-bold text-[#9CA3AF]">稼働時間差</span>
+                <DifferenceText minutes={request.playMinutesDifference} />
+              </div>
+              <div className="mt-3">
+                <div className="text-[10px] font-bold text-[#6B7280]">申請理由</div>
+                <p className="mt-1 whitespace-pre-wrap text-[13px] text-[#E5E7EB]">
+                  {request.reason}
+                </p>
+                <div className="mt-1 text-[11px] text-[#6B7280]">
+                  申請日時 {formatJst(request.requestedAt)}
+                </div>
+              </div>
+
+              <Button
+                className="mt-4"
+                fullWidth
+                onClick={() => setApproveTarget(request)}
+              >
+                内容を確認して承認
+              </Button>
+            </section>
+          ))}
+        </div>
+      )}
+
+      <Modal
+        open={approveTarget !== null}
+        onClose={() => {
+          if (!isPending) setApproveTarget(null);
+        }}
+        title="稼働時間修正申請を承認"
+        maxWidth="max-w-2xl"
+        footer={
+          <>
+            <Button
+              variant="ghost"
+              disabled={isPending}
+              onClick={() => setApproveTarget(null)}
+            >
+              キャンセル
+            </Button>
+            <Button disabled={isPending} onClick={handleApprove}>
+              {isPending ? "承認処理中..." : "この内容で承認"}
+            </Button>
+          </>
+        }
+      >
+        {approveTarget && (
+          <div className="space-y-5 pb-3">
+            <div className="rounded-[3px] border border-[#374151] p-4">
+              <div className="font-bold text-[#E5E7EB]">
+                {approveTarget.player.screenName}
+              </div>
+              <div className="mt-1 text-[12px]">
+                {approveTarget.room.name} / {approveTarget.table?.name ?? "テーブル未設定"}
+                {approveTarget.seatNo ? ` / 席 #${approveTarget.seatNo}` : ""}
+              </div>
+              <Link
+                href={`/admin/players/${approveTarget.player.id}`}
+                className="mt-2 inline-block text-[12px] font-bold text-[#93B5FF] hover:underline"
+              >
+                プレイヤー詳細を見る →
+              </Link>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="rounded-[3px] border border-[#374151] p-4">
+                <div className="text-[11px] font-bold text-[#6B7280]">現在の記録</div>
+                <div className="mt-2 text-[#E5E7EB]">
+                  終了 {approveTarget.currentEndedAt ? formatJst(approveTarget.currentEndedAt) : "-"}
+                </div>
+                <div className="mt-2 text-lg font-bold tabular-nums text-[#E5E7EB]">
+                  稼働 {formatDuration(approveTarget.currentPlayMinutes)}
+                </div>
+                <div className="text-[12px]">
+                  休憩 {formatDuration(approveTarget.currentBreakMinutes)}
+                </div>
+              </div>
+              <div className="rounded-[3px] border border-[#E8192C] bg-[#E8192C0A] p-4">
+                <div className="text-[11px] font-bold text-[#F87171]">承認後</div>
+                <div className="mt-2 font-bold text-[#FBBF24]">
+                  終了 {formatJst(approveTarget.requestedEndedAt)}
+                </div>
+                <div className="mt-2 text-lg font-bold tabular-nums text-[#E5E7EB]">
+                  稼働 {formatDuration(approveTarget.requestedPlayMinutes)}
+                </div>
+                <div className="text-[12px]">
+                  休憩 {formatDuration(approveTarget.requestedBreakMinutes)}
+                </div>
+              </div>
+            </div>
+
+            <div className="rounded-[3px] bg-[#22262E] p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-[12px] font-bold text-[#9CA3AF]">稼働時間の差</span>
+                <DifferenceText minutes={approveTarget.playMinutesDifference} />
+              </div>
+              <div className="mt-3 border-t border-[#374151] pt-3">
+                <div className="text-[11px] font-bold text-[#6B7280]">申請理由</div>
+                <p className="mt-1 whitespace-pre-wrap text-[#E5E7EB]">
+                  {approveTarget.reason}
+                </p>
+              </div>
+            </div>
+
+            <p className="text-[12px] leading-5 text-[#9CA3AF]">
+              承認するとセッションの終了時刻・稼働時間・休憩時間を更新し、未確定ポイントを再計算します。
+            </p>
+          </div>
+        )}
+      </Modal>
+    </PageContainer>
+  );
+}

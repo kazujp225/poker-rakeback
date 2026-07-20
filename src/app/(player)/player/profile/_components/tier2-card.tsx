@@ -69,8 +69,6 @@ export function Tier2Card({
   } : null);
 
   const hasActive = effectiveApp !== null;
-  const approvedCount = effectiveApp?.shopApprovals.filter((sa) => sa.shopStatus === "approved").length ?? 0;
-  const totalCount = effectiveApp?.shopApprovals.length ?? 0;
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -165,7 +163,7 @@ export function Tier2Card({
         </span>
       </div>
       <h3 className="text-[18px] font-bold mb-1">プロモ申込</h3>
-      <p className="text-[13px] opacity-50 mb-4">本名・パスポート画像・航空券画像を提出し、管理者承認と対象店舗の認証を受けます</p>
+      <p className="text-[13px] opacity-50 mb-4">本名・パスポート画像・航空券画像を提出し、管理者の承認を受けます</p>
 
       {hasActive && effectiveApp ? (
         <div className="space-y-4">
@@ -187,7 +185,9 @@ export function Tier2Card({
                     {isApproved ? "✓ 管理者承認完了" : "⏳ 管理者審査中"}
                   </p>
                   <p className="text-[13px]" style={{ color: INK }}>
-                    店舗認証: <strong>{approvedCount}/{totalCount} 店舗</strong>
+                    {isApproved
+                      ? "管理者によるプロモ審査が完了しました"
+                      : "管理者が申込内容を確認しています"}
                   </p>
                 </div>
                 <span
@@ -199,37 +199,6 @@ export function Tier2Card({
               </div>
             );
           })()}
-          {effectiveApp.shopApprovals.length > 0 && (
-            <div>
-              <p className="text-[10px] font-black tracking-[0.18em] mb-2" style={{ color: PINK }}>SHOP APPROVALS</p>
-              <div className="rounded-[3px] border overflow-hidden" style={{ borderColor: BORDER + "30" }}>
-                {effectiveApp.shopApprovals.map((sa) => {
-                  const room = state.rooms.find((r) => r.id === sa.roomId);
-                  const badge =
-                    sa.shopStatus === "approved"
-                      ? { text: "承認", bg: "#e6f9ec", fg: "#00772f" }
-                      : sa.shopStatus === "pending"
-                      ? { text: "認証待ち", bg: SURFACE_MUTED, fg: INK }
-                      : { text: `却下${sa.rejectReason ? `（${sa.rejectReason}）` : ""}`, bg: "#fce4ec", fg: "#c62828" };
-                  return (
-                    <div
-                      key={sa.id}
-                      className="flex items-center justify-between px-4 py-3 border-b last:border-b-0"
-                      style={{ borderColor: BORDER + "15" }}
-                    >
-                      <span className="text-[14px]">{room?.name ?? sa.roomId}</span>
-                      <span
-                        className="inline-block rounded-full px-3 py-0.5 text-[10px] font-black tracking-[0.18em]"
-                        style={{ background: badge.bg, color: badge.fg }}
-                      >
-                        {badge.text}
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
         </div>
       ) : (
         <form onSubmit={handleSubmit} className="space-y-4">

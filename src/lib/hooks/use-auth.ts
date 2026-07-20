@@ -11,6 +11,7 @@ type AuthUser = {
   name: string
   role: Role
   scopeId?: string
+  isDemo?: boolean
 }
 
 export function useAuth() {
@@ -24,12 +25,14 @@ export function useAuth() {
         name: session.user.name ?? "",
         role: (session.user as AuthUser).role,
         scopeId: (session.user as AuthUser).scopeId,
+        isDemo: (session.user as AuthUser).isDemo,
       }
     : null
 
   const signOut = useCallback(async () => {
     await nextAuthSignOut({ redirect: false })
-    router.push("/login")
+    router.replace("/")
+    router.refresh()
   }, [router])
 
   return {

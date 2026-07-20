@@ -417,6 +417,8 @@ model ContentItem {
   displayEnd   DateTime?
   sortOrder    Int       @default(1)
   status       String    @default("draft") // draft | active | archived
+  targetAllRooms Boolean @default(true)
+  targetRoomIds  String[] @default([])
   createdBy    String?
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt

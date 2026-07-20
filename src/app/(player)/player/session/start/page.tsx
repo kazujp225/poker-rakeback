@@ -149,7 +149,7 @@ export default function SessionStartPage() {
         <h1 className="text-[40px] md:text-[56px] leading-none mb-6" style={headingEn}>Start</h1>
         <div className="rounded-[6px] border px-6 py-5" style={{ borderColor: BORDER, background: "transparent" }}>
           <p className="text-[10px] font-black tracking-[0.18em] mb-1" style={{ color: PINK }}>WARNING</p>
-          <p className="text-[14px]">承認済みの店舗がありません。プロモ申込を送信し、管理者承認と店舗認証を受けてください。</p>
+          <p className="text-[14px]">利用できる店舗がありません。プロモ申込を送信し、管理者の承認を受けてください。</p>
         </div>
       </div>
     );

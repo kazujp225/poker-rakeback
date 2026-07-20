@@ -7,7 +7,7 @@ export function PageContainer({
   className?: string;
   children: React.ReactNode;
 }) {
-  return <div className={cn("px-4 py-5 overflow-hidden", className)}>{children}</div>;
+  return <div className={cn("min-w-0 px-4 py-5", className)}>{children}</div>;
 }
 
 export function PageHeader({

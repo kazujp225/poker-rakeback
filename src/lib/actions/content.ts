@@ -24,6 +24,9 @@ export type ContentItem = {
   displayEnd: string | null
   sortOrder: number
   status: "draft" | "active" | "archived"
+  targetAllRooms: boolean
+  targetRoomIds: string[]
+  targetRoomNames: string[]
   createdBy: string | null
   createdAt: string
   updatedAt: string
@@ -43,10 +46,12 @@ function rowToContentItem(row: {
   displayEnd: Date | null
   sortOrder: number
   status: string
+  targetAllRooms: boolean
+  targetRoomIds: string[]
   createdBy: string | null
   createdAt: Date
   updatedAt: Date
-}): ContentItem {
+}, roomNames: Map<string, string>): ContentItem {
   return {
     id: row.id,
     kind: (row.kind ?? "promo") as "promo" | "ad",
@@ -61,10 +66,29 @@ function rowToContentItem(row: {
     displayEnd: row.displayEnd ? row.displayEnd.toISOString().slice(0, 10) : null,
     sortOrder: row.sortOrder,
     status: (row.status ?? "draft") as "draft" | "active" | "archived",
+    targetAllRooms: row.targetAllRooms,
+    targetRoomIds: row.targetRoomIds,
+    targetRoomNames: row.targetRoomIds.map((id) => roomNames.get(id) ?? id),
     createdBy: row.createdBy,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   }
+}
+
+async function rowsToContentItems(
+  rows: Parameters<typeof rowToContentItem>[0][],
+): Promise<ContentItem[]> {
+  const roomIds = Array.from(new Set(rows.flatMap((row) => row.targetRoomIds)))
+  const rooms = roomIds.length
+    ? await db.pokerRoom.findMany({
+        where: { id: { in: roomIds } },
+        select: { id: true, name: true, country: { select: { name: true } } },
+      })
+    : []
+  const roomNames = new Map(
+    rooms.map((room) => [room.id, `${room.name}（${room.country.name}）`]),
+  )
+  return rows.map((row) => rowToContentItem(row, roomNames))
 }
 
 // ---------------------------------------------------------------------------
@@ -85,7 +109,7 @@ export async function getPublishedContent(): Promise<ContentItem[]> {
     },
     orderBy: [{ sortOrder: "asc" }, { createdAt: "desc" }],
   })
-  return rows.map(rowToContentItem)
+  return rowsToContentItems(rows)
 }
 
 // ---------------------------------------------------------------------------
@@ -102,7 +126,7 @@ export async function getAdminContent(
     where: filter === "all" ? {} : { status: filter },
     orderBy: [{ sortOrder: "asc" }, { createdAt: "desc" }],
   })
-  return rows.map(rowToContentItem)
+  return rowsToContentItems(rows)
 }
 
 // ---------------------------------------------------------------------------
@@ -114,7 +138,16 @@ const contentSchema = z.object({
   title: z.string().min(1).max(120),
   summary: z.string().max(200).optional(),
   body: z.string().max(5000).optional(),
-  imageUrl: z.string().url().optional().or(z.literal("")),
+  imageUrl: z
+    .string()
+    .refine(
+      (value) =>
+        value === "" ||
+        value.startsWith("/api/content/image?key=") ||
+        z.string().url().safeParse(value).success,
+      "画像URLが不正です",
+    )
+    .optional(),
   linkUrl: z.string().url().optional().or(z.literal("")),
   sponsor: z.string().max(80).optional(),
   placement: z.enum(["top_hero", "inline"]),
@@ -122,9 +155,32 @@ const contentSchema = z.object({
   displayEnd: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().or(z.literal("")),
   sortOrder: z.number().int().min(1).max(999),
   status: z.enum(["draft", "active", "archived"]),
+  targetAllRooms: z.boolean().default(true),
+  targetRoomIds: z.array(z.string().min(1)).max(100).default([]),
+}).superRefine((value, context) => {
+  if (value.kind === "promo" && !value.targetAllRooms && value.targetRoomIds.length === 0) {
+    context.addIssue({
+      code: "custom",
+      path: ["targetRoomIds"],
+      message: "対象店舗を1店舗以上選択してください",
+    })
+  }
 })
 
 type ContentInput = z.infer<typeof contentSchema>
+
+async function normalizeContentTargets(input: ContentInput) {
+  if (input.kind !== "promo" || input.targetAllRooms) {
+    return { targetAllRooms: true, targetRoomIds: [] as string[] }
+  }
+
+  const targetRoomIds = Array.from(new Set(input.targetRoomIds))
+  const roomCount = await db.pokerRoom.count({
+    where: { id: { in: targetRoomIds }, status: "active" },
+  })
+  if (roomCount !== targetRoomIds.length) return null
+  return { targetAllRooms: false, targetRoomIds }
+}
 
 function revalidatePublishedContent() {
   revalidatePath("/api/content/published")
@@ -142,6 +198,8 @@ export async function createContent(
   }
   const d = parsed.data
   try {
+    const targets = await normalizeContentTargets(d)
+    if (!targets) return { success: false, error: "対象店舗を確認してください" }
     const item = await db.contentItem.create({
       data: {
         kind: d.kind,
@@ -156,6 +214,7 @@ export async function createContent(
         displayEnd: d.displayEnd ? new Date(d.displayEnd) : null,
         sortOrder: d.sortOrder,
         status: d.status,
+        ...targets,
         createdBy: admin.id,
       },
     })
@@ -181,6 +240,8 @@ export async function updateContent(
   }
   const d = parsed.data
   try {
+    const targets = await normalizeContentTargets(d)
+    if (!targets) return { success: false, error: "対象店舗を確認してください" }
     await db.contentItem.update({
       where: { id },
       data: {
@@ -196,6 +257,7 @@ export async function updateContent(
         displayEnd: d.displayEnd ? new Date(d.displayEnd) : null,
         sortOrder: d.sortOrder,
         status: d.status,
+        ...targets,
       },
     })
     revalidatePublishedContent()

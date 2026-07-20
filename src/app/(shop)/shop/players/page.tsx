@@ -9,6 +9,8 @@ import { StatusTag } from "@/components/ui/status-tag";
 import { DataTable, EmptyRow, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
+import { Modal } from "@/components/ui/modal";
+import { PlayerPlayTimeSummary } from "@/components/player/player-play-time-summary";
 import { formatJst, formatJstDate, getRoomById } from "@/lib/mock-store/selectors";
 import type { RegistrationStage, TimeSlot } from "@/lib/mock-store/types";
 
@@ -49,6 +51,7 @@ export default function ShopPlayersPage() {
   const [dbPlayers, setDbPlayers] = useState<PlayerRow[]>([]);
   const [availabilities, setAvailabilities] = useState<any[]>([]);
   const [playerCards, setPlayerCards] = useState<any[]>([]);
+  const [detailPlayer, setDetailPlayer] = useState<PlayerRow | null>(null);
   const [loading, setLoading] = useState(true);
 
   if (state.auth.role !== "shop_staff") return null;
@@ -84,7 +87,7 @@ export default function ShopPlayersPage() {
     <PageContainer>
       <PageHeader
         title="プレイヤー"
-        description="自店舗で稼働履歴のある、または店舗認証リクエストのあるプレイヤーを表示します"
+        description="自店舗で稼働履歴のある、または自店舗対象のプロモが管理者承認済みのプレイヤーを表示します"
       />
 
       <Card className="mb-4 !p-3">
@@ -107,11 +110,12 @@ export default function ShopPlayersPage() {
               <TH>稼働予定</TH>
               <TH>登録ステージ</TH>
               <TH>最終活動</TH>
+              <TH className="text-right">操作</TH>
             </TR>
           </THead>
           <TBody>
             {filtered.length === 0 && (
-              <EmptyRow colSpan={5}>該当するプレイヤーがいません</EmptyRow>
+              <EmptyRow colSpan={7}>該当するプレイヤーがいません</EmptyRow>
             )}
             {filtered.map((p) => {
               const avails = availabilities
@@ -166,12 +170,49 @@ export default function ShopPlayersPage() {
                     </StatusTag>
                   </TD>
                   <TD>{p.lastActiveAt ? formatJst(p.lastActiveAt) : "-"}</TD>
+                  <TD className="text-right">
+                    <Button size="sm" variant="secondary" onClick={() => setDetailPlayer(p)}>
+                      詳細を見る
+                    </Button>
+                  </TD>
                 </TR>
               );
             })}
           </TBody>
         </DataTable>
       )}
+
+      <Modal
+        open={detailPlayer !== null}
+        onClose={() => setDetailPlayer(null)}
+        title={detailPlayer ? `${detailPlayer.screenName}・プレイヤー詳細` : "プレイヤー詳細"}
+        maxWidth="max-w-7xl"
+        footer={
+          <Button variant="secondary" onClick={() => setDetailPlayer(null)}>
+            閉じる
+          </Button>
+        }
+      >
+        {detailPlayer && (
+          <div className="space-y-5 pb-3">
+            <dl className="grid gap-3 rounded-[4px] border border-[#374151] bg-[#111418] p-4 sm:grid-cols-3">
+              <div>
+                <dt className="text-[10px] font-bold text-[#6B7280]">スクリーンネーム</dt>
+                <dd className="mt-1 font-bold text-[#E5E7EB]">{detailPlayer.screenName}</dd>
+              </div>
+              <div>
+                <dt className="text-[10px] font-bold text-[#6B7280]">本名</dt>
+                <dd className="mt-1 font-bold text-[#E5E7EB]">{detailPlayer.realNameAlpha}</dd>
+              </div>
+              <div>
+                <dt className="text-[10px] font-bold text-[#6B7280]">メールアドレス</dt>
+                <dd className="mt-1 break-words text-[#E5E7EB]">{detailPlayer.email}</dd>
+              </div>
+            </dl>
+            <PlayerPlayTimeSummary playerId={detailPlayer.id} />
+          </div>
+        )}
+      </Modal>
     </PageContainer>
   );
 }

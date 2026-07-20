@@ -22,7 +22,7 @@ export function StatusTag({
   return (
     <span
       className={cn(
-        "inline-flex items-center px-2 h-6 rounded-[1px] text-[12px] font-bold whitespace-nowrap",
+        "ui-status-tag inline-flex h-6 shrink-0 items-center whitespace-nowrap px-2 rounded-[1px] text-[12px] font-bold leading-none",
         tones[tone],
         className
       )}

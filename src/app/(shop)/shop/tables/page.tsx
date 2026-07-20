@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { StatusTag } from "@/components/ui/status-tag";
 import { DataTable, EmptyRow, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { ConfirmModal, Modal } from "@/components/ui/modal";
-import { FieldLabel, FormRow, Input } from "@/components/ui/input";
+import { FieldLabel, FormRow, Input, Select } from "@/components/ui/input";
 import { toast } from "@/components/ui/toaster";
 import { cn } from "@/lib/cn";
 import type { PokerTable, RateOption } from "@/generated/prisma/client";
@@ -20,10 +20,20 @@ import {
   createRateOption,
   getRateOptions,
   archiveRateOption,
+  getRooms,
 } from "@/lib/actions/master";
+import {
+  isRateCurrencyCode,
+  RATE_CURRENCIES,
+  type RateCurrencyCode,
+} from "@/lib/constants/rate-currencies";
+
+type Room = Awaited<ReturnType<typeof getRooms>>[number];
 
 export default function ShopTablesPage() {
   const { state } = useMockStore();
+  const [rooms, setRooms] = useState<Room[]>([]);
+  const [selectedRoomId, setSelectedRoomId] = useState("");
   const [tables, setTables] = useState<PokerTable[]>([]);
   const [rateOptions, setRateOptions] = useState<RateOption[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -42,13 +52,53 @@ export default function ShopTablesPage() {
   const [rateForm, setRateForm] = useState({
     label: "",
     amountMinor: 200,
-    currencyCode: "PHP",
+    currencyCode: "PHP" as RateCurrencyCode,
   });
 
-  if (state.auth.role !== "shop_staff") return null;
-  const roomId = state.auth.roomId;
+  const isAdmin = state.auth.role === "admin";
+  const isShopStaff = state.auth.role === "shop_staff";
+  const roomId = isAdmin
+    ? selectedRoomId
+    : state.auth.role === "shop_staff"
+      ? state.auth.roomId
+      : "";
+  const selectedRoomCurrency = isAdmin
+    ? rooms.find((room) => room.id === roomId)?.country.currencyCode
+    : state.countries.find(
+        (country) =>
+          country.id === state.rooms.find((room) => room.id === roomId)?.countryId,
+      )?.currencyCode;
+  const defaultRateCurrency =
+    selectedRoomCurrency && isRateCurrencyCode(selectedRoomCurrency)
+      ? selectedRoomCurrency
+      : "PHP";
+
+  useEffect(() => {
+    if (!isAdmin) return;
+
+    let cancelled = false;
+    getRooms()
+      .then((data) => {
+        if (cancelled) return;
+        setRooms(data);
+        setSelectedRoomId((current) => current || data[0]?.id || "");
+      })
+      .catch(() => {
+        if (!cancelled) toast("店舗情報の取得に失敗しました", "danger");
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isAdmin]);
 
   async function loadData() {
+    if (!roomId) {
+      setTables([]);
+      setRateOptions([]);
+      setIsLoading(false);
+      return;
+    }
     setIsLoading(true);
     try {
       const [tData, rData] = await Promise.all([
@@ -67,6 +117,10 @@ export default function ShopTablesPage() {
   useEffect(() => {
     if (roomId) {
       loadData();
+    } else {
+      setTables([]);
+      setRateOptions([]);
+      setIsLoading(false);
     }
   }, [roomId]);
 
@@ -77,6 +131,8 @@ export default function ShopTablesPage() {
   const sortedRates = useMemo(() => {
     return [...rateOptions].sort((a, b) => a.sortOrder - b.sortOrder);
   }, [rateOptions]);
+
+  if (!isShopStaff && !isAdmin) return null;
 
   // テーブル操作関数
   function openCreate() {
@@ -181,7 +237,7 @@ export default function ShopTablesPage() {
       roomId,
       label,
       amountMinor: rateForm.amountMinor,
-      currencyCode: rateForm.currencyCode.trim().toUpperCase(),
+      currencyCode: rateForm.currencyCode,
       sortOrder: maxOrder + 1,
     });
     if (result.success) {
@@ -209,15 +265,15 @@ export default function ShopTablesPage() {
     <PageContainer>
       <PageHeader
         title="テーブル・レートマスタ"
-        description="自店舗のテーブルとレート情報を管理します"
+        description={isAdmin ? "店舗を選択してテーブルとレート情報を管理します" : "自店舗のテーブルとレート情報を管理します"}
         actions={
           activeTab === "tables" ? (
-            <Button size="sm" onClick={openCreate}>
+            <Button size="sm" onClick={openCreate} disabled={!roomId}>
               ＋ テーブル追加
             </Button>
           ) : (
-            <Button size="sm" onClick={() => {
-              setRateForm({ label: "", amountMinor: 200, currencyCode: "PHP" });
+            <Button size="sm" disabled={!roomId} onClick={() => {
+              setRateForm({ label: "", amountMinor: 200, currencyCode: defaultRateCurrency });
               setCreateRateOpen(true);
             }}>
               ＋ レート追加
@@ -225,6 +281,37 @@ export default function ShopTablesPage() {
           )
         }
       />
+
+      {isAdmin && (
+        <Card className="mb-4 !p-4">
+          <div className="max-w-md">
+            <FieldLabel required>対象店舗</FieldLabel>
+            <Select
+              value={selectedRoomId}
+              onChange={(event) => {
+                setSelectedRoomId(event.target.value);
+                setCreateOpen(false);
+                setEditTarget(null);
+                setArchiveTarget(null);
+                setRestoreTarget(null);
+                setCreateRateOpen(false);
+                setArchiveRateTarget(null);
+              }}
+              disabled={rooms.length === 0}
+            >
+              {rooms.length === 0 ? (
+                <option value="">利用可能な店舗がありません</option>
+              ) : (
+                rooms.map((room) => (
+                  <option key={room.id} value={room.id}>
+                    {room.name}（{room.country.name}）
+                  </option>
+                ))
+              )}
+            </Select>
+          </div>
+        </Card>
+      )}
 
       <div className="flex gap-2 mb-4 border-b border-[#2A2E36] pb-2">
         <button
@@ -441,11 +528,22 @@ export default function ShopTablesPage() {
         </FormRow>
         <FormRow>
           <FieldLabel required>通貨コード</FieldLabel>
-          <Input
+          <Select
+            aria-label="通貨コード"
             value={rateForm.currencyCode}
-            onChange={(e) => setRateForm((rf) => ({ ...rf, currencyCode: e.target.value }))}
-            placeholder="PHP, USD など"
-          />
+            onChange={(e) => {
+              const currencyCode = e.target.value;
+              if (isRateCurrencyCode(currencyCode)) {
+                setRateForm((current) => ({ ...current, currencyCode }));
+              }
+            }}
+          >
+            {RATE_CURRENCIES.map((currency) => (
+              <option key={currency.code} value={currency.code}>
+                {currency.countryName}（{currency.code}）
+              </option>
+            ))}
+          </Select>
         </FormRow>
       </Modal>
 

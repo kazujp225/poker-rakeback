@@ -1173,8 +1173,8 @@ export default function DesignSelectorContent() {
         return (
           <div className="space-y-4 font-mono text-[11px] leading-relaxed text-slate-800">
             <h3 className="font-bold border-b pb-1">📋 KYC Verification Database</h3>
-            <div className="overflow-x-hidden">
-              <table className="w-full text-left border-collapse text-[10px]">
+            <div className="max-w-full overflow-hidden">
+              <table className="min-w-full text-left border-collapse text-[10px]">
                 <thead>
                   <tr className="border-b text-slate-400">
                     <th className="pb-1 font-normal">Aa Name</th>
@@ -1216,8 +1216,8 @@ export default function DesignSelectorContent() {
                 </div>
               ))}
             </div>
-            <div className="border overflow-hidden text-[9.5px]" style={{ background: style.cardBg, borderColor: style.border, borderRadius: style.cardRadius }}>
-              <table className="w-full text-left border-collapse">
+            <div className="max-w-full overflow-hidden border text-[9.5px]" style={{ background: style.cardBg, borderColor: style.border, borderRadius: style.cardRadius }}>
+              <table className="min-w-full text-left border-collapse">
                 <thead>
                   <tr className="border-b text-[8px]" style={{ borderColor: style.border, color: style.textMuted }}>
                     <th className="p-2 font-bold">登録名</th>
@@ -1587,13 +1587,15 @@ export default function DesignSelectorContent() {
           <h2 className="text-[24px] font-normal tracking-tight" style={{ color: style.text }}>👋 ホーム</h2>
           <p className="text-[12px]" style={{ color: style.textMuted }}>taro_pokerさん、おかえりなさい</p>
           <div className="border-t" style={{ borderColor: style.border }} />
-          <table className="w-full text-[11px]" style={{ color: style.text }}>
-            <tbody>
-              {[["ポイント残高", "4,517 pt"], ["ポーカールーム", "2"], ["最終稼働日", "06/16 02:56"]].map(([k, v], i) => (
-                <tr key={i} className="border-b" style={{ borderColor: style.border }}><td className="py-2.5 font-normal" style={{ color: style.textMuted }}>{k}</td><td className="py-2.5 text-right font-bold">{v}</td></tr>
-              ))}
-            </tbody>
-          </table>
+          <div className="max-w-full overflow-hidden">
+            <table className="min-w-full text-[11px]" style={{ color: style.text }}>
+              <tbody>
+                {[["ポイント残高", "4,517 pt"], ["ポーカールーム", "2"], ["最終稼働日", "06/16 02:56"]].map(([k, v], i) => (
+                  <tr key={i} className="border-b" style={{ borderColor: style.border }}><td className="py-2.5 font-normal" style={{ color: style.textMuted }}>{k}</td><td className="whitespace-nowrap py-2.5 text-right font-bold">{v}</td></tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
           <button className="px-4 py-2 text-[11px] font-medium border" style={{ borderColor: style.border, color: style.text, borderRadius: '3px' }}>→ 稼働を開始する</button>
         </div>
       );
@@ -1629,7 +1631,7 @@ export default function DesignSelectorContent() {
       return (<div className="space-y-3 font-sans"><div className="p-4 bg-white rounded-lg border border-slate-100 shadow-sm"><span className="text-[9px] text-slate-400 font-bold block">ポイント残高</span><div className="flex justify-between items-baseline mt-1"><span className="text-[30px] font-black" style={{ color: c }}>4,517<span className="text-[11px] font-normal text-slate-400"> pt</span></span><button className="px-4 py-1.5 text-[10px] font-bold text-white rounded-full" style={{ background: c }}>交換</button></div></div><div className="bg-white rounded-lg border border-slate-100 shadow-sm divide-y divide-slate-50"><div className="px-4 py-3 flex justify-between"><span className="text-[11px] text-slate-500">通常</span><span className="text-[13px] font-bold text-slate-800">4,517 pt</span></div><div className="px-4 py-3 flex justify-between"><span className="text-[11px] text-slate-500">プロモ残高</span><span className="text-[13px] font-bold text-[#8B5CF6]">4,000 pt</span></div></div></div>);
     }
     if (activeSystem === "notion" || activeSystem === "transit") {
-      return (<div className="space-y-4 font-sans"><h2 className="text-[22px] font-normal" style={{ color: style.text }}>💰 ポイント</h2><div className="border p-4" style={{ borderColor: style.border, borderRadius: '3px' }}><span className="text-[10px]" style={{ color: style.textMuted }}>合計残高</span><div className="text-[28px] font-bold mt-1" style={{ color: style.text }}>4,517 pt</div></div><table className="w-full text-[11px]" style={{ color: style.text }}><tbody>{[["通常（承認済）", "4,517 pt"], ["プロモ残高", "4,000 pt"], ["進行中プロモ", "3 件"]].map(([k, v], i) => (<tr key={i} className="border-b" style={{ borderColor: style.border }}><td className="py-2 font-normal" style={{ color: style.textMuted }}>{k}</td><td className="py-2 text-right font-bold">{v}</td></tr>))}</tbody></table><button className="px-4 py-2 text-[11px] border font-medium" style={{ borderColor: style.border, color: style.text, borderRadius: '3px' }}>→ 交換する</button></div>);
+      return (<div className="space-y-4 font-sans"><h2 className="text-[22px] font-normal" style={{ color: style.text }}>💰 ポイント</h2><div className="border p-4" style={{ borderColor: style.border, borderRadius: '3px' }}><span className="text-[10px]" style={{ color: style.textMuted }}>合計残高</span><div className="text-[28px] font-bold mt-1" style={{ color: style.text }}>4,517 pt</div></div><div className="max-w-full overflow-hidden"><table className="min-w-full text-[11px]" style={{ color: style.text }}><tbody>{[["通常（承認済）", "4,517 pt"], ["プロモ残高", "4,000 pt"], ["進行中プロモ", "3 件"]].map(([k, v], i) => (<tr key={i} className="border-b" style={{ borderColor: style.border }}><td className="py-2 font-normal" style={{ color: style.textMuted }}>{k}</td><td className="whitespace-nowrap py-2 text-right font-bold">{v}</td></tr>))}</tbody></table></div><button className="px-4 py-2 text-[11px] border font-medium" style={{ borderColor: style.border, color: style.text, borderRadius: '3px' }}>→ 交換する</button></div>);
     }
     return (<div className={`space-y-4 ${tableConfig.font}`}><div><span className="text-[10px] font-bold uppercase tracking-widest" style={{ color: palette.primary }}>POINTS</span><h2 className="text-[28px] font-black tracking-tight mt-1" style={{ color: style.text }}>Points.</h2></div><button className="px-4 py-2 text-[10px] font-bold text-white" style={{ background: palette.primary, borderRadius: style.buttonRadius || '6px' }}>EXCHANGE</button><div className="p-4 border" style={{ background: style.cardBg, borderColor: style.border, borderRadius: style.cardRadius }}><span className="text-[9px] font-bold uppercase tracking-widest" style={{ color: palette.primary }}>TOTAL BALANCE</span><div className="text-[32px] font-black mt-2" style={{ color: style.text }}>4,517 <span className="text-[12px] font-normal" style={{ color: style.textMuted }}>pt</span></div></div><div className="grid grid-cols-2 gap-3"><div className="p-3 border" style={{ background: style.cardBg, borderColor: style.border, borderRadius: style.cardRadius }}><span className="text-[8px] font-bold px-2 py-0.5 rounded text-white" style={{ background: palette.primary }}>通常</span><div className="text-[20px] font-black mt-2" style={{ color: style.text }}>4,517<span className="text-[9px] font-normal" style={{ color: style.textMuted }}> pt</span></div></div><div className="p-3 border-2" style={{ background: style.cardBg, borderColor: palette.primary + '40', borderRadius: style.cardRadius }}><span className="text-[8px] font-bold px-2 py-0.5 rounded text-white bg-[#8B5CF6]">プロモ</span><div className="text-[20px] font-black mt-2" style={{ color: style.text }}>4,000<span className="text-[9px] font-normal" style={{ color: style.textMuted }}> pt</span></div></div></div></div>);
   };

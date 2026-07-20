@@ -200,4 +200,45 @@ test.describe("セッションのレート別稼働時間", () => {
       )?.id,
     ).toBe("zz-exact");
   });
+
+  test("複数店舗ルールは選択した各店舗に適用し、対象外店舗には適用しない", () => {
+    const globalRule = {
+      id: "global",
+      targetRoomId: null,
+      targetRateLabel: null,
+    };
+    const multipleRoomsRule = {
+      id: "multiple",
+      targetRoomId: "R1",
+      targetRateLabel: null,
+      params: { targetRoomIds: ["R1", "R2"] },
+    };
+    const singleRoomRule = {
+      id: "single",
+      targetRoomId: "R2",
+      targetRateLabel: null,
+    };
+
+    expect(
+      selectRateScopedRule(
+        [globalRule, multipleRoomsRule],
+        "R2",
+        "H",
+      )?.id,
+    ).toBe("multiple");
+    expect(
+      selectRateScopedRule(
+        [globalRule, multipleRoomsRule],
+        "R3",
+        "H",
+      )?.id,
+    ).toBe("global");
+    expect(
+      selectRateScopedRule(
+        [globalRule, multipleRoomsRule, singleRoomRule],
+        "R2",
+        "H",
+      )?.id,
+    ).toBe("single");
+  });
 });

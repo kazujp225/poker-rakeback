@@ -33,11 +33,11 @@ export function MockResetButton() {
           if (typeof window !== "undefined") {
             window.localStorage.removeItem("poker-rakeback-mock-store");
           }
-          // NextAuthのログアウトを行い、ログイン画面へフルリダイレクト（リロード）
-          await signOut({ callbackUrl: "/login" });
+          // NextAuthのログアウトを行い、未ログイン用ホームへフルリダイレクト（リロード）
+          await signOut({ callbackUrl: "/" });
         }}
         title="ログアウトしますか？"
-        description="ブラウザのローカルキャッシュがクリアされ、ログイン画面に戻ります。"
+        description="ブラウザのローカルキャッシュがクリアされ、ホーム画面に戻ります。"
         confirmLabel="ログアウト"
         confirmVariant="danger"
       />

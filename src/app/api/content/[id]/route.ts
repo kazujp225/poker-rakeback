@@ -24,6 +24,28 @@ export async function GET(
     });
     if (!row) return NextResponse.json(null, { status: 404 });
 
+    const roomRows = row.targetRoomIds.length
+      ? await db.pokerRoom.findMany({
+          where: { id: { in: row.targetRoomIds }, status: "active" },
+          select: {
+            id: true,
+            name: true,
+            countryId: true,
+            country: { select: { name: true } },
+          },
+        })
+      : [];
+    const roomsById = new Map(roomRows.map((room) => [room.id, room]));
+    const targetRooms = row.targetRoomIds
+      .map((roomId) => roomsById.get(roomId))
+      .filter((room): room is NonNullable<typeof room> => Boolean(room))
+      .map((room) => ({
+        id: room.id,
+        name: room.name,
+        countryId: room.countryId,
+        countryName: room.country.name,
+      }));
+
     return NextResponse.json({
       id: row.id,
       kind: row.kind as "promo" | "ad",
@@ -36,6 +58,12 @@ export async function GET(
       placement: row.placement as "top_hero" | "inline",
       displayStart: row.displayStart ? row.displayStart.toISOString().slice(0, 10) : "",
       displayEnd: row.displayEnd ? row.displayEnd.toISOString().slice(0, 10) : "",
+      targetAllRooms: row.targetAllRooms,
+      targetRoomIds: row.targetRoomIds,
+      targetRooms,
+      rooms: row.targetAllRooms
+        ? "全店舗"
+        : targetRooms.map((room) => `${room.name}（${room.countryName}）`).join("、") || "会場未設定",
       sortOrder: row.sortOrder,
       status: "active" as const,
       createdAt: row.createdAt.toISOString(),

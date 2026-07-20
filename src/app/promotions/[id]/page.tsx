@@ -66,13 +66,23 @@ function stripBodyMeta(body: string | undefined): string {
     .trim();
 }
 
+function promotionVenue(item: Promotion): string {
+  if (item.targetAllRooms) return "全店舗";
+  if (item.rooms) return item.rooms;
+  if (item.targetRooms?.length) {
+    return item.targetRooms
+      .map((room) => `${room.name}（${room.countryName}）`)
+      .join("、");
+  }
+  if (item.targetAllRooms === false) return "会場未設定";
+  return "全店舗";
+}
+
 function buildMetaRows(item: Promotion): MetaRow[] {
   const rows: MetaRow[] = [];
   // mock-storeのフィールド or bodyから抽出
   const period = item.period ?? extractBodyMeta(item.body, "PERIOD");
-  const rooms  = item.rooms  ?? extractBodyMeta(item.body, "ROOMS");
   if (period) rows.push({ label: "PERIOD", value: period });
-  if (rooms)  rows.push({ label: "ROOMS",  value: rooms  });
   if (item.sponsorName) rows.push({ label: "SPONSOR", value: item.sponsorName });
   rows.push({ label: "PLACEMENT", value: placementLabel[item.placement] ?? item.placement });
   if (item.displayStart) rows.push({ label: "START", value: formatJstDate(item.displayStart) });
@@ -332,6 +342,14 @@ export default function PromotionDetailPage({
               style={{ color: fg, opacity: 0.85 }}
             >
               {item.summary}
+            </p>
+          )}
+          {item.kind === "promo" && (
+            <p
+              className="mt-3 rounded-[3px] border px-3 py-2 text-[13px] font-black leading-6"
+              style={{ borderColor: `${PINK}66`, color: PINK }}
+            >
+              会場：{promotionVenue(item)}
             </p>
           )}
 

@@ -24,6 +24,7 @@ export async function GET() {
           select: {
             startedAt: true,
             endedAt: true,
+            totalPlayMinutes: true,
             room: { select: { name: true } },
           },
         },
@@ -73,6 +74,10 @@ export async function GET() {
         balance: calculateAvailableBalance(p.ledger, now),
         exchangeHistoryCount: p._count.exchangeRequests,
         promoHistoryCount: p._count.promoApplications,
+        cumulativePlayMinutes: p.sessions.reduce(
+          (total, session) => total + (session.totalPlayMinutes ?? 0),
+          0,
+        ),
         lastActiveAt:
           p.lastActiveAt?.toISOString() ??
           p.sessions

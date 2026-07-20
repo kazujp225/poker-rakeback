@@ -98,7 +98,7 @@ export function buildSeed(): MockState {
     shopStaffs: [
       { id: "staff-metro", email: "staff@metrocard.ph", name: "Metro Card Club", roomId: "room-metro", mustChangePassword: false, status: "active", createdAt: iso(daysAgo(60)) },
       { id: "staff-solaire", email: "staff@solaire.ph", name: "Solaire Poker Room", roomId: "room-solaire", mustChangePassword: false, status: "active", createdAt: iso(daysAgo(60)) },
-      { id: "staff-rwm", email: "staff@rwm.ph", name: "Resorts World Manila", roomId: "room-rwm", mustChangePassword: true, status: "active", createdAt: iso(daysAgo(5)) },
+      { id: "staff-rwm", email: "staff@rwm.ph", name: "Resorts World Manila", roomId: "room-rwm", mustChangePassword: false, status: "active", createdAt: iso(daysAgo(5)) },
     ],
     promoApplications: [
       {

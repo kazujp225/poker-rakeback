@@ -88,13 +88,29 @@ export async function POST(req: NextRequest) {
           { OR: [{ displayEnd: null }, { displayEnd: { gte: today } }] },
         ],
       },
-      select: { id: true },
+      select: { id: true, targetAllRooms: true, targetRoomIds: true },
     });
     if (!promotion) {
       return NextResponse.json(
         { error: "このプロモーションは現在申し込めません" },
         { status: 404 },
       );
+    }
+
+    if (!promotion.targetAllRooms) {
+      const eligibleRoomCount = await db.pokerRoom.count({
+        where: {
+          id: { in: promotion.targetRoomIds },
+          countryId,
+          status: "active",
+        },
+      });
+      if (eligibleRoomCount === 0) {
+        return NextResponse.json(
+          { error: "訪問予定国はこのプロモーションの対象会場から選択してください" },
+          { status: 400 },
+        );
+      }
     }
 
     const existing = await db.promoApplication.findFirst({

@@ -17,6 +17,10 @@ import {
   updatePointRule,
   deletePointRule,
 } from "@/lib/actions/campaigns";
+import {
+  isAllRoomsPointRule,
+  pointRuleAppliesToRoom,
+} from "@/lib/points/rule-targets";
 import type { PokerRoom, PointRule, Campaign } from "@/generated/prisma/client";
 import { PINK, INK, BORDER } from "@/lib/theme";
 
@@ -84,7 +88,8 @@ export default function RoomPointSettingsPage() {
     const activeRooms = rooms.filter((r) => r.status === "active");
 
     // 全店舗向けのデフォルトルール
-    const defaultRule = allContinuousRules.find((r) => !r.targetRoomId) ?? null;
+    const defaultRule =
+      allContinuousRules.find((rule) => isAllRoomsPointRule(rule)) ?? null;
     const defaultParams = defaultRule
       ? (defaultRule.params as { minutesPerPoint?: number; pointsPerUnit?: number })
       : null;
@@ -92,7 +97,9 @@ export default function RoomPointSettingsPage() {
     return activeRooms.map((room) => {
       // 店舗固有ルールを検索
       const specificRule = allContinuousRules.find(
-        (r) => r.targetRoomId === room.id,
+        (rule) =>
+          !isAllRoomsPointRule(rule) &&
+          pointRuleAppliesToRoom(rule, room.id),
       );
       const rule = specificRule ?? defaultRule;
       const params = rule

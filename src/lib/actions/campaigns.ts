@@ -5,6 +5,7 @@ import { requireAdmin, requireAuth } from "@/lib/auth/require-role"
 import { Prisma } from "@/generated/prisma/client"
 import { z } from "zod"
 import type { ActionResult } from "./types"
+import { getPointRuleTargetRoomIds } from "@/lib/points/rule-targets"
 
 const campaignSchema = z.object({
   name: z.string().min(1).max(200),
@@ -18,6 +19,7 @@ const pointRuleSchema = z.object({
   campaignId: z.string().min(1),
   type: z.enum(["continuous", "achievement"]),
   targetRoomId: z.string().optional().nullable(),
+  targetRoomIds: z.array(z.string().min(1)).max(100).optional(),
   targetRateLabel: z.string().optional().nullable(),
   params: z.any(),
   status: z.enum(["active", "inactive"]),
@@ -27,6 +29,36 @@ const duplicateCampaignSchema = z.object({
   startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
 })
+
+function uniqueRoomIds(roomIds: string[]) {
+  return [...new Set(roomIds.filter(Boolean))]
+}
+
+function paramsWithTargetRooms(
+  params: unknown,
+  targetRoomIds: string[],
+): Prisma.InputJsonValue {
+  const base =
+    params && typeof params === "object" && !Array.isArray(params)
+      ? { ...(params as Record<string, unknown>) }
+      : {}
+
+  if (targetRoomIds.length > 0) {
+    base.targetRoomIds = targetRoomIds
+  } else {
+    delete base.targetRoomIds
+  }
+
+  return base as Prisma.InputJsonValue
+}
+
+async function targetRoomsExist(targetRoomIds: string[]) {
+  if (targetRoomIds.length === 0) return true
+  const count = await db.pokerRoom.count({
+    where: { id: { in: targetRoomIds }, status: "active" },
+  })
+  return count === targetRoomIds.length
+}
 
 export async function getCampaigns() {
   const user = await requireAuth()
@@ -138,13 +170,22 @@ export async function createPointRule(input: z.infer<typeof pointRuleSchema>): P
   if (!parsed.success) return { success: false, error: "入力内容を確認してください" }
 
   try {
+    const targetRoomIds = uniqueRoomIds(
+      parsed.data.targetRoomIds ??
+        (parsed.data.targetRoomId ? [parsed.data.targetRoomId] : []),
+    )
+    if (!(await targetRoomsExist(targetRoomIds))) {
+      return { success: false, error: "選択した対象店舗を確認してください" }
+    }
+
     const item = await db.pointRule.create({
       data: {
         campaignId: parsed.data.campaignId,
         type: parsed.data.type,
-        targetRoomId: parsed.data.targetRoomId || null,
+        // 旧コードとの互換用に先頭店舗も保持し、複数店舗はparamsへ保存する。
+        targetRoomId: targetRoomIds[0] ?? null,
         targetRateLabel: parsed.data.targetRateLabel || null,
-        params: parsed.data.params,
+        params: paramsWithTargetRooms(parsed.data.params, targetRoomIds),
         status: parsed.data.status,
       },
     })
@@ -160,9 +201,49 @@ export async function updatePointRule(id: string, input: Partial<z.infer<typeof 
   if (!parsed.success) return { success: false, error: "入力内容を確認してください" }
 
   try {
+    const existing = await db.pointRule.findUnique({ where: { id } })
+    if (!existing) {
+      return { success: false, error: "ルールが見つかりません" }
+    }
+
+    const targetSelectionChanged =
+      parsed.data.targetRoomIds !== undefined ||
+      Object.prototype.hasOwnProperty.call(parsed.data, "targetRoomId")
+    const targetRoomIds = targetSelectionChanged
+      ? uniqueRoomIds(
+          parsed.data.targetRoomIds ??
+            (parsed.data.targetRoomId ? [parsed.data.targetRoomId] : []),
+        )
+      : getPointRuleTargetRoomIds(existing)
+
+    if (targetSelectionChanged && !(await targetRoomsExist(targetRoomIds))) {
+      return { success: false, error: "選択した対象店舗を確認してください" }
+    }
+
+    const {
+      targetRoomIds: _targetRoomIds,
+      targetRoomId: _targetRoomId,
+      params,
+      ...scalarData
+    } = parsed.data
+    const shouldUpdateParams = params !== undefined || targetSelectionChanged
+
     await db.pointRule.update({
       where: { id },
-      data: parsed.data,
+      data: {
+        ...scalarData,
+        ...(targetSelectionChanged
+          ? { targetRoomId: targetRoomIds[0] ?? null }
+          : {}),
+        ...(shouldUpdateParams
+          ? {
+              params: paramsWithTargetRooms(
+                params ?? existing.params,
+                targetRoomIds,
+              ),
+            }
+          : {}),
+      },
     })
     return { success: true, data: undefined }
   } catch (e) {
