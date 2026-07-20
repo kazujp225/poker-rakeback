@@ -1,0 +1,9 @@
+services:
+  - type: web
+    name: poker-rakeback
+    runtime: node
+    repo: https://github.com/ZETTAI-INC/poker-rakeback.git
+    branch: main
+    buildCommand: npm ci && npm run build
+    startCommand: npm start
+    autoDeployTrigger: commit
