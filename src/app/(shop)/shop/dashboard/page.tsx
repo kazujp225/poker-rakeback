@@ -9,6 +9,7 @@ import {
   staffForceEnd,
   staffTransferSeat,
   addSeatToTable,
+  removeSeatFromTable,
   type FloorTable,
   type FloorSession,
 } from "@/lib/actions/sessions";
@@ -152,6 +153,7 @@ export default function ShopDashboardPage() {
   const [transferOpen, setTransferOpen] = useState(false);
   const [endOpen, setEndOpen] = useState(false);
   const [addSeatOpen, setAddSeatOpen] = useState(false);
+  const [removeSeatOpen, setRemoveSeatOpen] = useState(false);
   const [now, setNow] = useState(Date.now());
   const [isPending, startTransition] = useTransition();
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -220,6 +222,20 @@ export default function ShopDashboardPage() {
     });
   }
 
+  function handleRemoveSeat() {
+    if (!selectedTable) return;
+    startTransition(async () => {
+      const result = await removeSeatFromTable(selectedTable.id);
+      if (result.success) {
+        toast(`席数を${result.data.seatCount}席に変更しました`, "success");
+        setRemoveSeatOpen(false);
+        await fetchFloor();
+      } else {
+        toast(result.error, "danger");
+      }
+    });
+  }
+
   // ─── 計算 ──────────────────────────────────────────────────────────────────
 
   const allSessions = tables.flatMap((t) => t.sessions);
@@ -229,6 +245,10 @@ export default function ShopDashboardPage() {
   const emptySeats = Math.max(0, totalSeats - allSessions.length);
 
   const selectedTable = tables.find((t) => t.id === selectedTableId);
+  const lastSeatNo = selectedTable?.seatCount ?? 0;
+  const isLastSeatOccupied = !!selectedTable?.sessions.some(
+    (s) => s.currentSeatNo === lastSeatNo,
+  );
   const selectedSeats = selectedTable
     ? Array.from({ length: selectedTable.seatCount }, (_, i) => {
         const n = i + 1;
@@ -326,6 +346,23 @@ export default function ShopDashboardPage() {
                 disabled={!selectedTable || selectedTable.seatCount >= 20}
               >
                 ＋ 席を追加する
+              </Button>
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => setRemoveSeatOpen(true)}
+                disabled={
+                  !selectedTable ||
+                  selectedTable.seatCount <= 1 ||
+                  isLastSeatOccupied
+                }
+                title={
+                  isLastSeatOccupied
+                    ? `席 #${lastSeatNo} は使用中のため減らせません`
+                    : undefined
+                }
+              >
+                − 席を減らす
               </Button>
             </div>
           </div>
@@ -434,6 +471,50 @@ export default function ShopDashboardPage() {
           </p>
           <p className="text-[11px] text-[#6B7280]">
             座席マップとプレイヤーの稼働開始画面にすぐ反映されます。最大20席まで追加できます。
+          </p>
+        </div>
+      </Modal>
+
+      <Modal
+        open={removeSeatOpen}
+        onClose={() => {
+          if (!isPending) setRemoveSeatOpen(false);
+        }}
+        title="席を減らす"
+        footer={
+          <>
+            <Button
+              variant="ghost"
+              onClick={() => setRemoveSeatOpen(false)}
+              disabled={isPending}
+            >
+              キャンセル
+            </Button>
+            <Button
+              variant="danger"
+              onClick={handleRemoveSeat}
+              disabled={
+                isPending ||
+                !selectedTable ||
+                selectedTable.seatCount <= 1 ||
+                isLastSeatOccupied
+              }
+            >
+              {isPending ? "削減中..." : "1席減らす"}
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-3">
+          <p className="font-bold text-[#E5E7EB]">
+            {selectedTable?.name ?? "選択中のテーブル"}
+          </p>
+          <p>
+            最後の席 #{selectedTable?.seatCount ?? 0} を削除し、
+            席数を{Math.max(0, (selectedTable?.seatCount ?? 0) - 1)}席に変更します。
+          </p>
+          <p className="text-[11px] text-[#6B7280]">
+            最後の席にプレイヤーがいる場合は削減できません。必要な場合は先に席移動または退出処理を行ってください。
           </p>
         </div>
       </Modal>

@@ -1315,6 +1315,61 @@ export async function addSeatToTable(
   }
 }
 
+/**
+ * 店舗スタッフが現場の席数に合わせて、テーブル末尾の席を1席減らす。
+ * 最後の席が使用中の場合は、稼働中プレイヤーを失わないように削減しない。
+ */
+export async function removeSeatFromTable(
+  tableId: string,
+): Promise<ActionResult<{ seatCount: number }>> {
+  const staff = await requireShopStaff()
+
+  try {
+    const seatCount = await db.$transaction(async (tx) => {
+      const table = await tx.pokerTable.findFirst({
+        where: { id: tableId, roomId: staff.scopeId, status: "active" },
+        select: { id: true, seatCount: true },
+      })
+      if (!table) {
+        throw new Error("テーブルが見つかりません")
+      }
+      if (table.seatCount <= 1) {
+        throw new Error("減らせる席数は最低1席までです")
+      }
+
+      const occupiedLastSeat = await tx.session.findFirst({
+        where: {
+          currentTableId: table.id,
+          currentSeatNo: table.seatCount,
+          status: { in: ["active", "on_break"] },
+        },
+        select: { id: true },
+      })
+      if (occupiedLastSeat) {
+        throw new Error(`席 #${table.seatCount} は使用中のため減らせません`)
+      }
+
+      const updated = await tx.pokerTable.updateMany({
+        where: {
+          id: table.id,
+          status: "active",
+          seatCount: table.seatCount,
+        },
+        data: { seatCount: { decrement: 1 } },
+      })
+      if (updated.count === 0) {
+        throw new Error("席数が更新されています。画面を更新してください")
+      }
+
+      return table.seatCount - 1
+    })
+
+    return { success: true, data: { seatCount } }
+  } catch (e) {
+    return { success: false, error: e instanceof Error ? e.message : "席の削減に失敗しました" }
+  }
+}
+
 /** 指定ルームのアクティブなレートオプション一覧 */
 export async function getRateOptionsForRoom(roomId: string) {
   return db.rateOption.findMany({
