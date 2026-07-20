@@ -10,6 +10,7 @@ import { StageTag } from "@/components/ui/stage-tag";
 import { formatJst, formatJstDate } from "@/lib/mock-store/selectors";
 import type { RegistrationStage } from "@/lib/mock-store/types";
 import { getAdminPurchaseHistory } from "@/lib/actions/point-payments";
+import { getAdminPointEntries, type AdminPointEntry } from "@/lib/actions/points";
 
 type PlayerRow = {
   id: string;
@@ -23,11 +24,9 @@ export default function AdminDashboardPage() {
   const { state } = useMockStore();
   if (state.auth.role !== "admin") return null;
 
-  const pendingPoints = state.ledger.filter(
-    (e) => e.status === "pending" && e.entryType === "grant"
-  );
   const [dbPlayers, setDbPlayers] = useState<PlayerRow[]>([]);
   const [dbPendingPromos, setDbPendingPromos] = useState(0);
+  const [dbPendingPoints, setDbPendingPoints] = useState<AdminPointEntry[]>([]);
   const [todayPurchasePoints, setTodayPurchasePoints] = useState(0);
 
   useEffect(() => {
@@ -40,6 +39,9 @@ export default function AdminDashboardPage() {
       .then((data) => {
         if (data?.records) setDbPendingPromos(data.records.filter((r: { adminStatus: string }) => r.adminStatus === "pending").length);
       })
+      .catch(() => {});
+    getAdminPointEntries("pending")
+      .then(setDbPendingPoints)
       .catch(() => {});
     getAdminPurchaseHistory()
       .then((purchases) => {
@@ -65,8 +67,8 @@ export default function AdminDashboardPage() {
   ).length;
 
   const todayJst = formatJstDate(new Date().toISOString());
-  const todayPendingPoints = state.ledger
-    .filter((e) => e.entryType === "grant" && e.status === "pending" && formatJstDate(e.createdAt) === todayJst)
+  const todayPendingPoints = dbPendingPoints
+    .filter((e) => formatJstDate(e.createdAt) === todayJst)
     .reduce((sum, e) => sum + e.pointsDelta, 0);
 
   return (
@@ -78,7 +80,7 @@ export default function AdminDashboardPage() {
         <StatCard label="稼働中プレイヤー" value={runningPlayersCount} tone="success" />
         <StatCard label="本日付与予定" value={todayPendingPoints} tone="success" />
         <StatCard label="プロモ 承認待ち" value={dbPendingPromos} tone="warning" />
-        <StatCard label="ポイント承認待ち" value={pendingPoints.length} tone="warning" />
+        <StatCard label="ポイント承認待ち" value={dbPendingPoints.length} tone="warning" />
         <StatCard label="本日ポイント利用" value={todayPurchasePoints} tone="info" />
       </div>
 
