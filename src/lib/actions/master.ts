@@ -194,6 +194,23 @@ export async function getRateOptions(roomId: string) {
   })
 }
 
+/** 管理者のキャンペーン設計など、複数店舗を横断する画面向け。 */
+export async function getAdminRateOptions(roomIds?: string[]) {
+  await requireAdmin()
+
+  return db.rateOption.findMany({
+    where: {
+      status: "active",
+      room: { status: "active" },
+      ...(roomIds && roomIds.length > 0 ? { roomId: { in: roomIds } } : {}),
+    },
+    orderBy: [
+      { sortOrder: "asc" },
+      { label: "asc" },
+    ],
+  })
+}
+
 export async function archiveRateOption(id: string, roomId: string): Promise<ActionResult> {
   await requireShopContext(roomId)
   try {

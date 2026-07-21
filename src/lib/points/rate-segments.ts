@@ -2,6 +2,10 @@ import {
   getPointRuleTargetRoomIds,
   pointRuleAppliesToRoom,
 } from "@/lib/points/rule-targets";
+import {
+  getPointRuleTargetRateLabels,
+  pointRuleAppliesToRate,
+} from "@/lib/points/rule-rates";
 
 export type RateTimelineEvent = {
   eventType: string;
@@ -19,6 +23,7 @@ export type RateScopedRule = {
   targetRoomId?: string | null;
   targetRoomIds?: string[] | null;
   targetRateLabel?: string | null;
+  targetRateLabels?: string[] | null;
   params?: unknown;
 };
 
@@ -213,6 +218,30 @@ export function minutesAtRate(
   );
 }
 
+export function minutesAtRates(
+  segments: RatePlaySegment[],
+  rateLabels: string[],
+) {
+  const normalizedTargets = new Set(
+    rateLabels.flatMap((rateLabel) => {
+      const normalized = normalizedRateLabel(rateLabel);
+      return normalized ? [normalized] : [];
+    }),
+  );
+  if (normalizedTargets.size === 0) return 0;
+
+  return segments.reduce(
+    (total, segment) =>
+      segment.rateLabel &&
+      normalizedTargets.has(segment.rateLabel) &&
+      Number.isFinite(segment.minutes) &&
+      segment.minutes > 0
+        ? total + segment.minutes
+        : total,
+    0,
+  );
+}
+
 export function rateLabelsMatch(
   rateLabel: string | null | undefined,
   targetRateLabel: string | null | undefined,
@@ -237,15 +266,21 @@ export function selectRateScopedRule<T extends RateScopedRule>(
   const applicable = rules.filter(
     (rule) =>
       pointRuleAppliesToRoom(rule, roomId) &&
-      (!normalizedRateLabel(rule.targetRateLabel) ||
-        rateLabelsMatch(rateLabel, rule.targetRateLabel)),
+      pointRuleAppliesToRate(rule, rateLabel),
   );
 
   applicable.sort((left, right) => {
+    const leftRates = getPointRuleTargetRateLabels(left);
+    const rightRates = getPointRuleTargetRateLabels(right);
     const rateSpecificity =
-      Number(Boolean(normalizedRateLabel(right.targetRateLabel))) -
-      Number(Boolean(normalizedRateLabel(left.targetRateLabel)));
+      Number(rightRates.length > 0) - Number(leftRates.length > 0);
     if (rateSpecificity !== 0) return rateSpecificity;
+
+    // どちらもレート指定なら、対象数が少ない方をより具体的な設定とする。
+    if (leftRates.length > 0 && rightRates.length > 0) {
+      const targetRateCountSpecificity = leftRates.length - rightRates.length;
+      if (targetRateCountSpecificity !== 0) return targetRateCountSpecificity;
+    }
 
     const leftRooms = getPointRuleTargetRoomIds(left);
     const rightRooms = getPointRuleTargetRoomIds(right);

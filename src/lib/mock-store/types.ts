@@ -212,6 +212,7 @@ export type PointRule = {
   targetRoomId?: string;
   targetRoomIds?: string[];
   targetRateLabel?: string;
+  targetRateLabels?: string[];
   params:
     | {
         minutesPerPoint: number;

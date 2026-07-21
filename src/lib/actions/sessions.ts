@@ -10,11 +10,12 @@ import { calculatePlayerBalance, lockPlayerBalance } from "@/lib/points/balance"
 import {
   calculateRatePlaySegments,
   dropLeadingPlayMinutes,
-  minutesAtRate,
+  minutesAtRates,
   reconcileRatePlaySegments,
   selectRateScopedRule,
 } from "@/lib/points/rate-segments"
 import { pointRuleAppliesToRoom } from "@/lib/points/rule-targets"
+import { getPointRuleTargetRateLabels } from "@/lib/points/rule-rates"
 import { earnedAchievementRewards } from "@/lib/points/campaign-rule-simulator"
 
 type SessionActor = Awaited<ReturnType<typeof requireAuth>>
@@ -584,12 +585,13 @@ async function applySessionPoints(
       })
       .reduce(
         (sum: number, coolSession: any) => {
-          if (!rule.targetRateLabel) {
+          const targetRateLabels = getPointRuleTargetRateLabels(rule)
+          if (targetRateLabels.length === 0) {
             return sum + coolSession.authoritativeMinutes
           }
-          return sum + minutesAtRate(
+          return sum + minutesAtRates(
             coolSession.rateSegments,
-            rule.targetRateLabel,
+            targetRateLabels,
           )
         },
         0,

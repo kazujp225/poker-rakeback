@@ -221,14 +221,15 @@ model Campaign {
 }
 
 model PointRule {
-  id              String   @id @default(cuid())
-  campaignId      String
-  type            String // continuous | achievement
-  targetRoomId    String?
-  targetRateLabel String?
-  params          Json // { minutesPerPoint, pointsPerUnit } or { thresholdMinutes, bonusPoints }
-  status          String   @default("active") // active | inactive
-  createdAt       DateTime @default(now())
+  id               String   @id @default(cuid())
+  campaignId       String
+  type             String // continuous | achievement
+  targetRoomId     String?
+  targetRateLabel  String? // legacy compatibility: first selected rate
+  targetRateLabels String[] @default([])
+  params           Json // { minutesPerPoint, pointsPerUnit } or { thresholdMinutes, bonusPoints }
+  status           String   @default("active") // active | inactive
+  createdAt        DateTime @default(now())
 
   campaign Campaign           @relation(fields: [campaignId], references: [id])
   ledger   PointLedgerEntry[]

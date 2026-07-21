@@ -12,7 +12,13 @@ import { FieldLabel, FormRow, Input, Select, Textarea } from "@/components/ui/in
 import { toast } from "@/components/ui/toaster";
 import { DataTable, EmptyRow, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { formatJstDate } from "@/lib/mock-store/selectors";
-import type { Campaign, PointRule, PointRuleType, PokerRoom } from "@/lib/mock-store/types";
+import type {
+  Campaign,
+  PointRule,
+  PointRuleType,
+  PokerRoom,
+  RateOption,
+} from "@/lib/mock-store/types";
 import {
   getCampaigns,
   createCampaign,
@@ -20,8 +26,9 @@ import {
   updateCampaign,
   createPointRule,
 } from "@/lib/actions/campaigns";
-import { getRooms } from "@/lib/actions/master";
+import { getAdminRateOptions, getRooms } from "@/lib/actions/master";
 import { getPointRuleTargetRoomIds } from "@/lib/points/rule-targets";
+import { getPointRuleTargetRateLabels } from "@/lib/points/rule-rates";
 import {
   normalizeAchievementLoop,
   normalizeAchievementMilestones,
@@ -140,6 +147,7 @@ export default function AdminCampaignsPage() {
 
   const [campaigns, setCampaigns] = useState<CampaignWithRules[]>([]);
   const [rooms, setRooms] = useState<PokerRoom[]>([]);
+  const [rateOptions, setRateOptions] = useState<RateOption[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isProcessing, setIsProcessing] = useState(false);
   const [localMode, setLocalMode] = useState(false);
@@ -163,7 +171,7 @@ export default function AdminCampaignsPage() {
   const [ruleCampaignId, setRuleCampaignId] = useState<string>("");
   const [ruleType, setRuleType] = useState<PointRuleType>("continuous");
   const [ruleRoomIds, setRuleRoomIds] = useState<string[]>([]);
-  const [ruleRateLabel, setRuleRateLabel] = useState("");
+  const [ruleRateLabels, setRuleRateLabels] = useState<string[]>([]);
   const [continuousConditions, setContinuousConditions] = useState<ContinuousCondition[]>(
     () => [newContinuousCondition()],
   );
@@ -184,6 +192,7 @@ export default function AdminCampaignsPage() {
     }));
     setCampaigns(mockCampaigns);
     setRooms(state.rooms);
+    setRateOptions(state.rateOptions.filter((rate) => rate.status === "active"));
     if (mockCampaigns.length > 0) {
       setSelectedCampaignId((prev) => prev || mockCampaigns[0].id);
       setRuleCampaignId((prev) => prev || mockCampaigns[0].id);
@@ -193,9 +202,10 @@ export default function AdminCampaignsPage() {
   async function loadData() {
     setIsLoading(true);
     try {
-      const [campaignData, roomData] = await Promise.all([
+      const [campaignData, roomData, rateData] = await Promise.all([
         getCampaigns(),
         getRooms(),
+        getAdminRateOptions(),
       ]);
       const normalizedCampaigns: CampaignWithRules[] = campaignData.map((campaign) => ({
         id: campaign.id,
@@ -212,6 +222,7 @@ export default function AdminCampaignsPage() {
           targetRoomId: rule.targetRoomId ?? undefined,
           targetRoomIds: getPointRuleTargetRoomIds(rule),
           targetRateLabel: rule.targetRateLabel ?? undefined,
+          targetRateLabels: getPointRuleTargetRateLabels(rule),
           params: rule.params as PointRule["params"],
           status: rule.status as PointRule["status"],
           createdAt: rule.createdAt.toISOString(),
@@ -227,6 +238,15 @@ export default function AdminCampaignsPage() {
       setLocalMode(false);
       setCampaigns(normalizedCampaigns);
       setRooms(normalizedRooms);
+      setRateOptions(rateData.map((rate) => ({
+        id: rate.id,
+        roomId: rate.roomId,
+        label: rate.label,
+        amountMinor: rate.amountMinor,
+        currencyCode: rate.currencyCode,
+        sortOrder: rate.sortOrder,
+        status: rate.status as RateOption["status"],
+      })));
       
       // 最初の一件をデフォルト選択にする
       if (normalizedCampaigns.length > 0) {
@@ -413,7 +433,7 @@ export default function AdminCampaignsPage() {
   function resetRuleDetails() {
     setRuleType("continuous");
     setRuleRoomIds([]);
-    setRuleRateLabel("");
+    setRuleRateLabels([]);
     setContinuousConditions([newContinuousCondition()]);
     setAchievementConditions([newAchievementCondition()]);
     setLoopEnabled(false);
@@ -497,7 +517,8 @@ export default function AdminCampaignsPage() {
             type: ruleType,
             targetRoomId: ruleRoomIds[0] || undefined,
             targetRoomIds: ruleRoomIds.length > 0 ? ruleRoomIds : undefined,
-            targetRateLabel: ruleRateLabel.trim() || undefined,
+            targetRateLabel: ruleRateLabels[0] || undefined,
+            targetRateLabels: ruleRateLabels.length > 0 ? ruleRateLabels : undefined,
             params: paramsWithRooms,
             status: "active",
             createdAt: new Date().toISOString(),
@@ -515,7 +536,7 @@ export default function AdminCampaignsPage() {
       campaignId: ruleCampaignId,
       type: ruleType,
       targetRoomIds: ruleRoomIds,
-      targetRateLabel: ruleRateLabel.trim() || undefined,
+      targetRateLabels: ruleRateLabels,
       params,
       status: "active",
     });
@@ -533,12 +554,77 @@ export default function AdminCampaignsPage() {
   const selectedCampaign = campaigns.find((c) => c.id === selectedCampaignId);
   const rulesOfSelected = selectedCampaign?.rules ?? [];
   const activeRooms = rooms.filter((room) => room.status === "active");
+  const availableRuleRates = useMemo(() => {
+    const targetRoomIds = new Set(
+      ruleRoomIds.length > 0
+        ? ruleRoomIds
+        : activeRooms.map((room) => room.id),
+    );
+    const roomNames = new Map(activeRooms.map((room) => [room.id, room.name]));
+    const groupedRates = new Map<
+      string,
+      {
+        label: string;
+        roomNames: Set<string>;
+        details: Set<string>;
+        sortOrder: number;
+      }
+    >();
+
+    for (const rate of rateOptions) {
+      if (rate.status !== "active" || !targetRoomIds.has(rate.roomId)) continue;
+      const label = rate.label.trim();
+      if (!label) continue;
+      const current = groupedRates.get(label) ?? {
+        label,
+        roomNames: new Set<string>(),
+        details: new Set<string>(),
+        sortOrder: rate.sortOrder,
+      };
+      current.roomNames.add(roomNames.get(rate.roomId) ?? rate.roomId);
+      current.details.add(
+        `${rate.amountMinor.toLocaleString()} ${rate.currencyCode}`,
+      );
+      current.sortOrder = Math.min(current.sortOrder, rate.sortOrder);
+      groupedRates.set(label, current);
+    }
+
+    return Array.from(groupedRates.values())
+      .sort(
+        (left, right) =>
+          left.sortOrder - right.sortOrder ||
+          left.label.localeCompare(right.label, "ja"),
+      )
+      .map((rate) => ({
+        label: rate.label,
+        roomNames: Array.from(rate.roomNames).sort((left, right) =>
+          left.localeCompare(right, "ja"),
+        ),
+        details: Array.from(rate.details).sort(),
+      }));
+  }, [activeRooms, rateOptions, ruleRoomIds]);
+
+  useEffect(() => {
+    const availableLabels = new Set(availableRuleRates.map((rate) => rate.label));
+    setRuleRateLabels((current) => {
+      const next = current.filter((label) => availableLabels.has(label));
+      return next.length === current.length ? current : next;
+    });
+  }, [availableRuleRates]);
 
   function toggleRuleRoom(roomId: string) {
     setRuleRoomIds((current) =>
       current.includes(roomId)
         ? current.filter((id) => id !== roomId)
         : [...current, roomId],
+    );
+  }
+
+  function toggleRuleRate(rateLabel: string) {
+    setRuleRateLabels((current) =>
+      current.includes(rateLabel)
+        ? current.filter((label) => label !== rateLabel)
+        : [...current, rateLabel],
     );
   }
 
@@ -709,7 +795,11 @@ export default function AdminCampaignsPage() {
                       </div>
                     )}
                   </TD>
-                  <TD>{r.targetRateLabel ?? "全レート"}</TD>
+                  <TD>
+                    {getPointRuleTargetRateLabels(r).length > 0
+                      ? getPointRuleTargetRateLabels(r).join("、")
+                      : "全レート"}
+                  </TD>
                   <TD className="text-[12px]">
                     <div className="space-y-1">
                       {summaries.length > 0
@@ -903,12 +993,55 @@ export default function AdminCampaignsPage() {
         </FormRow>
         <FormRow>
           <FieldLabel>対象レート（任意）</FieldLabel>
-          <Input
-            value={ruleRateLabel}
-            onChange={(e) => setRuleRateLabel(e.target.value)}
-            placeholder="例: 2/5 NL"
-            disabled={isProcessing}
-          />
+          <div
+            role="group"
+            aria-label="対象レート（任意）"
+            className="overflow-hidden rounded-[3px] border border-[#374151]"
+          >
+            <label className="flex cursor-pointer items-center gap-3 border-b border-[#2A2E36] bg-[#22262E] px-3 py-3">
+              <input
+                type="checkbox"
+                checked={ruleRateLabels.length === 0}
+                onChange={() => setRuleRateLabels([])}
+                disabled={isProcessing}
+                className="h-4 w-4 accent-[#E8192C]"
+              />
+              <span className="font-bold text-[#E5E7EB]">全レート</span>
+            </label>
+            <div className="max-h-52 overflow-y-auto p-2">
+              {availableRuleRates.map((rate) => (
+                <label
+                  key={rate.label}
+                  className="flex cursor-pointer items-start gap-3 rounded-[2px] px-2 py-2.5 hover:bg-[#22262E]"
+                >
+                  <input
+                    type="checkbox"
+                    checked={ruleRateLabels.includes(rate.label)}
+                    onChange={() => toggleRuleRate(rate.label)}
+                    disabled={isProcessing}
+                    className="mt-0.5 h-4 w-4 shrink-0 accent-[#E8192C]"
+                  />
+                  <span className="min-w-0">
+                    <span className="block font-bold text-[#E5E7EB]">
+                      {rate.label}（{rate.details.join("・")}）
+                    </span>
+                    <span className="mt-0.5 block break-words text-[11px] text-[#6B7280]">
+                      {rate.roomNames.join("、")}
+                    </span>
+                  </span>
+                </label>
+              ))}
+            </div>
+          </div>
+          <p className="mt-1 text-[11px] leading-5 text-[#6B7280]">
+            {availableRuleRates.length > 0
+              ? ruleRateLabels.length > 0
+                ? `${ruleRateLabels.length}レートを選択中`
+                : ruleRoomIds.length > 0
+                  ? "選択した店舗の全レートが対象です"
+                  : "全店舗の全レートが対象です"
+              : "対象店舗に有効なレートがありません。テーブル・レートマスタで追加してください"}
+          </p>
         </FormRow>
         {ruleType === "continuous" ? (
           <div className="space-y-3">

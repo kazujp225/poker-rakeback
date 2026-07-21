@@ -180,7 +180,43 @@ for (const [role, fixture] of Object.entries(ROLE_FIXTURES)) {
         await dialog.getByRole("button", { name: "閉じる" }).last().click();
       }
 
+      const promotionSummaryCard = page.locator('[data-testid="promotion-summary-card"]').first();
+      await expect(promotionSummaryCard).toBeVisible({ timeout: 30_000 });
+      await promotionSummaryCard.locator('[data-testid="promotion-metric-all"]').click();
+      const participantDialog = page.getByRole("dialog", { name: /参加者一覧$/ });
+      await expect(participantDialog).toBeVisible();
+      await expect(participantDialog.getByRole("button", { name: /^全申込 \d+$/ })).toBeVisible();
+      await expect(participantDialog.getByRole("button", { name: /^現在利用中 \d+$/ })).toBeVisible();
+      const participantIssues = await collectLayoutIssues(page);
+      expect(
+        participantIssues,
+        `プロモ参加者一覧のレイアウト問題:\n${participantIssues.join("\n")}`,
+      ).toEqual([]);
+      await participantDialog.getByRole("button", { name: "閉じる" }).last().click();
+
+      await promotionSummaryCard.locator('[data-testid="promotion-metric-current"]').click();
+      const currentParticipantDialog = page.getByRole("dialog", { name: /参加者一覧$/ });
+      await expect(currentParticipantDialog.getByRole("button", { name: /^現在利用中 \d+$/ })).toHaveAttribute(
+        "class",
+        /bg-\[#E8192C\]/,
+      );
+      await currentParticipantDialog.getByRole("button", { name: "閉じる" }).last().click();
+
       await page.goto("/admin/campaigns", { waitUntil: "domcontentloaded" });
+      await page.getByRole("button", { name: /ルール追加/ }).click();
+      const ruleDialog = page.getByRole("dialog", { name: "ポイントルールを追加" });
+      const targetRateGroup = ruleDialog.getByRole("group", { name: "対象レート（任意）" });
+      await expect(targetRateGroup).toBeVisible();
+      const targetRateCheckboxes = targetRateGroup.locator('input[type="checkbox"]');
+      expect(await targetRateCheckboxes.count()).toBeGreaterThan(2);
+      await targetRateCheckboxes.nth(1).check();
+      await targetRateCheckboxes.nth(2).check();
+      await expect(targetRateCheckboxes.nth(1)).toBeChecked();
+      await expect(targetRateCheckboxes.nth(2)).toBeChecked();
+      await expect(targetRateCheckboxes.first()).not.toBeChecked();
+      await expect(ruleDialog.locator('input[placeholder*="2/5"]')).toHaveCount(0);
+      await ruleDialog.getByRole("button", { name: "キャンセル" }).click();
+
       const emptyCampaign = page.locator('button[data-allow-wrap="true"]', { hasText: "テストキャンペーン" }).first();
       await expect(emptyCampaign).toBeVisible();
       await emptyCampaign.click();
