@@ -20,6 +20,7 @@ import { updateSessionLog } from "@/lib/actions/sessions";
 import { registerPlayerCard } from "@/lib/actions/player-cards";
 import { nanoid } from "nanoid";
 import { buildSessionEndUpdates } from "@/lib/points/calculate";
+import { PlayerPlayTimeSummary } from "@/components/player/player-play-time-summary";
 
 type PlayerDetail = {
   id: string;
@@ -608,6 +609,8 @@ export default function AdminPlayerDetailPage({
           </TBody>
         </DataTable>
       </div>
+
+      <PlayerPlayTimeSummary playerId={id} className="mb-8" />
 
       {/* Players Cards */}
       <SectionHeader title="プレイヤーズカード番号" />

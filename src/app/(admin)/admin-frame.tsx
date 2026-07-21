@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useAuth } from "@/lib/hooks/use-auth";
 import { INK } from "@/lib/theme";
 import { AppFrame, UnauthenticatedMessage } from "@/components/app-frame";
@@ -42,11 +43,21 @@ export function AdminFrame({ children }: { children: React.ReactNode }) {
       logoHref="/admin/dashboard"
       headerRight={
         <>
-          <span className="text-[10px] font-bold" style={{ opacity: 0.5 }}>{user.name}</span>
+          <Link
+            href="/"
+            target="_blank"
+            rel="noopener noreferrer"
+            title="公開ホームを別タブで開く"
+            className="whitespace-nowrap rounded-full border px-2.5 py-1 text-[9px] font-black tracking-[0.08em]"
+            style={{ borderColor: "rgba(255,255,255,0.12)", color: INK }}
+          >
+            HOME ↗
+          </Link>
+          <span className="hidden text-[10px] font-bold sm:inline" style={{ opacity: 0.5 }}>{user.name}</span>
           <button
             type="button"
             onClick={signOut}
-            className="rounded-full border px-3 py-1 text-[10px] font-black tracking-[0.08em]"
+            className="whitespace-nowrap rounded-full border px-3 py-1 text-[10px] font-black tracking-[0.08em]"
             style={{ borderColor: "rgba(255,255,255,0.05)", color: INK }}
           >
             {t("logout")}

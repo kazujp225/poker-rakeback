@@ -1,0 +1,88 @@
+import { expect, test, type Page } from "@playwright/test";
+
+async function login(page: Page, email: string) {
+  await page.goto("/login");
+  await page.locator('input[type="email"]').fill(email);
+  await page.locator('input[type="password"]').fill("password123");
+  await page.getByRole("button", { name: /^ログイン$/ }).click();
+}
+
+test("管理者がプロモの対象店舗を全店舗または複数店舗から選べる", async ({ page }) => {
+  await login(page, "admin@example.com");
+  await page.waitForURL(/\/admin\/dashboard/, { timeout: 15_000 });
+  await page.goto("/admin/content");
+
+  await expect(page.getByRole("heading", { name: "コンテンツ管理" })).toBeVisible();
+  await page.getByRole("button", { name: "+ 新規作成" }).click();
+  await expect(page.getByText(/対象店舗（開催会場）/)).toBeVisible();
+  await expect(page.getByLabel("全店舗", { exact: true })).toBeChecked();
+
+  await page.getByLabel("特定の店舗", { exact: true }).check();
+  const roomCheckboxes = page.locator('input[type="checkbox"]');
+  await expect.poll(() => roomCheckboxes.count(), { timeout: 15_000 }).toBeGreaterThan(1);
+  await roomCheckboxes.nth(0).check();
+  await roomCheckboxes.nth(1).check();
+  await expect(page.getByText("会場：2店舗を選択中", { exact: true })).toBeVisible();
+
+  await page.getByRole("button", { name: "キャンセル" }).click();
+});
+
+test("管理者は承認前の申込でも開催会場を確認できる", async ({ page }) => {
+  await login(page, "admin@example.com");
+  await page.waitForURL(/\/admin\/dashboard/, { timeout: 15_000 });
+  await page.goto("/admin/promo-applications");
+
+  const venue = await page.evaluate(async () => {
+    const response = await fetch("/api/promo/list", { cache: "no-store" });
+    const data = (await response.json()) as {
+      records?: Array<{ promotionId?: string | null; promotionVenue?: string }>;
+    };
+    return data.records?.find((record) => record.promotionId)?.promotionVenue ?? null;
+  });
+
+  expect(venue).not.toBeNull();
+  await expect(page.getByText(venue!, { exact: true }).first()).toBeVisible();
+});
+
+test("プレイヤーのプロモ一覧と詳細に会場が表示される", async ({ page }) => {
+  await login(page, "taro@example.com");
+  await page.waitForURL(/\/player\/home/, { timeout: 15_000 });
+  await expect(page.getByText(/^会場：/).first()).toBeVisible({ timeout: 15_000 });
+
+  const promotionId = await page.evaluate(async () => {
+    const response = await fetch("/api/content/published", { cache: "no-store" });
+    const items = (await response.json()) as Array<{ id: string; kind: string }>;
+    return items.find((item) => item.kind === "promo")?.id ?? null;
+  });
+  expect(promotionId).not.toBeNull();
+
+  await page.goto(`/promotions/${promotionId}`);
+  await expect(page.getByText(/^会場：/).first()).toBeVisible({ timeout: 15_000 });
+});
+
+test("店舗は管理者承認済みの対象プロモ情報を閲覧のみで確認できる", async ({ page }) => {
+  await login(page, "staff@metrocard.ph");
+  await page.waitForURL(/\/shop\/dashboard/, { timeout: 15_000 });
+  await page.goto("/shop/promo-approvals");
+
+  await expect(page.getByRole("heading", { name: "プロモ来店予定一覧" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^(承認|却下)$/ })).toHaveCount(0);
+
+  const detailButtons = page.getByRole("button", { name: "詳細を見る" });
+  if ((await detailButtons.count()) > 0) {
+    await detailButtons.first().click();
+    await expect(page.getByText("プレイヤー情報", { exact: true })).toBeVisible();
+    await expect(page.getByText("提出書類", { exact: true })).toBeVisible();
+    await expect(page.getByText(/この画面は閲覧専用です/)).toBeVisible();
+    await expect(page.getByText("パスポート写真", { exact: true })).toBeVisible();
+    await expect(page.getByText("航空券", { exact: true })).toBeVisible();
+  }
+});
+
+test("Resort World のデモアカウントで店舗画面を開ける", async ({ page }) => {
+  await login(page, "staff@rwm.ph");
+  await page.waitForURL(/\/shop\/dashboard/, { timeout: 15_000 });
+
+  await expect(page.getByText("初回パスワード変更", { exact: true })).toHaveCount(0);
+  await expect(page.getByText("Resorts World Manila", { exact: true })).toBeVisible();
+});

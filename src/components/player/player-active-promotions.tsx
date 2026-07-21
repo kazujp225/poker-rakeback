@@ -11,6 +11,7 @@ type ActivePromotionApplication = {
   promotionTitle: string;
   promotionSummary: string | null;
   promotionImageUrl: string | null;
+  promotionVenue: string | null;
   visitStartDate: string;
   visitEndDate: string;
   adminStatus: "pending" | "approved";
@@ -111,6 +112,16 @@ export function PlayerActivePromotions() {
                   </span>
                 </div>
                 <h3 className="mt-2 truncate text-[14px] font-black">{application.promotionTitle}</h3>
+                {application.promotionVenue && (
+                  <p className="mt-1 truncate text-[10px] font-bold" style={{ color: PINK }}>
+                    会場：{application.promotionVenue}
+                  </p>
+                )}
+                {application.adminStatus === "pending" && (
+                  <p className="mt-1 text-[9px] leading-4 opacity-55">
+                    承認後、対象店舗へ共有されます
+                  </p>
+                )}
                 <p className="mt-1 text-[10px] tabular-nums" style={{ color: INK, opacity: 0.5 }}>
                   {application.visitStartDate.replace(/-/g, ".")} — {application.visitEndDate.replace(/-/g, ".")}
                 </p>

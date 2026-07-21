@@ -22,6 +22,8 @@ export async function GET(req: NextRequest) {
             summary: true,
             imageUrl: true,
             displayEnd: true,
+            targetAllRooms: true,
+            targetRoomIds: true,
           },
         },
         shopApprovals: {
@@ -36,6 +38,19 @@ export async function GET(req: NextRequest) {
       orderBy: { createdAt: "desc" },
     });
 
+    const targetRoomIds = Array.from(
+      new Set(apps.flatMap((app) => app.promotion?.targetRoomIds ?? [])),
+    );
+    const targetRooms = targetRoomIds.length
+      ? await db.pokerRoom.findMany({
+          where: { id: { in: targetRoomIds } },
+          select: { id: true, name: true, country: { select: { name: true } } },
+        })
+      : [];
+    const roomNames = new Map(
+      targetRooms.map((room) => [room.id, `${room.name}（${room.country.name}）`]),
+    );
+
     const applications = apps.map((app) => ({
       id: app.id,
       promotionId: app.promotionId,
@@ -43,6 +58,11 @@ export async function GET(req: NextRequest) {
       promotionSummary: app.promotion?.summary ?? null,
       promotionImageUrl: app.promotion?.imageUrl ?? null,
       promotionDisplayEnd: app.promotion?.displayEnd?.toISOString().slice(0, 10) ?? null,
+      promotionVenue: app.promotion?.targetAllRooms
+        ? "全店舗"
+        : app.promotion?.targetRoomIds
+            .map((roomId) => roomNames.get(roomId) ?? roomId)
+            .join("、") || (app.promotion ? "会場未設定" : null),
       countryId: app.countryId,
       visitStartDate: app.visitStartDate,
       visitEndDate: app.visitEndDate,

@@ -1,30 +1,240 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useI18n } from "@/lib/i18n";
+import { useMockStore } from "@/lib/mock-store/provider";
 import type { Promotion } from "@/lib/mock-store/types";
-import { BORDER, INK, PINK, SURFACE_MUTED } from "@/lib/theme";
+import { BORDER, INK, PINK, SURFACE_MUTED, headingEn } from "@/lib/theme";
+
+const SECTION_COPY = [
+  {
+    id: "topics",
+    title: "トピックス",
+    eyebrow: "TOPICS",
+    body: "注目のプロモーションやニュースをご紹介しています。",
+    label: "トピックス",
+  },
+  {
+    id: "campaign",
+    title: "キャンペーン。",
+    eyebrow: "CAMPAIGN",
+    body: "SNSキャンペーンや登録促進企画をまとめています。",
+    label: "イベント",
+  },
+  {
+    id: "event",
+    title: "イベント",
+    eyebrow: "EVENT",
+    body: "提携店舗やイベント情報をご紹介しています。",
+    label: "トピックス",
+  },
+  {
+    id: "more",
+    title: "その他",
+    eyebrow: "MORE",
+    body: "公開中のプロモーション情報をまとめています。",
+    label: "イベント",
+  },
+] as const;
 
 function formatDate(value: string | undefined) {
-  return value ? value.replace(/-/g, ".") : "";
+  return value ? value.slice(0, 10).replace(/-/g, ".") : "";
 }
 
-function getPeriod(promotion: Promotion) {
-  const start = formatDate(promotion.displayStart);
-  const end = formatDate(promotion.displayEnd);
+function contentHref(item: Promotion) {
+  return item.linkUrl || `/promotions/${item.id}`;
+}
 
-  if (start && end) return `${start} — ${end}`;
-  if (start) return `${start} —`;
-  if (end) return `— ${end}`;
-  return "";
+function promotionVenue(item: Promotion) {
+  if (item.kind !== "promo") return "";
+  if (item.targetAllRooms) return "全店舗";
+  if (item.rooms) return item.rooms;
+  if (item.targetRooms?.length) {
+    return item.targetRooms
+      .map((room) => `${room.name}（${room.countryName}）`)
+      .join("、");
+  }
+  if (item.targetAllRooms === false) return "会場未設定";
+  return "全店舗";
+}
+
+function normalizePublishedItem(item: Promotion): Promotion {
+  return {
+    ...item,
+    imageKey: item.imageKey ?? undefined,
+    linkUrl: item.linkUrl ?? undefined,
+    sponsorName: item.sponsorName ?? undefined,
+    summary: item.summary ?? undefined,
+    body: item.body ?? undefined,
+  };
+}
+
+function ContentImage({
+  src,
+  alt,
+  sizes,
+  fallback,
+  priority = false,
+}: {
+  src: string;
+  alt: string;
+  sizes: string;
+  fallback: string;
+  priority?: boolean;
+}) {
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    setFailed(false);
+  }, [src]);
+
+  if (failed) {
+    return (
+      <div
+        className="flex h-full items-center justify-center px-6 text-center"
+        style={{ background: "#181C22", color: SURFACE_MUTED }}
+      >
+        <span className="max-w-full break-words text-[18px] font-black leading-7">{fallback}</span>
+      </div>
+    );
+  }
+
+  return (
+    <Image
+      src={src}
+      alt={alt}
+      fill
+      priority={priority}
+      sizes={sizes}
+      className="object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+      onError={() => setFailed(true)}
+    />
+  );
+}
+
+function PromotionCard({
+  promotion,
+  label,
+  openLabel,
+}: {
+  promotion: Promotion;
+  label: string;
+  openLabel: string;
+}) {
+  return (
+    <Link
+      href={contentHref(promotion)}
+      className="group block overflow-hidden rounded-[6px] border transition-colors hover:bg-white/[0.03]"
+      style={{ borderColor: "rgba(255,255,255,0.09)", color: INK }}
+    >
+      {promotion.imageKey && (
+        <div className="relative aspect-[16/9] overflow-hidden">
+          <ContentImage
+            src={promotion.imageKey}
+            alt={promotion.title}
+            sizes="(max-width: 640px) 100vw, 560px"
+            fallback={promotion.title}
+          />
+        </div>
+      )}
+      <div className="p-4">
+        <div className="flex items-center justify-between gap-3">
+          <span
+            className="rounded-full px-2.5 py-1 text-[9px] font-black tracking-[0.12em]"
+            style={{ background: PINK, color: "#FFF8F6" }}
+          >
+            {label}
+          </span>
+          {promotion.displayStart && (
+            <span className="text-[10px] tabular-nums opacity-45">
+              {formatDate(promotion.displayStart)}
+            </span>
+          )}
+        </div>
+        <h3 className="mt-3 text-[16px] font-black leading-6">{promotion.title}</h3>
+        {promotion.summary && (
+          <p className="mt-1.5 text-[12px] leading-5 opacity-65">{promotion.summary}</p>
+        )}
+        <p className="mt-2 text-[11px] font-bold leading-5" style={{ color: PINK }}>
+          会場：{promotionVenue(promotion)}
+        </p>
+        <div className="mt-3 text-right text-[11px] font-black" style={{ color: PINK }}>
+          {openLabel} &rarr;
+        </div>
+      </div>
+    </Link>
+  );
+}
+
+function AdvertisementCard({
+  advertisement,
+  openLabel,
+  compact = false,
+}: {
+  advertisement: Promotion;
+  openLabel: string;
+  compact?: boolean;
+}) {
+  return (
+    <Link
+      href={contentHref(advertisement)}
+      className="group block overflow-hidden rounded-[6px] border transition-colors hover:bg-white/[0.03]"
+      style={{ borderColor: "rgba(255,255,255,0.1)", color: INK }}
+    >
+      {advertisement.imageKey ? (
+        <div className={`relative overflow-hidden ${compact ? "aspect-[16/7]" : "aspect-[2/1]"}`}>
+          <ContentImage
+            src={advertisement.imageKey}
+            alt={advertisement.title}
+            sizes="(max-width: 640px) 100vw, 560px"
+            fallback={advertisement.sponsorName || advertisement.title}
+          />
+        </div>
+      ) : (
+        <div
+          className={`flex items-center justify-center border-b px-5 ${compact ? "h-20" : "h-28"}`}
+          style={{ borderColor: "rgba(255,255,255,0.08)", background: "#181C22" }}
+        >
+          <span
+            className="max-w-full break-words text-center text-[22px]"
+            style={{ ...headingEn, color: SURFACE_MUTED }}
+          >
+            {advertisement.sponsorName || "ADVERTISEMENT"}
+          </span>
+        </div>
+      )}
+      <div className="p-4">
+        <div className="flex items-center justify-between gap-3">
+          <span
+            className="rounded-full border px-2.5 py-1 text-[9px] font-black tracking-[0.14em]"
+            style={{ borderColor: "rgba(255,255,255,0.16)", color: INK }}
+          >
+            広告
+          </span>
+          {advertisement.displayStart && (
+            <span className="text-[10px] tabular-nums opacity-45">
+              {formatDate(advertisement.displayStart)}
+            </span>
+          )}
+        </div>
+        <h3 className="mt-3 text-[15px] font-black leading-6">{advertisement.title}</h3>
+        {advertisement.summary && (
+          <p className="mt-1 text-[12px] leading-5 opacity-65">{advertisement.summary}</p>
+        )}
+        <div className="mt-3 text-right text-[11px] font-black" style={{ color: PINK }}>
+          {openLabel} &rarr;
+        </div>
+      </div>
+    </Link>
+  );
 }
 
 export function PlayerHomePromotions() {
+  const { state } = useMockStore();
   const { locale } = useI18n();
-  const [promotions, setPromotions] = useState<Promotion[] | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [publishedItems, setPublishedItems] = useState<Promotion[] | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -34,193 +244,202 @@ export function PlayerHomePromotions() {
       signal: controller.signal,
     })
       .then((response) => {
-        if (!response.ok) throw new Error("Failed to fetch promotions");
+        if (!response.ok) throw new Error("Failed to fetch published content");
         return response.json();
       })
       .then((items: Promotion[]) => {
-        if (!Array.isArray(items)) throw new Error("Invalid promotions response");
-
-        setPromotions(
-          items
-            .filter((item) => item.kind === "promo")
-            .sort(
-              (a, b) =>
-                (a.sortOrder ?? Number.MAX_SAFE_INTEGER) -
-                (b.sortOrder ?? Number.MAX_SAFE_INTEGER),
-            ),
-        );
-        setFailed(false);
+        setPublishedItems(Array.isArray(items) ? items.map(normalizePublishedItem) : []);
       })
       .catch((error: unknown) => {
         if (error instanceof DOMException && error.name === "AbortError") return;
-        setPromotions([]);
-        setFailed(true);
+        setPublishedItems([]);
       });
 
     return () => controller.abort();
   }, []);
 
-  const heading =
-    locale === "en"
-      ? "Promotions"
-      : locale === "zh"
-        ? "推广活动"
-        : locale === "hk"
-          ? "推廣活動"
-          : locale === "ko"
-            ? "프로모션"
-            : "実施中のプロモーション";
+  const activeContent = useMemo(() => {
+    const publishedIds = new Set((publishedItems ?? []).map((item) => item.id));
+    const fallback = state.promotions.filter(
+      (item) => item.status === "active" && !publishedIds.has(item.id),
+    );
 
-  const description =
+    return [...(publishedItems ?? []), ...fallback].sort(
+      (a, b) => (a.sortOrder ?? Number.MAX_SAFE_INTEGER) - (b.sortOrder ?? Number.MAX_SAFE_INTEGER),
+    );
+  }, [publishedItems, state.promotions]);
+
+  const promotions = activeContent.filter((item) => item.kind === "promo");
+  const advertisements = activeContent.filter((item) => item.kind === "ad");
+  const heroPromotion =
+    promotions.find((item) => item.placement === "top_hero") ?? promotions[0];
+  const promotionGroups = Array.from(
+    { length: Math.ceil(promotions.length / 2) },
+    (_, index) => promotions.slice(index * 2, index * 2 + 2),
+  );
+  const openLabel =
     locale === "en"
-      ? "See all promotions currently available."
+      ? "OPEN"
       : locale === "zh"
-        ? "查看当前公开的全部推广活动。"
+        ? "打开"
         : locale === "hk"
-          ? "查看目前公開的全部推廣活動。"
+          ? "開啟"
           : locale === "ko"
-            ? "현재 공개 중인 모든 프로모션을 확인하세요."
-            : "";
+            ? "열기"
+            : "開く";
+
+  if (activeContent.length === 0) {
+    return (
+      <section className="mb-8 border-y px-5 py-10 text-center" style={{ borderColor: BORDER }}>
+        <p className="text-[13px] font-bold opacity-60">現在公開中のコンテンツはありません。</p>
+      </section>
+    );
+  }
 
   return (
-    <section
-      className="mb-6 rounded-[6px] border p-5"
-      style={{ borderColor: BORDER, background: "transparent" }}
-      aria-labelledby="player-home-promotions-title"
-    >
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <div className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>
-            PROMOTIONS
-          </div>
-          <h2 id="player-home-promotions-title" className="mt-2 text-[20px] font-black">
-            {heading}
-          </h2>
-          {description && (
-            <p className="mt-1 text-[12px] leading-5" style={{ color: INK, opacity: 0.62 }}>
-              {description}
+    <div className="mb-8">
+      <section
+        className="-mx-4 overflow-hidden border-y"
+        style={{ borderColor: "rgba(255,255,255,0.1)", background: "#101318" }}
+        aria-labelledby="player-home-key-visual"
+      >
+        {heroPromotion?.imageKey && (
+          <Link href={contentHref(heroPromotion)} className="block">
+            <div className="relative aspect-[16/9] overflow-hidden">
+              <ContentImage
+                src={heroPromotion.imageKey}
+                alt={heroPromotion.title}
+                priority
+                sizes="(max-width: 640px) 100vw, 640px"
+                fallback={heroPromotion.title}
+              />
+              <span
+                className="absolute left-4 top-4 rounded-full border px-3 py-1.5 text-[9px] font-black tracking-[0.14em]"
+                style={{ borderColor: "rgba(255,255,255,0.32)", background: "rgba(11,14,17,0.86)", color: INK }}
+              >
+                キービジュアル
+              </span>
+            </div>
+          </Link>
+        )}
+        <div className="px-5 py-6">
+          {!heroPromotion?.imageKey && (
+            <p className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>
+              キービジュアル
             </p>
           )}
-        </div>
-
-        {promotions !== null && !failed && (
-          <span
-            className="flex h-8 min-w-8 shrink-0 items-center justify-center rounded-full px-2 text-[12px] font-black"
-            style={{ background: SURFACE_MUTED, color: INK }}
-            aria-label={`${promotions.length}`}
+          <h1
+            id="player-home-key-visual"
+            className="text-[38px] sm:text-[44px]"
+            style={{ ...headingEn, color: INK }}
           >
-            {promotions.length}
-          </span>
-        )}
-      </div>
+            プレイ。
+            <br />
+            獲得。
+          </h1>
+          {heroPromotion && (
+            <Link
+              href={contentHref(heroPromotion)}
+              className="mt-3 flex items-center justify-between gap-4"
+              style={{ color: INK }}
+            >
+              <div className="min-w-0">
+                <p className="text-[14px] font-black leading-6">{heroPromotion.title}</p>
+                <p className="mt-1 text-[11px] font-bold leading-5" style={{ color: PINK }}>
+                  会場：{promotionVenue(heroPromotion)}
+                </p>
+              </div>
+              <span className="shrink-0 text-[15px]" style={{ color: PINK }} aria-hidden="true">
+                &rarr;
+              </span>
+            </Link>
+          )}
+        </div>
+      </section>
 
-      {promotions === null && (
-        <div className="mt-5 grid gap-3" aria-label="Loading promotions">
-          {[0, 1].map((item) => (
-            <div
-              key={item}
-              className="h-28 animate-pulse rounded-[5px]"
-              style={{ background: "rgba(255,255,255,0.05)" }}
+      <section className="py-8" aria-labelledby="sponsor-ads-title">
+        <p className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>
+          AD SPACE
+        </p>
+        <div className="mt-1 flex items-end justify-between gap-4">
+          <h2 id="sponsor-ads-title" className="text-[22px] font-black">
+            スポンサー広告枠
+          </h2>
+          <span className="text-[11px] font-bold opacity-40">{advertisements.length} ADS</span>
+        </div>
+        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+          {advertisements.slice(0, 2).map((advertisement) => (
+            <AdvertisementCard
+              key={`sponsor-${advertisement.id}`}
+              advertisement={advertisement}
+              openLabel={openLabel}
+              compact
             />
           ))}
+          {advertisements.length === 0 && (
+            <div
+              className="flex min-h-28 items-center justify-center rounded-[6px] border text-[13px] font-black opacity-50 sm:col-span-2"
+              style={{ borderColor: BORDER }}
+            >
+              広告枠
+            </div>
+          )}
         </div>
+      </section>
+
+      {heroPromotion && (
+        <section className="border-y py-7" style={{ borderColor: "rgba(255,255,255,0.08)" }}>
+          <p className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>
+            注目
+          </p>
+          <div className="mt-3">
+            <PromotionCard promotion={heroPromotion} label="注目" openLabel={openLabel} />
+          </div>
+        </section>
       )}
 
-      {failed && (
-        <p className="mt-5 text-[12px] font-bold" style={{ color: "#FF808B" }}>
-          {locale === "en"
-            ? "Promotions could not be loaded."
-            : locale === "zh"
-              ? "无法加载推广活动。"
-              : locale === "hk"
-                ? "無法載入推廣活動。"
-                : locale === "ko"
-                  ? "프로모션을 불러오지 못했습니다."
-                  : "プロモーションを読み込めませんでした。"}
-        </p>
-      )}
+      {promotionGroups.map((group, index) => {
+        const copy = SECTION_COPY[index % SECTION_COPY.length];
+        const advertisement = advertisements[index];
 
-      {promotions !== null && !failed && promotions.length === 0 && (
-        <p
-          className="mt-5 rounded-[5px] border px-4 py-5 text-center text-[12px] font-bold"
-          style={{ borderColor: BORDER, color: INK, opacity: 0.62 }}
+        return (
+          <div key={`${copy.id}-${index}`}>
+            <section id={copy.id} className="py-9">
+              <p className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>
+                {copy.eyebrow}
+              </p>
+              <h2 className="mt-2 text-[30px] font-black leading-tight">{copy.title}</h2>
+              <p className="mt-2 text-[13px] leading-6 opacity-65">{copy.body}</p>
+              <div className="mt-5 grid gap-4">
+                {group.map((promotion) => (
+                  <PromotionCard
+                    key={promotion.id}
+                    promotion={promotion}
+                    label={copy.label}
+                    openLabel={openLabel}
+                  />
+                ))}
+              </div>
+            </section>
+
+            {advertisement && (
+              <section className="border-y py-6" style={{ borderColor: "rgba(255,255,255,0.08)" }}>
+                <AdvertisementCard advertisement={advertisement} openLabel={openLabel} />
+              </section>
+            )}
+          </div>
+        );
+      })}
+
+      {advertisements.slice(promotionGroups.length).map((advertisement) => (
+        <section
+          key={`remaining-${advertisement.id}`}
+          className="border-b py-6"
+          style={{ borderColor: "rgba(255,255,255,0.08)" }}
         >
-          {locale === "en"
-            ? "There are no promotions available right now."
-            : locale === "zh"
-              ? "当前没有公开的推广活动。"
-              : locale === "hk"
-                ? "目前沒有公開的推廣活動。"
-                : locale === "ko"
-                  ? "현재 공개 중인 프로모션이 없습니다."
-                  : "現在公開中のプロモーションはありません。"}
-        </p>
-      )}
-
-      {promotions !== null && promotions.length > 0 && (
-        <div className="mt-5 grid gap-4">
-          {promotions.map((promotion) => {
-            const period = getPeriod(promotion);
-
-            return (
-              <Link
-                key={promotion.id}
-                href={`/promotions/${promotion.id}`}
-                className="group overflow-hidden rounded-[5px] border transition-colors"
-                style={{ borderColor: BORDER, background: "rgba(255,255,255,0.02)" }}
-              >
-                {promotion.imageKey ? (
-                  <div className="relative aspect-[16/8] overflow-hidden">
-                    <Image
-                      src={promotion.imageKey}
-                      alt=""
-                      fill
-                      sizes="(max-width: 640px) 100vw, 600px"
-                      className="object-cover transition-transform duration-300 group-hover:scale-[1.02]"
-                    />
-                  </div>
-                ) : (
-                  <div
-                    className="flex aspect-[16/6] items-center justify-center"
-                    style={{
-                      background:
-                        "linear-gradient(135deg, rgba(199,80,112,0.25), rgba(255,255,255,0.03))",
-                    }}
-                  >
-                    <span className="text-[11px] font-black tracking-[0.2em]" style={{ color: PINK }}>
-                      PROMOTION
-                    </span>
-                  </div>
-                )}
-
-                <div className="p-4">
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="text-[9px] font-black tracking-[0.16em]" style={{ color: PINK }}>
-                      PROMO
-                    </span>
-                    {period && (
-                      <span className="text-[10px] tabular-nums" style={{ color: INK, opacity: 0.45 }}>
-                        {period}
-                      </span>
-                    )}
-                  </div>
-                  <h3 className="mt-2 text-[15px] font-black leading-6" style={{ color: INK }}>
-                    {promotion.title}
-                  </h3>
-                  {promotion.summary && (
-                    <p className="mt-1 text-[12px] leading-5" style={{ color: INK, opacity: 0.66 }}>
-                      {promotion.summary}
-                    </p>
-                  )}
-                  <div className="mt-3 text-right text-[11px] font-black tracking-[0.08em]" style={{ color: PINK }}>
-                    {locale === "en" ? "VIEW DETAILS" : "詳細を見る"} →
-                  </div>
-                </div>
-              </Link>
-            );
-          })}
-        </div>
-      )}
-    </section>
+          <AdvertisementCard advertisement={advertisement} openLabel={openLabel} />
+        </section>
+      ))}
+    </div>
   );
 }

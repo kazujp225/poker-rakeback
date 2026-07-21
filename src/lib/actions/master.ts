@@ -4,6 +4,7 @@ import { z } from "zod"
 import { db } from "@/lib/db"
 import { requireAdmin, requireShopContext } from "@/lib/auth/require-role"
 import type { ActionResult } from "./types"
+import { RATE_CURRENCY_CODES } from "@/lib/constants/rate-currencies"
 
 // ---------------------------------------------------------------------------
 // Countries
@@ -167,7 +168,7 @@ const rateOptionSchema = z.object({
   roomId: z.string().min(1),
   label: z.string().min(1).max(30),
   amountMinor: z.number().int().positive(),
-  currencyCode: z.string().length(3),
+  currencyCode: z.enum(RATE_CURRENCY_CODES),
   sortOrder: z.number().int().min(0).default(0),
 })
 
@@ -190,6 +191,23 @@ export async function getRateOptions(roomId: string) {
   return db.rateOption.findMany({
     where: { roomId, status: "active" },
     orderBy: { sortOrder: "asc" },
+  })
+}
+
+/** 管理者のキャンペーン設計など、複数店舗を横断する画面向け。 */
+export async function getAdminRateOptions(roomIds?: string[]) {
+  await requireAdmin()
+
+  return db.rateOption.findMany({
+    where: {
+      status: "active",
+      room: { status: "active" },
+      ...(roomIds && roomIds.length > 0 ? { roomId: { in: roomIds } } : {}),
+    },
+    orderBy: [
+      { sortOrder: "asc" },
+      { label: "asc" },
+    ],
   })
 }
 

@@ -1,6 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useState, useTransition } from "react";
+import {
+  useCallback,
+  useEffect,
+  useState,
+  useTransition,
+  type DragEvent,
+} from "react";
 import { useSession } from "next-auth/react";
 import {
   getAdminContent,
@@ -10,6 +16,7 @@ import {
   deleteContent,
   type ContentItem,
 } from "@/lib/actions/content";
+import { getRooms } from "@/lib/actions/master";
 import { PageContainer, PageHeader } from "@/components/ui/page";
 import { Button } from "@/components/ui/button";
 import { StatusTag } from "@/components/ui/status-tag";
@@ -21,6 +28,7 @@ import { DataTable, EmptyRow, TBody, TD, TH, THead, TR } from "@/components/ui/t
 // ─── 定数 ─────────────────────────────────────────────────────────────────────
 
 type FilterKey = "all" | "draft" | "active" | "archived";
+type Room = Awaited<ReturnType<typeof getRooms>>[number];
 
 const FILTER_LABELS: Record<FilterKey, string> = {
   all: "全件",
@@ -56,6 +64,37 @@ function formatDate(iso: string | null) {
   return iso.replace(/-/g, "/");
 }
 
+const MAX_IMAGE_SIZE = 10 * 1024 * 1024;
+const ACCEPTED_IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
+
+function imageValidationError(file: File) {
+  if (!ACCEPTED_IMAGE_TYPES.has(file.type)) {
+    return "JPEG・PNG・WebP形式の画像を選択してください";
+  }
+  if (file.size > MAX_IMAGE_SIZE) {
+    return "画像ファイルは10MB以下にしてください";
+  }
+  return null;
+}
+
+async function uploadContentImage(file: File): Promise<string> {
+  const formData = new FormData();
+  formData.append("image", file);
+
+  const response = await fetch("/api/content/upload", {
+    method: "POST",
+    body: formData,
+  });
+  const data = (await response.json().catch(() => ({}))) as {
+    imageUrl?: string;
+    error?: string;
+  };
+  if (!response.ok || !data.imageUrl) {
+    throw new Error(data.error ?? "画像のアップロードに失敗しました");
+  }
+  return data.imageUrl;
+}
+
 // ─── フォーム初期値 ────────────────────────────────────────────────────────────
 
 type FormValues = {
@@ -71,6 +110,8 @@ type FormValues = {
   displayEnd: string;
   sortOrder: number;
   status: "draft" | "active" | "archived";
+  targetAllRooms: boolean;
+  targetRoomIds: string[];
 };
 
 const EMPTY_FORM: FormValues = {
@@ -86,6 +127,8 @@ const EMPTY_FORM: FormValues = {
   displayEnd: "",
   sortOrder: 1,
   status: "active",
+  targetAllRooms: true,
+  targetRoomIds: [],
 };
 
 function itemToForm(item: ContentItem): FormValues {
@@ -102,20 +145,165 @@ function itemToForm(item: ContentItem): FormValues {
     displayEnd: item.displayEnd ?? "",
     sortOrder: item.sortOrder,
     status: item.status,
+    targetAllRooms: item.targetAllRooms,
+    targetRoomIds: item.targetRoomIds,
   };
 }
 
 // ─── フォームコンポーネント ────────────────────────────────────────────────────
 
+function ContentImagePicker({
+  imageUrl,
+  imageFile,
+  disabled,
+  onFileChange,
+  onRemove,
+}: {
+  imageUrl: string;
+  imageFile: File | null;
+  disabled: boolean;
+  onFileChange: (file: File) => void;
+  onRemove: () => void;
+}) {
+  const [dragActive, setDragActive] = useState(false);
+  const [localPreview, setLocalPreview] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!imageFile) {
+      setLocalPreview(null);
+      return;
+    }
+
+    const objectUrl = URL.createObjectURL(imageFile);
+    setLocalPreview(objectUrl);
+    return () => URL.revokeObjectURL(objectUrl);
+  }, [imageFile]);
+
+  function selectFile(file: File | undefined) {
+    if (!file) return;
+    const error = imageValidationError(file);
+    if (error) {
+      toast(error, "warning");
+      return;
+    }
+    onFileChange(file);
+  }
+
+  function handleDrop(event: DragEvent<HTMLLabelElement>) {
+    event.preventDefault();
+    setDragActive(false);
+    if (disabled) return;
+    selectFile(event.dataTransfer.files[0]);
+  }
+
+  const previewUrl = localPreview ?? imageUrl;
+
+  return (
+    <FormRow>
+      <FieldLabel>画像ファイル</FieldLabel>
+      <label
+        onDragEnter={(event) => {
+          event.preventDefault();
+          if (!disabled) setDragActive(true);
+        }}
+        onDragOver={(event) => event.preventDefault()}
+        onDragLeave={(event) => {
+          event.preventDefault();
+          setDragActive(false);
+        }}
+        onDrop={handleDrop}
+        className={`block cursor-pointer overflow-hidden rounded-[3px] border-2 border-dashed transition-colors ${
+          dragActive
+            ? "border-[#E8192C] bg-[#E8192C12]"
+            : "border-[#374151] hover:border-[#6B7280]"
+        } ${disabled ? "pointer-events-none opacity-50" : ""}`}
+      >
+        <input
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          disabled={disabled}
+          className="sr-only"
+          onChange={(event) => {
+            selectFile(event.currentTarget.files?.[0]);
+            event.currentTarget.value = "";
+          }}
+        />
+        {previewUrl ? (
+          <div>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={previewUrl}
+              alt="選択したコンテンツ画像"
+              className="h-48 w-full object-cover"
+            />
+            <div className="flex items-center justify-between gap-3 bg-[#16191F] px-4 py-3">
+              <div className="min-w-0">
+                <div className="text-[13px] font-bold text-[#E5E7EB]">
+                  画像を差し替える
+                </div>
+                <div className="truncate text-[11px] text-[#6B7280]">
+                  {imageFile
+                    ? `${imageFile.name} / ${(imageFile.size / 1024 / 1024).toFixed(1)}MB`
+                    : "保存済みの画像"}
+                </div>
+              </div>
+              <span className="whitespace-nowrap text-[11px] font-bold text-[#93B5FF]">
+                選択 →
+              </span>
+            </div>
+          </div>
+        ) : (
+          <div className="px-4 py-8 text-center">
+            <div className="text-3xl text-[#6B7280]">＋</div>
+            <div className="mt-2 text-[14px] font-bold text-[#E5E7EB]">
+              画像をドロップまたは選択
+            </div>
+            <div className="mt-1 text-[11px] text-[#6B7280]">
+              JPEG・PNG・WebP / 最大10MB
+            </div>
+          </div>
+        )}
+      </label>
+      {previewUrl && (
+        <div className="mt-2 flex justify-end">
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={onRemove}
+            className="text-[12px] font-bold text-[#F87171] hover:underline disabled:opacity-50"
+          >
+            画像を削除
+          </button>
+        </div>
+      )}
+    </FormRow>
+  );
+}
+
 function ContentForm({
   values,
   onChange,
+  imageFile,
+  onImageFileChange,
+  rooms,
+  disabled,
 }: {
   values: FormValues;
   onChange: (next: FormValues) => void;
+  imageFile: File | null;
+  onImageFileChange: (file: File | null) => void;
+  rooms: Room[];
+  disabled: boolean;
 }) {
-  const set = (key: keyof FormValues, val: string | number) =>
+  const set = <Key extends keyof FormValues>(key: Key, val: FormValues[Key]) =>
     onChange({ ...values, [key]: val });
+
+  function toggleRoom(roomId: string) {
+    const nextRoomIds = values.targetRoomIds.includes(roomId)
+      ? values.targetRoomIds.filter((id) => id !== roomId)
+      : [...values.targetRoomIds, roomId];
+    set("targetRoomIds", nextRoomIds);
+  }
 
   return (
     <div className="space-y-4">
@@ -148,6 +336,78 @@ function ContentForm({
         />
       </FormRow>
 
+      {values.kind === "promo" && (
+        <FormRow>
+          <FieldLabel required>対象店舗（開催会場）</FieldLabel>
+          <div className="overflow-hidden rounded-[3px] border border-[#374151] bg-[#111418]">
+            <div className="grid gap-2 border-b border-[#2A2E36] p-3 sm:grid-cols-2">
+              <label className="flex cursor-pointer items-center gap-3 rounded-[3px] bg-[#22262E] px-3 py-3">
+                <input
+                  type="radio"
+                  name="content-room-scope"
+                  checked={values.targetAllRooms}
+                  onChange={() =>
+                    onChange({ ...values, targetAllRooms: true, targetRoomIds: [] })
+                  }
+                  disabled={disabled}
+                  className="h-4 w-4 accent-[#E8192C]"
+                />
+                <span className="text-[13px] font-bold text-[#E5E7EB]">全店舗</span>
+              </label>
+              <label className="flex cursor-pointer items-center gap-3 rounded-[3px] bg-[#22262E] px-3 py-3">
+                <input
+                  type="radio"
+                  name="content-room-scope"
+                  checked={!values.targetAllRooms}
+                  onChange={() => set("targetAllRooms", false)}
+                  disabled={disabled}
+                  className="h-4 w-4 accent-[#E8192C]"
+                />
+                <span className="text-[13px] font-bold text-[#E5E7EB]">特定の店舗</span>
+              </label>
+            </div>
+
+            {!values.targetAllRooms && (
+              <div className="max-h-56 overflow-y-auto p-2">
+                {rooms.length === 0 ? (
+                  <p className="px-2 py-3 text-[12px] text-[#6B7280]">
+                    選択できる店舗がありません
+                  </p>
+                ) : (
+                  rooms.map((room) => (
+                    <label
+                      key={room.id}
+                      className="flex cursor-pointer items-center gap-3 rounded-[2px] px-2 py-2.5 hover:bg-[#22262E]"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={values.targetRoomIds.includes(room.id)}
+                        onChange={() => toggleRoom(room.id)}
+                        disabled={disabled}
+                        className="h-4 w-4 accent-[#E8192C]"
+                      />
+                      <span className="text-[13px] text-[#E5E7EB]">
+                        {room.name}
+                        <span className="ml-2 text-[11px] text-[#6B7280]">
+                          {room.country.name}
+                        </span>
+                      </span>
+                    </label>
+                  ))
+                )}
+              </div>
+            )}
+          </div>
+          <p className="mt-1 text-[11px] text-[#6B7280]">
+            {values.targetAllRooms
+              ? "会場：全店舗"
+              : values.targetRoomIds.length > 0
+                ? `会場：${values.targetRoomIds.length}店舗を選択中`
+                : "開催する店舗を1店舗以上選択してください"}
+          </p>
+        </FormRow>
+      )}
+
       {/* 要約 */}
       <FormRow>
         <FieldLabel>要約（カード表示用・200文字以内）</FieldLabel>
@@ -169,27 +429,26 @@ function ContentForm({
         />
       </FormRow>
 
-      {/* 画像URL + リンクURL */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <FormRow>
-          <FieldLabel>画像URL</FieldLabel>
-          <Input
-            value={values.imageUrl}
-            onChange={(e) => set("imageUrl", e.target.value)}
-            placeholder="https://..."
-            type="url"
-          />
-        </FormRow>
-        <FormRow>
-          <FieldLabel>リンク先URL</FieldLabel>
-          <Input
-            value={values.linkUrl}
-            onChange={(e) => set("linkUrl", e.target.value)}
-            placeholder="https://..."
-            type="url"
-          />
-        </FormRow>
-      </div>
+      <ContentImagePicker
+        imageUrl={values.imageUrl}
+        imageFile={imageFile}
+        disabled={disabled}
+        onFileChange={onImageFileChange}
+        onRemove={() => {
+          onImageFileChange(null);
+          set("imageUrl", "");
+        }}
+      />
+
+      <FormRow>
+        <FieldLabel>リンク先URL</FieldLabel>
+        <Input
+          value={values.linkUrl}
+          onChange={(e) => set("linkUrl", e.target.value)}
+          placeholder="https://..."
+          type="url"
+        />
+      </FormRow>
 
       {/* スポンサー名 + 配置 */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -241,22 +500,6 @@ function ContentForm({
           onChange={(e) => set("sortOrder", Number(e.target.value))}
         />
       </FormRow>
-
-      {/* 画像プレビュー */}
-      {values.imageUrl && (
-        <div className="rounded-[3px] border border-[#2A2E36] overflow-hidden">
-          <p className="text-[10px] font-black tracking-[0.12em] text-[#6B7280] px-3 py-1.5 bg-[#16191F]">
-            IMAGE PREVIEW
-          </p>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={values.imageUrl}
-            alt="preview"
-            className="w-full max-h-48 object-cover"
-            onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }}
-          />
-        </div>
-      )}
     </div>
   );
 }
@@ -267,6 +510,7 @@ export default function AdminContentPage() {
   const { data: sessionData, status } = useSession();
   const [filter, setFilter] = useState<FilterKey>("all");
   const [items, setItems] = useState<ContentItem[]>([]);
+  const [rooms, setRooms] = useState<Room[]>([]);
   const [loading, setLoading] = useState(true);
   const [isPending, startTransition] = useTransition();
 
@@ -278,6 +522,9 @@ export default function AdminContentPage() {
 
   // フォーム
   const [formValues, setFormValues] = useState<FormValues>(EMPTY_FORM);
+  const [imageFile, setImageFile] = useState<File | null>(null);
+  const [uploadingImage, setUploadingImage] = useState(false);
+  const formBusy = isPending || uploadingImage;
 
   const fetchItems = useCallback(async () => {
     try {
@@ -294,6 +541,13 @@ export default function AdminContentPage() {
     fetchItems();
   }, [status, filter]);
 
+  useEffect(() => {
+    if (status !== "authenticated" || sessionData?.user?.role !== "admin") return;
+    getRooms()
+      .then(setRooms)
+      .catch(() => toast("店舗情報の取得に失敗しました", "danger"));
+  }, [sessionData?.user?.role, status]);
+
   if (status !== "authenticated" || sessionData?.user?.role !== "admin") {
     return (
       <PageContainer>
@@ -306,12 +560,46 @@ export default function AdminContentPage() {
 
   function openAdd() {
     setFormValues(EMPTY_FORM);
+    setImageFile(null);
     setAddOpen(true);
   }
 
+  async function formValuesWithUploadedImage(): Promise<FormValues | null> {
+    if (!imageFile) return formValues;
+
+    setUploadingImage(true);
+    try {
+      const imageUrl = await uploadContentImage(imageFile);
+      const nextValues = { ...formValues, imageUrl };
+      setFormValues(nextValues);
+      setImageFile(null);
+      return nextValues;
+    } catch (error) {
+      toast(
+        error instanceof Error ? error.message : "画像のアップロードに失敗しました",
+        "danger",
+      );
+      return null;
+    } finally {
+      setUploadingImage(false);
+    }
+  }
+
+  function validateTargetRooms(values: FormValues) {
+    if (values.kind === "promo" && !values.targetAllRooms && values.targetRoomIds.length === 0) {
+      toast("対象店舗を1店舗以上選択してください", "warning");
+      return false;
+    }
+    return true;
+  }
+
   function handleCreate() {
+    if (!validateTargetRooms(formValues)) return;
     startTransition(async () => {
-      const result = await createContent(formValues);
+      const nextValues = await formValuesWithUploadedImage();
+      if (!nextValues) return;
+
+      const result = await createContent(nextValues);
       if (result.success) {
         toast("コンテンツを作成しました", "success");
         setAddOpen(false);
@@ -327,12 +615,17 @@ export default function AdminContentPage() {
   function openEdit(item: ContentItem) {
     setEditTarget(item);
     setFormValues(itemToForm(item));
+    setImageFile(null);
   }
 
   function handleUpdate() {
     if (!editTarget) return;
+    if (!validateTargetRooms(formValues)) return;
     startTransition(async () => {
-      const result = await updateContent(editTarget.id, formValues);
+      const nextValues = await formValuesWithUploadedImage();
+      if (!nextValues) return;
+
+      const result = await updateContent(editTarget.id, nextValues);
       if (result.success) {
         toast("更新しました", "success");
         setEditTarget(null);
@@ -406,6 +699,7 @@ export default function AdminContentPage() {
             <TR>
               <TH>タイトル</TH>
               <TH>種別</TH>
+              <TH className="hidden md:table-cell">対象店舗</TH>
               <TH className="hidden sm:table-cell">配置</TH>
               <TH className="hidden md:table-cell">表示期間</TH>
               <TH className="hidden sm:table-cell text-center">並び</TH>
@@ -415,7 +709,7 @@ export default function AdminContentPage() {
           </THead>
           <TBody>
             {items.length === 0 && (
-              <EmptyRow colSpan={7}>コンテンツがありません</EmptyRow>
+              <EmptyRow colSpan={8}>コンテンツがありません</EmptyRow>
             )}
             {items.map((item) => (
               <TR key={item.id}>
@@ -438,6 +732,15 @@ export default function AdminContentPage() {
                     }}
                   >
                     {KIND_LABELS[item.kind]}
+                  </span>
+                </TD>
+                <TD className="hidden max-w-[220px] md:table-cell">
+                  <span className="text-[11px] text-[#9CA3AF]">
+                    {item.kind === "ad"
+                      ? "-"
+                      : item.targetAllRooms
+                        ? "全店舗"
+                        : item.targetRoomNames.join("、") || "未設定（編集してください）"}
                   </span>
                 </TD>
                 <TD className="hidden sm:table-cell text-[12px]">{PLACEMENT_LABELS[item.placement]}</TD>
@@ -499,37 +802,67 @@ export default function AdminContentPage() {
       {/* ─── 新規作成モーダル ─────────────────────────────────────────── */}
       <Modal
         open={addOpen}
-        onClose={() => setAddOpen(false)}
+        onClose={() => {
+          if (!formBusy) setAddOpen(false);
+        }}
         title="コンテンツを新規作成"
         maxWidth="max-w-2xl"
         footer={
           <>
-            <Button variant="ghost" onClick={() => setAddOpen(false)}>キャンセル</Button>
-            <Button disabled={isPending} onClick={handleCreate}>
-              {isPending ? "作成中..." : "登録する"}
+            <Button
+              variant="ghost"
+              disabled={formBusy}
+              onClick={() => setAddOpen(false)}
+            >
+              キャンセル
+            </Button>
+            <Button disabled={formBusy} onClick={handleCreate}>
+              {uploadingImage ? "画像アップロード中..." : isPending ? "作成中..." : "登録する"}
             </Button>
           </>
         }
       >
-        <ContentForm values={formValues} onChange={setFormValues} />
+        <ContentForm
+          values={formValues}
+          onChange={setFormValues}
+          imageFile={imageFile}
+          onImageFileChange={setImageFile}
+          rooms={rooms}
+          disabled={formBusy}
+        />
       </Modal>
 
       {/* ─── 編集モーダル ─────────────────────────────────────────────── */}
       <Modal
         open={editTarget !== null}
-        onClose={() => setEditTarget(null)}
+        onClose={() => {
+          if (!formBusy) setEditTarget(null);
+        }}
         title="コンテンツを編集"
         maxWidth="max-w-2xl"
         footer={
           <>
-            <Button variant="ghost" onClick={() => setEditTarget(null)}>キャンセル</Button>
-            <Button disabled={isPending} onClick={handleUpdate}>
-              {isPending ? "保存中..." : "保存する"}
+            <Button
+              variant="ghost"
+              disabled={formBusy}
+              onClick={() => setEditTarget(null)}
+            >
+              キャンセル
+            </Button>
+            <Button disabled={formBusy} onClick={handleUpdate}>
+              {uploadingImage ? "画像アップロード中..." : isPending ? "保存中..." : "保存する"}
             </Button>
           </>
         }
       >
-        <ContentForm values={formValues} onChange={setFormValues} />
+        <ContentForm
+          values={formValues}
+          onChange={setFormValues}
+          imageFile={imageFile}
+          onImageFileChange={setImageFile}
+          rooms={rooms}
+          disabled={formBusy}
+        />
       </Modal>
 
       {/* ─── 非公開確認モーダル ───────────────────────────────────────── */}

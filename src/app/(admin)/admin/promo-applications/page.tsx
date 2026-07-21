@@ -10,6 +10,11 @@ import { toast } from "@/components/ui/toaster";
 import { DataTable, EmptyRow, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { formatJst, formatJstDate } from "@/lib/mock-store/selectors";
 import { getCountries } from "@/lib/actions/master";
+import {
+  DocumentPreviewModal,
+  DocumentThumbnail,
+  type PromoDocumentPreview,
+} from "@/components/promo/document-preview";
 
 type FilterKey = "pending" | "approved" | "rejected" | "all";
 
@@ -18,6 +23,7 @@ type PromoRow = {
   playerId: string;
   promotionId?: string;
   promotionTitle: string;
+  promotionVenue: string;
   playerName: string;
   playerRealName: string;
   countryId: string;
@@ -26,7 +32,8 @@ type PromoRow = {
   adminStatus: "pending" | "approved" | "rejected";
   adminRejectReason?: string;
   createdAt: string;
-  shopApprovals: Array<{ id: string; roomId: string; shopStatus: string; rejectReason?: string }>;
+  passportImageUrl: string;
+  flightTicketImageUrl: string;
 };
 
 export default function AdminPromoApplicationsPage() {
@@ -35,6 +42,7 @@ export default function AdminPromoApplicationsPage() {
   const [reason, setReason] = useState("");
   const [rows, setRows] = useState<PromoRow[]>([]);
   const [loading, setLoading] = useState(true);
+  const [documentPreview, setDocumentPreview] = useState<PromoDocumentPreview | null>(null);
   const [countries, setCountries] = useState<Array<{ id: string; name: string }>>([]);
 
   const fetchData = useCallback(() => {
@@ -47,6 +55,7 @@ export default function AdminPromoApplicationsPage() {
             playerId: r.playerId,
             promotionId: r.promotionId as string | undefined,
             promotionTitle: (r.promotionTitle as string) ?? "従来のプロモ申込",
+            promotionVenue: (r.promotionVenue as string) ?? "会場未設定",
             playerName: (r.player as { screenName: string })?.screenName ?? "-",
             playerRealName: (r.player as { realNameAlpha: string })?.realNameAlpha ?? "-",
             countryId: r.countryId,
@@ -55,7 +64,8 @@ export default function AdminPromoApplicationsPage() {
             adminStatus: r.adminStatus,
             adminRejectReason: r.adminRejectReason,
             createdAt: r.createdAt,
-            shopApprovals: r.shopApprovals ?? [],
+            passportImageUrl: (r.passportImageUrl as string) ?? "",
+            flightTicketImageUrl: (r.flightTicketImageUrl as string) ?? "",
           } as PromoRow)));
         }
       })
@@ -84,7 +94,7 @@ export default function AdminPromoApplicationsPage() {
       toast(data.error ?? "承認に失敗しました", "danger");
       return;
     }
-    toast("承認しました。対象店舗へ認証リクエストを配信しました", "success");
+    toast("プロモ申込を承認しました", "success");
     fetchData();
   }
 
@@ -110,7 +120,7 @@ export default function AdminPromoApplicationsPage() {
     <PageContainer>
       <PageHeader
         title="プロモ申込承認"
-        description="提出された書類を確認し、対象地域の店舗へ認証リクエストを配信します"
+        description="提出された書類を確認し、プロモ申込を承認・却下します"
         actions={
           <div className="flex gap-2">
             {(["pending", "approved", "rejected", "all"] as FilterKey[]).map((k) => (
@@ -133,10 +143,10 @@ export default function AdminPromoApplicationsPage() {
             <TR>
               <TH>プレイヤー</TH>
               <TH>プロモーション</TH>
-              <TH>対象国</TH>
+              <TH>開催会場</TH>
+              <TH>申請国</TH>
               <TH>訪問予定</TH>
               <TH>書類</TH>
-              <TH>店舗認証</TH>
               <TH>ステータス</TH>
               <TH>申込日時</TH>
               <TH className="text-right">操作</TH>
@@ -146,9 +156,6 @@ export default function AdminPromoApplicationsPage() {
             {filtered.length === 0 && <EmptyRow colSpan={9}>該当する申込がありません</EmptyRow>}
             {filtered.map((row) => {
               const country = countries.find((c) => c.id === row.countryId);
-              const pendingCount = row.shopApprovals.filter((a) => a.shopStatus === "pending").length;
-              const approvedCount = row.shopApprovals.filter((a) => a.shopStatus === "approved").length;
-              const rejectedCount = row.shopApprovals.filter((a) => a.shopStatus === "rejected").length;
               return (
                 <TR key={row.id}>
                   <TD>
@@ -160,26 +167,28 @@ export default function AdminPromoApplicationsPage() {
                       {row.promotionTitle}
                     </div>
                   </TD>
+                  <TD>
+                    <div className="max-w-[260px] text-[12px] font-bold text-[#E5E7EB]">
+                      {row.promotionVenue}
+                    </div>
+                  </TD>
                   <TD>{country?.name ?? row.countryId}</TD>
                   <TD className="text-[12px]">{formatJstDate(row.visitStartDate)}<br />〜 {formatJstDate(row.visitEndDate)}</TD>
                   <TD>
-                    <div className="flex flex-col gap-1">
-                      <StatusTag tone="neutral">Passport</StatusTag>
-                      <StatusTag tone="neutral">Flight</StatusTag>
+                    <div className="flex gap-2">
+                      <DocumentThumbnail
+                        label="パスポート"
+                        url={row.passportImageUrl}
+                        playerName={row.playerName}
+                        onPreview={setDocumentPreview}
+                      />
+                      <DocumentThumbnail
+                        label="航空券"
+                        url={row.flightTicketImageUrl}
+                        playerName={row.playerName}
+                        onPreview={setDocumentPreview}
+                      />
                     </div>
-                  </TD>
-                  <TD className="text-[12px] whitespace-nowrap">
-                    {row.shopApprovals.length === 0 ? (
-                      <span className="text-[#6B7280]">-</span>
-                    ) : (
-                      <>
-                        <span className="text-[#00772f] font-bold">承認 {approvedCount}</span>
-                        <span className="mx-1 text-[#6B7280]">/</span>
-                        <span className="text-[#555555] font-bold">待 {pendingCount}</span>
-                        <span className="mx-1 text-[#6B7280]">/</span>
-                        <span className="text-[#a51826] font-bold">却 {rejectedCount}</span>
-                      </>
-                    )}
                   </TD>
                   <TD>
                     {row.adminStatus === "pending" && <StatusTag tone="warning">承認待ち</StatusTag>}
@@ -220,6 +229,11 @@ export default function AdminPromoApplicationsPage() {
           <Textarea value={reason} onChange={(e) => setReason(e.target.value)} placeholder="例: 書類の内容が読み取れないため再提出が必要" />
         </FormRow>
       </Modal>
+
+      <DocumentPreviewModal
+        document={documentPreview}
+        onClose={() => setDocumentPreview(null)}
+      />
     </PageContainer>
   );
 }

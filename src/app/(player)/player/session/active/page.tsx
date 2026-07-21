@@ -12,6 +12,7 @@ import {
   endSession,
   requestSessionEndCorrection,
   getTablesForRoom,
+  getRateOptionsForRoom,
 } from "@/lib/actions/sessions";
 import { DARK, INK, PINK, SURFACE_MUTED, headingEn, BORDER, inputCls } from "@/lib/theme";
 import { toast } from "@/components/ui/toaster";
@@ -19,6 +20,7 @@ import { ConfirmModal, Modal } from "@/components/ui/modal";
 
 type ActiveSession = NonNullable<Awaited<ReturnType<typeof getActiveSessionWithDetails>>>;
 type Table = Awaited<ReturnType<typeof getTablesForRoom>>[number];
+type RateOption = Awaited<ReturnType<typeof getRateOptionsForRoom>>[number];
 
 function formatJst(d: Date | string) {
   if (!d) return "-";
@@ -202,7 +204,13 @@ export default function ActiveSessionPage() {
     setSeatMoveOpen(false);
   }
 
-  async function onTransfer(newTableId: string, newRateLabel: string, newRateAmount: number, newSeat: number) {
+  async function onTransfer(
+    newTableId: string,
+    newRateLabel: string,
+    newRateAmount: number,
+    newCurrencyCode: string,
+    newSeat: number,
+  ) {
     if (!session) return;
     setIsActing(true);
     const r = await changeSeat({
@@ -211,7 +219,7 @@ export default function ActiveSessionPage() {
       seatNo: newSeat,
       rateLabel: newRateLabel,
       rateAmountMinor: newRateAmount,
-      currencyCode: session.currentCurrencyCode ?? undefined,
+      currencyCode: newCurrencyCode,
     });
     if (r.success) { toast("テーブル移動を記録しました", "success"); await fetchSession(); }
     else toast(r.error, "danger");
@@ -423,6 +431,8 @@ export default function ActiveSessionPage() {
         onClose={() => setTransferOpen(false)}
         roomId={session.roomId}
         currentTableId={session.currentTableId ?? undefined}
+        currentRateLabel={session.currentRateLabel ?? undefined}
+        currentRateAmount={session.currentRateAmountMinor ?? undefined}
         onSubmit={onTransfer}
       />
       <ConfirmModal
@@ -552,27 +562,59 @@ function SeatMoveModal({
 }
 
 function TransferModal({
-  open, onClose, roomId, currentTableId, onSubmit,
+  open,
+  onClose,
+  roomId,
+  currentTableId,
+  currentRateLabel,
+  currentRateAmount,
+  onSubmit,
 }: {
   open: boolean;
   onClose: () => void;
   roomId: string;
   currentTableId?: string;
-  onSubmit: (tableId: string, rateLabel: string, rateAmount: number, seat: number) => void;
+  currentRateLabel?: string;
+  currentRateAmount?: number;
+  onSubmit: (
+    tableId: string,
+    rateLabel: string,
+    rateAmount: number,
+    currencyCode: string,
+    seat: number,
+  ) => void;
 }) {
   const [tables, setTables] = useState<Table[]>([]);
+  const [rateOptions, setRateOptions] = useState<RateOption[]>([]);
   const [tableId, setTableId] = useState(currentTableId ?? "");
-  const [rateLabel, setRateLabel] = useState("2/5 NL");
-  const [rateAmount, setRateAmount] = useState(500);
+  const [rateOptionId, setRateOptionId] = useState("");
   const [seat, setSeat] = useState(1);
 
   useEffect(() => {
     if (!open) return;
-    getTablesForRoom(roomId).then((t) => {
-      setTables(t);
-      setTableId(currentTableId ?? t[0]?.id ?? "");
+    Promise.all([
+      getTablesForRoom(roomId),
+      getRateOptionsForRoom(roomId),
+    ]).then(([nextTables, nextRateOptions]) => {
+      setTables(nextTables);
+      setRateOptions(nextRateOptions);
+      setTableId(currentTableId ?? nextTables[0]?.id ?? "");
+      const currentRate = nextRateOptions.find(
+        (rate) =>
+          rate.label === currentRateLabel &&
+          rate.amountMinor === currentRateAmount,
+      );
+      setRateOptionId(currentRate?.id ?? nextRateOptions[0]?.id ?? "");
     });
-  }, [open, roomId, currentTableId]);
+  }, [
+    open,
+    roomId,
+    currentTableId,
+    currentRateLabel,
+    currentRateAmount,
+  ]);
+
+  const selectedRate = rateOptions.find((rate) => rate.id === rateOptionId);
 
   return (
     <Modal
@@ -591,7 +633,17 @@ function TransferModal({
           <button
             className="rounded-full border px-5 py-2 text-[13px] font-bold transition-opacity hover:opacity-80"
             style={{ borderColor: BORDER, background: PINK, color: "#FFF8F6" }}
-            onClick={() => onSubmit(tableId, rateLabel, rateAmount, seat)}
+            disabled={!tableId || !selectedRate || seat < 1}
+            onClick={() => {
+              if (!selectedRate) return;
+              onSubmit(
+                tableId,
+                selectedRate.label,
+                selectedRate.amountMinor,
+                selectedRate.currencyCode,
+                seat,
+              );
+            }}
           >
             確定
           </button>
@@ -619,25 +671,35 @@ function TransferModal({
             <label className="text-[10px] font-black tracking-[0.18em] mb-2 block" style={{ color: PINK }}>
               レート名 <span className="text-[#c62828]">*</span>
             </label>
-            <input
-              className={inputCls}
+            <select
+              className={inputCls + " appearance-none"}
               style={{ borderColor: BORDER, background: "transparent", color: INK }}
-              value={rateLabel}
-              onChange={(e) => setRateLabel(e.target.value)}
-            />
+              value={rateOptionId}
+              onChange={(e) => setRateOptionId(e.target.value)}
+            >
+              <option value="">選択してください</option>
+              {rateOptions.map((rate) => (
+                <option key={rate.id} value={rate.id}>{rate.label}</option>
+              ))}
+            </select>
           </div>
           <div>
             <label className="text-[10px] font-black tracking-[0.18em] mb-2 block" style={{ color: PINK }}>
               基準額（最小単位） <span className="text-[#c62828]">*</span>
             </label>
-            <input
-              type="number"
-              min={0}
-              className={inputCls}
+            <select
+              className={inputCls + " appearance-none"}
               style={{ borderColor: BORDER, background: "transparent", color: INK }}
-              value={rateAmount}
-              onChange={(e) => setRateAmount(Number(e.target.value))}
-            />
+              value={rateOptionId}
+              onChange={(e) => setRateOptionId(e.target.value)}
+            >
+              <option value="">選択してください</option>
+              {rateOptions.map((rate) => (
+                <option key={rate.id} value={rate.id}>
+                  {rate.amountMinor}
+                </option>
+              ))}
+            </select>
           </div>
         </div>
         <div>

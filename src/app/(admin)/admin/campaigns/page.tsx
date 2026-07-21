@@ -12,7 +12,13 @@ import { FieldLabel, FormRow, Input, Select, Textarea } from "@/components/ui/in
 import { toast } from "@/components/ui/toaster";
 import { DataTable, EmptyRow, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { formatJstDate } from "@/lib/mock-store/selectors";
-import type { Campaign, PointRule, PointRuleType, PokerRoom } from "@/lib/mock-store/types";
+import type {
+  Campaign,
+  PointRule,
+  PointRuleType,
+  PokerRoom,
+  RateOption,
+} from "@/lib/mock-store/types";
 import {
   getCampaigns,
   createCampaign,
@@ -20,10 +26,120 @@ import {
   updateCampaign,
   createPointRule,
 } from "@/lib/actions/campaigns";
-import { getRooms } from "@/lib/actions/master";
+import { getAdminRateOptions, getRooms } from "@/lib/actions/master";
+import { getPointRuleTargetRoomIds } from "@/lib/points/rule-targets";
+import { getPointRuleTargetRateLabels } from "@/lib/points/rule-rates";
+import {
+  normalizeAchievementLoop,
+  normalizeAchievementMilestones,
+  normalizeContinuousTiers,
+  simulateAchievementRule,
+  simulateContinuousRule,
+} from "@/lib/points/campaign-rule-simulator";
 
 type RuleWithCampaign = PointRule;
 type CampaignWithRules = Campaign & { rules: PointRule[] };
+
+type ContinuousCondition = {
+  id: string;
+  minHours: number;
+  intervalMinutes: number;
+  points: number;
+  specialReward: string;
+};
+
+type AchievementCondition = {
+  id: string;
+  thresholdHours: number;
+  points: number;
+};
+
+function newContinuousCondition(minHours = 0): ContinuousCondition {
+  return {
+    id: nanoid(8),
+    minHours,
+    intervalMinutes: 6,
+    points: 1,
+    specialReward: "",
+  };
+}
+
+function newAchievementCondition(thresholdHours = 10): AchievementCondition {
+  return {
+    id: nanoid(8),
+    thresholdHours,
+    points: 500,
+  };
+}
+
+function buildContinuousParams(conditions: ContinuousCondition[]) {
+  const tiers = [...conditions]
+    .sort((left, right) => left.minHours - right.minHours)
+    .map((condition) => ({
+      minHours: condition.minHours,
+      intervalMinutes: condition.intervalMinutes,
+      points: condition.points,
+      specialReward: condition.specialReward.trim() || undefined,
+    }));
+  const firstTier = tiers[0];
+  return {
+    // 旧画面・既存集計との互換用
+    minutesPerPoint: firstTier?.intervalMinutes ?? 6,
+    pointsPerUnit: firstTier?.points ?? 1,
+    tiers,
+  };
+}
+
+function buildAchievementParams(
+  conditions: AchievementCondition[],
+  loopEnabled: boolean,
+  loopStartHours: number,
+  loopIntervalHours: number,
+  loopPoints: number,
+) {
+  const milestones = [...conditions]
+    .sort((left, right) => left.thresholdHours - right.thresholdHours)
+    .map((condition) => ({
+      thresholdHours: condition.thresholdHours,
+      points: condition.points,
+    }));
+  const firstMilestone = milestones[0];
+  return {
+    // 旧単一マイルストーンとの互換用
+    thresholdMinutes: Math.round((firstMilestone?.thresholdHours ?? 10) * 60),
+    bonusPoints: firstMilestone?.points ?? 500,
+    milestones,
+    loop: {
+      enabled: loopEnabled,
+      startHours: loopStartHours,
+      intervalHours: loopIntervalHours,
+      points: loopPoints,
+    },
+  };
+}
+
+function pointRuleSummary(type: PointRuleType, params: unknown): string[] {
+  if (type === "continuous") {
+    return normalizeContinuousTiers(params).map(
+      (tier) =>
+        `${tier.minHours}時間〜: ${tier.intervalMinutes}分ごとに${tier.points}pt${
+          tier.specialReward ? ` / 特典: ${tier.specialReward}` : ""
+        }`,
+    );
+  }
+
+  const milestones = normalizeAchievementMilestones(params).map(
+    (milestone) =>
+      `${milestone.thresholdHours}時間到達: ${milestone.points}pt`,
+  );
+  const loop = normalizeAchievementLoop(params);
+  if (loop.enabled) {
+    milestones.push(
+      `${loop.startHours}時間以降、${loop.intervalHours}時間ごとに${loop.points}pt`,
+    );
+  }
+  return milestones;
+}
 
 export default function AdminCampaignsPage() {
   const { state, setState } = useMockStore();
@@ -31,6 +147,7 @@ export default function AdminCampaignsPage() {
 
   const [campaigns, setCampaigns] = useState<CampaignWithRules[]>([]);
   const [rooms, setRooms] = useState<PokerRoom[]>([]);
+  const [rateOptions, setRateOptions] = useState<RateOption[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isProcessing, setIsProcessing] = useState(false);
   const [localMode, setLocalMode] = useState(false);
@@ -53,12 +170,19 @@ export default function AdminCampaignsPage() {
   // rule form state
   const [ruleCampaignId, setRuleCampaignId] = useState<string>("");
   const [ruleType, setRuleType] = useState<PointRuleType>("continuous");
-  const [ruleRoomId, setRuleRoomId] = useState<string>("");
-  const [ruleRateLabel, setRuleRateLabel] = useState("");
-  const [minutesPerPoint, setMinutesPerPoint] = useState(6);
-  const [pointsPerUnit, setPointsPerUnit] = useState(1);
-  const [thresholdMinutes, setThresholdMinutes] = useState(600);
-  const [bonusPoints, setBonusPoints] = useState(500);
+  const [ruleRoomIds, setRuleRoomIds] = useState<string[]>([]);
+  const [ruleRateLabels, setRuleRateLabels] = useState<string[]>([]);
+  const [continuousConditions, setContinuousConditions] = useState<ContinuousCondition[]>(
+    () => [newContinuousCondition()],
+  );
+  const [achievementConditions, setAchievementConditions] = useState<AchievementCondition[]>(
+    () => [newAchievementCondition()],
+  );
+  const [loopEnabled, setLoopEnabled] = useState(false);
+  const [loopStartHours, setLoopStartHours] = useState(10);
+  const [loopIntervalHours, setLoopIntervalHours] = useState(5);
+  const [loopPoints, setLoopPoints] = useState(100);
+  const [testPlayHours, setTestPlayHours] = useState(10);
 
   function syncFromMockStore() {
     const mockCampaigns: CampaignWithRules[] = state.campaigns.map((campaign) => ({
@@ -68,6 +192,7 @@ export default function AdminCampaignsPage() {
     }));
     setCampaigns(mockCampaigns);
     setRooms(state.rooms);
+    setRateOptions(state.rateOptions.filter((rate) => rate.status === "active"));
     if (mockCampaigns.length > 0) {
       setSelectedCampaignId((prev) => prev || mockCampaigns[0].id);
       setRuleCampaignId((prev) => prev || mockCampaigns[0].id);
@@ -77,9 +202,10 @@ export default function AdminCampaignsPage() {
   async function loadData() {
     setIsLoading(true);
     try {
-      const [campaignData, roomData] = await Promise.all([
+      const [campaignData, roomData, rateData] = await Promise.all([
         getCampaigns(),
         getRooms(),
+        getAdminRateOptions(),
       ]);
       const normalizedCampaigns: CampaignWithRules[] = campaignData.map((campaign) => ({
         id: campaign.id,
@@ -94,7 +220,9 @@ export default function AdminCampaignsPage() {
           campaignId: rule.campaignId,
           type: rule.type as PointRuleType,
           targetRoomId: rule.targetRoomId ?? undefined,
+          targetRoomIds: getPointRuleTargetRoomIds(rule),
           targetRateLabel: rule.targetRateLabel ?? undefined,
+          targetRateLabels: getPointRuleTargetRateLabels(rule),
           params: rule.params as PointRule["params"],
           status: rule.status as PointRule["status"],
           createdAt: rule.createdAt.toISOString(),
@@ -110,6 +238,15 @@ export default function AdminCampaignsPage() {
       setLocalMode(false);
       setCampaigns(normalizedCampaigns);
       setRooms(normalizedRooms);
+      setRateOptions(rateData.map((rate) => ({
+        id: rate.id,
+        roomId: rate.roomId,
+        label: rate.label,
+        amountMinor: rate.amountMinor,
+        currencyCode: rate.currencyCode,
+        sortOrder: rate.sortOrder,
+        status: rate.status as RateOption["status"],
+      })));
       
       // 最初の一件をデフォルト選択にする
       if (normalizedCampaigns.length > 0) {
@@ -293,15 +430,83 @@ export default function AdminCampaignsPage() {
     }
   }
 
+  function resetRuleDetails() {
+    setRuleType("continuous");
+    setRuleRoomIds([]);
+    setRuleRateLabels([]);
+    setContinuousConditions([newContinuousCondition()]);
+    setAchievementConditions([newAchievementCondition()]);
+    setLoopEnabled(false);
+    setLoopStartHours(10);
+    setLoopIntervalHours(5);
+    setLoopPoints(100);
+    setTestPlayHours(10);
+  }
+
   async function addRule() {
     if (!ruleCampaignId) {
       toast("キャンペーンを選択してください", "warning");
       return;
     }
-    const params =
-      ruleType === "continuous"
-        ? { minutesPerPoint, pointsPerUnit }
-        : { thresholdMinutes, bonusPoints };
+    if (ruleType === "continuous") {
+      if (
+        continuousConditions.length === 0 ||
+        continuousConditions.some(
+          (condition) =>
+            condition.minHours < 0 ||
+            condition.intervalMinutes <= 0 ||
+            condition.points <= 0,
+        )
+      ) {
+        toast("継続付与条件の時間・付与間隔・ポイントを確認してください", "warning");
+        return;
+      }
+      if (
+        new Set(continuousConditions.map((condition) => condition.minHours)).size !==
+        continuousConditions.length
+      ) {
+        toast("同じ開始時間の条件は複数登録できません", "warning");
+        return;
+      }
+    } else {
+      if (
+        achievementConditions.length === 0 ||
+        achievementConditions.some(
+          (condition) => condition.thresholdHours <= 0 || condition.points <= 0,
+        )
+      ) {
+        toast("マイルストーンの到達時間とポイントを確認してください", "warning");
+        return;
+      }
+      if (
+        new Set(achievementConditions.map((condition) => condition.thresholdHours)).size !==
+        achievementConditions.length
+      ) {
+        toast("同じ到達時間のマイルストーンは複数登録できません", "warning");
+        return;
+      }
+      if (
+        loopEnabled &&
+        (loopStartHours < 0 || loopIntervalHours <= 0 || loopPoints <= 0)
+      ) {
+        toast("ループ開始時間・間隔・ポイントを確認してください", "warning");
+        return;
+      }
+    }
+
+    const params = ruleType === "continuous"
+      ? buildContinuousParams(continuousConditions)
+      : buildAchievementParams(
+          achievementConditions,
+          loopEnabled,
+          loopStartHours,
+          loopIntervalHours,
+          loopPoints,
+        );
+    const paramsWithRooms =
+      ruleRoomIds.length > 0
+        ? { ...params, targetRoomIds: ruleRoomIds }
+        : params;
     if (localMode) {
       setState((prev) => ({
         ...prev,
@@ -310,9 +515,11 @@ export default function AdminCampaignsPage() {
             id: `pr-${nanoid(10)}`,
             campaignId: ruleCampaignId,
             type: ruleType,
-            targetRoomId: ruleRoomId || undefined,
-            targetRateLabel: ruleRateLabel.trim() || undefined,
-            params,
+            targetRoomId: ruleRoomIds[0] || undefined,
+            targetRoomIds: ruleRoomIds.length > 0 ? ruleRoomIds : undefined,
+            targetRateLabel: ruleRateLabels[0] || undefined,
+            targetRateLabels: ruleRateLabels.length > 0 ? ruleRateLabels : undefined,
+            params: paramsWithRooms,
             status: "active",
             createdAt: new Date().toISOString(),
           },
@@ -321,16 +528,15 @@ export default function AdminCampaignsPage() {
       }));
       toast("ポイントルールを追加しました", "success");
       setRuleOpen(false);
-      setRuleRoomId("");
-      setRuleRateLabel("");
+      resetRuleDetails();
       return;
     }
     setIsProcessing(true);
     const result = await createPointRule({
       campaignId: ruleCampaignId,
       type: ruleType,
-      targetRoomId: ruleRoomId || undefined,
-      targetRateLabel: ruleRateLabel.trim() || undefined,
+      targetRoomIds: ruleRoomIds,
+      targetRateLabels: ruleRateLabels,
       params,
       status: "active",
     });
@@ -338,8 +544,7 @@ export default function AdminCampaignsPage() {
     if (result.success) {
       toast("ポイントルールを追加しました", "success");
       setRuleOpen(false);
-      setRuleRoomId("");
-      setRuleRateLabel("");
+      resetRuleDetails();
       await loadData();
     } else {
       toast(result.error || "ルールの追加に失敗しました", "danger");
@@ -348,13 +553,109 @@ export default function AdminCampaignsPage() {
 
   const selectedCampaign = campaigns.find((c) => c.id === selectedCampaignId);
   const rulesOfSelected = selectedCampaign?.rules ?? [];
+  const activeRooms = rooms.filter((room) => room.status === "active");
+  const availableRuleRates = useMemo(() => {
+    const targetRoomIds = new Set(
+      ruleRoomIds.length > 0
+        ? ruleRoomIds
+        : activeRooms.map((room) => room.id),
+    );
+    const roomNames = new Map(activeRooms.map((room) => [room.id, room.name]));
+    const groupedRates = new Map<
+      string,
+      {
+        label: string;
+        roomNames: Set<string>;
+        details: Set<string>;
+        sortOrder: number;
+      }
+    >();
 
-  const pointsPerHour = useMemo(() => {
-    if (ruleType !== "continuous") return null;
-    if (!Number.isFinite(minutesPerPoint) || !Number.isFinite(pointsPerUnit)) return null;
-    if (minutesPerPoint <= 0 || pointsPerUnit <= 0) return null;
-    return (60 / minutesPerPoint) * pointsPerUnit;
-  }, [ruleType, minutesPerPoint, pointsPerUnit]);
+    for (const rate of rateOptions) {
+      if (rate.status !== "active" || !targetRoomIds.has(rate.roomId)) continue;
+      const label = rate.label.trim();
+      if (!label) continue;
+      const current = groupedRates.get(label) ?? {
+        label,
+        roomNames: new Set<string>(),
+        details: new Set<string>(),
+        sortOrder: rate.sortOrder,
+      };
+      current.roomNames.add(roomNames.get(rate.roomId) ?? rate.roomId);
+      current.details.add(
+        `${rate.amountMinor.toLocaleString()} ${rate.currencyCode}`,
+      );
+      current.sortOrder = Math.min(current.sortOrder, rate.sortOrder);
+      groupedRates.set(label, current);
+    }
+
+    return Array.from(groupedRates.values())
+      .sort(
+        (left, right) =>
+          left.sortOrder - right.sortOrder ||
+          left.label.localeCompare(right.label, "ja"),
+      )
+      .map((rate) => ({
+        label: rate.label,
+        roomNames: Array.from(rate.roomNames).sort((left, right) =>
+          left.localeCompare(right, "ja"),
+        ),
+        details: Array.from(rate.details).sort(),
+      }));
+  }, [activeRooms, rateOptions, ruleRoomIds]);
+
+  useEffect(() => {
+    const availableLabels = new Set(availableRuleRates.map((rate) => rate.label));
+    setRuleRateLabels((current) => {
+      const next = current.filter((label) => availableLabels.has(label));
+      return next.length === current.length ? current : next;
+    });
+  }, [availableRuleRates]);
+
+  function toggleRuleRoom(roomId: string) {
+    setRuleRoomIds((current) =>
+      current.includes(roomId)
+        ? current.filter((id) => id !== roomId)
+        : [...current, roomId],
+    );
+  }
+
+  function toggleRuleRate(rateLabel: string) {
+    setRuleRateLabels((current) =>
+      current.includes(rateLabel)
+        ? current.filter((label) => label !== rateLabel)
+        : [...current, rateLabel],
+    );
+  }
+
+  const simulatorParams = useMemo(
+    () =>
+      ruleType === "continuous"
+        ? buildContinuousParams(continuousConditions)
+        : buildAchievementParams(
+            achievementConditions,
+            loopEnabled,
+            loopStartHours,
+            loopIntervalHours,
+            loopPoints,
+          ),
+    [
+      ruleType,
+      continuousConditions,
+      achievementConditions,
+      loopEnabled,
+      loopStartHours,
+      loopIntervalHours,
+      loopPoints,
+    ],
+  );
+  const simulation = useMemo(
+    () =>
+      ruleType === "continuous"
+        ? simulateContinuousRule(testPlayHours * 60, simulatorParams)
+        : simulateAchievementRule(testPlayHours * 60, simulatorParams),
+    [ruleType, simulatorParams, testPlayHours],
+  );
 
   return (
     <PageContainer>
@@ -363,7 +664,14 @@ export default function AdminCampaignsPage() {
         description="キャンペーン単位で継続付与型・達成報酬型のルールを設計します"
         actions={
           <div className="flex gap-2">
-            <Button variant="secondary" onClick={() => setRuleOpen(true)} disabled={isLoading || isProcessing}>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                resetRuleDetails();
+                setRuleOpen(true);
+              }}
+              disabled={isLoading || isProcessing}
+            >
               ＋ ルール追加
             </Button>
             <Button onClick={() => setCampaignOpen(true)} disabled={isLoading || isProcessing}>＋ キャンペーン追加</Button>
@@ -402,20 +710,21 @@ export default function AdminCampaignsPage() {
                 }
               >
                 <button
+                  data-allow-wrap="true"
                   onClick={() => {
                     setSelectedCampaignId(c.id);
                     setRuleCampaignId(c.id);
                   }}
-                  className="block w-full text-left"
+                  className="block w-full whitespace-normal text-left"
                 >
-                  <div className="flex items-center justify-between mb-1">
-                    <h3 className="text-[16px] font-bold text-[#E5E7EB]">{c.name}</h3>
+                  <div className="mb-1 flex items-start justify-between gap-3">
+                    <h3 className="min-w-0 break-words text-[16px] font-bold leading-6 text-[#E5E7EB]">{c.name}</h3>
                     {c.status === "active" && <StatusTag tone="success">実施中</StatusTag>}
                     {c.status === "ended" && <StatusTag tone="neutral">終了</StatusTag>}
                     {c.status === "draft" && <StatusTag tone="warning">下書き</StatusTag>}
                   </div>
-                  <p className="text-[13px] text-[#9CA3AF] mb-2">{c.description ?? "-"}</p>
-                  <p className="text-[12px] text-[#6B7280]">
+                  <p className="mb-2 break-words text-[13px] text-[#9CA3AF]">{c.description ?? "-"}</p>
+                  <p className="break-words text-[12px] text-[#6B7280]">
                     {formatJstDate(c.startDate)} 〜 {formatJstDate(c.endDate)} / ルール{rulesCount}件
                   </p>
                 </button>
@@ -456,8 +765,11 @@ export default function AdminCampaignsPage() {
             <EmptyRow colSpan={5}>ルールがありません</EmptyRow>
           ) : (
             rulesOfSelected.map((r) => {
-              const room = rooms.find((rm) => rm.id === r.targetRoomId);
-              const params = r.params as any;
+              const targetRoomIds = getPointRuleTargetRoomIds(r);
+              const targetRooms = targetRoomIds
+                .map((roomId) => rooms.find((room) => room.id === roomId))
+                .filter((room): room is PokerRoom => Boolean(room));
+              const summaries = pointRuleSummary(r.type, r.params);
               return (
                 <TR key={r.id}>
                   <TD>
@@ -467,14 +779,35 @@ export default function AdminCampaignsPage() {
                       <StatusTag tone="success">達成報酬型</StatusTag>
                     )}
                   </TD>
-                  <TD>{room?.name ?? "全店舗"}</TD>
-                  <TD>{r.targetRateLabel ?? "全レート"}</TD>
-                  <TD className="text-[12px] font-mono">
-                    {params && "minutesPerPoint" in params
-                      ? `${params.minutesPerPoint}分 / ${params.pointsPerUnit}pt`
-                      : params
-                      ? `通算${params.thresholdMinutes}分 → ${params.bonusPoints}pt`
-                      : "-"}
+                  <TD>
+                    {targetRoomIds.length === 0 ? (
+                      "全店舗"
+                    ) : (
+                      <div className="space-y-1">
+                        {targetRooms.map((room) => (
+                          <div key={room.id}>{room.name}</div>
+                        ))}
+                        {targetRooms.length < targetRoomIds.length && (
+                          <div className="text-[11px] text-[#6B7280]">
+                            アーカイブ済み店舗を含む
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </TD>
+                  <TD>
+                    {getPointRuleTargetRateLabels(r).length > 0
+                      ? getPointRuleTargetRateLabels(r).join("、")
+                      : "全レート"}
+                  </TD>
+                  <TD className="text-[12px]">
+                    <div className="space-y-1">
+                      {summaries.length > 0
+                        ? summaries.map((summary) => (
+                            <div key={summary}>{summary}</div>
+                          ))
+                        : "-"}
+                    </div>
                   </TD>
                   <TD>
                     {r.status === "active" ? (
@@ -590,6 +923,7 @@ export default function AdminCampaignsPage() {
         open={ruleOpen}
         onClose={() => setRuleOpen(false)}
         title="ポイントルールを追加"
+        maxWidth="max-w-5xl"
         footer={
           <>
             <Button variant="ghost" onClick={() => setRuleOpen(false)} disabled={isProcessing}>
@@ -622,81 +956,407 @@ export default function AdminCampaignsPage() {
         </FormRow>
         <FormRow>
           <FieldLabel>対象店舗（任意）</FieldLabel>
-          <Select value={ruleRoomId} onChange={(e) => setRuleRoomId(e.target.value)} disabled={isProcessing}>
-            <option value="">全店舗</option>
-            {rooms
-              .filter((r) => r.status === "active")
-              .map((r) => (
-                <option key={r.id} value={r.id}>
-                  {r.name}
-                </option>
+          <div className="overflow-hidden rounded-[3px] border border-[#374151]">
+            <label className="flex cursor-pointer items-center gap-3 border-b border-[#2A2E36] bg-[#22262E] px-3 py-3">
+              <input
+                type="checkbox"
+                checked={ruleRoomIds.length === 0}
+                onChange={() => setRuleRoomIds([])}
+                disabled={isProcessing}
+                className="h-4 w-4 accent-[#E8192C]"
+              />
+              <span className="font-bold text-[#E5E7EB]">全店舗</span>
+            </label>
+            <div className="max-h-52 overflow-y-auto p-2">
+              {activeRooms.map((room) => (
+                <label
+                  key={room.id}
+                  className="flex cursor-pointer items-center gap-3 rounded-[2px] px-2 py-2.5 hover:bg-[#22262E]"
+                >
+                  <input
+                    type="checkbox"
+                    checked={ruleRoomIds.includes(room.id)}
+                    onChange={() => toggleRuleRoom(room.id)}
+                    disabled={isProcessing}
+                    className="h-4 w-4 accent-[#E8192C]"
+                  />
+                  <span className="text-[13px] text-[#E5E7EB]">{room.name}</span>
+                </label>
               ))}
-          </Select>
+            </div>
+          </div>
+          <p className="mt-1 text-[11px] text-[#6B7280]">
+            {ruleRoomIds.length === 0
+              ? "すべての店舗が対象です"
+              : `${ruleRoomIds.length}店舗を選択中`}
+          </p>
         </FormRow>
         <FormRow>
           <FieldLabel>対象レート（任意）</FieldLabel>
-          <Input
-            value={ruleRateLabel}
-            onChange={(e) => setRuleRateLabel(e.target.value)}
-            placeholder="例: 2/5 NL"
-            disabled={isProcessing}
-          />
+          <div
+            role="group"
+            aria-label="対象レート（任意）"
+            className="overflow-hidden rounded-[3px] border border-[#374151]"
+          >
+            <label className="flex cursor-pointer items-center gap-3 border-b border-[#2A2E36] bg-[#22262E] px-3 py-3">
+              <input
+                type="checkbox"
+                checked={ruleRateLabels.length === 0}
+                onChange={() => setRuleRateLabels([])}
+                disabled={isProcessing}
+                className="h-4 w-4 accent-[#E8192C]"
+              />
+              <span className="font-bold text-[#E5E7EB]">全レート</span>
+            </label>
+            <div className="max-h-52 overflow-y-auto p-2">
+              {availableRuleRates.map((rate) => (
+                <label
+                  key={rate.label}
+                  className="flex cursor-pointer items-start gap-3 rounded-[2px] px-2 py-2.5 hover:bg-[#22262E]"
+                >
+                  <input
+                    type="checkbox"
+                    checked={ruleRateLabels.includes(rate.label)}
+                    onChange={() => toggleRuleRate(rate.label)}
+                    disabled={isProcessing}
+                    className="mt-0.5 h-4 w-4 shrink-0 accent-[#E8192C]"
+                  />
+                  <span className="min-w-0">
+                    <span className="block font-bold text-[#E5E7EB]">
+                      {rate.label}（{rate.details.join("・")}）
+                    </span>
+                    <span className="mt-0.5 block break-words text-[11px] text-[#6B7280]">
+                      {rate.roomNames.join("、")}
+                    </span>
+                  </span>
+                </label>
+              ))}
+            </div>
+          </div>
+          <p className="mt-1 text-[11px] leading-5 text-[#6B7280]">
+            {availableRuleRates.length > 0
+              ? ruleRateLabels.length > 0
+                ? `${ruleRateLabels.length}レートを選択中`
+                : ruleRoomIds.length > 0
+                  ? "選択した店舗の全レートが対象です"
+                  : "全店舗の全レートが対象です"
+              : "対象店舗に有効なレートがありません。テーブル・レートマスタで追加してください"}
+          </p>
         </FormRow>
         {ruleType === "continuous" ? (
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <FormRow>
-              <FieldLabel required>付与間隔（分）</FieldLabel>
-              <Input
-                type="number"
-                min={1}
-                value={minutesPerPoint}
-                onChange={(e) => setMinutesPerPoint(Number(e.target.value))}
-                disabled={isProcessing}
-              />
-            </FormRow>
-            <FormRow>
-              <FieldLabel required>単位ポイント</FieldLabel>
-              <Input
-                type="number"
-                min={1}
-                value={pointsPerUnit}
-                onChange={(e) => setPointsPerUnit(Number(e.target.value))}
-                disabled={isProcessing}
-              />
-            </FormRow>
-            {pointsPerHour !== null && (
-              <div className="rounded-[6px] border border-[#D1D5DB] bg-[#0F172A] px-3 py-2">
-                <p className="text-[11px] text-[#9CA3AF]">計算結果（リアルタイム）</p>
-                <p className="mt-1 text-[14px] font-semibold text-[#93B5FF]">
-                  1時間あたり {pointsPerHour % 1 === 0 ? pointsPerHour.toFixed(0) : pointsPerHour.toFixed(2)}pt
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h4 className="font-bold text-[#E5E7EB]">段階付与条件</h4>
+                <p className="text-[11px] text-[#6B7280]">
+                  プレイ時間の段階ごとに付与レートと特別報酬を設定します
                 </p>
               </div>
-            )}
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                disabled={isProcessing}
+                onClick={() => {
+                  const lastHours = Math.max(
+                    0,
+                    ...continuousConditions.map((condition) => condition.minHours),
+                  );
+                  setContinuousConditions((current) => [
+                    ...current,
+                    newContinuousCondition(lastHours + 5),
+                  ]);
+                }}
+              >
+                ＋ 条件を追加
+              </Button>
+            </div>
+
+            {continuousConditions.map((condition, index) => (
+              <div
+                key={condition.id}
+                className="rounded-[4px] border border-[#374151] bg-[#111418] p-3"
+              >
+                <div className="mb-3 flex items-center justify-between">
+                  <span className="text-[11px] font-bold text-[#93B5FF]">
+                    条件 {index + 1}
+                  </span>
+                  <button
+                    type="button"
+                    aria-label={`条件${index + 1}を削除`}
+                    title="この条件を削除"
+                    disabled={isProcessing || continuousConditions.length === 1}
+                    onClick={() =>
+                      setContinuousConditions((current) =>
+                        current.filter((item) => item.id !== condition.id),
+                      )
+                    }
+                    className="flex h-8 w-8 items-center justify-center rounded-[2px] text-lg font-bold text-[#F87171] hover:bg-[#7F1D1D33] disabled:cursor-not-allowed disabled:opacity-25"
+                  >
+                    ×
+                  </button>
+                </div>
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                  <FormRow>
+                    <FieldLabel required>時間以上プレイ</FieldLabel>
+                    <Input
+                      type="number"
+                      min={0}
+                      step={0.5}
+                      value={condition.minHours}
+                      disabled={isProcessing}
+                      onChange={(event) =>
+                        setContinuousConditions((current) =>
+                          current.map((item) =>
+                            item.id === condition.id
+                              ? { ...item, minHours: Number(event.target.value) }
+                              : item,
+                          ),
+                        )
+                      }
+                    />
+                  </FormRow>
+                  <FormRow>
+                    <FieldLabel required>分ごとに</FieldLabel>
+                    <Input
+                      type="number"
+                      min={1}
+                      value={condition.intervalMinutes}
+                      disabled={isProcessing}
+                      onChange={(event) =>
+                        setContinuousConditions((current) =>
+                          current.map((item) =>
+                            item.id === condition.id
+                              ? { ...item, intervalMinutes: Number(event.target.value) }
+                              : item,
+                          ),
+                        )
+                      }
+                    />
+                  </FormRow>
+                  <FormRow>
+                    <FieldLabel required>pt付与</FieldLabel>
+                    <Input
+                      type="number"
+                      min={1}
+                      value={condition.points}
+                      disabled={isProcessing}
+                      onChange={(event) =>
+                        setContinuousConditions((current) =>
+                          current.map((item) =>
+                            item.id === condition.id
+                              ? { ...item, points: Number(event.target.value) }
+                              : item,
+                          ),
+                        )
+                      }
+                    />
+                  </FormRow>
+                  <FormRow>
+                    <FieldLabel>特別報酬（任意）</FieldLabel>
+                    <Input
+                      value={condition.specialReward}
+                      placeholder="例: コンドミニアム宿泊"
+                      disabled={isProcessing}
+                      onChange={(event) =>
+                        setContinuousConditions((current) =>
+                          current.map((item) =>
+                            item.id === condition.id
+                              ? { ...item, specialReward: event.target.value }
+                              : item,
+                          ),
+                        )
+                      }
+                    />
+                  </FormRow>
+                </div>
+              </div>
+            ))}
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <FormRow>
-              <FieldLabel required>通算閾値（分）</FieldLabel>
-              <Input
-                type="number"
-                min={1}
-                value={thresholdMinutes}
-                onChange={(e) => setThresholdMinutes(Number(e.target.value))}
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h4 className="font-bold text-[#E5E7EB]">マイルストーン設定</h4>
+                <p className="text-[11px] text-[#6B7280]">
+                  到達時に1回だけ付与するポイントを設定します
+                </p>
+              </div>
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
                 disabled={isProcessing}
-              />
-            </FormRow>
-            <FormRow>
-              <FieldLabel required>ボーナス（pt）</FieldLabel>
-              <Input
-                type="number"
-                min={1}
-                value={bonusPoints}
-                onChange={(e) => setBonusPoints(Number(e.target.value))}
-                disabled={isProcessing}
-              />
-            </FormRow>
+                onClick={() => {
+                  const lastHours = Math.max(
+                    0,
+                    ...achievementConditions.map(
+                      (condition) => condition.thresholdHours,
+                    ),
+                  );
+                  setAchievementConditions((current) => [
+                    ...current,
+                    newAchievementCondition(lastHours + 5),
+                  ]);
+                }}
+              >
+                ＋ 条件を追加
+              </Button>
+            </div>
+
+            {achievementConditions.map((condition, index) => (
+              <div
+                key={condition.id}
+                className="rounded-[4px] border border-[#374151] bg-[#111418] p-3"
+              >
+                <div className="mb-3 flex items-center justify-between">
+                  <span className="text-[11px] font-bold text-[#4ADE80]">
+                    マイルストーン {index + 1}
+                  </span>
+                  <button
+                    type="button"
+                    aria-label={`マイルストーン${index + 1}を削除`}
+                    title="このマイルストーンを削除"
+                    disabled={isProcessing || achievementConditions.length === 1}
+                    onClick={() =>
+                      setAchievementConditions((current) =>
+                        current.filter((item) => item.id !== condition.id),
+                      )
+                    }
+                    className="flex h-8 w-8 items-center justify-center rounded-[2px] text-lg font-bold text-[#F87171] hover:bg-[#7F1D1D33] disabled:cursor-not-allowed disabled:opacity-25"
+                  >
+                    ×
+                  </button>
+                </div>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <FormRow>
+                    <FieldLabel required>時間到達で</FieldLabel>
+                    <Input
+                      type="number"
+                      min={0.5}
+                      step={0.5}
+                      value={condition.thresholdHours}
+                      disabled={isProcessing}
+                      onChange={(event) =>
+                        setAchievementConditions((current) =>
+                          current.map((item) =>
+                            item.id === condition.id
+                              ? { ...item, thresholdHours: Number(event.target.value) }
+                              : item,
+                          ),
+                        )
+                      }
+                    />
+                  </FormRow>
+                  <FormRow>
+                    <FieldLabel required>pt付与</FieldLabel>
+                    <Input
+                      type="number"
+                      min={1}
+                      value={condition.points}
+                      disabled={isProcessing}
+                      onChange={(event) =>
+                        setAchievementConditions((current) =>
+                          current.map((item) =>
+                            item.id === condition.id
+                              ? { ...item, points: Number(event.target.value) }
+                              : item,
+                          ),
+                        )
+                      }
+                    />
+                  </FormRow>
+                </div>
+              </div>
+            ))}
+
+            <div className="rounded-[4px] border border-[#374151] bg-[#16191F] p-4">
+              <label className="flex cursor-pointer items-center gap-3">
+                <input
+                  type="checkbox"
+                  checked={loopEnabled}
+                  disabled={isProcessing}
+                  onChange={(event) => setLoopEnabled(event.target.checked)}
+                  className="h-4 w-4 accent-[#E8192C]"
+                />
+                <span className="font-bold text-[#E5E7EB]">
+                  上記以降の継続ループルールを設定する
+                </span>
+              </label>
+              {loopEnabled && (
+                <div className="mt-4 grid gap-3 sm:grid-cols-3">
+                  <FormRow>
+                    <FieldLabel required>時間以降は</FieldLabel>
+                    <Input
+                      type="number"
+                      min={0}
+                      step={0.5}
+                      value={loopStartHours}
+                      disabled={isProcessing}
+                      onChange={(event) => setLoopStartHours(Number(event.target.value))}
+                    />
+                  </FormRow>
+                  <FormRow>
+                    <FieldLabel required>時間ごとに</FieldLabel>
+                    <Input
+                      type="number"
+                      min={0.5}
+                      step={0.5}
+                      value={loopIntervalHours}
+                      disabled={isProcessing}
+                      onChange={(event) => setLoopIntervalHours(Number(event.target.value))}
+                    />
+                  </FormRow>
+                  <FormRow>
+                    <FieldLabel required>ptを加算</FieldLabel>
+                    <Input
+                      type="number"
+                      min={1}
+                      value={loopPoints}
+                      disabled={isProcessing}
+                      onChange={(event) => setLoopPoints(Number(event.target.value))}
+                    />
+                  </FormRow>
+                </div>
+              )}
+            </div>
           </div>
         )}
+
+        <div className="mt-5 rounded-[6px] border border-[#285AC8] bg-[#0F172A] p-4">
+          <div className="grid gap-4 md:grid-cols-[220px_1fr]">
+            <FormRow>
+              <FieldLabel required>テストプレイ時間（時間）</FieldLabel>
+              <Input
+                type="number"
+                min={0}
+                step={0.5}
+                value={testPlayHours}
+                onChange={(event) => setTestPlayHours(Number(event.target.value))}
+              />
+            </FormRow>
+            <div>
+              <div className="text-[11px] font-bold text-[#93B5FF]">
+                シミュレーション結果（リアルタイム）
+              </div>
+              <div className="mt-1 text-[20px] font-bold tabular-nums text-[#E5E7EB]">
+                付与される合計ポイント: {simulation.totalPoints.toLocaleString()} pt
+              </div>
+              <div className="mt-2 space-y-1 text-[12px] text-[#9CA3AF]">
+                {simulation.breakdown.length > 0 ? (
+                  simulation.breakdown.map((item) => <div key={item}>・{item}</div>)
+                ) : (
+                  <div>・このプレイ時間で到達するポイント条件はありません</div>
+                )}
+                {simulation.specialRewards.map((reward) => (
+                  <div key={reward} className="font-bold text-[#FBBF24]">
+                    ・特別報酬: {reward}
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
       </Modal>
 
       <ConfirmModal

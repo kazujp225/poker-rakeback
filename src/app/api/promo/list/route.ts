@@ -1,27 +1,86 @@
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/auth/require-role";
 import { db } from "@/lib/db";
+import { createPromoDocumentUrlMap } from "@/lib/promo/document-urls";
 
 export async function GET() {
   try {
     await requireAdmin();
-    const rows = await db.promoApplication.findMany({
-      include: {
-        player: { select: { screenName: true, realNameAlpha: true, email: true } },
-        promotion: { select: { title: true } },
-        shopApprovals: true,
-      },
-      orderBy: { createdAt: "desc" },
-    });
+    const [rows, promotions] = await Promise.all([
+      db.promoApplication.findMany({
+        include: {
+          player: { select: { screenName: true, realNameAlpha: true, email: true } },
+          promotion: {
+            select: {
+              title: true,
+              targetAllRooms: true,
+              targetRoomIds: true,
+            },
+          },
+          shopApprovals: true,
+        },
+        orderBy: { createdAt: "desc" },
+      }),
+      db.contentItem.findMany({
+        where: { kind: "promo" },
+        select: {
+          id: true,
+          title: true,
+          summary: true,
+          status: true,
+          displayStart: true,
+          displayEnd: true,
+          targetAllRooms: true,
+          targetRoomIds: true,
+          createdAt: true,
+          sortOrder: true,
+        },
+        orderBy: [{ sortOrder: "asc" }, { createdAt: "desc" }],
+      }),
+    ]);
+
+    const targetRoomIds = Array.from(
+      new Set([
+        ...rows.flatMap((row) => row.promotion?.targetRoomIds ?? []),
+        ...promotions.flatMap((promotion) => promotion.targetRoomIds),
+      ]),
+    );
+    const [targetRooms, documentUrls] = await Promise.all([
+      targetRoomIds.length
+        ? db.pokerRoom.findMany({
+            where: { id: { in: targetRoomIds } },
+            select: { id: true, name: true },
+          })
+        : Promise.resolve([]),
+      createPromoDocumentUrlMap(
+        rows.flatMap((row) => [row.passportImageKey, row.flightTicketImageKey]),
+      ),
+    ]);
+    const targetRoomNames = new Map(targetRooms.map((room) => [room.id, room.name]));
+    const venueLabel = (targetAllRooms: boolean, roomIds: string[]) =>
+      targetAllRooms
+        ? "全店舗"
+        : roomIds
+            .map((roomId) => targetRoomNames.get(roomId) ?? roomId)
+            .join("、") || "会場未設定";
 
     const records = rows.map((r) => ({
       id: r.id,
       playerId: r.playerId,
       promotionId: r.promotionId,
       promotionTitle: r.promotion?.title ?? "従来のプロモ申込",
+      promotionVenue: r.promotion
+        ? venueLabel(r.promotion.targetAllRooms, r.promotion.targetRoomIds)
+        : "会場未設定",
       countryId: r.countryId,
       passportImageKey: r.passportImageKey,
       flightTicketImageKey: r.flightTicketImageKey,
+      passportImageUrl:
+        documentUrls.get(r.passportImageKey) ??
+        `/api/promo/document?applicationId=${encodeURIComponent(r.id)}&type=passport`,
+      flightTicketImageUrl:
+        documentUrls.get(r.flightTicketImageKey) ??
+        `/api/promo/document?applicationId=${encodeURIComponent(r.id)}&type=flight`,
       visitStartDate: r.visitStartDate,
       visitEndDate: r.visitEndDate,
       adminStatus: r.adminStatus,
@@ -38,8 +97,19 @@ export async function GET() {
       })),
     }));
 
-    return NextResponse.json({ records });
+    const promotionRecords = promotions.map((promotion) => ({
+      id: promotion.id,
+      title: promotion.title,
+      summary: promotion.summary,
+      status: promotion.status,
+      displayStart: promotion.displayStart?.toISOString() ?? null,
+      displayEnd: promotion.displayEnd?.toISOString() ?? null,
+      venue: venueLabel(promotion.targetAllRooms, promotion.targetRoomIds),
+      createdAt: promotion.createdAt.toISOString(),
+    }));
+
+    return NextResponse.json({ records, promotions: promotionRecords });
   } catch {
-    return NextResponse.json({ records: [] });
+    return NextResponse.json({ records: [], promotions: [] });
   }
 }

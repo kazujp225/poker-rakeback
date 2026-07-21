@@ -7,15 +7,32 @@ export async function GET() {
     const user = await requireShopStaff();
     const roomId = user.scopeId;
 
-    // Find players related to this shop via shop approvals or sessions
-    const [approvals, sessionPlayers] = await Promise.all([
-      db.shopApproval.findMany({
-        where: { roomId },
-        include: {
-          promoApplication: {
-            select: { playerId: true },
-          },
+    const room = await db.pokerRoom.findFirst({
+      where: { id: roomId, status: "active" },
+      select: { countryId: true },
+    });
+    if (!room) {
+      return NextResponse.json({ players: [], availabilities: [] });
+    }
+
+    // 管理者承認済みの訪問者と、実際に来店履歴があるプレイヤーを表示する
+    const [approvedApplications, sessionPlayers] = await Promise.all([
+      db.promoApplication.findMany({
+        where: {
+          adminStatus: "approved",
+          OR: [
+            { promotion: { is: { targetAllRooms: true } } },
+            { promotion: { is: { targetRoomIds: { has: roomId } } } },
+            {
+              countryId: room.countryId,
+              promotion: {
+                is: { targetAllRooms: false, targetRoomIds: { isEmpty: true } },
+              },
+            },
+            { promotionId: null, countryId: room.countryId },
+          ],
         },
+        select: { playerId: true },
       }),
       db.session.findMany({
         where: { roomId },
@@ -25,7 +42,9 @@ export async function GET() {
     ]);
 
     const playerIds = new Set<string>();
-    for (const sa of approvals) playerIds.add(sa.promoApplication.playerId);
+    for (const application of approvedApplications) {
+      playerIds.add(application.playerId);
+    }
     for (const s of sessionPlayers) playerIds.add(s.playerId);
 
     if (playerIds.size === 0) {

@@ -1,54 +1,87 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { PageContainer, PageHeader } from "@/components/ui/page";
-import { Button } from "@/components/ui/button";
 import { StatusTag } from "@/components/ui/status-tag";
+import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
-import { FieldLabel, FormRow, Textarea } from "@/components/ui/input";
-import { toast } from "@/components/ui/toaster";
 import { DataTable, EmptyRow, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { formatJst, formatJstDate } from "@/lib/mock-store/selectors";
-
-type FilterKey = "pending" | "approved" | "rejected" | "all";
+import {
+  DocumentPreviewModal,
+  DocumentThumbnail,
+  type PromoDocumentPreview,
+} from "@/components/promo/document-preview";
 
 type ApprovalRow = {
   id: string;
   promotionTitle: string;
+  venue: string;
   playerName: string;
   playerRealName: string;
+  playerId: string;
+  playerEmail: string;
+  playerPhone: string | null;
+  playerDateOfBirth: string;
+  playerRegistrationStage: string;
+  playerStatus: string;
+  playerCreatedAt: string;
+  playerLastActiveAt: string | null;
+  countryName: string;
   visitStartDate: string;
   visitEndDate: string;
-  shopStatus: "pending" | "approved" | "rejected";
-  rejectReason?: string;
-  createdAt: string;
+  appliedAt: string;
+  approvedAt: string;
+  passportImageUrl: string;
+  flightTicketImageUrl: string;
 };
 
 export default function ShopPromoApprovalsPage() {
-  const [filter, setFilter] = useState<FilterKey>("pending");
-  const [rejectTarget, setRejectTarget] = useState<ApprovalRow | null>(null);
-  const [reason, setReason] = useState("");
   const [rows, setRows] = useState<ApprovalRow[]>([]);
+  const [detailTarget, setDetailTarget] = useState<ApprovalRow | null>(null);
+  const [documentPreview, setDocumentPreview] = useState<PromoDocumentPreview | null>(null);
   const [loading, setLoading] = useState(true);
 
-  const fetchData = useCallback(() => {
+  useEffect(() => {
     fetch("/api/promo/shop-list")
       .then((res) => res.json())
       .then((data) => {
         if (data?.records) {
           setRows(data.records.map((r: Record<string, unknown>) => {
             const app = r.application as Record<string, unknown>;
-            const player = app?.player as { screenName: string; realNameAlpha: string } | undefined;
+            const player = app?.player as {
+              id: string;
+              screenName: string;
+              realNameAlpha: string;
+              email: string;
+              phone: string | null;
+              dateOfBirth: string;
+              registrationStage: string;
+              status: string;
+              createdAt: string;
+              lastActiveAt: string | null;
+            } | undefined;
             return {
               id: r.id,
               promotionTitle: (app?.promotionTitle as string) ?? "従来のプロモ申込",
+              venue: (app?.venue as string) ?? "-",
               playerName: player?.screenName ?? "-",
               playerRealName: player?.realNameAlpha ?? "-",
+              playerId: player?.id ?? (app?.playerId as string) ?? "-",
+              playerEmail: player?.email ?? "-",
+              playerPhone: player?.phone ?? null,
+              playerDateOfBirth: player?.dateOfBirth ?? "-",
+              playerRegistrationStage: player?.registrationStage ?? "-",
+              playerStatus: player?.status ?? "-",
+              playerCreatedAt: player?.createdAt ?? "-",
+              playerLastActiveAt: player?.lastActiveAt ?? null,
+              countryName: (app?.countryName as string) ?? "-",
               visitStartDate: (app?.visitStartDate as string) ?? "-",
               visitEndDate: (app?.visitEndDate as string) ?? "-",
-              shopStatus: r.shopStatus as ApprovalRow["shopStatus"],
-              rejectReason: r.rejectReason as string | undefined,
-              createdAt: r.createdAt as string,
+              appliedAt: (app?.createdAt as string) ?? "-",
+              approvedAt: r.approvedAt as string,
+              passportImageUrl: (app?.passportImageUrl as string) ?? "",
+              flightTicketImageUrl: (app?.flightTicketImageUrl as string) ?? "",
             };
           }));
         }
@@ -57,95 +90,73 @@ export default function ShopPromoApprovalsPage() {
       .finally(() => setLoading(false));
   }, []);
 
-  useEffect(() => { fetchData(); }, [fetchData]);
-
-  const filtered = rows.filter((r) => filter === "all" ? true : r.shopStatus === filter);
-
-  async function approve(row: ApprovalRow) {
-    const res = await fetch("/api/promo/shop-approve", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ approvalId: row.id }),
-    });
-    const data = await res.json();
-    if (!res.ok || data.error) { toast(data.error ?? "承認に失敗", "danger"); return; }
-    toast("承認しました", "success");
-    fetchData();
-  }
-
-  async function submitReject() {
-    if (!rejectTarget) return;
-    const res = await fetch("/api/promo/shop-reject", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ approvalId: rejectTarget.id, reason: reason || undefined }),
-    });
-    const data = await res.json();
-    if (!res.ok || data.error) { toast(data.error ?? "却下に失敗", "danger"); return; }
-    toast("却下しました", "info");
-    setRejectTarget(null);
-    setReason("");
-    fetchData();
-  }
-
   return (
     <PageContainer>
       <PageHeader
-        title="プロモ認証"
-        description="管理者承認済のプレイヤーに対し、自店舗での受け入れを承認・却下します"
-        actions={
-          <div className="flex gap-2">
-            {(["pending", "approved", "rejected", "all"] as FilterKey[]).map((k) => (
-              <Button key={k} size="sm" variant={filter === k ? "primary" : "secondary"} onClick={() => setFilter(k)}>
-                {k === "pending" && "認証待ち"}
-                {k === "approved" && "承認済"}
-                {k === "rejected" && "却下"}
-                {k === "all" && "全件"}
-              </Button>
-            ))}
-          </div>
-        }
+        title="プロモ来店予定一覧"
+        description="管理者が承認した、自店舗対象のプロモ来店予定プレイヤーを閲覧できます"
       />
 
       {loading ? (
         <p className="text-[13px] text-[#6B7280] py-8 text-center">読み込み中...</p>
       ) : (
-        <DataTable paginated stickyActions>
+        <DataTable paginated>
           <THead>
             <TR>
               <TH>プレイヤー</TH>
               <TH>プロモーション</TH>
               <TH>訪問予定</TH>
+              <TH>提出書類</TH>
               <TH>ステータス</TH>
-              <TH>受信日時</TH>
-              <TH className="text-right">操作</TH>
+              <TH>管理者承認日時</TH>
+              <TH className="text-right">詳細</TH>
             </TR>
           </THead>
           <TBody>
-            {filtered.length === 0 && <EmptyRow colSpan={6}>該当する認証依頼がありません</EmptyRow>}
-            {filtered.map((row) => (
+            {rows.length === 0 && <EmptyRow colSpan={7}>管理者承認済みのプレイヤーはいません</EmptyRow>}
+            {rows.map((row) => (
               <TR key={row.id}>
                 <TD>
                   <div className="font-bold text-[#E5E7EB]">{row.playerName}</div>
                   <div className="text-[12px] text-[#6B7280]">{row.playerRealName}</div>
+                  <div className="text-[11px] text-[#6B7280]">{row.playerEmail}</div>
                 </TD>
-                <TD className="max-w-[220px] text-[12px] font-bold">{row.promotionTitle}</TD>
-                <TD className="text-[12px]">{formatJstDate(row.visitStartDate)} 〜 {formatJstDate(row.visitEndDate)}</TD>
+                <TD className="max-w-[240px] text-[12px]">
+                  <div className="font-bold text-[#E5E7EB]">{row.promotionTitle}</div>
+                  <div className="mt-1 text-[11px] text-[#93B5FF]">会場：{row.venue}</div>
+                </TD>
+                <TD className="text-[12px]">
+                  <div>{row.countryName}</div>
+                  <div>{formatJstDate(row.visitStartDate)} 〜 {formatJstDate(row.visitEndDate)}</div>
+                </TD>
                 <TD>
-                  {row.shopStatus === "pending" && <StatusTag tone="warning">認証待ち</StatusTag>}
-                  {row.shopStatus === "approved" && <StatusTag tone="success">承認済</StatusTag>}
-                  {row.shopStatus === "rejected" && <StatusTag tone="danger">却下</StatusTag>}
+                  <div className="flex flex-col gap-1 text-[11px] font-bold">
+                    <a
+                      href={row.passportImageUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-[#93B5FF] hover:underline"
+                    >
+                      パスポート ↗
+                    </a>
+                    <a
+                      href={row.flightTicketImageUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-[#93B5FF] hover:underline"
+                    >
+                      航空券 ↗
+                    </a>
+                  </div>
                 </TD>
-                <TD className="text-[12px]">{formatJst(row.createdAt)}</TD>
+                <TD>
+                  <StatusTag tone="success">管理者承認済</StatusTag>
+                </TD>
+                <TD className="text-[12px]">{formatJst(row.approvedAt)}</TD>
                 <TD className="text-right">
-                  {row.shopStatus === "pending" ? (
-                    <div className="flex justify-end gap-2">
-                      <Button size="sm" variant="ghost" onClick={() => setRejectTarget(row)}>却下</Button>
-                      <Button size="sm" onClick={() => approve(row)}>承認</Button>
-                    </div>
-                  ) : (
-                    <span className="text-[12px] text-[#6B7280]">{row.rejectReason ?? "-"}</span>
-                  )}
+                  <Button size="sm" variant="secondary" onClick={() => setDetailTarget(row)}>
+                    詳細を見る
+                  </Button>
                 </TD>
               </TR>
             ))}
@@ -154,21 +165,86 @@ export default function ShopPromoApprovalsPage() {
       )}
 
       <Modal
-        open={rejectTarget !== null}
-        onClose={() => { setRejectTarget(null); setReason(""); }}
-        title="認証を却下しますか？"
+        open={detailTarget !== null}
+        onClose={() => setDetailTarget(null)}
+        title="来店予定プレイヤー詳細"
+        maxWidth="max-w-3xl"
         footer={
-          <>
-            <Button variant="ghost" onClick={() => { setRejectTarget(null); setReason(""); }}>キャンセル</Button>
-            <Button variant="danger" onClick={submitReject}>却下する</Button>
-          </>
+          <Button variant="ghost" onClick={() => setDetailTarget(null)}>
+            閉じる
+          </Button>
         }
       >
-        <FormRow>
-          <FieldLabel>理由（任意）</FieldLabel>
-          <Textarea value={reason} onChange={(e) => setReason(e.target.value)} placeholder="例: 満席予約のため" />
-        </FormRow>
+        {detailTarget && (
+          <div className="space-y-5 pb-3">
+            <section className="rounded-[4px] border border-[#374151] bg-[#111418] p-4">
+              <div className="text-[11px] font-bold text-[#93B5FF]">プロモーション</div>
+              <h4 className="mt-1 text-[17px] font-bold text-[#E5E7EB]">
+                {detailTarget.promotionTitle}
+              </h4>
+              <p className="mt-2 text-[13px] font-bold text-[#93B5FF]">
+                会場：{detailTarget.venue}
+              </p>
+              <p className="mt-1 text-[12px] text-[#9CA3AF]">
+                訪問予定：{detailTarget.countryName}・{formatJstDate(detailTarget.visitStartDate)} 〜 {formatJstDate(detailTarget.visitEndDate)}
+              </p>
+            </section>
+
+            <section>
+              <h4 className="mb-3 text-[13px] font-bold text-[#E5E7EB]">プレイヤー情報</h4>
+              <dl className="grid gap-3 rounded-[4px] border border-[#374151] p-4 sm:grid-cols-2">
+                {[
+                  ["表示名", detailTarget.playerName],
+                  ["本名（パスポート表記）", detailTarget.playerRealName],
+                  ["メールアドレス", detailTarget.playerEmail],
+                  ["電話番号", detailTarget.playerPhone ?? "-"],
+                  ["生年月日", detailTarget.playerDateOfBirth],
+                  ["プレイヤーID", detailTarget.playerId],
+                  ["登録ステージ", detailTarget.playerRegistrationStage],
+                  ["アカウント状態", detailTarget.playerStatus],
+                  ["登録日時", formatJst(detailTarget.playerCreatedAt)],
+                  ["最終利用日時", detailTarget.playerLastActiveAt ? formatJst(detailTarget.playerLastActiveAt) : "-"],
+                  ["申込日時", formatJst(detailTarget.appliedAt)],
+                  ["管理者承認日時", formatJst(detailTarget.approvedAt)],
+                ].map(([label, value]) => (
+                  <div key={label}>
+                    <dt className="text-[10px] font-bold text-[#6B7280]">{label}</dt>
+                    <dd className="mt-1 break-words text-[13px] text-[#E5E7EB]">{value}</dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+
+            <section>
+              <h4 className="mb-3 text-[13px] font-bold text-[#E5E7EB]">提出書類</h4>
+              <div className="grid gap-4 sm:grid-cols-2">
+                {[
+                  ["パスポート写真", detailTarget.passportImageUrl],
+                  ["航空券", detailTarget.flightTicketImageUrl],
+                ].map(([label, url]) => (
+                  <DocumentThumbnail
+                    key={label}
+                    label={label}
+                    url={url}
+                    playerName={detailTarget.playerName}
+                    onPreview={setDocumentPreview}
+                    size="card"
+                  />
+                ))}
+              </div>
+            </section>
+
+            <p className="text-[11px] text-[#6B7280]">
+              この画面は閲覧専用です。プロモーションの承認・却下は管理者のみが行えます。
+            </p>
+          </div>
+        )}
       </Modal>
+
+      <DocumentPreviewModal
+        document={documentPreview}
+        onClose={() => setDocumentPreview(null)}
+      />
     </PageContainer>
   );
 }

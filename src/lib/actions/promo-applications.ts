@@ -9,15 +9,29 @@ export async function approvePromoApplication(
 ): Promise<ActionResult> {
   const admin = await requireAdmin()
   try {
-    await db.promoApplication.update({
+    const application = await db.promoApplication.findUnique({
       where: { id: applicationId },
-      data: {
-        adminStatus: "approved",
-        adminReviewedAt: new Date(),
-        adminReviewedByAdminId: admin.id,
-        adminRejectReason: null,
-      },
+      select: { playerId: true },
     })
+    if (!application) {
+      return { success: false, error: "申込が見つかりません" }
+    }
+
+    await db.$transaction([
+      db.promoApplication.update({
+        where: { id: applicationId },
+        data: {
+          adminStatus: "approved",
+          adminReviewedAt: new Date(),
+          adminReviewedByAdminId: admin.id,
+          adminRejectReason: null,
+        },
+      }),
+      db.player.update({
+        where: { id: application.playerId },
+        data: { registrationStage: "tier2_approved" },
+      }),
+    ])
     return { success: true, data: undefined }
   } catch (e) {
     return { success: false, error: e instanceof Error ? e.message : "承認に失敗しました" }

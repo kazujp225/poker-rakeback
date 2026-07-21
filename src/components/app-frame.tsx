@@ -25,9 +25,9 @@ export function AppFrame({ children, tabs, logoText, logoHref, headerRight }: Ap
   const { t } = useI18n();
 
   return (
-    <div className="min-h-screen" style={{ background: "#0B0E11", color: INK, paddingBottom: "calc(72px + env(safe-area-inset-bottom))" }}>
+    <div className="flex h-[100dvh] min-h-0 flex-col overflow-hidden" style={{ background: "#0B0E11", color: INK }}>
       <header
-        className="sticky top-0 z-30 border-b"
+        className="relative z-30 shrink-0 border-b"
         style={{ borderColor: BORDER, background: "rgba(11,14,17,0.95)" }}
       >
         <div className="mx-auto flex h-14 max-w-[560px] items-center justify-between px-4">
@@ -52,7 +52,7 @@ export function AppFrame({ children, tabs, logoText, logoHref, headerRight }: Ap
         </div>
       </header>
 
-      <main className="mx-auto max-w-[560px]">
+      <main className="mx-auto w-full max-w-[560px] min-h-0 flex-1 overflow-y-auto overscroll-y-contain">
         {children}
 
         {/* デザイン選びリンク（フッター） */}
@@ -73,7 +73,7 @@ export function AppFrame({ children, tabs, logoText, logoHref, headerRight }: Ap
       </main>
 
       <nav
-        className="fixed bottom-0 left-0 right-0 z-40 border-t"
+        className="relative z-40 shrink-0 border-t"
         style={{
           borderColor: "rgba(255,255,255,0.12)",
           background: "#14171C",

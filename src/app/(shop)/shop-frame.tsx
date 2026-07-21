@@ -39,7 +39,9 @@ export function ShopFrame({ children }: { children: React.ReactNode }) {
   }
 
   const staff = state.shopStaffs.find((s) => s.id === user.id);
-  const mustChange = staff?.mustChangePassword ?? false;
+  // 固定デモパスワードはDB上の初期パスワードとは別経路で認証するため、
+  // デモセッションにDBパスワードを要求しない。通常アカウントの初回変更は維持する。
+  const mustChange = !user.isDemo && (staff?.mustChangePassword ?? false);
 
   const handlePasswordSuccess = () => {
     setState((prev) => ({

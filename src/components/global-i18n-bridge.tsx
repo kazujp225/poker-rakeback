@@ -97,10 +97,13 @@ export function GlobalI18nBridge({ locale, children }: { locale: Locale; childre
     let cancelled = false;
     let observer: MutationObserver | null = null;
     let localeChangeTimer: ReturnType<typeof setTimeout> | null = null;
+    let startTimer: ReturnType<typeof setTimeout> | null = null;
+    let idleCallback: number | null = null;
     let localeChanging = true;
 
-    const load = locale === "ja" ? Promise.resolve({} as TranslationMap) : loaders[locale]();
-    load.then((generated) => {
+    const startTranslation = async () => {
+      if (cancelled) return;
+      const generated = await (locale === "ja" ? Promise.resolve({} as TranslationMap) : loaders[locale]());
       if (cancelled) return;
       const translate = compileTranslator(locale, generated);
 
@@ -203,11 +206,20 @@ export function GlobalI18nBridge({ locale, children }: { locale: Locale; childre
       });
 
       localeChangeTimer = setTimeout(() => { localeChanging = false; }, 500);
-    });
+    };
+
+    // The bridge mutates React-owned DOM, so it must wait until selective hydration finishes.
+    if ("requestIdleCallback" in window) {
+      idleCallback = window.requestIdleCallback(startTranslation, { timeout: 500 });
+    } else {
+      startTimer = setTimeout(startTranslation, 50);
+    }
 
     return () => {
       cancelled = true;
       observer?.disconnect();
+      if (idleCallback !== null) window.cancelIdleCallback(idleCallback);
+      if (startTimer) clearTimeout(startTimer);
       if (localeChangeTimer) clearTimeout(localeChangeTimer);
     };
   }, [locale]);

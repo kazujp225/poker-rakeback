@@ -1,88 +1,459 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
-import { useMockStore } from "@/lib/mock-store/provider";
 import { PageContainer, PageHeader, SectionHeader } from "@/components/ui/page";
-import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Modal } from "@/components/ui/modal";
 import { DataTable, EmptyRow, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { StageTag } from "@/components/ui/stage-tag";
+import { StatusTag } from "@/components/ui/status-tag";
+import { toast } from "@/components/ui/toaster";
 import { formatJst, formatJstDate } from "@/lib/mock-store/selectors";
 import type { RegistrationStage } from "@/lib/mock-store/types";
 import { getAdminPurchaseHistory } from "@/lib/actions/point-payments";
-import { getAdminPointEntries, type AdminPointEntry } from "@/lib/actions/points";
+import {
+  approvePoints,
+  getAdminPointEntries,
+  type AdminPointEntry,
+} from "@/lib/actions/points";
+import { approvePromoApplication } from "@/lib/actions/promo-applications";
+import {
+  getAdminActiveSessions,
+  getPendingSessionCorrectionRequests,
+  type AdminSessionCorrectionRequest,
+} from "@/lib/actions/sessions";
 
 type PlayerRow = {
   id: string;
-  screenName: string;
+  email: string;
   realNameAlpha: string;
+  screenName: string;
+  status: string;
   registrationStage: string;
+  cumulativePlayMinutes: number;
   createdAt: string;
 };
 
-export default function AdminDashboardPage() {
-  const { state } = useMockStore();
-  if (state.auth.role !== "admin") return null;
+type PromoRow = {
+  id: string;
+  playerId: string;
+  promotionId?: string;
+  promotionTitle: string;
+  promotionVenue?: string;
+  visitStartDate: string;
+  visitEndDate: string;
+  adminStatus: "pending" | "approved" | "rejected";
+  createdAt: string;
+  player: {
+    screenName: string;
+    realNameAlpha: string;
+    email: string;
+  };
+};
 
+type PromotionContentRow = {
+  id: string;
+  title: string;
+  summary: string | null;
+  status: "draft" | "active" | "archived";
+  displayStart: string | null;
+  displayEnd: string | null;
+  venue: string;
+  createdAt: string;
+};
+
+type PromoVisitPhase = "pending" | "current" | "upcoming" | "completed" | "rejected";
+type PromoParticipantFilter = "all" | "approved" | PromoVisitPhase;
+
+type PromotionSummary = {
+  key: string;
+  promotionId: string | null;
+  title: string;
+  summary: string | null;
+  contentStatus: PromotionContentRow["status"] | "legacy";
+  venue: string;
+  displayStart: string | null;
+  displayEnd: string | null;
+  applications: PromoRow[];
+  totalCount: number;
+  pendingCount: number;
+  approvedCount: number;
+  currentCount: number;
+  upcomingCount: number;
+  completedCount: number;
+  rejectedCount: number;
+};
+
+type ActiveSessionRow = Awaited<ReturnType<typeof getAdminActiveSessions>>[number];
+type PurchaseRow = Awaited<ReturnType<typeof getAdminPurchaseHistory>>[number];
+type SessionCorrectionRow = AdminSessionCorrectionRequest;
+type ApprovalTarget =
+  | { kind: "promo"; row: PromoRow }
+  | { kind: "point"; row: AdminPointEntry };
+type DetailKey =
+  | "players"
+  | "running"
+  | "today-grants"
+  | "pending-promos"
+  | "pending-points"
+  | "session-corrections"
+  | "today-purchases";
+
+const DETAIL_TITLES: Record<DetailKey, string> = {
+  players: "登録プレイヤー一覧",
+  running: "稼働中プレイヤー一覧",
+  "today-grants": "本日付与予定の明細",
+  "pending-promos": "プロモ承認待ち一覧",
+  "pending-points": "ポイント承認待ち一覧",
+  "session-corrections": "稼働時間修正待ち一覧",
+  "today-purchases": "本日のポイント利用明細",
+};
+
+function toIso(value: string | Date): string {
+  return value instanceof Date ? value.toISOString() : value;
+}
+
+function formatElapsed(startedAt: string, now: number): string {
+  const elapsed = Math.max(0, now - new Date(startedAt).getTime());
+  const hours = Math.floor(elapsed / 3_600_000);
+  const minutes = Math.floor((elapsed % 3_600_000) / 60_000);
+  return `${hours}時間${minutes}分`;
+}
+
+function formatPlayMinutes(totalMinutes: number): string {
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+  return `${hours}時間${minutes}分`;
+}
+
+function formatPlayDifference(totalMinutes: number): string {
+  if (totalMinutes === 0) return "変更なし";
+  return `${totalMinutes > 0 ? "+" : "-"}${formatPlayMinutes(Math.abs(totalMinutes))}`;
+}
+
+function promoStatusTag(status: PromoRow["adminStatus"]) {
+  if (status === "approved") return <StatusTag tone="success">承認済</StatusTag>;
+  if (status === "rejected") return <StatusTag tone="danger">却下</StatusTag>;
+  return <StatusTag tone="warning">承認待ち</StatusTag>;
+}
+
+function pointTypeLabel(entryType: string) {
+  return entryType === "grant_bonus" ? "ボーナス" : "通常付与";
+}
+
+function dateKey(value: string) {
+  return value.slice(0, 10).replace(/\//g, "-");
+}
+
+function jstTodayKey(timestamp: number) {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "Asia/Tokyo",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date(timestamp));
+  const values = Object.fromEntries(
+    parts.filter((part) => part.type !== "literal").map((part) => [part.type, part.value]),
+  );
+  return `${values.year}-${values.month}-${values.day}`;
+}
+
+function promoVisitPhase(row: PromoRow, todayKey: string): PromoVisitPhase {
+  if (row.adminStatus === "pending") return "pending";
+  if (row.adminStatus === "rejected") return "rejected";
+  if (dateKey(row.visitStartDate) > todayKey) return "upcoming";
+  if (dateKey(row.visitEndDate) < todayKey) return "completed";
+  return "current";
+}
+
+function uniquePlayerCount(rows: PromoRow[]) {
+  return new Set(rows.map((row) => row.playerId)).size;
+}
+
+function summarizePromotion(
+  content: PromotionContentRow | null,
+  key: string,
+  applications: PromoRow[],
+  todayKey: string,
+): PromotionSummary {
+  const rowsInPhase = (phase: PromoVisitPhase) =>
+    applications.filter((application) => promoVisitPhase(application, todayKey) === phase);
+  const approved = applications.filter((application) => application.adminStatus === "approved");
+  const firstApplication = applications[0];
+  return {
+    key,
+    promotionId: content?.id ?? firstApplication?.promotionId ?? null,
+    title: content?.title ?? firstApplication?.promotionTitle ?? "従来のプロモ申込",
+    summary: content?.summary ?? null,
+    contentStatus: content?.status ?? "legacy",
+    venue: content?.venue ?? firstApplication?.promotionVenue ?? "会場未設定",
+    displayStart: content?.displayStart ?? null,
+    displayEnd: content?.displayEnd ?? null,
+    applications,
+    totalCount: uniquePlayerCount(applications),
+    pendingCount: uniquePlayerCount(rowsInPhase("pending")),
+    approvedCount: uniquePlayerCount(approved),
+    currentCount: uniquePlayerCount(rowsInPhase("current")),
+    upcomingCount: uniquePlayerCount(rowsInPhase("upcoming")),
+    completedCount: uniquePlayerCount(rowsInPhase("completed")),
+    rejectedCount: uniquePlayerCount(rowsInPhase("rejected")),
+  };
+}
+
+function buildPromotionSummaries(
+  contents: PromotionContentRow[],
+  applications: PromoRow[],
+  todayKey: string,
+) {
+  const knownPromotionIds = new Set(contents.map((content) => content.id));
+  const summaries = contents.map((content) =>
+    summarizePromotion(
+      content,
+      `promotion:${content.id}`,
+      applications.filter((application) => application.promotionId === content.id),
+      todayKey,
+    ),
+  );
+  const extras = new Map<string, PromoRow[]>();
+  for (const application of applications) {
+    if (application.promotionId && knownPromotionIds.has(application.promotionId)) continue;
+    const key = application.promotionId
+      ? `missing:${application.promotionId}`
+      : `legacy:${application.promotionTitle}`;
+    extras.set(key, [...(extras.get(key) ?? []), application]);
+  }
+  for (const [key, rows] of extras) {
+    summaries.push(summarizePromotion(null, key, rows, todayKey));
+  }
+  return summaries;
+}
+
+export default function AdminDashboardPage() {
   const [dbPlayers, setDbPlayers] = useState<PlayerRow[]>([]);
-  const [dbPendingPromos, setDbPendingPromos] = useState(0);
-  const [dbPendingPoints, setDbPendingPoints] = useState<AdminPointEntry[]>([]);
-  const [todayPurchasePoints, setTodayPurchasePoints] = useState(0);
+  const [promos, setPromos] = useState<PromoRow[]>([]);
+  const [promotionContents, setPromotionContents] = useState<PromotionContentRow[]>([]);
+  const [pendingPoints, setPendingPoints] = useState<AdminPointEntry[]>([]);
+  const [purchases, setPurchases] = useState<PurchaseRow[]>([]);
+  const [runningSessions, setRunningSessions] = useState<ActiveSessionRow[]>([]);
+  const [sessionCorrections, setSessionCorrections] = useState<SessionCorrectionRow[]>([]);
+  const [detailKey, setDetailKey] = useState<DetailKey | null>(null);
+  const [selectedPromotionKey, setSelectedPromotionKey] = useState<string | null>(null);
+  const [promoParticipantFilter, setPromoParticipantFilter] =
+    useState<PromoParticipantFilter>("all");
+  const [approvalTarget, setApprovalTarget] = useState<ApprovalTarget | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [now, setNow] = useState(Date.now());
+  const [isApproving, startApproval] = useTransition();
 
   useEffect(() => {
-    fetch("/api/players/list")
-      .then((res) => res.json())
-      .then((data) => { if (data?.players) setDbPlayers(data.players); })
-      .catch(() => {});
-    fetch("/api/promo/list")
-      .then((res) => res.json())
-      .then((data) => {
-        if (data?.records) setDbPendingPromos(data.records.filter((r: { adminStatus: string }) => r.adminStatus === "pending").length);
-      })
-      .catch(() => {});
-    getAdminPointEntries("pending")
-      .then(setDbPendingPoints)
-      .catch(() => {});
-    getAdminPurchaseHistory()
-      .then((purchases) => {
-        const today = formatJstDate(new Date().toISOString());
-        setTodayPurchasePoints(
-          purchases
-            .filter(
-              (purchase) =>
-                purchase.status === "completed" &&
-                formatJstDate(new Date(purchase.purchasedAt).toISOString()) === today,
-            )
-            .reduce((sum, purchase) => sum + purchase.pointsUsed, 0),
-        );
-      })
-      .catch(() => {});
+    let active = true;
+
+    async function loadDashboard() {
+      const [
+        players,
+        promoRecords,
+        pointEntries,
+        purchaseRows,
+        sessions,
+        correctionRows,
+      ] =
+        await Promise.all([
+          fetch("/api/players/list")
+            .then((res) => res.json())
+            .then((data) => (data?.players ?? []) as PlayerRow[])
+            .catch(() => [] as PlayerRow[]),
+          fetch("/api/promo/list")
+            .then((res) => res.json())
+            .then((data) => ({
+              records: (data?.records ?? []) as PromoRow[],
+              promotions: (data?.promotions ?? []) as PromotionContentRow[],
+            }))
+            .catch(() => ({
+              records: [] as PromoRow[],
+              promotions: [] as PromotionContentRow[],
+            })),
+          getAdminPointEntries("pending").catch(() => [] as AdminPointEntry[]),
+          getAdminPurchaseHistory().catch(() => [] as PurchaseRow[]),
+          getAdminActiveSessions().catch(() => [] as ActiveSessionRow[]),
+          getPendingSessionCorrectionRequests().catch(
+            () => [] as SessionCorrectionRow[],
+          ),
+        ]);
+
+      if (!active) return;
+      setDbPlayers(players);
+      setPromos(promoRecords.records);
+      setPromotionContents(promoRecords.promotions);
+      setPendingPoints(pointEntries);
+      setPurchases(purchaseRows);
+      setRunningSessions(sessions);
+      setSessionCorrections(correctionRows);
+      setLoading(false);
+    }
+
+    void loadDashboard();
+    return () => {
+      active = false;
+    };
   }, []);
 
-  const activePlayers = dbPlayers.filter((p) => p.registrationStage !== "deleted");
-  const recentPlayers = dbPlayers.slice(0, 5);
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
 
-  const runningPlayersCount = state.sessions.filter(
-    (s) => s.status === "active" || s.status === "on_break"
-  ).length;
-
+  const activePlayers = dbPlayers.filter((player) => player.status !== "deleted");
+  const recentPlayers = activePlayers.slice(0, 5);
+  const pendingPromos = promos.filter((promo) => promo.adminStatus === "pending");
+  const todayKey = jstTodayKey(now);
+  const promotionSummaries = buildPromotionSummaries(
+    promotionContents,
+    promos,
+    todayKey,
+  );
+  const selectedPromotion = promotionSummaries.find(
+    (promotion) => promotion.key === selectedPromotionKey,
+  ) ?? null;
   const todayJst = formatJstDate(new Date().toISOString());
-  const todayPendingPoints = dbPendingPoints
-    .filter((e) => formatJstDate(e.createdAt) === todayJst)
-    .reduce((sum, e) => sum + e.pointsDelta, 0);
+  const todayPendingEntries = pendingPoints.filter(
+    (entry) => formatJstDate(entry.createdAt) === todayJst,
+  );
+  const todayPendingPointTotal = todayPendingEntries.reduce(
+    (sum, entry) => sum + entry.pointsDelta,
+    0,
+  );
+  const todayPurchases = purchases.filter(
+    (purchase) =>
+      purchase.status === "completed" &&
+      formatJstDate(toIso(purchase.purchasedAt)) === todayJst,
+  );
+  const todayPurchasePoints = todayPurchases.reduce(
+    (sum, purchase) => sum + purchase.pointsUsed,
+    0,
+  );
+
+  function closeApprovalDialog() {
+    if (!isApproving) setApprovalTarget(null);
+  }
+
+  function confirmApproval() {
+    if (!approvalTarget || isApproving) return;
+
+    const target = approvalTarget;
+    startApproval(async () => {
+      if (target.kind === "promo") {
+        const result = await approvePromoApplication(target.row.id);
+        if (!result.success) {
+          toast(result.error ?? "プロモ申込の承認に失敗しました", "danger");
+          return;
+        }
+        setPromos((current) =>
+          current.map((promo) =>
+            promo.id === target.row.id ? { ...promo, adminStatus: "approved" } : promo,
+          ),
+        );
+        toast(`${target.row.player.screenName} のプロモ申込を承認しました`, "success");
+      } else {
+        const result = await approvePoints([target.row.id]);
+        if (!result.success) {
+          toast(result.error ?? "ポイント付与の承認に失敗しました", "danger");
+          return;
+        }
+        setPendingPoints((current) =>
+          current.filter((entry) => entry.id !== target.row.id),
+        );
+        toast(
+          `${target.row.playerName} に ${target.row.pointsDelta.toLocaleString()}pt を付与しました`,
+          "success",
+        );
+      }
+      setApprovalTarget(null);
+    });
+  }
 
   return (
     <PageContainer>
       <PageHeader title="ダッシュボード" description="全体サマリーと直近の動き" />
 
-      <div className="grid gap-3 grid-cols-2 md:grid-cols-6 mb-8">
-        <StatCard label="登録プレイヤー" value={activePlayers.length} tone="info" />
-        <StatCard label="稼働中プレイヤー" value={runningPlayersCount} tone="success" />
-        <StatCard label="本日付与予定" value={todayPendingPoints} tone="success" />
-        <StatCard label="プロモ 承認待ち" value={dbPendingPromos} tone="warning" />
-        <StatCard label="ポイント承認待ち" value={dbPendingPoints.length} tone="warning" />
-        <StatCard label="本日ポイント利用" value={todayPurchasePoints} tone="info" />
+      <div className="mb-8 grid grid-cols-2 gap-3 sm:grid-cols-3">
+        <StatCard
+          label="登録プレイヤー"
+          value={activePlayers.length}
+          suffix="人"
+          tone="info"
+          onClick={() => setDetailKey("players")}
+        />
+        <StatCard
+          label="稼働中プレイヤー"
+          value={runningSessions.length}
+          suffix="人"
+          tone="success"
+          onClick={() => setDetailKey("running")}
+        />
+        <StatCard
+          label="本日付与予定"
+          value={todayPendingPointTotal}
+          suffix="pt"
+          tone="success"
+          onClick={() => setDetailKey("today-grants")}
+        />
+        <StatCard
+          label="プロモ 承認待ち"
+          value={pendingPromos.length}
+          suffix="件"
+          tone="warning"
+          onClick={() => setDetailKey("pending-promos")}
+        />
+        <StatCard
+          label="ポイント承認待ち"
+          value={pendingPoints.length}
+          suffix="件"
+          tone="warning"
+          onClick={() => setDetailKey("pending-points")}
+        />
+        <StatCard
+          label="稼働時間修正待ち"
+          value={sessionCorrections.length}
+          suffix="件"
+          tone="danger"
+          onClick={() => setDetailKey("session-corrections")}
+        />
+        <StatCard
+          label="本日ポイント利用"
+          value={todayPurchasePoints}
+          suffix="pt"
+          tone="info"
+          onClick={() => setDetailKey("today-purchases")}
+        />
       </div>
+
+      <SectionHeader
+        title="プロモごとの申込状況"
+        description="申込者・承認状況・現在利用中・利用予定をプロモ単位で確認できます"
+      />
+      {loading ? (
+        <div className="mb-8 rounded-[4px] border border-[#374151] px-4 py-10 text-center text-[13px] text-[#6B7280]">
+          プロモ申込状況を集計中...
+        </div>
+      ) : promotionSummaries.length === 0 ? (
+        <div className="mb-8 rounded-[4px] border border-[#374151] px-4 py-10 text-center text-[13px] text-[#6B7280]">
+          登録済みのプロモーションはありません
+        </div>
+      ) : (
+        <div className="mb-8 grid gap-3 lg:grid-cols-2">
+          {promotionSummaries.map((promotion) => (
+            <PromotionSummaryCard
+              key={promotion.key}
+              promotion={promotion}
+              onOpen={(filter) => {
+                setPromoParticipantFilter(filter);
+                setSelectedPromotionKey(promotion.key);
+              }}
+            />
+          ))}
+        </div>
+      )}
 
       <SectionHeader title="最近の登録プレイヤー" description="直近5件" />
       <DataTable>
@@ -97,53 +468,849 @@ export default function AdminDashboardPage() {
         </THead>
         <TBody>
           {recentPlayers.length === 0 && <EmptyRow colSpan={5} />}
-          {recentPlayers.map((p) => (
-            <TR key={p.id}>
-              <TD className="font-bold text-[#E5E7EB]">{p.screenName}</TD>
-              <TD>{p.realNameAlpha}</TD>
+          {recentPlayers.map((player) => (
+            <TR key={player.id}>
+              <TD className="font-bold text-[#E5E7EB]">{player.screenName}</TD>
+              <TD>{player.realNameAlpha}</TD>
               <TD>
-                <StageTag stage={p.registrationStage as RegistrationStage} />
+                <StageTag stage={player.registrationStage as RegistrationStage} />
               </TD>
-              <TD>{formatJst(p.createdAt)}</TD>
+              <TD>{formatJst(player.createdAt)}</TD>
               <TD className="text-right">
-                <Link
-                  href={`/admin/players/${p.id}`}
-                  className="text-[#2864f0] text-[13px] font-bold hover:underline"
-                >
-                  詳細 →
-                </Link>
+                <PlayerDetailLink playerId={player.id} />
               </TD>
             </TR>
           ))}
         </TBody>
       </DataTable>
+
+      <Modal
+        open={detailKey !== null}
+        onClose={() => setDetailKey(null)}
+        title={detailKey ? DETAIL_TITLES[detailKey] : ""}
+        maxWidth="max-w-7xl"
+        footer={
+          <Button variant="secondary" onClick={() => setDetailKey(null)}>
+            閉じる
+          </Button>
+        }
+      >
+        {loading ? (
+          <p className="py-10 text-center text-[#6B7280]">読み込み中...</p>
+        ) : detailKey ? (
+          <DashboardDetail
+            detailKey={detailKey}
+            players={activePlayers}
+            promos={promos}
+            runningSessions={runningSessions}
+            todayPendingEntries={todayPendingEntries}
+            pendingPromos={pendingPromos}
+            pendingPoints={pendingPoints}
+            sessionCorrections={sessionCorrections}
+            todayPurchases={todayPurchases}
+            now={now}
+            onApprovePromo={(row) => setApprovalTarget({ kind: "promo", row })}
+            onApprovePoint={(row) => setApprovalTarget({ kind: "point", row })}
+          />
+        ) : null}
+      </Modal>
+
+      <Modal
+        open={approvalTarget !== null}
+        onClose={closeApprovalDialog}
+        title={
+          approvalTarget?.kind === "promo"
+            ? "プロモ申込を承認しますか？"
+            : "ポイント付与を承認しますか？"
+        }
+        footer={
+          <>
+            <Button variant="ghost" onClick={closeApprovalDialog} disabled={isApproving}>
+              キャンセル
+            </Button>
+            <Button onClick={confirmApproval} disabled={isApproving}>
+              {isApproving ? "承認中..." : "承認する"}
+            </Button>
+          </>
+        }
+      >
+        {approvalTarget?.kind === "promo" ? (
+          <div className="space-y-3 rounded-[3px] border border-[#374151] p-4">
+            <ConfirmRow label="プレイヤー" value={`${approvalTarget.row.player.screenName} / ${approvalTarget.row.player.realNameAlpha || "-"}`} />
+            <ConfirmRow label="プロモーション" value={approvalTarget.row.promotionTitle} />
+            <ConfirmRow label="開催会場" value={approvalTarget.row.promotionVenue ?? "会場未設定"} />
+            <ConfirmRow
+              label="訪問予定"
+              value={`${formatJstDate(approvalTarget.row.visitStartDate)}〜${formatJstDate(approvalTarget.row.visitEndDate)}`}
+            />
+          </div>
+        ) : approvalTarget?.kind === "point" ? (
+          <div className="space-y-3 rounded-[3px] border border-[#374151] p-4">
+            <ConfirmRow label="プレイヤー" value={approvalTarget.row.playerName} />
+            <ConfirmRow label="店舗" value={approvalTarget.row.roomName ?? "-"} />
+            <ConfirmRow label="種別" value={pointTypeLabel(approvalTarget.row.entryType)} />
+            <ConfirmRow
+              label="付与ポイント"
+              value={`${approvalTarget.row.pointsDelta.toLocaleString()}pt`}
+              accent
+            />
+          </div>
+        ) : null}
+        <p className="mt-4 text-[12px] leading-5 text-[#FBBF24]">
+          承認すると即時反映されます。内容を確認してから実行してください。
+        </p>
+      </Modal>
+
+      <Modal
+        open={selectedPromotion !== null}
+        onClose={() => setSelectedPromotionKey(null)}
+        title={selectedPromotion ? `${selectedPromotion.title}・参加者一覧` : "プロモ参加者一覧"}
+        maxWidth="max-w-7xl"
+        footer={
+          <>
+            <Link
+              href="/admin/promo-applications"
+              className="whitespace-nowrap text-[13px] font-bold text-[#93B5FF] hover:underline"
+            >
+              プロモ申込承認画面へ →
+            </Link>
+            <Button variant="secondary" onClick={() => setSelectedPromotionKey(null)}>
+              閉じる
+            </Button>
+          </>
+        }
+      >
+        {selectedPromotion && (
+          <PromotionParticipantList
+            promotion={selectedPromotion}
+            todayKey={todayKey}
+            filter={promoParticipantFilter}
+            onFilterChange={setPromoParticipantFilter}
+            onApprove={(row) => {
+              setSelectedPromotionKey(null);
+              setApprovalTarget({ kind: "promo", row });
+            }}
+          />
+        )}
+      </Modal>
     </PageContainer>
+  );
+}
+
+function promotionContentStatusTag(status: PromotionSummary["contentStatus"]) {
+  if (status === "active") return <StatusTag tone="success">公開中</StatusTag>;
+  if (status === "draft") return <StatusTag tone="warning">下書き</StatusTag>;
+  if (status === "archived") return <StatusTag tone="neutral">終了</StatusTag>;
+  return <StatusTag tone="neutral">従来データ</StatusTag>;
+}
+
+function PromotionSummaryCard({
+  promotion,
+  onOpen,
+}: {
+  promotion: PromotionSummary;
+  onOpen: (filter: PromoParticipantFilter) => void;
+}) {
+  const metrics = [
+    { filter: "all", label: "申込者", value: promotion.totalCount, color: "text-[#E5E7EB]" },
+    { filter: "pending", label: "承認待ち", value: promotion.pendingCount, color: "text-[#FBBF24]" },
+    { filter: "approved", label: "累計承認", value: promotion.approvedCount, color: "text-[#93B5FF]" },
+    { filter: "current", label: "現在利用中", value: promotion.currentCount, color: "text-[#4ADE80]" },
+    { filter: "upcoming", label: "利用予定", value: promotion.upcomingCount, color: "text-[#60A5FA]" },
+    { filter: "completed", label: "終了済み", value: promotion.completedCount, color: "text-[#9CA3AF]" },
+  ] satisfies Array<{
+    filter: PromoParticipantFilter;
+    label: string;
+    value: number;
+    color: string;
+  }>;
+
+  return (
+    <section
+      data-testid="promotion-summary-card"
+      className="group w-full rounded-[5px] border border-[#374151] bg-transparent p-4 text-left transition-colors hover:border-[#E8192C] hover:bg-[#E8192C0A]"
+    >
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0 flex-1">
+          <h3 className="break-words text-[16px] font-bold leading-6 text-[#E5E7EB]">
+            {promotion.title}
+          </h3>
+          <p className="mt-1 break-words text-[11px] font-bold leading-5 text-[#93B5FF]">
+            会場：{promotion.venue}
+          </p>
+        </div>
+        {promotionContentStatusTag(promotion.contentStatus)}
+      </div>
+      {promotion.summary && (
+        <p className="mt-2 break-words text-[12px] leading-5 text-[#9CA3AF]">
+          {promotion.summary}
+        </p>
+      )}
+      {(promotion.displayStart || promotion.displayEnd) && (
+        <p className="mt-2 text-[11px] tabular-nums text-[#6B7280]">
+          掲載期間：{promotion.displayStart ? formatJstDate(promotion.displayStart) : "-"}
+          〜{promotion.displayEnd ? formatJstDate(promotion.displayEnd) : "-"}
+        </p>
+      )}
+      <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
+        {metrics.map((metric) => (
+          <button
+            key={metric.label}
+            type="button"
+            data-testid={`promotion-metric-${metric.filter}`}
+            data-allow-wrap="true"
+            aria-haspopup="dialog"
+            aria-label={`${promotion.title}の${metric.label}${metric.value}人を表示`}
+            onClick={() => onOpen(metric.filter)}
+            className="whitespace-normal rounded-[3px] border border-transparent bg-[#171A20] px-3 py-2.5 text-left transition-colors hover:border-[#E8192C] hover:bg-[#22262E] focus:outline-none focus:ring-2 focus:ring-[#E8192C]"
+          >
+            <div className="text-[10px] font-bold text-[#6B7280]">{metric.label}</div>
+            <div className={`mt-0.5 text-[20px] font-bold tabular-nums ${metric.color}`}>
+              {metric.value.toLocaleString()}
+              <span className="ml-1 text-[10px] text-[#6B7280]">人</span>
+            </div>
+            <div className="mt-1 text-[9px] font-bold text-[#4B5563]">一覧を見る →</div>
+          </button>
+        ))}
+      </div>
+      <button
+        type="button"
+        aria-haspopup="dialog"
+        onClick={() => onOpen("all")}
+        className="mt-3 whitespace-nowrap text-[11px] font-bold text-[#6B7280] transition-colors hover:text-[#E5E7EB]"
+      >
+        全参加者一覧を見る →
+      </button>
+    </section>
+  );
+}
+
+const PROMO_FILTERS: Array<{ key: PromoParticipantFilter; label: string }> = [
+  { key: "all", label: "全申込" },
+  { key: "pending", label: "承認待ち" },
+  { key: "approved", label: "累計承認" },
+  { key: "current", label: "現在利用中" },
+  { key: "upcoming", label: "利用予定" },
+  { key: "completed", label: "終了済み" },
+  { key: "rejected", label: "却下" },
+];
+
+function promotionFilterCount(
+  promotion: PromotionSummary,
+  filter: PromoParticipantFilter,
+) {
+  if (filter === "all") return promotion.totalCount;
+  if (filter === "approved") return promotion.approvedCount;
+  if (filter === "pending") return promotion.pendingCount;
+  if (filter === "current") return promotion.currentCount;
+  if (filter === "upcoming") return promotion.upcomingCount;
+  if (filter === "completed") return promotion.completedCount;
+  return promotion.rejectedCount;
+}
+
+function promoVisitPhaseTag(row: PromoRow, todayKey: string) {
+  const phase = promoVisitPhase(row, todayKey);
+  if (phase === "pending") return <StatusTag tone="warning">承認待ち</StatusTag>;
+  if (phase === "rejected") return <StatusTag tone="danger">却下</StatusTag>;
+  if (phase === "current") return <StatusTag tone="success">現在利用中</StatusTag>;
+  if (phase === "upcoming") return <StatusTag tone="info">利用予定</StatusTag>;
+  return <StatusTag tone="neutral">終了済み</StatusTag>;
+}
+
+function PromotionParticipantList({
+  promotion,
+  todayKey,
+  filter,
+  onFilterChange,
+  onApprove,
+}: {
+  promotion: PromotionSummary;
+  todayKey: string;
+  filter: PromoParticipantFilter;
+  onFilterChange: (filter: PromoParticipantFilter) => void;
+  onApprove: (row: PromoRow) => void;
+}) {
+  const filteredApplications = promotion.applications.filter((application) => {
+    if (filter === "all") return true;
+    if (filter === "approved") return application.adminStatus === "approved";
+    return promoVisitPhase(application, todayKey) === filter;
+  });
+
+  return (
+    <div className="space-y-5">
+      <section className="rounded-[4px] border border-[#374151] bg-[#111418] p-4">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <div className="text-[11px] font-bold text-[#93B5FF]">会場：{promotion.venue}</div>
+            {promotion.summary && (
+              <p className="mt-2 max-w-3xl break-words text-[12px] leading-5 text-[#9CA3AF]">
+                {promotion.summary}
+              </p>
+            )}
+          </div>
+          {promotionContentStatusTag(promotion.contentStatus)}
+        </div>
+        <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+          {[
+            ["申込者", promotion.totalCount, "text-[#E5E7EB]"],
+            ["承認待ち", promotion.pendingCount, "text-[#FBBF24]"],
+            ["累計承認", promotion.approvedCount, "text-[#93B5FF]"],
+            ["現在利用中", promotion.currentCount, "text-[#4ADE80]"],
+            ["利用予定", promotion.upcomingCount, "text-[#60A5FA]"],
+            ["終了済み", promotion.completedCount, "text-[#9CA3AF]"],
+          ].map(([label, value, color]) => (
+            <div key={String(label)} className="rounded-[3px] bg-[#1A1D24] px-3 py-2">
+              <div className="text-[10px] font-bold text-[#6B7280]">{label}</div>
+              <div className={`mt-1 text-[18px] font-bold tabular-nums ${color}`}>
+                {Number(value).toLocaleString()}人
+              </div>
+            </div>
+          ))}
+        </div>
+        <p className="mt-2 text-[10px] text-[#6B7280]">
+          人数は同じプレイヤーの重複申込を除いて集計しています。
+        </p>
+      </section>
+
+      <div className="flex flex-wrap gap-2">
+        {PROMO_FILTERS.map((item) => (
+          <Button
+            key={item.key}
+            size="sm"
+            variant={filter === item.key ? "primary" : "secondary"}
+            onClick={() => onFilterChange(item.key)}
+          >
+            {item.label} {promotionFilterCount(promotion, item.key)}
+          </Button>
+        ))}
+      </div>
+
+      <DataTable paginated>
+        <THead>
+          <TR>
+            <TH>プレイヤー</TH>
+            <TH>申込状態</TH>
+            <TH>利用状況</TH>
+            <TH>開催会場</TH>
+            <TH>訪問予定</TH>
+            <TH>申込日時</TH>
+            <TH className="text-right">操作</TH>
+          </TR>
+        </THead>
+        <TBody>
+          {filteredApplications.length === 0 && (
+            <EmptyRow colSpan={7}>この条件に該当するプレイヤーはいません</EmptyRow>
+          )}
+          {filteredApplications.map((application) => (
+            <TR key={application.id}>
+              <TD>
+                <div className="font-bold text-[#E5E7EB]">
+                  {application.player.screenName}
+                </div>
+                <div>{application.player.realNameAlpha || "-"}</div>
+                <div className="text-[11px] text-[#6B7280]">
+                  {application.player.email}
+                </div>
+              </TD>
+              <TD>{promoStatusTag(application.adminStatus)}</TD>
+              <TD>{promoVisitPhaseTag(application, todayKey)}</TD>
+              <TD className="max-w-[240px] font-bold text-[#E5E7EB]">
+                {application.promotionVenue ?? promotion.venue}
+              </TD>
+              <TD className="whitespace-nowrap">
+                {formatJstDate(application.visitStartDate)}〜
+                {formatJstDate(application.visitEndDate)}
+              </TD>
+              <TD className="whitespace-nowrap">{formatJst(application.createdAt)}</TD>
+              <TD className="text-right">
+                <div className="flex items-center justify-end gap-2">
+                  <PlayerDetailLink playerId={application.playerId} />
+                  {application.adminStatus === "pending" && (
+                    <Button size="sm" onClick={() => onApprove(application)}>
+                      承認
+                    </Button>
+                  )}
+                </div>
+              </TD>
+            </TR>
+          ))}
+        </TBody>
+      </DataTable>
+    </div>
+  );
+}
+
+function DashboardDetail({
+  detailKey,
+  players,
+  promos,
+  runningSessions,
+  todayPendingEntries,
+  pendingPromos,
+  pendingPoints,
+  sessionCorrections,
+  todayPurchases,
+  now,
+  onApprovePromo,
+  onApprovePoint,
+}: {
+  detailKey: DetailKey;
+  players: PlayerRow[];
+  promos: PromoRow[];
+  runningSessions: ActiveSessionRow[];
+  todayPendingEntries: AdminPointEntry[];
+  pendingPromos: PromoRow[];
+  pendingPoints: AdminPointEntry[];
+  sessionCorrections: SessionCorrectionRow[];
+  todayPurchases: PurchaseRow[];
+  now: number;
+  onApprovePromo: (row: PromoRow) => void;
+  onApprovePoint: (row: AdminPointEntry) => void;
+}) {
+  if (detailKey === "players") {
+    return (
+      <DataTable paginated>
+        <THead>
+          <TR>
+            <TH>プレイヤー</TH>
+            <TH>登録ステータス</TH>
+            <TH>登録プロモーション</TH>
+            <TH>累計稼働時間</TH>
+            <TH>登録日</TH>
+            <TH className="text-right">操作</TH>
+          </TR>
+        </THead>
+        <TBody>
+          {players.length === 0 && <EmptyRow colSpan={6}>登録プレイヤーはいません</EmptyRow>}
+          {players.map((player) => {
+            const playerPromos = promos.filter((promo) => promo.playerId === player.id);
+            return (
+              <TR key={player.id}>
+                <TD>
+                  <div className="font-bold text-[#E5E7EB]">{player.screenName}</div>
+                  <div>{player.realNameAlpha || "-"}</div>
+                  <div className="text-[11px] text-[#6B7280]">{player.email}</div>
+                </TD>
+                <TD>
+                  <StageTag stage={player.registrationStage as RegistrationStage} />
+                </TD>
+                <TD>
+                  {playerPromos.length === 0 ? (
+                    <span className="text-[#6B7280]">未登録</span>
+                  ) : (
+                    <div className="space-y-2">
+                      {playerPromos.map((promo) => (
+                        <div key={promo.id}>
+                          <div className="font-bold text-[#E5E7EB]">
+                            {promo.promotionTitle}
+                          </div>
+                          <div className="mt-1 flex flex-wrap items-center gap-2">
+                            {promoStatusTag(promo.adminStatus)}
+                            <span className="text-[11px] text-[#6B7280]">
+                              {formatJstDate(promo.visitStartDate)}〜
+                              {formatJstDate(promo.visitEndDate)}
+                            </span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </TD>
+                <TD className="whitespace-nowrap font-bold tabular-nums text-[#E5E7EB]">
+                  {formatPlayMinutes(player.cumulativePlayMinutes)}
+                </TD>
+                <TD className="whitespace-nowrap">{formatJst(player.createdAt)}</TD>
+                <TD className="text-right">
+                  <PlayerDetailLink playerId={player.id} />
+                </TD>
+              </TR>
+            );
+          })}
+        </TBody>
+      </DataTable>
+    );
+  }
+
+  if (detailKey === "running") {
+    return (
+      <DataTable paginated>
+        <THead>
+          <TR>
+            <TH>プレイヤー</TH>
+            <TH>店舗・テーブル</TH>
+            <TH>席</TH>
+            <TH>レート</TH>
+            <TH>状態</TH>
+            <TH>開始時刻</TH>
+            <TH>経過時間</TH>
+            <TH className="text-right">操作</TH>
+          </TR>
+        </THead>
+        <TBody>
+          {runningSessions.length === 0 && <EmptyRow colSpan={8}>稼働中のプレイヤーはいません</EmptyRow>}
+          {runningSessions.map((session) => (
+            <TR key={session.id}>
+              <TD>
+                <div className="font-bold text-[#E5E7EB]">{session.player.screenName}</div>
+                <div>{session.player.realNameAlpha || "-"}</div>
+                <div className="text-[11px] text-[#6B7280]">{session.player.email}</div>
+              </TD>
+              <TD>
+                <div className="font-bold text-[#E5E7EB]">{session.room.name}</div>
+                <div className="text-[11px] text-[#6B7280]">
+                  {session.table?.name ?? "テーブル未設定"}
+                </div>
+              </TD>
+              <TD className="font-bold tabular-nums">
+                {session.seatNo ? `#${session.seatNo}` : "-"}
+              </TD>
+              <TD>
+                <div className="font-bold text-[#E5E7EB]">{session.rateLabel ?? "-"}</div>
+                <div className="text-[11px] text-[#6B7280]">
+                  {session.rateAmountMinor?.toLocaleString() ?? "-"} {session.currencyCode ?? ""}
+                </div>
+              </TD>
+              <TD>
+                <StatusTag tone={session.status === "active" ? "success" : "warning"}>
+                  {session.status === "active" ? "稼働中" : "休憩中"}
+                </StatusTag>
+              </TD>
+              <TD className="whitespace-nowrap">{formatJst(session.startedAt)}</TD>
+              <TD className="whitespace-nowrap font-bold text-[#E5E7EB]">
+                {formatElapsed(session.startedAt, now)}
+              </TD>
+              <TD className="text-right">
+                <PlayerDetailLink playerId={session.player.id} />
+              </TD>
+            </TR>
+          ))}
+        </TBody>
+      </DataTable>
+    );
+  }
+
+  if (detailKey === "session-corrections") {
+    return (
+      <DataTable paginated>
+        <THead>
+          <TR>
+            <TH>プレイヤー</TH>
+            <TH>店舗・テーブル</TH>
+            <TH>開始時刻</TH>
+            <TH>現在の記録</TH>
+            <TH>申請内容</TH>
+            <TH>申請理由</TH>
+            <TH>申請日時</TH>
+            <TH className="text-right">操作</TH>
+          </TR>
+        </THead>
+        <TBody>
+          {sessionCorrections.length === 0 && (
+            <EmptyRow colSpan={8}>承認待ちの稼働時間修正申請はありません</EmptyRow>
+          )}
+          {sessionCorrections.map((request) => (
+            <TR key={request.id}>
+              <TD>
+                <div className="font-bold text-[#E5E7EB]">
+                  {request.player.screenName}
+                </div>
+                <div>{request.player.realNameAlpha || "-"}</div>
+                <div className="text-[11px] text-[#6B7280]">
+                  {request.player.email}
+                </div>
+              </TD>
+              <TD>
+                <div className="font-bold text-[#E5E7EB]">{request.room.name}</div>
+                <div className="text-[11px] text-[#6B7280]">
+                  {request.table?.name ?? "テーブル未設定"}
+                  {request.seatNo ? ` / 席 #${request.seatNo}` : ""}
+                </div>
+              </TD>
+              <TD className="whitespace-nowrap">{formatJst(request.startedAt)}</TD>
+              <TD>
+                <div className="whitespace-nowrap">
+                  終了 {request.currentEndedAt ? formatJst(request.currentEndedAt) : "-"}
+                </div>
+                <div className="mt-1 font-bold tabular-nums text-[#E5E7EB]">
+                  稼働 {formatPlayMinutes(request.currentPlayMinutes)}
+                </div>
+              </TD>
+              <TD>
+                <div className="whitespace-nowrap font-bold text-[#FBBF24]">
+                  終了 {formatJst(request.requestedEndedAt)}
+                </div>
+                <div className="mt-1 font-bold tabular-nums text-[#E5E7EB]">
+                  稼働 {formatPlayMinutes(request.requestedPlayMinutes)}
+                </div>
+                <div className="text-[11px] font-bold text-[#FBBF24]">
+                  {formatPlayDifference(request.playMinutesDifference)}
+                </div>
+              </TD>
+              <TD>{request.reason}</TD>
+              <TD className="whitespace-nowrap">{formatJst(request.requestedAt)}</TD>
+              <TD className="text-right">
+                <div className="flex flex-col items-end gap-1">
+                  <Link
+                    href="/admin/session-corrections"
+                    className="whitespace-nowrap text-[13px] font-bold text-[#F87171] hover:underline"
+                  >
+                    確認・承認 →
+                  </Link>
+                  <PlayerDetailLink playerId={request.player.id} />
+                </div>
+              </TD>
+            </TR>
+          ))}
+        </TBody>
+      </DataTable>
+    );
+  }
+
+  if (detailKey === "pending-promos") {
+    return (
+      <PromoDetailTable
+        promos={pendingPromos}
+        emptyText="承認待ちのプロモ申込はありません"
+        onApprove={onApprovePromo}
+      />
+    );
+  }
+
+  if (detailKey === "today-purchases") {
+    return (
+      <DataTable paginated>
+        <THead>
+          <TR>
+            <TH>利用日時</TH>
+            <TH>プレイヤー</TH>
+            <TH>店舗</TH>
+            <TH>商品・サービス</TH>
+            <TH className="text-right">利用ポイント</TH>
+            <TH className="text-right">操作</TH>
+          </TR>
+        </THead>
+        <TBody>
+          {todayPurchases.length === 0 && <EmptyRow colSpan={6}>本日のポイント利用はありません</EmptyRow>}
+          {todayPurchases.map((purchase) => (
+            <TR key={purchase.id}>
+              <TD className="whitespace-nowrap">{formatJst(toIso(purchase.purchasedAt))}</TD>
+              <TD>
+                <div className="font-bold text-[#E5E7EB]">{purchase.player.screenName}</div>
+                <div className="text-[11px] text-[#6B7280]">{purchase.player.email}</div>
+              </TD>
+              <TD>{purchase.room.name}</TD>
+              <TD>
+                <div className="font-bold text-[#E5E7EB]">{purchase.productName}</div>
+                <div className="text-[11px] text-[#6B7280]">{purchase.productCategory}</div>
+              </TD>
+              <TD className="text-right font-bold tabular-nums text-[#E5E7EB]">
+                {purchase.pointsUsed.toLocaleString()}pt
+              </TD>
+              <TD className="text-right">
+                <PlayerDetailLink playerId={purchase.player.id} />
+              </TD>
+            </TR>
+          ))}
+        </TBody>
+      </DataTable>
+    );
+  }
+
+  const entries =
+    detailKey === "today-grants" ? todayPendingEntries : pendingPoints;
+  return (
+    <PointDetailTable
+      entries={entries}
+      onApprove={detailKey === "pending-points" ? onApprovePoint : undefined}
+      emptyText={
+        detailKey === "today-grants"
+          ? "本日作成された付与予定はありません"
+          : "承認待ちのポイントはありません"
+      }
+    />
+  );
+}
+
+function PromoDetailTable({
+  promos,
+  emptyText,
+  onApprove,
+}: {
+  promos: PromoRow[];
+  emptyText: string;
+  onApprove: (row: PromoRow) => void;
+}) {
+  return (
+    <DataTable paginated>
+      <THead>
+        <TR>
+          <TH>プレイヤー</TH>
+          <TH>プロモーション</TH>
+          <TH>開催会場</TH>
+          <TH>訪問予定</TH>
+          <TH>申込日時</TH>
+          <TH>状態</TH>
+          <TH className="text-right">操作</TH>
+        </TR>
+      </THead>
+      <TBody>
+        {promos.length === 0 && <EmptyRow colSpan={7}>{emptyText}</EmptyRow>}
+        {promos.map((promo) => (
+          <TR key={promo.id}>
+            <TD>
+              <div className="font-bold text-[#E5E7EB]">{promo.player.screenName}</div>
+              <div>{promo.player.realNameAlpha || "-"}</div>
+              <div className="text-[11px] text-[#6B7280]">{promo.player.email}</div>
+            </TD>
+            <TD className="font-bold text-[#E5E7EB]">{promo.promotionTitle}</TD>
+            <TD className="max-w-[240px] font-bold text-[#E5E7EB]">
+              {promo.promotionVenue ?? "会場未設定"}
+            </TD>
+            <TD className="whitespace-nowrap">
+              {formatJstDate(promo.visitStartDate)}〜{formatJstDate(promo.visitEndDate)}
+            </TD>
+            <TD className="whitespace-nowrap">{formatJst(promo.createdAt)}</TD>
+            <TD>{promoStatusTag(promo.adminStatus)}</TD>
+            <TD className="text-right">
+              <div className="flex items-center justify-end gap-2">
+                <PlayerDetailLink playerId={promo.playerId} />
+                <Button size="sm" onClick={() => onApprove(promo)}>
+                  承認
+                </Button>
+              </div>
+            </TD>
+          </TR>
+        ))}
+      </TBody>
+    </DataTable>
+  );
+}
+
+function PointDetailTable({
+  entries,
+  emptyText,
+  onApprove,
+}: {
+  entries: AdminPointEntry[];
+  emptyText: string;
+  onApprove?: (row: AdminPointEntry) => void;
+}) {
+  return (
+    <DataTable paginated>
+      <THead>
+        <TR>
+          <TH>プレイヤー</TH>
+          <TH>店舗</TH>
+          <TH>種別</TH>
+          <TH className="text-right">付与予定</TH>
+          <TH>作成日時</TH>
+          <TH>反映予定</TH>
+          <TH>備考</TH>
+          <TH className="text-right">操作</TH>
+        </TR>
+      </THead>
+      <TBody>
+        {entries.length === 0 && <EmptyRow colSpan={8}>{emptyText}</EmptyRow>}
+        {entries.map((entry) => (
+          <TR key={entry.id}>
+            <TD>
+              <div className="font-bold text-[#E5E7EB]">{entry.playerName}</div>
+              <div className="text-[11px] text-[#6B7280]">{entry.playerEmail}</div>
+            </TD>
+            <TD>{entry.roomName ?? "-"}</TD>
+            <TD>{pointTypeLabel(entry.entryType)}</TD>
+            <TD className="text-right font-bold tabular-nums text-[#E5E7EB]">
+              {entry.pointsDelta.toLocaleString()}pt
+            </TD>
+            <TD className="whitespace-nowrap">{formatJst(entry.createdAt)}</TD>
+            <TD className="whitespace-nowrap">{formatJst(entry.effectiveAt)}</TD>
+            <TD>{entry.note ?? "-"}</TD>
+            <TD className="text-right">
+              <div className="flex items-center justify-end gap-2">
+                <PlayerDetailLink playerId={entry.playerId} />
+                {onApprove && (
+                  <Button size="sm" onClick={() => onApprove(entry)}>
+                    承認
+                  </Button>
+                )}
+              </div>
+            </TD>
+          </TR>
+        ))}
+      </TBody>
+    </DataTable>
+  );
+}
+
+function ConfirmRow({
+  label,
+  value,
+  accent = false,
+}: {
+  label: string;
+  value: string;
+  accent?: boolean;
+}) {
+  return (
+    <div className="grid grid-cols-[112px_minmax(0,1fr)] gap-3">
+      <div className="text-[12px] font-bold text-[#6B7280]">{label}</div>
+      <div className={`break-words font-bold ${accent ? "text-[#4ADE80]" : "text-[#E5E7EB]"}`}>
+        {value}
+      </div>
+    </div>
+  );
+}
+
+function PlayerDetailLink({ playerId }: { playerId: string }) {
+  return (
+    <Link
+      href={`/admin/players/${playerId}`}
+      className="whitespace-nowrap text-[13px] font-bold text-[#93B5FF] hover:underline"
+    >
+      詳細 →
+    </Link>
   );
 }
 
 function StatCard({
   label,
   value,
+  suffix,
   tone,
+  onClick,
 }: {
   label: string;
   value: number;
+  suffix: string;
   tone: "info" | "warning" | "danger" | "success" | "neutral";
+  onClick: () => void;
 }) {
   const color =
     tone === "info"
       ? "text-[#93B5FF]"
       : tone === "warning"
-        ? "text-[#555555]"
+        ? "text-[#FBBF24]"
         : tone === "danger"
-          ? "text-[#a51826]"
+          ? "text-[#F87171]"
           : tone === "success"
-            ? "text-[#00772f]"
+            ? "text-[#4ADE80]"
             : "text-[#9CA3AF]";
+
   return (
-    <Card className="!p-3">
-      <div className="text-[11px] text-[#6B7280]">{label}</div>
-      <div className={"text-[28px] font-bold tabular-nums " + color}>{value}</div>
-    </Card>
+    <button
+      type="button"
+      onClick={onClick}
+      aria-haspopup="dialog"
+      className="group min-h-[112px] rounded-[4px] border border-[#374151] bg-transparent p-4 text-left transition-colors hover:border-[#E8192C] hover:bg-[#E8192C0A] focus:outline-none focus:ring-2 focus:ring-[#E8192C]"
+    >
+      <div className="text-[11px] font-bold text-[#9CA3AF]">{label}</div>
+      <div className={`mt-1 text-[28px] font-bold tabular-nums ${color}`}>
+        {value.toLocaleString()}
+        <span className="ml-1 text-[11px] text-[#6B7280]">{suffix}</span>
+      </div>
+      <div className="mt-2 text-[10px] font-bold text-[#6B7280] transition-colors group-hover:text-[#E5E7EB]">
+        一覧を見る →
+      </div>
+    </button>
   );
 }

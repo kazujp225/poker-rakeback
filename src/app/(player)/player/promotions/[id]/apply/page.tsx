@@ -30,6 +30,18 @@ function findPromotionCountryId(
   )?.countryId;
 }
 
+function promotionVenue(promotion: Promotion) {
+  if (promotion.targetAllRooms) return "全店舗";
+  if (promotion.rooms) return promotion.rooms;
+  if (promotion.targetRooms?.length) {
+    return promotion.targetRooms
+      .map((room) => `${room.name}（${room.countryName}）`)
+      .join("、");
+  }
+  if (promotion.targetAllRooms === false) return "会場未設定";
+  return "全店舗";
+}
+
 export default function PromotionApplyPage({
   params,
 }: {
@@ -86,9 +98,14 @@ export default function PromotionApplyPage({
 
   useEffect(() => {
     if (!promotion || countryId) return;
+    if (promotion.targetAllRooms === false && !promotion.targetRooms?.length) {
+      setCountryId("");
+      return;
+    }
+    const firstTargetCountryId = promotion.targetRooms?.[0]?.countryId;
     const inferredCountryId = findPromotionCountryId(promotion, state.rooms);
     const firstCountryId = state.countries.find((country) => country.status === "active")?.id;
-    setCountryId(inferredCountryId ?? firstCountryId ?? "");
+    setCountryId(firstTargetCountryId ?? inferredCountryId ?? firstCountryId ?? "");
   }, [countryId, promotion, state.countries, state.rooms]);
 
   async function handleSubmit(event: React.FormEvent) {
@@ -211,6 +228,14 @@ export default function PromotionApplyPage({
           <p className="mt-2 text-[13px] opacity-65">
             訪問予定: {existing.visitStartDate} 〜 {existing.visitEndDate}
           </p>
+          <p className="mt-1 text-[13px] font-bold" style={{ color: PINK }}>
+            会場：{promotionVenue(promotion)}
+          </p>
+          {existing.adminStatus === "pending" && (
+            <p className="mt-3 text-[12px] leading-5 opacity-65">
+              管理者の承認後、対象店舗の来店予定一覧へ情報が共有されます。
+            </p>
+          )}
           <Link
             href="/player/home"
             className="mt-5 inline-flex h-11 items-center rounded-full px-5 text-[12px] font-black"
@@ -240,6 +265,9 @@ export default function PromotionApplyPage({
         {promotion.summary && (
           <p className="mt-2 text-[13px] leading-6 opacity-65">{promotion.summary}</p>
         )}
+        <p className="mt-2 text-[13px] font-black leading-6" style={{ color: PINK }}>
+          会場：{promotionVenue(promotion)}
+        </p>
       </header>
 
       {promotion.imageKey && (
@@ -283,7 +311,12 @@ export default function PromotionApplyPage({
             onChange={(event) => setCountryId(event.target.value)}
           >
             {state.countries
-              .filter((country) => country.status === "active")
+              .filter(
+                (country) =>
+                  country.status === "active" &&
+                  (promotion.targetAllRooms !== false ||
+                    promotion.targetRooms?.some((room) => room.countryId === country.id)),
+              )
               .map((country) => (
                 <option key={country.id} value={country.id}>
                   {country.name}

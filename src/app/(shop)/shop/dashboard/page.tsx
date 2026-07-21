@@ -10,6 +10,7 @@ import {
   staffTransferSeat,
   addSeatToTable,
   removeSeatFromTable,
+  getRateOptionsForRoom,
   type FloorTable,
   type FloorSession,
 } from "@/lib/actions/sessions";
@@ -29,6 +30,8 @@ type Picked = {
   seatNo: number;
   session?: FloorSession;
 };
+
+type RateOption = Awaited<ReturnType<typeof getRateOptionsForRoom>>[number];
 
 // ─── ヘルパー ─────────────────────────────────────────────────────────────────
 
@@ -71,6 +74,8 @@ function TransferModal({
   onClose,
   session,
   tables,
+  rateOptions,
+  defaultRateOptionId,
   onSubmit,
   isPending,
 }: {
@@ -78,14 +83,46 @@ function TransferModal({
   onClose: () => void;
   session: FloorSession;
   tables: FloorTable[];
-  onSubmit: (tableId: string, seatNo: number, rateLabel: string, rateAmountMinor: number) => void;
+  rateOptions: RateOption[];
+  defaultRateOptionId: string;
+  onSubmit: (
+    tableId: string,
+    seatNo: number,
+    rateLabel: string,
+    rateAmountMinor: number,
+    currencyCode: string,
+  ) => void;
   isPending: boolean;
 }) {
   const { t } = useI18n();
   const [tableId, setTableId] = useState(session.currentTableId ?? tables[0]?.id ?? "");
   const [seatNo, setSeatNo] = useState(session.currentSeatNo ?? 1);
-  const [rateLabel, setRateLabel] = useState(session.currentRateLabel ?? "");
-  const [rateAmount, setRateAmount] = useState(session.currentRateAmountMinor ?? 0);
+  const [rateOptionId, setRateOptionId] = useState("");
+
+  useEffect(() => {
+    if (!open) return;
+    const defaultRate = rateOptions.find(
+      (rate) => rate.id === defaultRateOptionId,
+    );
+    const currentRate = rateOptions.find(
+      (rate) =>
+        rate.label === session.currentRateLabel &&
+        rate.amountMinor === session.currentRateAmountMinor &&
+        rate.currencyCode === session.currentCurrencyCode,
+    );
+    setRateOptionId(
+      defaultRate?.id ?? currentRate?.id ?? rateOptions[0]?.id ?? "",
+    );
+  }, [
+    open,
+    rateOptions,
+    defaultRateOptionId,
+    session.currentRateLabel,
+    session.currentRateAmountMinor,
+    session.currentCurrencyCode,
+  ]);
+
+  const selectedRate = rateOptions.find((rate) => rate.id === rateOptionId);
 
   return (
     <Modal
@@ -96,8 +133,17 @@ function TransferModal({
         <>
           <Button variant="ghost" onClick={onClose}>{t("cancel")}</Button>
           <Button
-            onClick={() => onSubmit(tableId, seatNo, rateLabel, rateAmount)}
-            disabled={isPending}
+            onClick={() => {
+              if (!selectedRate) return;
+              onSubmit(
+                tableId,
+                seatNo,
+                selectedRate.label,
+                selectedRate.amountMinor,
+                selectedRate.currencyCode,
+              );
+            }}
+            disabled={isPending || !tableId || !selectedRate || seatNo < 1}
           >
             {isPending ? t("moving") : t("move")}
           </Button>
@@ -112,29 +158,33 @@ function TransferModal({
           ))}
         </Select>
       </FormRow>
-      <div className="grid grid-cols-2 gap-3">
-        <FormRow>
-          <FieldLabel required>{t("seat_number")}</FieldLabel>
-          <Input
-            type="number"
-            min={1}
-            max={tables.find((t) => t.id === tableId)?.seatCount ?? 10}
-            value={seatNo}
-            onChange={(e) => setSeatNo(Number(e.target.value))}
-          />
-        </FormRow>
-        <FormRow>
-          <FieldLabel required>{t("rate_name")}</FieldLabel>
-          <Input value={rateLabel} onChange={(e) => setRateLabel(e.target.value)} />
-        </FormRow>
-      </div>
       <FormRow>
-        <FieldLabel required>{t("base_unit")}</FieldLabel>
+        <FieldLabel required>{t("rate_name")}</FieldLabel>
+        <Select
+          value={rateOptionId}
+          onChange={(e) => setRateOptionId(e.target.value)}
+          disabled={rateOptions.length === 0}
+        >
+          <option value="">
+            {rateOptions.length === 0
+              ? "レートマスタに有効なレートがありません"
+              : "レートを選択してください"}
+          </option>
+          {rateOptions.map((rate) => (
+            <option key={rate.id} value={rate.id}>
+              {rate.label} ／ {rate.amountMinor} {rate.currencyCode}
+            </option>
+          ))}
+        </Select>
+      </FormRow>
+      <FormRow>
+        <FieldLabel required>{t("seat_number")}</FieldLabel>
         <Input
           type="number"
-          min={0}
-          value={rateAmount}
-          onChange={(e) => setRateAmount(Number(e.target.value))}
+          min={1}
+          max={tables.find((t) => t.id === tableId)?.seatCount ?? 10}
+          value={seatNo}
+          onChange={(e) => setSeatNo(Number(e.target.value))}
         />
       </FormRow>
     </Modal>
@@ -147,6 +197,8 @@ export default function ShopDashboardPage() {
   const { data: sessionData, status } = useSession();
   const { t } = useI18n();
   const [tables, setTables] = useState<FloorTable[]>([]);
+  const [rateOptions, setRateOptions] = useState<RateOption[]>([]);
+  const [selectedRateOptionId, setSelectedRateOptionId] = useState("");
   const [loading, setLoading] = useState(true);
   const [selectedTableId, setSelectedTableId] = useState<string>("");
   const [picked, setPicked] = useState<Picked | null>(null);
@@ -169,8 +221,17 @@ export default function ShopDashboardPage() {
   const fetchFloor = useCallback(async () => {
     if (!roomId) return;
     try {
-      const data = await getRoomFloorStatus(roomId);
+      const [data, rates] = await Promise.all([
+        getRoomFloorStatus(roomId),
+        getRateOptionsForRoom(roomId),
+      ]);
       setTables(data);
+      setRateOptions(rates);
+      setSelectedRateOptionId((current) =>
+        rates.some((rate) => rate.id === current)
+          ? current
+          : rates[0]?.id ?? "",
+      );
       if (!selectedTableId && data.length > 0) setSelectedTableId(data[0].id);
     } catch {
       // サイレントフェイル（ポーリング中のエラーは無視）
@@ -304,6 +365,33 @@ export default function ShopDashboardPage() {
         <StatCard label={t("break_status")} value={countBreak} tone="warning" />
         <StatCard label={t("empty_seat")} value={emptySeats} tone="neutral" />
       </div>
+
+      <Card className="!p-4 mb-4">
+        <div className="grid gap-2 sm:grid-cols-[160px_minmax(0,1fr)] sm:items-center">
+          <div>
+            <div className="text-[13px] font-bold text-[#E5E7EB]">レート選択</div>
+            <div className="mt-0.5 text-[11px] text-[#6B7280]">
+              席操作に使用するレート
+            </div>
+          </div>
+          <Select
+            value={selectedRateOptionId}
+            onChange={(e) => setSelectedRateOptionId(e.target.value)}
+            disabled={rateOptions.length === 0}
+          >
+            <option value="">
+              {rateOptions.length === 0
+                ? "レートマスタに有効なレートがありません"
+                : "レートを選択してください"}
+            </option>
+            {rateOptions.map((rate) => (
+              <option key={rate.id} value={rate.id}>
+                {rate.label} ／ {rate.amountMinor} {rate.currencyCode}
+              </option>
+            ))}
+          </Select>
+        </div>
+      </Card>
 
       <div className="space-y-4">
         {/* テーブルタブ */}
@@ -612,8 +700,10 @@ export default function ShopDashboardPage() {
           onClose={() => setTransferOpen(false)}
           session={pickedSession}
           tables={tables}
+          rateOptions={rateOptions}
+          defaultRateOptionId={selectedRateOptionId}
           isPending={isPending}
-          onSubmit={(tableId, seatNo, rateLabel, rateAmountMinor) =>
+          onSubmit={(tableId, seatNo, rateLabel, rateAmountMinor, currencyCode) =>
             handleAction(() =>
               staffTransferSeat({
                 sessionId: pickedSession.id,
@@ -621,6 +711,7 @@ export default function ShopDashboardPage() {
                 seatNo,
                 rateLabel,
                 rateAmountMinor,
+                currencyCode,
               })
             )
           }

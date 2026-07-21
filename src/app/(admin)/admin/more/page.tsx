@@ -12,6 +12,7 @@ const sections: { title: string; items: Item[] }[] = [
     title: "運用",
     items: [
       { href: "/admin/promo-applications", label: "プロモ申請承認", description: "本名・パスポート画像・航空券画像を確認して承認" },
+      { href: "/admin/session-corrections", label: "稼働時間修正申請", description: "終了時刻・稼働時間の修正申請を比較して承認" },
       { href: "/admin/point-purchases", label: "ポイント決済履歴", description: "全店舗のQR会計を確認" },
       { href: "/admin/movements", label: "テーブル移動履歴", description: "全プレイヤー横断のテーブル移動履歴を検索・確認" },
     ],
@@ -21,6 +22,7 @@ const sections: { title: string; items: Item[] }[] = [
     items: [
       { href: "/admin/players", label: "プレイヤー管理", description: "全プレイヤー一覧・詳細" },
       { href: "/admin/rooms", label: "国・ルーム管理", description: "国と店舗の親子構造を管理" },
+      { href: "/admin/tables", label: "テーブル・レートマスタ", description: "店舗を選択してテーブルとレート情報を管理" },
       { href: "/admin/shop-staffs", label: "店舗アカウント管理", description: "アカウント作成・パスワード発行" },
       { href: "/admin/admins", label: "管理者アカウント", description: "管理者の追加・パスワードリセット" },
     ],

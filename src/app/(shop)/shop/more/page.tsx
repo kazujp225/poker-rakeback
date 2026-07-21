@@ -16,7 +16,7 @@ import { toast } from "@/components/ui/toaster";
 const items = [
   { href: "/shop/players", label: "プレイヤー", description: "自店舗のプレイヤー検索・詳細" },
   { href: "/shop/point-approvals", label: "ポイント承認", description: "自店舗のセッションに紐づく付与を承認" },
-  { href: "/shop/promo-approvals", label: "プロモ認証", description: "自店舗へのプロモ申請を確認・認証" },
+  { href: "/shop/promo-approvals", label: "プロモ来店予定一覧", description: "管理者承認済みの来店予定プレイヤーを閲覧" },
   { href: "/shop/products", label: "商品管理", description: "QR会計で販売する商品・サービスを登録" },
   { href: "/shop/billing", label: "支払金額", description: "個人別+合計の支払金額（地域通貨）" },
   { href: "/shop/tables", label: "テーブルマスタ", description: "自店舗のテーブル編集" },
@@ -25,7 +25,6 @@ const items = [
 export default function ShopMorePage() {
   const { state } = useMockStore();
   const { user } = useAuth();
-  const [pendingPromo, setPendingPromo] = useState(0);
   const [pendingPoints, setPendingPoints] = useState(0);
 
   const [changePasswordOpen, setChangePasswordOpen] = useState(false);
@@ -35,12 +34,6 @@ export default function ShopMorePage() {
   const [isPending, startTransition] = useTransition();
 
   useEffect(() => {
-    fetch("/api/promo/shop-list")
-      .then((res) => res.json())
-      .then((data) => {
-        if (data?.records) setPendingPromo(data.records.filter((r: { shopStatus: string }) => r.shopStatus === "pending").length);
-      })
-      .catch(() => {});
     fetch("/api/points/shop-pending")
       .then((res) => res.json())
       .then((data) => {
@@ -82,9 +75,7 @@ export default function ShopMorePage() {
           const badge =
             it.href === "/shop/point-approvals" && pendingPoints > 0
               ? pendingPoints
-              : it.href === "/shop/promo-approvals" && pendingPromo > 0
-                ? pendingPromo
-                : null;
+              : null;
           return (
             <Link key={it.href} href={it.href}>
               <Card className="!p-4 hover:bg-[#22262E] transition-colors">

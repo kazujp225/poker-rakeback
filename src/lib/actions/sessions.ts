@@ -2,7 +2,7 @@
 
 import { z } from "zod"
 import { db } from "@/lib/db"
-import { requireAuth, requireShopStaff, requireShopContext } from "@/lib/auth/require-role"
+import { requireAdmin, requireAuth, requireShopStaff, requireShopContext } from "@/lib/auth/require-role"
 import { zSeatNo } from "@/lib/validations/common"
 import type { ActionResult } from "./types"
 import { calculateSessionPointsV2 } from "@/lib/points/calculate"
@@ -10,10 +10,13 @@ import { calculatePlayerBalance, lockPlayerBalance } from "@/lib/points/balance"
 import {
   calculateRatePlaySegments,
   dropLeadingPlayMinutes,
-  minutesAtRate,
+  minutesAtRates,
   reconcileRatePlaySegments,
   selectRateScopedRule,
 } from "@/lib/points/rate-segments"
+import { pointRuleAppliesToRoom } from "@/lib/points/rule-targets"
+import { getPointRuleTargetRateLabels } from "@/lib/points/rule-rates"
+import { earnedAchievementRewards } from "@/lib/points/campaign-rule-simulator"
 
 type SessionActor = Awaited<ReturnType<typeof requireAuth>>
 
@@ -139,6 +142,9 @@ export async function startSession(
             status: "active",
             room: { status: "active" },
           },
+          include: {
+            room: { select: { countryId: true } },
+          },
         }),
         tx.rateOption.findFirst({
           where: {
@@ -157,19 +163,16 @@ export async function startSession(
         throw new Error("選択したレートが見つからないか、内容が変更されています")
       }
       if (user.role === "player") {
-        const approval = await tx.shopApproval.findFirst({
+        const approval = await tx.promoApplication.findFirst({
           where: {
-            roomId,
-            shopStatus: "approved",
-            promoApplication: {
-              playerId,
-              adminStatus: "approved",
-            },
+            playerId,
+            countryId: table.room.countryId,
+            adminStatus: "approved",
           },
           select: { id: true },
         })
         if (!approval) {
-          throw new Error("この店舗ではまだ稼働開始が承認されていません")
+          throw new Error("この国で管理者承認済みのプロモ申込がありません")
         }
       }
       if (seatNo > table.seatCount) {
@@ -361,10 +364,19 @@ async function applySessionPoints(
     activeMissions,
     [],
   )
+  // 終了時刻が修正されたセッションでは、監査用に元の end イベントも残る。
+  // 現在の endedAt と一致する終了イベントだけを終端として扱い、修正後の
+  // 稼働時間がレート別ポイント計算にも反映されるようにする。
+  const effectiveEndAt = session.endedAt ?? now
+  const pointTimelineEvents = session.events.filter(
+    (event: { eventType: string; occurredAt: Date }) =>
+      !["end", "force_end"].includes(event.eventType) ||
+      event.occurredAt.getTime() === effectiveEndAt.getTime(),
+  )
   const sessionRateSegments = reconcileRatePlaySegments(
     calculateRatePlaySegments(
-      session.events,
-      session.endedAt ?? now,
+      pointTimelineEvents,
+      effectiveEndAt,
     ),
     playMinutes,
   )
@@ -567,58 +579,75 @@ async function applySessionPoints(
     (rule: any) => rule.type === "achievement",
   )
   for (const rule of achievementRules) {
-    const params = rule.params as { thresholdMinutes?: number; bonusPoints?: number }
-    const thresholdMinutes = params.thresholdMinutes ?? 0
-    const bonusPoints = params.bonusPoints ?? 0
     const totalCoolPlayMinutes = coolSessionsWithRateSegments
       .filter((coolSession: any) => {
-        return !rule.targetRoomId ||
-          coolSession.roomId === rule.targetRoomId
+        return pointRuleAppliesToRoom(rule, coolSession.roomId)
       })
       .reduce(
         (sum: number, coolSession: any) => {
-          if (!rule.targetRateLabel) {
+          const targetRateLabels = getPointRuleTargetRateLabels(rule)
+          if (targetRateLabels.length === 0) {
             return sum + coolSession.authoritativeMinutes
           }
-          return sum + minutesAtRate(
+          return sum + minutesAtRates(
             coolSession.rateSegments,
-            rule.targetRateLabel,
+            targetRateLabels,
           )
         },
         0,
       )
 
-    if (thresholdMinutes > 0 && bonusPoints > 0) {
-      if (totalCoolPlayMinutes >= thresholdMinutes) {
-        // 重複チェック
-        const alreadyGranted = await tx.pointLedgerEntry.findFirst({
-          where: {
-            playerId,
-            entryType: "grant_bonus",
-            relatedRuleId: rule.id,
-            createdAt: {
-              gte: coolStart,
-              lte: coolEnd,
-            },
-          },
-        })
+    const earnedRewards = earnedAchievementRewards(
+      totalCoolPlayMinutes,
+      rule.params,
+    )
+    if (earnedRewards.length === 0) continue
 
-        if (!alreadyGranted) {
-          await tx.pointLedgerEntry.create({
-            data: {
-              playerId,
-              entryType: "grant_bonus",
-              pointsDelta: bonusPoints,
-              balanceAfter: 0,
-              relatedRuleId: rule.id,
-              status: "pending",
-              effectiveAt: now,
-              expiresAt,
-              note: `達成報酬ボーナス: クール通算稼働${Math.floor(totalCoolPlayMinutes / 60)}h達成`,
-            },
-          })
-        }
-      }
+    const existingRewards = await tx.pointLedgerEntry.findMany({
+      where: {
+        playerId,
+        entryType: "grant_bonus",
+        relatedRuleId: rule.id,
+        createdAt: {
+          gte: coolStart,
+          lte: coolEnd,
+        },
+      },
+      select: { note: true },
+    })
+    const existingKeys = new Set(
+      existingRewards.flatMap((entry: { note: string | null }) => {
+        const match = entry.note?.match(/\[reward:([^\]]+)\]/)
+        return match?.[1] ? [match[1]] : []
+      }),
+    )
+    // 旧単一条件で付与済みの履歴には識別キーがない。最初のマイルストーン
+    // をその付与済み分として扱い、移行後の二重付与を防ぐ。
+    const hasLegacyReward = existingRewards.some(
+      (entry: { note: string | null }) => !entry.note?.includes("[reward:"),
+    )
+    const firstMilestoneKey = earnedRewards.find((reward) =>
+      reward.key.startsWith("milestone:"),
+    )?.key
+
+    for (const reward of earnedRewards) {
+      if (existingKeys.has(reward.key)) continue
+      if (hasLegacyReward && reward.key === firstMilestoneKey) continue
+
+      await tx.pointLedgerEntry.create({
+        data: {
+          playerId,
+          entryType: "grant_bonus",
+          pointsDelta: reward.points,
+          balanceAfter: 0,
+          relatedRuleId: rule.id,
+          status: "pending",
+          effectiveAt: now,
+          expiresAt,
+          note: `達成報酬: ${reward.label} [reward:${reward.key}]`,
+        },
+      })
+      existingKeys.add(reward.key)
     }
   }
 
@@ -950,15 +979,6 @@ export async function changeSeat(
         rateAmountMinor !== undefined &&
         currencyCode !== undefined
       ) {
-        if (
-          rateLabel !== session.currentRateLabel ||
-          rateAmountMinor !== session.currentRateAmountMinor ||
-          currencyCode !== session.currentCurrencyCode
-        ) {
-          throw new Error(
-            "稼働中はポイント計算レートを変更できません。レート変更時は現在の稼働を終了し、新しく開始してください",
-          )
-        }
         const rate = await tx.rateOption.findFirst({
           where: {
             roomId: session.roomId,
@@ -1121,6 +1141,230 @@ export async function getActiveSessionWithDetails(playerId: string) {
   })
 }
 
+export async function getAdminActiveSessions() {
+  await requireAdmin()
+
+  const sessions = await db.session.findMany({
+    where: { status: { in: ["active", "on_break"] } },
+    include: {
+      player: {
+        select: {
+          id: true,
+          screenName: true,
+          realNameAlpha: true,
+          email: true,
+        },
+      },
+      room: { select: { id: true, name: true } },
+      currentTable: { select: { id: true, name: true } },
+    },
+    orderBy: { startedAt: "asc" },
+  })
+
+  return sessions.map((session) => ({
+    id: session.id,
+    status: session.status,
+    startedAt: session.startedAt.toISOString(),
+    player: session.player,
+    room: session.room,
+    table: session.currentTable,
+    seatNo: session.currentSeatNo,
+    rateLabel: session.currentRateLabel,
+    rateAmountMinor: session.currentRateAmountMinor,
+    currencyCode: session.currentCurrencyCode,
+  }))
+}
+
+export type AdminSessionCorrectionRequest = {
+  id: string
+  sessionId: string
+  sessionStatus: string
+  requestedAt: string
+  requestedEndedAt: string
+  reason: string
+  currentEndedAt: string | null
+  currentPlayMinutes: number
+  currentBreakMinutes: number
+  requestedPlayMinutes: number
+  requestedBreakMinutes: number
+  playMinutesDifference: number
+  startedAt: string
+  player: {
+    id: string
+    screenName: string
+    realNameAlpha: string
+    email: string
+  }
+  room: {
+    id: string
+    name: string
+  }
+  table: {
+    id: string
+    name: string
+  } | null
+  seatNo: number | null
+  rateLabel: string | null
+  rateAmountMinor: number | null
+  currencyCode: string | null
+}
+
+function calculateRequestedSessionMinutes(
+  events: EventLike[],
+  startedAt: Date,
+  requestedEndedAt: Date,
+) {
+  const timeline = events.filter(
+    (event) =>
+      event.occurredAt <= requestedEndedAt &&
+      !["end", "force_end"].includes(event.eventType),
+  )
+
+  if (!timeline.some((event) => event.eventType === "start")) {
+    timeline.unshift({ eventType: "start", occurredAt: startedAt })
+  }
+
+  return calculateSessionMinutes(timeline, requestedEndedAt)
+}
+
+export async function getPendingSessionCorrectionRequests(): Promise<
+  AdminSessionCorrectionRequest[]
+> {
+  await requireAdmin()
+
+  const requests = await db.sessionEvent.findMany({
+    where: { eventType: "end_request" },
+    include: {
+      session: {
+        include: {
+          player: {
+            select: {
+              id: true,
+              screenName: true,
+              realNameAlpha: true,
+              email: true,
+            },
+          },
+          room: { select: { id: true, name: true } },
+          currentTable: { select: { id: true, name: true } },
+          events: {
+            select: { eventType: true, occurredAt: true },
+            orderBy: [
+              { occurredAt: "asc" },
+              { createdAt: "asc" },
+            ],
+          },
+        },
+      },
+    },
+    orderBy: { createdAt: "desc" },
+  })
+
+  return requests.map((request) => {
+    const session = request.session
+    const corrected = calculateRequestedSessionMinutes(
+      session.events,
+      session.startedAt,
+      request.occurredAt,
+    )
+    const currentPlayMinutes = session.totalPlayMinutes ?? 0
+
+    return {
+      id: request.id,
+      sessionId: session.id,
+      sessionStatus: session.status,
+      requestedAt: request.createdAt.toISOString(),
+      requestedEndedAt: request.occurredAt.toISOString(),
+      reason: request.note ?? "終了時刻の修正依頼",
+      currentEndedAt: session.endedAt?.toISOString() ?? null,
+      currentPlayMinutes,
+      currentBreakMinutes: session.totalBreakMinutes ?? 0,
+      requestedPlayMinutes: corrected.totalPlayMinutes,
+      requestedBreakMinutes: corrected.totalBreakMinutes,
+      playMinutesDifference: corrected.totalPlayMinutes - currentPlayMinutes,
+      startedAt: session.startedAt.toISOString(),
+      player: session.player,
+      room: session.room,
+      table: session.currentTable,
+      seatNo: session.currentSeatNo,
+      rateLabel: session.currentRateLabel,
+      rateAmountMinor: session.currentRateAmountMinor,
+      currencyCode: session.currentCurrencyCode,
+    }
+  })
+}
+
+export async function approveSessionCorrectionRequest(
+  requestId: string,
+): Promise<ActionResult<{ sessionId: string }>> {
+  try {
+    await requireAdmin()
+    if (!requestId) {
+      return { success: false, error: "申請を選択してください" }
+    }
+
+    const request = await db.sessionEvent.findFirst({
+      where: { id: requestId, eventType: "end_request" },
+      include: {
+        session: {
+          include: {
+            events: {
+              select: { eventType: true, occurredAt: true },
+              orderBy: [
+                { occurredAt: "asc" },
+                { createdAt: "asc" },
+              ],
+            },
+          },
+        },
+      },
+    })
+    if (!request) {
+      return { success: false, error: "申請はすでに処理済みか、見つかりません" }
+    }
+
+    const session = request.session
+    if (request.occurredAt < session.startedAt) {
+      return { success: false, error: "申請終了時刻が開始時刻より前です" }
+    }
+    if (
+      !session.currentRateLabel ||
+      session.currentRateAmountMinor === null ||
+      !session.currentCurrencyCode
+    ) {
+      return {
+        success: false,
+        error: "セッションのレート情報が不足しているため承認できません",
+      }
+    }
+
+    const corrected = calculateRequestedSessionMinutes(
+      session.events,
+      session.startedAt,
+      request.occurredAt,
+    )
+    const result = await updateSessionLog({
+      sessionId: session.id,
+      endRequestId: request.id,
+      startedAt: session.startedAt.toISOString(),
+      endedAt: request.occurredAt.toISOString(),
+      rateLabel: session.currentRateLabel,
+      rateAmountMinor: session.currentRateAmountMinor,
+      currencyCode: session.currentCurrencyCode,
+      totalPlayMinutes: corrected.totalPlayMinutes,
+      totalBreakMinutes: corrected.totalBreakMinutes,
+    })
+    if (!result.success) return result
+
+    return { success: true, data: { sessionId: session.id } }
+  } catch (e) {
+    return {
+      success: false,
+      error: e instanceof Error ? e.message : "稼働時間修正申請の承認に失敗しました",
+    }
+  }
+}
+
 export async function getFloorSnapshot(roomId: string) {
   const user = await requireShopContext(roomId)
   if (user.role === "shop_staff") {
@@ -1214,7 +1458,7 @@ function calculateSessionMinutes(
 // Master data queries for session start UI
 // ---------------------------------------------------------------------------
 
-/** プレイヤーが管理者・店舗の双方から承認されている店舗一覧を返す。 */
+/** プレイヤーが管理者からプロモ承認されている国の店舗一覧を返す。 */
 export async function getApprovedRoomsForPlayer(playerId: string) {
   const user = await requireAuth()
   if (
@@ -1224,17 +1468,17 @@ export async function getApprovedRoomsForPlayer(playerId: string) {
     throw new Error("このプレイヤーの承認店舗を閲覧する権限がありません")
   }
 
-  const approvals = await db.shopApproval.findMany({
+  const approvals = await db.promoApplication.findMany({
     where: {
-      promoApplication: { playerId, adminStatus: "approved" },
-      shopStatus: "approved",
+      playerId,
+      adminStatus: "approved",
     },
-    select: { roomId: true },
+    select: { countryId: true },
   })
 
-  const roomIds = [...new Set(approvals.map((approval) => approval.roomId))]
+  const countryIds = [...new Set(approvals.map((approval) => approval.countryId))]
   return db.pokerRoom.findMany({
-    where: { id: { in: roomIds }, status: "active" },
+    where: { countryId: { in: countryIds }, status: "active" },
     include: { country: true },
     orderBy: { name: "asc" },
   })
@@ -1268,7 +1512,13 @@ export async function addSeatToTable(
   try {
     const table = await db.pokerTable.findUnique({
       where: { id: tableId },
-      select: { id: true, roomId: true, seatCount: true, status: true },
+      select: {
+        id: true,
+        roomId: true,
+        seatCount: true,
+        status: true,
+        room: { select: { countryId: true } },
+      },
     })
     if (!table || table.status !== "active") {
       return { success: false, error: "テーブルが見つかりません" }
@@ -1278,18 +1528,16 @@ export async function addSeatToTable(
       return { success: false, error: "この店舗のテーブルは変更できません" }
     }
     if (user.role === "player") {
-      const approvals = await db.shopApproval.findMany({
+      const approval = await db.promoApplication.findFirst({
         where: {
-          promoApplication: { playerId: user.id },
-          shopStatus: "approved",
+          playerId: user.id,
+          countryId: table.room.countryId,
+          adminStatus: "approved",
         },
-        select: { roomId: true },
+        select: { id: true },
       })
-      if (
-        approvals.length > 0 &&
-        !approvals.some((approval) => approval.roomId === table.roomId)
-      ) {
-        return { success: false, error: "利用登録済み店舗のテーブルのみ変更できます" }
+      if (!approval) {
+        return { success: false, error: "管理者承認済みの国にある店舗のみ変更できます" }
       }
     }
     if (!["player", "shop_staff", "admin"].includes(user.role)) {
@@ -1625,7 +1873,8 @@ const transferSchema = z.object({
   tableId: z.string().min(1),
   seatNo: zSeatNo,
   rateLabel: z.string().min(1),
-  rateAmountMinor: z.number().int().nonnegative(),
+  rateAmountMinor: z.number().int().positive(),
+  currencyCode: z.string().length(3),
 })
 
 export async function staffTransferSeat(
@@ -1635,7 +1884,14 @@ export async function staffTransferSeat(
   const parsed = transferSchema.safeParse(input)
   if (!parsed.success) return { success: false, error: "入力内容を確認してください" }
 
-  const { sessionId, tableId, seatNo, rateLabel, rateAmountMinor } = parsed.data
+  const {
+    sessionId,
+    tableId,
+    seatNo,
+    rateLabel,
+    rateAmountMinor,
+    currencyCode,
+  } = parsed.data
 
   try {
     const session = await db.session.findFirst({
@@ -1646,16 +1902,13 @@ export async function staffTransferSeat(
       return { success: false, error: "終了済みのセッションです" }
     }
 
-    if (!session.currentCurrencyCode) {
-      return { success: false, error: "現在の通貨情報を確認できません" }
-    }
     return changeSeat({
       sessionId,
       tableId,
       seatNo,
       rateLabel,
       rateAmountMinor,
-      currencyCode: session.currentCurrencyCode,
+      currencyCode,
     })
   } catch (e) {
     return { success: false, error: e instanceof Error ? e.message : "席移動に失敗しました" }
@@ -1668,6 +1921,7 @@ export async function staffTransferSeat(
 
 const updateSessionSchema = z.object({
   sessionId: z.string().min(1),
+  endRequestId: z.string().min(1).optional(),
   startedAt: z.string().min(1),
   endedAt: z.string().min(1),
   rateLabel: z.string().min(1),
@@ -1686,6 +1940,7 @@ export async function updateSessionLog(
 
   const {
     sessionId,
+    endRequestId,
     startedAt,
     endedAt,
     rateLabel,
@@ -1711,9 +1966,16 @@ export async function updateSessionLog(
     const previousPlayMinutes = session.totalPlayMinutes ?? 0
     const closingActiveSession = session.status === "active" || session.status === "on_break"
     const pendingEndRequest = await db.sessionEvent.findFirst({
-      where: { sessionId, eventType: "end_request" },
+      where: {
+        sessionId,
+        eventType: "end_request",
+        ...(endRequestId ? { id: endRequestId } : {}),
+      },
       select: { id: true },
     })
+    if (endRequestId && !pendingEndRequest) {
+      return { success: false, error: "申請はすでに処理済みです" }
+    }
 
     await db.$transaction(async (tx) => {
       await assertSessionAccess(tx, user, session)
@@ -1758,8 +2020,12 @@ export async function updateSessionLog(
       })
 
       // 保留中の終了時刻修正依頼を承認済みにして監査履歴を残す
-      await tx.sessionEvent.updateMany({
-        where: { sessionId, eventType: "end_request" },
+      const approvedRequests = await tx.sessionEvent.updateMany({
+        where: {
+          sessionId,
+          eventType: "end_request",
+          ...(endRequestId ? { id: endRequestId } : {}),
+        },
         data: {
           eventType: "end_request_approved",
           editedByActorType: user.role === "admin" ? "admin" : "shop_staff",
@@ -1767,6 +2033,9 @@ export async function updateSessionLog(
           editedAt: new Date(),
         },
       })
+      if (endRequestId && approvedRequests.count !== 1) {
+        throw new Error("申請はすでに処理済みです")
+      }
 
       // 2. 編集履歴用のイベントを生成
       await tx.sessionEvent.create({

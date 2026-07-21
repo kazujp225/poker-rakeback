@@ -25,6 +25,21 @@ function nodeText(node: ReactNode): string {
   return "";
 }
 
+type DataColumnKind = "default" | "identity" | "wide" | "datetime" | "status" | "action";
+
+function columnKind(label: string): DataColumnKind {
+  if (/操作|詳細/.test(label)) return "action";
+  if (/ステータス|状態|種別/.test(label)) return "status";
+  if (/日時|日付|開始|終了|期間|訪問予定|申込|承認日|更新日|作成日|反映予定/.test(label)) {
+    return "datetime";
+  }
+  if (/プレイヤー|ユーザー|メール|アカウント|ID/.test(label)) return "identity";
+  if (/プロモーション|キャンペーン|店舗|会場|タイトル|内容|備考|提出書類|対象/.test(label)) {
+    return "wide";
+  }
+  return "default";
+}
+
 type DataTableProps = HTMLAttributes<HTMLTableElement> & {
   paginated?: boolean;
   stickyActions?: boolean;
@@ -86,7 +101,10 @@ export function DataTable({
       if (!isValidElement(cell) || cell.type !== TD) return cell;
       return cloneElement(
         cell as ReactElement<TdHTMLAttributes<HTMLTableCellElement>>,
-        { "data-label": headerLabels[index] ?? "" } as TdHTMLAttributes<HTMLTableCellElement>,
+        {
+          "data-label": headerLabels[index] ?? "",
+          "data-column-kind": columnKind(headerLabels[index] ?? ""),
+        } as TdHTMLAttributes<HTMLTableCellElement>,
       );
     });
     return cloneElement(row, undefined, cells);
@@ -101,10 +119,10 @@ export function DataTable({
 
   return (
     <div className="min-w-0 max-w-full">
-      <div className="data-table-shell overflow-x-hidden max-w-full border border-[#2A2E36] rounded-[3px] bg-transparent">
+      <div className="data-table-shell max-w-full overflow-hidden border border-[#2A2E36] rounded-[3px] bg-transparent">
         <table
           className={cn(
-            "data-table-responsive w-full table-fixed text-[13px] sm:text-[14px]",
+            "data-table-responsive w-full table-auto text-[13px] sm:text-[14px]",
             stickyActions && "data-table-sticky-actions",
             className
           )}
@@ -119,8 +137,8 @@ export function DataTable({
             {firstVisible}〜{lastVisible} / {totalRows}件
           </span>
           <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
-            <label className="flex min-w-0 items-center gap-2">
-              <span>表示件数</span>
+            <label className="flex shrink-0 items-center gap-2 whitespace-nowrap">
+              <span className="whitespace-nowrap">表示件数</span>
               <select
                 aria-label="表示件数"
                 value={pageSize}
@@ -137,16 +155,16 @@ export function DataTable({
             </label>
             <button
               type="button"
-              className="h-8 rounded-[2px] border border-[#374151] px-3 font-bold text-[#E5E7EB] disabled:cursor-not-allowed disabled:opacity-30"
+              className="h-8 shrink-0 whitespace-nowrap rounded-[2px] border border-[#374151] px-3 font-bold text-[#E5E7EB] disabled:cursor-not-allowed disabled:opacity-30"
               disabled={safePage === 1}
               onClick={() => setPage((current) => Math.max(1, current - 1))}
             >
               前へ
             </button>
-            <span className="min-w-14 text-center tabular-nums">{safePage} / {totalPages}</span>
+            <span className="min-w-14 shrink-0 whitespace-nowrap text-center tabular-nums">{safePage} / {totalPages}</span>
             <button
               type="button"
-              className="h-8 rounded-[2px] border border-[#374151] px-3 font-bold text-[#E5E7EB] disabled:cursor-not-allowed disabled:opacity-30"
+              className="h-8 shrink-0 whitespace-nowrap rounded-[2px] border border-[#374151] px-3 font-bold text-[#E5E7EB] disabled:cursor-not-allowed disabled:opacity-30"
               disabled={safePage === totalPages}
               onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
             >
@@ -172,10 +190,12 @@ export function TR({ className, ...props }: HTMLAttributes<HTMLTableRowElement>)
 }
 
 export function TH({ className, ...props }: ThHTMLAttributes<HTMLTableCellElement>) {
+  const label = nodeText(props.children).trim();
   return (
     <th
+      data-column-kind={columnKind(label)}
       className={cn(
-        "text-left px-2 sm:px-3 h-11 font-bold text-[#E5E7EB] whitespace-normal break-words text-[12px] sm:text-[13px]",
+        "text-left px-3 h-11 font-bold text-[#E5E7EB] whitespace-nowrap text-[12px] sm:text-[13px]",
         className
       )}
       {...props}
@@ -183,8 +203,15 @@ export function TH({ className, ...props }: ThHTMLAttributes<HTMLTableCellElemen
   );
 }
 
-export function TD({ className, ...props }: TdHTMLAttributes<HTMLTableCellElement>) {
-  return <td className={cn("px-2 sm:px-3 py-2 text-[#9CA3AF] break-words text-[12px] sm:text-[13px]", className)} {...props} />;
+export function TD({ className, children, ...props }: TdHTMLAttributes<HTMLTableCellElement>) {
+  return (
+    <td
+      className={cn("px-3 py-2 align-top text-[#9CA3AF] break-words text-[12px] sm:text-[13px]", className)}
+      {...props}
+    >
+      <div className="data-table-cell-content">{children}</div>
+    </td>
+  );
 }
 
 export function EmptyRow({ colSpan, children }: { colSpan: number; children?: React.ReactNode }) {

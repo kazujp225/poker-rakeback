@@ -1,5 +1,9 @@
 import type { MockState, PointLedgerEntry, PointRule, UnapprovedPointAllocation } from "@/lib/mock-store/types";
 import { nanoid } from "nanoid";
+import {
+  earnedAchievementRewards,
+  simulateContinuousRule,
+} from "@/lib/points/campaign-rule-simulator";
 
 /** フォールバック: ルールが見つからない場合のデフォルト値 */
 const DEFAULT_MINUTES_PER_POINT = 10;
@@ -113,12 +117,10 @@ function calculateRegularPoints(
     };
   }
   const rule = rules[0];
-  const params = rule.params as { minutesPerPoint?: number; pointsPerUnit?: number };
-  const minutesPerPoint = params.minutesPerPoint ?? DEFAULT_MINUTES_PER_POINT;
-  const pointsPerUnit = params.pointsPerUnit ?? 1;
+  const simulation = simulateContinuousRule(playMinutes, rule.params);
   return {
     playMinutes,
-    points: Math.floor(playMinutes / minutesPerPoint) * pointsPerUnit,
+    points: simulation.totalPoints,
     ruleId: rule.id,
   };
 }
@@ -275,38 +277,45 @@ export function buildSessionEndUpdates(
   // 達成報酬型（achievement）ルールの判定
   const achievementRules = prev.pointRules.filter((r) => r.type === "achievement" && r.status === "active");
   for (const rule of achievementRules) {
-    const params = rule.params as { thresholdMinutes?: number; bonusPoints?: number };
-    const thresholdMinutes = params.thresholdMinutes ?? 0;
-    const bonusPoints = params.bonusPoints ?? 0;
+    const rewards = earnedAchievementRewards(totalCoolPlayMinutes, rule.params);
+    const relatedEntries = newLedger.filter(
+      (entry) =>
+        entry.playerId === playerId &&
+        entry.entryType === "grant_bonus" &&
+        entry.relatedRuleId === rule.id &&
+        new Date(entry.createdAt).getTime() >= coolStart.getTime() &&
+        new Date(entry.createdAt).getTime() <= coolEnd.getTime(),
+    );
+    const existingKeys = new Set(
+      relatedEntries.flatMap((entry) => {
+        const match = entry.note?.match(/\[reward:([^\]]+)\]/);
+        return match?.[1] ? [match[1]] : [];
+      }),
+    );
+    const hasLegacyReward = relatedEntries.some(
+      (entry) => !entry.note?.includes("[reward:"),
+    );
+    const firstMilestoneKey = rewards.find((reward) =>
+      reward.key.startsWith("milestone:"),
+    )?.key;
 
-    if (thresholdMinutes > 0 && bonusPoints > 0) {
-      if (totalCoolPlayMinutes >= thresholdMinutes) {
-        // 重複チェック
-        const alreadyGranted = newLedger.some(
-          (e) =>
-            e.playerId === playerId &&
-            e.entryType === "grant_bonus" &&
-            e.relatedRuleId === rule.id &&
-            new Date(e.createdAt).getTime() >= coolStart.getTime() &&
-            new Date(e.createdAt).getTime() <= coolEnd.getTime()
-        );
-
-        if (!alreadyGranted) {
-          newLedger.push({
-            id: `le-${nanoid(8)}`,
-            playerId,
-            entryType: "grant_bonus",
-            pointsDelta: bonusPoints,
-            balanceAfter: 0,
-            relatedRuleId: rule.id,
-            status: "pending",
-            effectiveAt: now,
-            createdAt: now,
-            expiresAt,
-            note: `達成報酬ボーナス: クール通算稼働${Math.floor(totalCoolPlayMinutes / 60)}h達成`,
-          });
-        }
-      }
+    for (const reward of rewards) {
+      if (existingKeys.has(reward.key)) continue;
+      if (hasLegacyReward && reward.key === firstMilestoneKey) continue;
+      newLedger.push({
+        id: `le-${nanoid(8)}`,
+        playerId,
+        entryType: "grant_bonus",
+        pointsDelta: reward.points,
+        balanceAfter: 0,
+        relatedRuleId: rule.id,
+        status: "pending",
+        effectiveAt: now,
+        createdAt: now,
+        expiresAt,
+        note: `達成報酬: ${reward.label} [reward:${reward.key}]`,
+      });
+      existingKeys.add(reward.key);
     }
   }
 

@@ -37,6 +37,20 @@ function startOfNextMonth(d: Date): Date {
   return new Date(d.getFullYear(), d.getMonth() + 1, 1);
 }
 
+function dateInputValue(d: Date): string {
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function parseDateInput(value: string, fallback: Date): Date {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) return fallback;
+  const parsed = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+  return Number.isNaN(parsed.getTime()) ? fallback : parsed;
+}
+
 function getPeriodRange(
   period: Period,
   customFrom: string,
@@ -50,10 +64,9 @@ function getPeriodRange(
     const lm = new Date(now.getFullYear(), now.getMonth() - 1, 1);
     return { from: startOfMonth(lm), to: startOfMonth(now) };
   }
-  const from = customFrom ? new Date(customFrom) : new Date(0);
-  const to = customTo
-    ? new Date(new Date(customTo).getTime() + 24 * 3600 * 1000)
-    : new Date(8640000000000000);
+  const from = parseDateInput(customFrom, startOfMonth(now));
+  const inclusiveTo = parseDateInput(customTo, now);
+  const to = new Date(inclusiveTo.getFullYear(), inclusiveTo.getMonth(), inclusiveTo.getDate() + 1);
   return { from, to };
 }
 
@@ -143,8 +156,8 @@ function formatMinor(n: number, currencyCode: string | undefined): string {
 export default function ShopBillingPage() {
   const { state } = useMockStore();
   const [period, setPeriod] = useState<Period>("this_month");
-  const [customFrom, setCustomFrom] = useState("");
-  const [customTo, setCustomTo] = useState("");
+  const [customFrom, setCustomFrom] = useState(() => dateInputValue(startOfMonth(new Date())));
+  const [customTo, setCustomTo] = useState(() => dateInputValue(new Date()));
 
   if (state.auth.role !== "shop_staff") return null;
   const roomId = state.auth.roomId;
@@ -238,18 +251,18 @@ export default function ShopBillingPage() {
             </Button>
           </div>
           {period === "custom" && (
-            <div className="flex gap-2 items-end">
-              <div>
+            <div className="grid w-full grid-cols-1 items-end gap-2 sm:grid-cols-2 md:w-auto">
+              <div className="min-w-0">
                 <label className="block text-[12px] font-bold text-[#9CA3AF] mb-1">開始</label>
                 <Input type="date" value={customFrom} onChange={(e) => setCustomFrom(e.target.value)} />
               </div>
-              <div>
+              <div className="min-w-0">
                 <label className="block text-[12px] font-bold text-[#9CA3AF] mb-1">終了</label>
                 <Input type="date" value={customTo} onChange={(e) => setCustomTo(e.target.value)} />
               </div>
             </div>
           )}
-          <div className="md:ml-auto text-[12px] text-[#9CA3AF]">
+          <div className="ui-breakable md:ml-auto text-[12px] text-[#9CA3AF]">
             集計範囲: {formatJstDate(range.from.toISOString())} 〜 {formatJstDate(new Date(range.to.getTime() - 1).toISOString())}
           </div>
         </div>

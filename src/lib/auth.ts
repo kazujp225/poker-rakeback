@@ -81,6 +81,7 @@ function getLocalDemoUser(email: string, password: string) {
     name: demo.name,
     role: demo.role,
     scopeId: demo.scopeId,
+    isDemo: true,
   }
 }
 
@@ -90,6 +91,7 @@ export type SessionUser = {
   name: string
   role: Role
   scopeId?: string // roomId for shop_staff
+  isDemo?: boolean
 }
 
 declare module "next-auth" {
@@ -99,6 +101,7 @@ declare module "next-auth" {
   interface User {
     role: Role
     scopeId?: string
+    isDemo?: boolean
   }
 }
 

@@ -21,22 +21,53 @@ export async function GET() {
       orderBy: [{ sortOrder: "asc" }, { createdAt: "desc" }],
     });
 
-    const items = rows.map((row) => ({
-      id: row.id,
-      kind: row.kind as "promo" | "ad",
-      title: row.title,
-      summary: row.summary ?? null,
-      body: row.body ?? null,
-      imageKey: row.imageUrl ?? null,
-      linkUrl: row.linkUrl ?? null,
-      sponsorName: row.sponsor ?? null,
-      placement: row.placement as "top_hero" | "inline",
-      displayStart: row.displayStart ? row.displayStart.toISOString().slice(0, 10) : "",
-      displayEnd: row.displayEnd ? row.displayEnd.toISOString().slice(0, 10) : "",
-      sortOrder: row.sortOrder,
-      status: "active" as const,
-      createdAt: row.createdAt.toISOString(),
-    }));
+    const roomIds = Array.from(new Set(rows.flatMap((row) => row.targetRoomIds)));
+    const roomRows = roomIds.length
+      ? await db.pokerRoom.findMany({
+          where: { id: { in: roomIds }, status: "active" },
+          select: {
+            id: true,
+            name: true,
+            countryId: true,
+            country: { select: { name: true } },
+          },
+        })
+      : [];
+    const roomsById = new Map(roomRows.map((room) => [room.id, room]));
+
+    const items = rows.map((row) => {
+      const targetRooms = row.targetRoomIds
+        .map((roomId) => roomsById.get(roomId))
+        .filter((room): room is NonNullable<typeof room> => Boolean(room))
+        .map((room) => ({
+          id: room.id,
+          name: room.name,
+          countryId: room.countryId,
+          countryName: room.country.name,
+        }));
+      return {
+        id: row.id,
+        kind: row.kind as "promo" | "ad",
+        title: row.title,
+        summary: row.summary ?? null,
+        body: row.body ?? null,
+        imageKey: row.imageUrl ?? null,
+        linkUrl: row.linkUrl ?? null,
+        sponsorName: row.sponsor ?? null,
+        placement: row.placement as "top_hero" | "inline",
+        displayStart: row.displayStart ? row.displayStart.toISOString().slice(0, 10) : "",
+        displayEnd: row.displayEnd ? row.displayEnd.toISOString().slice(0, 10) : "",
+        targetAllRooms: row.targetAllRooms,
+        targetRoomIds: row.targetRoomIds,
+        targetRooms,
+        rooms: row.targetAllRooms
+          ? "全店舗"
+          : targetRooms.map((room) => `${room.name}（${room.countryName}）`).join("、") || "会場未設定",
+        sortOrder: row.sortOrder,
+        status: "active" as const,
+        createdAt: row.createdAt.toISOString(),
+      };
+    });
 
     return NextResponse.json(items);
   } catch {

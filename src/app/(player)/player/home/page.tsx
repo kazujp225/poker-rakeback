@@ -1,20 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useMockStore } from "@/lib/mock-store/provider";
-import { DARK, INK, PINK, SURFACE_MUTED, headingEn, BORDER } from "@/lib/theme";
+import { INK, PINK, BORDER } from "@/lib/theme";
 import { useI18n } from "@/lib/i18n";
-import { getPlayerPointsSummary } from "@/lib/actions/points";
 import { PlayerHomePromotions } from "@/components/player/player-home-promotions";
-import { PlayerActivePromotions } from "@/components/player/player-active-promotions";
 import {
-  formatJst,
   getActiveSessionOfPlayer,
-  getApprovedRoomsForPlayer,
-  getPendingPointsOfPlayer,
-  getPlayerBalance,
-  getRoomById,
   isPlayerOnMission,
   getActiveMissionsForPlayer,
 } from "@/lib/mock-store/selectors";
@@ -86,28 +78,7 @@ export default function PlayerHomePage() {
   const player = state.players.find((p) => p.id === playerId);
   if (!player) return null;
 
-  const [dbSummary, setDbSummary] = useState<any>(null);
-
-  useEffect(() => {
-    if (playerId) {
-      getPlayerPointsSummary(playerId)
-        .then((s) => {
-          setDbSummary(s);
-        })
-        .catch((err) => {
-          console.error("Failed to fetch points summary from DB:", err);
-        });
-    }
-  }, [playerId]);
-
   const active = getActiveSessionOfPlayer(state, playerId);
-  const approvedRooms = getApprovedRoomsForPlayer(state, playerId);
-  const pending = state.promoApplications.find(
-    (a) => a.playerId === playerId && a.adminStatus === "pending"
-  );
-  const anyApproved = approvedRooms.length > 0;
-  const balance = dbSummary !== null ? dbSummary.currentBalance : getPlayerBalance(state, playerId);
-  const pendingPts = dbSummary !== null ? dbSummary.pendingPoints : getPendingPointsOfPlayer(state, playerId);
 
   const userAvailabilities = (state.availabilities ?? []).filter(
     (av) => av && av.playerId === playerId
@@ -143,97 +114,6 @@ export default function PlayerHomePage() {
     })
     .filter((w): w is { level: "danger" | "warning"; message: string } => w !== null);
 
-  // 次の行動カード
-  let nextTitle = "";
-  let nextBody = "";
-  let nextCta: { href: string; label: string } | null = null;
-  if (active) {
-    const room = getRoomById(state, active.roomId);
-    nextTitle = locale === "en" ? "Active Session"
-              : locale === "zh" ? "进行中"
-              : locale === "hk" ? "進行中"
-              : locale === "ko" ? "진행 중"
-              : "稼働中";
-    nextBody = `${room?.name ?? "-"} / ${active.currentRateLabel ?? "-"}`;
-    nextCta = {
-      href: "/player/session/active",
-      label: locale === "en" ? "View Session"
-           : locale === "zh" ? "进入活跃画面"
-           : locale === "hk" ? "進入活躍畫面"
-           : locale === "ko" ? "세션 화면으로"
-           : "稼働画面へ"
-    };
-  } else if (player.registrationStage === "tier1") {
-    nextTitle = locale === "en" ? "Apply for Promo"
-              : locale === "zh" ? "申请推广"
-              : locale === "hk" ? "申請推廣"
-              : locale === "ko" ? "프로모션을 신청하자"
-              : "プロモを申し込もう";
-    nextBody = locale === "en" ? "Submit your legal name, passport, and flight ticket to get room verification."
-             : locale === "zh" ? "上传护照和机票照片以获得店铺验证。"
-             : locale === "hk" ? "上傳護照和機票照片以獲得店鋪驗證。"
-             : locale === "ko" ? "실명, 여권 및 항공권 사진을 등록하여 매장 인증을 받으세요."
-             : "本名・パスポート・フライトチケットを提出して対象ポーカールームの認証を受けます。";
-    nextCta = {
-      href: "/player/profile",
-      label: locale === "en" ? "Apply for Promotion"
-           : locale === "zh" ? "申请推广"
-           : locale === "hk" ? "申請推廣"
-           : locale === "ko" ? "프로모션 신청"
-           : "プロモを申し込む"
-    };
-  } else if (pending) {
-    nextTitle = locale === "en" ? "Admin Reviewing Documents"
-              : locale === "zh" ? "管理员正在审核文件"
-              : locale === "hk" ? "管理員正在審核文件"
-              : locale === "ko" ? "관리자가 서류를 확인 중입니다"
-              : "管理者が書類を確認中";
-    nextBody = locale === "en" ? "Usually reviewed in 1-2 business days."
-             : locale === "zh" ? "通常在1-2个工作日内完成审核。"
-             : locale === "hk" ? "通常在1-2個工作日內完成審核。"
-             : locale === "ko" ? "보통 영업일 기준 1~2일 내에 완료됩니다."
-             : "通常1〜2営業日ほどで承認されます。";
-  } else if (!anyApproved) {
-    nextTitle = locale === "en" ? "Waiting for Room Approval"
-              : locale === "zh" ? "等待店铺验证"
-              : locale === "hk" ? "等待店鋪驗證"
-              : locale === "ko" ? "매장 승인 대기 중"
-              : "対象ポーカールームの認証待ち";
-    nextBody = locale === "en" ? "Waiting for rooms to approve. Once at least one room approves, you can start a session."
-             : locale === "zh" ? "正在等待该地区店铺验证。至少有一家店铺通过后即可开始活跃。"
-             : locale === "hk" ? "正在等待該地區店鋪驗證。至少有一家店鋪通過後即可開始活躍。"
-             : locale === "ko" ? "해당 지역 매장의 인증을 대기 중입니다. 1개 매장 이상 인증 시 세션을 시작할 수 있습니다."
-             : "地域内の各ポーカールームの認証を待っています。1ルーム以上承認されると稼働開始できます。";
-    nextCta = {
-      href: "/player/profile",
-      label: locale === "en" ? "View Status"
-           : locale === "zh" ? "查看验证进度"
-           : locale === "hk" ? "查看驗證進度"
-           : locale === "ko" ? "인증 현황 보기"
-           : "認証状況を見る"
-    };
-  } else {
-    nextTitle = locale === "en" ? "Ready to Start Session"
-              : locale === "zh" ? "可以开始活跃了"
-              : locale === "hk" ? "可以開始活躍了"
-              : locale === "ko" ? "활성 시작이 가능합니다"
-              : "稼働開始できます";
-    nextBody = locale === "en" ? "Choose an approved room to start your session."
-             : locale === "zh" ? "选择已通过验证的店铺开始活跃会话。"
-             : locale === "hk" ? "選擇已通過驗證的店鋪開始活躍會話。"
-             : locale === "ko" ? "인증된 매장을 선택하여 세션을 시작해 주세요."
-             : "承認済みのポーカールームを選んでセッションを開始してください。";
-    nextCta = { href: "/player/session/start", label: t("start_session") };
-  }
-
-  const getGreetingMessage = () => {
-    if (locale === "en") return `Welcome back, ${player.screenName}`;
-    if (locale === "zh") return `欢迎回来，${player.screenName}`;
-    if (locale === "hk") return `歡迎回來，${player.screenName}`;
-    if (locale === "ko") return `${player.screenName}님, 환영합니다`;
-    return `${player.screenName}さん、お帰りなさい`;
-  };
-
   const getWarningTitle = (level: string) => {
     if (level === "danger") {
       if (locale === "en") return "Schedule Ended (Promo Finished)";
@@ -253,27 +133,6 @@ export default function PlayerHomePage() {
   return (
     <div className="min-h-screen" style={{ background: "#0B0E11", color: INK }}>
       <div className="mx-auto max-w-[640px] px-4 pt-8 pb-16">
-        {/* Header */}
-        <div className="mb-8">
-          <span
-            className="inline-block rounded-full px-3 py-1 text-[10px] font-black tracking-[0.18em]"
-            style={{ background: PINK, color: "#FFF8F6" }}
-          >
-            HOME
-          </span>
-          <h1
-            className="mt-3"
-            style={{ ...headingEn, color: INK, fontSize: "clamp(32px, 10vw, 48px)" }}
-          >
-            Hello,
-          </h1>
-          <p className="mt-2 text-[15px] font-bold" style={{ opacity: 0.72 }}>
-            {getGreetingMessage()}
-          </p>
-        </div>
-
-        <PlayerActivePromotions />
-
         {/* 終了日警告バナー */}
         {warnings.map((warn, i) => (
           <div
@@ -317,29 +176,6 @@ export default function PlayerHomePage() {
             </div>
           </div>
         ))}
-
-        {/* Next Action Card */}
-        <div
-          className="mb-6 rounded-[6px] border p-5"
-          style={{ borderColor: BORDER, background: SURFACE_MUTED }}
-        >
-          <div className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>
-            NEXT ACTION
-          </div>
-          <h2 className="mt-2 text-[18px] font-black">{nextTitle}</h2>
-          <p className="mt-1 text-[13px] leading-6" style={{ opacity: 0.78 }}>
-            {nextBody}
-          </p>
-          {nextCta && (
-            <Link
-              href={nextCta.href}
-              className="mt-4 inline-flex h-11 items-center justify-center rounded-full border px-6 text-[12px] font-black tracking-[0.1em] transition-colors"
-              style={{ background: DARK, color: "#FFF8F6", borderColor: BORDER }}
-            >
-              {nextCta.label}
-            </Link>
-          )}
-        </div>
 
         <PlayerHomePromotions />
 
@@ -412,81 +248,6 @@ export default function PlayerHomePage() {
           );
         })()}
 
-        {/* Stats Grid */}
-        <div className="grid gap-3 md:grid-cols-3 mb-6">
-          <div
-            className="rounded-[6px] border p-5"
-            style={{ borderColor: BORDER, background: "transparent" }}
-          >
-            <div className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>
-              {t("balance").toUpperCase()}
-            </div>
-            <p className="mt-2 text-[28px] font-black tabular-nums">
-              {balance.toLocaleString()}
-              <span className="text-[13px] font-bold" style={{ opacity: 0.5 }}>pt</span>
-            </p>
-            {pendingPts > 0 && (
-              <p className="mt-1 text-[12px] font-bold" style={{ color: PINK }}>
-                {locale === "en" ? `Pending +${pendingPts.toLocaleString()}pt`
-                 : locale === "zh" ? `待审核 +${pendingPts.toLocaleString()}pt`
-                 : locale === "hk" ? `待審核 +${pendingPts.toLocaleString()}pt`
-                 : locale === "ko" ? `대기 +${pendingPts.toLocaleString()}pt`
-                 : `承認待ち +${pendingPts.toLocaleString()}pt`}
-              </p>
-            )}
-          </div>
-          <div
-            className="rounded-[6px] border p-5"
-            style={{ borderColor: BORDER, background: "transparent" }}
-          >
-            <div className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>
-              {locale === "en" ? "ROOMS" : locale === "zh" ? "店铺" : locale === "hk" ? "店鋪" : locale === "ko" ? "매장" : "ポーカールーム"}
-            </div>
-            <p className="mt-2 text-[28px] font-black tabular-nums">
-              {approvedRooms.length}
-              <span className="text-[13px] font-bold" style={{ opacity: 0.5 }}>
-                {locale === "en" ? "Rooms" : locale === "zh" ? "家" : locale === "hk" ? "間" : locale === "ko" ? "개" : "ルーム"}
-              </span>
-            </p>
-          </div>
-          <div
-            className="rounded-[6px] border p-5"
-            style={{ borderColor: BORDER, background: "transparent" }}
-          >
-            <div className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>
-              {t("last_active").toUpperCase()}
-            </div>
-            <p className="mt-2 text-[18px] font-black">
-              {formatJst(player.lastActiveAt)}
-            </p>
-          </div>
-        </div>
-
-        {/* Quick links */}
-        <div
-          className="rounded-[6px] border p-5"
-          style={{ borderColor: BORDER, background: "transparent" }}
-        >
-          <div className="text-[10px] font-black tracking-[0.18em] mb-3" style={{ color: PINK }}>
-            QUICK LINKS
-          </div>
-          <div className="grid gap-2">
-            <Link
-              href="/player/session"
-              className="flex items-center justify-between rounded-[4px] border px-4 py-3 text-[13px] font-bold transition-colors"
-              style={{ borderColor: BORDER }}
-            >
-              <span>
-                {locale === "en" ? "Session History"
-                 : locale === "zh" ? "活跃记录"
-                 : locale === "hk" ? "活躍記錄"
-                 : locale === "ko" ? "활성 이력"
-                 : "稼働履歴"}
-              </span>
-              <span style={{ color: PINK }}>→</span>
-            </Link>
-          </div>
-        </div>
       </div>
     </div>
   );

@@ -3,6 +3,7 @@ import {
   calculateRatePlaySegments,
   dropLeadingPlayMinutes,
   minutesAtRate,
+  minutesAtRates,
   reconcileRatePlaySegments,
   selectRateScopedRule,
   type RateTimelineEvent,
@@ -199,5 +200,83 @@ test.describe("セッションのレート別稼働時間", () => {
         "H",
       )?.id,
     ).toBe("zz-exact");
+  });
+
+  test("複数選択したレートの稼働時間を合算し、いずれのレートにも同じルールを適用する", () => {
+    const segments = [
+      { rateLabel: "1/2 NL", minutes: 30 },
+      { rateLabel: "2/5 NL", minutes: 45 },
+      { rateLabel: "5/10 NL", minutes: 60 },
+    ];
+    const multipleRateRule = {
+      id: "multiple-rates",
+      targetRoomId: "R1",
+      targetRateLabels: ["1/2 NL", "2/5 NL"],
+    };
+
+    expect(minutesAtRates(segments, multipleRateRule.targetRateLabels)).toBe(75);
+    expect(
+      selectRateScopedRule([multipleRateRule], "R1", "1/2 NL")?.id,
+    ).toBe("multiple-rates");
+    expect(
+      selectRateScopedRule([multipleRateRule], "R1", "2/5 NL")?.id,
+    ).toBe("multiple-rates");
+    expect(
+      selectRateScopedRule([multipleRateRule], "R1", "5/10 NL"),
+    ).toBeNull();
+
+    const singleRateRule = {
+      id: "single-rate",
+      targetRoomId: "R1",
+      targetRateLabels: ["2/5 NL"],
+    };
+    expect(
+      selectRateScopedRule(
+        [multipleRateRule, singleRateRule],
+        "R1",
+        "2/5 NL",
+      )?.id,
+    ).toBe("single-rate");
+  });
+
+  test("複数店舗ルールは選択した各店舗に適用し、対象外店舗には適用しない", () => {
+    const globalRule = {
+      id: "global",
+      targetRoomId: null,
+      targetRateLabel: null,
+    };
+    const multipleRoomsRule = {
+      id: "multiple",
+      targetRoomId: "R1",
+      targetRateLabel: null,
+      params: { targetRoomIds: ["R1", "R2"] },
+    };
+    const singleRoomRule = {
+      id: "single",
+      targetRoomId: "R2",
+      targetRateLabel: null,
+    };
+
+    expect(
+      selectRateScopedRule(
+        [globalRule, multipleRoomsRule],
+        "R2",
+        "H",
+      )?.id,
+    ).toBe("multiple");
+    expect(
+      selectRateScopedRule(
+        [globalRule, multipleRoomsRule],
+        "R3",
+        "H",
+      )?.id,
+    ).toBe("global");
+    expect(
+      selectRateScopedRule(
+        [globalRule, multipleRoomsRule, singleRoomRule],
+        "R2",
+        "H",
+      )?.id,
+    ).toBe("single");
   });
 });

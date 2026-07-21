@@ -1,3 +1,12 @@
+import {
+  getPointRuleTargetRoomIds,
+  pointRuleAppliesToRoom,
+} from "@/lib/points/rule-targets";
+import {
+  getPointRuleTargetRateLabels,
+  pointRuleAppliesToRate,
+} from "@/lib/points/rule-rates";
+
 export type RateTimelineEvent = {
   eventType: string;
   occurredAt: Date;
@@ -12,7 +21,10 @@ export type RatePlaySegment = {
 export type RateScopedRule = {
   id: string;
   targetRoomId?: string | null;
+  targetRoomIds?: string[] | null;
   targetRateLabel?: string | null;
+  targetRateLabels?: string[] | null;
+  params?: unknown;
 };
 
 const EPSILON_MINUTES = 1e-9;
@@ -206,6 +218,30 @@ export function minutesAtRate(
   );
 }
 
+export function minutesAtRates(
+  segments: RatePlaySegment[],
+  rateLabels: string[],
+) {
+  const normalizedTargets = new Set(
+    rateLabels.flatMap((rateLabel) => {
+      const normalized = normalizedRateLabel(rateLabel);
+      return normalized ? [normalized] : [];
+    }),
+  );
+  if (normalizedTargets.size === 0) return 0;
+
+  return segments.reduce(
+    (total, segment) =>
+      segment.rateLabel &&
+      normalizedTargets.has(segment.rateLabel) &&
+      Number.isFinite(segment.minutes) &&
+      segment.minutes > 0
+        ? total + segment.minutes
+        : total,
+    0,
+  );
+}
+
 export function rateLabelsMatch(
   rateLabel: string | null | undefined,
   targetRateLabel: string | null | undefined,
@@ -229,23 +265,37 @@ export function selectRateScopedRule<T extends RateScopedRule>(
 ): T | null {
   const applicable = rules.filter(
     (rule) =>
-      (!rule.targetRoomId || rule.targetRoomId === roomId) &&
-      (!normalizedRateLabel(rule.targetRateLabel) ||
-        rateLabelsMatch(rateLabel, rule.targetRateLabel)),
+      pointRuleAppliesToRoom(rule, roomId) &&
+      pointRuleAppliesToRate(rule, rateLabel),
   );
 
   applicable.sort((left, right) => {
+    const leftRates = getPointRuleTargetRateLabels(left);
+    const rightRates = getPointRuleTargetRateLabels(right);
     const rateSpecificity =
-      Number(Boolean(normalizedRateLabel(right.targetRateLabel))) -
-      Number(Boolean(normalizedRateLabel(left.targetRateLabel)));
+      Number(rightRates.length > 0) - Number(leftRates.length > 0);
     if (rateSpecificity !== 0) return rateSpecificity;
 
+    // どちらもレート指定なら、対象数が少ない方をより具体的な設定とする。
+    if (leftRates.length > 0 && rightRates.length > 0) {
+      const targetRateCountSpecificity = leftRates.length - rightRates.length;
+      if (targetRateCountSpecificity !== 0) return targetRateCountSpecificity;
+    }
+
+    const leftRooms = getPointRuleTargetRoomIds(left);
+    const rightRooms = getPointRuleTargetRoomIds(right);
     const roomSpecificity =
-      Number(Boolean(right.targetRoomId)) -
-      Number(Boolean(left.targetRoomId));
-    return roomSpecificity !== 0
-      ? roomSpecificity
-      : left.id.localeCompare(right.id);
+      Number(rightRooms.length > 0) - Number(leftRooms.length > 0);
+    if (roomSpecificity !== 0) return roomSpecificity;
+
+    // 同じ店舗・レートに複数ルールが一致する場合は、対象店舗が少ない
+    // ルールほど具体的な設定として優先する。
+    if (leftRooms.length > 0 && rightRooms.length > 0) {
+      const targetCountSpecificity = leftRooms.length - rightRooms.length;
+      if (targetCountSpecificity !== 0) return targetCountSpecificity;
+    }
+
+    return left.id.localeCompare(right.id);
   });
 
   return applicable[0] ?? null;
