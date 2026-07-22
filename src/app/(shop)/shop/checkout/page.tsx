@@ -29,7 +29,10 @@ type PurchaseReceipt = Extract<
   { success: true }
 >["data"];
 type StoreProduct = Awaited<ReturnType<typeof getStoreProducts>>[number];
-type RecentPurchase = Awaited<ReturnType<typeof getShopRecentPurchases>>[number];
+type RecentPurchase = Extract<
+  Awaited<ReturnType<typeof getShopRecentPurchases>>,
+  { success: true }
+>["data"][number];
 
 const STEPS: { key: CheckoutStage; number: number; label: string }[] = [
   { key: "scan", number: 1, label: "読取" },
@@ -88,12 +91,17 @@ export default function ShopCheckoutPage() {
   const loadShopData = useCallback(async () => {
     setIsLoadingShopData(true);
     try {
-      const [productRows, purchaseRows] = await Promise.all([
+      const [productRows, purchaseResult] = await Promise.all([
         getStoreProducts(),
         getShopRecentPurchases(),
       ]);
       setProducts(productRows);
-      setRecentPurchases(purchaseRows);
+      if (purchaseResult.success) {
+        setRecentPurchases(purchaseResult.data);
+      } else {
+        setRecentPurchases([]);
+        toast(purchaseResult.error, "danger");
+      }
     } catch (error) {
       toast(
         error instanceof Error

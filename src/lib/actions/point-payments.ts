@@ -1194,23 +1194,34 @@ export async function voidPointPurchase(
 }
 
 export async function getShopRecentPurchases() {
-  const { staff } = await requireActiveShopStaff();
-  return db.pointPurchase.findMany({
-    where: { roomId: staff.roomId },
-    orderBy: { purchasedAt: "desc" },
-    take: 30,
-    select: {
-      id: true,
-      productName: true,
-      productCategory: true,
-      pointsUsed: true,
-      status: true,
-      purchasedAt: true,
-      voidedAt: true,
-      voidReason: true,
-      player: { select: { screenName: true } },
-    },
-  });
+  try {
+    const { staff } = await requireActiveShopStaff();
+    const purchases = await db.pointPurchase.findMany({
+      where: { roomId: staff.roomId },
+      orderBy: { purchasedAt: "desc" },
+      take: 30,
+      select: {
+        id: true,
+        productName: true,
+        productCategory: true,
+        pointsUsed: true,
+        status: true,
+        purchasedAt: true,
+        voidedAt: true,
+        voidReason: true,
+        player: { select: { screenName: true } },
+      },
+    });
+    return { success: true as const, data: purchases };
+  } catch (error) {
+    return {
+      success: false as const,
+      error:
+        error instanceof Error
+          ? error.message
+          : "会計履歴を読み込めませんでした",
+    };
+  }
 }
 
 export async function getAdminPurchaseHistory() {
