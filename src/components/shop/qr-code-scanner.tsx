@@ -40,12 +40,14 @@ export function QrCodeScanner({
   active = true,
 }: QrCodeScannerProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
+  const imageInputRef = useRef<HTMLInputElement>(null);
   const controlsRef = useRef<IScannerControls | null>(null);
   const onScanRef = useRef(onScan);
   const hasScannedRef = useRef(false);
   const [restartKey, setRestartKey] = useState(0);
   const [isStarting, setIsStarting] = useState(false);
   const [isScanning, setIsScanning] = useState(false);
+  const [isDecodingImage, setIsDecodingImage] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -143,6 +145,36 @@ export function QrCodeScanner({
     };
   }, [active, restartKey]);
 
+  async function decodeImage(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    setError(null);
+    setIsDecodingImage(true);
+    const imageUrl = URL.createObjectURL(file);
+    try {
+      const { BrowserQRCodeReader } = await import("@zxing/browser");
+      const reader = new BrowserQRCodeReader();
+      const result = await reader.decodeFromImageUrl(imageUrl);
+      const value = result.getText().trim();
+      if (!value) throw new Error("QRコードの内容が空です");
+
+      hasScannedRef.current = true;
+      controlsRef.current?.stop();
+      controlsRef.current = null;
+      setIsScanning(false);
+      onScanRef.current(value);
+    } catch {
+      setError(
+        "画像内のQRコードを読み取れませんでした。QR全体が鮮明に写る画像を選択してください。",
+      );
+    } finally {
+      URL.revokeObjectURL(imageUrl);
+      event.target.value = "";
+      setIsDecodingImage(false);
+    }
+  }
+
   if (!active) return null;
 
   return (
@@ -209,9 +241,33 @@ export function QrCodeScanner({
         )}
       </div>
 
-      <p className="px-4 py-3 text-center text-[12px] text-[#9CA3AF]">
-        プレイヤー画面のQRコードを枠内に合わせてください
-      </p>
+      <div className="space-y-2 px-4 py-3 text-center">
+        <p className="text-[12px] text-[#9CA3AF]">
+          プレイヤー画面のQRコードを枠内に合わせてください
+        </p>
+        <input
+          ref={imageInputRef}
+          type="file"
+          accept="image/*"
+          capture="environment"
+          className="sr-only"
+          aria-label="QRコード画像を選択"
+          onChange={decodeImage}
+          disabled={isDecodingImage}
+        />
+        <Button
+          type="button"
+          variant="secondary"
+          className="w-full"
+          onClick={() => imageInputRef.current?.click()}
+          disabled={isDecodingImage}
+        >
+          {isDecodingImage ? "QR画像を確認中..." : "QR画像から読み取る"}
+        </Button>
+        <p className="text-[11px] leading-5 text-[#6B7280]">
+          カメラで読めない場合は、QRを撮影した画像も選択できます
+        </p>
+      </div>
     </div>
   );
 }
