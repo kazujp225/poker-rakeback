@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "@/components/ui/toaster";
+import { Modal } from "@/components/ui/modal";
 import { useMockStore } from "@/lib/mock-store/provider";
 import type { Promotion } from "@/lib/mock-store/types";
 import { BORDER, INK, PINK, SURFACE_MUTED, headingEn, inputCls } from "@/lib/theme";
@@ -57,6 +58,7 @@ export default function PromotionApplyPage({
   const [visitStart, setVisitStart] = useState("");
   const [visitEnd, setVisitEnd] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [successOpen, setSuccessOpen] = useState(false);
   const passportRef = useRef<HTMLInputElement>(null);
   const flightRef = useRef<HTMLInputElement>(null);
 
@@ -172,14 +174,18 @@ export default function PromotionApplyPage({
         return;
       }
 
-      toast("プロモーションに申し込みました", "success");
-      router.push("/player/home?promoApplied=1");
-      router.refresh();
+      setSuccessOpen(true);
     } catch (error) {
       toast(error instanceof Error ? error.message : "通信エラー", "danger");
     } finally {
       setSubmitting(false);
     }
+  }
+
+  function closeSuccessDialog() {
+    setSuccessOpen(false);
+    router.push("/player/home?promoApplied=1");
+    router.refresh();
   }
 
   if (promotion === undefined || existing === undefined) {
@@ -393,6 +399,36 @@ export default function PromotionApplyPage({
           {submitting ? "送信中..." : "このプロモに申し込む"}
         </button>
       </form>
+
+      <Modal
+        open={successOpen}
+        onClose={closeSuccessDialog}
+        title="申し込みが完了しました"
+        footer={
+          <button
+            type="button"
+            onClick={closeSuccessDialog}
+            className="flex min-h-11 w-full items-center justify-center rounded-full px-6 text-[13px] font-black sm:w-auto"
+            style={{ background: PINK, color: "#fff" }}
+          >
+            ホームで申込状況を見る
+          </button>
+        }
+      >
+        <div className="py-2 text-center">
+          <div
+            className="mx-auto flex h-16 w-16 items-center justify-center rounded-full text-[30px] font-black"
+            style={{ background: `${PINK}1F`, color: PINK }}
+            aria-hidden="true"
+          >
+            ✓
+          </div>
+          <p className="mt-5 text-[18px] font-black">プロモーションへの申し込みを受け付けました。</p>
+          <p className="mt-2 text-[13px] leading-6 opacity-65">
+            管理者が内容を確認します。承認状況はプレイヤーホームから確認できます。
+          </p>
+        </div>
+      </Modal>
     </div>
   );
 }
