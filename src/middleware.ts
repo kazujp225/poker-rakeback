@@ -50,6 +50,13 @@ export default auth((req) => {
     }
   }
 
+  if (
+    userRole === "admin" &&
+    ["/admin/room-point-settings", "/admin/campaigns"].includes(pathname)
+  ) {
+    return NextResponse.redirect(new URL("/admin/content", currentOrigin(req)))
+  }
+
   return NextResponse.next()
 })
 

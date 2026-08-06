@@ -16,6 +16,15 @@ test("管理者がプロモの対象店舗を全店舗または複数店舗か�
   await page.getByRole("button", { name: "+ 新規作成" }).click();
   await expect(page.getByText(/対象店舗（開催会場）/)).toBeVisible();
   await expect(page.getByLabel("全店舗", { exact: true })).toBeChecked();
+  await expect(page.getByText("このプロモーションのポイント付与")).toBeVisible();
+  await expect(
+    page.getByText(/このプロモに申し込み、承認されたプレイヤーの稼働だけに適用/),
+  ).toBeVisible();
+  await expect(page.getByText("付与内容：稼働1時間につき 10pt")).toBeVisible();
+
+  const modal = page.getByRole("dialog", { name: "コンテンツを新規作成" });
+  await modal.locator("select").nth(2).selectOption("achievement");
+  await expect(page.getByText("付与内容：累計10時間達成で 500pt")).toBeVisible();
 
   await page.getByLabel("特定の店舗", { exact: true }).check();
   const roomCheckboxes = page.locator('input[type="checkbox"]');
@@ -25,6 +34,18 @@ test("管理者がプロモの対象店舗を全店舗または複数店舗か�
   await expect(page.getByText("会場：2店舗を選択中", { exact: true })).toBeVisible();
 
   await page.getByRole("button", { name: "キャンセル" }).click();
+});
+
+test("店舗別の旧設定はプロモーション別ポイント設定へ統合される", async ({ page }) => {
+  await login(page, "admin@example.com");
+  await page.waitForURL(/\/admin\/dashboard/, { timeout: 15_000 });
+  await page.goto("/admin/more");
+
+  await expect(page.getByRole("link", { name: /プロモーション別ポイント設定/ })).toBeVisible();
+  await expect(page.getByText("店舗別ポイント設定", { exact: true })).toHaveCount(0);
+
+  await page.goto("/admin/room-point-settings");
+  await expect(page).toHaveURL(/\/admin\/content/);
 });
 
 test("管理者は承認前の申込でも開催会場を確認できる", async ({ page }) => {

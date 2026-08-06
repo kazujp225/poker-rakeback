@@ -12,9 +12,7 @@ import {
   dropLeadingPlayMinutes,
   minutesAtRates,
   reconcileRatePlaySegments,
-  selectRateScopedRule,
 } from "@/lib/points/rate-segments"
-import { pointRuleAppliesToRoom } from "@/lib/points/rule-targets"
 import { getPointRuleTargetRateLabels } from "@/lib/points/rule-rates"
 import { earnedAchievementRewards } from "@/lib/points/campaign-rule-simulator"
 
@@ -350,14 +348,56 @@ async function applySessionPoints(
     orderBy: { createdAt: "asc" },
   })
 
-  // 2. 有効なポイントルールをロード（アクティブなキャンペーンに紐づくもの）
-  const pointRules = await tx.pointRule.findMany({
+  // 2. この稼働日に有効な、承認済みプロモ申込だけをロードする。
+  // 店舗や従来の共通キャンペーンだけを根拠にポイントを付与しない。
+  const sessionDate = session.startedAt.toISOString().slice(0, 10)
+  const promoApplications = await tx.promoApplication.findMany({
     where: {
-      status: "active",
-      campaign: { status: "active" }
+      playerId,
+      adminStatus: "approved",
+      promotionId: { not: null },
+      visitStartDate: { lte: sessionDate },
+      visitEndDate: { gte: sessionDate },
     },
-    include: { campaign: true }
+    include: {
+      promotion: {
+        include: {
+          pointCampaign: {
+            include: {
+              rules: {
+                where: { status: "active" },
+                orderBy: { createdAt: "desc" },
+              },
+            },
+          },
+        },
+      },
+    },
   })
+  const eligiblePromotions = Array.from(
+    promoApplications.reduce((byPromotion: Map<string, any>, application: any) => {
+      const promotion = application.promotion
+      const campaign = promotion?.pointCampaign
+      const appliesToRoom =
+        promotion?.targetAllRooms || promotion?.targetRoomIds.includes(session.roomId)
+      const appliesToDate =
+        campaign && campaign.startDate <= sessionDate && campaign.endDate >= sessionDate
+      if (
+        promotion?.kind === "promo" &&
+        promotion.status === "active" &&
+        campaign?.status === "active" &&
+        appliesToRoom &&
+        appliesToDate &&
+        !byPromotion.has(promotion.id)
+      ) {
+        byPromotion.set(promotion.id, { application, promotion, campaign })
+      }
+      return byPromotion
+    }, new Map<string, any>()).values(),
+  )
+  const promotionRules = eligiblePromotions.flatMap((eligible: any) =>
+    eligible.campaign.rules.map((rule: any) => ({ ...eligible, rule })),
+  )
   // 3. ミッションは全レート共通で、実際にプレイした時間をFIFO消化する。
   const missionResult = calculateSessionPointsV2(
     playMinutes,
@@ -385,40 +425,21 @@ async function applySessionPoints(
     missionResult.totalMissionMinutes,
   )
 
-  // 同じルールへ戻った区間は合算してから丸める。これにより、休憩や
-  // 同一レートへの再移動だけで端数ポイントが失われない。
-  const continuousRules = pointRules.filter(
-    (rule: any) => rule.type === "continuous",
-  )
-  const regularGrantGroups = new Map<
-    string,
-    { rule: any | null; minutes: number }
-  >()
-  for (const segment of regularRateSegments) {
-    const rule = selectRateScopedRule(
-      continuousRules,
-      session.roomId,
-      segment.rateLabel,
-    )
-    const groupKey = rule ? `rule:${rule.id}` : "default"
-    const existing = regularGrantGroups.get(groupKey)
-    if (existing) {
-      existing.minutes += segment.minutes
-    } else {
-      regularGrantGroups.set(groupKey, {
-        rule,
-        minutes: segment.minutes,
-      })
-    }
-  }
-  const regularGrants = [...regularGrantGroups.values()]
-    .map(({ rule, minutes }) =>
-      calculateSessionPointsV2(
-        minutes,
-        [],
-        rule ? [rule] : [],
-      ).regularGrant,
-    )
+  // プロモごとのルールをそれぞれ計算する。同時に複数プロモへ承認済みなら、
+  // 各プロモの設定に基づく台帳を個別に残す。
+  const regularGrants = promotionRules
+    .filter(({ rule }: any) => rule.type === "continuous")
+    .map(({ rule, promotion }: any) => {
+      const targetRateLabels = getPointRuleTargetRateLabels(rule)
+      const minutes = targetRateLabels.length
+        ? minutesAtRates(regularRateSegments, targetRateLabels)
+        : regularRateSegments.reduce(
+            (sum: number, segment: { minutes: number }) => sum + segment.minutes,
+            0,
+          )
+      const grant = calculateSessionPointsV2(minutes, [], [rule]).regularGrant
+      return grant ? { ...grant, promotionTitle: promotion.title } : null
+    })
     .filter(
       (
         grant,
@@ -476,145 +497,109 @@ async function applySessionPoints(
   const expiresAt = new Date(now.getTime() + 365 * 24 * 60 * 60 * 1000)
 
   if (regularGrants.length > 0) {
-    const countryId = session.room.countryId
-
-    let appliedExchangeRate = 1.0
-    let sourceCurrencyCode = session.currentCurrencyCode ?? "JPY"
-
-    if (countryId) {
-      const rate = await tx.exchangeRate.findFirst({
-        where: { countryId, effectiveTo: null },
-        orderBy: { effectiveFrom: "desc" },
-      })
-      if (rate) {
-        appliedExchangeRate = rate.pointsPerCurrencyUnit
-        sourceCurrencyCode = rate.currencyCode
-      }
-    }
-
     for (const regularGrant of regularGrants) {
-      const sourceAmountMinor = regularGrant.points
-      const pointsDelta = Math.round(sourceAmountMinor * appliedExchangeRate)
-
       await tx.pointLedgerEntry.create({
         data: {
           playerId,
           entryType: "grant",
-          pointsDelta,
+          pointsDelta: regularGrant.points,
           balanceAfter: 0,
           relatedSessionId: sessionId,
           relatedRuleId: regularGrant.ruleId ?? undefined,
           status: "pending",
           effectiveAt: now,
           expiresAt,
-          sourceCurrencyCode,
-          sourceAmountMinor,
-          appliedExchangeRate,
+          sourceRoomId: session.roomId,
+          sourceAmountMinor: regularGrant.points,
+          appliedExchangeRate: 1,
+          note: `プロモーション「${regularGrant.promotionTitle}」の稼働ポイント`,
         }
       })
     }
   }
 
-  // 6. 達成報酬型（achievement）の判定とボーナスポイント自動算出
-  const promo = await tx.promoApplication.findFirst({
-    where: { playerId, adminStatus: "approved" },
-    orderBy: { createdAt: "asc" },
-  })
-  const playerObj = await tx.player.findUnique({ where: { id: playerId } })
-  const baseDate = promo ? promo.createdAt : (playerObj?.createdAt || now)
-
-  const diffTime = now.getTime() - baseDate.getTime()
-  const diffDays = Math.floor(diffTime / (24 * 60 * 60 * 1000))
-  const coolIndex = Math.floor(diffDays / 30)
-  const coolStart = new Date(baseDate.getTime() + coolIndex * 30 * 24 * 60 * 60 * 1000)
-  const coolEnd = new Date(baseDate.getTime() + (coolIndex + 1) * 30 * 24 * 60 * 60 * 1000)
-
-  // このクール期間中（[coolStart, coolEnd]）の全セッションの合計稼働時間（分）を取得
-  const sessionsInCool = await tx.session.findMany({
-    where: {
-      playerId,
-      status: { in: ["completed", "force_closed"] },
-      endedAt: {
-        gte: coolStart,
-        lte: coolEnd,
+  // 6. 達成報酬型は、プロモ申請ごとの訪問期間内における対象店舗の累計で判定する。
+  for (const { rule, promotion, application } of promotionRules.filter(
+    ({ rule }: any) => rule.type === "achievement",
+  )) {
+    const visitStart = new Date(`${application.visitStartDate}T00:00:00.000+09:00`)
+    const visitEnd = new Date(`${application.visitEndDate}T23:59:59.999+09:00`)
+    const sessionsInApplication = await tx.session.findMany({
+      where: {
+        playerId,
+        status: { in: ["completed", "force_closed"] },
+        startedAt: { gte: visitStart, lte: visitEnd },
+        ...(promotion.targetAllRooms
+          ? {}
+          : { roomId: { in: promotion.targetRoomIds } }),
       },
-    },
-    select: {
-      roomId: true,
-      endedAt: true,
-      totalPlayMinutes: true,
-      events: {
-        orderBy: [
-          { occurredAt: "asc" },
-          { createdAt: "asc" },
-          { id: "asc" },
-        ],
-        select: {
-          eventType: true,
-          occurredAt: true,
-          rateLabel: true,
+      select: {
+        roomId: true,
+        endedAt: true,
+        totalPlayMinutes: true,
+        events: {
+          orderBy: [
+            { occurredAt: "asc" },
+            { createdAt: "asc" },
+            { id: "asc" },
+          ],
+          select: {
+            eventType: true,
+            occurredAt: true,
+            rateLabel: true,
+          },
         },
       },
-    },
-  })
-  const coolSessionsWithRateSegments = sessionsInCool.map(
-    (coolSession: any) => {
-      const authoritativeMinutes = coolSession.totalPlayMinutes ?? 0
-      return {
-        ...coolSession,
-        authoritativeMinutes,
-        rateSegments: reconcileRatePlaySegments(
-          calculateRatePlaySegments(
-            coolSession.events,
-            coolSession.endedAt ?? now,
-          ),
+    })
+    const applicationSessionsWithRateSegments = sessionsInApplication.map(
+      (applicationSession: any) => {
+        const authoritativeMinutes = applicationSession.totalPlayMinutes ?? 0
+        return {
+          ...applicationSession,
           authoritativeMinutes,
-        ),
-      }
-    },
-  )
-
-  // 達成報酬型（achievement）ルールの判定
-  const achievementRules = pointRules.filter(
-    (rule: any) => rule.type === "achievement",
-  )
-  for (const rule of achievementRules) {
-    const totalCoolPlayMinutes = coolSessionsWithRateSegments
-      .filter((coolSession: any) => {
-        return pointRuleAppliesToRoom(rule, coolSession.roomId)
-      })
-      .reduce(
-        (sum: number, coolSession: any) => {
-          const targetRateLabels = getPointRuleTargetRateLabels(rule)
-          if (targetRateLabels.length === 0) {
-            return sum + coolSession.authoritativeMinutes
-          }
-          return sum + minutesAtRates(
-            coolSession.rateSegments,
-            targetRateLabels,
-          )
-        },
-        0,
-      )
+          rateSegments: reconcileRatePlaySegments(
+            calculateRatePlaySegments(
+              applicationSession.events,
+              applicationSession.endedAt ?? now,
+            ),
+            authoritativeMinutes,
+          ),
+        }
+      },
+    )
+    const totalApplicationPlayMinutes = applicationSessionsWithRateSegments.reduce(
+      (sum: number, applicationSession: any) => {
+        const targetRateLabels = getPointRuleTargetRateLabels(rule)
+        if (targetRateLabels.length === 0) {
+          return sum + applicationSession.authoritativeMinutes
+        }
+        return sum + minutesAtRates(
+          applicationSession.rateSegments,
+          targetRateLabels,
+        )
+      },
+      0,
+    )
 
     const earnedRewards = earnedAchievementRewards(
-      totalCoolPlayMinutes,
+      totalApplicationPlayMinutes,
       rule.params,
     )
     if (earnedRewards.length === 0) continue
 
-    const existingRewards = await tx.pointLedgerEntry.findMany({
+    const allRuleRewards = await tx.pointLedgerEntry.findMany({
       where: {
         playerId,
         entryType: "grant_bonus",
         relatedRuleId: rule.id,
-        createdAt: {
-          gte: coolStart,
-          lte: coolEnd,
-        },
       },
       select: { note: true },
     })
+    const applicationMarker = `[application:${application.id}]`
+    const existingRewards = allRuleRewards.filter(
+      (entry: { note: string | null }) =>
+        !entry.note?.includes("[application:") || entry.note.includes(applicationMarker),
+    )
     const existingKeys = new Set(
       existingRewards.flatMap((entry: { note: string | null }) => {
         const match = entry.note?.match(/\[reward:([^\]]+)\]/)
@@ -644,7 +629,8 @@ async function applySessionPoints(
           status: "pending",
           effectiveAt: now,
           expiresAt,
-          note: `達成報酬: ${reward.label} [reward:${reward.key}]`,
+          sourceRoomId: session.roomId,
+          note: `プロモーション「${promotion.title}」達成報酬: ${reward.label} ${applicationMarker} [reward:${reward.key}]`,
         },
       })
       existingKeys.add(reward.key)

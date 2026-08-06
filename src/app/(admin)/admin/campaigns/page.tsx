@@ -159,13 +159,21 @@ export default function AdminCampaignsPage() {
   const [archiveTarget, setArchiveTarget] = useState<Campaign | null>(null);
   const [duplicateSource, setDuplicateSource] = useState<CampaignWithRules | null>(null);
 
-  // campaign form state
   const [cName, setCName] = useState("");
   const [cDesc, setCDesc] = useState("");
   const [cStart, setCStart] = useState("");
   const [cEnd, setCEnd] = useState("");
   const [duplicateStart, setDuplicateStart] = useState("");
   const [duplicateEnd, setDuplicateEnd] = useState("");
+
+  // edit campaign form state
+  const [editCampaignOpen, setEditCampaignOpen] = useState(false);
+  const [editingCampaign, setEditingCampaign] = useState<CampaignWithRules | null>(null);
+  const [editName, setEditName] = useState("");
+  const [editDesc, setEditDesc] = useState("");
+  const [editStart, setEditStart] = useState("");
+  const [editEnd, setEditEnd] = useState("");
+  const [editStatus, setEditStatus] = useState<Campaign["status"]>("active");
 
   // rule form state
   const [ruleCampaignId, setRuleCampaignId] = useState<string>("");
@@ -401,6 +409,69 @@ export default function AdminCampaignsPage() {
       await loadData();
     } else {
       toast(result.error || "複製に失敗しました", "danger");
+    }
+  }
+
+  function openEditCampaignModal(campaign: CampaignWithRules) {
+    setEditingCampaign(campaign);
+    setEditName(campaign.name);
+    setEditDesc(campaign.description ?? "");
+    setEditStart(campaign.startDate);
+    setEditEnd(campaign.endDate);
+    setEditStatus(campaign.status);
+    setEditCampaignOpen(true);
+  }
+
+  async function handleSaveCampaign() {
+    if (!editingCampaign) return;
+    if (!editName.trim() || !editStart || !editEnd) {
+      toast("名称・開始日・終了日を入力してください", "warning");
+      return;
+    }
+    if (editStart > editEnd) {
+      toast("開始日は終了日以前にしてください", "warning");
+      return;
+    }
+
+    if (localMode) {
+      setState((prev) => ({
+        ...prev,
+        campaigns: prev.campaigns.map((c) =>
+          c.id === editingCampaign.id
+            ? {
+                ...c,
+                name: editName.trim(),
+                description: editDesc.trim() || undefined,
+                startDate: editStart,
+                endDate: editEnd,
+                status: editStatus,
+              }
+            : c,
+        ),
+      }));
+      toast("キャンペーンを更新しました", "success");
+      setEditCampaignOpen(false);
+      setEditingCampaign(null);
+      return;
+    }
+
+    setIsProcessing(true);
+    const result = await updateCampaign(editingCampaign.id, {
+      name: editName.trim(),
+      description: editDesc.trim() || undefined,
+      startDate: editStart,
+      endDate: editEnd,
+      status: editStatus,
+    });
+    setIsProcessing(false);
+
+    if (result.success) {
+      toast("キャンペーンを更新しました", "success");
+      setEditCampaignOpen(false);
+      setEditingCampaign(null);
+      await loadData();
+    } else {
+      toast(result.error || "更新に失敗しました", "danger");
     }
   }
 
@@ -728,12 +799,33 @@ export default function AdminCampaignsPage() {
                     {formatJstDate(c.startDate)} 〜 {formatJstDate(c.endDate)} / ルール{rulesCount}件
                   </p>
                 </button>
-                <div className="mt-3 flex justify-end gap-2">
-                  <Button size="sm" variant="secondary" onClick={() => openDuplicateModal(c)} disabled={isProcessing}>
+                <div className="mt-3 pt-3 border-t border-white/5 flex flex-wrap items-center justify-end gap-1.5">
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    className="!h-7.5 !px-2.5 text-[11px]"
+                    onClick={() => openEditCampaignModal(c)}
+                    disabled={isProcessing}
+                  >
+                    編集
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    className="!h-7.5 !px-2.5 text-[11px]"
+                    onClick={() => openDuplicateModal(c)}
+                    disabled={isProcessing}
+                  >
                     複製
                   </Button>
                   {c.status === "active" && (
-                    <Button size="sm" variant="ghost" onClick={() => setArchiveTarget(c)} disabled={isProcessing}>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="!h-7.5 !px-2.5 text-[11px] text-[#9CA3AF] hover:text-white"
+                      onClick={() => setArchiveTarget(c)}
+                      disabled={isProcessing}
+                    >
                       終了にする
                     </Button>
                   )}
@@ -854,6 +946,59 @@ export default function AdminCampaignsPage() {
             <Input type="date" value={cEnd} onChange={(e) => setCEnd(e.target.value)} disabled={isProcessing} />
           </FormRow>
         </div>
+      </Modal>
+
+      <Modal
+        open={editCampaignOpen}
+        onClose={() => {
+          setEditCampaignOpen(false);
+          setEditingCampaign(null);
+        }}
+        title="キャンペーンを編集"
+        footer={
+          <>
+            <Button
+              variant="ghost"
+              onClick={() => {
+                setEditCampaignOpen(false);
+                setEditingCampaign(null);
+              }}
+              disabled={isProcessing}
+            >
+              キャンセル
+            </Button>
+            <Button onClick={handleSaveCampaign} disabled={isProcessing || !editingCampaign}>
+              保存
+            </Button>
+          </>
+        }
+      >
+        <FormRow>
+          <FieldLabel required>名称</FieldLabel>
+          <Input value={editName} onChange={(e) => setEditName(e.target.value)} disabled={isProcessing} />
+        </FormRow>
+        <FormRow>
+          <FieldLabel>説明</FieldLabel>
+          <Textarea value={editDesc} onChange={(e) => setEditDesc(e.target.value)} disabled={isProcessing} />
+        </FormRow>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 mb-3">
+          <FormRow>
+            <FieldLabel required>開始日</FieldLabel>
+            <Input type="date" value={editStart} onChange={(e) => setEditStart(e.target.value)} disabled={isProcessing} />
+          </FormRow>
+          <FormRow>
+            <FieldLabel required>終了日</FieldLabel>
+            <Input type="date" value={editEnd} onChange={(e) => setEditEnd(e.target.value)} disabled={isProcessing} />
+          </FormRow>
+        </div>
+        <FormRow>
+          <FieldLabel required>ステータス</FieldLabel>
+          <Select value={editStatus} onChange={(e) => setEditStatus(e.target.value as Campaign["status"])} disabled={isProcessing}>
+            <option value="active">実施中 (active)</option>
+            <option value="draft">下書き (draft)</option>
+            <option value="ended">終了 (ended)</option>
+          </Select>
+        </FormRow>
       </Modal>
 
       <Modal

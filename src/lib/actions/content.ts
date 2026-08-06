@@ -4,6 +4,7 @@ import { db } from "@/lib/db"
 import { requireAdmin } from "@/lib/auth/require-role"
 import { revalidatePath } from "next/cache"
 import { z } from "zod"
+import { Prisma } from "@/generated/prisma/client"
 import type { ActionResult } from "./types"
 
 // ---------------------------------------------------------------------------
@@ -26,12 +27,24 @@ export type ContentItem = {
   targetAllRooms: boolean
   targetRoomIds: string[]
   targetRoomNames: string[]
+  pointGrant: PromotionPointGrant | null
   createdBy: string | null
   createdAt: string
   updatedAt: string
 }
 
-function rowToContentItem(row: {
+export type PromotionPointGrant =
+  | {
+      type: "continuous"
+      pointsPerHour: number
+    }
+  | {
+      type: "achievement"
+      requiredHours: number
+      bonusPoints: number
+    }
+
+type ContentRow = {
   id: string
   kind: string
   title: string
@@ -49,7 +62,44 @@ function rowToContentItem(row: {
   createdBy: string | null
   createdAt: Date
   updatedAt: Date
-}, roomNames: Map<string, string>): ContentItem {
+  pointCampaign?: {
+    id: string
+    status: string
+    rules: Array<{
+      type: string
+      params: unknown
+      status: string
+    }>
+  } | null
+}
+
+function numericParam(params: unknown, key: string) {
+  if (!params || typeof params !== "object" || Array.isArray(params)) return 0
+  const value = (params as Record<string, unknown>)[key]
+  const number = typeof value === "number" ? value : Number(value)
+  return Number.isFinite(number) ? number : 0
+}
+
+function pointGrantFromRow(row: ContentRow): PromotionPointGrant | null {
+  const rule = row.pointCampaign?.rules.find((item) => item.status === "active")
+  if (!rule) return null
+  if (rule.type === "achievement") {
+    const requiredHours = numericParam(rule.params, "thresholdMinutes") / 60
+    const bonusPoints = numericParam(rule.params, "bonusPoints")
+    return requiredHours > 0 && bonusPoints > 0
+      ? { type: "achievement", requiredHours, bonusPoints }
+      : null
+  }
+  const intervalMinutes = numericParam(rule.params, "minutesPerPoint")
+  const pointsPerUnit = numericParam(rule.params, "pointsPerUnit")
+  if (intervalMinutes <= 0 || pointsPerUnit <= 0) return null
+  return {
+    type: "continuous",
+    pointsPerHour: Math.round((60 / intervalMinutes) * pointsPerUnit),
+  }
+}
+
+function rowToContentItem(row: ContentRow, roomNames: Map<string, string>): ContentItem {
   return {
     id: row.id,
     kind: (row.kind ?? "promo") as "promo" | "ad",
@@ -66,6 +116,7 @@ function rowToContentItem(row: {
     targetAllRooms: row.targetAllRooms,
     targetRoomIds: row.targetRoomIds,
     targetRoomNames: row.targetRoomIds.map((id) => roomNames.get(id) ?? id),
+    pointGrant: row.kind === "promo" ? pointGrantFromRow(row) : null,
     createdBy: row.createdBy,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
@@ -73,7 +124,7 @@ function rowToContentItem(row: {
 }
 
 async function rowsToContentItems(
-  rows: Parameters<typeof rowToContentItem>[0][],
+  rows: ContentRow[],
 ): Promise<ContentItem[]> {
   const roomIds = Array.from(new Set(rows.flatMap((row) => row.targetRoomIds)))
   const rooms = roomIds.length
@@ -104,6 +155,9 @@ export async function getPublishedContent(): Promise<ContentItem[]> {
         { OR: [{ displayEnd: null }, { displayEnd: { gte: today } }] },
       ],
     },
+    include: {
+      pointCampaign: { include: { rules: { orderBy: { createdAt: "desc" } } } },
+    },
     orderBy: [{ sortOrder: "asc" }, { createdAt: "desc" }],
   })
   return rowsToContentItems(rows)
@@ -121,6 +175,9 @@ export async function getAdminContent(
   await requireAdmin()
   const rows = await db.contentItem.findMany({
     where: filter === "all" ? {} : { status: filter },
+    include: {
+      pointCampaign: { include: { rules: { orderBy: { createdAt: "desc" } } } },
+    },
     orderBy: [{ sortOrder: "asc" }, { createdAt: "desc" }],
   })
   return rowsToContentItems(rows)
@@ -129,6 +186,18 @@ export async function getAdminContent(
 // ---------------------------------------------------------------------------
 // Admin: 新規作成
 // ---------------------------------------------------------------------------
+
+const promotionPointGrantSchema = z.discriminatedUnion("type", [
+  z.object({
+    type: z.literal("continuous"),
+    pointsPerHour: z.number().int().min(1).max(1_000_000),
+  }),
+  z.object({
+    type: z.literal("achievement"),
+    requiredHours: z.number().positive().max(10_000),
+    bonusPoints: z.number().int().min(1).max(100_000_000),
+  }),
+])
 
 const contentSchema = z.object({
   kind: z.enum(["promo", "ad"]),
@@ -153,12 +222,20 @@ const contentSchema = z.object({
   status: z.enum(["draft", "active", "archived"]),
   targetAllRooms: z.boolean().default(true),
   targetRoomIds: z.array(z.string().min(1)).max(100).default([]),
+  pointGrant: promotionPointGrantSchema.optional().nullable(),
 }).superRefine((value, context) => {
   if (value.kind === "promo" && !value.targetAllRooms && value.targetRoomIds.length === 0) {
     context.addIssue({
       code: "custom",
       path: ["targetRoomIds"],
       message: "対象店舗を1店舗以上選択してください",
+    })
+  }
+  if (value.kind === "promo" && !value.pointGrant) {
+    context.addIssue({
+      code: "custom",
+      path: ["pointGrant"],
+      message: "プロモーションのポイント付与設定を入力してください",
     })
   }
 })
@@ -184,35 +261,92 @@ function revalidatePublishedContent() {
   revalidatePath("/player/home")
 }
 
+function campaignStatusForContent(status: ContentInput["status"]) {
+  if (status === "active") return "active" as const
+  if (status === "archived") return "ended" as const
+  return "draft" as const
+}
+
+function pointRuleData(pointGrant: PromotionPointGrant) {
+  if (pointGrant.type === "achievement") {
+    return {
+      type: "achievement" as const,
+      params: {
+        thresholdMinutes: Math.round(pointGrant.requiredHours * 60),
+        bonusPoints: pointGrant.bonusPoints,
+      } satisfies Prisma.InputJsonValue,
+    }
+  }
+  return {
+    type: "continuous" as const,
+    params: {
+      minutesPerPoint: 60,
+      pointsPerUnit: pointGrant.pointsPerHour,
+    } satisfies Prisma.InputJsonValue,
+  }
+}
+
+function campaignDates(input: ContentInput) {
+  return {
+    startDate: input.displayStart || "2000-01-01",
+    endDate: input.displayEnd || "2099-12-31",
+  }
+}
+
 export async function createContent(
   input: ContentInput,
 ): Promise<ActionResult<{ id: string }>> {
   const admin = await requireAdmin()
   const parsed = contentSchema.safeParse(input)
   if (!parsed.success) {
-    return { success: false, error: "入力内容を確認してください" }
+    return { success: false, error: parsed.error.issues[0]?.message ?? "入力内容を確認してください" }
   }
   const d = parsed.data
   try {
     const targets = await normalizeContentTargets(d)
     if (!targets) return { success: false, error: "対象店舗を確認してください" }
-    const item = await db.contentItem.create({
-      data: {
-        kind: d.kind,
-        title: d.title,
-        summary: d.summary || null,
-        body: d.body || null,
-        imageUrl: d.imageUrl || null,
-        linkUrl: null,
-        sponsor: d.sponsor || null,
-        placement: d.placement,
-        displayStart: d.displayStart ? new Date(d.displayStart) : null,
-        displayEnd: d.displayEnd ? new Date(d.displayEnd) : null,
-        sortOrder: d.sortOrder,
-        status: d.status,
-        ...targets,
-        createdBy: admin.id,
-      },
+    const item = await db.$transaction(async (tx) => {
+      const content = await tx.contentItem.create({
+        data: {
+          kind: d.kind,
+          title: d.title,
+          summary: d.summary || null,
+          body: d.body || null,
+          imageUrl: d.imageUrl || null,
+          linkUrl: null,
+          sponsor: d.sponsor || null,
+          placement: d.placement,
+          displayStart: d.displayStart ? new Date(d.displayStart) : null,
+          displayEnd: d.displayEnd ? new Date(d.displayEnd) : null,
+          sortOrder: d.sortOrder,
+          status: d.status,
+          ...targets,
+          createdBy: admin.id,
+        },
+      })
+
+      if (d.kind === "promo" && d.pointGrant) {
+        const rule = pointRuleData(d.pointGrant)
+        const dates = campaignDates(d)
+        await tx.campaign.create({
+          data: {
+            promotionId: content.id,
+            name: content.title,
+            description: "コンテンツ管理で設定するプロモーションポイント",
+            ...dates,
+            status: campaignStatusForContent(d.status),
+            rules: {
+              create: {
+                type: rule.type,
+                params: rule.params,
+                status: "active",
+              },
+            },
+          },
+        })
+      }
+
+      return content
     })
     revalidatePublishedContent()
     return { success: true, data: { id: item.id } }
@@ -232,29 +366,92 @@ export async function updateContent(
   await requireAdmin()
   const parsed = contentSchema.safeParse(input)
   if (!parsed.success) {
-    return { success: false, error: "入力内容を確認してください" }
+    return { success: false, error: parsed.error.issues[0]?.message ?? "入力内容を確認してください" }
   }
   const d = parsed.data
   try {
     const targets = await normalizeContentTargets(d)
     if (!targets) return { success: false, error: "対象店舗を確認してください" }
-    await db.contentItem.update({
-      where: { id },
-      data: {
-        kind: d.kind,
-        title: d.title,
-        summary: d.summary || null,
-        body: d.body || null,
-        imageUrl: d.imageUrl || null,
-        linkUrl: null,
-        sponsor: d.sponsor || null,
-        placement: d.placement,
-        displayStart: d.displayStart ? new Date(d.displayStart) : null,
-        displayEnd: d.displayEnd ? new Date(d.displayEnd) : null,
-        sortOrder: d.sortOrder,
-        status: d.status,
-        ...targets,
-      },
+    await db.$transaction(async (tx) => {
+      await tx.contentItem.update({
+        where: { id },
+        data: {
+          kind: d.kind,
+          title: d.title,
+          summary: d.summary || null,
+          body: d.body || null,
+          imageUrl: d.imageUrl || null,
+          linkUrl: null,
+          sponsor: d.sponsor || null,
+          placement: d.placement,
+          displayStart: d.displayStart ? new Date(d.displayStart) : null,
+          displayEnd: d.displayEnd ? new Date(d.displayEnd) : null,
+          sortOrder: d.sortOrder,
+          status: d.status,
+          ...targets,
+        },
+      })
+
+      const existingCampaign = await tx.campaign.findUnique({
+        where: { promotionId: id },
+        include: { rules: { orderBy: { createdAt: "desc" } } },
+      })
+
+      if (d.kind === "promo" && d.pointGrant) {
+        const dates = campaignDates(d)
+        const campaign = existingCampaign
+          ? await tx.campaign.update({
+              where: { id: existingCampaign.id },
+              data: {
+                name: d.title,
+                ...dates,
+                status: campaignStatusForContent(d.status),
+              },
+            })
+          : await tx.campaign.create({
+              data: {
+                promotionId: id,
+                name: d.title,
+                description: "コンテンツ管理で設定するプロモーションポイント",
+                ...dates,
+                status: campaignStatusForContent(d.status),
+              },
+            })
+
+        const nextRule = pointRuleData(d.pointGrant)
+        const activeRule = existingCampaign?.rules.find((rule) => rule.status === "active")
+        if (activeRule) {
+          await tx.pointRule.update({
+            where: { id: activeRule.id },
+            data: {
+              type: nextRule.type,
+              targetRoomId: null,
+              targetRateLabel: null,
+              targetRateLabels: [],
+              params: nextRule.params,
+              status: "active",
+            },
+          })
+        } else {
+          await tx.pointRule.create({
+            data: {
+              campaignId: campaign.id,
+              type: nextRule.type,
+              params: nextRule.params,
+              status: "active",
+            },
+          })
+        }
+      } else if (existingCampaign) {
+        await tx.campaign.update({
+          where: { id: existingCampaign.id },
+          data: { status: "ended" },
+        })
+        await tx.pointRule.updateMany({
+          where: { campaignId: existingCampaign.id },
+          data: { status: "inactive" },
+        })
+      }
     })
     revalidatePublishedContent()
     return { success: true, data: undefined }
@@ -273,7 +470,13 @@ export async function setContentStatus(
 ): Promise<ActionResult> {
   await requireAdmin()
   try {
-    await db.contentItem.update({ where: { id }, data: { status } })
+    await db.$transaction(async (tx) => {
+      await tx.contentItem.update({ where: { id }, data: { status } })
+      await tx.campaign.updateMany({
+        where: { promotionId: id },
+        data: { status: campaignStatusForContent(status) },
+      })
+    })
     revalidatePublishedContent()
     return { success: true, data: undefined }
   } catch (e) {
@@ -294,4 +497,195 @@ export async function deleteContent(id: string): Promise<ActionResult> {
   } catch (e) {
     return { success: false, error: e instanceof Error ? e.message : "削除に失敗しました" }
   }
+}
+
+export async function getContentItem(id: string): Promise<ContentItem | null> {
+  await requireAdmin()
+  const row = await db.contentItem.findUnique({
+    where: { id },
+    include: {
+      pointCampaign: { include: { rules: { orderBy: { createdAt: "desc" } } } },
+    },
+  })
+  if (!row) return null
+  const items = await rowsToContentItems([row])
+  return items[0]
+}
+
+export type PromoReportRecord = {
+  date: string
+  name: string
+  startTime: string
+  endTime: string
+  playTime: number
+  reward: number
+  roomName: string
+  note: string | null
+}
+
+export type PromoPlayerSummary = {
+  name: string
+  hours: number
+  reward: number
+}
+
+export type PromoReportResponse = {
+  records: PromoReportRecord[]
+  playerSummaries: PromoPlayerSummary[]
+}
+
+export async function getPromoReportData(
+  promotionId: string,
+): Promise<PromoReportResponse> {
+  await requireAdmin()
+
+  // 1. プロモーション・専用ルール・承認済み申込を取得
+  const promo = await db.contentItem.findUnique({
+    where: { id: promotionId },
+    select: {
+      targetAllRooms: true,
+      targetRoomIds: true,
+      pointCampaign: {
+        select: { rules: { select: { id: true } } },
+      },
+      promoApplications: {
+        where: { adminStatus: "approved" },
+        select: {
+          playerId: true,
+          visitStartDate: true,
+          visitEndDate: true,
+        },
+      },
+    },
+  })
+  const ruleIds = promo?.pointCampaign?.rules.map((rule) => rule.id) ?? []
+  if (!promo || promo.promoApplications.length === 0) {
+    return { records: [], playerSummaries: [] }
+  }
+
+  const applicationsByPlayer = new Map<
+    string,
+    Array<{ visitStartDate: string; visitEndDate: string }>
+  >()
+  for (const application of promo.promoApplications) {
+    const rows = applicationsByPlayer.get(application.playerId) ?? []
+    rows.push(application)
+    applicationsByPlayer.set(application.playerId, rows)
+  }
+
+  // 2. 承認済み申込の訪問期間かつ、プロモの対象店舗に該当する稼働だけを取得
+  const candidateSessions = await db.session.findMany({
+    where: {
+      playerId: { in: [...applicationsByPlayer.keys()] },
+      status: { in: ["completed", "force_closed"] },
+      ...(promo.targetAllRooms ? {} : { roomId: { in: promo.targetRoomIds } }),
+    },
+    include: {
+      player: {
+        select: {
+          id: true,
+          realNameAlpha: true,
+          screenName: true,
+        },
+      },
+      room: { select: { name: true } },
+      ledger: {
+        where: {
+          relatedRuleId: { in: ruleIds },
+          entryType: { in: ["grant", "grant_bonus"] },
+          status: "applied",
+        },
+        select: { pointsDelta: true, note: true },
+      },
+    },
+    orderBy: { startedAt: "asc" },
+  })
+  const sessions = candidateSessions.filter((session) => {
+    const sessionDate = session.startedAt.toISOString().slice(0, 10)
+    return applicationsByPlayer.get(session.playerId)?.some(
+      (application) =>
+        application.visitStartDate <= sessionDate && application.visitEndDate >= sessionDate,
+    )
+  })
+
+  // 3. データ整形
+  const formatTime = (d: Date) => {
+    return d.toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit", hour12: false })
+  }
+  const formatDateStr = (d: Date) => {
+    return `${String(d.getMonth() + 1).padStart(2, "0")}/${String(d.getDate()).padStart(2, "0")}`
+  }
+
+  const records: PromoReportRecord[] = sessions.map((s) => {
+    const reward = s.ledger.reduce((sum, entry) => sum + entry.pointsDelta, 0)
+    const note = s.ledger[0]?.note ?? null
+    const name = s.player.realNameAlpha || s.player.screenName
+
+    return {
+      date: formatDateStr(s.startedAt),
+      name,
+      startTime: formatTime(s.startedAt),
+      endTime: s.endedAt ? formatTime(s.endedAt) : "-",
+      playTime: s.totalPlayMinutes ? s.totalPlayMinutes / 60 : 0,
+      reward,
+      roomName: s.room.name,
+      note,
+    }
+  })
+
+  // 4. プレイヤー別集計データ。達成報酬はセッション非依存のため専用台帳から合算する。
+  const summaryMap = new Map<
+    string,
+    { playerId: string; hours: number; reward: number }
+  >()
+
+  sessions.forEach((session, index) => {
+    const record = records[index]
+    const current = summaryMap.get(session.playerId) || {
+      playerId: session.playerId,
+      hours: 0,
+      reward: 0,
+    }
+    summaryMap.set(session.playerId, {
+      ...current,
+      hours: current.hours + record.playTime,
+      reward: current.reward + record.reward,
+    })
+  })
+
+  const achievementRewards = ruleIds.length
+    ? await db.pointLedgerEntry.groupBy({
+        by: ["playerId"],
+        where: {
+          playerId: { in: [...applicationsByPlayer.keys()] },
+          relatedRuleId: { in: ruleIds },
+          entryType: "grant_bonus",
+          status: "applied",
+        },
+        _sum: { pointsDelta: true },
+      })
+    : []
+  for (const reward of achievementRewards) {
+    const current = summaryMap.get(reward.playerId)
+    if (current) {
+      current.reward += reward._sum.pointsDelta ?? 0
+    }
+  }
+
+  const playerNames = new Map(
+    sessions.map((session) => [
+      session.playerId,
+      session.player.realNameAlpha || session.player.screenName,
+    ]),
+  )
+
+  const playerSummaries: PromoPlayerSummary[] = Array.from(summaryMap.entries()).map(
+    ([playerId, data]) => ({
+      name: playerNames.get(playerId) ?? playerId,
+      hours: data.hours,
+      reward: data.reward,
+    }),
+  ).sort((a, b) => b.hours - a.hours)
+
+  return { records, playerSummaries }
 }

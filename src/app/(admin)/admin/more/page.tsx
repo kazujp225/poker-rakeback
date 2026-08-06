@@ -11,6 +11,7 @@ const sections: { title: string; items: Item[] }[] = [
   {
     title: "運用",
     items: [
+      { href: "/admin/active-sessions", label: "稼動の強制終了", description: "誤って稼働中のセッションを確認して強制終了" },
       { href: "/admin/promo-applications", label: "プロモ申請承認", description: "本名・パスポート画像・航空券画像を確認して承認" },
       { href: "/admin/session-corrections", label: "稼働時間修正申請", description: "開始・休憩・終了時刻の修正申請を比較して承認" },
       { href: "/admin/point-purchases", label: "ポイント決済履歴", description: "全店舗のQR会計を確認" },
@@ -30,8 +31,7 @@ const sections: { title: string; items: Item[] }[] = [
   {
     title: "ポイント設計",
     items: [
-      { href: "/admin/room-point-settings", label: "店舗別ポイント設定", description: "店舗ごとの時間あたり付与ポイントを設定" },
-      { href: "/admin/campaigns", label: "キャンペーン/ルール", description: "継続付与型・達成報酬型のルール" },
+      { href: "/admin/content", label: "プロモーション別ポイント設定", description: "プロモ作成時に、そのプロモ専用の付与方式とポイント数を設定" },
       { href: "/admin/exchange-rates", label: "換算レート", description: "地域通貨→円建てポイント" },
       { href: "/admin/store-products", label: "店舗商品一覧", description: "各店舗が登録した宿泊・食事などの商品を監査" },
     ],

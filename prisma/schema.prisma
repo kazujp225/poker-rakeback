@@ -99,15 +99,15 @@ model Player {
   createdAt         DateTime  @default(now())
   updatedAt         DateTime  @updatedAt
 
-  sessions          Session[]
-  ledger            PointLedgerEntry[]
-  allocations       UnapprovedPointAllocation[]
-  kycVerifications  KycVerification[]
-  promoApplications PromoApplication[]
-  exchangeRequests  PointExchangeRequest[]
-  playerCards       PlayerCard[]
-  pointPurchases    PointPurchase[]
-  paymentQrTokens   PaymentQrToken[]
+  sessions           Session[]
+  ledger             PointLedgerEntry[]
+  allocations        UnapprovedPointAllocation[]
+  kycVerifications   KycVerification[]
+  promoApplications  PromoApplication[]
+  exchangeRequests   PointExchangeRequest[]
+  playerCards        PlayerCard[]
+  pointPurchases     PointPurchase[]
+  paymentQrTokens    PaymentQrToken[]
   favoritePromotions FavoritePromotion[]
 
   @@map("players")
@@ -209,6 +209,7 @@ model SessionEvent {
 
 model Campaign {
   id          String   @id @default(cuid())
+  promotionId String?  @unique
   name        String
   description String?
   startDate   String // YYYY-MM-DD
@@ -216,7 +217,8 @@ model Campaign {
   status      String   @default("draft") // draft | active | ended
   createdAt   DateTime @default(now())
 
-  rules PointRule[]
+  promotion ContentItem? @relation(fields: [promotionId], references: [id], onDelete: SetNull)
+  rules     PointRule[]
 
   @@map("campaigns")
 }
@@ -406,27 +408,28 @@ model ContactInquiry {
 }
 
 model ContentItem {
-  id           String    @id @default(cuid())
-  kind         String    @default("promo") // promo | ad
-  title        String
-  summary      String?
-  body         String?
-  imageUrl     String?
-  linkUrl      String?
-  sponsor      String?
-  placement    String    @default("inline") // top_hero | inline
-  displayStart DateTime?
-  displayEnd   DateTime?
-  sortOrder    Int       @default(1)
-  status       String    @default("draft") // draft | active | archived
-  targetAllRooms Boolean @default(true)
-  targetRoomIds  String[] @default([])
-  createdBy    String?
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
+  id             String    @id @default(cuid())
+  kind           String    @default("promo") // promo | ad
+  title          String
+  summary        String?
+  body           String?
+  imageUrl       String?
+  linkUrl        String?
+  sponsor        String?
+  placement      String    @default("inline") // top_hero | inline
+  displayStart   DateTime?
+  displayEnd     DateTime?
+  sortOrder      Int       @default(1)
+  status         String    @default("draft") // draft | active | archived
+  targetAllRooms Boolean   @default(true)
+  targetRoomIds  String[]  @default([])
+  createdBy      String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
 
   promoApplications PromoApplication[]
   favorites         FavoritePromotion[]
+  pointCampaign     Campaign?
 
   @@index([status, sortOrder])
   @@map("content_items")

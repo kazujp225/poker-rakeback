@@ -387,7 +387,15 @@ export default function AdminDashboardPage() {
 
   return (
     <PageContainer>
-      <PageHeader title="ダッシュボード" description="全体サマリーと直近の動き" />
+      <PageHeader
+        title="ダッシュボード"
+        description="全体サマリーと直近の動き"
+        actions={
+          <Link href="/admin/active-sessions">
+            <Button size="sm" variant="danger">稼動の強制終了</Button>
+          </Link>
+        }
+      />
 
       <div className="mb-8 grid grid-cols-2 gap-3 sm:grid-cols-3">
         <StatCard
@@ -686,14 +694,27 @@ function PromotionSummaryCard({
           </button>
         ))}
       </div>
-      <button
-        type="button"
-        aria-haspopup="dialog"
-        onClick={() => onOpen("all")}
-        className="mt-3 whitespace-nowrap text-[11px] font-bold text-[#6B7280] transition-colors hover:text-[#E5E7EB]"
-      >
-        全参加者一覧を見る →
-      </button>
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          onClick={() => onOpen("all")}
+          className="whitespace-nowrap text-[11px] font-bold text-[#6B7280] transition-colors hover:text-[#E5E7EB]"
+        >
+          全参加者一覧を見る →
+        </button>
+        {promotion.promotionId && (
+          <>
+            <span className="text-[#374151]">|</span>
+            <Link
+              href={`/admin/content/${promotion.promotionId}/report`}
+              className="whitespace-nowrap text-[11px] font-bold text-[#ff007f] transition-colors hover:text-[#ff3399]"
+            >
+              稼働レポートを見る →
+            </Link>
+          </>
+        )}
+      </div>
     </section>
   );
 }

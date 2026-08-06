@@ -428,6 +428,41 @@ async function main() {
     },
   })
 
+  // -----------------------------------------------------------------------
+  // Content Items (Promotions)
+  // -----------------------------------------------------------------------
+  await prisma.contentItem.upsert({
+    where: { id: "promo-bokutotei" },
+    update: {},
+    create: {
+      id: "promo-bokutotei",
+      kind: "promo",
+      title: "木兎邸のプロモ",
+      summary: "木兎邸の稼働に対するスペシャルボーナス",
+      body: "スプレッドシートで管理されている実績を集計表示するプロモです。",
+      placement: "inline",
+      status: "active",
+      sortOrder: 1,
+    },
+  })
+
+  // 新規環境では標準ルールを木兎邸プロモ専用として紐づける。
+  // マイグレーションで既に専用キャンペーンが作成済みの場合は維持する。
+  const linkedPromoCampaign = await prisma.campaign.findUnique({
+    where: { promotionId: "promo-bokutotei" },
+    select: { id: true },
+  })
+  if (!linkedPromoCampaign) {
+    await prisma.campaign.update({
+      where: { id: campaign.id },
+      data: {
+        promotionId: "promo-bokutotei",
+        name: "木兎邸のプロモ",
+        description: "コンテンツ管理で設定するプロモーションポイント",
+      },
+    })
+  }
+
   console.info("Seed completed successfully")
 }
 

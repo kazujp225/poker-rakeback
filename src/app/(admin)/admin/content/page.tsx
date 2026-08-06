@@ -8,6 +8,7 @@ import {
   type DragEvent,
 } from "react";
 import { useSession } from "next-auth/react";
+import Link from "next/link";
 import {
   getAdminContent,
   createContent,
@@ -15,6 +16,7 @@ import {
   setContentStatus,
   deleteContent,
   type ContentItem,
+  type PromotionPointGrant,
 } from "@/lib/actions/content";
 import { getRooms } from "@/lib/actions/master";
 import { PageContainer, PageHeader } from "@/components/ui/page";
@@ -111,6 +113,7 @@ type FormValues = {
   status: "draft" | "active" | "archived";
   targetAllRooms: boolean;
   targetRoomIds: string[];
+  pointGrant: PromotionPointGrant;
 };
 
 const EMPTY_FORM: FormValues = {
@@ -127,6 +130,7 @@ const EMPTY_FORM: FormValues = {
   status: "active",
   targetAllRooms: true,
   targetRoomIds: [],
+  pointGrant: { type: "continuous", pointsPerHour: 10 },
 };
 
 function itemToForm(item: ContentItem): FormValues {
@@ -144,6 +148,7 @@ function itemToForm(item: ContentItem): FormValues {
     status: item.status,
     targetAllRooms: item.targetAllRooms,
     targetRoomIds: item.targetRoomIds,
+    pointGrant: item.pointGrant ?? { type: "continuous", pointsPerHour: 10 },
   };
 }
 
@@ -334,9 +339,10 @@ function ContentForm({
       </FormRow>
 
       {values.kind === "promo" && (
-        <FormRow>
-          <FieldLabel required>対象店舗（開催会場）</FieldLabel>
-          <div className="overflow-hidden rounded-[3px] border border-[#374151] bg-[#111418]">
+        <div className="space-y-4">
+          <FormRow>
+            <FieldLabel required>対象店舗（開催会場）</FieldLabel>
+            <div className="overflow-hidden rounded-[3px] border border-[#374151] bg-[#111418]">
             <div className="grid gap-2 border-b border-[#2A2E36] p-3 sm:grid-cols-2">
               <label className="flex cursor-pointer items-center gap-3 rounded-[3px] bg-[#22262E] px-3 py-3">
                 <input
@@ -394,15 +400,111 @@ function ContentForm({
                 )}
               </div>
             )}
+            </div>
+            <p className="mt-1 text-[11px] text-[#6B7280]">
+              {values.targetAllRooms
+                ? "会場：全店舗"
+                : values.targetRoomIds.length > 0
+                  ? `会場：${values.targetRoomIds.length}店舗を選択中`
+                  : "開催する店舗を1店舗以上選択してください"}
+            </p>
+          </FormRow>
+
+          <div className="rounded-[3px] border border-[#ff007f66] bg-[#ff007f0d] p-4">
+            <div className="mb-3">
+              <div className="text-[13px] font-black text-[#ff4fa7]">
+                このプロモーションのポイント付与
+              </div>
+              <p className="mt-1 text-[11px] leading-5 text-[#9CA3AF]">
+                店舗共通ではなく、このプロモに申し込み、承認されたプレイヤーの稼働だけに適用します。
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <FormRow>
+                <FieldLabel required>付与方式</FieldLabel>
+                <Select
+                  value={values.pointGrant.type}
+                  onChange={(event) => {
+                    const type = event.target.value as PromotionPointGrant["type"];
+                    set(
+                      "pointGrant",
+                      type === "continuous"
+                        ? { type: "continuous", pointsPerHour: 10 }
+                        : { type: "achievement", requiredHours: 10, bonusPoints: 500 },
+                    );
+                  }}
+                >
+                  <option value="continuous">稼働時間に応じて付与</option>
+                  <option value="achievement">必要時間の達成時に一括付与</option>
+                </Select>
+              </FormRow>
+
+              {values.pointGrant.type === "continuous" ? (
+                <FormRow>
+                  <FieldLabel required>1時間あたりの付与ポイント</FieldLabel>
+                  <Input
+                    type="number"
+                    min={1}
+                    step={1}
+                    value={values.pointGrant.pointsPerHour}
+                    onChange={(event) =>
+                      set("pointGrant", {
+                        type: "continuous",
+                        pointsPerHour: Number(event.target.value),
+                      })
+                    }
+                  />
+                </FormRow>
+              ) : (
+                <>
+                  <FormRow>
+                    <FieldLabel required>達成に必要な稼働時間</FieldLabel>
+                    <Input
+                      type="number"
+                      min={0.5}
+                      step={0.5}
+                      value={values.pointGrant.requiredHours}
+                      onChange={(event) =>
+                        set("pointGrant", {
+                          type: "achievement",
+                          requiredHours: Number(event.target.value),
+                          bonusPoints: values.pointGrant.type === "achievement"
+                            ? values.pointGrant.bonusPoints
+                            : 500,
+                        })
+                      }
+                    />
+                  </FormRow>
+                  <FormRow>
+                    <FieldLabel required>達成時の付与ポイント</FieldLabel>
+                    <Input
+                      type="number"
+                      min={1}
+                      step={1}
+                      value={values.pointGrant.bonusPoints}
+                      onChange={(event) =>
+                        set("pointGrant", {
+                          type: "achievement",
+                          requiredHours: values.pointGrant.type === "achievement"
+                            ? values.pointGrant.requiredHours
+                            : 10,
+                          bonusPoints: Number(event.target.value),
+                        })
+                      }
+                    />
+                  </FormRow>
+                </>
+              )}
+            </div>
+
+            <div className="mt-3 rounded-[2px] bg-[#00000066] px-3 py-2 text-[12px] font-bold text-[#F9A8D4]">
+              {values.pointGrant.type === "continuous"
+                ? `付与内容：稼働1時間につき ${values.pointGrant.pointsPerHour || 0}pt`
+                : `付与内容：累計${values.pointGrant.requiredHours || 0}時間達成で ${values.pointGrant.bonusPoints || 0}pt`}
+            </div>
           </div>
-          <p className="mt-1 text-[11px] text-[#6B7280]">
-            {values.targetAllRooms
-              ? "会場：全店舗"
-              : values.targetRoomIds.length > 0
-                ? `会場：${values.targetRoomIds.length}店舗を選択中`
-                : "開催する店舗を1店舗以上選択してください"}
-          </p>
-        </FormRow>
+        </div>
       )}
 
       {/* 要約 */}
@@ -577,6 +679,19 @@ export default function AdminContentPage() {
       toast("対象店舗を1店舗以上選択してください", "warning");
       return false;
     }
+    if (values.kind === "promo") {
+      if (values.pointGrant.type === "continuous" && values.pointGrant.pointsPerHour <= 0) {
+        toast("1時間あたりの付与ポイントを1以上で入力してください", "warning");
+        return false;
+      }
+      if (
+        values.pointGrant.type === "achievement" &&
+        (values.pointGrant.requiredHours <= 0 || values.pointGrant.bonusPoints <= 0)
+      ) {
+        toast("達成に必要な稼働時間と付与ポイントを入力してください", "warning");
+        return false;
+      }
+    }
     return true;
   }
 
@@ -687,6 +802,7 @@ export default function AdminContentPage() {
               <TH>タイトル</TH>
               <TH>種別</TH>
               <TH className="hidden md:table-cell">対象店舗</TH>
+              <TH className="hidden lg:table-cell">ポイント付与</TH>
               <TH className="hidden sm:table-cell">配置</TH>
               <TH className="hidden md:table-cell">表示期間</TH>
               <TH className="hidden sm:table-cell text-center">並び</TH>
@@ -696,7 +812,7 @@ export default function AdminContentPage() {
           </THead>
           <TBody>
             {items.length === 0 && (
-              <EmptyRow colSpan={8}>コンテンツがありません</EmptyRow>
+              <EmptyRow colSpan={9}>コンテンツがありません</EmptyRow>
             )}
             {items.map((item) => (
               <TR key={item.id}>
@@ -730,6 +846,15 @@ export default function AdminContentPage() {
                         : item.targetRoomNames.join("、") || "未設定（編集してください）"}
                   </span>
                 </TD>
+                <TD className="hidden lg:table-cell">
+                  <span className="text-[11px] font-bold text-[#F9A8D4]">
+                    {item.kind === "ad" || !item.pointGrant
+                      ? "-"
+                      : item.pointGrant.type === "continuous"
+                        ? `1時間ごと ${item.pointGrant.pointsPerHour}pt`
+                        : `${item.pointGrant.requiredHours}時間達成 ${item.pointGrant.bonusPoints}pt`}
+                  </span>
+                </TD>
                 <TD className="hidden sm:table-cell text-[12px]">{PLACEMENT_LABELS[item.placement]}</TD>
                 <TD className="hidden md:table-cell text-[12px] tabular-nums">
                   {formatDate(item.displayStart)} 〜 {formatDate(item.displayEnd)}
@@ -742,6 +867,16 @@ export default function AdminContentPage() {
                 </TD>
                 <TD className="text-right">
                   <div className="flex justify-end items-center gap-1">
+                    {item.kind === "promo" && (
+                      <Link href={`/admin/content/${item.id}/report`}>
+                        <button
+                          className="rounded px-2 py-1 text-[11px] font-bold transition-colors hover:bg-[#ff007f]/20 disabled:opacity-40"
+                          style={{ background: "rgba(255, 0, 127, 0.12)", color: "#ff007f" }}
+                        >
+                          レポート
+                        </button>
+                      </Link>
+                    )}
                     {item.status !== "active" && (
                       <button
                         className="rounded px-2 py-1 text-[11px] font-bold transition-colors hover:bg-[#1e8c4a] disabled:opacity-40"

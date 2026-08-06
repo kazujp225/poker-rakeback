@@ -89,6 +89,7 @@ export async function getCampaigns() {
     throw new Error("この操作の権限がありません")
   }
   return db.campaign.findMany({
+    where: { promotionId: null },
     include: {
       rules: true,
     },
