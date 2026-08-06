@@ -274,7 +274,7 @@ export default function PromotionDetailPage({
       .then((r) => r.ok ? r.json() : null)
       .then((data: Promotion | null) => {
         setDbItem(data
-          ? { ...data, imageKey: data.imageKey ?? undefined, linkUrl: data.linkUrl ?? undefined, sponsorName: data.sponsorName ?? undefined }
+          ? { ...data, imageKey: data.imageKey ?? undefined, sponsorName: data.sponsorName ?? undefined }
           : null
         );
       })

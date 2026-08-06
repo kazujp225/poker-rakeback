@@ -23,7 +23,6 @@ export default function TopPage() {
           const normalized = data.map((item) => ({
             ...item,
             imageKey: item.imageKey ?? undefined,
-            linkUrl: item.linkUrl ?? undefined,
             sponsorName: item.sponsorName ?? undefined,
           }));
           setDbPromos(normalized);

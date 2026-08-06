@@ -29,7 +29,6 @@ export default function AdminPromotionsPage() {
   const [title, setTitle] = useState("");
   const [summary, setSummary] = useState("");
   const [body, setBody] = useState("");
-  const [linkUrl, setLinkUrl] = useState("");
   const [imageKey, setImageKey] = useState("");
   const [sponsorName, setSponsorName] = useState("");
   const [placement, setPlacement] = useState<Placement>("top_hero");
@@ -46,7 +45,6 @@ export default function AdminPromotionsPage() {
     setTitle("");
     setSummary("");
     setBody("");
-    setLinkUrl("");
     setImageKey("");
     setSponsorName("");
     setPlacement("top_hero");
@@ -70,7 +68,6 @@ export default function AdminPromotionsPage() {
     setTitle(p.title);
     setSummary(p.summary ?? "");
     setBody(p.body ?? "");
-    setLinkUrl(p.linkUrl ?? "");
     setImageKey(p.imageKey ?? "");
     setSponsorName(p.sponsorName ?? "");
     setPlacement(p.placement);
@@ -108,7 +105,6 @@ export default function AdminPromotionsPage() {
       summary: summary.trim() || undefined,
       body: body.trim() || undefined,
       imageKey: imageKey.trim() || undefined,
-      linkUrl: linkUrl.trim() || undefined,
       sponsorName: sponsorName.trim() || undefined,
       placement,
       displayStart,
@@ -149,7 +145,6 @@ export default function AdminPromotionsPage() {
               summary: summary.trim() || undefined,
               body: body.trim() || undefined,
               imageKey: imageKey.trim() || undefined,
-              linkUrl: linkUrl.trim() || undefined,
               sponsorName: sponsorName.trim() || undefined,
               placement,
               displayStart,
@@ -359,24 +354,14 @@ export default function AdminPromotionsPage() {
             placeholder="プロモ申込（管理者承認）が完了していること&#10;必要に応じて対象店舗のプレイヤーズカード番号を登録"
           />
         </FormRow>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <FormRow>
-            <FieldLabel>画像キー</FieldLabel>
-            <Input
-              value={imageKey}
-              onChange={(e) => setImageKey(e.target.value)}
-              placeholder="s3/public/promo/xxx.jpg"
-            />
-          </FormRow>
-          <FormRow>
-            <FieldLabel>リンクURL</FieldLabel>
-            <Input
-              value={linkUrl}
-              onChange={(e) => setLinkUrl(e.target.value)}
-              placeholder="https://..."
-            />
-          </FormRow>
-        </div>
+        <FormRow>
+          <FieldLabel>画像キー</FieldLabel>
+          <Input
+            value={imageKey}
+            onChange={(e) => setImageKey(e.target.value)}
+            placeholder="s3/public/promo/xxx.jpg"
+          />
+        </FormRow>
         <FormRow>
           <FieldLabel required={kind === "ad"}>スポンサー名（広告枠は必須）</FieldLabel>
           <Input

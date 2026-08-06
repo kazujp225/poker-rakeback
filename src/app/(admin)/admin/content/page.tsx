@@ -103,7 +103,6 @@ type FormValues = {
   summary: string;
   body: string;
   imageUrl: string;
-  linkUrl: string;
   sponsor: string;
   placement: "top_hero" | "inline";
   displayStart: string;
@@ -120,7 +119,6 @@ const EMPTY_FORM: FormValues = {
   summary: "",
   body: "",
   imageUrl: "",
-  linkUrl: "",
   sponsor: "",
   placement: "inline",
   displayStart: "",
@@ -138,7 +136,6 @@ function itemToForm(item: ContentItem): FormValues {
     summary: item.summary ?? "",
     body: item.body ?? "",
     imageUrl: item.imageUrl ?? "",
-    linkUrl: item.linkUrl ?? "",
     sponsor: item.sponsor ?? "",
     placement: item.placement,
     displayStart: item.displayStart ?? "",
@@ -439,16 +436,6 @@ function ContentForm({
           set("imageUrl", "");
         }}
       />
-
-      <FormRow>
-        <FieldLabel>リンク先URL</FieldLabel>
-        <Input
-          value={values.linkUrl}
-          onChange={(e) => set("linkUrl", e.target.value)}
-          placeholder="https://..."
-          type="url"
-        />
-      </FormRow>
 
       {/* スポンサー名 + 配置 */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

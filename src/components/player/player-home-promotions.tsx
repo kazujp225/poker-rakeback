@@ -44,7 +44,7 @@ function formatDate(value: string | undefined) {
 }
 
 function contentHref(item: Promotion) {
-  return item.linkUrl || `/promotions/${item.id}`;
+  return `/promotions/${item.id}`;
 }
 
 function promotionVenue(item: Promotion) {
@@ -64,7 +64,6 @@ function normalizePublishedItem(item: Promotion): Promotion {
   return {
     ...item,
     imageKey: item.imageKey ?? undefined,
-    linkUrl: item.linkUrl ?? undefined,
     sponsorName: item.sponsorName ?? undefined,
     summary: item.summary ?? undefined,
     body: item.body ?? undefined,

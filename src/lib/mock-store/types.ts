@@ -336,7 +336,6 @@ export type Promotion = {
   summary?: string;          // カード用の短文（body の要約）
   body?: string;             // 詳細ページ本文（改行含む）
   imageKey?: string;
-  linkUrl?: string;
   sponsorName?: string;
   placement: "top_hero" | "inline" | "sidebar";
   displayStart: string;

@@ -25,7 +25,7 @@ export function InlineAdCard({ ad }: { ad: Promotion }) {
         </div>
 
         <Link
-          href={ad.linkUrl ?? `/promotions/${ad.id}`}
+          href={`/promotions/${ad.id}`}
           className="block px-3 pb-3"
         >
           <div className="overflow-hidden rounded-[4px] border" style={{ borderColor: "rgba(255,255,255,0.05)" }}>

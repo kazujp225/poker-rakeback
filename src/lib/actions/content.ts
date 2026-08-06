@@ -17,7 +17,6 @@ export type ContentItem = {
   summary: string | null
   body: string | null
   imageUrl: string | null
-  linkUrl: string | null
   sponsor: string | null
   placement: "top_hero" | "inline"
   displayStart: string | null
@@ -39,7 +38,6 @@ function rowToContentItem(row: {
   summary: string | null
   body: string | null
   imageUrl: string | null
-  linkUrl: string | null
   sponsor: string | null
   placement: string
   displayStart: Date | null
@@ -59,7 +57,6 @@ function rowToContentItem(row: {
     summary: row.summary,
     body: row.body,
     imageUrl: row.imageUrl,
-    linkUrl: row.linkUrl,
     sponsor: row.sponsor,
     placement: (row.placement ?? "inline") as "top_hero" | "inline",
     displayStart: row.displayStart ? row.displayStart.toISOString().slice(0, 10) : null,
@@ -148,7 +145,6 @@ const contentSchema = z.object({
       "画像URLが不正です",
     )
     .optional(),
-  linkUrl: z.string().url().optional().or(z.literal("")),
   sponsor: z.string().max(80).optional(),
   placement: z.enum(["top_hero", "inline"]),
   displayStart: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().or(z.literal("")),
@@ -207,7 +203,7 @@ export async function createContent(
         summary: d.summary || null,
         body: d.body || null,
         imageUrl: d.imageUrl || null,
-        linkUrl: d.linkUrl || null,
+        linkUrl: null,
         sponsor: d.sponsor || null,
         placement: d.placement,
         displayStart: d.displayStart ? new Date(d.displayStart) : null,
@@ -250,7 +246,7 @@ export async function updateContent(
         summary: d.summary || null,
         body: d.body || null,
         imageUrl: d.imageUrl || null,
-        linkUrl: d.linkUrl || null,
+        linkUrl: null,
         sponsor: d.sponsor || null,
         placement: d.placement,
         displayStart: d.displayStart ? new Date(d.displayStart) : null,

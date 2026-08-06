@@ -69,7 +69,7 @@ export function MobileAdBanner({ ads }: { ads: Promotion[] }) {
         </div>
 
         <Link
-          href={current.linkUrl ?? `/promotions/${current.id}`}
+          href={`/promotions/${current.id}`}
           className="block px-3 pb-3"
         >
           <div className="overflow-hidden rounded-[4px] border" style={{ borderColor: "rgba(36,25,22,0.12)" }}>

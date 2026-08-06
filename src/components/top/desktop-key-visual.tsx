@@ -52,7 +52,7 @@ export function DesktopKeyVisual({
             {visibleAds.map((ad) => (
               <Link
                 key={ad.id}
-                href={ad.linkUrl ?? promotionHref(ad)}
+                href={promotionHref(ad)}
                 className="block overflow-hidden rounded-[4px] border bg-transparent transition-shadow hover:shadow-md"
                 style={{ borderColor: BORDER }}
               >

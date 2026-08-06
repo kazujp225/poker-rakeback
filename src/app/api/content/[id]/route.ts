@@ -53,7 +53,6 @@ export async function GET(
       summary: row.summary ?? null,
       body: row.body ?? null,
       imageKey: row.imageUrl ?? null,
-      linkUrl: row.linkUrl ?? null,
       sponsorName: row.sponsor ?? null,
       placement: row.placement as "top_hero" | "inline",
       displayStart: row.displayStart ? row.displayStart.toISOString().slice(0, 10) : "",
