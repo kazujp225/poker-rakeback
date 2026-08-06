@@ -236,10 +236,11 @@ export function PlayerAccountOverview() {
         <button
           type="button"
           onClick={() => setContactOpen(true)}
-          className="mt-4 inline-flex min-h-10 items-center justify-center rounded-full border px-5 text-[12px] font-black transition-opacity hover:opacity-80"
-          style={{ borderColor: BORDER, background: "transparent", color: INK }}
+          className="mt-5 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full border-2 px-6 text-[14px] font-black tracking-[0.04em] shadow-[0_10px_30px_rgba(232,25,44,0.28)] transition-all hover:-translate-y-0.5 hover:brightness-110 sm:w-auto"
+          style={{ borderColor: PINK, background: PINK, color: "#FFF8F6" }}
         >
-          お問い合わせ
+          <span aria-hidden="true" className="text-[17px]">✉</span>
+          管理者へお問い合わせ
         </button>
       </div>
 
