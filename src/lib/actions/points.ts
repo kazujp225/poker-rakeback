@@ -65,6 +65,7 @@ export type AdminPointEntry = {
   entryType: string
   pointsDelta: number
   balanceAfter: number
+  currentBalance: number
   status: string
   note: string | null
   createdAt: string
@@ -98,6 +99,17 @@ export async function getAdminPointEntries(
     },
   })
 
+  const uniquePlayerIds = [...new Set(entries.map((entry) => entry.playerId))]
+  const balances = await Promise.all(
+    uniquePlayerIds.map(async (playerId) => ({
+      playerId,
+      balance: await calculatePlayerBalance(db, playerId),
+    })),
+  )
+  const balanceByPlayerId = new Map(
+    balances.map(({ playerId, balance }) => [playerId, balance]),
+  )
+
   return entries.map((e) => ({
     id: e.id,
     playerId: e.playerId,
@@ -107,6 +119,7 @@ export async function getAdminPointEntries(
     entryType: e.entryType,
     pointsDelta: e.pointsDelta,
     balanceAfter: e.balanceAfter,
+    currentBalance: balanceByPlayerId.get(e.playerId) ?? 0,
     status: e.status,
     note: e.note,
     createdAt: e.createdAt.toISOString(),

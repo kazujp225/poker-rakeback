@@ -50,7 +50,9 @@ export default function SessionIndexPage() {
   const [history, setHistory] = useState<SessionHistory>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [correctionTarget, setCorrectionTarget] = useState<SessionHistory[number] | null>(null);
+  const [requestedStartAt, setRequestedStartAt] = useState("");
   const [requestedEndAt, setRequestedEndAt] = useState("");
+  const [requestedBreakMinutes, setRequestedBreakMinutes] = useState(0);
   const [correctionReason, setCorrectionReason] = useState("");
   const [isSubmittingCorrection, setIsSubmittingCorrection] = useState(false);
 
@@ -92,22 +94,26 @@ export default function SessionIndexPage() {
 
   function openCorrectionRequest(session: SessionHistory[number]) {
     setCorrectionTarget(session);
+    setRequestedStartAt(isoToLocalInput(session.startedAt));
     setRequestedEndAt(
       isoToLocalInput(session.endedAt ?? new Date()),
     );
+    setRequestedBreakMinutes(session.totalBreakMinutes ?? 0);
     setCorrectionReason("");
   }
 
   async function submitCorrectionRequest() {
-    if (!correctionTarget || !requestedEndAt) {
-      toast("修正後の終了時刻を入力してください", "warning");
+    if (!correctionTarget || !requestedStartAt || !requestedEndAt) {
+      toast("修正後の開始・終了時刻を入力してください", "warning");
       return;
     }
 
     setIsSubmittingCorrection(true);
     const result = await requestSessionEndCorrection({
       sessionId: correctionTarget.id,
+      startedAt: localInputToIso(requestedStartAt),
       endedAt: localInputToIso(requestedEndAt),
+      totalBreakMinutes: requestedBreakMinutes,
       reason: correctionReason,
     });
 
@@ -115,7 +121,7 @@ export default function SessionIndexPage() {
       const nextHistory = await getPlayerSessionHistory(playerId, 20);
       setHistory(nextHistory);
       setCorrectionTarget(null);
-      toast("終了時刻の修正を申請しました", "success");
+      toast("開始・休憩・終了時刻の修正を申請しました", "success");
     } else {
       toast(result.error ?? "修正申請に失敗しました", "danger");
     }
@@ -237,7 +243,7 @@ export default function SessionIndexPage() {
                   <div className="flex items-center justify-between gap-3">
                     <div>
                       <p className="text-[11px] font-black" style={{ color: "#F59E0B" }}>
-                        終了時刻の修正を申請中
+                        開始・休憩・終了時刻の修正を申請中
                       </p>
                       <p className="mt-1 text-[12px]">
                         希望終了時刻: {formatJst(s.events[0].occurredAt)}
@@ -259,7 +265,7 @@ export default function SessionIndexPage() {
                     className="rounded-full border px-4 py-2 text-[11px] font-black transition-opacity hover:opacity-80"
                     style={{ borderColor: BORDER, background: "transparent", color: INK }}
                   >
-                    終了時刻の修正を申請
+                    開始・休憩・終了時刻の修正
                   </button>
                 </div>
               )}
@@ -273,7 +279,7 @@ export default function SessionIndexPage() {
         onClose={() => {
           if (!isSubmittingCorrection) setCorrectionTarget(null);
         }}
-        title="終了時刻の修正を申請"
+        title="開始・休憩・終了時刻の修正を申請"
         footer={
           <>
             <button
@@ -290,7 +296,7 @@ export default function SessionIndexPage() {
               className="rounded-full border px-5 py-2 text-[13px] font-bold disabled:opacity-50"
               style={{ borderColor: BORDER, background: PINK, color: "#FFF8F6" }}
               onClick={submitCorrectionRequest}
-              disabled={isSubmittingCorrection || !requestedEndAt}
+              disabled={isSubmittingCorrection || !requestedStartAt || !requestedEndAt}
             >
               {isSubmittingCorrection ? "申請中..." : "申請する"}
             </button>
@@ -305,8 +311,35 @@ export default function SessionIndexPage() {
             >
               <p className="font-bold">{correctionTarget.room?.name}</p>
               <p className="mt-1 opacity-60">
-                現在の終了時刻: {correctionTarget.endedAt ? formatJst(correctionTarget.endedAt) : "-"}
+                現在: 開始 {formatJst(correctionTarget.startedAt)} ／ 休憩 {formatMinutes(correctionTarget.totalBreakMinutes ?? 0)} ／ 終了 {correctionTarget.endedAt ? formatJst(correctionTarget.endedAt) : "-"}
               </p>
+            </div>
+            <div>
+              <label className="mb-2 block text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>
+                修正後の開始時刻
+              </label>
+              <input
+                type="datetime-local"
+                value={requestedStartAt}
+                max={requestedEndAt || isoToLocalInput(new Date())}
+                onChange={(event) => setRequestedStartAt(event.target.value)}
+                className={inputCls}
+                style={{ borderColor: BORDER, background: "transparent", color: INK }}
+              />
+            </div>
+            <div>
+              <label className="mb-2 block text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>
+                修正後の休憩時間（合計・分）
+              </label>
+              <input
+                type="number"
+                min={0}
+                step={1}
+                value={requestedBreakMinutes}
+                onChange={(event) => setRequestedBreakMinutes(Math.max(0, Number(event.target.value) || 0))}
+                className={inputCls}
+                style={{ borderColor: BORDER, background: "transparent", color: INK }}
+              />
             </div>
             <div>
               <label className="mb-2 block text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>
@@ -315,7 +348,7 @@ export default function SessionIndexPage() {
               <input
                 type="datetime-local"
                 value={requestedEndAt}
-                min={isoToLocalInput(correctionTarget.startedAt)}
+                min={requestedStartAt}
                 max={isoToLocalInput(new Date())}
                 onChange={(event) => setRequestedEndAt(event.target.value)}
                 className={inputCls}
@@ -331,7 +364,7 @@ export default function SessionIndexPage() {
                 onChange={(event) => setCorrectionReason(event.target.value)}
                 maxLength={500}
                 rows={3}
-                placeholder="終了時刻を修正する理由"
+                placeholder="開始・休憩・終了時刻を修正する理由"
                 className={inputCls}
                 style={{ borderColor: BORDER, background: "transparent", color: INK }}
               />

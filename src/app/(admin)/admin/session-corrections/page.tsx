@@ -78,7 +78,7 @@ export default function AdminSessionCorrectionsPage() {
     <PageContainer>
       <PageHeader
         title="稼働時間修正申請"
-        description="プレイヤーから届いた終了時刻の修正申請を確認・承認します"
+        description="プレイヤーから届いた開始・休憩・終了時刻の修正申請を確認・承認します"
         actions={
           <StatusTag tone={requests.length > 0 ? "warning" : "success"}>
             承認待ち {requests.length}件
@@ -124,6 +124,9 @@ export default function AdminSessionCorrectionsPage() {
                 <div className="rounded-[3px] bg-[#14171C] p-3">
                   <div className="text-[10px] font-bold text-[#6B7280]">現在の記録</div>
                   <div className="mt-1 whitespace-nowrap text-[12px]">
+                    開始 {formatJst(request.startedAt)}
+                  </div>
+                  <div className="mt-1 whitespace-nowrap text-[12px]">
                     終了 {request.currentEndedAt ? formatJst(request.currentEndedAt) : "-"}
                   </div>
                   <div className="mt-1 font-bold tabular-nums text-[#E5E7EB]">
@@ -135,6 +138,9 @@ export default function AdminSessionCorrectionsPage() {
                 </div>
                 <div className="rounded-[3px] border border-[#E8192C66] bg-[#E8192C0A] p-3">
                   <div className="text-[10px] font-bold text-[#F87171]">申請内容</div>
+                  <div className="mt-1 whitespace-nowrap text-[12px] font-bold text-[#FBBF24]">
+                    開始 {formatJst(request.requestedStartedAt)}
+                  </div>
                   <div className="mt-1 whitespace-nowrap text-[12px] font-bold text-[#FBBF24]">
                     終了 {formatJst(request.requestedEndedAt)}
                   </div>
@@ -217,6 +223,9 @@ export default function AdminSessionCorrectionsPage() {
               <div className="rounded-[3px] border border-[#374151] p-4">
                 <div className="text-[11px] font-bold text-[#6B7280]">現在の記録</div>
                 <div className="mt-2 text-[#E5E7EB]">
+                  開始 {formatJst(approveTarget.startedAt)}
+                </div>
+                <div className="mt-2 text-[#E5E7EB]">
                   終了 {approveTarget.currentEndedAt ? formatJst(approveTarget.currentEndedAt) : "-"}
                 </div>
                 <div className="mt-2 text-lg font-bold tabular-nums text-[#E5E7EB]">
@@ -228,6 +237,9 @@ export default function AdminSessionCorrectionsPage() {
               </div>
               <div className="rounded-[3px] border border-[#E8192C] bg-[#E8192C0A] p-4">
                 <div className="text-[11px] font-bold text-[#F87171]">承認後</div>
+                <div className="mt-2 font-bold text-[#FBBF24]">
+                  開始 {formatJst(approveTarget.requestedStartedAt)}
+                </div>
                 <div className="mt-2 font-bold text-[#FBBF24]">
                   終了 {formatJst(approveTarget.requestedEndedAt)}
                 </div>
@@ -254,7 +266,7 @@ export default function AdminSessionCorrectionsPage() {
             </div>
 
             <p className="text-[12px] leading-5 text-[#9CA3AF]">
-              承認するとセッションの終了時刻・稼働時間・休憩時間を更新し、未確定ポイントを再計算します。
+              承認するとセッションの開始時刻・休憩時間・終了時刻を更新し、未確定ポイントを再計算します。
             </p>
           </div>
         )}

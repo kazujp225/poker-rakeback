@@ -7,6 +7,7 @@ import { useI18n } from "@/lib/i18n";
 import { useMockStore } from "@/lib/mock-store/provider";
 import { BORDER, INK, PINK } from "@/lib/theme";
 import { PlayerPlayTimeSummary } from "@/components/player/player-play-time-summary";
+import { PlayerFavoritePromotions } from "@/components/player/player-favorite-promotions";
 
 export default function ProfilePage() {
   const { state } = useMockStore();
@@ -41,6 +42,8 @@ export default function ProfilePage() {
       <PlayerAccountOverview />
 
       <PlayerPlayTimeSummary playerId={state.auth.playerId} className="mb-6" />
+
+      <PlayerFavoritePromotions />
 
       <Link
         href="/player/profile/registration"

@@ -14,8 +14,23 @@ import { DARK, INK, PINK, SURFACE_MUTED, headingEn, BORDER , SURFACE_SECONDARY }
 import type { Promotion } from "@/lib/mock-store/types";
 import { submitContact } from "@/lib/actions/contact";
 import { LanguageMenu } from "@/components/language-menu";
+import type { PlayerPlayTimeSummary, PlayTimePromoSummary } from "@/lib/sessions/play-time-summary";
 
 type MetaRow = { label: string; value: string };
+type PromotionApplicationStatus = "pending" | "approved" | null;
+type PromotionMission = {
+  totalPoints: number;
+  earnedPoints: number;
+  completedHours: number;
+  requiredHours: number;
+};
+type PromotionApplication = {
+  id: string;
+  visitStartDate: string;
+  visitEndDate: string;
+  adminStatus: PromotionApplicationStatus;
+  mission: PromotionMission | null;
+};
 
 function getKindConfig(kind: Promotion["kind"]) {
   if (kind === "promo") {
@@ -87,6 +102,17 @@ function buildMetaRows(item: Promotion): MetaRow[] {
   rows.push({ label: "PLACEMENT", value: placementLabel[item.placement] ?? item.placement });
   if (item.displayStart) rows.push({ label: "START", value: formatJstDate(item.displayStart) });
   return rows;
+}
+
+function formatDuration(value: number) {
+  const totalMinutes = Math.max(0, Math.floor(value));
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+  return hours > 0 ? `${hours}時間${minutes > 0 ? `${minutes}分` : ""}` : `${minutes}分`;
+}
+
+function formatHours(value: number) {
+  return Number.isInteger(value) ? String(value) : value.toFixed(1);
 }
 
 // ─── お問い合わせフォームコンポーネント ──────────────────────────────────────────
@@ -235,6 +261,10 @@ export default function PromotionDetailPage({
   const { state } = useMockStore();
   const [contactOpen, setContactOpen] = useState(false);
   const [dbItem, setDbItem] = useState<Promotion | null | undefined>(undefined);
+  const [applicationStatus, setApplicationStatus] = useState<PromotionApplicationStatus>(null);
+  const [application, setApplication] = useState<PromotionApplication | null>(null);
+  const [playTimeSummary, setPlayTimeSummary] = useState<PlayerPlayTimeSummary | null>(null);
+  const isPlayerLoggedIn = state.auth.role === "player";
 
   // mock-storeで見つからなければ /api/content/[id] で直接1件取得
   const mockItem = state.promotions.find((p) => p.id === id);
@@ -250,6 +280,50 @@ export default function PromotionDetailPage({
       })
       .catch(() => setDbItem(null));
   }, [id, mockItem]);
+
+  useEffect(() => {
+    if (!isPlayerLoggedIn) {
+      setApplicationStatus(null);
+      return;
+    }
+
+    const controller = new AbortController();
+    const load = async () => {
+      try {
+        const [applicationResponse, summaryResponse] = await Promise.all([
+          fetch(`/api/promo/me?promotionId=${encodeURIComponent(id)}`, {
+            cache: "no-store",
+            signal: controller.signal,
+          }),
+          fetch("/api/players/play-time-summary", {
+            cache: "no-store",
+            signal: controller.signal,
+          }),
+        ]);
+        const data = applicationResponse.ok
+          ? await applicationResponse.json() as { application?: PromotionApplication | null }
+          : null;
+        const nextApplication = data?.application ?? null;
+        setApplication(nextApplication);
+        setApplicationStatus(nextApplication?.adminStatus ?? null);
+        if (summaryResponse.ok) {
+          setPlayTimeSummary(await summaryResponse.json() as PlayerPlayTimeSummary);
+        }
+      } catch (error: unknown) {
+        if (error instanceof DOMException && error.name === "AbortError") return;
+        setApplication(null);
+        setApplicationStatus(null);
+        setPlayTimeSummary(null);
+      }
+    };
+
+    void load();
+    const timer = window.setInterval(() => void load(), 60_000);
+    return () => {
+      controller.abort();
+      window.clearInterval(timer);
+    };
+  }, [id, isPlayerLoggedIn]);
 
   // mockItem があればそれを使う。なければAPIで取得したものを使う。undefined=ローディング中
   const item: Promotion | undefined =
@@ -304,9 +378,12 @@ export default function PromotionDetailPage({
 
   const config = getKindConfig(item.kind);
   const metaRows = buildMetaRows(item);
-  const isPlayerLoggedIn = state.auth.role === "player";
   const ctaHref =
     item.kind === "promo" ? getPromoCtaHref(isPlayerLoggedIn, id) : "#";
+  const hasAppliedPromotion = applicationStatus === "pending" || applicationStatus === "approved";
+  const playTime = application
+    ? playTimeSummary?.promotions.find((promotion) => promotion.applicationId === application.id)
+    : undefined;
   const bg = "transparent";
   const fg = INK;
   const accent = item.kind === "promo" ? PINK : SURFACE_MUTED;
@@ -407,6 +484,79 @@ export default function PromotionDetailPage({
         </section>
       )}
 
+      {item.kind === "promo" && application && (
+        <section className="mx-auto max-w-[640px] px-4 pt-7" aria-labelledby="applied-promotion-status">
+          <div
+            className="overflow-hidden rounded-[4px] border"
+            style={{ borderColor: `${PINK}88`, background: `linear-gradient(135deg, ${PINK}18, rgba(255,248,246,0.03))` }}
+          >
+            <div className="border-b px-4 py-3" style={{ borderColor: `${PINK}55` }}>
+              <p className="font-franklin text-[10px] font-black tracking-[0.16em]" style={{ color: PINK }}>
+                ACTIVE PROMOTION
+              </p>
+              <h3 id="applied-promotion-status" className="mt-1 text-[18px] font-black" style={{ color: fg }}>
+                プロモ利用状況
+              </h3>
+            </div>
+
+            <div className="grid grid-cols-2 divide-x divide-y" style={{ borderColor: `${PINK}33` }}>
+              <div className="p-4">
+                <p className="text-[9px] font-black tracking-[0.12em] opacity-50">適用状況</p>
+                <p className="mt-1 text-[14px] font-black" style={{ color: application.adminStatus === "approved" ? "#31C48D" : PINK }}>
+                  {application.adminStatus === "approved" ? "適用中" : "承認待ち"}
+                </p>
+              </div>
+              <div className="p-4">
+                <p className="text-[9px] font-black tracking-[0.12em] opacity-50">稼働状況</p>
+                <p className="mt-1 text-[14px] font-black" style={{ color: playTime?.includesActive ? "#31C48D" : fg }}>
+                  {playTime?.includesActive ? "稼働中" : (playTime?.totalMinutes ?? 0) > 0 ? "稼働実績あり" : "稼働待ち"}
+                </p>
+              </div>
+              <div className="p-4">
+                <p className="text-[9px] font-black tracking-[0.12em] opacity-50">期間累計</p>
+                <p className="mt-1 text-[18px] font-black tabular-nums" style={{ color: fg }}>
+                  {formatDuration(playTime?.totalMinutes ?? 0)}
+                </p>
+              </div>
+              <div className="p-4">
+                <p className="text-[9px] font-black tracking-[0.12em] opacity-50">累計ポイント</p>
+                <p className="mt-1 text-[18px] font-black tabular-nums" style={{ color: PINK }}>
+                  {application.mission ? `${application.mission.earnedPoints.toLocaleString()}pt` : "未設定"}
+                </p>
+              </div>
+            </div>
+
+            <div className="border-t px-4 py-4" style={{ borderColor: `${PINK}55` }}>
+              <p className="text-[9px] font-black tracking-[0.12em] opacity-50">プロモの詳細</p>
+              <p className="mt-1 text-[13px] font-black" style={{ color: fg }}>会場：{promotionVenue(item)}</p>
+              <p className="mt-1 text-[12px] tabular-nums opacity-65" style={{ color: fg }}>
+                利用期間：{application.visitStartDate.replace(/-/g, ".")} 〜 {application.visitEndDate.replace(/-/g, ".")}
+              </p>
+              <p className="mt-2 text-[11px] leading-5 opacity-65" style={{ color: fg }}>
+                対象店舗・利用期間内の実プレイ時間のみを集計します。休憩時間は稼働時間に含まれません。
+              </p>
+              {application.mission && (
+                <div className="mt-3">
+                  <p className="text-[11px] font-bold" style={{ color: fg }}>
+                    ミッション進捗：{formatHours(application.mission.completedHours)} / {formatHours(application.mission.requiredHours)}時間
+                    ・達成時 {application.mission.totalPoints.toLocaleString()}pt
+                  </p>
+                  <div className="mt-2 h-2 overflow-hidden rounded-full" style={{ background: "rgba(255,248,246,0.12)" }}>
+                    <div
+                      className="h-full rounded-full"
+                      style={{
+                        width: `${Math.min(100, (application.mission.completedHours / application.mission.requiredHours) * 100)}%`,
+                        background: PINK,
+                      }}
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        </section>
+      )}
+
       {/* Body */}
       <article
         className="mx-auto max-w-[640px] px-4 pt-8"
@@ -494,7 +644,7 @@ export default function PromotionDetailPage({
               <span>{contactOpen ? "✕ フォームを閉じる" : config.ctaLabel}</span>
               {!contactOpen && <span>→</span>}
             </button>
-          ) : (
+          ) : !hasAppliedPromotion && (
             /* プロモの場合: プロモ別の専用申込ページ */
             <Link
               href={ctaHref}

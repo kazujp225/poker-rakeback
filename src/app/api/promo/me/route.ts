@@ -8,35 +8,77 @@ export async function GET(req: NextRequest) {
   try {
     const user = await requirePlayer();
     const promotionId = req.nextUrl.searchParams.get("promotionId");
-    const apps = await db.promoApplication.findMany({
-      where: {
-        playerId: user.id,
-        ...(promotionId ? { promotionId } : {}),
-        adminStatus: { in: ["pending", "approved"] },
-      },
-      include: {
-        promotion: {
-          select: {
-            id: true,
-            title: true,
-            summary: true,
-            imageUrl: true,
-            displayEnd: true,
-            targetAllRooms: true,
-            targetRoomIds: true,
+    const [apps, allocations] = await Promise.all([
+      db.promoApplication.findMany({
+        where: {
+          playerId: user.id,
+          ...(promotionId ? { promotionId } : {}),
+          adminStatus: { in: ["pending", "approved"] },
+        },
+        include: {
+          promotion: {
+            select: {
+              id: true,
+              title: true,
+              summary: true,
+              imageUrl: true,
+              displayEnd: true,
+              targetAllRooms: true,
+              targetRoomIds: true,
+            },
+          },
+          shopApprovals: {
+            select: {
+              id: true,
+              roomId: true,
+              shopStatus: true,
+              rejectReason: true,
+            },
           },
         },
-        shopApprovals: {
-          select: {
-            id: true,
-            roomId: true,
-            shopStatus: true,
-            rejectReason: true,
-          },
+        orderBy: { createdAt: "desc" },
+      }),
+      db.unapprovedPointAllocation.findMany({
+        where: {
+          playerId: user.id,
+          status: { in: ["active", "completed"] },
         },
-      },
-      orderBy: { createdAt: "desc" },
-    });
+        select: {
+          promotionId: true,
+          totalPoints: true,
+          remainingPoints: true,
+          completedHours: true,
+          requiredHours: true,
+          status: true,
+        },
+      }),
+    ]);
+
+    const missionByPromotionId = new Map<
+      string,
+      {
+        totalPoints: number;
+        remainingPoints: number;
+        earnedPoints: number;
+        completedHours: number;
+        requiredHours: number;
+      }
+    >();
+    for (const allocation of allocations) {
+      const current = missionByPromotionId.get(allocation.promotionId) ?? {
+        totalPoints: 0,
+        remainingPoints: 0,
+        earnedPoints: 0,
+        completedHours: 0,
+        requiredHours: 0,
+      };
+      current.totalPoints += allocation.totalPoints;
+      current.remainingPoints += allocation.remainingPoints;
+      current.earnedPoints += allocation.status === "completed" ? allocation.totalPoints : 0;
+      current.completedHours += allocation.completedHours;
+      current.requiredHours += allocation.requiredHours;
+      missionByPromotionId.set(allocation.promotionId, current);
+    }
 
     const targetRoomIds = Array.from(
       new Set(apps.flatMap((app) => app.promotion?.targetRoomIds ?? [])),
@@ -67,6 +109,7 @@ export async function GET(req: NextRequest) {
       visitStartDate: app.visitStartDate,
       visitEndDate: app.visitEndDate,
       adminStatus: app.adminStatus,
+      mission: app.promotionId ? missionByPromotionId.get(app.promotionId) ?? null : null,
       shopApprovals: app.shopApprovals,
       createdAt: app.createdAt.toISOString(),
     }));

@@ -12,7 +12,7 @@ const sections: { title: string; items: Item[] }[] = [
     title: "運用",
     items: [
       { href: "/admin/promo-applications", label: "プロモ申請承認", description: "本名・パスポート画像・航空券画像を確認して承認" },
-      { href: "/admin/session-corrections", label: "稼働時間修正申請", description: "終了時刻・稼働時間の修正申請を比較して承認" },
+      { href: "/admin/session-corrections", label: "稼働時間修正申請", description: "開始・休憩・終了時刻の修正申請を比較して承認" },
       { href: "/admin/point-purchases", label: "ポイント決済履歴", description: "全店舗のQR会計を確認" },
       { href: "/admin/movements", label: "テーブル移動履歴", description: "全プレイヤー横断のテーブル移動履歴を検索・確認" },
     ],

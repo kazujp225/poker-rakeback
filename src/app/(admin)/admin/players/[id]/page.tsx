@@ -728,7 +728,7 @@ export default function AdminPlayerDetailPage({
                   {s.status === "force_closed" && <StatusTag tone="danger">強制終了</StatusTag>}
                   {s.endRequestAt && (
                     <div className="mt-1 text-[10px] font-bold text-[#D97706]">
-                      終了時刻修正依頼: {formatJst(s.endRequestAt)}
+                      時刻修正依頼: {formatJst(s.endRequestAt)}
                     </div>
                   )}
                 </TD>

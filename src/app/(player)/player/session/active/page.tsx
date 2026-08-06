@@ -17,6 +17,7 @@ import {
 import { DARK, INK, PINK, SURFACE_MUTED, headingEn, BORDER, inputCls } from "@/lib/theme";
 import { toast } from "@/components/ui/toaster";
 import { ConfirmModal, Modal } from "@/components/ui/modal";
+import { ActivePromotionProgress } from "@/components/player/active-promotion-progress";
 
 type ActiveSession = NonNullable<Awaited<ReturnType<typeof getActiveSessionWithDetails>>>;
 type Table = Awaited<ReturnType<typeof getTablesForRoom>>[number];
@@ -65,7 +66,7 @@ function labelOf(t: string) {
     case "transfer": return "テーブル移動";
     case "end": return "終了";
     case "force_end": return "強制終了";
-    case "end_request": return "終了時刻修正依頼";
+    case "end_request": return "開始・休憩・終了時刻修正依頼";
     case "seat_conflict_report": return "席の重複報告";
     default: return t;
   }
@@ -114,7 +115,9 @@ export default function ActiveSessionPage() {
   const [seatMoveOpen, setSeatMoveOpen] = useState(false);
   const [endOpen, setEndOpen] = useState(false);
   const [endRequestOpen, setEndRequestOpen] = useState(false);
+  const [requestedStartAt, setRequestedStartAt] = useState("");
   const [requestedEndAt, setRequestedEndAt] = useState("");
+  const [requestedBreakMinutes, setRequestedBreakMinutes] = useState(0);
   const [endRequestReason, setEndRequestReason] = useState("");
 
   const playerId = sessionData?.user?.id ?? "";
@@ -243,24 +246,29 @@ export default function ActiveSessionPage() {
   }
 
   function openEndRequest() {
+    if (!session) return;
+    setRequestedStartAt(isoToLocalInput(session.startedAt));
     setRequestedEndAt(isoToLocalInput(new Date(now)));
+    setRequestedBreakMinutes(Math.floor(breakMs / 60_000));
     setEndRequestReason("");
     setEndRequestOpen(true);
   }
 
   async function onEndRequest() {
-    if (!session || !requestedEndAt) {
-      toast("終了時刻を入力してください", "warning");
+    if (!session || !requestedStartAt || !requestedEndAt) {
+      toast("開始・終了時刻を入力してください", "warning");
       return;
     }
     setIsActing(true);
     const r = await requestSessionEndCorrection({
       sessionId: session.id,
+      startedAt: localInputToIso(requestedStartAt),
       endedAt: localInputToIso(requestedEndAt),
+      totalBreakMinutes: requestedBreakMinutes,
       reason: endRequestReason,
     });
     if (r.success) {
-      toast("終了時刻の修正を申請し、席を解放しました", "success");
+      toast("開始・休憩・終了時刻の修正を申請し、席を解放しました", "success");
       setEndRequestOpen(false);
       router.push("/player/session");
     } else {
@@ -326,6 +334,11 @@ export default function ActiveSessionPage() {
           </div>
         </div>
 
+        <ActivePromotionProgress
+          playerId={playerId}
+          currentPlayMinutes={Math.floor(playMs / 60_000)}
+        />
+
         {/* Action buttons */}
         <div className="space-y-3 max-w-[520px] mx-auto mb-8">
           {isBreak ? (
@@ -377,7 +390,7 @@ export default function ActiveSessionPage() {
             onClick={openEndRequest}
             disabled={isActing || !!pendingEndRequest}
           >
-            {pendingEndRequest ? "終了時刻修正を申請中" : "終了時刻の修正を申請"}
+            {pendingEndRequest ? "時刻修正を申請中" : "開始・休憩・終了時刻の修正"}
           </button>
         </div>
 
@@ -386,7 +399,7 @@ export default function ActiveSessionPage() {
             className="rounded-[6px] border px-5 py-4 mb-6"
             style={{ borderColor: `${PINK}66`, background: `${PINK}12` }}
           >
-            <p className="text-[12px] font-bold" style={{ color: PINK }}>終了時刻修正依頼を申請中</p>
+            <p className="text-[12px] font-bold" style={{ color: PINK }}>開始・休憩・終了時刻の修正を申請中</p>
             <p className="text-[12px] mt-1 opacity-70">
               希望終了時刻: {formatJst(pendingEndRequest.occurredAt)}
             </p>
@@ -447,7 +460,7 @@ export default function ActiveSessionPage() {
       <Modal
         open={endRequestOpen}
         onClose={() => setEndRequestOpen(false)}
-        title="終了時刻の修正を申請"
+        title="開始・休憩・終了時刻の修正を申請"
         footer={
           <>
             <button
@@ -461,7 +474,7 @@ export default function ActiveSessionPage() {
               className="rounded-full border px-5 py-2 text-[13px] font-bold disabled:opacity-50"
               style={{ borderColor: BORDER, background: PINK, color: "#FFF8F6" }}
               onClick={onEndRequest}
-              disabled={isActing || !requestedEndAt}
+              disabled={isActing || !requestedStartAt || !requestedEndAt}
             >
               {isActing ? "申請中..." : "申請する"}
             </button>
@@ -471,12 +484,39 @@ export default function ActiveSessionPage() {
         <div className="space-y-4">
           <div>
             <label className="text-[10px] font-black tracking-[0.18em] mb-2 block" style={{ color: PINK }}>
+              実際の開始時刻
+            </label>
+            <input
+              type="datetime-local"
+              value={requestedStartAt}
+              max={requestedEndAt || isoToLocalInput(new Date(now))}
+              onChange={(e) => setRequestedStartAt(e.target.value)}
+              className={inputCls}
+              style={{ borderColor: BORDER, background: "transparent", color: INK }}
+            />
+          </div>
+          <div>
+            <label className="text-[10px] font-black tracking-[0.18em] mb-2 block" style={{ color: PINK }}>
+              実際の休憩時間（合計・分）
+            </label>
+            <input
+              type="number"
+              min={0}
+              step={1}
+              value={requestedBreakMinutes}
+              onChange={(e) => setRequestedBreakMinutes(Math.max(0, Number(e.target.value) || 0))}
+              className={inputCls}
+              style={{ borderColor: BORDER, background: "transparent", color: INK }}
+            />
+          </div>
+          <div>
+            <label className="text-[10px] font-black tracking-[0.18em] mb-2 block" style={{ color: PINK }}>
               実際の終了時刻
             </label>
             <input
               type="datetime-local"
               value={requestedEndAt}
-              min={isoToLocalInput(session.startedAt)}
+              min={requestedStartAt}
               max={isoToLocalInput(new Date(now))}
               onChange={(e) => setRequestedEndAt(e.target.value)}
               className={inputCls}
@@ -492,13 +532,13 @@ export default function ActiveSessionPage() {
               onChange={(e) => setEndRequestReason(e.target.value)}
               maxLength={500}
               rows={3}
-              placeholder="終了ボタンを押し忘れた理由など"
+              placeholder="時刻を修正する理由や、終了ボタンを押し忘れた理由など"
               className={inputCls}
               style={{ borderColor: BORDER, background: "transparent", color: INK }}
             />
           </div>
           <p className="text-[11px] opacity-55">
-            申請するとこの稼働は仮終了し、席がすぐに解放されます。終了時刻とポイントは店舗または管理者の確認後に確定します。
+            申請するとこの稼働は仮終了し、席がすぐに解放されます。開始・休憩・終了時刻とポイントは管理者の確認後に確定します。
           </p>
         </div>
       </Modal>

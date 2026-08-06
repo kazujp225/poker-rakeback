@@ -3,6 +3,7 @@
 import { db } from "@/lib/db"
 import { z } from "zod"
 import type { ActionResult } from "./types"
+import { requireAuth } from "@/lib/auth/require-role"
 
 const contactSchema = z.object({
   name: z.string().min(1, "お名前を入力してください").max(80),
@@ -35,6 +36,51 @@ export async function submitContact(
         subject: d.subject ?? null,
         promotionId: d.promotionId ?? null,
         promotionTitle: d.promotionTitle ?? null,
+      },
+    })
+    return { success: true, data: { id: inquiry.id } }
+  } catch (e) {
+    return {
+      success: false,
+      error: e instanceof Error ? e.message : "送信に失敗しました。しばらく経ってからお試しください。",
+    }
+  }
+}
+
+const playerContactSchema = z.object({
+  subject: z.string().trim().min(1, "件名を入力してください").max(120),
+  message: z.string().trim().min(10, "10文字以上入力してください").max(2000),
+})
+
+export async function submitPlayerContact(
+  input: z.infer<typeof playerContactSchema>,
+): Promise<ActionResult<{ id: string }>> {
+  const user = await requireAuth()
+  if (user.role !== "player") {
+    return { success: false, error: "プレイヤーとしてログインしてください" }
+  }
+  const parsed = playerContactSchema.safeParse(input)
+  if (!parsed.success) {
+    return {
+      success: false,
+      error: parsed.error.errors[0]?.message ?? "入力内容を確認してください",
+    }
+  }
+
+  try {
+    const player = await db.player.findFirst({
+      where: { id: user.id, status: "active" },
+      select: { screenName: true, email: true },
+    })
+    if (!player) {
+      return { success: false, error: "プレイヤー情報を確認できません" }
+    }
+    const inquiry = await db.contactInquiry.create({
+      data: {
+        name: player.screenName,
+        email: player.email,
+        subject: `[プレイヤー] ${parsed.data.subject}`,
+        message: parsed.data.message,
       },
     })
     return { success: true, data: { id: inquiry.id } }

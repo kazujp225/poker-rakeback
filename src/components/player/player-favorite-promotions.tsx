@@ -1,0 +1,103 @@
+"use client";
+
+import Link from "next/link";
+import { useCallback, useEffect, useState } from "react";
+import { BORDER, INK, PINK, SURFACE_MUTED } from "@/lib/theme";
+
+type FavoritePromotion = {
+  promotionId: string;
+  title: string;
+  summary: string | null;
+  status: string;
+  venue: string;
+};
+
+export function PlayerFavoritePromotions() {
+  const [favorites, setFavorites] = useState<FavoritePromotion[] | null>(null);
+  const [removingId, setRemovingId] = useState("");
+
+  const loadFavorites = useCallback(async () => {
+    try {
+      const response = await fetch("/api/player/favorite-promotions", { cache: "no-store" });
+      if (!response.ok) throw new Error("Failed to load favorites");
+      const data = await response.json() as { favorites?: FavoritePromotion[] };
+      setFavorites(data.favorites ?? []);
+    } catch {
+      setFavorites([]);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadFavorites();
+  }, [loadFavorites]);
+
+  const removeFavorite = async (promotionId: string) => {
+    setRemovingId(promotionId);
+    try {
+      const response = await fetch("/api/player/favorite-promotions", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ promotionId }),
+      });
+      if (!response.ok) throw new Error("Failed to remove favorite");
+      setFavorites((current) => current?.filter((favorite) => favorite.promotionId !== promotionId) ?? []);
+    } finally {
+      setRemovingId("");
+    }
+  };
+
+  return (
+    <section className="mb-6 rounded-[6px] border p-5" style={{ borderColor: BORDER, background: "transparent" }}>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>
+            FAVORITES
+          </p>
+          <h2 className="mt-1 text-[20px] font-black">お気に入りのプロモ</h2>
+          <p className="mt-1 text-[12px] leading-5 opacity-60">
+            気になるプロモを保存して、あとで申し込めます。
+          </p>
+        </div>
+        <Link href="/player/home" className="text-[12px] font-black" style={{ color: PINK }}>
+          プロモを探す →
+        </Link>
+      </div>
+
+      {!favorites ? (
+        <p className="py-6 text-center text-[13px] opacity-55">読み込み中...</p>
+      ) : favorites.length === 0 ? (
+        <div className="mt-4 rounded-[4px] border px-4 py-6 text-center text-[13px]" style={{ borderColor: BORDER, color: SURFACE_MUTED }}>
+          お気に入りのプロモはまだありません
+        </div>
+      ) : (
+        <div className="mt-4 divide-y" style={{ borderColor: BORDER }}>
+          {favorites.map((favorite) => (
+            <div key={favorite.promotionId} className="flex items-center gap-4 py-4 first:pt-0 last:pb-0">
+              <Link href={`/promotions/${favorite.promotionId}`} className="min-w-0 flex-1">
+                <p className="truncate text-[14px] font-black">{favorite.title}</p>
+                {favorite.summary && (
+                  <p className="mt-1 line-clamp-2 text-[12px] leading-5 opacity-60">{favorite.summary}</p>
+                )}
+                <p className="mt-2 text-[10px] font-bold" style={{ color: PINK }}>
+                  会場：{favorite.venue}
+                </p>
+                {favorite.status !== "active" && (
+                  <p className="mt-1 text-[10px] font-bold" style={{ color: SURFACE_MUTED }}>公開終了</p>
+                )}
+              </Link>
+              <button
+                type="button"
+                className="shrink-0 rounded-full border px-3 py-2 text-[11px] font-black disabled:opacity-45"
+                style={{ borderColor: BORDER, color: INK }}
+                onClick={() => void removeFavorite(favorite.promotionId)}
+                disabled={removingId === favorite.promotionId}
+              >
+                {removingId === favorite.promotionId ? "解除中..." : "解除"}
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}

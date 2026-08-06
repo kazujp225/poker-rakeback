@@ -3,7 +3,16 @@
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import type { PlayerPlayTimeSummary, PlayTimePromoSummary } from "@/lib/sessions/play-time-summary";
 import { BORDER, INK, PINK, SURFACE_MUTED } from "@/lib/theme";
+
+type PromotionMission = {
+  totalPoints: number;
+  remainingPoints: number;
+  earnedPoints: number;
+  completedHours: number;
+  requiredHours: number;
+};
 
 type ActivePromotionApplication = {
   id: string;
@@ -15,6 +24,7 @@ type ActivePromotionApplication = {
   visitStartDate: string;
   visitEndDate: string;
   adminStatus: "pending" | "approved";
+  mission: PromotionMission | null;
 };
 
 function daysRemaining(endDate: string) {
@@ -24,32 +34,72 @@ function daysRemaining(endDate: string) {
   return Math.ceil((end.getTime() - today.getTime()) / 86_400_000);
 }
 
+function isWithinVisitPeriod(startDate: string, endDate: string) {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const start = new Date(`${startDate}T00:00:00`);
+  const end = new Date(`${endDate}T00:00:00`);
+  return start <= today && today <= end;
+}
+
+function formatDuration(value: number) {
+  const totalMinutes = Math.max(0, Math.floor(value));
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+  return hours > 0 ? `${hours}時間${minutes > 0 ? `${minutes}分` : ""}` : `${minutes}分`;
+}
+
+function formatHours(value: number) {
+  return Number.isInteger(value) ? String(value) : value.toFixed(1);
+}
+
 export function PlayerActivePromotions() {
   const [applications, setApplications] = useState<ActivePromotionApplication[] | null>(null);
+  const [progressByApplicationId, setProgressByApplicationId] = useState<Record<string, PlayTimePromoSummary>>({});
 
   useEffect(() => {
     const controller = new AbortController();
 
-    fetch("/api/promo/me", {
-      cache: "no-store",
-      signal: controller.signal,
-    })
-      .then((response) => response.json())
-      .then((data: { applications?: ActivePromotionApplication[] }) => {
+    const load = async () => {
+      try {
+        const [applicationResponse, summaryResponse] = await Promise.all([
+          fetch("/api/promo/me", { cache: "no-store", signal: controller.signal }),
+          fetch("/api/players/play-time-summary", { cache: "no-store", signal: controller.signal }),
+        ]);
+        if (!applicationResponse.ok) throw new Error("Failed to fetch promotions");
+        const data = await applicationResponse.json() as { applications?: ActivePromotionApplication[] };
         const active = (data.applications ?? [])
-          .filter((application) => daysRemaining(application.visitEndDate) >= 0)
+          .filter(
+            (application) =>
+              application.adminStatus === "approved" &&
+              isWithinVisitPeriod(application.visitStartDate, application.visitEndDate),
+          )
           .sort(
             (a, b) =>
               daysRemaining(a.visitEndDate) - daysRemaining(b.visitEndDate),
           );
         setApplications(active);
-      })
-      .catch((error: unknown) => {
+
+        if (summaryResponse.ok) {
+          const summary = await summaryResponse.json() as PlayerPlayTimeSummary;
+          setProgressByApplicationId(
+            Object.fromEntries(
+              summary.promotions.map((promotion) => [promotion.applicationId, promotion]),
+            ),
+          );
+        }
+      } catch (error: unknown) {
         if (error instanceof DOMException && error.name === "AbortError") return;
         setApplications([]);
-      });
+      }
+    };
 
-    return () => controller.abort();
+    void load();
+    const timer = window.setInterval(() => void load(), 60_000);
+    return () => {
+      controller.abort();
+      window.clearInterval(timer);
+    };
   }, []);
 
   if (!applications || applications.length === 0) return null;
@@ -84,8 +134,11 @@ export function PlayerActivePromotions() {
       <div className="divide-y" style={{ borderColor: BORDER }}>
         {applications.map((application) => {
           const remaining = daysRemaining(application.visitEndDate);
+          const progress = progressByApplicationId[application.id];
+          const isPlaying = progress?.includesActive ?? false;
+          const mission = application.mission;
           const content = (
-            <div className="flex items-center gap-4 px-5 py-4">
+            <div className="flex items-start gap-4 px-5 py-4">
               {application.promotionImageUrl && (
                 <div className="relative h-16 w-20 shrink-0 overflow-hidden rounded-[4px]">
                   <Image
@@ -108,7 +161,7 @@ export function PlayerActivePromotions() {
                       color: application.adminStatus === "approved" ? "#fff" : INK,
                     }}
                   >
-                    {application.adminStatus === "approved" ? "管理者承認済み" : "管理者承認待ち"}
+                    プロモ適用中
                   </span>
                 </div>
                 <h3 className="mt-2 truncate text-[14px] font-black">{application.promotionTitle}</h3>
@@ -117,13 +170,37 @@ export function PlayerActivePromotions() {
                     会場：{application.promotionVenue}
                   </p>
                 )}
-                {application.adminStatus === "pending" && (
-                  <p className="mt-1 text-[9px] leading-4 opacity-55">
-                    承認後、対象店舗へ共有されます
-                  </p>
-                )}
                 <p className="mt-1 text-[10px] tabular-nums" style={{ color: INK, opacity: 0.5 }}>
                   {application.visitStartDate.replace(/-/g, ".")} — {application.visitEndDate.replace(/-/g, ".")}
+                </p>
+                <div className="mt-3 grid grid-cols-3 gap-2 border-t pt-3" style={{ borderColor: BORDER }}>
+                  <div>
+                    <p className="text-[8px] font-black tracking-[0.1em] opacity-45">稼働状況</p>
+                    <p className="mt-1 text-[11px] font-black" style={{ color: isPlaying ? "#31C48D" : INK }}>
+                      {isPlaying ? "稼働中" : (progress?.totalMinutes ?? 0) > 0 ? "稼働実績あり" : "稼働待ち"}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-[8px] font-black tracking-[0.1em] opacity-45">期間累計</p>
+                    <p className="mt-1 text-[11px] font-black tabular-nums">
+                      {formatDuration(progress?.totalMinutes ?? 0)}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-[8px] font-black tracking-[0.1em] opacity-45">累計ポイント</p>
+                    <p className="mt-1 text-[11px] font-black tabular-nums" style={{ color: PINK }}>
+                      {mission ? `${mission.earnedPoints.toLocaleString()}pt` : "未設定"}
+                    </p>
+                  </div>
+                </div>
+                {mission && (
+                  <p className="mt-2 text-[9px] leading-4 opacity-60">
+                    ミッション進捗：{formatHours(mission.completedHours)} / {formatHours(mission.requiredHours)}時間
+                    ・達成時 {mission.totalPoints.toLocaleString()}pt 確定
+                  </p>
+                )}
+                <p className="mt-2 text-[10px] font-black" style={{ color: PINK }}>
+                  プロモの詳細・稼働履歴を見る →
                 </p>
               </div>
 

@@ -138,6 +138,19 @@ function promoStatusTag(status: PromoRow["adminStatus"]) {
   return <StatusTag tone="warning">承認待ち</StatusTag>;
 }
 
+function promotionForPointEntry(entry: AdminPointEntry, promos: PromoRow[]) {
+  const effectiveDate = dateKey(entry.effectiveAt);
+  return (
+    promos.find(
+      (promo) =>
+        promo.playerId === entry.playerId &&
+        promo.adminStatus === "approved" &&
+        dateKey(promo.visitStartDate) <= effectiveDate &&
+        dateKey(promo.visitEndDate) >= effectiveDate,
+    ) ?? null
+  );
+}
+
 function pointTypeLabel(entryType: string) {
   return entryType === "grant_bonus" ? "ボーナス" : "通常付与";
 }
@@ -1121,6 +1134,8 @@ function DashboardDetail({
   return (
     <PointDetailTable
       entries={entries}
+      promos={detailKey === "today-grants" ? promos : []}
+      showPromotionDetails={detailKey === "today-grants"}
       onApprove={detailKey === "pending-points" ? onApprovePoint : undefined}
       emptyText={
         detailKey === "today-grants"
@@ -1188,10 +1203,14 @@ function PromoDetailTable({
 
 function PointDetailTable({
   entries,
+  promos = [],
+  showPromotionDetails = false,
   emptyText,
   onApprove,
 }: {
   entries: AdminPointEntry[];
+  promos?: PromoRow[];
+  showPromotionDetails?: boolean;
   emptyText: string;
   onApprove?: (row: AdminPointEntry) => void;
 }) {
@@ -1203,6 +1222,8 @@ function PointDetailTable({
           <TH>店舗</TH>
           <TH>種別</TH>
           <TH className="text-right">付与予定</TH>
+          {showPromotionDetails && <TH className="text-right">現在残高</TH>}
+          {showPromotionDetails && <TH>プロモ参加期限</TH>}
           <TH>作成日時</TH>
           <TH>反映予定</TH>
           <TH>備考</TH>
@@ -1210,8 +1231,10 @@ function PointDetailTable({
         </TR>
       </THead>
       <TBody>
-        {entries.length === 0 && <EmptyRow colSpan={8}>{emptyText}</EmptyRow>}
-        {entries.map((entry) => (
+        {entries.length === 0 && <EmptyRow colSpan={showPromotionDetails ? 10 : 8}>{emptyText}</EmptyRow>}
+        {entries.map((entry) => {
+          const promotion = showPromotionDetails ? promotionForPointEntry(entry, promos) : null;
+          return (
           <TR key={entry.id}>
             <TD>
               <div className="font-bold text-[#E5E7EB]">{entry.playerName}</div>
@@ -1222,6 +1245,25 @@ function PointDetailTable({
             <TD className="text-right font-bold tabular-nums text-[#E5E7EB]">
               {entry.pointsDelta.toLocaleString()}pt
             </TD>
+            {showPromotionDetails && (
+              <TD className="text-right font-bold tabular-nums text-[#4ADE80]">
+                {entry.currentBalance.toLocaleString()}pt
+              </TD>
+            )}
+            {showPromotionDetails && (
+              <TD>
+                {promotion ? (
+                  <>
+                    <div className="font-bold text-[#E5E7EB]">{promotion.promotionTitle}</div>
+                    <div className="mt-1 whitespace-nowrap text-[11px] text-[#FBBF24]">
+                      〜 {formatJstDate(promotion.visitEndDate)}
+                    </div>
+                  </>
+                ) : (
+                  <span className="text-[#6B7280]">対象プロモなし</span>
+                )}
+              </TD>
+            )}
             <TD className="whitespace-nowrap">{formatJst(entry.createdAt)}</TD>
             <TD className="whitespace-nowrap">{formatJst(entry.effectiveAt)}</TD>
             <TD>{entry.note ?? "-"}</TD>
@@ -1236,7 +1278,8 @@ function PointDetailTable({
               </div>
             </TD>
           </TR>
-        ))}
+          );
+        })}
       </TBody>
     </DataTable>
   );

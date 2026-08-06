@@ -732,14 +732,43 @@ export async function endSession(sessionId: string): Promise<ActionResult> {
 }
 
 // ---------------------------------------------------------------------------
-// Player end-time correction request
+// Player session-time correction request
 // ---------------------------------------------------------------------------
 
 const endCorrectionRequestSchema = z.object({
   sessionId: z.string().min(1),
+  startedAt: z.string().datetime().optional(),
   endedAt: z.string().datetime(),
+  totalBreakMinutes: z.number().int().nonnegative().optional(),
   reason: z.string().trim().max(500).optional(),
 })
+
+const SESSION_CORRECTION_NOTE_PREFIX = "session_correction_v1:"
+
+const sessionCorrectionNoteSchema = z.object({
+  startedAt: z.string().datetime(),
+  totalBreakMinutes: z.number().int().nonnegative(),
+  reason: z.string().max(500).optional(),
+  originalStartedAt: z.string().datetime().optional(),
+  originalEndedAt: z.string().datetime().nullable().optional(),
+  originalPlayMinutes: z.number().int().nonnegative().optional(),
+  originalBreakMinutes: z.number().int().nonnegative().optional(),
+})
+
+function encodeSessionCorrectionNote(input: z.infer<typeof sessionCorrectionNoteSchema>) {
+  return `${SESSION_CORRECTION_NOTE_PREFIX}${JSON.stringify(input)}`
+}
+
+function decodeSessionCorrectionNote(note: string | null | undefined) {
+  if (!note?.startsWith(SESSION_CORRECTION_NOTE_PREFIX)) return null
+  try {
+    return sessionCorrectionNoteSchema.parse(
+      JSON.parse(note.slice(SESSION_CORRECTION_NOTE_PREFIX.length)),
+    )
+  } catch {
+    return null
+  }
+}
 
 export async function requestSessionEndCorrection(
   input: z.infer<typeof endCorrectionRequestSchema>,
@@ -750,7 +779,7 @@ export async function requestSessionEndCorrection(
   }
 
   const parsed = endCorrectionRequestSchema.safeParse(input)
-  if (!parsed.success) return { success: false, error: "終了時刻と申請理由を確認してください" }
+  if (!parsed.success) return { success: false, error: "開始・休憩・終了時刻と申請理由を確認してください" }
 
   const requestedEndAt = new Date(parsed.data.endedAt)
   const now = new Date()
@@ -767,22 +796,40 @@ export async function requestSessionEndCorrection(
       if (!session) throw new Error("セッションが見つかりません")
       if (session.playerId !== user.id) throw new Error("他のプレイヤーのセッションは申請できません")
       if (!["active", "on_break", "completed", "force_closed"].includes(session.status)) {
-        throw new Error("このセッションは終了時刻修正を申請できません")
-      }
-      if (requestedEndAt < session.startedAt) {
-        throw new Error("終了時刻は開始時刻以降にしてください")
+        throw new Error("このセッションは開始・休憩・終了時刻の修正を申請できません")
       }
       if (session.events.some((event) => event.eventType === "end_request")) {
-        throw new Error("終了時刻修正依頼はすでに申請済みです")
+        throw new Error("開始・休憩・終了時刻の修正依頼はすでに申請済みです")
       }
 
       const closingForgottenSession = ["active", "on_break"].includes(session.status)
       const eligibleEvents = session.events.filter(
         (event) => new Date(event.occurredAt) <= requestedEndAt,
       )
-      const correctedMinutes = closingForgottenSession
+      const currentMinutes = closingForgottenSession
         ? calculateSessionMinutes(eligibleEvents, requestedEndAt)
-        : null
+        : {
+            totalPlayMinutes: session.totalPlayMinutes ?? 0,
+            totalBreakMinutes: session.totalBreakMinutes ?? 0,
+          }
+      const requestedStartAt = parsed.data.startedAt
+        ? new Date(parsed.data.startedAt)
+        : session.startedAt
+      const requestedBreakMinutes =
+        parsed.data.totalBreakMinutes ?? currentMinutes.totalBreakMinutes
+      const requestedDurationMinutes = Math.floor(
+        (requestedEndAt.getTime() - requestedStartAt.getTime()) / 60_000,
+      )
+      if (requestedStartAt > requestedEndAt) {
+        throw new Error("開始時刻は終了時刻以前にしてください")
+      }
+      if (requestedBreakMinutes > requestedDurationMinutes) {
+        throw new Error("休憩時間は開始から終了までの時間以内にしてください")
+      }
+      const correctedMinutes = {
+        totalPlayMinutes: requestedDurationMinutes - requestedBreakMinutes,
+        totalBreakMinutes: requestedBreakMinutes,
+      }
 
       await tx.sessionEvent.create({
         data: {
@@ -791,13 +838,21 @@ export async function requestSessionEndCorrection(
           occurredAt: requestedEndAt,
           performedByActorType: "player",
           performedByActorId: user.id,
-          note: parsed.data.reason || "終了時刻の修正依頼",
+          note: encodeSessionCorrectionNote({
+            startedAt: requestedStartAt.toISOString(),
+            totalBreakMinutes: requestedBreakMinutes,
+            reason: parsed.data.reason || "開始・休憩・終了時刻の修正依頼",
+            originalStartedAt: session.startedAt.toISOString(),
+            originalEndedAt: session.endedAt?.toISOString() ?? null,
+            originalPlayMinutes: currentMinutes.totalPlayMinutes,
+            originalBreakMinutes: currentMinutes.totalBreakMinutes,
+          }),
         },
       })
 
       // 稼働中のまま終了を押し忘れていた場合は、申請時点で仮終了して席を解放する。
       // ポイントは店舗・管理者が申請を承認してログを確定した時に再計算する。
-      if (closingForgottenSession && correctedMinutes) {
+      if (closingForgottenSession) {
         await tx.session.update({
           where: { id: session.id },
           data: {
@@ -1181,6 +1236,7 @@ export type AdminSessionCorrectionRequest = {
   sessionStatus: string
   requestedAt: string
   requestedEndedAt: string
+  requestedStartedAt: string
   reason: string
   currentEndedAt: string | null
   currentPlayMinutes: number
@@ -1262,12 +1318,33 @@ export async function getPendingSessionCorrectionRequests(): Promise<
 
   return requests.map((request) => {
     const session = request.session
-    const corrected = calculateRequestedSessionMinutes(
-      session.events,
-      session.startedAt,
-      request.occurredAt,
-    )
-    const currentPlayMinutes = session.totalPlayMinutes ?? 0
+    const correction = decodeSessionCorrectionNote(request.note)
+    const requestedStartedAt = correction
+      ? new Date(correction.startedAt)
+      : session.startedAt
+    const corrected = correction
+      ? {
+          totalBreakMinutes: correction.totalBreakMinutes,
+          totalPlayMinutes: Math.max(
+            0,
+            Math.floor(
+              (request.occurredAt.getTime() - requestedStartedAt.getTime()) / 60_000,
+            ) - correction.totalBreakMinutes,
+          ),
+        }
+      : calculateRequestedSessionMinutes(
+          session.events,
+          session.startedAt,
+          request.occurredAt,
+        )
+    const currentPlayMinutes =
+      correction?.originalPlayMinutes ?? session.totalPlayMinutes ?? 0
+    const currentBreakMinutes =
+      correction?.originalBreakMinutes ?? session.totalBreakMinutes ?? 0
+    const currentStartedAt = correction?.originalStartedAt ?? session.startedAt.toISOString()
+    const currentEndedAt = correction?.originalEndedAt !== undefined
+      ? correction.originalEndedAt
+      : session.endedAt?.toISOString() ?? null
 
     return {
       id: request.id,
@@ -1275,14 +1352,15 @@ export async function getPendingSessionCorrectionRequests(): Promise<
       sessionStatus: session.status,
       requestedAt: request.createdAt.toISOString(),
       requestedEndedAt: request.occurredAt.toISOString(),
-      reason: request.note ?? "終了時刻の修正依頼",
-      currentEndedAt: session.endedAt?.toISOString() ?? null,
+      requestedStartedAt: requestedStartedAt.toISOString(),
+      reason: correction?.reason ?? request.note ?? "終了時刻の修正依頼",
+      currentEndedAt,
       currentPlayMinutes,
-      currentBreakMinutes: session.totalBreakMinutes ?? 0,
+      currentBreakMinutes,
       requestedPlayMinutes: corrected.totalPlayMinutes,
       requestedBreakMinutes: corrected.totalBreakMinutes,
       playMinutesDifference: corrected.totalPlayMinutes - currentPlayMinutes,
-      startedAt: session.startedAt.toISOString(),
+      startedAt: currentStartedAt,
       player: session.player,
       room: session.room,
       table: session.currentTable,
@@ -1324,7 +1402,11 @@ export async function approveSessionCorrectionRequest(
     }
 
     const session = request.session
-    if (request.occurredAt < session.startedAt) {
+    const correction = decodeSessionCorrectionNote(request.note)
+    const requestedStartedAt = correction
+      ? new Date(correction.startedAt)
+      : session.startedAt
+    if (request.occurredAt < requestedStartedAt) {
       return { success: false, error: "申請終了時刻が開始時刻より前です" }
     }
     if (
@@ -1338,15 +1420,26 @@ export async function approveSessionCorrectionRequest(
       }
     }
 
-    const corrected = calculateRequestedSessionMinutes(
-      session.events,
-      session.startedAt,
-      request.occurredAt,
-    )
+    const corrected = correction
+      ? {
+          totalBreakMinutes: correction.totalBreakMinutes,
+          totalPlayMinutes:
+            Math.floor(
+              (request.occurredAt.getTime() - requestedStartedAt.getTime()) / 60_000,
+            ) - correction.totalBreakMinutes,
+        }
+      : calculateRequestedSessionMinutes(
+          session.events,
+          session.startedAt,
+          request.occurredAt,
+        )
+    if (corrected.totalPlayMinutes < 0) {
+      return { success: false, error: "申請休憩時間が開始から終了までの時間を超えています" }
+    }
     const result = await updateSessionLog({
       sessionId: session.id,
       endRequestId: request.id,
-      startedAt: session.startedAt.toISOString(),
+      startedAt: requestedStartedAt.toISOString(),
       endedAt: request.occurredAt.toISOString(),
       rateLabel: session.currentRateLabel,
       rateAmountMinor: session.currentRateAmountMinor,
@@ -1716,7 +1809,7 @@ export async function reportSeatConflict(
         throw new Error("この席はすでに解放されています。画面を更新してください")
       }
       if (occupied.playerId === user.id) {
-        throw new Error("自分の稼働は稼働画面から終了時刻の修正を申請してください")
+        throw new Error("自分の稼働は稼働画面から開始・休憩・終了時刻の修正を申請してください")
       }
       if (occupied.events.length > 0) {
         throw new Error("この席の押し忘れはすでに店舗へ報告済みです")
@@ -2019,7 +2112,7 @@ export async function updateSessionLog(
         },
       })
 
-      // 保留中の終了時刻修正依頼を承認済みにして監査履歴を残す
+      // 保留中の開始・休憩・終了時刻修正依頼を承認済みにして監査履歴を残す
       const approvedRequests = await tx.sessionEvent.updateMany({
         where: {
           sessionId,
@@ -2046,7 +2139,7 @@ export async function updateSessionLog(
           performedByActorType: user.role === "admin" ? "admin" : "shop_staff",
           performedByActorId: user.id,
           note: closingActiveSession || pendingEndRequest
-            ? `終了時刻修正依頼を承認 (稼働:${totalPlayMinutes}分)`
+            ? `開始・休憩・終了時刻修正依頼を承認 (稼働:${totalPlayMinutes}分)`
             : `セッションログ編集 (稼働:${totalPlayMinutes}分, レート:${rateLabel})`,
         },
       })
