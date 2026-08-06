@@ -7,6 +7,7 @@
 
 import Link from "next/link";
 import Image from "next/image";
+import { useSession } from "next-auth/react";
 import { use, useEffect, useState, useTransition } from "react";
 import { useMockStore } from "@/lib/mock-store/provider";
 import { formatJstDate } from "@/lib/mock-store/selectors";
@@ -259,12 +260,14 @@ export default function PromotionDetailPage({
 }) {
   const { id } = use(params);
   const { state } = useMockStore();
+  const { data: authSession, status: authStatus } = useSession();
   const [contactOpen, setContactOpen] = useState(false);
   const [dbItem, setDbItem] = useState<Promotion | null | undefined>(undefined);
   const [applicationStatus, setApplicationStatus] = useState<PromotionApplicationStatus>(null);
   const [application, setApplication] = useState<PromotionApplication | null>(null);
   const [playTimeSummary, setPlayTimeSummary] = useState<PlayerPlayTimeSummary | null>(null);
-  const isPlayerLoggedIn = state.auth.role === "player";
+  const isPlayerLoggedIn =
+    authStatus === "authenticated" && authSession?.user?.role === "player";
 
   // mock-storeで見つからなければ /api/content/[id] で直接1件取得
   const mockItem = state.promotions.find((p) => p.id === id);
@@ -284,6 +287,8 @@ export default function PromotionDetailPage({
   useEffect(() => {
     if (!isPlayerLoggedIn) {
       setApplicationStatus(null);
+      setApplication(null);
+      setPlayTimeSummary(null);
       return;
     }
 
@@ -484,7 +489,7 @@ export default function PromotionDetailPage({
         </section>
       )}
 
-      {item.kind === "promo" && application && (
+      {item.kind === "promo" && isPlayerLoggedIn && application && (
         <section className="mx-auto max-w-[640px] px-4 pt-7" aria-labelledby="applied-promotion-status">
           <div
             className="overflow-hidden rounded-[4px] border"
