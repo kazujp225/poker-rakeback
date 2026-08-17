@@ -1360,6 +1360,7 @@ export async function getPendingSessionCorrectionRequests(): Promise<
 
 export async function approveSessionCorrectionRequest(
   requestId: string,
+  options?: { skipAutoRecalculation?: boolean },
 ): Promise<ActionResult<{ sessionId: string }>> {
   try {
     await requireAdmin()
@@ -1432,6 +1433,7 @@ export async function approveSessionCorrectionRequest(
       currencyCode: session.currentCurrencyCode,
       totalPlayMinutes: corrected.totalPlayMinutes,
       totalBreakMinutes: corrected.totalBreakMinutes,
+      manualPointAdjustment: options?.skipAutoRecalculation === true,
     })
     if (!result.success) return result
 
@@ -2008,6 +2010,7 @@ const updateSessionSchema = z.object({
   currencyCode: z.string().length(3),
   totalPlayMinutes: z.number().int().nonnegative(),
   totalBreakMinutes: z.number().int().nonnegative(),
+  manualPointAdjustment: z.boolean().optional(),
 })
 
 export async function updateSessionLog(
@@ -2027,6 +2030,7 @@ export async function updateSessionLog(
     currencyCode,
     totalPlayMinutes,
     totalBreakMinutes,
+    manualPointAdjustment,
   } = parsed.data
 
   try {
@@ -2040,6 +2044,9 @@ export async function updateSessionLog(
       return { success: false, error: "このセッションの編集権限がありません" }
     } else if (user.role !== "admin" && user.role !== "shop_staff") {
       return { success: false, error: "編集権限がありません" }
+    }
+    if (manualPointAdjustment && user.role !== "admin") {
+      return { success: false, error: "個別調整は管理者のみ実行できます" }
     }
 
     const previousPlayMinutes = session.totalPlayMinutes ?? 0
@@ -2125,7 +2132,7 @@ export async function updateSessionLog(
           performedByActorType: user.role === "admin" ? "admin" : "shop_staff",
           performedByActorId: user.id,
           note: closingActiveSession || pendingEndRequest
-            ? `開始・休憩・終了時刻修正依頼を承認 (稼働:${totalPlayMinutes}分)`
+            ? `開始・休憩・終了時刻修正依頼を承認 (稼働:${totalPlayMinutes}分)${manualPointAdjustment ? " / ポイント手動調整" : ""}`
             : `セッションログ編集 (稼働:${totalPlayMinutes}分, レート:${rateLabel})`,
         },
       })
@@ -2148,20 +2155,23 @@ export async function updateSessionLog(
         },
         select: { id: true },
       })
-      if (progressedMission) {
+      if (progressedMission && !manualPointAdjustment) {
         throw new Error(
           "プロモミッション進捗があるため、このセッションは自動再計算できません。管理者による個別調整が必要です",
         )
       }
 
-      // 以前の ledger エントリを物理削除
-      await tx.pointLedgerEntry.deleteMany({
-        where: { relatedSessionId: sessionId },
-      })
+      // 手動調整時は既存ポイントとプロモ進捗を維持する。管理者が別途明細を確認して調整する。
+      if (!manualPointAdjustment) {
+        // 以前の ledger エントリを物理削除
+        await tx.pointLedgerEntry.deleteMany({
+          where: { relatedSessionId: sessionId },
+        })
 
-      // 4. 新しい稼働時間とレートに基づいてポイントを自動再計算して適用
-      if (totalPlayMinutes > 0) {
-        await applySessionPoints(tx, session.playerId, sessionId, totalPlayMinutes, new Date())
+        // 4. 新しい稼働時間とレートに基づいてポイントを自動再計算して適用
+        if (totalPlayMinutes > 0) {
+          await applySessionPoints(tx, session.playerId, sessionId, totalPlayMinutes, new Date())
+        }
       }
     })
 

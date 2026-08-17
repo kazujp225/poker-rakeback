@@ -34,6 +34,7 @@ export async function GET(req: NextRequest) {
       allocations,
       playerCards,
       exchangeRequests,
+      pointPurchases,
       balance,
     ] = await Promise.all([
       db.promoApplication.findMany({
@@ -79,6 +80,13 @@ export async function GET(req: NextRequest) {
           menu: { select: { name: true } },
         },
         orderBy: { requestedAt: "desc" },
+      }),
+      db.pointPurchase.findMany({
+        where: { playerId: id },
+        include: {
+          room: { select: { name: true } },
+        },
+        orderBy: { purchasedAt: "desc" },
       }),
       calculatePlayerBalance(db, id),
     ]);
@@ -168,6 +176,17 @@ export async function GET(req: NextRequest) {
         requestedAt: request.requestedAt.toISOString(),
         processedAt: serialize(request.processedAt),
         note: request.note,
+      })),
+      pointPurchases: pointPurchases.map((purchase) => ({
+        id: purchase.id,
+        roomName: purchase.room.name,
+        productName: purchase.productName,
+        productCategory: purchase.productCategory,
+        pointsUsed: purchase.pointsUsed,
+        status: purchase.status,
+        purchasedAt: purchase.purchasedAt.toISOString(),
+        voidedAt: serialize(purchase.voidedAt),
+        voidReason: purchase.voidReason,
       })),
     });
   } catch {

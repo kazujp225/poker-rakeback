@@ -32,6 +32,11 @@ type PlayerRow = {
   status: string;
   registrationStage: string;
   cumulativePlayMinutes: number;
+  usedStores: string[];
+  balance: number;
+  exchangeHistoryCount: number;
+  promoHistoryCount: number;
+  lastActiveAt: string | null;
   createdAt: string;
 };
 
@@ -908,16 +913,17 @@ function DashboardDetail({
           <TR>
             <TH>プレイヤー</TH>
             <TH>登録ステータス</TH>
-            <TH>登録プロモーション</TH>
-            <TH>累計稼働時間</TH>
-            <TH>登録日</TH>
+            <TH>利用店舗</TH>
+            <TH className="text-right">保有ポイント</TH>
+            <TH>交換履歴</TH>
+            <TH>プロモ参加履歴</TH>
+            <TH>最終利用日</TH>
             <TH className="text-right">操作</TH>
           </TR>
         </THead>
         <TBody>
-          {players.length === 0 && <EmptyRow colSpan={6}>登録プレイヤーはいません</EmptyRow>}
+          {players.length === 0 && <EmptyRow colSpan={8}>登録プレイヤーはいません</EmptyRow>}
           {players.map((player) => {
-            const playerPromos = promos.filter((promo) => promo.playerId === player.id);
             return (
               <TR key={player.id}>
                 <TD>
@@ -929,31 +935,20 @@ function DashboardDetail({
                   <StageTag stage={player.registrationStage as RegistrationStage} />
                 </TD>
                 <TD>
-                  {playerPromos.length === 0 ? (
+                  {player.usedStores.length === 0 ? (
                     <span className="text-[#6B7280]">未登録</span>
                   ) : (
-                    <div className="space-y-2">
-                      {playerPromos.map((promo) => (
-                        <div key={promo.id}>
-                          <div className="font-bold text-[#E5E7EB]">
-                            {promo.promotionTitle}
-                          </div>
-                          <div className="mt-1 flex flex-wrap items-center gap-2">
-                            {promoStatusTag(promo.adminStatus)}
-                            <span className="text-[11px] text-[#6B7280]">
-                              {formatJstDate(promo.visitStartDate)}〜
-                              {formatJstDate(promo.visitEndDate)}
-                            </span>
-                          </div>
-                        </div>
-                      ))}
+                    <div className="flex flex-wrap gap-1">
+                      {player.usedStores.map((store) => <StatusTag key={store} tone="neutral">{store}</StatusTag>)}
                     </div>
                   )}
                 </TD>
                 <TD className="whitespace-nowrap font-bold tabular-nums text-[#E5E7EB]">
-                  {formatPlayMinutes(player.cumulativePlayMinutes)}
+                  {player.balance.toLocaleString()}pt
                 </TD>
-                <TD className="whitespace-nowrap">{formatJst(player.createdAt)}</TD>
+                <TD className="tabular-nums">{player.exchangeHistoryCount}件</TD>
+                <TD className="tabular-nums">{player.promoHistoryCount}件</TD>
+                <TD className="whitespace-nowrap text-[12px]">{formatJst(player.lastActiveAt ?? undefined)}</TD>
                 <TD className="text-right">
                   <PlayerDetailLink playerId={player.id} />
                 </TD>

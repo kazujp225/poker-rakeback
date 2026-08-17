@@ -37,6 +37,7 @@ export type PromotionPointGrant =
   | {
       type: "continuous"
       pointsPerHour: number
+      tiers?: { minHours: number; intervalMinutes: number; points: number }[]
     }
   | {
       type: "achievement"
@@ -96,6 +97,9 @@ function pointGrantFromRow(row: ContentRow): PromotionPointGrant | null {
   return {
     type: "continuous",
     pointsPerHour: Math.round((60 / intervalMinutes) * pointsPerUnit),
+    tiers: Array.isArray((rule.params as Record<string, unknown>)?.tiers)
+      ? (rule.params as Record<string, unknown>).tiers as { minHours: number; intervalMinutes: number; points: number }[]
+      : undefined,
   }
 }
 
@@ -191,6 +195,11 @@ const promotionPointGrantSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("continuous"),
     pointsPerHour: z.number().int().min(1).max(1_000_000),
+    tiers: z.array(z.object({
+      minHours: z.number().min(0).max(10_000),
+      intervalMinutes: z.number().int().min(1).max(10_000),
+      points: z.number().int().min(1).max(100_000_000),
+    })).min(1).max(20).optional(),
   }),
   z.object({
     type: z.literal("achievement"),
@@ -280,8 +289,9 @@ function pointRuleData(pointGrant: PromotionPointGrant) {
   return {
     type: "continuous" as const,
     params: {
-      minutesPerPoint: 60,
-      pointsPerUnit: pointGrant.pointsPerHour,
+      minutesPerPoint: pointGrant.tiers?.[0]?.intervalMinutes ?? 60,
+      pointsPerUnit: pointGrant.tiers?.[0]?.points ?? pointGrant.pointsPerHour,
+      tiers: pointGrant.tiers ?? [{ minHours: 0, intervalMinutes: 60, points: pointGrant.pointsPerHour }],
     } satisfies Prisma.InputJsonValue,
   }
 }

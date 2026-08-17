@@ -130,7 +130,7 @@ const EMPTY_FORM: FormValues = {
   status: "active",
   targetAllRooms: true,
   targetRoomIds: [],
-  pointGrant: { type: "continuous", pointsPerHour: 10 },
+  pointGrant: { type: "continuous", pointsPerHour: 10, tiers: [{ minHours: 0, intervalMinutes: 60, points: 10 }] },
 };
 
 function itemToForm(item: ContentItem): FormValues {
@@ -148,7 +148,7 @@ function itemToForm(item: ContentItem): FormValues {
     status: item.status,
     targetAllRooms: item.targetAllRooms,
     targetRoomIds: item.targetRoomIds,
-    pointGrant: item.pointGrant ?? { type: "continuous", pointsPerHour: 10 },
+    pointGrant: item.pointGrant ?? { type: "continuous", pointsPerHour: 10, tiers: [{ minHours: 0, intervalMinutes: 60, points: 10 }] },
   };
 }
 
@@ -430,7 +430,7 @@ function ContentForm({
                     set(
                       "pointGrant",
                       type === "continuous"
-                        ? { type: "continuous", pointsPerHour: 10 }
+                        ? { type: "continuous", pointsPerHour: 10, tiers: [{ minHours: 0, intervalMinutes: 60, points: 10 }] }
                         : { type: "achievement", requiredHours: 10, bonusPoints: 500 },
                     );
                   }}
@@ -441,21 +441,34 @@ function ContentForm({
               </FormRow>
 
               {values.pointGrant.type === "continuous" ? (
-                <FormRow>
-                  <FieldLabel required>1時間あたりの付与ポイント</FieldLabel>
-                  <Input
-                    type="number"
-                    min={1}
-                    step={1}
-                    value={values.pointGrant.pointsPerHour}
-                    onChange={(event) =>
-                      set("pointGrant", {
-                        type: "continuous",
-                        pointsPerHour: Number(event.target.value),
-                      })
-                    }
-                  />
-                </FormRow>
+                <div className="sm:col-span-2 space-y-3">
+                  <div className="flex items-center justify-between gap-3">
+                    <FieldLabel required>累進付与条件</FieldLabel>
+                    <Button type="button" size="sm" variant="secondary" onClick={() => {
+                      const tiers = values.pointGrant.type === "continuous" ? values.pointGrant.tiers ?? [] : [];
+                      const last = tiers[tiers.length - 1];
+                      set("pointGrant", { type: "continuous", pointsPerHour: (values.pointGrant as Extract<PromotionPointGrant, { type: "continuous" }>).pointsPerHour, tiers: [...tiers, { minHours: (last?.minHours ?? 0) + 1, intervalMinutes: 10, points: last?.points ?? 10 }] });
+                    }}>＋ 条件を追加</Button>
+                  </div>
+                  {(values.pointGrant.tiers ?? [{ minHours: 0, intervalMinutes: 60, points: values.pointGrant.pointsPerHour }]).map((tier, index, tiers) => (
+                    <div key={index} className="grid grid-cols-[1fr_1fr_1fr_auto] gap-2 rounded-[2px] border border-[#ffffff1a] p-2">
+                      <Input type="number" min={0} step={0.5} value={tier.minHours} aria-label="到達時間" onChange={(e) => {
+                        const next = tiers.map((item, i) => i === index ? { ...item, minHours: Number(e.target.value) } : item);
+                        set("pointGrant", { type: "continuous", pointsPerHour: (values.pointGrant as Extract<PromotionPointGrant, { type: "continuous" }>).pointsPerHour, tiers: next });
+                      }} />
+                      <Input type="number" min={1} value={tier.intervalMinutes} aria-label="付与間隔（分）" onChange={(e) => {
+                        const next = tiers.map((item, i) => i === index ? { ...item, intervalMinutes: Number(e.target.value) } : item);
+                        set("pointGrant", { type: "continuous", pointsPerHour: (values.pointGrant as Extract<PromotionPointGrant, { type: "continuous" }>).pointsPerHour, tiers: next });
+                      }} />
+                      <Input type="number" min={1} value={tier.points} aria-label="付与ポイント" onChange={(e) => {
+                        const next = tiers.map((item, i) => i === index ? { ...item, points: Number(e.target.value) } : item);
+                        set("pointGrant", { type: "continuous", pointsPerHour: (values.pointGrant as Extract<PromotionPointGrant, { type: "continuous" }>).pointsPerHour, tiers: next });
+                      }} />
+                      <Button type="button" size="sm" variant="ghost" disabled={tiers.length === 1} onClick={() => set("pointGrant", { type: "continuous", pointsPerHour: (values.pointGrant as Extract<PromotionPointGrant, { type: "continuous" }>).pointsPerHour, tiers: tiers.filter((_, i) => i !== index) })}>×</Button>
+                    </div>
+                  ))}
+                  <div className="grid grid-cols-3 text-[10px] text-[#9CA3AF]"><span>時間到達後</span><span>分ごとに</span><span>pt付与</span></div>
+                </div>
               ) : (
                 <>
                   <FormRow>
@@ -500,7 +513,7 @@ function ContentForm({
 
             <div className="mt-3 rounded-[2px] bg-[#00000066] px-3 py-2 text-[12px] font-bold text-[#F9A8D4]">
               {values.pointGrant.type === "continuous"
-                ? `付与内容：稼働1時間につき ${values.pointGrant.pointsPerHour || 0}pt`
+                ? `付与内容：${(values.pointGrant.tiers ?? [{ minHours: 0, intervalMinutes: 60, points: values.pointGrant.pointsPerHour }]).map((tier) => `${tier.minHours}時間達成後、${tier.intervalMinutes}分ごとに${tier.points}pt`).join(" / ")}`
                 : `付与内容：累計${values.pointGrant.requiredHours || 0}時間達成で ${values.pointGrant.bonusPoints || 0}pt`}
             </div>
           </div>
@@ -738,6 +751,24 @@ export default function AdminContentPage() {
     });
   }
 
+  function handleDuplicate(item: ContentItem) {
+    startTransition(async () => {
+      const source = itemToForm(item);
+      const result = await createContent({
+        ...source,
+        title: `${source.title}（複製）`,
+        status: "draft",
+        sortOrder: Math.min(999, source.sortOrder + 1),
+      });
+      if (!result.success) {
+        toast(result.error ?? "複製に失敗しました", "danger");
+        return;
+      }
+      toast("コンテンツを複製しました（非公開で作成）", "success");
+      await fetchItems();
+    });
+  }
+
   // ─── ステータス変更 ───────────────────────────────────────────────────────────
 
   function handleStatusChange(item: ContentItem, newStatus: "draft" | "active" | "archived") {
@@ -897,6 +928,14 @@ export default function AdminContentPage() {
                         非公開
                       </button>
                     )}
+                    <button
+                      className="rounded px-2 py-1 text-[11px] font-bold transition-colors hover:bg-[#1D4ED8] disabled:opacity-40"
+                      style={{ background: "#1E3A8A", color: "#BFDBFE" }}
+                      disabled={isPending}
+                      onClick={() => handleDuplicate(item)}
+                    >
+                      複製
+                    </button>
                     <button
                       className="rounded px-2 py-1 text-[11px] font-bold transition-colors hover:bg-[#374151] disabled:opacity-40"
                       style={{ background: "#1F2937", color: "#D1D5DB" }}

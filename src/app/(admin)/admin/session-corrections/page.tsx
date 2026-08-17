@@ -40,6 +40,8 @@ export default function AdminSessionCorrectionsPage() {
   const [requests, setRequests] = useState<AdminSessionCorrectionRequest[]>([]);
   const [approveTarget, setApproveTarget] =
     useState<AdminSessionCorrectionRequest | null>(null);
+  const [manualAdjustmentTarget, setManualAdjustmentTarget] =
+    useState<AdminSessionCorrectionRequest | null>(null);
   const [loading, setLoading] = useState(true);
   const [isPending, startTransition] = useTransition();
 
@@ -64,12 +66,34 @@ export default function AdminSessionCorrectionsPage() {
     startTransition(async () => {
       const result = await approveSessionCorrectionRequest(approveTarget.id);
       if (!result.success) {
+        if (result.error.includes("プロモミッション進捗があるため")) {
+          setApproveTarget(null);
+          setManualAdjustmentTarget(approveTarget);
+          return;
+        }
         toast(result.error, "danger");
         return;
       }
 
       toast("稼働時間の修正申請を承認しました", "success");
       setApproveTarget(null);
+      await loadRequests();
+    });
+  }
+
+  function handleManualApprove() {
+    if (!manualAdjustmentTarget) return;
+
+    startTransition(async () => {
+      const result = await approveSessionCorrectionRequest(manualAdjustmentTarget.id, {
+        skipAutoRecalculation: true,
+      });
+      if (!result.success) {
+        toast(result.error, "danger");
+        return;
+      }
+      toast("時刻修正を承認しました。ポイントは自動変更していません。", "success");
+      setManualAdjustmentTarget(null);
       await loadRequests();
     });
   }
@@ -267,6 +291,51 @@ export default function AdminSessionCorrectionsPage() {
 
             <p className="text-[12px] leading-5 text-[#9CA3AF]">
               承認するとセッションの開始時刻・休憩時間・終了時刻を更新し、未確定ポイントを再計算します。
+            </p>
+          </div>
+        )}
+      </Modal>
+
+      <Modal
+        open={manualAdjustmentTarget !== null}
+        onClose={() => setManualAdjustmentTarget(null)}
+        title="個別調整が必要です"
+        maxWidth="max-w-lg"
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setManualAdjustmentTarget(null)}>
+              閉じる
+            </Button>
+            {manualAdjustmentTarget && (
+              <Button disabled={isPending} onClick={handleManualApprove}>
+                {isPending ? "承認処理中..." : "時刻のみ承認する"}
+              </Button>
+            )}
+          </>
+        }
+      >
+        {manualAdjustmentTarget && (
+          <div className="space-y-4 pb-3">
+            <div className="rounded-[3px] border border-[#FBBF24]/40 bg-[#FBBF24]/10 p-4">
+              <p className="font-bold text-[#FCD34D]">プロモミッションの進捗を保護するため、自動再計算を停止しました。</p>
+              <p className="mt-2 text-[12px] leading-5 text-[#D1D5DB]">
+                この操作では、セッション時刻・ポイント・プロモ進捗のいずれも変更されていません。
+              </p>
+            </div>
+
+            <div className="rounded-[3px] border border-[#374151] p-4 text-[13px]">
+              <div className="font-bold text-[#E5E7EB]">
+                {manualAdjustmentTarget.player.screenName}
+              </div>
+              <div className="mt-1 text-[#9CA3AF]">{manualAdjustmentTarget.room.name}</div>
+              <div className="mt-3 flex items-center justify-between gap-3 border-t border-[#2A2E36] pt-3">
+                <span className="text-[#9CA3AF]">申請された稼働時間差</span>
+                <DifferenceText minutes={manualAdjustmentTarget.playMinutesDifference} />
+              </div>
+            </div>
+
+            <p className="text-[12px] leading-5 text-[#9CA3AF]">
+              「時刻のみ承認する」では、セッション時刻は申請内容へ更新しますが、ポイントとプロモ進捗は一切変更しません。必要なポイント調整はプレイヤー詳細から行ってください。
             </p>
           </div>
         )}

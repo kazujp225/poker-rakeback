@@ -89,6 +89,18 @@ type ExchangeRequestRow = {
   note: string | null;
 };
 
+type PointPurchaseRow = {
+  id: string;
+  roomName: string;
+  productName: string;
+  productCategory: string;
+  pointsUsed: number;
+  status: string;
+  purchasedAt: string;
+  voidedAt: string | null;
+  voidReason: string | null;
+};
+
 // ─── 却下理由入力モーダル ─────────────────────────────────────────────────────
 
 function RejectModal({
@@ -148,6 +160,7 @@ export default function AdminPlayerDetailPage({
   const [ledger, setLedger] = useState<LedgerRow[]>([]);
   const [availableBalance, setAvailableBalance] = useState(0);
   const [exchangeRequests, setExchangeRequests] = useState<ExchangeRequestRow[]>([]);
+  const [pointPurchases, setPointPurchases] = useState<PointPurchaseRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [isPending, startTransition] = useTransition();
 
@@ -298,6 +311,7 @@ export default function AdminPlayerDetailPage({
         if (data.allocations) setAllocations(data.allocations);
         if (data.playerCards) setPlayerCards(data.playerCards);
         if (data.exchangeRequests) setExchangeRequests(data.exchangeRequests);
+        if (data.pointPurchases) setPointPurchases(data.pointPurchases);
       })
       .catch(() => {})
       .finally(() => setLoading(false));
@@ -509,7 +523,7 @@ export default function AdminPlayerDetailPage({
           <div>
             <dt className="text-[11px] font-bold text-[#6B7280]">交換履歴</dt>
             <dd className="mt-1 font-bold tabular-nums text-[#E5E7EB]">
-              {exchangeRequests.length}件
+              {exchangeRequests.length + pointPurchases.length}件
             </dd>
           </div>
           <div>
@@ -903,6 +917,46 @@ export default function AdminPlayerDetailPage({
       </div>
 
       <SectionHeader
+        title="ポイント決済履歴"
+        description="店舗で利用したポイント決済を確認できます"
+      />
+      <div className="mb-8">
+        <DataTable paginated>
+          <THead>
+            <TR>
+              <TH>利用日時</TH>
+              <TH>店舗</TH>
+              <TH>商品</TH>
+              <TH className="text-right">消費pt</TH>
+              <TH>ステータス</TH>
+              <TH>取消理由</TH>
+            </TR>
+          </THead>
+          <TBody>
+            {pointPurchases.length === 0 && (
+              <EmptyRow colSpan={6}>ポイント決済履歴はありません</EmptyRow>
+            )}
+            {pointPurchases.map((purchase) => (
+              <TR key={purchase.id}>
+                <TD className="text-[12px] whitespace-nowrap">{formatJst(purchase.purchasedAt)}</TD>
+                <TD className="font-bold text-[#E5E7EB]">{purchase.roomName}</TD>
+                <TD>{purchase.productName}</TD>
+                <TD className="text-right tabular-nums font-bold">
+                  {purchase.pointsUsed.toLocaleString()}
+                </TD>
+                <TD>
+                  <StatusTag tone={purchase.status === "completed" ? "success" : "neutral"}>
+                    {purchase.status === "completed" ? "完了" : "取消"}
+                  </StatusTag>
+                </TD>
+                <TD className="text-[12px]">{purchase.voidReason ?? "-"}</TD>
+              </TR>
+            ))}
+          </TBody>
+        </DataTable>
+      </div>
+
+      <SectionHeader
         title="旧ポイント交換履歴"
         description="制度変更前の交換申請を参照用に表示しています"
       />
@@ -910,25 +964,16 @@ export default function AdminPlayerDetailPage({
         <DataTable paginated>
           <THead>
             <TR>
-              <TH>申請日時</TH>
-              <TH>旧交換メニュー</TH>
-              <TH className="text-right">消費pt</TH>
-              <TH>ステータス</TH>
-              <TH>処理日時</TH>
-              <TH>照合コード</TH>
+              <TH>申請日時</TH><TH>旧交換メニュー</TH><TH className="text-right">消費pt</TH><TH>ステータス</TH><TH>処理日時</TH><TH>照合コード</TH>
             </TR>
           </THead>
           <TBody>
-            {exchangeRequests.length === 0 && (
-              <EmptyRow colSpan={6}>交換履歴はありません</EmptyRow>
-            )}
+            {exchangeRequests.length === 0 && <EmptyRow colSpan={6}>旧交換履歴はありません</EmptyRow>}
             {exchangeRequests.map((request) => (
               <TR key={request.id}>
                 <TD className="text-[12px] whitespace-nowrap">{formatJst(request.requestedAt)}</TD>
                 <TD className="font-bold text-[#E5E7EB]">{request.menuName}</TD>
-                <TD className="text-right tabular-nums font-bold">
-                  {request.pointsUsed.toLocaleString()}
-                </TD>
+                <TD className="text-right tabular-nums font-bold">{request.pointsUsed.toLocaleString()}</TD>
                 <TD>
                   {request.status === "requested" && <StatusTag tone="warning">申請中</StatusTag>}
                   {request.status === "approved" && <StatusTag tone="info">承認済</StatusTag>}
@@ -936,12 +981,8 @@ export default function AdminPlayerDetailPage({
                   {request.status === "completed" && <StatusTag tone="success">使用済</StatusTag>}
                   {request.status === "cancelled" && <StatusTag tone="neutral">キャンセル</StatusTag>}
                 </TD>
-                <TD className="text-[12px] whitespace-nowrap">
-                  {request.processedAt ? formatJst(request.processedAt) : "-"}
-                </TD>
-                <TD className="font-mono font-bold text-[#E5E7EB]">
-                  {request.verificationCode ?? "-"}
-                </TD>
+                <TD className="text-[12px] whitespace-nowrap">{request.processedAt ? formatJst(request.processedAt) : "-"}</TD>
+                <TD className="font-mono font-bold text-[#E5E7EB]">{request.verificationCode ?? "-"}</TD>
               </TR>
             ))}
           </TBody>

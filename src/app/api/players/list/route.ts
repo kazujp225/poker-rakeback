@@ -50,6 +50,7 @@ export async function GET() {
         _count: {
           select: {
             exchangeRequests: true,
+            pointPurchases: true,
             promoApplications: true,
           },
         },
@@ -72,7 +73,8 @@ export async function GET() {
           ]),
         ],
         balance: calculateAvailableBalance(p.ledger, now),
-        exchangeHistoryCount: p._count.exchangeRequests,
+        exchangeHistoryCount:
+          p._count.exchangeRequests + p._count.pointPurchases,
         promoHistoryCount: p._count.promoApplications,
         cumulativePlayMinutes: p.sessions.reduce(
           (total, session) => total + (session.totalPlayMinutes ?? 0),

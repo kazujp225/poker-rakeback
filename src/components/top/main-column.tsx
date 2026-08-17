@@ -1,5 +1,8 @@
+"use client";
+
 import Link from "next/link";
 import Image from "next/image";
+import { useAuth } from "@/lib/hooks/use-auth";
 import { DARK, INK, PINK, SURFACE_MUTED, BORDER, headingEn } from "@/lib/theme";
 import { formatJstDate } from "@/lib/mock-store/selectors";
 import type { Promotion } from "@/lib/mock-store/types";
@@ -61,6 +64,14 @@ export function MainColumn({
   allPromos: Promotion[];
   allAds: Promotion[];
 }) {
+  const { user } = useAuth();
+  const accountDestination = user
+    ? {
+        admin: { href: "/admin/dashboard", label: "ADMIN DASHBOARD" },
+        player: { href: "/player/home", label: "PLAYER HOME" },
+        shop_staff: { href: "/shop/dashboard", label: "SHOP DASHBOARD" },
+      }[user.role]
+    : null;
   // Split promos into chunks for interleaving with ads
   const promoChunks = chunkArray(allPromos, 2);
   const adQueue = [...allAds];
@@ -115,22 +126,37 @@ export function MainColumn({
                 ニュースやキャンペーンを縦スクロールでお届けします。
               </p>
 
-              <div className="relative z-10 mt-5 grid grid-cols-2 gap-3">
-                <Link
-                  href="/signup"
-                  className="flex h-12 items-center justify-center rounded-full text-[12px] font-black tracking-[0.12em]"
-                  style={{ background: PINK, color: "#FFF8F6" }}
-                >
-                  SIGN UP / 新規登録
-                </Link>
-                <Link
-                  href="/login"
-                  className="flex h-12 items-center justify-center rounded-full text-[12px] font-black tracking-[0.12em]"
-                  style={{ background: "rgba(255,255,255,0.08)", color: INK }}
-                >
-                  LOGIN / ログイン
-                </Link>
-              </div>
+              {accountDestination ? (
+                <div className="relative z-10 mt-5">
+                  <p className="mb-2 text-[10px] font-black tracking-[0.14em]" style={{ color: INK, opacity: 0.5 }}>
+                    LOGGED IN AS {user?.role === "admin" ? "ADMIN" : user?.role === "shop_staff" ? "SHOP STAFF" : "PLAYER"}
+                  </p>
+                  <Link
+                    href={accountDestination.href}
+                    className="flex h-12 items-center justify-center rounded-full text-[12px] font-black tracking-[0.12em]"
+                    style={{ background: PINK, color: "#FFF8F6" }}
+                  >
+                    {accountDestination.label} →
+                  </Link>
+                </div>
+              ) : (
+                <div className="relative z-10 mt-5 grid grid-cols-2 gap-3">
+                  <Link
+                    href="/signup"
+                    className="flex h-12 items-center justify-center rounded-full text-[12px] font-black tracking-[0.12em]"
+                    style={{ background: PINK, color: "#FFF8F6" }}
+                  >
+                    SIGN UP / 新規登録
+                  </Link>
+                  <Link
+                    href="/login"
+                    className="flex h-12 items-center justify-center rounded-full text-[12px] font-black tracking-[0.12em]"
+                    style={{ background: "rgba(255,255,255,0.08)", color: INK }}
+                  >
+                    LOGIN / ログイン
+                  </Link>
+                </div>
+              )}
             </div>
           </div>
         </section>
