@@ -62,11 +62,17 @@ export type PlayTimePromoSummary = {
   daily: PlayTimeDailySummary[];
 };
 
+export type PlayTimeOverallSummary = Pick<
+  PlayTimePromoSummary,
+  "totalMinutes" | "includesActive" | "monthly" | "daily"
+>;
+
 export type PlayerPlayTimeSummary = {
   playerId: string;
   scope: "all_target_rooms" | "own_room";
   scopeRoomName: string | null;
   generatedAt: string;
+  overall: PlayTimeOverallSummary;
   promotions: PlayTimePromoSummary[];
 };
 
@@ -266,7 +272,17 @@ export function buildPlayerPlayTimeSummary({
     (session) => !scopeRoomId || session.roomId === scopeRoomId,
   );
 
-  const promotions = applications
+  // 集計用の仮想申請を加え、プロモ申込がなくても全稼働を返す。
+  const overallApplication: PlayTimePromoApplication = {
+    id: "__all_play_time__",
+    promotionTitle: "全期間の稼働",
+    countryId: "",
+    visitStartDate: "1970-01-01",
+    visitEndDate: "9999-12-31",
+    targetAllRooms: true,
+    targetRoomIds: [],
+  };
+  const summaries = [overallApplication, ...applications]
     .filter((application) => !scopeRoom || isRoomEligible(application, scopeRoom))
     .map((application): PlayTimePromoSummary => {
       const dailyMap = new Map<
@@ -362,12 +378,24 @@ export function buildPlayerPlayTimeSummary({
       right.visitStartDate.localeCompare(left.visitStartDate) ||
       left.promotionTitle.localeCompare(right.promotionTitle),
     );
+  const overallSummary = summaries.find(
+    (summary) => summary.applicationId === overallApplication.id,
+  );
+  const promotions = summaries.filter(
+    (summary) => summary.applicationId !== overallApplication.id,
+  );
 
   return {
     playerId,
     scope: scopeRoomId ? "own_room" : "all_target_rooms",
     scopeRoomName: scopeRoom?.name ?? null,
     generatedAt: now.toISOString(),
+    overall: {
+      totalMinutes: overallSummary?.totalMinutes ?? 0,
+      includesActive: overallSummary?.includesActive ?? false,
+      monthly: overallSummary?.monthly ?? [],
+      daily: overallSummary?.daily ?? [],
+    },
     promotions,
   };
 }

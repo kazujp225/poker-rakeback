@@ -18,6 +18,7 @@ import {
   updateTable,
   archiveTable,
   createRateOption,
+  updateRateOption,
   getRateOptions,
   archiveRateOption,
   getRooms,
@@ -48,6 +49,7 @@ export default function ShopTablesPage() {
 
   // レート用ステート
   const [createRateOpen, setCreateRateOpen] = useState(false);
+  const [editRateTarget, setEditRateTarget] = useState<RateOption | null>(null);
   const [archiveRateTarget, setArchiveRateTarget] = useState<RateOption | null>(null);
   const [rateForm, setRateForm] = useState({
     label: "",
@@ -261,6 +263,36 @@ export default function ShopTablesPage() {
     }
   }
 
+  function openEditRate(rate: RateOption) {
+    setRateForm({
+      label: rate.label,
+      amountMinor: rate.amountMinor,
+      currencyCode: isRateCurrencyCode(rate.currencyCode) ? rate.currencyCode : defaultRateCurrency,
+    });
+    setEditRateTarget(rate);
+  }
+
+  async function submitEditRate() {
+    if (!editRateTarget) return;
+    const label = rateForm.label.trim();
+    if (!label || rateForm.amountMinor <= 0) {
+      toast("レート表示名と金額を入力してください", "warning");
+      return;
+    }
+    const result = await updateRateOption(editRateTarget.id, roomId, {
+      label,
+      amountMinor: rateForm.amountMinor,
+      currencyCode: rateForm.currencyCode,
+    });
+    if (result.success) {
+      toast("レートを更新しました", "success");
+      setEditRateTarget(null);
+      await loadData();
+    } else {
+      toast(result.error || "レート更新に失敗しました", "danger");
+    }
+  }
+
   return (
     <PageContainer>
       <PageHeader
@@ -423,11 +455,14 @@ export default function ShopTablesPage() {
                   )}
                 </TD>
                 <TD className="text-right">
-                  {ro.status === "active" && (
-                    <Button size="sm" variant="secondary" onClick={() => setArchiveRateTarget(ro)} title="無効化">
-                      無効化
-                    </Button>
-                  )}
+                  <div className="flex justify-end gap-2">
+                    <Button size="sm" variant="ghost" onClick={() => openEditRate(ro)}>編集</Button>
+                    {ro.status === "active" && (
+                      <Button size="sm" variant="secondary" onClick={() => setArchiveRateTarget(ro)} title="無効化">
+                        無効化
+                      </Button>
+                    )}
+                  </div>
                 </TD>
               </TR>
             ))}
@@ -464,6 +499,38 @@ export default function ShopTablesPage() {
             value={form.seatCount}
             onChange={(e) => setForm((f) => ({ ...f, seatCount: Number(e.target.value) }))}
           />
+        </FormRow>
+      </Modal>
+
+      <Modal
+        open={editRateTarget !== null}
+        onClose={() => setEditRateTarget(null)}
+        title="レートを編集"
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setEditRateTarget(null)}>キャンセル</Button>
+            <Button onClick={submitEditRate}>保存</Button>
+          </>
+        }
+      >
+        <FormRow>
+          <FieldLabel required>レート表示名</FieldLabel>
+          <Input value={rateForm.label} onChange={(e) => setRateForm((rf) => ({ ...rf, label: e.target.value }))} />
+        </FormRow>
+        <FormRow>
+          <FieldLabel required>最小通貨単位（金額）</FieldLabel>
+          <Input type="number" min={1} value={rateForm.amountMinor} onChange={(e) => setRateForm((rf) => ({ ...rf, amountMinor: Number(e.target.value) }))} />
+        </FormRow>
+        <FormRow>
+          <FieldLabel required>通貨コード</FieldLabel>
+          <Select value={rateForm.currencyCode} onChange={(e) => {
+            const currencyCode = e.target.value;
+            if (isRateCurrencyCode(currencyCode)) {
+              setRateForm((rf) => ({ ...rf, currencyCode }));
+            }
+          }}>
+            {RATE_CURRENCIES.map((currency) => <option key={currency.code} value={currency.code}>{currency.countryName}（{currency.code}）</option>)}
+          </Select>
         </FormRow>
       </Modal>
 

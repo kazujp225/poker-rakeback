@@ -21,7 +21,13 @@ function formatDate(value: string) {
   return value.replace(/-/g, "/");
 }
 
-function PromoSummaryContent({ promotion }: { promotion: PlayTimePromoSummary }) {
+function PromoSummaryContent({
+  promotion,
+  overall = false,
+}: {
+  promotion: PlayTimePromoSummary;
+  overall?: boolean;
+}) {
   const [view, setView] = useState<"monthly" | "daily">("monthly");
 
   useEffect(() => {
@@ -30,10 +36,10 @@ function PromoSummaryContent({ promotion }: { promotion: PlayTimePromoSummary })
 
   return (
     <>
-      <div className="mt-4 grid gap-3 sm:grid-cols-3">
+      <div className={`mt-4 grid gap-3 ${overall ? "sm:grid-cols-2" : "sm:grid-cols-3"}`}>
         <div className="rounded-[4px] border border-[#374151] bg-[#111418] p-4">
           <p className="text-[10px] font-bold tracking-[0.12em] text-[#9CA3AF]">
-            プロモ期間の累計
+            {overall ? "全期間の累計" : "プロモ期間の累計"}
           </p>
           <p className="mt-2 text-[26px] font-bold tabular-nums text-[#4ADE80]">
             {formatDuration(promotion.totalMinutes)}
@@ -44,13 +50,13 @@ function PromoSummaryContent({ promotion }: { promotion: PlayTimePromoSummary })
             </p>
           )}
         </div>
-        <div className="rounded-[4px] border border-[#374151] bg-[#111418] p-4">
+        {!overall && <div className="rounded-[4px] border border-[#374151] bg-[#111418] p-4">
           <p className="text-[10px] font-bold tracking-[0.12em] text-[#9CA3AF]">集計期間</p>
           <p className="mt-2 text-[14px] font-bold text-[#E5E7EB]">
             {formatDate(promotion.visitStartDate)}
           </p>
           <p className="text-[12px] text-[#9CA3AF]">〜 {formatDate(promotion.visitEndDate)}</p>
-        </div>
+        </div>}
         <div className="rounded-[4px] border border-[#374151] bg-[#111418] p-4">
           <p className="text-[10px] font-bold tracking-[0.12em] text-[#9CA3AF]">対象店舗</p>
           <p className="mt-2 text-[13px] font-bold leading-5 text-[#93B5FF]">{promotion.venue}</p>
@@ -87,7 +93,7 @@ function PromoSummaryContent({ promotion }: { promotion: PlayTimePromoSummary })
             </THead>
             <TBody>
               {promotion.monthly.length === 0 && (
-                <EmptyRow colSpan={2}>このプロモ期間の稼働はまだありません</EmptyRow>
+                <EmptyRow colSpan={2}>{overall ? "稼働記録はまだありません" : "このプロモ期間の稼働はまだありません"}</EmptyRow>
               )}
               {promotion.monthly.map((month) => (
                 <TR key={month.month}>
@@ -112,7 +118,7 @@ function PromoSummaryContent({ promotion }: { promotion: PlayTimePromoSummary })
             </THead>
             <TBody>
               {promotion.daily.length === 0 && (
-                <EmptyRow colSpan={5}>このプロモ期間の稼働はまだありません</EmptyRow>
+                <EmptyRow colSpan={5}>{overall ? "稼働記録はまだありません" : "このプロモ期間の稼働はまだありません"}</EmptyRow>
               )}
               {promotion.daily.map((day) => (
                 <TR key={`${day.date}-${day.roomId}-${day.rateLabel}`}>
@@ -183,6 +189,15 @@ export function PlayerPlayTimeSummary({
   const selectedPromotion = summary?.promotions.find(
     (promotion) => promotion.applicationId === selectedApplicationId,
   );
+  const overallPromotion: PlayTimePromoSummary | null = summary ? {
+    applicationId: "__all_play_time__",
+    promotionId: null,
+    promotionTitle: "全期間の稼働",
+    venue: summary.scope === "own_room" ? (summary.scopeRoomName ?? "自店舗") : "記録済みの全店舗",
+    visitStartDate: "",
+    visitEndDate: "",
+    ...summary.overall,
+  } : null;
 
   return (
     <section
@@ -196,7 +211,7 @@ export function PlayerPlayTimeSummary({
             稼働時間サマリー
           </h2>
           <p className="mt-1 text-[12px] leading-5 text-[#9CA3AF]">
-            プロモ期間内の実稼働時間を、月別・日別に確認できます。
+            全稼働の合計を月別・日別で確認できます。承認済みプロモーションは期間別にも確認できます。
           </p>
           {summary?.scope === "own_room" && (
             <p className="mt-1 text-[11px] font-bold text-[#FBBF24]">
@@ -221,27 +236,28 @@ export function PlayerPlayTimeSummary({
         <div className="mt-4 rounded-[4px] border border-[#dc1e32]/40 bg-[#dc1e32]/10 p-4 text-[13px] text-[#FCA5A5]">
           {error}
         </div>
-      ) : !summary || summary.promotions.length === 0 ? (
-        <div className="mt-4 rounded-[4px] border border-[#374151] p-6 text-center text-[13px] text-[#6B7280]">
-          承認済みのプロモーションがありません
-        </div>
-      ) : (
+      ) : !summary ? null : (
         <div className="mt-4">
-          <label className="mb-1 block text-[12px] font-bold text-[#9CA3AF]" htmlFor={`promo-summary-${playerId}`}>
-            集計するプロモーション
-          </label>
-          <Select
-            id={`promo-summary-${playerId}`}
-            value={selectedApplicationId}
-            onChange={(event) => setSelectedApplicationId(event.target.value)}
-          >
-            {summary.promotions.map((promotion) => (
-              <option key={promotion.applicationId} value={promotion.applicationId}>
-                {promotion.promotionTitle}（{formatDate(promotion.visitStartDate)}〜{formatDate(promotion.visitEndDate)}）
-              </option>
-            ))}
-          </Select>
-          {selectedPromotion && <PromoSummaryContent promotion={selectedPromotion} />}
+          <h3 className="text-[15px] font-bold text-[#E5E7EB]">全期間の稼働時間</h3>
+          {overallPromotion && <PromoSummaryContent promotion={overallPromotion} overall />}
+
+          {summary.promotions.length > 0 && <div className="mt-8 border-t border-[#2A2E36] pt-6">
+            <label className="mb-1 block text-[12px] font-bold text-[#9CA3AF]" htmlFor={`promo-summary-${playerId}`}>
+              プロモーション期間別の集計
+            </label>
+            <Select
+              id={`promo-summary-${playerId}`}
+              value={selectedApplicationId}
+              onChange={(event) => setSelectedApplicationId(event.target.value)}
+            >
+              {summary.promotions.map((promotion) => (
+                <option key={promotion.applicationId} value={promotion.applicationId}>
+                  {promotion.promotionTitle}（{formatDate(promotion.visitStartDate)}〜{formatDate(promotion.visitEndDate)}）
+                </option>
+              ))}
+            </Select>
+            {selectedPromotion && <PromoSummaryContent promotion={selectedPromotion} />}
+          </div>}
         </div>
       )}
     </section>

@@ -62,6 +62,31 @@ test("日・月をまたぐ稼働を店舗現地時間で分割し休憩を除�
   ]);
 });
 
+test("承認済みプロモーションがなくても全稼働を月別・日別に集計する", () => {
+  const session: PlayTimeSession = {
+    id: "session-without-promo",
+    roomId: tokyo.id,
+    status: "completed",
+    startedAt: "2026-03-02T01:00:00.000Z",
+    endedAt: "2026-03-02T02:30:00.000Z",
+    totalPlayMinutes: 90,
+    currentRateLabel: "1/2 NL",
+    events: [],
+  };
+  const result = buildPlayerPlayTimeSummary({
+    playerId: "player-1",
+    applications: [],
+    sessions: [session],
+    rooms: [tokyo],
+    now: new Date("2026-03-03T00:00:00.000Z"),
+  });
+
+  expect(result.promotions).toEqual([]);
+  expect(result.overall.totalMinutes).toBe(90);
+  expect(result.overall.monthly).toEqual([{ month: "2026-03", minutes: 90 }]);
+  expect(result.overall.daily).toHaveLength(1);
+});
+
 test("確定済みセッションは修正後のtotalPlayMinutesを正として再集計する", () => {
   const session: PlayTimeSession = {
     id: "session-corrected",

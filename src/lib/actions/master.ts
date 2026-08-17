@@ -220,3 +220,28 @@ export async function archiveRateOption(id: string, roomId: string): Promise<Act
     return { success: false, error: "レートのアーカイブに失敗しました" }
   }
 }
+
+export async function updateRateOption(
+  id: string,
+  roomId: string,
+  input: Pick<z.infer<typeof rateOptionSchema>, "label" | "amountMinor" | "currencyCode">,
+): Promise<ActionResult> {
+  await requireShopContext(roomId)
+  const parsed = rateOptionSchema.pick({
+    label: true,
+    amountMinor: true,
+    currencyCode: true,
+  }).safeParse(input)
+  if (!parsed.success) return { success: false, error: "入力内容を確認してください" }
+
+  try {
+    const updated = await db.rateOption.updateMany({
+      where: { id, roomId },
+      data: parsed.data,
+    })
+    if (updated.count !== 1) return { success: false, error: "レートが見つかりません" }
+    return { success: true, data: undefined }
+  } catch {
+    return { success: false, error: "レートの更新に失敗しました（表示名が重複している可能性があります）" }
+  }
+}

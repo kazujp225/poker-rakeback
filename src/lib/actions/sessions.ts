@@ -2017,6 +2017,9 @@ export async function updateSessionLog(
   input: z.infer<typeof updateSessionSchema>,
 ): Promise<ActionResult> {
   const user = await requireAuth()
+  if (user.role !== "admin") {
+    return { success: false, error: "セッションログを編集できるのは管理者のみです" }
+  }
   const parsed = updateSessionSchema.safeParse(input)
   if (!parsed.success) return { success: false, error: "入力内容を確認してください" }
 
@@ -2040,9 +2043,7 @@ export async function updateSessionLog(
     if (!session) return { success: false, error: "セッションが見つかりません" }
 
     // 権限検証
-    if (user.role === "shop_staff" && user.scopeId !== session.roomId) {
-      return { success: false, error: "このセッションの編集権限がありません" }
-    } else if (user.role !== "admin" && user.role !== "shop_staff") {
+    if (user.role !== "admin") {
       return { success: false, error: "編集権限がありません" }
     }
     if (manualPointAdjustment && user.role !== "admin") {

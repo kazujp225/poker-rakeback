@@ -15,10 +15,10 @@ test("管理者のプレイヤー詳細にプロモ別・月別・日別の稼�
 
   const summary = page.getByRole("region", { name: "稼働時間サマリー" });
   await expect(summary).toBeVisible({ timeout: 30_000 });
-  await expect(summary.getByText("プロモ期間の累計", { exact: true })).toBeVisible({ timeout: 30_000 });
-  await expect(summary.getByRole("combobox", { name: "集計するプロモーション" })).toBeVisible();
-  await summary.getByRole("button", { name: "日別・店舗別" }).click();
-  await expect(summary.getByRole("columnheader", { name: "稼働時間" })).toBeVisible();
+  await expect(summary.getByText("全期間の累計", { exact: true })).toBeVisible({ timeout: 30_000 });
+  await expect(summary.getByRole("combobox", { name: "プロモーション期間別の集計" })).toBeVisible();
+  await summary.getByRole("button", { name: "日別・店舗別" }).first().click();
+  await expect(summary.getByRole("columnheader", { name: "稼働時間", exact: true })).toBeVisible();
 });
 
 test("プレイヤー本人のマイページに稼働時間サマリーを表示する", async ({ page }) => {

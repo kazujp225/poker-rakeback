@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useSession } from "next-auth/react";
 import {
   getAdminPointEntries,
@@ -9,6 +9,7 @@ import {
   type AdminPointEntry,
 } from "@/lib/actions/points";
 import { PageContainer, PageHeader } from "@/components/ui/page";
+import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { StatusTag } from "@/components/ui/status-tag";
 import { Modal } from "@/components/ui/modal";
@@ -42,6 +43,12 @@ function entryTypeLabel(t: string) {
   if (t === "grant") return "稼働付与";
   if (t === "grant_bonus") return "達成ボーナス";
   return t;
+}
+
+function formatMinutes(minutes: number) {
+  const hours = Math.floor(minutes / 60);
+  const remainder = minutes % 60;
+  return hours > 0 ? `${hours}時間${remainder > 0 ? `${remainder}分` : ""}` : `${remainder}分`;
 }
 
 // ─── ページ ───────────────────────────────────────────────────────────────────
@@ -139,6 +146,44 @@ export default function AdminPointApprovalsPage() {
   // ─── チェックボックス ──────────────────────────────────────────────────────
 
   const pendingEntries = entries.filter((e) => e.status === "pending");
+  const approvedPlaytimeRows = useMemo(() => {
+    const bySession = new Map<string, {
+      sessionId: string; playerName: string; startedAt: string; endedAt: string | null;
+      playMinutes: number; points: number;
+    }>();
+    for (const entry of entries) {
+      if (!entry.sessionId || !entry.sessionStartedAt || entry.status !== "applied") continue;
+      const current = bySession.get(entry.sessionId) ?? {
+        sessionId: entry.sessionId,
+        playerName: entry.playerName,
+        startedAt: entry.sessionStartedAt,
+        endedAt: entry.sessionEndedAt,
+        playMinutes: entry.sessionPlayMinutes ?? 0,
+        points: 0,
+      };
+      current.points += entry.pointsDelta;
+      bySession.set(entry.sessionId, current);
+    }
+    return [...bySession.values()].sort((a, b) => b.startedAt.localeCompare(a.startedAt));
+  }, [entries]);
+  const playtimeTotals = useMemo(() => {
+    const monthly = new Map<string, { minutes: number; points: number; sessions: number }>();
+    const daily = new Map<string, { minutes: number; points: number; sessions: number }>();
+    for (const row of approvedPlaytimeRows) {
+      const day = row.startedAt.slice(0, 10);
+      const month = day.slice(0, 7);
+      for (const [key, target] of [[month, monthly], [day, daily]] as const) {
+        const value = target.get(key) ?? { minutes: 0, points: 0, sessions: 0 };
+        value.minutes += row.playMinutes;
+        value.points += row.points;
+        value.sessions += 1;
+        target.set(key, value);
+      }
+    }
+    const toRows = (source: Map<string, { minutes: number; points: number; sessions: number }>) =>
+      [...source.entries()].map(([period, value]) => ({ period, ...value })).sort((a, b) => b.period.localeCompare(a.period));
+    return { monthly: toRows(monthly), daily: toRows(daily) };
+  }, [approvedPlaytimeRows]);
   const allChecked = pendingEntries.length > 0 && pendingEntries.every((e) => selected.has(e.id));
 
   function toggleAll() {
@@ -194,6 +239,21 @@ export default function AdminPointApprovalsPage() {
       {loading ? (
         <p className="text-[13px] text-[#6B7280] py-8 text-center">読み込み中...</p>
       ) : (
+        <>
+        {filter === "applied" && <Card className="mb-5">
+          <h2 className="text-[16px] font-bold text-[#E5E7EB]">承認済み稼働・付与ポイント集計</h2>
+          <p className="mt-1 text-[12px] text-[#9CA3AF]">セッション単位で重複を除き、月別・日別の実稼働時間と付与ポイントを確認できます。</p>
+          <div className="mt-4 grid gap-4 lg:grid-cols-2">
+            <DataTable>
+              <THead><TR><TH>月</TH><TH className="text-right">稼働時間</TH><TH className="text-right">付与pt</TH><TH className="text-right">セッション</TH></TR></THead>
+              <TBody>{playtimeTotals.monthly.length === 0 ? <EmptyRow colSpan={4}>承認済みの稼働実績がありません</EmptyRow> : playtimeTotals.monthly.map((row) => <TR key={row.period}><TD>{row.period.replace("-", "/")}</TD><TD className="text-right">{formatMinutes(row.minutes)}</TD><TD className="text-right">+{row.points.toLocaleString()}</TD><TD className="text-right">{row.sessions}件</TD></TR>)}</TBody>
+            </DataTable>
+            <DataTable paginated initialPageSize={10}>
+              <THead><TR><TH>日付</TH><TH className="text-right">稼働時間</TH><TH className="text-right">付与pt</TH><TH className="text-right">セッション</TH></TR></THead>
+              <TBody>{playtimeTotals.daily.length === 0 ? <EmptyRow colSpan={4}>承認済みの稼働実績がありません</EmptyRow> : playtimeTotals.daily.map((row) => <TR key={row.period}><TD>{row.period.replace(/-/g, "/")}</TD><TD className="text-right">{formatMinutes(row.minutes)}</TD><TD className="text-right">+{row.points.toLocaleString()}</TD><TD className="text-right">{row.sessions}件</TD></TR>)}</TBody>
+            </DataTable>
+          </div>
+        </Card>}
         <DataTable paginated stickyActions>
           <THead>
             <TR>
@@ -210,6 +270,7 @@ export default function AdminPointApprovalsPage() {
               <TH>日時</TH>
               <TH>プレイヤー</TH>
               <TH>店舗</TH>
+              {filter === "applied" && <><TH>稼働開始</TH><TH>稼働終了</TH><TH className="text-right">実稼働</TH></>}
               <TH>種別</TH>
               <TH className="text-right">付与pt</TH>
               <TH>ステータス</TH>
@@ -218,7 +279,7 @@ export default function AdminPointApprovalsPage() {
           </THead>
           <TBody>
             {entries.length === 0 && (
-              <EmptyRow colSpan={filter === "pending" ? 8 : 7}>
+              <EmptyRow colSpan={filter === "pending" ? 8 : filter === "applied" ? 10 : 7}>
                 該当するポイント申請がありません
               </EmptyRow>
             )}
@@ -241,6 +302,11 @@ export default function AdminPointApprovalsPage() {
                   <div className="text-[11px] text-[#6B7280]">{e.playerEmail}</div>
                 </TD>
                 <TD>{e.roomName ?? "-"}</TD>
+                {filter === "applied" && <>
+                  <TD className="text-[12px]">{e.sessionStartedAt ? formatJst(e.sessionStartedAt) : "-"}</TD>
+                  <TD className="text-[12px]">{e.sessionEndedAt ? formatJst(e.sessionEndedAt) : "-"}</TD>
+                  <TD className="text-right tabular-nums">{e.sessionPlayMinutes === null ? "-" : formatMinutes(e.sessionPlayMinutes)}</TD>
+                </>}
                 <TD>
                   <span
                     className="inline-block rounded-full px-2 py-0.5 text-[10px] font-black"
@@ -293,6 +359,7 @@ export default function AdminPointApprovalsPage() {
             ))}
           </TBody>
         </DataTable>
+        </>
       )}
 
       {/* 却下モーダル */}

@@ -332,13 +332,9 @@ export default function ShopSessionDetailPage({ params }: { params: Promise<{ id
             <Link href="/shop/sessions">
               <Button variant="ghost" size="sm">一覧へ戻る</Button>
             </Link>
-            {isActiveLike ? (
+            {isActiveLike && (
               <Button variant="danger" size="sm" onClick={() => setEndOpen(true)}>
                 強制終了
-              </Button>
-            ) : (
-              <Button size="sm" onClick={openLogEdit}>
-                ログ編集
               </Button>
             )}
           </div>
@@ -379,7 +375,7 @@ export default function ShopSessionDetailPage({ params }: { params: Promise<{ id
       <Card>
         <div className="flex items-center justify-between mb-3">
           <h3 className="text-[16px] font-bold">タイムライン</h3>
-          <div className="text-[12px] text-[#6B7280]">行の「時刻編集」で記録時刻を修正できます</div>
+          <div className="text-[12px] text-[#6B7280]">セッションログは閲覧専用です。修正は管理者へ依頼してください。</div>
         </div>
         <ol className="relative border-l-2 border-[#2A2E36] pl-4 space-y-4">
           {events.length === 0 && (
@@ -407,11 +403,6 @@ export default function ShopSessionDetailPage({ params }: { params: Promise<{ id
                         編集済み（{formatJst(ev.editedAt)}）
                       </div>
                     )}
-                  </div>
-                  <div>
-                    <Button size="sm" variant="ghost" onClick={() => openEdit(ev)}>
-                      時刻編集
-                    </Button>
                   </div>
                 </div>
               </li>
