@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { PageContainer, PageHeader, SectionHeader } from "@/components/ui/page";
 import { Button } from "@/components/ui/button";
@@ -23,6 +23,17 @@ import {
   getPendingSessionCorrectionRequests,
   type AdminSessionCorrectionRequest,
 } from "@/lib/actions/sessions";
+import {
+  DASHBOARD_SOURCE_KEYS,
+  approveAndRefreshDashboard,
+  fetchDashboardPlayers,
+  fetchDashboardPromos,
+  loadDashboardData,
+  summarizePendingPromotions,
+  type DashboardLoadState,
+  type DashboardSourceKey,
+  type DashboardSourceValues,
+} from "@/lib/admin/dashboard-data";
 
 type PlayerRow = {
   id: string;
@@ -93,6 +104,14 @@ type PromotionSummary = {
 type ActiveSessionRow = Awaited<ReturnType<typeof getAdminActiveSessions>>[number];
 type PurchaseRow = Awaited<ReturnType<typeof getAdminPurchaseHistory>>[number];
 type SessionCorrectionRow = AdminSessionCorrectionRequest;
+type DashboardSources = DashboardSourceValues<{
+  players: PlayerRow[];
+  promos: { records: PromoRow[]; promotions: PromotionContentRow[] };
+  points: AdminPointEntry[];
+  purchases: PurchaseRow[];
+  sessions: ActiveSessionRow[];
+  "session-corrections": SessionCorrectionRow[];
+}>;
 type ApprovalTarget =
   | { kind: "promo"; row: PromoRow }
   | { kind: "point"; row: AdminPointEntry };
@@ -113,6 +132,34 @@ const DETAIL_TITLES: Record<DetailKey, string> = {
   "pending-points": "ポイント承認待ち一覧",
   "session-corrections": "稼働時間修正待ち一覧",
   "today-purchases": "本日のポイント利用明細",
+};
+
+const EMPTY_DASHBOARD_VALUES: DashboardSources = {
+  players: [],
+  promos: { records: [], promotions: [] },
+  points: [],
+  purchases: [],
+  sessions: [],
+  "session-corrections": [],
+};
+
+const DASHBOARD_SOURCE_LABELS: Record<DashboardSourceKey, string> = {
+  players: "プレイヤー",
+  promos: "プロモ申込",
+  points: "ポイント承認待ち",
+  purchases: "ポイント利用",
+  sessions: "稼働中プレイヤー",
+  "session-corrections": "稼働時間修正待ち",
+};
+
+const DETAIL_SOURCE: Record<DetailKey, DashboardSourceKey> = {
+  players: "players",
+  running: "sessions",
+  "today-grants": "points",
+  "pending-promos": "promos",
+  "pending-points": "points",
+  "session-corrections": "session-corrections",
+  "today-purchases": "purchases",
 };
 
 function toIso(value: string | Date): string {
@@ -260,61 +307,60 @@ export default function AdminDashboardPage() {
   const [promoParticipantFilter, setPromoParticipantFilter] =
     useState<PromoParticipantFilter>("all");
   const [approvalTarget, setApprovalTarget] = useState<ApprovalTarget | null>(null);
+  const [dashboardErrors, setDashboardErrors] = useState<DashboardSourceKey[]>([]);
   const [loading, setLoading] = useState(true);
+  const [hasLoaded, setHasLoaded] = useState(false);
   const [now, setNow] = useState(Date.now());
   const [isApproving, startApproval] = useTransition();
+  const mountedRef = useRef(false);
+  const dashboardValuesRef = useRef<DashboardSources>(EMPTY_DASHBOARD_VALUES);
+  const loadPromiseRef = useRef<Promise<DashboardLoadState<DashboardSources>> | null>(null);
+
+  const loadDashboard = useCallback(() => {
+    if (loadPromiseRef.current) return loadPromiseRef.current;
+
+    if (mountedRef.current) setLoading(true);
+    const request = loadDashboardData(
+      {
+        players: () => fetchDashboardPlayers<PlayerRow>(),
+        promos: () => fetchDashboardPromos<PromoRow, PromotionContentRow>(),
+        points: () => getAdminPointEntries("pending"),
+        purchases: () => getAdminPurchaseHistory(),
+        sessions: () => getAdminActiveSessions(),
+        "session-corrections": () => getPendingSessionCorrectionRequests(),
+      },
+      dashboardValuesRef.current,
+    );
+
+    loadPromiseRef.current = request;
+    void request
+      .then((next) => {
+        if (!mountedRef.current) return;
+        dashboardValuesRef.current = next.values;
+        setDbPlayers(next.values.players);
+        setPromos(next.values.promos.records);
+        setPromotionContents(next.values.promos.promotions);
+        setPendingPoints(next.values.points);
+        setPurchases(next.values.purchases);
+        setRunningSessions(next.values.sessions);
+        setSessionCorrections(next.values["session-corrections"]);
+        setDashboardErrors(next.errors);
+        setHasLoaded(true);
+      })
+      .finally(() => {
+        if (loadPromiseRef.current === request) loadPromiseRef.current = null;
+        if (mountedRef.current) setLoading(false);
+      });
+    return request;
+  }, []);
 
   useEffect(() => {
-    let active = true;
-
-    async function loadDashboard() {
-      const [
-        players,
-        promoRecords,
-        pointEntries,
-        purchaseRows,
-        sessions,
-        correctionRows,
-      ] =
-        await Promise.all([
-          fetch("/api/players/list")
-            .then((res) => res.json())
-            .then((data) => (data?.players ?? []) as PlayerRow[])
-            .catch(() => [] as PlayerRow[]),
-          fetch("/api/promo/list")
-            .then((res) => res.json())
-            .then((data) => ({
-              records: (data?.records ?? []) as PromoRow[],
-              promotions: (data?.promotions ?? []) as PromotionContentRow[],
-            }))
-            .catch(() => ({
-              records: [] as PromoRow[],
-              promotions: [] as PromotionContentRow[],
-            })),
-          getAdminPointEntries("pending").catch(() => [] as AdminPointEntry[]),
-          getAdminPurchaseHistory().catch(() => [] as PurchaseRow[]),
-          getAdminActiveSessions().catch(() => [] as ActiveSessionRow[]),
-          getPendingSessionCorrectionRequests().catch(
-            () => [] as SessionCorrectionRow[],
-          ),
-        ]);
-
-      if (!active) return;
-      setDbPlayers(players);
-      setPromos(promoRecords.records);
-      setPromotionContents(promoRecords.promotions);
-      setPendingPoints(pointEntries);
-      setPurchases(purchaseRows);
-      setRunningSessions(sessions);
-      setSessionCorrections(correctionRows);
-      setLoading(false);
-    }
-
+    mountedRef.current = true;
     void loadDashboard();
     return () => {
-      active = false;
+      mountedRef.current = false;
     };
-  }, []);
+  }, [loadDashboard]);
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 60_000);
@@ -323,7 +369,10 @@ export default function AdminDashboardPage() {
 
   const activePlayers = dbPlayers.filter((player) => player.status !== "deleted");
   const recentPlayers = activePlayers.slice(0, 5);
-  const pendingPromos = promos.filter((promo) => promo.adminStatus === "pending");
+  const pendingPromoSummary = summarizePendingPromotions(promos);
+  const pendingPromos = pendingPromoSummary.rows;
+  const initialLoading = loading && !hasLoaded;
+  const sourceFailed = (key: DashboardSourceKey) => dashboardErrors.includes(key);
   const todayKey = jstTodayKey(now);
   const promotionSummaries = buildPromotionSummaries(
     promotionContents,
@@ -356,34 +405,35 @@ export default function AdminDashboardPage() {
   }
 
   function confirmApproval() {
-    if (!approvalTarget || isApproving) return;
+    if (!approvalTarget || isApproving || loading) return;
 
     const target = approvalTarget;
     startApproval(async () => {
-      if (target.kind === "promo") {
-        const result = await approvePromoApplication(target.row.id);
-        if (!result.success) {
-          toast(result.error ?? "プロモ申込の承認に失敗しました", "danger");
-          return;
-        }
-        setPromos((current) =>
-          current.map((promo) =>
-            promo.id === target.row.id ? { ...promo, adminStatus: "approved" } : promo,
-          ),
-        );
-        toast(`${target.row.player.screenName} のプロモ申込を承認しました`, "success");
-      } else {
-        const result = await approvePoints([target.row.id]);
-        if (!result.success) {
-          toast(result.error ?? "ポイント付与の承認に失敗しました", "danger");
-          return;
-        }
-        setPendingPoints((current) =>
-          current.filter((entry) => entry.id !== target.row.id),
-        );
+      const failureMessage =
+        target.kind === "promo"
+          ? "プロモ申込の承認に失敗しました"
+          : "ポイント付与の承認に失敗しました";
+      const successMessage =
+        target.kind === "promo"
+          ? `${target.row.player.screenName} のプロモ申込を承認しました`
+          : `${target.row.playerName} に ${target.row.pointsDelta.toLocaleString()}pt を付与しました`;
+      const outcome = await approveAndRefreshDashboard(
+        () =>
+          target.kind === "promo"
+            ? approvePromoApplication(target.row.id)
+            : approvePoints([target.row.id]),
+        loadDashboard,
+        () => toast(successMessage, "success"),
+      );
+
+      if (!outcome.approved) {
+        toast(outcome.approvalError ?? failureMessage, "danger");
+        return;
+      }
+      if (outcome.reloadFailed) {
         toast(
-          `${target.row.playerName} に ${target.row.pointsDelta.toLocaleString()}pt を付与しました`,
-          "success",
+          "承認は完了しましたが、一部データを再取得できませんでした。再試行してください",
+          "warning",
         );
       }
       setApprovalTarget(null);
@@ -402,12 +452,41 @@ export default function AdminDashboardPage() {
         }
       />
 
+      {dashboardErrors.length > 0 && (
+        <div
+          role="alert"
+          className="mb-6 flex flex-col gap-3 rounded-[4px] border border-[#F87171] bg-[#2A1518] px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+        >
+          <div>
+            <p className="text-[13px] font-bold text-[#FCA5A5]">
+              {dashboardErrors.length === DASHBOARD_SOURCE_KEYS.length
+                ? "ダッシュボードのデータを取得できませんでした"
+                : "一部のデータを取得できませんでした"}
+            </p>
+            <p className="mt-1 text-[12px] text-[#D1D5DB]">
+              取得失敗：
+              {dashboardErrors.map((key) => DASHBOARD_SOURCE_LABELS[key]).join("、")}
+            </p>
+          </div>
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => void loadDashboard()}
+            disabled={loading || isApproving}
+          >
+            {loading ? "再取得中..." : "再試行"}
+          </Button>
+        </div>
+      )}
+
       <div className="mb-8 grid grid-cols-2 gap-3 sm:grid-cols-3">
         <StatCard
           label="登録プレイヤー"
           value={activePlayers.length}
           suffix="人"
           tone="info"
+          pending={initialLoading}
+          unavailable={sourceFailed("players")}
           onClick={() => setDetailKey("players")}
         />
         <StatCard
@@ -415,6 +494,8 @@ export default function AdminDashboardPage() {
           value={runningSessions.length}
           suffix="人"
           tone="success"
+          pending={initialLoading}
+          unavailable={sourceFailed("sessions")}
           onClick={() => setDetailKey("running")}
         />
         <StatCard
@@ -422,13 +503,16 @@ export default function AdminDashboardPage() {
           value={todayPendingPointTotal}
           suffix="pt"
           tone="success"
+          pending={initialLoading}
+          unavailable={sourceFailed("points")}
           onClick={() => setDetailKey("today-grants")}
         />
         <StatCard
           label="プロモ 承認待ち"
-          value={pendingPromos.length}
-          suffix="件"
+          value={pendingPromoSummary.label}
           tone="warning"
+          pending={initialLoading}
+          unavailable={sourceFailed("promos")}
           onClick={() => setDetailKey("pending-promos")}
         />
         <StatCard
@@ -436,6 +520,8 @@ export default function AdminDashboardPage() {
           value={pendingPoints.length}
           suffix="件"
           tone="warning"
+          pending={initialLoading}
+          unavailable={sourceFailed("points")}
           onClick={() => setDetailKey("pending-points")}
         />
         <StatCard
@@ -443,6 +529,8 @@ export default function AdminDashboardPage() {
           value={sessionCorrections.length}
           suffix="件"
           tone="danger"
+          pending={initialLoading}
+          unavailable={sourceFailed("session-corrections")}
           onClick={() => setDetailKey("session-corrections")}
         />
         <StatCard
@@ -450,6 +538,8 @@ export default function AdminDashboardPage() {
           value={todayPurchasePoints}
           suffix="pt"
           tone="info"
+          pending={initialLoading}
+          unavailable={sourceFailed("purchases")}
           onClick={() => setDetailKey("today-purchases")}
         />
       </div>
@@ -458,10 +548,12 @@ export default function AdminDashboardPage() {
         title="プロモごとの申込状況"
         description="申込者・承認状況・現在利用中・利用予定をプロモ単位で確認できます"
       />
-      {loading ? (
+      {initialLoading ? (
         <div className="mb-8 rounded-[4px] border border-[#374151] px-4 py-10 text-center text-[13px] text-[#6B7280]">
           プロモ申込状況を集計中...
         </div>
+      ) : sourceFailed("promos") ? (
+        <UnavailablePanel label="プロモ申込状況" />
       ) : promotionSummaries.length === 0 ? (
         <div className="mb-8 rounded-[4px] border border-[#374151] px-4 py-10 text-center text-[13px] text-[#6B7280]">
           登録済みのプロモーションはありません
@@ -482,38 +574,52 @@ export default function AdminDashboardPage() {
       )}
 
       <SectionHeader title="最近の登録プレイヤー" description="直近5件" />
-      <DataTable>
-        <THead>
-          <TR>
-            <TH>スクリーンネーム</TH>
-            <TH>本名</TH>
-            <TH>登録ステータス</TH>
-            <TH>登録日</TH>
-            <TH className="text-right">操作</TH>
-          </TR>
-        </THead>
-        <TBody>
-          {recentPlayers.length === 0 && <EmptyRow colSpan={5} />}
-          {recentPlayers.map((player) => (
-            <TR key={player.id}>
-              <TD className="font-bold text-[#E5E7EB]">{player.screenName}</TD>
-              <TD>{player.realNameAlpha}</TD>
-              <TD>
-                <StageTag stage={player.registrationStage as RegistrationStage} />
-              </TD>
-              <TD>{formatJst(player.createdAt)}</TD>
-              <TD className="text-right">
-                <PlayerDetailLink playerId={player.id} />
-              </TD>
+      {initialLoading ? (
+        <div className="mb-8 rounded-[4px] border border-[#374151] px-4 py-10 text-center text-[13px] text-[#6B7280]">
+          登録プレイヤーを読み込み中...
+        </div>
+      ) : sourceFailed("players") ? (
+        <UnavailablePanel label="登録プレイヤー一覧" />
+      ) : (
+        <DataTable>
+          <THead>
+            <TR>
+              <TH>スクリーンネーム</TH>
+              <TH>本名</TH>
+              <TH>登録ステータス</TH>
+              <TH>登録日</TH>
+              <TH className="text-right">操作</TH>
             </TR>
-          ))}
-        </TBody>
-      </DataTable>
+          </THead>
+          <TBody>
+            {recentPlayers.length === 0 && <EmptyRow colSpan={5} />}
+            {recentPlayers.map((player) => (
+              <TR key={player.id}>
+                <TD className="font-bold text-[#E5E7EB]">{player.screenName}</TD>
+                <TD>{player.realNameAlpha}</TD>
+                <TD>
+                  <StageTag stage={player.registrationStage as RegistrationStage} />
+                </TD>
+                <TD>{formatJst(player.createdAt)}</TD>
+                <TD className="text-right">
+                  <PlayerDetailLink playerId={player.id} />
+                </TD>
+              </TR>
+            ))}
+          </TBody>
+        </DataTable>
+      )}
 
       <Modal
         open={detailKey !== null}
         onClose={() => setDetailKey(null)}
-        title={detailKey ? DETAIL_TITLES[detailKey] : ""}
+        title={
+          detailKey === "pending-promos"
+            ? `${DETAIL_TITLES[detailKey]} ${pendingPromoSummary.label}`
+            : detailKey
+              ? DETAIL_TITLES[detailKey]
+              : ""
+        }
         maxWidth="max-w-7xl"
         footer={
           <Button variant="secondary" onClick={() => setDetailKey(null)}>
@@ -521,8 +627,10 @@ export default function AdminDashboardPage() {
           </Button>
         }
       >
-        {loading ? (
+        {initialLoading ? (
           <p className="py-10 text-center text-[#6B7280]">読み込み中...</p>
+        ) : detailKey && sourceFailed(DETAIL_SOURCE[detailKey]) ? (
+          <UnavailablePanel label={DETAIL_TITLES[detailKey]} />
         ) : detailKey ? (
           <DashboardDetail
             detailKey={detailKey}
@@ -554,8 +662,8 @@ export default function AdminDashboardPage() {
             <Button variant="ghost" onClick={closeApprovalDialog} disabled={isApproving}>
               キャンセル
             </Button>
-            <Button onClick={confirmApproval} disabled={isApproving}>
-              {isApproving ? "承認中..." : "承認する"}
+            <Button onClick={confirmApproval} disabled={isApproving || loading}>
+              {isApproving ? "承認中..." : loading ? "再取得中..." : "承認する"}
             </Button>
           </>
         }
@@ -606,7 +714,7 @@ export default function AdminDashboardPage() {
           </>
         }
       >
-        {selectedPromotion && (
+        {selectedPromotion && !sourceFailed("promos") ? (
           <PromotionParticipantList
             promotion={selectedPromotion}
             todayKey={todayKey}
@@ -617,7 +725,9 @@ export default function AdminDashboardPage() {
               setApprovalTarget({ kind: "promo", row });
             }}
           />
-        )}
+        ) : selectedPromotion ? (
+          <UnavailablePanel label="プロモ参加者一覧" />
+        ) : null}
       </Modal>
     </PageContainer>
   );
@@ -1331,17 +1441,29 @@ function PlayerDetailLink({ playerId }: { playerId: string }) {
   );
 }
 
+function UnavailablePanel({ label }: { label: string }) {
+  return (
+    <div className="mb-8 rounded-[4px] border border-[#F87171] px-4 py-10 text-center text-[13px] text-[#FCA5A5]">
+      {label}を取得できませんでした。上部の「再試行」から再取得してください。
+    </div>
+  );
+}
+
 function StatCard({
   label,
   value,
   suffix,
   tone,
+  pending = false,
+  unavailable = false,
   onClick,
 }: {
   label: string;
-  value: number;
-  suffix: string;
+  value: number | string;
+  suffix?: string;
   tone: "info" | "warning" | "danger" | "success" | "neutral";
+  pending?: boolean;
+  unavailable?: boolean;
   onClick: () => void;
 }) {
   const color =
@@ -1363,12 +1485,32 @@ function StatCard({
       className="group min-h-[112px] rounded-[4px] border border-[#374151] bg-transparent p-4 text-left transition-colors hover:border-[#E8192C] hover:bg-[#E8192C0A] focus:outline-none focus:ring-2 focus:ring-[#E8192C]"
     >
       <div className="text-[11px] font-bold text-[#9CA3AF]">{label}</div>
-      <div className={`mt-1 text-[28px] font-bold tabular-nums ${color}`}>
-        {value.toLocaleString()}
-        <span className="ml-1 text-[11px] text-[#6B7280]">{suffix}</span>
+      <div
+        className={`mt-1 font-bold tabular-nums ${
+          pending
+            ? "text-[16px] text-[#9CA3AF]"
+            : unavailable
+              ? "text-[16px] text-[#FCA5A5]"
+              : `text-[28px] ${color}`
+        }`}
+      >
+        {pending
+          ? "読込中..."
+          : unavailable
+          ? "取得失敗"
+          : typeof value === "number"
+            ? value.toLocaleString()
+            : value}
+        {!pending && !unavailable && suffix && (
+          <span className="ml-1 text-[11px] text-[#6B7280]">{suffix}</span>
+        )}
       </div>
       <div className="mt-2 text-[10px] font-bold text-[#6B7280] transition-colors group-hover:text-[#E5E7EB]">
-        一覧を見る →
+        {pending
+          ? "データ取得中"
+          : unavailable
+            ? "再試行してください"
+            : "一覧を見る →"}
       </div>
     </button>
   );

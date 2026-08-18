@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/auth/require-role";
 import { db } from "@/lib/db";
 import { createPromoDocumentUrlMap } from "@/lib/promo/document-urls";
+import { dashboardApiErrorStatus } from "@/lib/admin/dashboard-data";
 
 export async function GET() {
   try {
@@ -109,7 +110,10 @@ export async function GET() {
     }));
 
     return NextResponse.json({ records, promotions: promotionRecords });
-  } catch {
-    return NextResponse.json({ records: [], promotions: [] });
+  } catch (error) {
+    return NextResponse.json(
+      { error: "プロモ申込一覧の取得に失敗しました" },
+      { status: dashboardApiErrorStatus(error) },
+    );
   }
 }

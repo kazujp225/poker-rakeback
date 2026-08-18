@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/auth/require-role";
 import { db } from "@/lib/db";
 import { calculateAvailableBalance } from "@/lib/points/balance-calculation";
+import { dashboardApiErrorStatus } from "@/lib/admin/dashboard-data";
 
 export async function GET() {
   try {
@@ -90,7 +91,10 @@ export async function GET() {
         createdAt: p.createdAt.toISOString(),
       })),
     });
-  } catch {
-    return NextResponse.json({ players: [] });
+  } catch (error) {
+    return NextResponse.json(
+      { error: "プレイヤー一覧の取得に失敗しました" },
+      { status: dashboardApiErrorStatus(error) },
+    );
   }
 }
