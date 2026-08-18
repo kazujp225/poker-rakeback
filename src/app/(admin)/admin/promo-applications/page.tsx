@@ -10,7 +10,10 @@ import { toast } from "@/components/ui/toaster";
 import { DataTable, EmptyRow, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { formatJst, formatJstDate } from "@/lib/mock-store/selectors";
 import { getCountries } from "@/lib/actions/master";
-import { createPromoApprovalSingleFlight } from "@/lib/admin/promo-approval-single-flight";
+import {
+  createPromoApprovalSingleFlight,
+  handleSuccessfulPromoRejection,
+} from "@/lib/admin/promo-approval-single-flight";
 import {
   DocumentPreviewModal,
   DocumentThumbnail,
@@ -115,10 +118,9 @@ export default function AdminPromoApplicationsPage() {
       toast(data.error ?? "却下に失敗しました", "danger");
       return;
     }
-    toast("申込を却下しました", "info");
     setRejectTarget(null);
     setReason("");
-    fetchData();
+    void handleSuccessfulPromoRejection({ refresh: fetchData, notify: toast });
   }
 
   return (

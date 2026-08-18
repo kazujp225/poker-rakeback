@@ -11,7 +11,7 @@ export async function POST(req: NextRequest) {
   try {
     const user = await requireAdmin();
     const { applicationId } = await req.json();
-    if (!applicationId) {
+    if (typeof applicationId !== "string" || applicationId.trim().length === 0) {
       return NextResponse.json({ error: "applicationId is required" }, { status: 400 });
     }
 

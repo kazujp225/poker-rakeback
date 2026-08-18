@@ -4,6 +4,9 @@ export const PROMO_APPROVAL_COMMUNICATION_ERROR =
 const PROMO_APPROVAL_RELOAD_ERROR =
   "承認は完了しましたが、一覧の再読み込みに失敗しました。"
 
+const PROMO_REJECTION_RELOAD_ERROR =
+  "却下は完了しましたが、一覧の再読み込みに失敗しました。"
+
 type ApprovalResponse = {
   ok: boolean
   json: () => Promise<unknown>
@@ -17,6 +20,27 @@ type ApprovalOptions = {
 }
 
 type ApprovalResult = "success" | "failure" | "ignored"
+
+export async function handleSuccessfulPromoRejection(options: {
+  refresh: () => Promise<void> | void
+  notify: (message: string, tone: "info" | "warning") => void
+}): Promise<void> {
+  try {
+    options.notify("申込を却下しました", "info")
+  } catch {
+    // 通知側の例外を未処理 rejection にしない。
+  }
+
+  try {
+    await options.refresh()
+  } catch {
+    try {
+      options.notify(PROMO_REJECTION_RELOAD_ERROR, "warning")
+    } catch {
+      // 通知側の例外を未処理 rejection にしない。
+    }
+  }
+}
 
 function errorMessage(payload: unknown): string | null {
   if (

@@ -12,6 +12,11 @@ API route and Server Action.
   failed 9/9 before implementation. The missing client helper/server core and
   absent route/action/page wiring produced the expected assertion failures.
 - GREEN: the same focused command passed 9/9 after implementation.
+- Review fix RED: the strengthened 14-test spec failed 3 tests: the rejection
+  reload handler/export was missing, the page did not call it, and a whitespace
+  application ID entered the transaction and returned 200. A follow-up RED
+  verified that rejection reload failure used `danger` instead of `warning`.
+- Review fix GREEN: the strengthened focused spec passed 14/14.
 
 ## Implemented behavior
 
@@ -30,6 +35,14 @@ API route and Server Action.
   player update. Approval clears `adminRejectReason` and records reviewer/time.
 - API errors map to 404, 409, AuthError 401/403, and a fixed non-leaking 500.
   The Server Action returns safe failures for known, auth, and unexpected errors.
+- A successful rejection now owns its success notification and catches the
+  follow-up refresh failure, emitting a distinct warning without an unhandled
+  rejection.
+- The approval API accepts only a non-empty string application ID; invalid
+  runtime values return 400 before the transaction.
+- Route and Server Action coverage now executes the real approval core over a
+  stateful fake transaction. AST `CallExpression` checks replace the former
+  source-string checks and guard the shared core/transaction/page wiring.
 
 ## Changed files
 
@@ -43,7 +56,7 @@ API route and Server Action.
 
 ## Verification
 
-- Focused Playwright spec: 9 passed.
+- Focused Playwright spec: 14 passed.
 - `npm run typecheck`: passed.
 - `git diff --check`: passed.
 - `npm run build`: passed. Next.js emitted the repository's multiple-lockfile
@@ -53,6 +66,9 @@ API route and Server Action.
 ## Commit
 
 Focused Task 6 commit (hash recorded in the task handoff).
+
+Review fix committed separately as a focused follow-up (hash recorded in the
+task handoff).
 
 ## Concerns
 
