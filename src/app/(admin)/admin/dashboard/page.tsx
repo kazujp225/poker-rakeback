@@ -26,11 +26,12 @@ import {
 import {
   DASHBOARD_SOURCE_KEYS,
   approveAndRefreshDashboard,
+  createDashboardLoaderController,
   fetchDashboardPlayers,
   fetchDashboardPromos,
   loadDashboardData,
   summarizePendingPromotions,
-  type DashboardLoadState,
+  type DashboardLoaderController,
   type DashboardSourceKey,
   type DashboardSourceValues,
 } from "@/lib/admin/dashboard-data";
@@ -314,28 +315,26 @@ export default function AdminDashboardPage() {
   const [isApproving, startApproval] = useTransition();
   const mountedRef = useRef(false);
   const dashboardValuesRef = useRef<DashboardSources>(EMPTY_DASHBOARD_VALUES);
-  const loadPromiseRef = useRef<Promise<DashboardLoadState<DashboardSources>> | null>(null);
+  const dashboardControllerRef =
+    useRef<DashboardLoaderController<DashboardSources> | null>(null);
 
-  const loadDashboard = useCallback(() => {
-    if (loadPromiseRef.current) return loadPromiseRef.current;
-
-    if (mountedRef.current) setLoading(true);
-    const request = loadDashboardData(
-      {
-        players: () => fetchDashboardPlayers<PlayerRow>(),
-        promos: () => fetchDashboardPromos<PromoRow, PromotionContentRow>(),
-        points: () => getAdminPointEntries("pending"),
-        purchases: () => getAdminPurchaseHistory(),
-        sessions: () => getAdminActiveSessions(),
-        "session-corrections": () => getPendingSessionCorrectionRequests(),
-      },
-      dashboardValuesRef.current,
-    );
-
-    loadPromiseRef.current = request;
-    void request
-      .then((next) => {
-        if (!mountedRef.current) return;
+  if (!dashboardControllerRef.current) {
+    dashboardControllerRef.current = createDashboardLoaderController({
+      isMounted: () => mountedRef.current,
+      getValues: () => dashboardValuesRef.current,
+      loadValues: (previousValues) =>
+        loadDashboardData(
+          {
+            players: () => fetchDashboardPlayers<PlayerRow>(),
+            promos: () => fetchDashboardPromos<PromoRow, PromotionContentRow>(),
+            points: () => getAdminPointEntries("pending"),
+            purchases: () => getAdminPurchaseHistory(),
+            sessions: () => getAdminActiveSessions(),
+            "session-corrections": () => getPendingSessionCorrectionRequests(),
+          },
+          previousValues,
+        ),
+      applyState: (next) => {
         dashboardValuesRef.current = next.values;
         setDbPlayers(next.values.players);
         setPromos(next.values.promos.records);
@@ -346,12 +345,13 @@ export default function AdminDashboardPage() {
         setSessionCorrections(next.values["session-corrections"]);
         setDashboardErrors(next.errors);
         setHasLoaded(true);
-      })
-      .finally(() => {
-        if (loadPromiseRef.current === request) loadPromiseRef.current = null;
-        if (mountedRef.current) setLoading(false);
-      });
-    return request;
+      },
+      setLoading,
+    });
+  }
+
+  const loadDashboard = useCallback(() => {
+    return dashboardControllerRef.current!.load();
   }, []);
 
   useEffect(() => {
@@ -423,9 +423,12 @@ export default function AdminDashboardPage() {
             ? approvePromoApplication(target.row.id)
             : approvePoints([target.row.id]),
         loadDashboard,
-        () => toast(successMessage, "success"),
+        () => {
+          if (mountedRef.current) toast(successMessage, "success");
+        },
       );
 
+      if (!mountedRef.current) return;
       if (!outcome.approved) {
         toast(outcome.approvalError ?? failureMessage, "danger");
         return;

@@ -1,7 +1,12 @@
 import { expect, test } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import ts from "typescript";
 
 import {
+  DASHBOARD_SOURCE_KEYS,
   approveAndRefreshDashboard,
+  createDashboardLoaderController,
   dashboardApiErrorStatus,
   fetchDashboardPlayers,
   loadDashboardData,
@@ -9,6 +14,46 @@ import {
   type DashboardLoaders,
   type DashboardSourceValues,
 } from "../src/lib/admin/dashboard-data";
+
+const REPO_ROOT = path.resolve(process.cwd());
+
+function parseSource(relativePath: string): ts.SourceFile {
+  const absolutePath = path.join(REPO_ROOT, relativePath);
+  return ts.createSourceFile(
+    absolutePath,
+    readFileSync(absolutePath, "utf8"),
+    ts.ScriptTarget.Latest,
+    true,
+    relativePath.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
+  );
+}
+
+function descendants<T extends ts.Node>(
+  root: ts.Node,
+  predicate: (node: ts.Node) => node is T,
+): T[] {
+  const matches: T[] = [];
+  const visit = (node: ts.Node) => {
+    if (predicate(node)) matches.push(node);
+    ts.forEachChild(node, visit);
+  };
+  visit(root);
+  return matches;
+}
+
+function jsxTagName(node: ts.JsxOpeningLikeElement): string {
+  return node.tagName.getText();
+}
+
+function jsxAttribute(
+  node: ts.JsxOpeningLikeElement,
+  name: string,
+): ts.JsxAttribute | undefined {
+  return node.attributes.properties.find(
+    (property): property is ts.JsxAttribute =>
+      ts.isJsxAttribute(property) && property.name.getText() === name,
+  );
+}
 
 type TestPlayer = { id: string };
 type TestPromo = {
@@ -169,6 +214,62 @@ test.describe("ADM-DASH-02 settled dashboard loading", () => {
     expect(state.errors).toEqual(["players"]);
     expect(state.values.players).toEqual([{ id: "player-old" }]);
   });
+
+  test("a synchronously throwing loader is isolated as one rejected source", async () => {
+    const state = await loadDashboardData(
+      makeLoaders({
+        players: () => {
+          throw new Error("synchronous server action failure");
+        },
+        points: async () => [{ id: "point-still-available" }],
+      }),
+      INITIAL_VALUES,
+    );
+
+    expect(state.status).toBe("partial");
+    expect(state.errors).toEqual(["players"]);
+    expect(state.values.players).toEqual([{ id: "player-old" }]);
+    expect(state.values.points).toEqual([{ id: "point-still-available" }]);
+  });
+
+  test("all six source failures produce total failure while retaining prior values", async () => {
+    const reject = async () => {
+      throw new Error("unavailable");
+    };
+    const state = await loadDashboardData(
+      {
+        players: reject,
+        promos: reject,
+        points: reject,
+        purchases: reject,
+        sessions: reject,
+        "session-corrections": reject,
+      },
+      INITIAL_VALUES,
+    );
+
+    expect(state.status).toBe("failure");
+    expect(state.errors).toEqual([...DASHBOARD_SOURCE_KEYS]);
+    expect(state.values).toEqual(INITIAL_VALUES);
+  });
+
+  test("malformed JSON is a source failure and never empty success", async () => {
+    const state = await loadDashboardData(
+      makeLoaders({
+        players: () =>
+          fetchDashboardPlayers(async () =>
+            new Response("{", {
+              status: 200,
+              headers: { "content-type": "application/json" },
+            }),
+          ),
+      }),
+      INITIAL_VALUES,
+    );
+
+    expect(state.errors).toEqual(["players"]);
+    expect(state.values.players).toEqual([{ id: "player-old" }]);
+  });
 });
 
 test.describe("ADM-DASH-03 approval refresh", () => {
@@ -255,4 +356,217 @@ test.describe("ADM-DASH-03 approval refresh", () => {
     expect(retried.errors).toEqual([]);
     expect(retried.values.players).toEqual([{ id: "player-after-retry" }]);
   });
+
+  test("approval remains successful when the refresh orchestration itself rejects", async () => {
+    let approvals = 0;
+    const outcome = await approveAndRefreshDashboard(
+      async () => {
+        approvals += 1;
+        return { success: true };
+      },
+      async () => {
+        throw new Error("unexpected refresh orchestration failure");
+      },
+    );
+
+    expect(approvals).toBe(1);
+    expect(outcome).toEqual({ approved: true, reloadFailed: true });
+  });
+});
+
+test.describe("dashboard page controller", () => {
+  test("retry uses one in-flight request and applies state only while mounted", async () => {
+    let mounted = true;
+    let attempts = 0;
+    let applyCount = 0;
+    let values = INITIAL_VALUES;
+    const loadingChanges: boolean[] = [];
+    let releaseFirst: ((state: Awaited<ReturnType<typeof loadDashboardData<TestSources>>>) => void) | undefined;
+    const firstRequest = new Promise<Awaited<ReturnType<typeof loadDashboardData<TestSources>>>>(
+      (resolve) => {
+        releaseFirst = resolve;
+      },
+    );
+    const freshValues: TestSources = {
+      ...INITIAL_VALUES,
+      players: [{ id: "player-fresh" }],
+    };
+
+    const controller = createDashboardLoaderController({
+      isMounted: () => mounted,
+      getValues: () => values,
+      loadValues: async () => {
+        attempts += 1;
+        if (attempts === 1) return firstRequest;
+        return { values: freshValues, errors: [], status: "success" as const };
+      },
+      applyState: (state) => {
+        applyCount += 1;
+        values = state.values;
+      },
+      setLoading: (loading) => loadingChanges.push(loading),
+    });
+
+    const first = controller.load();
+    const overlappingRetry = controller.load();
+    expect(overlappingRetry).toBe(first);
+    await Promise.resolve();
+    expect(attempts).toBe(1);
+
+    mounted = false;
+    releaseFirst?.({ values: freshValues, errors: [], status: "success" });
+    await first;
+    expect(applyCount).toBe(0);
+    expect(loadingChanges).toEqual([true]);
+
+    mounted = true;
+    await controller.load();
+    expect(attempts).toBe(2);
+    expect(applyCount).toBe(1);
+    expect(values.players).toEqual([{ id: "player-fresh" }]);
+    expect(loadingChanges).toEqual([true, true, false]);
+  });
+
+  test("unexpected orchestration rejection becomes total failure and a later retry remains actionable", async () => {
+    let attempts = 0;
+    let values = INITIAL_VALUES;
+    const applied: Array<{ status: string; errors: readonly string[] }> = [];
+    const controller = createDashboardLoaderController({
+      isMounted: () => true,
+      getValues: () => values,
+      loadValues: async () => {
+        attempts += 1;
+        if (attempts === 1) throw new Error("orchestration crashed");
+        return {
+          values: { ...values, players: [{ id: "player-after-retry" }] },
+          errors: [],
+          status: "success" as const,
+        };
+      },
+      applyState: (state) => {
+        values = state.values;
+        applied.push({ status: state.status, errors: state.errors });
+      },
+      setLoading: () => undefined,
+    });
+
+    const failed = await controller.load();
+    expect(failed.status).toBe("failure");
+    expect(failed.errors).toEqual([...DASHBOARD_SOURCE_KEYS]);
+    expect(failed.values).toEqual(INITIAL_VALUES);
+
+    const retried = await controller.load();
+    expect(retried.status).toBe("success");
+    expect(retried.errors).toEqual([]);
+    expect(retried.values.players).toEqual([{ id: "player-after-retry" }]);
+    expect(applied).toEqual([
+      { status: "failure", errors: [...DASHBOARD_SOURCE_KEYS] },
+      { status: "success", errors: [] },
+    ]);
+  });
+});
+
+test.describe("dashboard production wiring", () => {
+  test("page wires one pending summary to its card, detail heading, and detail rows", () => {
+    const source = parseSource("src/app/(admin)/admin/dashboard/page.tsx");
+    const openings = descendants(
+      source,
+      (node): node is ts.JsxOpeningLikeElement =>
+        ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node),
+    );
+    const promoCard = openings.find(
+      (node) =>
+        jsxTagName(node) === "StatCard" &&
+        jsxAttribute(node, "label")?.initializer?.getText(source) === '"プロモ 承認待ち"',
+    );
+    const dashboardDetail = openings.find((node) => jsxTagName(node) === "DashboardDetail");
+    const modalTitles = openings
+      .filter((node) => jsxTagName(node) === "Modal")
+      .map((node) => jsxAttribute(node, "title")?.getText(source) ?? "");
+
+    expect(jsxAttribute(promoCard!, "value")?.getText(source)).toContain(
+      "pendingPromoSummary.label",
+    );
+    expect(modalTitles.some((title) => title.includes("pendingPromoSummary.label"))).toBe(true);
+    expect(jsxAttribute(dashboardDetail!, "pendingPromos")?.getText(source)).toContain(
+      "pendingPromos",
+    );
+  });
+
+  test("page wires the tested controller, total-failure retry UI, and mounted approval guard", () => {
+    const source = parseSource("src/app/(admin)/admin/dashboard/page.tsx");
+    const calls = descendants(source, ts.isCallExpression);
+    const functions = descendants(source, ts.isFunctionDeclaration);
+    const confirmApproval = functions.find((node) => node.name?.text === "confirmApproval");
+    const openings = descendants(
+      source,
+      (node): node is ts.JsxOpeningLikeElement =>
+        ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node),
+    );
+    const stringLiterals = descendants(
+      source,
+      (node): node is ts.StringLiteral => ts.isStringLiteral(node),
+    ).map((node) => node.text);
+    const confirmText = confirmApproval?.getText(source) ?? "";
+    const approvalAwaitIndex = confirmText.indexOf("await approveAndRefreshDashboard");
+    const mountedGuardIndex = confirmText.indexOf("if (!mountedRef.current) return;");
+    const closeDialogIndex = confirmText.indexOf("setApprovalTarget(null)");
+
+    expect(
+      calls.filter((call) => call.expression.getText(source) === "createDashboardLoaderController"),
+    ).toHaveLength(1);
+    expect(
+      calls.filter((call) => call.expression.getText(source) === "approveAndRefreshDashboard"),
+    ).toHaveLength(1);
+    expect(approvalAwaitIndex).toBeGreaterThanOrEqual(0);
+    expect(mountedGuardIndex).toBeGreaterThan(approvalAwaitIndex);
+    expect(closeDialogIndex).toBeGreaterThan(mountedGuardIndex);
+    expect(confirmText).toContain("if (mountedRef.current) toast(successMessage");
+    expect(confirmText).not.toContain("setPromos(");
+    expect(confirmText).not.toContain("setPendingPoints(");
+    expect(stringLiterals).toContain("ダッシュボードのデータを取得できませんでした");
+    expect(stringLiterals).toContain("再試行");
+    expect(
+      openings.some(
+        (node) =>
+          jsxTagName(node) === "Button" &&
+          jsxAttribute(node, "onClick")?.getText(source).includes("loadDashboard"),
+      ),
+    ).toBe(true);
+  });
+
+  for (const route of [
+    {
+      path: "src/app/api/players/list/route.ts",
+      error: "プレイヤー一覧の取得に失敗しました",
+    },
+    {
+      path: "src/app/api/promo/list/route.ts",
+      error: "プロモ申込一覧の取得に失敗しました",
+    },
+  ]) {
+    test(`${route.path} wires AuthError status mapping to a fixed JSON error`, () => {
+      const source = parseSource(route.path);
+      const catches = descendants(source, ts.isCatchClause);
+      const catchText = catches.map((clause) => clause.getText(source)).join("\n");
+      const calls = descendants(source, ts.isCallExpression);
+      const imports = descendants(source, ts.isImportDeclaration)
+        .map((declaration) => declaration.getText(source))
+        .join("\n");
+
+      expect(catches).toHaveLength(1);
+      expect(imports).toContain('from "@/lib/admin/dashboard-data"');
+      expect(imports).toContain("dashboardApiErrorStatus");
+      expect(catchText).toContain(route.error);
+      expect(catchText).toContain("dashboardApiErrorStatus(error)");
+      expect(catchText).not.toContain("error.message");
+      expect(
+        calls.some(
+          (call) =>
+            call.expression.getText(source) === "NextResponse.json" &&
+            catchText.includes(call.getText(source)),
+        ),
+      ).toBe(true);
+    });
+  }
 });

@@ -27,6 +27,12 @@ export type DashboardLoadState<
   status: "success" | "partial" | "failure";
 };
 
+export type DashboardLoaderController<
+  T extends { [K in DashboardSourceKey]: unknown },
+> = {
+  load: () => Promise<DashboardLoadState<T>>;
+};
+
 type PendingPromotion = {
   playerId: string;
   adminStatus: "pending" | "approved" | "rejected";
@@ -103,7 +109,7 @@ export async function loadDashboardData<
   T extends { [K in DashboardSourceKey]: unknown },
 >(loaders: DashboardLoaders<T>, previousValues: T): Promise<DashboardLoadState<T>> {
   const settled = await Promise.allSettled(
-    DASHBOARD_SOURCE_KEYS.map((key) => loaders[key]()),
+    DASHBOARD_SOURCE_KEYS.map((key) => Promise.resolve().then(() => loaders[key]())),
   );
   const values = { ...previousValues };
   const errors: DashboardSourceKey[] = [];
@@ -126,6 +132,53 @@ export async function loadDashboardData<
         : errors.length === DASHBOARD_SOURCE_KEYS.length
           ? "failure"
           : "partial",
+  };
+}
+
+export function createDashboardLoaderController<
+  T extends { [K in DashboardSourceKey]: unknown },
+>({
+  isMounted,
+  getValues,
+  loadValues,
+  applyState,
+  setLoading,
+}: {
+  isMounted: () => boolean;
+  getValues: () => T;
+  loadValues: (previousValues: T) => Promise<DashboardLoadState<T>>;
+  applyState: (state: DashboardLoadState<T>) => void;
+  setLoading: (loading: boolean) => void;
+}): DashboardLoaderController<T> {
+  let inFlight: Promise<DashboardLoadState<T>> | null = null;
+
+  return {
+    load() {
+      if (inFlight) return inFlight;
+      if (isMounted()) setLoading(true);
+
+      const request = Promise.resolve()
+        .then(() => loadValues(getValues()))
+        .catch(
+          (): DashboardLoadState<T> => ({
+            values: getValues(),
+            errors: [...DASHBOARD_SOURCE_KEYS],
+            status: "failure",
+          }),
+        );
+      let tracked: Promise<DashboardLoadState<T>>;
+      tracked = request
+        .then((state) => {
+          if (isMounted()) applyState(state);
+          return state;
+        })
+        .finally(() => {
+          if (inFlight === tracked) inFlight = null;
+          if (isMounted()) setLoading(false);
+        });
+      inFlight = tracked;
+      return tracked;
+    },
   };
 }
 
