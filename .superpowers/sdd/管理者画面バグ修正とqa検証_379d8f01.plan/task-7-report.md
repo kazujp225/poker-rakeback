@@ -62,3 +62,28 @@ PASS (Next.js 15.5.18, 76/76 static pages generated)
 
 - build は成功。既存環境の複数 lockfile による Next.js workspace-root warning のみ出力された。
 - 別担当の `src/lib/actions/master.ts` と `tests/admin-master-auth.spec.ts` は Task 7 の編集・stage・commit 対象に含めていない。
+
+## Independent review remediation
+
+REQUEST CHANGES の2点を追補した。
+
+- `create()` が throw した場合、例外の `message` を返さず固定の「作成に失敗しました」に正規化する。`success: false` で返る業務エラーは従来どおり保持する。
+- 異なる `getStaffs` / `getRooms` Action pair を持つ loader を並行実行し、各 Action が各1回、自身の snapshot だけを受け取る分離テストを追加した。
+
+Review RED:
+
+```text
+PW_SKIP_SERVER=1 npx playwright test tests/admin-shop-staffs-load.spec.ts --reporter=line
+1 failed, 7 passed (890ms)
+```
+
+`TC-ADM-STAFF-01-E2` が内部例外 `P2002 db.internal.local auth-token=secret` をそのまま受け取って失敗した。Action pair 分離の `TC-ADM-STAFF-01-B2` は同じ RED run で通過し、既存 pair-keyed sharing が分離を維持することを確認した。
+
+Review GREEN:
+
+```text
+PW_SKIP_SERVER=1 npx playwright test tests/admin-shop-staffs-load.spec.ts --reporter=line
+8 passed (530ms)
+```
+
+Review verification: `npm run typecheck` PASS、`git diff --check` PASS、同時 build process がないことを確認後の `npm run build` PASS（76/76 static pages）。

@@ -134,8 +134,8 @@ export async function runShopStaffCreation<Data>(options: {
   let result: CreateResponse<Data>;
   try {
     result = await options.create();
-  } catch (error) {
-    return { created: false, error: errorMessage(error, "作成に失敗しました") };
+  } catch {
+    return { created: false, error: "作成に失敗しました" };
   }
 
   if (!result.success) return { created: false, error: result.error };

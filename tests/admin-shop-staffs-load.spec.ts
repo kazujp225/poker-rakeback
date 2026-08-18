@@ -82,6 +82,57 @@ test("TC-ADM-STAFF-01-B: Strict Mode-like double start shares the in-flight Acti
   expect(replay.getSnapshot().status).toBe("ready");
 });
 
+test("TC-ADM-STAFF-01-B2: loaders with different Action pairs remain isolated", async () => {
+  const firstStaffs = deferred<Array<{ id: string }>>();
+  const firstRooms = deferred<Array<{ id: string; name: string }>>();
+  const secondStaffs = deferred<Array<{ id: string }>>();
+  const secondRooms = deferred<Array<{ id: string; name: string }>>();
+  let firstStaffCalls = 0;
+  let firstRoomCalls = 0;
+  let secondStaffCalls = 0;
+  let secondRoomCalls = 0;
+  const first = createShopStaffDataLoader({
+    getStaffs: () => {
+      firstStaffCalls += 1;
+      return firstStaffs.promise;
+    },
+    getRooms: () => {
+      firstRoomCalls += 1;
+      return firstRooms.promise;
+    },
+  });
+  const second = createShopStaffDataLoader({
+    getStaffs: () => {
+      secondStaffCalls += 1;
+      return secondStaffs.promise;
+    },
+    getRooms: () => {
+      secondRoomCalls += 1;
+      return secondRooms.promise;
+    },
+  });
+
+  const firstLoad = first.load();
+  const secondLoad = second.load();
+  secondStaffs.resolve([{ id: "second-staff" }]);
+  secondRooms.resolve([{ id: "second-room", name: "Second Room" }]);
+  firstStaffs.resolve([{ id: "first-staff" }]);
+  firstRooms.resolve([{ id: "first-room", name: "First Room" }]);
+  await Promise.all([firstLoad, secondLoad]);
+
+  expect([firstStaffCalls, firstRoomCalls, secondStaffCalls, secondRoomCalls]).toEqual([
+    1, 1, 1, 1,
+  ]);
+  expect(first.getSnapshot()).toMatchObject({
+    staffs: [{ id: "first-staff" }],
+    rooms: [{ id: "first-room", name: "First Room" }],
+  });
+  expect(second.getSnapshot()).toMatchObject({
+    staffs: [{ id: "second-staff" }],
+    rooms: [{ id: "second-room", name: "Second Room" }],
+  });
+});
+
 test("TC-ADM-STAFF-01-C: failures are not empty success, keep previous data, and retry clears the error", async () => {
   let attempt = 0;
   const getStaffs = async () => {
@@ -197,6 +248,23 @@ test("TC-ADM-STAFF-01-E: creation runs once and refreshes only after success wit
     refreshFailed: true,
     refreshError: "reload failed",
   });
+});
+
+test("TC-ADM-STAFF-01-E2: thrown creation errors never expose internal details", async () => {
+  let refreshCalls = 0;
+  const result = await runShopStaffCreation({
+    create: async () => {
+      throw new Error("P2002 db.internal.local auth-token=secret");
+    },
+    refresh: async () => {
+      refreshCalls += 1;
+    },
+  });
+
+  expect(result).toEqual({ created: false, error: "作成に失敗しました" });
+  expect(refreshCalls).toBe(0);
+  expect(JSON.stringify(result)).not.toContain("P2002");
+  expect(JSON.stringify(result)).not.toContain("auth-token");
 });
 
 test("page wiring keeps room selection out of load dependencies and renders helper loading/error/retry state", () => {
