@@ -89,7 +89,14 @@ export async function getAdminPointEntries(
                 include: {
                   player: { select: { id: true, screenName: true, email: true } },
                   relatedSession: {
-                    select: { roomId: true, room: { select: { name: true } } },
+                    select: {
+                      id: true,
+                      roomId: true,
+                      startedAt: true,
+                      endedAt: true,
+                      totalPlayMinutes: true,
+                      room: { select: { name: true } },
+                    },
                   },
                 },
               })
@@ -99,6 +106,10 @@ export async function getAdminPointEntries(
                 playerName: entry.player.screenName,
                 playerEmail: entry.player.email,
                 roomName: entry.relatedSession?.room?.name ?? null,
+                sessionId: entry.relatedSession?.id ?? null,
+                sessionStartedAt: entry.relatedSession?.startedAt.toISOString() ?? null,
+                sessionEndedAt: entry.relatedSession?.endedAt?.toISOString() ?? null,
+                sessionPlayMinutes: entry.relatedSession?.totalPlayMinutes ?? null,
                 entryType: entry.entryType,
                 pointsDelta: entry.pointsDelta,
                 balanceAfter: entry.balanceAfter,

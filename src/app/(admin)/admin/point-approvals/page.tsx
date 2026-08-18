@@ -16,6 +16,7 @@ import {
   type AdminPointPollingController,
 } from "@/lib/admin/point-approval-polling";
 import { PageContainer, PageHeader } from "@/components/ui/page";
+import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { StatusTag } from "@/components/ui/status-tag";
 import { Modal } from "@/components/ui/modal";
@@ -57,6 +58,54 @@ function entryTypeLabel(t: string) {
   if (t === "grant") return "稼働付与";
   if (t === "grant_bonus") return "達成ボーナス";
   return t;
+}
+
+function formatMinutes(minutes: number) {
+  const hours = Math.floor(minutes / 60);
+  const remainder = minutes % 60;
+  return hours > 0 ? `${hours}時間${remainder > 0 ? `${remainder}分` : ""}` : `${remainder}分`;
+}
+
+function summarizeApprovedPlaytime(entries: AdminPointEntry[]) {
+  const bySession = new Map<string, {
+    sessionId: string;
+    startedAt: string;
+    playMinutes: number;
+    points: number;
+  }>();
+
+  for (const entry of entries) {
+    if (!entry.sessionId || !entry.sessionStartedAt || entry.status !== "applied") continue;
+    const current = bySession.get(entry.sessionId) ?? {
+      sessionId: entry.sessionId,
+      startedAt: entry.sessionStartedAt,
+      playMinutes: entry.sessionPlayMinutes ?? 0,
+      points: 0,
+    };
+    current.points += entry.pointsDelta;
+    bySession.set(entry.sessionId, current);
+  }
+
+  const monthly = new Map<string, { minutes: number; points: number; sessions: number }>();
+  const daily = new Map<string, { minutes: number; points: number; sessions: number }>();
+  for (const row of bySession.values()) {
+    const day = row.startedAt.slice(0, 10);
+    const month = day.slice(0, 7);
+    for (const [key, target] of [[month, monthly], [day, daily]] as const) {
+      const value = target.get(key) ?? { minutes: 0, points: 0, sessions: 0 };
+      value.minutes += row.playMinutes;
+      value.points += row.points;
+      value.sessions += 1;
+      target.set(key, value);
+    }
+  }
+
+  const toRows = (source: Map<string, { minutes: number; points: number; sessions: number }>) =>
+    [...source.entries()]
+      .map(([period, value]) => ({ period, ...value }))
+      .sort((left, right) => right.period.localeCompare(left.period));
+
+  return { monthly: toRows(monthly), daily: toRows(daily) };
 }
 
 // ─── ページ ───────────────────────────────────────────────────────────────────
@@ -164,6 +213,7 @@ export default function AdminPointApprovalsPage() {
   // ─── チェックボックス ──────────────────────────────────────────────────────
 
   const pendingEntries = entries.filter((e) => e.status === "pending");
+  const playtimeTotals = summarizeApprovedPlaytime(entries);
   const allChecked = pendingEntries.length > 0 && pendingEntries.every((e) => selected.has(e.id));
 
   function toggleAll() {
@@ -241,7 +291,61 @@ export default function AdminPointApprovalsPage() {
         <p className="text-[13px] text-[#6B7280] py-8 text-center">読み込み中...</p>
       ) : (
         <>
-          <DataTable stickyActions className="min-w-[1120px]">
+          {filter === "confirmed" && (
+            <Card className="mb-5">
+              <h2 className="text-[16px] font-bold text-[#E5E7EB]">承認済み稼働・付与ポイント集計</h2>
+              <p className="mt-1 text-[12px] text-[#9CA3AF]">
+                表示中の確定データをセッション単位で重複除外し、月別・日別に集計します。
+              </p>
+              <div className="mt-4 grid gap-4 lg:grid-cols-2">
+                <DataTable>
+                  <THead>
+                    <TR>
+                      <TH>月</TH>
+                      <TH className="whitespace-nowrap text-right">稼働時間</TH>
+                      <TH className="whitespace-nowrap text-right">付与pt</TH>
+                      <TH className="whitespace-nowrap text-right">セッション</TH>
+                    </TR>
+                  </THead>
+                  <TBody>
+                    {playtimeTotals.monthly.length === 0 ? (
+                      <EmptyRow colSpan={4}>承認済みの稼働実績がありません</EmptyRow>
+                    ) : playtimeTotals.monthly.map((row) => (
+                      <TR key={row.period}>
+                        <TD>{row.period.replace("-", "/")}</TD>
+                        <TD className="whitespace-nowrap text-right">{formatMinutes(row.minutes)}</TD>
+                        <TD className="whitespace-nowrap text-right">+{row.points.toLocaleString()} pt</TD>
+                        <TD className="whitespace-nowrap text-right">{row.sessions}件</TD>
+                      </TR>
+                    ))}
+                  </TBody>
+                </DataTable>
+                <DataTable paginated initialPageSize={10}>
+                  <THead>
+                    <TR>
+                      <TH>日付</TH>
+                      <TH className="whitespace-nowrap text-right">稼働時間</TH>
+                      <TH className="whitespace-nowrap text-right">付与pt</TH>
+                      <TH className="whitespace-nowrap text-right">セッション</TH>
+                    </TR>
+                  </THead>
+                  <TBody>
+                    {playtimeTotals.daily.length === 0 ? (
+                      <EmptyRow colSpan={4}>承認済みの稼働実績がありません</EmptyRow>
+                    ) : playtimeTotals.daily.map((row) => (
+                      <TR key={row.period}>
+                        <TD>{row.period.replace(/-/g, "/")}</TD>
+                        <TD className="whitespace-nowrap text-right">{formatMinutes(row.minutes)}</TD>
+                        <TD className="whitespace-nowrap text-right">+{row.points.toLocaleString()} pt</TD>
+                        <TD className="whitespace-nowrap text-right">{row.sessions}件</TD>
+                      </TR>
+                    ))}
+                  </TBody>
+                </DataTable>
+              </div>
+            </Card>
+          )}
+          <DataTable stickyActions className="min-w-[1480px]">
             <THead>
               <TR>
                 {filter === "pending" && (
@@ -257,6 +361,13 @@ export default function AdminPointApprovalsPage() {
                 <TH className="min-w-[150px] whitespace-nowrap">日時</TH>
                 <TH className="min-w-[220px] w-[26%]">プレイヤー</TH>
                 <TH className="min-w-[160px] w-[18%]">店舗</TH>
+                {filter === "confirmed" && (
+                  <>
+                    <TH className="min-w-[150px] whitespace-nowrap">稼働開始</TH>
+                    <TH className="min-w-[150px] whitespace-nowrap">稼働終了</TH>
+                    <TH className="min-w-[110px] whitespace-nowrap text-right">実稼働</TH>
+                  </>
+                )}
                 <TH className="min-w-[120px] whitespace-nowrap">種別</TH>
                 <TH className="min-w-[110px] whitespace-nowrap text-right">付与pt</TH>
                 <TH className="min-w-[110px] whitespace-nowrap">ステータス</TH>
@@ -265,7 +376,7 @@ export default function AdminPointApprovalsPage() {
             </THead>
             <TBody>
               {entries.length === 0 && (
-                <EmptyRow colSpan={filter === "pending" ? 8 : 7}>
+                <EmptyRow colSpan={filter === "pending" ? 8 : filter === "confirmed" ? 10 : 7}>
                   該当するポイント申請がありません
                 </EmptyRow>
               )}
@@ -290,6 +401,19 @@ export default function AdminPointApprovalsPage() {
                     <div className="text-[11px] text-[#6B7280]">{e.playerEmail}</div>
                   </TD>
                   <TD className="min-w-[160px] w-[18%]">{e.roomName ?? "-"}</TD>
+                  {filter === "confirmed" && (
+                    <>
+                      <TD className="min-w-[150px] whitespace-nowrap text-[12px]">
+                        {e.sessionStartedAt ? formatJst(e.sessionStartedAt) : "-"}
+                      </TD>
+                      <TD className="min-w-[150px] whitespace-nowrap text-[12px]">
+                        {e.sessionEndedAt ? formatJst(e.sessionEndedAt) : "-"}
+                      </TD>
+                      <TD className="min-w-[110px] whitespace-nowrap text-right tabular-nums">
+                        {e.sessionPlayMinutes === null ? "-" : formatMinutes(e.sessionPlayMinutes)}
+                      </TD>
+                    </>
+                  )}
                   <TD className="min-w-[120px] whitespace-nowrap">
                     <span
                       className="inline-block rounded-full px-2 py-0.5 text-[10px] font-black"

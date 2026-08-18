@@ -17,6 +17,10 @@ export type AdminPointEntry = {
   playerName: string;
   playerEmail: string;
   roomName: string | null;
+  sessionId: string | null;
+  sessionStartedAt: string | null;
+  sessionEndedAt: string | null;
+  sessionPlayMinutes: number | null;
   entryType: string;
   pointsDelta: number;
   balanceAfter: number;
