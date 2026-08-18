@@ -43,6 +43,7 @@ function columnKind(label: string): DataColumnKind {
 type DataTableProps = HTMLAttributes<HTMLTableElement> & {
   paginated?: boolean;
   stickyActions?: boolean;
+  wideScrollable?: boolean;
   initialPageSize?: number;
   pageSizeOptions?: readonly number[];
 };
@@ -52,6 +53,7 @@ export function DataTable({
   children,
   paginated = false,
   stickyActions = false,
+  wideScrollable = false,
   initialPageSize = 10,
   pageSizeOptions = DEFAULT_PAGE_SIZES,
   ...props
@@ -119,11 +121,17 @@ export function DataTable({
 
   return (
     <div className="min-w-0 max-w-full">
-      <div className="data-table-shell max-w-full overflow-hidden border border-[#2A2E36] rounded-[3px] bg-transparent">
+      <div
+        className={cn(
+          "data-table-shell max-w-full overflow-hidden border border-[#2A2E36] rounded-[3px] bg-transparent",
+          wideScrollable && "data-table-shell--wide",
+        )}
+      >
         <table
           className={cn(
             "data-table-responsive w-full table-auto text-[13px] sm:text-[14px]",
             stickyActions && "data-table-sticky-actions",
+            wideScrollable && "data-table-responsive--wide",
             className
           )}
           {...props}

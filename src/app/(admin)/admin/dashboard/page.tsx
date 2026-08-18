@@ -1357,7 +1357,11 @@ function PointDetailTable({
   onApprove?: (row: AdminPointEntry) => void;
 }) {
   return (
-    <DataTable paginated>
+    <DataTable
+      paginated
+      wideScrollable={showPromotionDetails}
+      className={showPromotionDetails ? "point-detail-table--promotion" : undefined}
+    >
       <THead>
         <TR>
           <TH>プレイヤー</TH>
