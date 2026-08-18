@@ -463,7 +463,7 @@ export default function AdminDashboardPage() {
         description="全体サマリーと直近の動き"
         actions={
           <Link href="/admin/active-sessions">
-            <Button size="sm" variant="danger">稼動の強制終了</Button>
+            <Button className="min-h-11" size="sm" variant="danger">稼動の強制終了</Button>
           </Link>
         }
       />
@@ -495,34 +495,17 @@ export default function AdminDashboardPage() {
         </div>
       )}
 
-      <div className="mb-8 grid grid-cols-2 gap-3 sm:grid-cols-3">
-        <StatCard
-          label="登録プレイヤー"
-          value={activePlayers.length}
-          suffix="人"
-          tone="info"
-          pending={initialLoading}
-          unavailable={sourceFailed("players")}
-          onClick={() => setDetailKey("players")}
-        />
-        <StatCard
-          label="稼働中プレイヤー"
-          value={runningSessions.length}
-          suffix="人"
-          tone="success"
-          pending={initialLoading}
-          unavailable={sourceFailed("sessions")}
-          onClick={() => setDetailKey("running")}
-        />
-        <StatCard
-          label="本日付与予定"
-          value={todayPendingPointTotal}
-          suffix="pt"
-          tone="success"
-          pending={initialLoading}
-          unavailable={sourceFailed("points")}
-          onClick={() => setDetailKey("today-grants")}
-        />
+      <section
+        data-dashboard-region="actionable-queue"
+        className="mb-6 border border-[#303641] bg-[#111418]"
+      >
+        <div className="border-b border-[#303641] px-4 py-3">
+          <SectionHeader
+            title="承認キュー"
+            description="未処理の申請を優先度順に確認します"
+          />
+        </div>
+        <div className="grid sm:grid-cols-3 sm:divide-x sm:divide-[#303641]">
         <StatCard
           label="プロモ 承認待ち"
           value={pendingPromoSummary.label}
@@ -530,6 +513,7 @@ export default function AdminDashboardPage() {
           pending={initialLoading}
           unavailable={sourceFailed("promos")}
           onClick={() => setDetailKey("pending-promos")}
+          data-primary-metric="true"
         />
         <StatCard
           label="ポイント承認待ち"
@@ -539,6 +523,7 @@ export default function AdminDashboardPage() {
           pending={initialLoading}
           unavailable={sourceFailed("points")}
           onClick={() => setDetailKey("pending-points")}
+          data-primary-metric="true"
         />
         <StatCard
           label="稼働時間修正待ち"
@@ -548,34 +533,73 @@ export default function AdminDashboardPage() {
           pending={initialLoading}
           unavailable={sourceFailed("session-corrections")}
           onClick={() => setDetailKey("session-corrections")}
+          data-primary-metric="true"
         />
-        <StatCard
-          label="本日ポイント利用"
-          value={todayPurchasePoints}
-          suffix="pt"
-          tone="info"
-          pending={initialLoading}
-          unavailable={sourceFailed("purchases")}
-          onClick={() => setDetailKey("today-purchases")}
+        </div>
+      </section>
+
+      <section data-dashboard-region="live-today" className="mb-8">
+        <SectionHeader
+          title="本日の稼働"
+          description="現在の稼働と、本日発生したポイントの動き"
         />
-      </div>
+        <div className="grid border-y border-[#303641] sm:grid-cols-2 lg:grid-cols-4 lg:divide-x lg:divide-[#303641]">
+          <LiveMetric
+            label="稼働中"
+            value={runningSessions.length}
+            suffix="人"
+            pending={initialLoading}
+            unavailable={sourceFailed("sessions")}
+            onClick={() => setDetailKey("running")}
+          />
+          <LiveMetric
+            label="本日付与予定"
+            value={todayPendingPointTotal}
+            suffix="pt"
+            pending={initialLoading}
+            unavailable={sourceFailed("points")}
+            onClick={() => setDetailKey("today-grants")}
+          />
+          <LiveMetric
+            label="本日ポイント利用"
+            value={todayPurchasePoints}
+            suffix="pt"
+            pending={initialLoading}
+            unavailable={sourceFailed("purchases")}
+            onClick={() => setDetailKey("today-purchases")}
+          />
+          <LiveMetric
+            label="登録プレイヤー"
+            value={activePlayers.length}
+            suffix="人"
+            pending={initialLoading}
+            unavailable={sourceFailed("players")}
+            onClick={() => setDetailKey("players")}
+          />
+        </div>
+      </section>
+
+      <div data-dashboard-region="secondary-summaries">
 
       <SectionHeader
         title="プロモごとの申込状況"
         description="申込者・承認状況・現在利用中・利用予定をプロモ単位で確認できます"
       />
       {initialLoading ? (
-        <div className="mb-8 rounded-[4px] border border-[#374151] px-4 py-10 text-center text-[13px] text-[#6B7280]">
+        <div className="mb-8 rounded-[4px] border border-[#374151] px-4 py-10 text-center text-[13px] text-[var(--admin-text-muted)]">
           プロモ申込状況を集計中...
         </div>
       ) : sourceFailed("promos") ? (
         <UnavailablePanel label="プロモ申込状況" />
       ) : promotionSummaries.length === 0 ? (
-        <div className="mb-8 rounded-[4px] border border-[#374151] px-4 py-10 text-center text-[13px] text-[#6B7280]">
+        <div className="mb-8 rounded-[4px] border border-[#374151] px-4 py-10 text-center text-[13px] text-[var(--admin-text-muted)]">
           登録済みのプロモーションはありません
         </div>
       ) : (
-        <div className="mb-8 grid gap-3 lg:grid-cols-2">
+        <div
+          data-ui="promotion-summary-surface"
+          className="mb-8 border border-[#303641] bg-[#111418] px-4"
+        >
           {promotionSummaries.map((promotion) => (
             <PromotionSummaryCard
               key={promotion.key}
@@ -591,7 +615,7 @@ export default function AdminDashboardPage() {
 
       <SectionHeader title="最近の登録プレイヤー" description="直近5件" />
       {initialLoading ? (
-        <div className="mb-8 rounded-[4px] border border-[#374151] px-4 py-10 text-center text-[13px] text-[#6B7280]">
+        <div className="mb-8 rounded-[4px] border border-[#374151] px-4 py-10 text-center text-[13px] text-[var(--admin-text-muted)]">
           登録プレイヤーを読み込み中...
         </div>
       ) : sourceFailed("players") ? (
@@ -625,6 +649,7 @@ export default function AdminDashboardPage() {
           </TBody>
         </DataTable>
       )}
+      </div>
 
       <Modal
         open={detailKey !== null}
@@ -644,7 +669,7 @@ export default function AdminDashboardPage() {
         }
       >
         {initialLoading ? (
-          <p className="py-10 text-center text-[#6B7280]">読み込み中...</p>
+          <p className="py-10 text-center text-[var(--admin-text-muted)]">読み込み中...</p>
         ) : detailKey && sourceFailed(DETAIL_SOURCE[detailKey]) ? (
           <UnavailablePanel label={DETAIL_TITLES[detailKey]} />
         ) : detailKey ? (
@@ -673,6 +698,7 @@ export default function AdminDashboardPage() {
             ? "プロモ申込を承認しますか？"
             : "ポイント付与を承認しますか？"
         }
+        closeDisabled={isApproving}
         footer={
           <>
             <Button variant="ghost" onClick={closeApprovalDialog} disabled={isApproving}>
@@ -780,7 +806,7 @@ function PromotionSummaryCard({
   return (
     <section
       data-testid="promotion-summary-card"
-      className="group w-full rounded-[5px] border border-[#374151] bg-transparent p-4 text-left transition-colors hover:border-[#E8192C] hover:bg-[#E8192C0A]"
+      className="w-full border-b border-[#303641] py-5 last:border-b-0"
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
@@ -799,12 +825,12 @@ function PromotionSummaryCard({
         </p>
       )}
       {(promotion.displayStart || promotion.displayEnd) && (
-        <p className="mt-2 text-[11px] tabular-nums text-[#6B7280]">
+        <p className="mt-2 text-[11px] tabular-nums text-[var(--admin-text-muted)]">
           掲載期間：{promotion.displayStart ? formatJstDate(promotion.displayStart) : "-"}
           〜{promotion.displayEnd ? formatJstDate(promotion.displayEnd) : "-"}
         </p>
       )}
-      <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
+      <div className="mt-4 grid grid-cols-2 border-y border-[#303641] sm:grid-cols-3">
         {metrics.map((metric) => (
           <button
             key={metric.label}
@@ -814,14 +840,14 @@ function PromotionSummaryCard({
             aria-haspopup="dialog"
             aria-label={`${promotion.title}の${metric.label}${metric.value}人を表示`}
             onClick={() => onOpen(metric.filter)}
-            className="whitespace-normal rounded-[3px] border border-transparent bg-[#171A20] px-3 py-2.5 text-left transition-colors hover:border-[#E8192C] hover:bg-[#22262E] focus:outline-none focus:ring-2 focus:ring-[#E8192C]"
+            className="min-h-11 whitespace-normal border-b border-r border-[#303641] px-3 py-2.5 text-left transition-colors hover:bg-[#1A1D24] focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[#E8192C]"
           >
-            <div className="text-[10px] font-bold text-[#6B7280]">{metric.label}</div>
+            <div className="text-[10px] font-bold text-[var(--admin-text-muted)]">{metric.label}</div>
             <div className={`mt-0.5 text-[20px] font-bold tabular-nums ${metric.color}`}>
               {metric.value.toLocaleString()}
-              <span className="ml-1 text-[10px] text-[#6B7280]">人</span>
+              <span className="ml-1 text-[10px] text-[var(--admin-text-muted)]">人</span>
             </div>
-            <div className="mt-1 text-[9px] font-bold text-[#4B5563]">一覧を見る →</div>
+            <div className="mt-1 text-[9px] font-bold text-[var(--admin-text-muted)]">一覧を見る →</div>
           </button>
         ))}
       </div>
@@ -830,7 +856,7 @@ function PromotionSummaryCard({
           type="button"
           aria-haspopup="dialog"
           onClick={() => onOpen("all")}
-          className="whitespace-nowrap text-[11px] font-bold text-[#6B7280] transition-colors hover:text-[#E5E7EB]"
+          className="whitespace-nowrap text-[11px] font-bold text-[var(--admin-text-muted)] transition-colors hover:text-[#E5E7EB]"
         >
           全参加者一覧を見る →
         </button>
@@ -903,7 +929,7 @@ function PromotionParticipantList({
 
   return (
     <div className="space-y-5">
-      <section className="rounded-[4px] border border-[#374151] bg-[#111418] p-4">
+      <section className="border border-[#303641] bg-[#111418] p-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <div className="text-[11px] font-bold text-[#93B5FF]">会場：{promotion.venue}</div>
@@ -915,7 +941,7 @@ function PromotionParticipantList({
           </div>
           {promotionContentStatusTag(promotion.contentStatus)}
         </div>
-        <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+        <div className="mt-4 grid grid-cols-2 border-y border-[#303641] sm:grid-cols-3 lg:grid-cols-6">
           {[
             ["申込者", promotion.totalCount, "text-[#E5E7EB]"],
             ["承認待ち", promotion.pendingCount, "text-[#FBBF24]"],
@@ -924,15 +950,15 @@ function PromotionParticipantList({
             ["利用予定", promotion.upcomingCount, "text-[#60A5FA]"],
             ["終了済み", promotion.completedCount, "text-[#9CA3AF]"],
           ].map(([label, value, color]) => (
-            <div key={String(label)} className="rounded-[3px] bg-[#1A1D24] px-3 py-2">
-              <div className="text-[10px] font-bold text-[#6B7280]">{label}</div>
+            <div key={String(label)} className="border-b border-r border-[#303641] px-3 py-2">
+              <div className="text-[10px] font-bold text-[var(--admin-text-muted)]">{label}</div>
               <div className={`mt-1 text-[18px] font-bold tabular-nums ${color}`}>
                 {Number(value).toLocaleString()}人
               </div>
             </div>
           ))}
         </div>
-        <p className="mt-2 text-[10px] text-[#6B7280]">
+        <p className="mt-2 text-[10px] text-[var(--admin-text-muted)]">
           人数は同じプレイヤーの重複申込を除いて集計しています。
         </p>
       </section>
@@ -973,7 +999,7 @@ function PromotionParticipantList({
                   {application.player.screenName}
                 </div>
                 <div>{application.player.realNameAlpha || "-"}</div>
-                <div className="text-[11px] text-[#6B7280]">
+                <div className="text-[11px] text-[var(--admin-text-muted)]">
                   {application.player.email}
                 </div>
               </TD>
@@ -1055,14 +1081,14 @@ function DashboardDetail({
                 <TD>
                   <div className="font-bold text-[#E5E7EB]">{player.screenName}</div>
                   <div>{player.realNameAlpha || "-"}</div>
-                  <div className="text-[11px] text-[#6B7280]">{player.email}</div>
+                  <div className="text-[11px] text-[var(--admin-text-muted)]">{player.email}</div>
                 </TD>
                 <TD>
                   <StageTag stage={player.registrationStage as RegistrationStage} />
                 </TD>
                 <TD>
                   {player.usedStores.length === 0 ? (
-                    <span className="text-[#6B7280]">未登録</span>
+                    <span className="text-[var(--admin-text-muted)]">未登録</span>
                   ) : (
                     <div className="flex flex-wrap gap-1">
                       {player.usedStores.map((store) => <StatusTag key={store} tone="neutral">{store}</StatusTag>)}
@@ -1108,11 +1134,11 @@ function DashboardDetail({
               <TD>
                 <div className="font-bold text-[#E5E7EB]">{session.player.screenName}</div>
                 <div>{session.player.realNameAlpha || "-"}</div>
-                <div className="text-[11px] text-[#6B7280]">{session.player.email}</div>
+                <div className="text-[11px] text-[var(--admin-text-muted)]">{session.player.email}</div>
               </TD>
               <TD>
                 <div className="font-bold text-[#E5E7EB]">{session.room.name}</div>
-                <div className="text-[11px] text-[#6B7280]">
+                <div className="text-[11px] text-[var(--admin-text-muted)]">
                   {session.table?.name ?? "テーブル未設定"}
                 </div>
               </TD>
@@ -1121,7 +1147,7 @@ function DashboardDetail({
               </TD>
               <TD>
                 <div className="font-bold text-[#E5E7EB]">{session.rateLabel ?? "-"}</div>
-                <div className="text-[11px] text-[#6B7280]">
+                <div className="text-[11px] text-[var(--admin-text-muted)]">
                   {session.rateAmountMinor?.toLocaleString() ?? "-"} {session.currencyCode ?? ""}
                 </div>
               </TD>
@@ -1170,13 +1196,13 @@ function DashboardDetail({
                   {request.player.screenName}
                 </div>
                 <div>{request.player.realNameAlpha || "-"}</div>
-                <div className="text-[11px] text-[#6B7280]">
+                <div className="text-[11px] text-[var(--admin-text-muted)]">
                   {request.player.email}
                 </div>
               </TD>
               <TD>
                 <div className="font-bold text-[#E5E7EB]">{request.room.name}</div>
-                <div className="text-[11px] text-[#6B7280]">
+                <div className="text-[11px] text-[var(--admin-text-muted)]">
                   {request.table?.name ?? "テーブル未設定"}
                   {request.seatNo ? ` / 席 #${request.seatNo}` : ""}
                 </div>
@@ -1207,7 +1233,7 @@ function DashboardDetail({
                 <div className="flex flex-col items-end gap-1">
                   <Link
                     href="/admin/session-corrections"
-                    className="whitespace-nowrap text-[13px] font-bold text-[#F87171] hover:underline"
+                    className="whitespace-nowrap text-[13px] font-bold text-[var(--admin-accent-text)] hover:underline"
                   >
                     確認・承認 →
                   </Link>
@@ -1251,12 +1277,12 @@ function DashboardDetail({
               <TD className="whitespace-nowrap">{formatJst(toIso(purchase.purchasedAt))}</TD>
               <TD>
                 <div className="font-bold text-[#E5E7EB]">{purchase.player.screenName}</div>
-                <div className="text-[11px] text-[#6B7280]">{purchase.player.email}</div>
+                <div className="text-[11px] text-[var(--admin-text-muted)]">{purchase.player.email}</div>
               </TD>
               <TD>{purchase.room.name}</TD>
               <TD>
                 <div className="font-bold text-[#E5E7EB]">{purchase.productName}</div>
-                <div className="text-[11px] text-[#6B7280]">{purchase.productCategory}</div>
+                <div className="text-[11px] text-[var(--admin-text-muted)]">{purchase.productCategory}</div>
               </TD>
               <TD className="text-right font-bold tabular-nums text-[#E5E7EB]">
                 {purchase.pointsUsed.toLocaleString()}pt
@@ -1317,7 +1343,7 @@ function PromoDetailTable({
             <TD>
               <div className="font-bold text-[#E5E7EB]">{promo.player.screenName}</div>
               <div>{promo.player.realNameAlpha || "-"}</div>
-              <div className="text-[11px] text-[#6B7280]">{promo.player.email}</div>
+              <div className="text-[11px] text-[var(--admin-text-muted)]">{promo.player.email}</div>
             </TD>
             <TD className="font-bold text-[#E5E7EB]">{promo.promotionTitle}</TD>
             <TD className="max-w-[240px] font-bold text-[#E5E7EB]">
@@ -1384,7 +1410,7 @@ function PointDetailTable({
           <TR key={entry.id}>
             <TD>
               <div className="font-bold text-[#E5E7EB]">{entry.playerName}</div>
-              <div className="text-[11px] text-[#6B7280]">{entry.playerEmail}</div>
+              <div className="text-[11px] text-[var(--admin-text-muted)]">{entry.playerEmail}</div>
             </TD>
             <TD>{entry.roomName ?? "-"}</TD>
             <TD>{pointTypeLabel(entry.entryType)}</TD>
@@ -1406,7 +1432,7 @@ function PointDetailTable({
                     </div>
                   </>
                 ) : (
-                  <span className="text-[#6B7280]">対象プロモなし</span>
+                  <span className="text-[var(--admin-text-muted)]">対象プロモなし</span>
                 )}
               </TD>
             )}
@@ -1442,7 +1468,7 @@ function ConfirmRow({
 }) {
   return (
     <div className="grid grid-cols-[112px_minmax(0,1fr)] gap-3">
-      <div className="text-[12px] font-bold text-[#6B7280]">{label}</div>
+      <div className="text-[12px] font-bold text-[var(--admin-text-muted)]">{label}</div>
       <div className={`break-words font-bold ${accent ? "text-[#4ADE80]" : "text-[#E5E7EB]"}`}>
         {value}
       </div>
@@ -1477,6 +1503,7 @@ function StatCard({
   pending = false,
   unavailable = false,
   onClick,
+  "data-primary-metric": primaryMetric,
 }: {
   label: string;
   value: number | string;
@@ -1485,6 +1512,7 @@ function StatCard({
   pending?: boolean;
   unavailable?: boolean;
   onClick: () => void;
+  "data-primary-metric"?: "true";
 }) {
   const color =
     tone === "info"
@@ -1492,7 +1520,7 @@ function StatCard({
       : tone === "warning"
         ? "text-[#FBBF24]"
         : tone === "danger"
-          ? "text-[#F87171]"
+          ? "text-[var(--admin-accent-text)]"
           : tone === "success"
             ? "text-[#4ADE80]"
             : "text-[#9CA3AF]";
@@ -1502,7 +1530,8 @@ function StatCard({
       type="button"
       onClick={onClick}
       aria-haspopup="dialog"
-      className="group min-h-[112px] rounded-[4px] border border-[#374151] bg-transparent p-4 text-left transition-colors hover:border-[#E8192C] hover:bg-[#E8192C0A] focus:outline-none focus:ring-2 focus:ring-[#E8192C]"
+      data-primary-metric={primaryMetric}
+      className="group min-h-[104px] border-b border-[#303641] bg-transparent p-4 text-left transition-colors last:border-b-0 hover:bg-[#1A1D24] focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[#E8192C] sm:border-b-0"
     >
       <div className="text-[11px] font-bold text-[#9CA3AF]">{label}</div>
       <div
@@ -1522,16 +1551,49 @@ function StatCard({
             ? value.toLocaleString()
             : value}
         {!pending && !unavailable && suffix && (
-          <span className="ml-1 text-[11px] text-[#6B7280]">{suffix}</span>
+          <span className="ml-1 text-[11px] text-[var(--admin-text-muted)]">{suffix}</span>
         )}
       </div>
-      <div className="mt-2 text-[10px] font-bold text-[#6B7280] transition-colors group-hover:text-[#E5E7EB]">
+      <div className="mt-2 text-[10px] font-bold text-[var(--admin-text-muted)] transition-colors group-hover:text-[#E5E7EB]">
         {pending
           ? "データ取得中"
           : unavailable
             ? "再試行してください"
             : "一覧を見る →"}
       </div>
+    </button>
+  );
+}
+
+function LiveMetric({
+  label,
+  value,
+  suffix,
+  pending,
+  unavailable,
+  onClick,
+}: {
+  label: string;
+  value: number;
+  suffix: string;
+  pending: boolean;
+  unavailable: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-haspopup="dialog"
+      onClick={onClick}
+      className="flex min-h-[72px] items-center justify-between gap-3 border-b border-[#303641] px-4 py-3 text-left transition-colors last:border-b-0 hover:bg-[#111418] focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[#E8192C] lg:border-b-0"
+    >
+      <span className="text-[12px] font-bold text-[var(--admin-text-muted)]">{label}</span>
+      <span className="whitespace-nowrap text-[20px] font-bold tabular-nums text-[#E5E7EB]">
+        {pending ? "読込中" : unavailable ? "取得失敗" : value.toLocaleString()}
+        {!pending && !unavailable && (
+          <span className="ml-1 text-[11px] text-[var(--admin-text-muted)]">{suffix}</span>
+        )}
+      </span>
     </button>
   );
 }

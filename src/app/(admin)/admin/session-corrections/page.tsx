@@ -8,11 +8,12 @@ import {
   type AdminSessionCorrectionRequest,
 } from "@/lib/actions/sessions";
 import { formatJst } from "@/lib/mock-store/selectors";
-import { PageContainer, PageHeader } from "@/components/ui/page";
+import { PageContainer, PageHeader, SectionHeader } from "@/components/ui/page";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { StatusTag } from "@/components/ui/status-tag";
 import { toast } from "@/components/ui/toaster";
+import { DataTable, EmptyRow, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 
 function formatDuration(totalMinutes: number) {
   const hours = Math.floor(totalMinutes / 60);
@@ -103,105 +104,106 @@ export default function AdminSessionCorrectionsPage() {
       <PageHeader
         title="稼働時間修正申請"
         description="プレイヤーから届いた開始・休憩・終了時刻の修正申請を確認・承認します"
-        actions={
-          <StatusTag tone={requests.length > 0 ? "warning" : "success"}>
-            承認待ち {requests.length}件
-          </StatusTag>
-        }
       />
 
-      {loading ? (
-        <p className="py-10 text-center text-[13px] text-[#6B7280]">読み込み中...</p>
-      ) : requests.length === 0 ? (
-        <div className="rounded-[3px] border border-[#2A2E36] px-4 py-10 text-center text-[14px] text-[#6B7280]">
-          承認待ちの稼働時間修正申請はありません
+      <SectionHeader
+        title="修正申請キュー"
+        description="現在の記録と申請内容の差分を確認します"
+      />
+      <div
+        data-ui="operations-toolbar"
+        className="mb-3 flex flex-wrap items-center justify-between gap-3 border-y border-[#303641] bg-[#111418] px-3 py-2.5"
+      >
+        <StatusTag tone={requests.length > 0 ? "warning" : "success"}>
+          承認待ち {requests.length}件
+        </StatusTag>
+        <span className="text-[12px] text-[var(--admin-text-muted)]">
+          申請理由と稼働時間差を確認して承認してください
+        </span>
+      </div>
+
+      <div data-ui="operations-table" className="min-w-0">
+        {loading ? (
+          <p className="py-10 text-center text-[13px] text-[var(--admin-text-muted)]">
+            読み込み中...
+          </p>
+        ) : (
+          <DataTable paginated stickyActions>
+            <THead>
+              <TR>
+                <TH>プレイヤー</TH>
+                <TH>店舗・テーブル</TH>
+                <TH>現在の記録</TH>
+                <TH>申請内容</TH>
+                <TH>稼働時間差</TH>
+                <TH>申請理由・日時</TH>
+                <TH>ステータス</TH>
+                <TH className="text-right">操作</TH>
+              </TR>
+            </THead>
+            <TBody>
+              {requests.length === 0 && (
+                <EmptyRow colSpan={8}>承認待ちの稼働時間修正申請はありません</EmptyRow>
+              )}
+              {requests.map((request) => (
+                <TR key={request.id}>
+                  <TD>
+                    <div className="font-bold text-[#E5E7EB]">{request.player.screenName}</div>
+                    <div className="text-[11px] text-[var(--admin-text-muted)]">
+                      {request.player.realNameAlpha || "-"} / {request.player.email}
+                    </div>
+                  </TD>
+                  <TD>
+                    <div className="font-bold text-[#E5E7EB]">{request.room.name}</div>
+                    <div className="text-[11px] text-[var(--admin-text-muted)]">
+                      {request.table?.name ?? "テーブル未設定"}
+                      {request.seatNo ? ` / 席 #${request.seatNo}` : ""}
+                      {request.rateLabel ? ` / ${request.rateLabel}` : ""}
+                    </div>
+                  </TD>
+                  <TD>
+                    <div className="whitespace-nowrap">開始 {formatJst(request.startedAt)}</div>
+                    <div className="mt-1 whitespace-nowrap">
+                      終了 {request.currentEndedAt ? formatJst(request.currentEndedAt) : "-"}
+                    </div>
+                    <div className="mt-1 font-bold tabular-nums text-[#E5E7EB]">
+                      稼働 {formatDuration(request.currentPlayMinutes)}
+                    </div>
+                  </TD>
+                  <TD>
+                    <div className="whitespace-nowrap font-bold text-[#FBBF24]">
+                      開始 {formatJst(request.requestedStartedAt)}
+                    </div>
+                    <div className="mt-1 whitespace-nowrap font-bold text-[#FBBF24]">
+                      終了 {formatJst(request.requestedEndedAt)}
+                    </div>
+                    <div className="mt-1 font-bold tabular-nums text-[#E5E7EB]">
+                      稼働 {formatDuration(request.requestedPlayMinutes)}
+                    </div>
+                  </TD>
+                  <TD className="whitespace-nowrap">
+                    <DifferenceText minutes={request.playMinutesDifference} />
+                  </TD>
+                  <TD>
+                    <p className="max-w-[280px] whitespace-pre-wrap text-[#E5E7EB]">
+                      {request.reason}
+                    </p>
+                    <div className="mt-1 whitespace-nowrap text-[11px] text-[var(--admin-text-muted)]">
+                      {formatJst(request.requestedAt)}
+                    </div>
+                  </TD>
+                  <TD><StatusTag tone="warning">承認待ち</StatusTag></TD>
+                  <TD className="text-right">
+                    <Button className="min-h-11" size="sm" onClick={() => setApproveTarget(request)}>
+                      内容を確認して承認
+                    </Button>
+                  </TD>
+                </TR>
+              ))}
+            </TBody>
+          </DataTable>
+        )}
         </div>
-      ) : (
-        <div className="space-y-3">
-          {requests.map((request) => (
-            <section
-              key={request.id}
-              className="rounded-[3px] border border-[#374151] p-4"
-            >
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <div className="font-bold text-[#E5E7EB]">
-                    {request.player.screenName}
-                  </div>
-                  <div className="text-[12px] text-[#9CA3AF]">
-                    {request.player.realNameAlpha || "-"} / {request.player.email}
-                  </div>
-                </div>
-                <StatusTag tone="warning">承認待ち</StatusTag>
-              </div>
-
-              <div className="mt-3 border-t border-[#2A2E36] pt-3">
-                <div className="font-bold text-[#E5E7EB]">{request.room.name}</div>
-                <div className="mt-0.5 text-[12px] text-[#6B7280]">
-                  {request.table?.name ?? "テーブル未設定"}
-                  {request.seatNo ? ` / 席 #${request.seatNo}` : ""}
-                  {request.rateLabel ? ` / ${request.rateLabel}` : ""}
-                </div>
-              </div>
-
-              <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                <div className="rounded-[3px] bg-[#14171C] p-3">
-                  <div className="text-[10px] font-bold text-[#6B7280]">現在の記録</div>
-                  <div className="mt-1 whitespace-nowrap text-[12px]">
-                    開始 {formatJst(request.startedAt)}
-                  </div>
-                  <div className="mt-1 whitespace-nowrap text-[12px]">
-                    終了 {request.currentEndedAt ? formatJst(request.currentEndedAt) : "-"}
-                  </div>
-                  <div className="mt-1 font-bold tabular-nums text-[#E5E7EB]">
-                    稼働 {formatDuration(request.currentPlayMinutes)}
-                  </div>
-                  <div className="text-[11px] text-[#6B7280]">
-                    休憩 {formatDuration(request.currentBreakMinutes)}
-                  </div>
-                </div>
-                <div className="rounded-[3px] border border-[#E8192C66] bg-[#E8192C0A] p-3">
-                  <div className="text-[10px] font-bold text-[#F87171]">申請内容</div>
-                  <div className="mt-1 whitespace-nowrap text-[12px] font-bold text-[#FBBF24]">
-                    開始 {formatJst(request.requestedStartedAt)}
-                  </div>
-                  <div className="mt-1 whitespace-nowrap text-[12px] font-bold text-[#FBBF24]">
-                    終了 {formatJst(request.requestedEndedAt)}
-                  </div>
-                  <div className="mt-1 font-bold tabular-nums text-[#E5E7EB]">
-                    稼働 {formatDuration(request.requestedPlayMinutes)}
-                  </div>
-                  <div className="text-[11px] text-[#6B7280]">
-                    休憩 {formatDuration(request.requestedBreakMinutes)}
-                  </div>
-                </div>
-              </div>
-
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-[3px] bg-[#22262E] px-3 py-2">
-                <span className="text-[11px] font-bold text-[#9CA3AF]">稼働時間差</span>
-                <DifferenceText minutes={request.playMinutesDifference} />
-              </div>
-              <div className="mt-3">
-                <div className="text-[10px] font-bold text-[#6B7280]">申請理由</div>
-                <p className="mt-1 whitespace-pre-wrap text-[13px] text-[#E5E7EB]">
-                  {request.reason}
-                </p>
-                <div className="mt-1 text-[11px] text-[#6B7280]">
-                  申請日時 {formatJst(request.requestedAt)}
-                </div>
-              </div>
-
-              <Button
-                className="mt-4"
-                fullWidth
-                onClick={() => setApproveTarget(request)}
-              >
-                内容を確認して承認
-              </Button>
-            </section>
-          ))}
-        </div>
-      )}
 
       <Modal
         open={approveTarget !== null}
@@ -210,6 +212,7 @@ export default function AdminSessionCorrectionsPage() {
         }}
         title="稼働時間修正申請を承認"
         maxWidth="max-w-2xl"
+        closeDisabled={isPending}
         footer={
           <>
             <Button
@@ -245,7 +248,7 @@ export default function AdminSessionCorrectionsPage() {
 
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="rounded-[3px] border border-[#374151] p-4">
-                <div className="text-[11px] font-bold text-[#6B7280]">現在の記録</div>
+                <div className="text-[11px] font-bold text-[var(--admin-text-muted)]">現在の記録</div>
                 <div className="mt-2 text-[#E5E7EB]">
                   開始 {formatJst(approveTarget.startedAt)}
                 </div>
@@ -260,7 +263,7 @@ export default function AdminSessionCorrectionsPage() {
                 </div>
               </div>
               <div className="rounded-[3px] border border-[#E8192C] bg-[#E8192C0A] p-4">
-                <div className="text-[11px] font-bold text-[#F87171]">承認後</div>
+                <div className="text-[11px] font-bold text-[var(--admin-accent-text)]">承認後</div>
                 <div className="mt-2 font-bold text-[#FBBF24]">
                   開始 {formatJst(approveTarget.requestedStartedAt)}
                 </div>
@@ -282,7 +285,7 @@ export default function AdminSessionCorrectionsPage() {
                 <DifferenceText minutes={approveTarget.playMinutesDifference} />
               </div>
               <div className="mt-3 border-t border-[#374151] pt-3">
-                <div className="text-[11px] font-bold text-[#6B7280]">申請理由</div>
+                <div className="text-[11px] font-bold text-[var(--admin-text-muted)]">申請理由</div>
                 <p className="mt-1 whitespace-pre-wrap text-[#E5E7EB]">
                   {approveTarget.reason}
                 </p>
@@ -298,12 +301,19 @@ export default function AdminSessionCorrectionsPage() {
 
       <Modal
         open={manualAdjustmentTarget !== null}
-        onClose={() => setManualAdjustmentTarget(null)}
+        onClose={() => {
+          if (!isPending) setManualAdjustmentTarget(null);
+        }}
         title="個別調整が必要です"
         maxWidth="max-w-lg"
+        closeDisabled={isPending}
         footer={
           <>
-            <Button variant="ghost" onClick={() => setManualAdjustmentTarget(null)}>
+            <Button
+              variant="ghost"
+              disabled={isPending}
+              onClick={() => setManualAdjustmentTarget(null)}
+            >
               閉じる
             </Button>
             {manualAdjustmentTarget && (

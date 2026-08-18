@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { PageContainer, PageHeader } from "@/components/ui/page";
+import { PageContainer, PageHeader, SectionHeader } from "@/components/ui/page";
 import { Button } from "@/components/ui/button";
 import { StatusTag } from "@/components/ui/status-tag";
 import { Modal } from "@/components/ui/modal";
@@ -49,6 +49,7 @@ export default function AdminPromoApplicationsPage() {
   const [documentPreview, setDocumentPreview] = useState<PromoDocumentPreview | null>(null);
   const [countries, setCountries] = useState<Array<{ id: string; name: string }>>([]);
   const [approvingIds, setApprovingIds] = useState<Set<string>>(() => new Set());
+  const [isRejectPending, setIsRejectPending] = useState(false);
 
   const fetchData = useCallback(async () => {
     try {
@@ -108,19 +109,27 @@ export default function AdminPromoApplicationsPage() {
 
   async function submitReject() {
     if (!rejectTarget) return;
-    const res = await fetch("/api/promo/reject", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ applicationId: rejectTarget.id, reason: reason || undefined }),
-    });
-    const data = await res.json();
-    if (!res.ok || data.error) {
-      toast(data.error ?? "却下に失敗しました", "danger");
-      return;
+    if (isRejectPending) return;
+    setIsRejectPending(true);
+    try {
+      const res = await fetch("/api/promo/reject", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ applicationId: rejectTarget.id, reason: reason || undefined }),
+      });
+      const data = await res.json();
+      if (!res.ok || data.error) {
+        toast(data.error ?? "却下に失敗しました", "danger");
+        return;
+      }
+      setRejectTarget(null);
+      setReason("");
+      void handleSuccessfulPromoRejection({ refresh: fetchData, notify: toast });
+    } catch {
+      toast("通信に失敗しました。もう一度お試しください。", "danger");
+    } finally {
+      setIsRejectPending(false);
     }
-    setRejectTarget(null);
-    setReason("");
-    void handleSuccessfulPromoRejection({ refresh: fetchData, notify: toast });
   }
 
   return (
@@ -128,24 +137,44 @@ export default function AdminPromoApplicationsPage() {
       <PageHeader
         title="プロモ申込承認"
         description="提出された書類を確認し、プロモ申込を承認・却下します"
-        actions={
-          <div className="flex gap-2">
-            {(["pending", "approved", "rejected", "all"] as FilterKey[]).map((k) => (
-              <Button key={k} size="sm" variant={filter === k ? "primary" : "secondary"} onClick={() => setFilter(k)}>
-                {k === "pending" && "承認待ち"}
-                {k === "approved" && "承認済"}
-                {k === "rejected" && "却下"}
-                {k === "all" && "全件"}
-              </Button>
-            ))}
-          </div>
-        }
       />
 
-      {loading ? (
-        <p className="text-[13px] text-[#6B7280] py-8 text-center">読み込み中...</p>
-      ) : (
-        <DataTable paginated stickyActions>
+      <SectionHeader
+        title="申込審査キュー"
+        description={`${filtered.length.toLocaleString()}件を表示中`}
+      />
+      <div
+        data-ui="operations-toolbar"
+        className="mb-3 flex flex-wrap items-center justify-between gap-3 border-y border-[#303641] bg-[#111418] px-3 py-2.5"
+      >
+        <div className="flex flex-wrap gap-2" aria-label="申込状態で絞り込み">
+          {(["pending", "approved", "rejected", "all"] as FilterKey[]).map((key) => (
+            <Button
+              key={key}
+              size="sm"
+              className="min-h-11"
+              variant={filter === key ? "primary" : "secondary"}
+              onClick={() => setFilter(key)}
+            >
+              {key === "pending" && "承認待ち"}
+              {key === "approved" && "承認済"}
+              {key === "rejected" && "却下"}
+              {key === "all" && "全件"}
+            </Button>
+          ))}
+        </div>
+        <span className="text-[12px] text-[var(--admin-text-muted)]">
+          書類を確認してから承認してください
+        </span>
+      </div>
+
+      <div data-ui="operations-table" className="min-w-0">
+        {loading ? (
+          <p className="py-8 text-center text-[13px] text-[var(--admin-text-muted)]">
+            読み込み中...
+          </p>
+        ) : (
+          <DataTable paginated stickyActions>
           <THead>
             <TR>
               <TH>プレイヤー</TH>
@@ -168,7 +197,7 @@ export default function AdminPromoApplicationsPage() {
                 <TR key={row.id}>
                   <TD>
                     <div className="font-bold text-[#E5E7EB]">{row.playerName}</div>
-                    <div className="text-[12px] text-[#6B7280]">{row.playerRealName}</div>
+                    <div className="text-[12px] text-[var(--admin-text-muted)]">{row.playerRealName}</div>
                   </TD>
                   <TD>
                     <div className="max-w-[220px] text-[12px] font-bold text-[#E5E7EB]">
@@ -207,36 +236,58 @@ export default function AdminPromoApplicationsPage() {
                   <TD className="text-right">
                     {row.adminStatus === "pending" ? (
                       <div className="flex justify-end gap-2">
-                        <Button size="sm" variant="ghost" disabled={isApproving} onClick={() => setRejectTarget(row)}>却下</Button>
-                        <Button size="sm" disabled={isApproving} onClick={() => { void approvalController.approve(row.id); }}>
+                        <Button className="min-h-11" size="sm" variant="ghost" disabled={isApproving} onClick={() => setRejectTarget(row)}>却下</Button>
+                        <Button className="min-h-11" size="sm" disabled={isApproving} onClick={() => { void approvalController.approve(row.id); }}>
                           {isApproving ? "承認中..." : "承認"}
                         </Button>
                       </div>
                     ) : (
-                      <span className="text-[12px] text-[#6B7280]">{row.adminRejectReason ?? "-"}</span>
+                      <span className="text-[12px] text-[var(--admin-text-muted)]">{row.adminRejectReason ?? "-"}</span>
                     )}
                   </TD>
                 </TR>
               );
             })}
           </TBody>
-        </DataTable>
-      )}
+          </DataTable>
+        )}
+      </div>
 
       <Modal
         open={rejectTarget !== null}
-        onClose={() => { setRejectTarget(null); setReason(""); }}
+        onClose={() => {
+          if (isRejectPending) return;
+          setRejectTarget(null);
+          setReason("");
+        }}
         title="申込を却下しますか？"
+        closeDisabled={isRejectPending}
         footer={
           <>
-            <Button variant="ghost" onClick={() => { setRejectTarget(null); setReason(""); }}>キャンセル</Button>
-            <Button variant="danger" onClick={submitReject}>却下する</Button>
+            <Button
+              variant="ghost"
+              disabled={isRejectPending}
+              onClick={() => {
+                setRejectTarget(null);
+                setReason("");
+              }}
+            >
+              キャンセル
+            </Button>
+            <Button variant="danger" disabled={isRejectPending} onClick={submitReject}>
+              {isRejectPending ? "却下処理中..." : "却下する"}
+            </Button>
           </>
         }
       >
         <FormRow>
           <FieldLabel>理由（任意）</FieldLabel>
-          <Textarea value={reason} onChange={(e) => setReason(e.target.value)} placeholder="例: 書類の内容が読み取れないため再提出が必要" />
+          <Textarea
+            value={reason}
+            disabled={isRejectPending}
+            onChange={(e) => setReason(e.target.value)}
+            placeholder="例: 書類の内容が読み取れないため再提出が必要"
+          />
         </FormRow>
       </Modal>
 
