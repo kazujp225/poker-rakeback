@@ -75,7 +75,7 @@ export default function ShopSessionsPage() {
       <PageHeader title="稼働履歴" description="自店舗で発生したセッションの一覧。詳細から稼働情報とタイムラインを確認できます" />
 
       <Card className="mb-5 border-[#2A2E36] bg-[#11151A] !p-4 sm:!p-5">
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
           <div>
             <label className="block text-[12px] font-bold text-[#9CA3AF] mb-1">ステータス</label>
             <Select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
@@ -106,7 +106,7 @@ export default function ShopSessionsPage() {
               aria-label="開始日（以前）"
             />
           </div>
-          <div className="flex items-end">
+          <div>
             <Button variant="ghost" onClick={() => { setStatusFilter("all"); setDateFrom(""); setDateTo(""); }}>
               条件クリア
             </Button>
