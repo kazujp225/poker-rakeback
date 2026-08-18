@@ -18,7 +18,7 @@ type PromoStatus = Promotion["status"];
 
 export default function AdminPromotionsPage() {
   const { state, setState } = useMockStore();
-  if (state.auth.role !== "admin") return null;
+  const isAdmin = state.auth.role === "admin";
 
   const [editing, setEditing] = useState<Promotion | null>(null);
   const [addOpen, setAddOpen] = useState(false);
@@ -39,6 +39,8 @@ export default function AdminPromotionsPage() {
   const [termsText, setTermsText] = useState("");
   const [sortOrder, setSortOrder] = useState<number>(1);
   const [status, setStatus] = useState<PromoStatus>("active");
+
+  if (!isAdmin) return null;
 
   function resetForm() {
     setKind("promo");

@@ -19,7 +19,7 @@ type RateWithCountry = ExchangeRate & { country?: Country };
 
 export default function AdminExchangeRatesPage() {
   const { state } = useMockStore();
-  if (state.auth.role !== "admin") return null;
+  const isAdmin = state.auth.role === "admin";
 
   const [rates, setRates] = useState<RateWithCountry[]>([]);
   const [countries, setCountries] = useState<Country[]>([]);
@@ -51,8 +51,9 @@ export default function AdminExchangeRatesPage() {
   }
 
   useEffect(() => {
+    if (!isAdmin) return;
     loadData();
-  }, []);
+  }, [isAdmin]);
 
   const activeCountries = useMemo(() => {
     return countries.filter((c) => c.status === "active");
@@ -66,6 +67,8 @@ export default function AdminExchangeRatesPage() {
       return { country: c, rate: latest };
     });
   }, [activeCountries, rates]);
+
+  if (!isAdmin) return null;
 
   async function submitNewRate() {
     if (!countryId) return;

@@ -36,7 +36,7 @@ type RoomPointSetting = {
 
 export default function RoomPointSettingsPage() {
   const { state } = useMockStore();
-  if (state.auth.role !== "admin") return null;
+  const isAdmin = state.auth.role === "admin";
 
   const [rooms, setRooms] = useState<PokerRoom[]>([]);
   const [campaigns, setCampaigns] = useState<CampaignWithRules[]>([]);
@@ -67,8 +67,9 @@ export default function RoomPointSettingsPage() {
   }, []);
 
   useEffect(() => {
+    if (!isAdmin) return;
     loadData();
-  }, [loadData]);
+  }, [isAdmin, loadData]);
 
   // 有効なキャンペーン
   const activeCampaign = useMemo(() => {
@@ -193,6 +194,8 @@ export default function RoomPointSettingsPage() {
     editMinutesPerPoint > 0
       ? Math.floor((60 / editMinutesPerPoint) * editPointsPerUnit)
       : 0;
+
+  if (!isAdmin) return null;
 
   return (
     <PageContainer>

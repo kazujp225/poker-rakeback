@@ -143,7 +143,7 @@ function pointRuleSummary(type: PointRuleType, params: unknown): string[] {
 
 export default function AdminCampaignsPage() {
   const { state, setState } = useMockStore();
-  if (state.auth.role !== "admin") return null;
+  const isAdmin = state.auth.role === "admin";
 
   const [campaigns, setCampaigns] = useState<CampaignWithRules[]>([]);
   const [rooms, setRooms] = useState<PokerRoom[]>([]);
@@ -271,13 +271,15 @@ export default function AdminCampaignsPage() {
   }
 
   useEffect(() => {
+    if (!isAdmin) return;
     loadData();
-  }, []);
+  }, [isAdmin]);
 
   useEffect(() => {
+    if (!isAdmin) return;
     if (!localMode) return;
     syncFromMockStore();
-  }, [localMode, state]);
+  }, [isAdmin, localMode, state]);
 
   async function addCampaign() {
     if (!cName.trim() || !cStart || !cEnd) {
@@ -676,12 +678,13 @@ export default function AdminCampaignsPage() {
   }, [activeRooms, rateOptions, ruleRoomIds]);
 
   useEffect(() => {
+    if (!isAdmin) return;
     const availableLabels = new Set(availableRuleRates.map((rate) => rate.label));
     setRuleRateLabels((current) => {
       const next = current.filter((label) => availableLabels.has(label));
       return next.length === current.length ? current : next;
     });
-  }, [availableRuleRates]);
+  }, [availableRuleRates, isAdmin]);
 
   function toggleRuleRoom(roomId: string) {
     setRuleRoomIds((current) =>
@@ -727,6 +730,8 @@ export default function AdminCampaignsPage() {
         : simulateAchievementRule(testPlayHours * 60, simulatorParams),
     [ruleType, simulatorParams, testPlayHours],
   );
+
+  if (!isAdmin) return null;
 
   return (
     <PageContainer>
