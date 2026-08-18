@@ -1,0 +1,60 @@
+# Task 6 report — ADM-PROMO-01
+
+## Status
+
+Complete. The admin promotion approval path now has a same-tick client
+single-flight guard and a shared transactional server invariant for both the
+API route and Server Action.
+
+## RED / GREEN evidence
+
+- RED: `PW_SKIP_SERVER=1 npx playwright test tests/admin-promo-double-submit.spec.ts --reporter=line`
+  failed 9/9 before implementation. The missing client helper/server core and
+  absent route/action/page wiring produced the expected assertion failures.
+- GREEN: the same focused command passed 9/9 after implementation.
+
+## Implemented behavior
+
+- The client claims each application ID synchronously, ignores a same-ID
+  duplicate, disables approve/reject for that row, and displays `承認中...`.
+- HTTP JSON errors retain their safe message. Network and non-JSON failures use
+  the fixed communication message. Every path releases the ID in `finally`, so
+  retry remains possible.
+- A successful approval refreshes once. A failed approval never refreshes or
+  replaces current rows. A refresh failure is reported separately after the
+  approval success notification.
+- The API and `approvePromoApplication` Server Action require admin and call the
+  same approval core.
+- The core runs lookup, pending-only `updateMany`, and winner-only player update
+  in one transaction. `count === 0` conflicts; only `count === 1` reaches the
+  player update. Approval clears `adminRejectReason` and records reviewer/time.
+- API errors map to 404, 409, AuthError 401/403, and a fixed non-leaking 500.
+  The Server Action returns safe failures for known, auth, and unexpected errors.
+
+## Changed files
+
+- `src/app/(admin)/admin/promo-applications/page.tsx`
+- `src/app/api/promo/approve/route.ts`
+- `src/lib/actions/promo-applications.ts`
+- `src/lib/admin/promo-approval-single-flight.ts`
+- `src/lib/promo/approve-application.ts`
+- `tests/admin-promo-double-submit.spec.ts`
+- `.superpowers/sdd/管理者画面バグ修正とqa検証_379d8f01.plan/task-6-report.md`
+
+## Verification
+
+- Focused Playwright spec: 9 passed.
+- `npm run typecheck`: passed.
+- `git diff --check`: passed.
+- `npm run build`: passed. Next.js emitted the repository's multiple-lockfile
+  workspace-root warning; compilation, type validation, and static generation
+  completed successfully.
+
+## Commit
+
+Focused Task 6 commit (hash recorded in the task handoff).
+
+## Concerns
+
+- No functional blockers. The production build warning about multiple lockfiles
+  is pre-existing repository configuration and outside this task's ownership.

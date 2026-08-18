@@ -1,40 +1,33 @@
 "use server"
 
 import { db } from "@/lib/db"
-import { requireAdmin } from "@/lib/auth/require-role"
+import { AuthError, requireAdmin } from "@/lib/auth/require-role"
+import {
+  approvePromoApplicationCore,
+  PromoApplicationAlreadyProcessedError,
+  PromoApplicationNotFoundError,
+} from "@/lib/promo/approve-application"
 import type { ActionResult } from "./types"
 
 export async function approvePromoApplication(
   applicationId: string,
 ): Promise<ActionResult> {
-  const admin = await requireAdmin()
   try {
-    const application = await db.promoApplication.findUnique({
-      where: { id: applicationId },
-      select: { playerId: true },
-    })
-    if (!application) {
-      return { success: false, error: "申込が見つかりません" }
-    }
-
-    await db.$transaction([
-      db.promoApplication.update({
-        where: { id: applicationId },
-        data: {
-          adminStatus: "approved",
-          adminReviewedAt: new Date(),
-          adminReviewedByAdminId: admin.id,
-          adminRejectReason: null,
-        },
-      }),
-      db.player.update({
-        where: { id: application.playerId },
-        data: { registrationStage: "tier2_approved" },
-      }),
-    ])
+    const admin = await requireAdmin()
+    await approvePromoApplicationCore(
+      { applicationId, reviewedByAdminId: admin.id },
+      (operation) => db.$transaction((tx) => operation(tx)),
+    )
     return { success: true, data: undefined }
-  } catch (e) {
-    return { success: false, error: e instanceof Error ? e.message : "承認に失敗しました" }
+  } catch (error) {
+    if (
+      error instanceof PromoApplicationNotFoundError ||
+      error instanceof PromoApplicationAlreadyProcessedError ||
+      error instanceof AuthError
+    ) {
+      return { success: false, error: error.message }
+    }
+    return { success: false, error: "承認処理に失敗しました" }
   }
 }
 

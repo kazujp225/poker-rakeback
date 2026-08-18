@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { PageContainer, PageHeader } from "@/components/ui/page";
 import { Button } from "@/components/ui/button";
 import { StatusTag } from "@/components/ui/status-tag";
@@ -10,6 +10,7 @@ import { toast } from "@/components/ui/toaster";
 import { DataTable, EmptyRow, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { formatJst, formatJstDate } from "@/lib/mock-store/selectors";
 import { getCountries } from "@/lib/actions/master";
+import { createPromoApprovalSingleFlight } from "@/lib/admin/promo-approval-single-flight";
 import {
   DocumentPreviewModal,
   DocumentThumbnail,
@@ -44,36 +45,37 @@ export default function AdminPromoApplicationsPage() {
   const [loading, setLoading] = useState(true);
   const [documentPreview, setDocumentPreview] = useState<PromoDocumentPreview | null>(null);
   const [countries, setCountries] = useState<Array<{ id: string; name: string }>>([]);
+  const [approvingIds, setApprovingIds] = useState<Set<string>>(() => new Set());
 
-  const fetchData = useCallback(() => {
-    fetch("/api/promo/list")
-      .then((res) => res.json())
-      .then((data) => {
-        if (data?.records) {
-          setRows(data.records.map((r: Record<string, unknown>) => ({
-            id: r.id,
-            playerId: r.playerId,
-            promotionId: r.promotionId as string | undefined,
-            promotionTitle: (r.promotionTitle as string) ?? "従来のプロモ申込",
-            promotionVenue: (r.promotionVenue as string) ?? "会場未設定",
-            playerName: (r.player as { screenName: string })?.screenName ?? "-",
-            playerRealName: (r.player as { realNameAlpha: string })?.realNameAlpha ?? "-",
-            countryId: r.countryId,
-            visitStartDate: r.visitStartDate,
-            visitEndDate: r.visitEndDate,
-            adminStatus: r.adminStatus,
-            adminRejectReason: r.adminRejectReason,
-            createdAt: r.createdAt,
-            passportImageUrl: (r.passportImageUrl as string) ?? "",
-            flightTicketImageUrl: (r.flightTicketImageUrl as string) ?? "",
-          } as PromoRow)));
-        }
-      })
-      .catch(() => {})
-      .finally(() => setLoading(false));
+  const fetchData = useCallback(async () => {
+    try {
+      const res = await fetch("/api/promo/list");
+      if (!res.ok) throw new Error("promo list request failed");
+      const data = await res.json();
+      if (!Array.isArray(data?.records)) throw new Error("invalid promo list response");
+      setRows(data.records.map((r: Record<string, unknown>) => ({
+        id: r.id,
+        playerId: r.playerId,
+        promotionId: r.promotionId as string | undefined,
+        promotionTitle: (r.promotionTitle as string) ?? "従来のプロモ申込",
+        promotionVenue: (r.promotionVenue as string) ?? "会場未設定",
+        playerName: (r.player as { screenName: string })?.screenName ?? "-",
+        playerRealName: (r.player as { realNameAlpha: string })?.realNameAlpha ?? "-",
+        countryId: r.countryId,
+        visitStartDate: r.visitStartDate,
+        visitEndDate: r.visitEndDate,
+        adminStatus: r.adminStatus,
+        adminRejectReason: r.adminRejectReason,
+        createdAt: r.createdAt,
+        passportImageUrl: (r.passportImageUrl as string) ?? "",
+        flightTicketImageUrl: (r.flightTicketImageUrl as string) ?? "",
+      } as PromoRow)));
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
-  useEffect(() => { fetchData(); }, [fetchData]);
+  useEffect(() => { void fetchData().catch(() => {}); }, [fetchData]);
 
   useEffect(() => {
     getCountries()
@@ -83,20 +85,23 @@ export default function AdminPromoApplicationsPage() {
 
   const filtered = rows.filter((a) => filter === "all" ? true : a.adminStatus === filter);
 
-  async function approve(row: PromoRow) {
-    const res = await fetch("/api/promo/approve", {
+  const approvalController = useMemo(() => createPromoApprovalSingleFlight({
+    request: (applicationId) => fetch("/api/promo/approve", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ applicationId: row.id }),
-    });
-    const data = await res.json();
-    if (!res.ok || data.error) {
-      toast(data.error ?? "承認に失敗しました", "danger");
-      return;
-    }
-    toast("プロモ申込を承認しました", "success");
-    fetchData();
-  }
+      body: JSON.stringify({ applicationId }),
+    }),
+    refresh: fetchData,
+    notify: toast,
+    onInFlightChange: (applicationId, inFlight) => {
+      setApprovingIds((current) => {
+        const next = new Set(current);
+        if (inFlight) next.add(applicationId);
+        else next.delete(applicationId);
+        return next;
+      });
+    },
+  }), [fetchData]);
 
   async function submitReject() {
     if (!rejectTarget) return;
@@ -156,6 +161,7 @@ export default function AdminPromoApplicationsPage() {
             {filtered.length === 0 && <EmptyRow colSpan={9}>該当する申込がありません</EmptyRow>}
             {filtered.map((row) => {
               const country = countries.find((c) => c.id === row.countryId);
+              const isApproving = approvingIds.has(row.id) || approvalController.isInFlight(row.id);
               return (
                 <TR key={row.id}>
                   <TD>
@@ -199,8 +205,10 @@ export default function AdminPromoApplicationsPage() {
                   <TD className="text-right">
                     {row.adminStatus === "pending" ? (
                       <div className="flex justify-end gap-2">
-                        <Button size="sm" variant="ghost" onClick={() => setRejectTarget(row)}>却下</Button>
-                        <Button size="sm" onClick={() => approve(row)}>承認</Button>
+                        <Button size="sm" variant="ghost" disabled={isApproving} onClick={() => setRejectTarget(row)}>却下</Button>
+                        <Button size="sm" disabled={isApproving} onClick={() => { void approvalController.approve(row.id); }}>
+                          {isApproving ? "承認中..." : "承認"}
+                        </Button>
                       </div>
                     ) : (
                       <span className="text-[12px] text-[#6B7280]">{row.adminRejectReason ?? "-"}</span>

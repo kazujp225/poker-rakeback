@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireAdmin } from "@/lib/auth/require-role";
+import { AuthError, requireAdmin } from "@/lib/auth/require-role";
 import { db } from "@/lib/db";
+import {
+  approvePromoApplicationCore,
+  PromoApplicationAlreadyProcessedError,
+  PromoApplicationNotFoundError,
+} from "@/lib/promo/approve-application";
 
 export async function POST(req: NextRequest) {
   try {
@@ -10,30 +15,22 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "applicationId is required" }, { status: 400 });
     }
 
-    const app = await db.promoApplication.findUnique({ where: { id: applicationId } });
-    if (!app) {
-      return NextResponse.json({ error: "申込が見つかりません" }, { status: 404 });
-    }
-
-    // 管理者承認を唯一のプロモ認証として、プレイヤー状態も同時に更新する
-    await db.$transaction([
-      db.promoApplication.update({
-        where: { id: applicationId },
-        data: {
-          adminStatus: "approved",
-          adminReviewedAt: new Date(),
-          adminReviewedByAdminId: user.id,
-        },
-      }),
-      db.player.update({
-        where: { id: app.playerId },
-        data: { registrationStage: "tier2_approved" },
-      }),
-    ]);
+    await approvePromoApplicationCore(
+      { applicationId, reviewedByAdminId: user.id },
+      (operation) => db.$transaction((tx) => operation(tx)),
+    );
 
     return NextResponse.json({ success: true });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "承認処理に失敗しました";
-    return NextResponse.json({ error: message }, { status: 500 });
+    if (error instanceof PromoApplicationNotFoundError) {
+      return NextResponse.json({ error: error.message }, { status: 404 });
+    }
+    if (error instanceof PromoApplicationAlreadyProcessedError) {
+      return NextResponse.json({ error: error.message }, { status: 409 });
+    }
+    if (error instanceof AuthError) {
+      return NextResponse.json({ error: error.message }, { status: error.statusCode });
+    }
+    return NextResponse.json({ error: "承認処理に失敗しました" }, { status: 500 });
   }
 }
