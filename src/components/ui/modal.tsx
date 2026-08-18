@@ -5,6 +5,38 @@ import { Button } from "./button";
 
 const openDialogStack: HTMLElement[] = [];
 
+export type BodyScrollLockController = {
+  acquire: (body: HTMLElement) => () => void;
+};
+
+export function createBodyScrollLockController(): BodyScrollLockController {
+  const states = new Map<HTMLElement, { count: number; previousOverflow: string }>();
+
+  return {
+    acquire: (body) => {
+      const state = states.get(body) ?? {
+        count: 0,
+        previousOverflow: body.style.overflow,
+      };
+      state.count += 1;
+      states.set(body, state);
+      body.style.overflow = "hidden";
+
+      let released = false;
+      return () => {
+        if (released) return;
+        released = true;
+        state.count -= 1;
+        if (state.count > 0) return;
+        body.style.overflow = state.previousOverflow;
+        states.delete(body);
+      };
+    },
+  };
+}
+
+const bodyScrollLocks = createBodyScrollLockController();
+
 function isTopDialog(dialog: HTMLElement) {
   return openDialogStack[openDialogStack.length - 1] === dialog;
 }
@@ -63,15 +95,36 @@ export function restoreDialogFocus(trigger: HTMLElement | null): boolean {
   return true;
 }
 
-export function runDialogActionOnce(
-  lock: { current: boolean },
-  blocked: boolean,
-  action: () => void,
-): boolean {
-  if (blocked || lock.current) return false;
-  lock.current = true;
-  action();
-  return true;
+export type ConfirmActionController = {
+  isPending: () => boolean;
+  run: (blocked: boolean, action: () => unknown) => Promise<boolean>;
+  setMounted: (mounted: boolean) => void;
+};
+
+export function createConfirmActionController(
+  onPendingChange: (pending: boolean) => void,
+): ConfirmActionController {
+  let pending = false;
+  let mounted = true;
+
+  return {
+    isPending: () => pending,
+    setMounted: (nextMounted) => {
+      mounted = nextMounted;
+    },
+    run: async (blocked, action) => {
+      if (blocked || pending) return false;
+      pending = true;
+      try {
+        if (mounted) onPendingChange(true);
+        await action();
+        return true;
+      } finally {
+        pending = false;
+        if (mounted) onPendingChange(false);
+      }
+    },
+  };
 }
 
 export function Modal({
@@ -142,11 +195,7 @@ export function Modal({
 
   useEffect(() => {
     if (!open) return;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.body.style.overflow = previousOverflow;
-    };
+    return bodyScrollLocks.acquire(document.body);
   }, [open]);
 
   if (!open) return null;
@@ -209,27 +258,28 @@ export function ConfirmModal({
 }: {
   open: boolean;
   onClose: () => void;
-  onConfirm: () => void;
+  onConfirm: () => unknown;
   title: string;
   description: string;
   confirmLabel?: string;
   confirmVariant?: "primary" | "danger";
   closeDisabled?: boolean;
 }) {
-  const confirmLockRef = useRef(false);
-  const [confirmLocked, setConfirmLocked] = useState(false);
+  const [confirmPending, setConfirmPending] = useState(false);
+  const controllerRef = useRef<ConfirmActionController | null>(null);
+  if (!controllerRef.current) {
+    controllerRef.current = createConfirmActionController(setConfirmPending);
+  }
+  const controller = controllerRef.current;
+  const processing = closeDisabled || confirmPending;
 
   useEffect(() => {
-    if (!open || !closeDisabled) {
-      confirmLockRef.current = false;
-      setConfirmLocked(false);
-    }
-  }, [closeDisabled, open]);
+    controller.setMounted(true);
+    return () => controller.setMounted(false);
+  }, [controller]);
 
-  const handleConfirm = () => {
-    if (runDialogActionOnce(confirmLockRef, closeDisabled, onConfirm)) {
-      setConfirmLocked(true);
-    }
+  const handleConfirm = async () => {
+    await controller.run(processing, onConfirm);
   };
 
   return (
@@ -237,16 +287,16 @@ export function ConfirmModal({
       open={open}
       onClose={onClose}
       title={title}
-      closeDisabled={closeDisabled}
+      closeDisabled={processing}
       footer={
         <>
-          <Button type="button" variant="ghost" disabled={closeDisabled} onClick={onClose}>
+          <Button type="button" variant="ghost" disabled={processing} onClick={onClose}>
             キャンセル
           </Button>
           <Button
             type="button"
             variant={confirmVariant}
-            disabled={closeDisabled || confirmLocked}
+            disabled={processing}
             onClick={handleConfirm}
           >
             {confirmLabel}

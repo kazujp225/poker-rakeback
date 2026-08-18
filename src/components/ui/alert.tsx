@@ -1,10 +1,18 @@
 import { cn } from "@/lib/cn";
+import type { CSSProperties } from "react";
 import {
   SEMANTIC_TONE_STYLES,
   type SemanticTone,
 } from "@/lib/theme";
 
 type Tone = Exclude<SemanticTone, "neutral">;
+
+const legacyTones: Record<Tone, string> = {
+  info: "bg-[#1E2A4A] border-[#3B72E8] text-[#93B5FF]",
+  success: "bg-[#1A3A2A] border-[#00963c] text-[#4ADE80]",
+  warning: "bg-[#374151] border-[#4B5563] text-[#9CA3AF]",
+  danger: "bg-[#3A1A1E] border-[#dc1e32] text-[#FCA5A5]",
+};
 
 export function Alert({
   tone = "info",
@@ -24,10 +32,15 @@ export function Alert({
       aria-atomic="true"
       data-tone={tone}
       className={cn(
-        "ui-alert rounded-[2px] border border-l-[3px] p-3 text-[14px]",
+        "ui-alert rounded-[2px] border-l-[3px] p-3 text-[14px]",
+        legacyTones[tone],
         className
       )}
-      style={SEMANTIC_TONE_STYLES[tone]}
+      style={{
+        "--semantic-background": SEMANTIC_TONE_STYLES[tone].backgroundColor,
+        "--semantic-color": SEMANTIC_TONE_STYLES[tone].color,
+        "--semantic-border": SEMANTIC_TONE_STYLES[tone].borderColor,
+      } as CSSProperties}
     >
       {title && <p className="font-bold mb-1">{title}</p>}
       <div>{children}</div>

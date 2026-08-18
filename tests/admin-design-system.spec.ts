@@ -2,10 +2,11 @@ import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import {
+  createBodyScrollLockController,
+  createConfirmActionController,
   focusDialogInitial,
   isDialogDismissKey,
   restoreDialogFocus,
-  runDialogActionOnce,
   trapDialogTab,
 } from "../src/components/ui/modal";
 import { getDataColumnKind } from "../src/components/ui/table";
@@ -119,6 +120,103 @@ test("TC-ADM-DESIGN-01-C: default/player/shop AppFrameはadmin専用分岐を受
   expect(shopSource).not.toContain("admin-console");
 });
 
+test("TC-ADM-DESIGN-01-C: built CSSはdefault表・status・cardを維持しadminだけoperations化する", async ({ page }) => {
+  await openCssFixture(page, 1440);
+  await page.evaluate(() => {
+    const fixture = (variant: "default" | "admin") => `
+      <section ${variant === "admin" ? 'data-app-variant="admin-console"' : ""} id="${variant}-surface">
+        <div class="data-table-shell">
+          <table class="data-table-responsive data-table-sticky-actions">
+            <thead><tr>
+              <th id="${variant}-identity" data-column-kind="identity">プレイヤー</th>
+              <th id="${variant}-amount" data-column-kind="amount">付与pt</th>
+              <th id="${variant}-action" data-column-kind="action">操作</th>
+            </tr></thead>
+            <tbody><tr><td>user</td><td>100 pt</td><td>承認</td></tr></tbody>
+          </table>
+        </div>
+        <span
+          id="${variant}-tag"
+          class="ui-status-tag inline-flex h-6 items-center rounded-[1px] px-2 text-[12px] font-bold bg-[#f0f0f0] text-[#555555]"
+          style="--semantic-background:#302714;--semantic-color:#FDE68A;--semantic-border:#F59E0B"
+        >保留</span>
+        <span
+          id="${variant}-pill"
+          class="ui-status-pill inline-block rounded-full px-2.5 py-0.5"
+          style="background:#374151;color:#FFF8F6;--semantic-background:#302714;--semantic-color:#FDE68A;--semantic-border:#F59E0B"
+        >承認待ち</span>
+        <div id="${variant}-card" class="ui-card ui-card--panel bg-transparent border border-transparent rounded-[3px] p-4">card</div>
+      </section>
+    `;
+    document.body.innerHTML = fixture("default") + fixture("admin");
+  });
+
+  const computed = await page.evaluate(() => {
+    const values = (variant: "default" | "admin") => {
+      const identity = getComputedStyle(document.querySelector<HTMLElement>(`#${variant}-identity`)!);
+      const amount = getComputedStyle(document.querySelector<HTMLElement>(`#${variant}-amount`)!);
+      const action = getComputedStyle(document.querySelector<HTMLElement>(`#${variant}-action`)!);
+      const tag = getComputedStyle(document.querySelector<HTMLElement>(`#${variant}-tag`)!);
+      const pill = getComputedStyle(document.querySelector<HTMLElement>(`#${variant}-pill`)!);
+      const card = getComputedStyle(document.querySelector<HTMLElement>(`#${variant}-card`)!);
+      return {
+        headerPosition: identity.position,
+        headerWhiteSpace: identity.whiteSpace,
+        identityMinWidth: identity.minWidth,
+        amountMinWidth: amount.minWidth,
+        amountAlign: amount.textAlign,
+        actionPosition: action.position,
+        tagBackground: tag.backgroundColor,
+        tagColor: tag.color,
+        tagBorderWidth: tag.borderTopWidth,
+        pillBackground: pill.backgroundColor,
+        pillColor: pill.color,
+        pillBorderWidth: pill.borderTopWidth,
+        pillRadius: pill.borderRadius,
+        cardBackground: card.backgroundColor,
+        cardBorderColor: card.borderTopColor,
+      };
+    };
+    return { default: values("default"), admin: values("admin") };
+  });
+
+  expect(computed.default).toMatchObject({
+    headerPosition: "static",
+    headerWhiteSpace: "normal",
+    identityMinWidth: "0px",
+    amountMinWidth: "0px",
+    amountAlign: "center",
+    actionPosition: "static",
+    tagBackground: "rgb(240, 240, 240)",
+    tagColor: "rgb(85, 85, 85)",
+    tagBorderWidth: "0px",
+    pillBackground: "rgb(55, 65, 81)",
+    pillColor: "rgb(255, 248, 246)",
+    pillBorderWidth: "0px",
+    cardBackground: "rgba(0, 0, 0, 0)",
+    cardBorderColor: "rgba(0, 0, 0, 0)",
+  });
+  expect(Number.parseFloat(computed.default.pillRadius)).toBeGreaterThan(100);
+
+  expect(computed.admin).toMatchObject({
+    headerPosition: "sticky",
+    headerWhiteSpace: "nowrap",
+    identityMinWidth: "192px",
+    amountMinWidth: "112px",
+    amountAlign: "right",
+    actionPosition: "sticky",
+    tagBackground: "rgb(48, 39, 20)",
+    tagColor: "rgb(253, 230, 138)",
+    tagBorderWidth: "1px",
+    pillBackground: "rgb(48, 39, 20)",
+    pillColor: "rgb(253, 230, 138)",
+    pillBorderWidth: "1px",
+    pillRadius: "1px",
+    cardBackground: "rgb(17, 20, 24)",
+    cardBorderColor: "rgb(48, 54, 65)",
+  });
+});
+
 test("TC-ADM-DESIGN-01-D: admin navigationは全group・current・focus契約を持つ", () => {
   const frameSource = source("src/components/app-frame.tsx");
   const adminFrameSource = source("src/app/(admin)/admin-frame.tsx");
@@ -208,7 +306,6 @@ test("TC-ADM-DESIGN-02-C: modal focus helpersはinitial/trap/Shift+Tab/Escape/re
     trap: trapDialogTab.toString(),
     dismiss: isDialogDismissKey.toString(),
     restore: restoreDialogFocus.toString(),
-    once: runDialogActionOnce.toString(),
   };
 
   await page.evaluate((helpers) => {
@@ -216,7 +313,6 @@ test("TC-ADM-DESIGN-02-C: modal focus helpersはinitial/trap/Shift+Tab/Escape/re
     const trap = (0, eval)(`(${helpers.trap})`) as typeof trapDialogTab;
     const dismiss = (0, eval)(`(${helpers.dismiss})`) as typeof isDialogDismissKey;
     const restore = (0, eval)(`(${helpers.restore})`) as typeof restoreDialogFocus;
-    const once = (0, eval)(`(${helpers.once})`) as typeof runDialogActionOnce;
     document.body.innerHTML = `
       <button id="trigger" type="button">開く</button>
       <div id="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title" tabindex="-1">
@@ -236,14 +332,6 @@ test("TC-ADM-DESIGN-02-C: modal focus helpersはinitial/trap/Shift+Tab/Escape/re
         dialog.dataset.escapeHandled = "true";
       }
     });
-    const actionLock = { current: false };
-    (window as Window & { actionCount?: number }).actionCount = 0;
-    document.querySelector<HTMLElement>("#last")!.addEventListener("click", () => {
-      once(actionLock, dialog.dataset.processing === "true", () => {
-        const fixtureWindow = window as Window & { actionCount?: number };
-        fixtureWindow.actionCount = (fixtureWindow.actionCount ?? 0) + 1;
-      });
-    });
     (window as Window & { restoreFixture?: () => void }).restoreFixture = () => restore(trigger);
   }, helperSources);
 
@@ -261,16 +349,6 @@ test("TC-ADM-DESIGN-02-C: modal focus helpersはinitial/trap/Shift+Tab/Escape/re
   await page.keyboard.press("Escape");
   await expect(page.locator("#dialog")).toHaveAttribute("data-escape-handled", "true");
 
-  await page.locator("#last").focus();
-  await page.keyboard.press("Enter");
-  await page.keyboard.press("Space");
-  await page.locator("#last").dblclick();
-  expect(await page.evaluate(() => (window as Window & { actionCount?: number }).actionCount)).toBe(1);
-
-  const blockedLock = { current: false };
-  let blockedCount = 0;
-  expect(runDialogActionOnce(blockedLock, true, () => { blockedCount += 1; })).toBe(false);
-  expect(blockedCount).toBe(0);
   await page.evaluate(() => (window as Window & { restoreFixture?: () => void }).restoreFixture?.());
   await expect(page.locator("#trigger")).toBeFocused();
 
@@ -280,9 +358,131 @@ test("TC-ADM-DESIGN-02-C: modal focus helpersはinitial/trap/Shift+Tab/Escape/re
   expect(modalSource).toContain('type="button"');
   expect(modalSource).toContain("closeDisabled = false");
   expect(modalSource).toContain('aria-busy={closeDisabled ? "true" : undefined}');
-  expect(modalSource).toContain("disabled={closeDisabled || confirmLocked}");
+  expect(modalSource).toContain("const processing = closeDisabled || confirmPending");
+  expect(modalSource).toContain("disabled={processing}");
+  expect(modalSource).toContain("controller.setMounted(false)");
   expect(modalSource).toContain("isTopDialog(dialog)");
   expect(modalSource).toContain("previousDialog.inert = true");
+});
+
+test("TC-ADM-DESIGN-02-C: nested modal body lockは順不同closeでも最後まで維持する", () => {
+  const controller = createBodyScrollLockController();
+  const body = { style: { overflow: "auto" } } as HTMLElement;
+  const releaseFirst = controller.acquire(body);
+  const releaseSecond = controller.acquire(body);
+
+  expect(body.style.overflow).toBe("hidden");
+  releaseFirst();
+  expect(body.style.overflow).toBe("hidden");
+  releaseFirst();
+  expect(body.style.overflow).toBe("hidden");
+  releaseSecond();
+  expect(body.style.overflow).toBe("auto");
+
+  body.style.overflow = "clip";
+  const releaseThird = controller.acquire(body);
+  expect(body.style.overflow).toBe("hidden");
+  releaseThird();
+  expect(body.style.overflow).toBe("clip");
+});
+
+test("TC-ADM-DESIGN-02-C: ConfirmModal controllerはpending lifecycleと再試行を管理する", async () => {
+  const pendingEvents: boolean[] = [];
+  const controller = createConfirmActionController((pending) => pendingEvents.push(pending));
+  let resolveFirst!: () => void;
+  let calls = 0;
+  const first = controller.run(false, () => {
+    calls += 1;
+    return new Promise<void>((resolve) => { resolveFirst = resolve; });
+  });
+
+  expect(controller.isPending()).toBe(true);
+  await expect(controller.run(false, () => { calls += 1; })).resolves.toBe(false);
+  expect(calls).toBe(1);
+  expect(pendingEvents).toEqual([true]);
+
+  // Closing and reopening does not reset the controller or allow a second send.
+  await expect(controller.run(false, () => { calls += 1; })).resolves.toBe(false);
+  expect(calls).toBe(1);
+  resolveFirst();
+  await expect(first).resolves.toBe(true);
+  expect(controller.isPending()).toBe(false);
+  expect(pendingEvents).toEqual([true, false]);
+
+  await expect(controller.run(false, () => { calls += 1; })).resolves.toBe(true);
+  expect(calls).toBe(2);
+
+  await expect(controller.run(false, async () => {
+    calls += 1;
+    throw new Error("confirm failed");
+  })).rejects.toThrow("confirm failed");
+  expect(controller.isPending()).toBe(false);
+  await expect(controller.run(false, () => { calls += 1; })).resolves.toBe(true);
+  expect(calls).toBe(4);
+
+  const sameTickFirst = controller.run(false, () => { calls += 1; });
+  const sameTickDuplicate = controller.run(false, () => { calls += 1; });
+  await expect(sameTickDuplicate).resolves.toBe(false);
+  await expect(sameTickFirst).resolves.toBe(true);
+  await expect(controller.run(false, () => { calls += 1; })).resolves.toBe(true);
+  expect(calls).toBe(6);
+
+  let resolveAfterUnmount!: () => void;
+  const unmountEvents: boolean[] = [];
+  const unmountController = createConfirmActionController((pending) => unmountEvents.push(pending));
+  const pendingAtUnmount = unmountController.run(false, () => (
+    new Promise<void>((resolve) => { resolveAfterUnmount = resolve; })
+  ));
+  unmountController.setMounted(false);
+  resolveAfterUnmount();
+  await expect(pendingAtUnmount).resolves.toBe(true);
+  expect(unmountEvents).toEqual([true]);
+});
+
+test("TC-ADM-DESIGN-02-C: pending中はEnter/Space/連打を1回に抑止して完了後に再試行できる", async ({ page }) => {
+  await openCssFixture(page, 800);
+  await page.evaluate((controllerSource) => {
+    const createController = (0, eval)(`(${controllerSource})`) as typeof createConfirmActionController;
+    document.body.innerHTML = `
+      <div id="confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+        <h2 id="confirm-title">確認</h2>
+        <button id="confirm-action" type="button">実行</button>
+      </div>
+    `;
+    const dialog = document.querySelector<HTMLElement>("#confirm-dialog")!;
+    const button = document.querySelector<HTMLButtonElement>("#confirm-action")!;
+    const fixtureWindow = window as Window & {
+      confirmCalls?: number;
+      resolveConfirm?: () => void;
+    };
+    fixtureWindow.confirmCalls = 0;
+    const controller = createController((pending) => {
+      button.disabled = pending;
+      dialog.setAttribute("aria-busy", String(pending));
+    });
+    button.addEventListener("click", () => {
+      void controller.run(false, () => {
+        fixtureWindow.confirmCalls = (fixtureWindow.confirmCalls ?? 0) + 1;
+        return new Promise<void>((resolve) => { fixtureWindow.resolveConfirm = resolve; });
+      });
+    });
+  }, createConfirmActionController.toString());
+
+  const confirm = page.locator("#confirm-action");
+  await confirm.focus();
+  await page.keyboard.press("Enter");
+  await expect(confirm).toBeDisabled();
+  await expect(page.locator("#confirm-dialog")).toHaveAttribute("aria-busy", "true");
+  await page.keyboard.press("Space");
+  await confirm.dispatchEvent("click");
+  await confirm.dispatchEvent("click");
+  expect(await page.evaluate(() => (window as Window & { confirmCalls?: number }).confirmCalls)).toBe(1);
+
+  await page.evaluate(() => (window as Window & { resolveConfirm?: () => void }).resolveConfirm?.());
+  await expect(confirm).toBeEnabled();
+  await confirm.focus();
+  await page.keyboard.press("Space");
+  expect(await page.evaluate(() => (window as Window & { confirmCalls?: number }).confirmCalls)).toBe(2);
 });
 
 test("TC-ADM-DESIGN-02-D: reduced motionではadmin animation/transitionを停止する", () => {
@@ -378,6 +578,7 @@ for (const width of [375, 412, 1100]) {
         actionPosition: getComputedStyle(action).position,
         actionAlign: getComputedStyle(action).textAlign,
         amountDisplay: getComputedStyle(amount).display,
+        amountMinWidth: getComputedStyle(amount).minWidth,
         amountLabel: getComputedStyle(amount, "::before").content,
         amountWhiteSpace: getComputedStyle(amountContent).whiteSpace,
         amountOverflow: amountContent.scrollWidth - amountContent.clientWidth,
@@ -388,6 +589,7 @@ for (const width of [375, 412, 1100]) {
     expect(computed.actionPosition).toBe("static");
     expect(computed.actionAlign).toBe("left");
     expect(computed.amountDisplay).toBe("grid");
+    expect(computed.amountMinWidth).toBe("0px");
     expect(computed.amountLabel).toContain("付与pt");
     expect(computed.amountWhiteSpace).toBe("nowrap");
     expect(computed.amountOverflow).toBeLessThanOrEqual(2);
