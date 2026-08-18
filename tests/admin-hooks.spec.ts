@@ -9,30 +9,78 @@ const pages = {
   campaigns: {
     path: "src/app/(admin)/admin/campaigns/page.tsx",
     component: "AdminCampaignsPage",
-    effectCount: 3,
+    effects: [
+      {
+        callsAfterGuard: ["loadData"],
+        dependencies: ["isAdmin"],
+        helperCalls: {
+          loadData: ["getCampaigns", "getRooms", "getAdminRateOptions"],
+        },
+      },
+      {
+        callsAfterGuard: ["syncFromMockStore"],
+        dependencies: ["isAdmin", "localMode", "state"],
+      },
+      {
+        callsAfterGuard: ["setRuleRateLabels"],
+        dependencies: ["availableRuleRates", "isAdmin"],
+      },
+    ],
   },
   exchangeRates: {
     path: "src/app/(admin)/admin/exchange-rates/page.tsx",
     component: "AdminExchangeRatesPage",
-    effectCount: 1,
+    effects: [
+      {
+        callsAfterGuard: ["loadData"],
+        dependencies: ["isAdmin"],
+        helperCalls: {
+          loadData: ["getExchangeRates", "getCountries"],
+        },
+      },
+    ],
   },
   roomPointSettings: {
     path: "src/app/(admin)/admin/room-point-settings/page.tsx",
     component: "RoomPointSettingsPage",
-    effectCount: 1,
+    effects: [
+      {
+        callsAfterGuard: ["loadData"],
+        dependencies: ["isAdmin", "loadData"],
+        helperCalls: {
+          loadData: ["getRooms", "getCampaigns"],
+        },
+      },
+    ],
   },
   promotions: {
     path: "src/app/(admin)/admin/promotions/page.tsx",
     component: "AdminPromotionsPage",
-    effectCount: 0,
+    effects: [],
   },
 } as const;
+
+type EffectExpectation = {
+  callsAfterGuard: readonly string[];
+  dependencies: readonly string[];
+  helperCalls?: Readonly<Record<string, readonly string[]>>;
+};
 
 function parseSource(relativePath: string): ts.SourceFile {
   const absolutePath = path.join(REPO_ROOT, relativePath);
   return ts.createSourceFile(
     absolutePath,
     readFileSync(absolutePath, "utf8"),
+    ts.ScriptTarget.Latest,
+    true,
+    ts.ScriptKind.TSX,
+  );
+}
+
+function parseFixture(sourceText: string): ts.SourceFile {
+  return ts.createSourceFile(
+    "mutation-fixture.tsx",
+    sourceText,
     ts.ScriptTarget.Latest,
     true,
     ts.ScriptKind.TSX,
@@ -76,23 +124,58 @@ function hookCalls(node: ts.Node): ts.CallExpression[] {
   );
 }
 
-function isNullReturn(statement: ts.Statement): boolean {
-  if (ts.isReturnStatement(statement)) {
-    return statement.expression?.kind === ts.SyntaxKind.NullKeyword;
+function topLevelHookStatement(
+  call: ts.CallExpression,
+  body: ts.Block,
+): ts.Statement | undefined {
+  if (ts.isExpressionStatement(call.parent) && call.parent.parent === body) {
+    return call.parent;
   }
+
+  if (
+    ts.isVariableDeclaration(call.parent) &&
+    call.parent.initializer === call &&
+    ts.isVariableDeclarationList(call.parent.parent) &&
+    ts.isVariableStatement(call.parent.parent.parent) &&
+    call.parent.parent.parent.parent === body
+  ) {
+    return call.parent.parent.parent;
+  }
+
+  return undefined;
+}
+
+function isExactNonAdminRoleReturn(statement: ts.Statement): boolean {
+  if (
+    !ts.isIfStatement(statement) ||
+    statement.elseStatement !== undefined ||
+    !ts.isReturnStatement(statement.thenStatement) ||
+    statement.thenStatement.expression?.kind !== ts.SyntaxKind.NullKeyword
+  ) {
+    return false;
+  }
+
+  const condition = statement.expression;
   return (
-    ts.isBlock(statement) &&
-    statement.statements.length === 1 &&
-    isNullReturn(statement.statements[0])
+    ts.isPrefixUnaryExpression(condition) &&
+    condition.operator === ts.SyntaxKind.ExclamationToken &&
+    ts.isIdentifier(condition.operand) &&
+    condition.operand.text === "isAdmin"
   );
 }
 
 function roleReturnIndex(body: ts.Block): number {
-  return body.statements.findIndex(
-    (statement) =>
-      ts.isIfStatement(statement) &&
-      isNullReturn(statement.thenStatement) &&
-      /(?:isAdmin|auth\.role)/.test(statement.expression.getText()),
+  return body.statements.findIndex(isExactNonAdminRoleReturn);
+}
+
+function isStateAuthRole(node: ts.Expression): boolean {
+  return (
+    ts.isPropertyAccessExpression(node) &&
+    node.name.text === "role" &&
+    ts.isPropertyAccessExpression(node.expression) &&
+    node.expression.name.text === "auth" &&
+    ts.isIdentifier(node.expression.expression) &&
+    node.expression.expression.text === "state"
   );
 }
 
@@ -105,9 +188,46 @@ function isAdminDeclarationIndex(body: ts.Block): number {
           ts.isIdentifier(declaration.name) &&
           declaration.name.text === "isAdmin" &&
           declaration.initializer !== undefined &&
-          /auth\.role/.test(declaration.initializer.getText()),
+          ts.isBinaryExpression(declaration.initializer) &&
+          declaration.initializer.operatorToken.kind ===
+            ts.SyntaxKind.EqualsEqualsEqualsToken &&
+          isStateAuthRole(declaration.initializer.left) &&
+          ts.isStringLiteral(declaration.initializer.right) &&
+          declaration.initializer.right.text === "admin",
       ),
   );
+}
+
+function componentInvariantErrors(body: ts.Block): string[] {
+  const errors: string[] = [];
+  const hooks = hookCalls(body);
+  const hookStatements = hooks.map((call) => topLevelHookStatement(call, body));
+  const hookStatementIndexes = hookStatements.flatMap((statement) =>
+    statement ? [body.statements.indexOf(statement)] : [],
+  );
+  const roleIndex = roleReturnIndex(body);
+  const adminIndex = isAdminDeclarationIndex(body);
+
+  if (hooks.length === 0) errors.push("component must declare Hooks");
+  if (hookStatements.some((statement) => statement === undefined)) {
+    errors.push("every Hook must be an unconditional component-level statement");
+  }
+  if (adminIndex < 0) {
+    errors.push('isAdmin must equal state.auth.role === "admin"');
+  }
+  if (roleIndex < 0) {
+    errors.push("component must use if (!isAdmin) return null");
+  } else if (roleIndex <= adminIndex) {
+    errors.push("component must preserve the non-admin null render after isAdmin");
+  }
+  if (
+    hookStatementIndexes.length > 0 &&
+    roleIndex <= Math.max(...hookStatementIndexes)
+  ) {
+    errors.push("role return must execute after the component's final Hook");
+  }
+
+  return errors;
 }
 
 function expectRoleReturnAfterFinalHook(
@@ -115,20 +235,7 @@ function expectRoleReturnAfterFinalHook(
   componentName: string,
 ) {
   const body = componentBody(parseSource(relativePath), componentName);
-  const hookStatementIndexes = body.statements.flatMap((statement, index) =>
-    hookCalls(statement).length > 0 ? [index] : [],
-  );
-  const roleIndex = roleReturnIndex(body);
-  const adminIndex = isAdminDeclarationIndex(body);
-
-  expect(hookStatementIndexes.length, "component must declare Hooks").toBeGreaterThan(0);
-  expect(adminIndex, "isAdmin must be derived from the MockStore role").toBeGreaterThanOrEqual(0);
-  expect(roleIndex, "component must preserve the non-admin null render").toBeGreaterThan(
-    adminIndex,
-  );
-  expect(roleIndex, "role return must execute after the component's final Hook").toBeGreaterThan(
-    Math.max(...hookStatementIndexes),
-  );
+  expect(componentInvariantErrors(body)).toEqual([]);
 }
 
 function topLevelEffects(body: ts.Block): ts.CallExpression[] {
@@ -163,49 +270,109 @@ function dependencyNames(effect: ts.CallExpression): string[] {
   return dependencies.elements.map((element) => element.getText());
 }
 
-function expectGuardedEffects(
-  relativePath: string,
-  componentName: string,
-  expectedCount: number,
-  requiredStableDependencies: string[] = [],
-) {
-  const body = componentBody(parseSource(relativePath), componentName);
+function calledNames(node: ts.Node): string[] {
+  return descendants(node, ts.isCallExpression).flatMap((call) => {
+    const name = calledIdentifier(call);
+    return name ? [name] : [];
+  });
+}
+
+function callableImplementation(
+  body: ts.Block,
+  name: string,
+): ts.Node | undefined {
+  for (const statement of body.statements) {
+    if (
+      ts.isFunctionDeclaration(statement) &&
+      statement.name?.text === name &&
+      statement.body
+    ) {
+      return statement.body;
+    }
+    if (!ts.isVariableStatement(statement)) continue;
+    const declaration = statement.declarationList.declarations.find(
+      (candidate) => ts.isIdentifier(candidate.name) && candidate.name.text === name,
+    );
+    if (declaration?.initializer) return declaration.initializer;
+  }
+  return undefined;
+}
+
+function guardedEffectErrors(
+  body: ts.Block,
+  expectations: readonly EffectExpectation[],
+): string[] {
+  const errors: string[] = [];
   const effects = topLevelEffects(body);
 
-  expect(effects, "all page effects must be accounted for").toHaveLength(expectedCount);
-  for (const effect of effects) {
+  if (effects.length !== expectations.length) {
+    errors.push(`expected ${expectations.length} effects, received ${effects.length}`);
+  }
+
+  for (const [index, effect] of effects.entries()) {
+    const expectation = expectations[index];
     const callback = effect.arguments[0];
-    expect(
-      callback &&
-        (ts.isArrowFunction(callback) || ts.isFunctionExpression(callback)) &&
-        ts.isBlock(callback.body),
-      "effect callback must use a block body",
-    ).toBe(true);
     if (
       !callback ||
       (!ts.isArrowFunction(callback) && !ts.isFunctionExpression(callback)) ||
       !ts.isBlock(callback.body)
     ) {
+      errors.push(`effect ${index + 1} must use a block callback`);
       continue;
     }
+    if (
+      !callback.body.statements[0] ||
+      !isNonAdminGuard(callback.body.statements[0])
+    ) {
+      errors.push(`effect ${index + 1} must start with a non-admin guard`);
+    }
 
-    expect(
-      callback.body.statements[0] &&
-        isNonAdminGuard(callback.body.statements[0]),
-      "effect must return before work when MockStore is non-admin",
-    ).toBe(true);
-    expect(dependencyNames(effect), "effect dependencies must track isAdmin").toContain(
-      "isAdmin",
-    );
+    const guardEnd = callback.body.statements[0]?.end ?? callback.body.pos;
+    const callsAfterGuard = descendants(callback.body, ts.isCallExpression)
+      .filter((call) => call.pos >= guardEnd)
+      .flatMap((call) => {
+        const name = calledIdentifier(call);
+        return name ? [name] : [];
+      });
+    for (const expectedCall of expectation?.callsAfterGuard ?? []) {
+      if (!callsAfterGuard.includes(expectedCall)) {
+        errors.push(`effect ${index + 1} must call ${expectedCall} after its guard`);
+      }
+    }
+
+    for (const dependency of expectation?.dependencies ?? []) {
+      if (!dependencyNames(effect).includes(dependency)) {
+        errors.push(`effect ${index + 1} must depend on ${dependency}`);
+      }
+    }
+
+    for (const [helperName, expectedCalls] of Object.entries(
+      expectation?.helperCalls ?? {},
+    )) {
+      const implementation = callableImplementation(body, helperName);
+      if (!implementation) {
+        errors.push(`effect ${index + 1} helper ${helperName} must exist`);
+        continue;
+      }
+      const helperCallNames = calledNames(implementation);
+      for (const expectedCall of expectedCalls) {
+        if (!helperCallNames.includes(expectedCall)) {
+          errors.push(`${helperName} must call ${expectedCall}`);
+        }
+      }
+    }
   }
 
-  const allDependencies = effects.flatMap(dependencyNames);
-  for (const dependency of requiredStableDependencies) {
-    expect(
-      allDependencies,
-      `effect dependencies must track stable callback ${dependency}`,
-    ).toContain(dependency);
-  }
+  return errors;
+}
+
+function expectGuardedEffects(
+  relativePath: string,
+  componentName: string,
+  expectations: readonly EffectExpectation[],
+) {
+  const body = componentBody(parseSource(relativePath), componentName);
+  expect(guardedEffectErrors(body, expectations)).toEqual([]);
 }
 
 test("TC-ADM-HOOK-01-A: campaigns role return appears after its final Hook", () => {
@@ -216,7 +383,7 @@ test("TC-ADM-HOOK-01-B: campaigns effects stop before admin data synchronization
   expectGuardedEffects(
     pages.campaigns.path,
     pages.campaigns.component,
-    pages.campaigns.effectCount,
+    pages.campaigns.effects,
   );
 });
 
@@ -231,7 +398,7 @@ test("TC-ADM-HOOK-02-B: exchange rates effect stops before its admin data load",
   expectGuardedEffects(
     pages.exchangeRates.path,
     pages.exchangeRates.component,
-    pages.exchangeRates.effectCount,
+    pages.exchangeRates.effects,
   );
 });
 
@@ -246,8 +413,7 @@ test("TC-ADM-HOOK-03-B: room point settings effect stops before its admin data l
   expectGuardedEffects(
     pages.roomPointSettings.path,
     pages.roomPointSettings.component,
-    pages.roomPointSettings.effectCount,
-    ["loadData"],
+    pages.roomPointSettings.effects,
   );
 });
 
@@ -275,4 +441,87 @@ test("TC-ADM-HOOK-04-B: promotions has no Hook after the role return or admin da
     ),
     "promotions must not add an admin Action data source",
   ).toHaveLength(0);
+});
+
+test("TC-ADM-HOOK-MUT-01: reversed isAdmin comparison is rejected", () => {
+  const body = componentBody(
+    parseFixture(`
+      function Fixture() {
+        const { state } = useMockStore();
+        const isAdmin = state.auth.role !== "admin";
+        const [value] = useState(0);
+        if (!isAdmin) return null;
+        return value;
+      }
+    `),
+    "Fixture",
+  );
+
+  expect(componentInvariantErrors(body)).not.toEqual([]);
+});
+
+test("TC-ADM-HOOK-MUT-02: reversed role return polarity is rejected", () => {
+  const body = componentBody(
+    parseFixture(`
+      function Fixture() {
+        const { state } = useMockStore();
+        const isAdmin = state.auth.role === "admin";
+        const [value] = useState(0);
+        if (isAdmin) return null;
+        return value;
+      }
+    `),
+    "Fixture",
+  );
+
+  expect(componentInvariantErrors(body)).not.toEqual([]);
+});
+
+const nestedHookMutations = [
+  ["conditional", "if (enabled) { useState(0); }"],
+  ["loop", "while (enabled) { useState(0); }"],
+  ["nested function", "function nested() { useState(0); }"],
+] as const;
+
+for (const [mutationName, mutation] of nestedHookMutations) {
+  test(`TC-ADM-HOOK-MUT-03: ${mutationName} Hook is rejected`, () => {
+    const body = componentBody(
+      parseFixture(`
+        function Fixture() {
+          const { state } = useMockStore();
+          const isAdmin = state.auth.role === "admin";
+          const enabled = true;
+          ${mutation}
+          if (!isAdmin) return null;
+          return null;
+        }
+      `),
+      "Fixture",
+    );
+
+    expect(componentInvariantErrors(body)).not.toEqual([]);
+  });
+}
+
+test("TC-ADM-HOOK-MUT-04: deleting the guarded data call is rejected", () => {
+  const body = componentBody(
+    parseFixture(`
+      function Fixture() {
+        const { state } = useMockStore();
+        const isAdmin = state.auth.role === "admin";
+        useEffect(() => {
+          if (!isAdmin) return;
+        }, [isAdmin]);
+        if (!isAdmin) return null;
+        return <main />;
+      }
+    `),
+    "Fixture",
+  );
+
+  expect(
+    guardedEffectErrors(body, [
+      { callsAfterGuard: ["loadData"], dependencies: ["isAdmin"] },
+    ]),
+  ).not.toEqual([]);
 });

@@ -57,3 +57,32 @@ The regression tests parse the TSX with the installed TypeScript AST API; they d
 
 - No runtime browser assertion was added because no reliable local authenticated fixture was available to induce the required MockStore non-admin-to-admin transition. The required AST regression suite covers the Hook-order and unauthorized-effect invariants; full reachable-route validation remains for TEST-01/QA.
 - `/admin/campaigns` and `/admin/room-point-settings` middleware behavior was intentionally left unchanged.
+
+## Fix round 1 — AST review remediation
+
+The production implementation remained unchanged. The AST suite was strengthened to verify:
+
+- The exact initializer `state.auth.role === "admin"` and the exact role return `if (!isAdmin) return null` by AST node/operator shape rather than regex text matching.
+- Every Hook call is a direct, unconditional statement in the component body. Hooks inside a condition, loop, nested function, or another Hook callback are rejected.
+- Each page effect starts with the non-admin guard, contains its page-specific call after that guard, and lists all required dependencies.
+- Guarded `loadData` calls remain connected to their expected Action calls: campaigns (`getCampaigns`, `getRooms`, `getAdminRateOptions`), exchange rates (`getExchangeRates`, `getCountries`), and room point settings (`getRooms`, `getCampaigns`). Campaign MockStore and rate-label synchronization calls are also required in their guarded effects.
+
+### Fix-round RED
+
+Command:
+
+```bash
+PW_SKIP_SERVER=1 npx playwright test tests/admin-hooks.spec.ts --reporter=line
+```
+
+Result with the original loose validators: exit 1, 8 passed and 6 failed in 2.3 s. All six mutation fixtures were incorrectly accepted: reversed `isAdmin` comparison, reversed role-return polarity, conditional Hook, loop Hook, nested-function Hook, and deletion of the guarded data call.
+
+### Fix-round GREEN
+
+Same command after strengthening the validators: exit 0, 14 passed in 633 ms.
+
+Additional verification:
+
+- `npm run typecheck` — exit 0.
+- `git diff --check` — exit 0.
+- `npm run build` — exit 0; Next.js generated 76/76 static pages, with only the pre-existing multiple-lockfile workspace-root warning.
