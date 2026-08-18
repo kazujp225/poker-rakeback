@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from "node:crypto"
+import { execFileSync } from "node:child_process"
 import { constants as fsConstants } from "node:fs"
 import { access, chmod, link, lstat, open, readFile, realpath, unlink } from "node:fs/promises"
 import path from "node:path"
@@ -128,6 +129,23 @@ export function validateManifestPath(manifestPath: string, repositoryRoot: strin
     throw new QaSafetyError("QA_MANIFEST_PATH must be outside the repository/worktree")
   }
   return normalizedManifestPath
+}
+
+export function resolveGitWorktreeRoot(startDirectory = process.cwd()): string {
+  let output: string
+  try {
+    output = execFileSync("git", ["rev-parse", "--show-toplevel"], {
+      cwd: startDirectory,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    }).trim()
+  } catch {
+    throw new QaSafetyError("the Git worktree root could not be resolved safely")
+  }
+  if (!output || !path.isAbsolute(output)) {
+    throw new QaSafetyError("the Git worktree root could not be resolved safely")
+  }
+  return path.resolve(output)
 }
 
 export function validateQaEnvironment(

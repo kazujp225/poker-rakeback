@@ -1,5 +1,5 @@
 import { PrismaPg } from "@prisma/adapter-pg"
-import type { PrismaClient } from "../src/generated/prisma/client"
+import type { Prisma, PrismaClient } from "../src/generated/prisma/client"
 
 import {
   QA_ENTITY_NAMES,
@@ -9,6 +9,7 @@ import {
   formatConnectionSummary,
   loadQaManifest,
   qaEmail,
+  resolveGitWorktreeRoot,
   safeQaErrorMessage,
   validateQaEnvironment,
   type QaEntityCounts,
@@ -27,6 +28,7 @@ export type CleanupQaDataOptions = {
 
 type IdentifiedRow = { id: string; email?: string }
 type RunScopedRows = Record<keyof QaEntityIds, IdentifiedRow[]>
+type QaReadClient = Pick<Prisma.TransactionClient, keyof QaEntityIds>
 
 function createPrismaClient(databaseUrl: string): PrismaClient {
   const { PrismaClient: RuntimePrismaClient } = require("../src/generated/prisma/client") as typeof import("../src/generated/prisma/client")
@@ -43,7 +45,7 @@ function sameIds(left: readonly string[], right: readonly string[]): boolean {
   return sortedLeft.length === sortedRight.length && sortedLeft.every((id, index) => id === sortedRight[index])
 }
 
-export async function readRunScopedRows(db: PrismaClient, manifest: QaManifest): Promise<RunScopedRows> {
+export async function readRunScopedRows(db: QaReadClient, manifest: QaManifest): Promise<RunScopedRows> {
   const prefix = `qa-${manifest.runId}-`
   const playerEmails = manifest.entities.player.map(qaEmail)
   const adminEmails = manifest.entities.admin.map(qaEmail)
@@ -155,40 +157,76 @@ function exactIds(ids: string[], prefix: string) {
   return { AND: [{ id: { in: ids } }, { id: { startsWith: prefix } }] }
 }
 
+async function deleteExactly(
+  entity: keyof QaEntityIds,
+  expectedCount: number,
+  operation: Promise<{ count: number }>,
+): Promise<void> {
+  const result = await operation
+  if (result.count !== expectedCount) {
+    throw new QaSafetyError(`QA delete count mismatch for ${entity}: expected ${expectedCount}, received ${result.count}`)
+  }
+}
+
 export async function deleteManifestRows(db: PrismaClient, manifest: QaManifest): Promise<void> {
   const prefix = `qa-${manifest.runId}-`
   const ids = manifest.entities
   await db.$transaction(async (tx) => {
-    await tx.pointLedgerEntry.deleteMany({ where: exactIds(ids.pointLedgerEntry, prefix) })
-    await tx.pointPurchase.deleteMany({ where: exactIds(ids.pointPurchase, prefix) })
-    await tx.paymentQrToken.deleteMany({ where: exactIds(ids.paymentQrToken, prefix) })
-    await tx.paymentCodeRateLimit.deleteMany({
-      where: { AND: [{ staffId: { in: ids.paymentCodeRateLimit } }, { staffId: { startsWith: prefix } }] },
-    })
-    await tx.pointExchangeRequest.deleteMany({ where: exactIds(ids.pointExchangeRequest, prefix) })
-    await tx.exchangeMenu.deleteMany({ where: exactIds(ids.exchangeMenu, prefix) })
-    await tx.playerCard.deleteMany({ where: exactIds(ids.playerCard, prefix) })
-    await tx.favoritePromotion.deleteMany({ where: exactIds(ids.favoritePromotion, prefix) })
-    await tx.playerAvailability.deleteMany({ where: exactIds(ids.playerAvailability, prefix) })
-    await tx.unapprovedPointAllocation.deleteMany({ where: exactIds(ids.unapprovedPointAllocation, prefix) })
-    await tx.sessionEvent.deleteMany({ where: exactIds(ids.sessionEvent, prefix) })
-    await tx.session.deleteMany({ where: exactIds(ids.session, prefix) })
-    await tx.shopApproval.deleteMany({ where: exactIds(ids.shopApproval, prefix) })
-    await tx.promoApplication.deleteMany({ where: exactIds(ids.promoApplication, prefix) })
-    await tx.kycVerification.deleteMany({ where: exactIds(ids.kycVerification, prefix) })
-    await tx.pointRule.deleteMany({ where: exactIds(ids.pointRule, prefix) })
-    await tx.campaign.deleteMany({ where: exactIds(ids.campaign, prefix) })
-    await tx.storeProduct.deleteMany({ where: exactIds(ids.storeProduct, prefix) })
-    await tx.contentItem.deleteMany({ where: exactIds(ids.contentItem, prefix) })
-    await tx.player.deleteMany({ where: exactIds(ids.player, prefix) })
-    await tx.shopStaff.deleteMany({ where: exactIds(ids.shopStaff, prefix) })
-    await tx.admin.deleteMany({ where: exactIds(ids.admin, prefix) })
-  })
+    const transactionRows = await readRunScopedRows(tx, manifest)
+    assertManifestDatabaseMatch(manifest, transactionRows)
+
+    await deleteExactly("pointLedgerEntry", ids.pointLedgerEntry.length,
+      tx.pointLedgerEntry.deleteMany({ where: exactIds(ids.pointLedgerEntry, prefix) }))
+    await deleteExactly("pointPurchase", ids.pointPurchase.length,
+      tx.pointPurchase.deleteMany({ where: exactIds(ids.pointPurchase, prefix) }))
+    await deleteExactly("paymentQrToken", ids.paymentQrToken.length,
+      tx.paymentQrToken.deleteMany({ where: exactIds(ids.paymentQrToken, prefix) }))
+    await deleteExactly("paymentCodeRateLimit", ids.paymentCodeRateLimit.length,
+      tx.paymentCodeRateLimit.deleteMany({
+        where: { AND: [{ staffId: { in: ids.paymentCodeRateLimit } }, { staffId: { startsWith: prefix } }] },
+      }))
+    await deleteExactly("pointExchangeRequest", ids.pointExchangeRequest.length,
+      tx.pointExchangeRequest.deleteMany({ where: exactIds(ids.pointExchangeRequest, prefix) }))
+    await deleteExactly("exchangeMenu", ids.exchangeMenu.length,
+      tx.exchangeMenu.deleteMany({ where: exactIds(ids.exchangeMenu, prefix) }))
+    await deleteExactly("playerCard", ids.playerCard.length,
+      tx.playerCard.deleteMany({ where: exactIds(ids.playerCard, prefix) }))
+    await deleteExactly("favoritePromotion", ids.favoritePromotion.length,
+      tx.favoritePromotion.deleteMany({ where: exactIds(ids.favoritePromotion, prefix) }))
+    await deleteExactly("playerAvailability", ids.playerAvailability.length,
+      tx.playerAvailability.deleteMany({ where: exactIds(ids.playerAvailability, prefix) }))
+    await deleteExactly("unapprovedPointAllocation", ids.unapprovedPointAllocation.length,
+      tx.unapprovedPointAllocation.deleteMany({ where: exactIds(ids.unapprovedPointAllocation, prefix) }))
+    await deleteExactly("sessionEvent", ids.sessionEvent.length,
+      tx.sessionEvent.deleteMany({ where: exactIds(ids.sessionEvent, prefix) }))
+    await deleteExactly("session", ids.session.length,
+      tx.session.deleteMany({ where: exactIds(ids.session, prefix) }))
+    await deleteExactly("shopApproval", ids.shopApproval.length,
+      tx.shopApproval.deleteMany({ where: exactIds(ids.shopApproval, prefix) }))
+    await deleteExactly("promoApplication", ids.promoApplication.length,
+      tx.promoApplication.deleteMany({ where: exactIds(ids.promoApplication, prefix) }))
+    await deleteExactly("kycVerification", ids.kycVerification.length,
+      tx.kycVerification.deleteMany({ where: exactIds(ids.kycVerification, prefix) }))
+    await deleteExactly("pointRule", ids.pointRule.length,
+      tx.pointRule.deleteMany({ where: exactIds(ids.pointRule, prefix) }))
+    await deleteExactly("campaign", ids.campaign.length,
+      tx.campaign.deleteMany({ where: exactIds(ids.campaign, prefix) }))
+    await deleteExactly("storeProduct", ids.storeProduct.length,
+      tx.storeProduct.deleteMany({ where: exactIds(ids.storeProduct, prefix) }))
+    await deleteExactly("contentItem", ids.contentItem.length,
+      tx.contentItem.deleteMany({ where: exactIds(ids.contentItem, prefix) }))
+    await deleteExactly("player", ids.player.length,
+      tx.player.deleteMany({ where: exactIds(ids.player, prefix) }))
+    await deleteExactly("shopStaff", ids.shopStaff.length,
+      tx.shopStaff.deleteMany({ where: exactIds(ids.shopStaff, prefix) }))
+    await deleteExactly("admin", ids.admin.length,
+      tx.admin.deleteMany({ where: exactIds(ids.admin, prefix) }))
+  }, { isolationLevel: "Serializable" })
 }
 
 export async function cleanupQaData(options: CleanupQaDataOptions): Promise<{ exitCode: 0 | 1; counts: QaEntityCounts }> {
   const env = options.env ?? process.env
-  const repoRoot = options.repoRoot ?? process.cwd()
+  const repoRoot = options.repoRoot ?? resolveGitWorktreeRoot(process.cwd())
   const validated = validateQaEnvironment(env, repoRoot)
   await ensureManifestDestination(validated.manifestPath, repoRoot)
   const manifest = await loadQaManifest(validated.manifestPath)

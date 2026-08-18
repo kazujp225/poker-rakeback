@@ -1,5 +1,3 @@
-import { randomBytes } from "node:crypto"
-
 import { PrismaPg } from "@prisma/adapter-pg"
 import bcrypt from "bcryptjs"
 import type { PrismaClient } from "../src/generated/prisma/client"
@@ -14,6 +12,7 @@ import {
   loadQaManifest,
   manifestExists,
   qaEmail,
+  resolveGitWorktreeRoot,
   safeQaErrorMessage,
   validateQaEnvironment,
   writeQaManifestAtomically,
@@ -32,7 +31,6 @@ export type SeedQaDataOptions = {
 export type SeedQaDataResult = {
   idempotent: boolean
   manifest: QaManifest
-  generatedPassword?: string
 }
 
 type SeedPreflight = {
@@ -519,7 +517,7 @@ async function createFixtures(
 
 export async function seedQaData(options: SeedQaDataOptions = {}): Promise<SeedQaDataResult> {
   const env = options.env ?? process.env
-  const repoRoot = options.repoRoot ?? process.cwd()
+  const repoRoot = options.repoRoot ?? resolveGitWorktreeRoot(process.cwd())
   const validated = validateQaEnvironment(env, repoRoot, { requireRoomId: true })
   await ensureManifestDestination(validated.manifestPath, repoRoot)
 
@@ -527,6 +525,10 @@ export async function seedQaData(options: SeedQaDataOptions = {}): Promise<SeedQ
   const existingManifest = hasManifest ? await loadQaManifest(validated.manifestPath) : undefined
   if (existingManifest) assertManifestMatchesEnvironment(existingManifest, validated)
   const manifest = existingManifest ?? buildQaManifest(validated.runId, validated.expectedFingerprint, options.now ?? new Date())
+  const seedPassword = existingManifest ? undefined : env.QA_SEED_PASSWORD?.trim()
+  if (!existingManifest && !seedPassword) {
+    throw new QaSafetyError("QA_SEED_PASSWORD is required for a new seed run")
+  }
 
   const db = (options.createClient ?? createPrismaClient)(validated.databaseUrl)
   try {
@@ -540,8 +542,7 @@ export async function seedQaData(options: SeedQaDataOptions = {}): Promise<SeedQ
       throw new QaSafetyError("QA manifest/database mismatch: run-scoped rows exist without the exact manifest")
     }
 
-    const generatedPassword = env.QA_SEED_PASSWORD?.trim() || `Qa-${randomBytes(18).toString("base64url")}`
-    const passwordHash = await (options.hashPassword ?? ((password) => bcrypt.hash(password, 12)))(generatedPassword)
+    const passwordHash = await (options.hashPassword ?? ((password) => bcrypt.hash(password, 12)))(seedPassword!)
     try {
       await createFixtures(db, manifest, preflight, passwordHash, options.now ?? new Date())
     } catch {
@@ -559,21 +560,24 @@ export async function seedQaData(options: SeedQaDataOptions = {}): Promise<SeedQ
       throw new QaSafetyError("QA manifest write failed; compensating cleanup completed")
     }
 
-    return { idempotent: false, manifest, generatedPassword }
+    return { idempotent: false, manifest }
   } finally {
     await db.$disconnect()
   }
 }
 
-async function main(): Promise<void> {
-  const result = await seedQaData()
-  console.log(formatConnectionSummary(process.env.DATABASE_URL ?? ""))
-  console.log(JSON.stringify({ idempotent: result.idempotent, counts: result.manifest.counts }))
-  if (result.generatedPassword) console.log(`QA password (shown once): ${result.generatedPassword}`)
+export async function runSeedCli(
+  options: SeedQaDataOptions = {},
+  writeOutput: (line: string) => void = console.log,
+): Promise<void> {
+  const result = await seedQaData(options)
+  const env = options.env ?? process.env
+  writeOutput(formatConnectionSummary(env.DATABASE_URL ?? ""))
+  writeOutput(JSON.stringify({ idempotent: result.idempotent, counts: result.manifest.counts }))
 }
 
 if (typeof require !== "undefined" && require.main === module) {
-  main().catch((error) => {
+  runSeedCli().catch((error) => {
     console.error(safeQaErrorMessage(error, "QA seed failed without exposing connection details"))
     process.exitCode = 1
   })

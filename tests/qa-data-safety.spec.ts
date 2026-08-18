@@ -40,36 +40,29 @@ function keyFor(entity: QaEntityName, row: Row): string {
   return String(entity === "paymentCodeRateLimit" ? row.staffId : row.id)
 }
 
-function idsFromWhere(where: Record<string, unknown> | undefined, key: "id" | "staffId"): string[] | undefined {
-  if (!where) return undefined
-  const direct = where[key]
-  if (direct && typeof direct === "object" && "in" in direct) return (direct as { in: string[] }).in
-  const nested = [where.AND, where.OR]
-  for (const group of nested) {
-    if (!Array.isArray(group)) continue
-    for (const part of group) {
-      const ids = idsFromWhere(part as Record<string, unknown>, key)
-      if (ids) return ids
-    }
-  }
-  return undefined
+function matchesField(value: unknown, condition: unknown): boolean {
+  if (!condition || typeof condition !== "object" || Array.isArray(condition)) return value === condition
+  const filters = condition as Record<string, unknown>
+  return Object.entries(filters).every(([operator, operand]) => {
+    if (operator === "in") return Array.isArray(operand) && operand.includes(value)
+    if (operator === "startsWith") return typeof value === "string" && value.startsWith(String(operand))
+    if (operator === "endsWith") return typeof value === "string" && value.endsWith(String(operand))
+    throw new Error(`unsupported fake Prisma operator: ${operator}`)
+  })
 }
 
-function prefixFromWhere(where: Record<string, unknown> | undefined, key: "id" | "staffId"): string | undefined {
-  if (!where) return undefined
-  const direct = where[key]
-  if (direct && typeof direct === "object" && "startsWith" in direct) {
-    return String((direct as { startsWith: string }).startsWith)
+function matchesWhere(row: Row, where: Record<string, unknown> | undefined): boolean {
+  if (!where) return true
+  if (Array.isArray(where.AND) && !where.AND.every((part) => matchesWhere(row, part as Record<string, unknown>))) {
+    return false
   }
-  const nested = [where.AND, where.OR]
-  for (const group of nested) {
-    if (!Array.isArray(group)) continue
-    for (const part of group) {
-      const prefix = prefixFromWhere(part as Record<string, unknown>, key)
-      if (prefix) return prefix
-    }
+  if (Array.isArray(where.OR) && !where.OR.some((part) => matchesWhere(row, part as Record<string, unknown>))) {
+    return false
   }
-  return undefined
+  return Object.entries(where).every(([field, condition]) => {
+    if (field === "AND" || field === "OR") return true
+    return matchesField(row[field], condition)
+  })
 }
 
 class FakeQaDatabase {
@@ -79,22 +72,18 @@ class FakeQaDatabase {
   transactionCount = 0
   throwOnTransactionWrite: number | undefined
   afterTransactionCommit: (() => Promise<void>) | undefined
+  beforeTransaction: ((store: Store) => Promise<void>) | undefined
+  deleteCountMismatchEntity: QaEntityName | undefined
 
   constructor(store = emptyStore()) {
     this.store = store
   }
 
   private delegate(entity: QaEntityName, target: Store, transactional: boolean) {
-    const key = entity === "paymentCodeRateLimit" ? "staffId" : "id"
     return {
       findMany: async (args: { where?: Record<string, unknown> } = {}) => {
         this.queryCount += 1
-        const ids = idsFromWhere(args.where, key)
-        const prefix = prefixFromWhere(args.where, key)
-        return [...target[entity].values()].filter((row) => {
-          const rowKey = keyFor(entity, row)
-          return (!ids || ids.includes(rowKey)) && (!prefix || rowKey.startsWith(prefix))
-        })
+        return [...target[entity].values()].filter((row) => matchesWhere(row, args.where))
       },
       create: async ({ data }: { data: Row }) => {
         if (!transactional) throw new Error("write outside transaction")
@@ -106,13 +95,11 @@ class FakeQaDatabase {
       deleteMany: async ({ where }: { where?: Record<string, unknown> } = {}) => {
         if (!transactional) throw new Error("write outside transaction")
         this.writeCount += 1
-        const ids = idsFromWhere(where, key) ?? []
-        const prefix = prefixFromWhere(where, key)
         let count = 0
-        for (const id of ids) {
-          if ((!prefix || id.startsWith(prefix)) && target[entity].delete(id)) count += 1
+        for (const [id, row] of target[entity]) {
+          if (matchesWhere(row, where) && target[entity].delete(id)) count += 1
         }
-        return { count }
+        return { count: entity === this.deleteCountMismatchEntity ? Math.max(0, count - 1) : count }
       },
     }
   }
@@ -150,6 +137,9 @@ class FakeQaDatabase {
       },
       $transaction: async (callback: (tx: unknown) => Promise<unknown>) => {
         this.transactionCount += 1
+        const beforeTransaction = this.beforeTransaction
+        this.beforeTransaction = undefined
+        await beforeTransaction?.(this.store)
         const pending = cloneStore(this.store)
         const result = await callback(this.asClient(pending, true))
         this.store = pending
@@ -179,6 +169,7 @@ async function fixture(): Promise<{
     QA_DB_FINGERPRINT: FINGERPRINT,
     QA_MANIFEST_PATH: manifestPath,
     QA_ROOM_ID: "room-qa",
+    QA_SEED_PASSWORD: "fixture-password-not-for-output",
   }
   return { env, manifestPath, repoRoot, manifest: buildQaManifest(RUN_ID, FINGERPRINT, new Date("2026-08-18T00:00:00.000Z")) }
 }
@@ -263,6 +254,30 @@ test.describe("PRE-02/PRE-03 guard", () => {
     expect(validateManifestPath(path.join(outside, "manifest.json"), repoRoot)).toBe(path.join(outside, "manifest.json"))
   })
 
+  test("default root resolution rejects a manifest inside the worktree when invoked from a subdirectory", async () => {
+    const { env } = await fixture()
+    const worktreeRoot = process.cwd()
+    env.QA_MANIFEST_PATH = path.join(worktreeRoot, ".qa-manifest-forbidden-test.json")
+    let clients = 0
+
+    process.chdir(path.join(worktreeRoot, "scripts"))
+    try {
+      await expect(
+        seedQaData({
+          env,
+          createClient: () => {
+            clients += 1
+            throw new Error("client creation must not be reached")
+          },
+          hashPassword: async () => "hash",
+        }),
+      ).rejects.toThrow("outside")
+    } finally {
+      process.chdir(worktreeRoot)
+    }
+    expect(clients).toBe(0)
+  })
+
   test("manifest destinations reject directories and missing parent directories", async () => {
     const outside = await mkdtemp(path.join(os.tmpdir(), "qa-manifest-destination-"))
     const directoryTarget = path.join(outside, "manifest-directory")
@@ -293,6 +308,24 @@ test.describe("PRE-02/PRE-03 guard", () => {
 })
 
 test.describe("PRE-02/PRE-03 seed", () => {
+  test("seed CLI success output never contains the supplied password", async () => {
+    const seedModule = await import("../scripts/seed-qa-data") as typeof import("../scripts/seed-qa-data") & {
+      runSeedCli?: (options: Parameters<typeof seedQaData>[0], writeOutput: (line: string) => void) => Promise<void>
+    }
+    expect(typeof seedModule.runSeedCli).toBe("function")
+    const { env, repoRoot } = await fixture()
+    const fake = new FakeQaDatabase()
+    const output: string[] = []
+
+    await seedModule.runSeedCli!(
+      { env, repoRoot, createClient: () => fake.asClient() as never, hashPassword: async () => "hash" },
+      (line) => output.push(line),
+    )
+
+    expect(output.join("\n")).not.toContain(env.QA_SEED_PASSWORD)
+    expect(output.join("\n").toLowerCase()).not.toContain("password")
+  })
+
   test("TC-PRE-02-C: failed preflight performs zero writes", async () => {
     const { env, repoRoot } = await fixture()
     const fake = new FakeQaDatabase()
@@ -385,6 +418,55 @@ test.describe("PRE-04 cleanup", () => {
     ).rejects.toThrow("mismatch")
     expect(fake.writeCount).toBe(0)
     expect(fake.transactionCount).toBe(0)
+  })
+
+  test("execute re-verifies equality inside its transaction snapshot", async () => {
+    const { env, manifestPath, repoRoot, manifest } = await fixture()
+    await writeFile(manifestPath, JSON.stringify(manifest))
+    const store = emptyStore()
+    populateFromManifest(store, manifest)
+    const fake = new FakeQaDatabase(store)
+    fake.beforeTransaction = async (current) => {
+      current.player.delete(manifest.entities.player[0])
+    }
+
+    await expect(
+      cleanupQaData({ mode: "execute", env, repoRoot, createClient: () => fake.asClient() as never }),
+    ).rejects.toThrow("mismatch")
+    expect(fake.transactionCount).toBe(1)
+    expect(fake.writeCount).toBe(0)
+  })
+
+  test("execute rolls back when any deleteMany count differs from the manifest", async () => {
+    const { env, manifestPath, repoRoot, manifest } = await fixture()
+    await writeFile(manifestPath, JSON.stringify(manifest))
+    const store = emptyStore()
+    populateFromManifest(store, manifest)
+    const fake = new FakeQaDatabase(store)
+    fake.deleteCountMismatchEntity = "pointLedgerEntry"
+
+    await expect(
+      cleanupQaData({ mode: "execute", env, repoRoot, createClient: () => fake.asClient() as never }),
+    ).rejects.toThrow("delete count mismatch")
+    expect(fake.transactionCount).toBe(1)
+    expect(QA_ENTITY_NAMES.every((entity) => fake.store[entity].size === manifest.counts[entity])).toBe(true)
+  })
+
+  test("Prisma OR collision rows are included and make dry-run fail closed", async () => {
+    const { env, manifestPath, repoRoot, manifest } = await fixture()
+    await writeFile(manifestPath, JSON.stringify(manifest))
+    const store = emptyStore()
+    populateFromManifest(store, manifest)
+    store.player.set("ordinary-player", {
+      id: "ordinary-player",
+      email: `${manifest.entities.player[0]}@qa.poker-banana.test`,
+    })
+    const fake = new FakeQaDatabase(store)
+
+    await expect(
+      cleanupQaData({ mode: "dry-run", env, repoRoot, createClient: () => fake.asClient() as never }),
+    ).rejects.toThrow("mismatch")
+    expect(fake.writeCount).toBe(0)
   })
 
   test("TC-PRE-04-D/E: execute then verify removes this run only", async () => {
