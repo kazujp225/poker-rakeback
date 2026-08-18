@@ -8,6 +8,7 @@ export type AdminPointPollingController<T> = {
   start: () => Promise<AdminPointPollingState<T>>;
   retry: () => Promise<AdminPointPollingState<T>>;
   load: () => Promise<AdminPointPollingState<T>>;
+  refreshAfterMutation: () => Promise<AdminPointPollingState<T>>;
   stop: () => void;
   getState: () => AdminPointPollingState<T>;
 };
@@ -32,6 +33,11 @@ export function createAdminPointPollingController<T>({
   let active = false;
   let timer: unknown;
   let inFlight: Promise<AdminPointPollingState<T>> | null = null;
+  let mutationRefreshCycle: {
+    phase: "waiting" | "scheduled" | "loading";
+    dirty: boolean;
+    promise: Promise<AdminPointPollingState<T>>;
+  } | null = null;
   let state: AdminPointPollingState<T> = {
     data: initialData,
     error: null,
@@ -66,6 +72,44 @@ export function createAdminPointPollingController<T>({
     return tracked;
   };
 
+  const refreshAfterMutation = () => {
+    if (!active) return Promise.resolve(state);
+    if (mutationRefreshCycle) {
+      if (mutationRefreshCycle.phase === "loading") {
+        mutationRefreshCycle.dirty = true;
+      }
+      return mutationRefreshCycle.promise;
+    }
+
+    const cycle = {
+      phase: "waiting" as "waiting" | "scheduled" | "loading",
+      dirty: false,
+      promise: Promise.resolve(state),
+    };
+    mutationRefreshCycle = cycle;
+    cycle.promise = (async () => {
+      while (active) {
+        cycle.dirty = false;
+        const blockingRequest = inFlight;
+        if (blockingRequest) await blockingRequest;
+        if (!active) break;
+
+        cycle.phase = "scheduled";
+        await Promise.resolve();
+        if (!active) break;
+
+        cycle.phase = "loading";
+        await load();
+        if (!cycle.dirty) break;
+        cycle.phase = "waiting";
+      }
+
+      if (mutationRefreshCycle === cycle) mutationRefreshCycle = null;
+      return state;
+    })();
+    return cycle.promise;
+  };
+
   return {
     start() {
       if (active) return inFlight ?? Promise.resolve(state);
@@ -77,6 +121,7 @@ export function createAdminPointPollingController<T>({
     },
     retry: load,
     load,
+    refreshAfterMutation,
     stop() {
       if (!active) return;
       active = false;

@@ -125,7 +125,7 @@ export default function AdminPointApprovalsPage() {
       if (result.success) {
         toast(`${result.data.approvedCount}件を承認しました`, "success");
         setSelected(new Set());
-        await controllerRef.current?.load();
+        await controllerRef.current?.refreshAfterMutation();
       } else {
         toast(result.error ?? "承認に失敗しました", "danger");
       }
@@ -137,7 +137,7 @@ export default function AdminPointApprovalsPage() {
       const result = await approvePoints([entry.id]);
       if (result.success) {
         toast(`+${entry.pointsDelta.toLocaleString()}pt を付与しました`, "success");
-        await controllerRef.current?.load();
+        await controllerRef.current?.refreshAfterMutation();
       } else {
         toast(result.error ?? "承認に失敗しました", "danger");
       }
@@ -154,7 +154,7 @@ export default function AdminPointApprovalsPage() {
         toast("付与を却下しました", "info");
         setRejectTarget(null);
         setRejectReason("");
-        await controllerRef.current?.load();
+        await controllerRef.current?.refreshAfterMutation();
       } else {
         toast(result.error ?? "却下に失敗しました", "danger");
       }

@@ -404,6 +404,45 @@ test.describe("ADM-POINT-03 authenticated single-flight polling", () => {
     expect(states).toHaveLength(stateCountAfterStop);
     expect(controller.getState().data.items).toEqual([]);
   });
+
+  test("mutation during an in-flight poll queues one coalesced authoritative refresh", async () => {
+    const stalePoll = deferred<PageValue>();
+    const freshRefresh = deferred<PageValue>();
+    let attempts = 0;
+    const controller = createAdminPointPollingController({
+      initialData: { items: [{ id: "before-mutation" }], page: 1, total: 1 },
+      load: () => {
+        attempts += 1;
+        return attempts === 1 ? stalePoll.promise : freshRefresh.promise;
+      },
+      onState: () => undefined,
+      setTimer: () => 1,
+      clearTimer: () => undefined,
+    });
+
+    const poll = controller.start();
+    await Promise.resolve();
+    expect(attempts).toBe(1);
+
+    expect(typeof controller.refreshAfterMutation).toBe("function");
+    if (typeof controller.refreshAfterMutation !== "function") return;
+    const firstMutationRefresh = controller.refreshAfterMutation();
+    const coalescedMutationRefresh = controller.refreshAfterMutation();
+    expect(coalescedMutationRefresh).toBe(firstMutationRefresh);
+    expect(attempts).toBe(1);
+
+    stalePoll.resolve({ items: [{ id: "stale-snapshot" }], page: 1, total: 1 });
+    await poll;
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(attempts).toBe(2);
+
+    freshRefresh.resolve({ items: [{ id: "after-mutation" }], page: 1, total: 1 });
+    await firstMutationRefresh;
+
+    expect(attempts).toBe(2);
+    expect(controller.getState().data.items).toEqual([{ id: "after-mutation" }]);
+  });
 });
 
 function descendants<T extends ts.Node>(
@@ -419,7 +458,39 @@ function descendants<T extends ts.Node>(
   return matches;
 }
 
-test.describe("ADM-POINT-04 table presentation", () => {
+test("points action wires one RepeatableRead snapshot to tx-scoped page and batch-ledger delegates", () => {
+  const actionPath = path.resolve(process.cwd(), "src/lib/actions/points.ts");
+  const actionSource = ts.createSourceFile(
+    actionPath,
+    readFileSync(actionPath, "utf8"),
+    ts.ScriptTarget.Latest,
+    true,
+    ts.ScriptKind.TS,
+  );
+  const action = descendants(actionSource, ts.isFunctionDeclaration).find(
+    (node) => node.name?.text === "getAdminPointEntries",
+  );
+  if (!action) throw new Error("getAdminPointEntries wiring is missing");
+
+  const actionText = action.getText(actionSource);
+  const calls = descendants(action, ts.isCallExpression).map((call) =>
+    call.expression.getText(actionSource),
+  );
+  const isolationLevels = descendants(action, ts.isPropertyAssignment)
+    .filter((property) => property.name.getText(actionSource) === "isolationLevel")
+    .map((property) => property.initializer.getText(actionSource));
+
+  expect(calls.filter((call) => call === "db.$transaction")).toHaveLength(1);
+  expect(isolationLevels).toEqual(['"RepeatableRead"']);
+  expect(calls.filter((call) => call === "tx.pointLedgerEntry.count")).toHaveLength(1);
+  expect(calls.filter((call) => call === "tx.pointLedgerEntry.findMany")).toHaveLength(2);
+  expect(actionText).toContain("findConfirmedLedgerEntries");
+  expect(actionText).toContain("tx.pointLedgerEntry.findMany(args)");
+  expect(actionText).not.toContain("calculatePlayerBalance(");
+  expect(actionText).not.toContain("db.pointLedgerEntry.findMany");
+});
+
+test.describe("ADM-POINT-04 markup preconditions (computed-style gate: Task 10A)", () => {
   const pagePath = path.resolve(
     process.cwd(),
     "src/app/(admin)/admin/point-approvals/page.tsx",
@@ -442,10 +513,14 @@ test.describe("ADM-POINT-04 table presentation", () => {
     expect(sourceText).toContain("controller.stop()");
     expect(sourceText).toContain("getAdminPointEntries({ filter, page, pageSize })");
     expect(sourceText).toContain("controllerRef.current?.retry()");
+    expect(
+      sourceText.match(/controllerRef\.current\?\.refreshAfterMutation\(\)/g) ?? [],
+    ).toHaveLength(3);
+    expect(sourceText).not.toContain("await controllerRef.current?.load()");
     expect(sourceText).toContain("再試行");
   });
 
-  test("TC-ADM-POINT-04-A: 付与pt header and amount cells are one-line and right-aligned", () => {
+  test("TC-ADM-POINT-04-A markup declares a one-line right-aligned 付与pt column", () => {
     const cells = descendants(
       source,
       (node): node is ts.JsxElement => ts.isJsxElement(node),
@@ -468,7 +543,7 @@ test.describe("ADM-POINT-04 table presentation", () => {
     expect(amountCell?.getText(source)).toContain(" pt");
   });
 
-  test("TC-ADM-POINT-04-B: identity labels cannot collapse amount and action columns", () => {
+  test("TC-ADM-POINT-04-B markup declares column minimums; 560px computed style remains Task 10A", () => {
     const pageSource = source.getText();
 
     expect(pageSource).toContain('className="min-w-[220px]');
