@@ -33,6 +33,8 @@ export async function createCountry(
 }
 
 export async function getCountries() {
+  await requireAdmin()
+
   return db.country.findMany({
     where: { status: "active" },
     orderBy: { name: "asc" },
@@ -71,6 +73,8 @@ export async function createRoom(
 }
 
 export async function getRooms(countryId?: string) {
+  await requireAdmin()
+
   return db.pokerRoom.findMany({
     where: {
       status: "active",
@@ -130,6 +134,8 @@ export async function createTable(
 }
 
 export async function getTables(roomId: string) {
+  await requireShopContext(roomId)
+
   return db.pokerTable.findMany({
     where: { roomId },
     orderBy: { sortOrder: "asc" },
