@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { PageContainer, PageHeader } from "@/components/ui/page";
 import { Button } from "@/components/ui/button";
 import { StatusTag } from "@/components/ui/status-tag";
@@ -11,6 +11,11 @@ import { Alert } from "@/components/ui/alert";
 import { DataTable, EmptyRow, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { createShopStaff, getShopStaffs } from "@/lib/actions/staff";
 import { getRooms } from "@/lib/actions/master";
+import {
+  createShopStaffDataLoader,
+  runShopStaffCreation,
+  selectShopStaffRoomId,
+} from "@/lib/admin/shop-staffs-data";
 
 type StaffRow = {
   id: string;
@@ -29,68 +34,84 @@ type RoomOption = {
 };
 
 export default function AdminShopStaffsPage() {
-  const [staffs, setStaffs] = useState<StaffRow[]>([]);
-  const [rooms, setRooms] = useState<RoomOption[]>([]);
+  const [loader] = useState(() =>
+    createShopStaffDataLoader<StaffRow, RoomOption>({
+      getStaffs: async () => (await getShopStaffs()) as StaffRow[],
+      getRooms: async () =>
+        (await getRooms()).map((room) => ({ id: room.id, name: room.name })),
+    }),
+  );
+  const [loadState, setLoadState] = useState(loader.getSnapshot);
   const [addOpen, setAddOpen] = useState(false);
   const [email, setEmail] = useState("");
   const [roomId, setRoomId] = useState("");
-  const [loading, setLoading] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const mountedRef = useRef(false);
+  const creatingRef = useRef(false);
   const [generated, setGenerated] = useState<{
     email: string;
     password: string;
     roomName: string;
   } | null>(null);
 
-  const loadData = useCallback(async () => {
-    const [staffData, roomData] = await Promise.all([
-      getShopStaffs(),
-      getRooms(),
-    ]);
-    setStaffs(staffData as StaffRow[]);
-    setRooms(roomData.map((r) => ({ id: r.id, name: r.name })));
-    if (!roomId && roomData.length > 0) {
-      setRoomId(roomData[0].id);
-    }
-  }, [roomId]);
-
   useEffect(() => {
-    loadData();
-  }, [loadData]);
+    mountedRef.current = true;
+    const unsubscribe = loader.subscribe((next) => {
+      setLoadState(next);
+      if (next.status === "ready") {
+        setRoomId((current) => selectShopStaffRoomId(current, next.rooms));
+      }
+    });
+    void loader.load().catch(() => undefined);
+    return () => {
+      mountedRef.current = false;
+      unsubscribe();
+    };
+  }, [loader]);
+
+  const retryLoad = useCallback(() => {
+    void loader.load().catch(() => undefined);
+  }, [loader]);
 
   async function handleCreate() {
     if (!email.trim() || !roomId) {
       toast("メールと所属ルームを入力してください", "warning");
       return;
     }
-    setLoading(true);
+    if (creatingRef.current) return;
+    creatingRef.current = true;
+    setCreating(true);
     try {
-      const selectedRoom = rooms.find((r) => r.id === roomId);
-      const result = await createShopStaff({
-        email: email.trim(),
-        roomId,
+      const submittedEmail = email.trim();
+      const selectedRoom = loadState.rooms.find((room) => room.id === roomId);
+      const result = await runShopStaffCreation({
+        create: () => createShopStaff({ email: submittedEmail, roomId }),
+        refresh: () => loader.load(),
       });
-
-      if (!result.success) {
+      if (!mountedRef.current) return;
+      if (!result.created) {
         toast(result.error, "warning");
-        setLoading(false);
         return;
       }
 
       setGenerated({
-        email: email.trim(),
+        email: submittedEmail,
         password: result.data.initialPassword,
         roomName: selectedRoom?.name ?? "",
       });
       toast("店舗アカウントを作成しました", "success");
       setAddOpen(false);
       setEmail("");
-      await loadData();
-    } catch {
-      toast("作成に失敗しました", "warning");
+      if (result.refreshFailed) {
+        toast("作成後の一覧更新に失敗しました。再試行してください", "warning");
+      }
     } finally {
-      setLoading(false);
+      creatingRef.current = false;
+      if (mountedRef.current) setCreating(false);
     }
   }
+
+  const { staffs, rooms } = loadState;
 
   function formatDate(d: Date | string) {
     const date = typeof d === "string" ? new Date(d) : d;
@@ -129,6 +150,22 @@ export default function AdminShopStaffsPage() {
         </div>
       )}
 
+      {loadState.status === "error" && (
+        <Alert tone="danger" title="一覧を更新できませんでした" className="mb-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <span>{loadState.error}</span>
+            <Button size="sm" variant="secondary" onClick={retryLoad}>
+              再試行
+            </Button>
+          </div>
+        </Alert>
+      )}
+      {loadState.status === "loading" && staffs.length > 0 && (
+        <Alert tone="info" className="mb-4">
+          一覧を更新しています...
+        </Alert>
+      )}
+
       <DataTable paginated>
         <THead>
           <TR>
@@ -141,7 +178,12 @@ export default function AdminShopStaffsPage() {
           </TR>
         </THead>
         <TBody>
-          {staffs.length === 0 && <EmptyRow colSpan={6} />}
+          {loadState.status === "loading" && staffs.length === 0 && (
+            <EmptyRow colSpan={6}>読み込み中...</EmptyRow>
+          )}
+          {loadState.status === "ready" && staffs.length === 0 && (
+            <EmptyRow colSpan={6} />
+          )}
           {staffs.map((s) => (
             <TR key={s.id}>
               <TD className="font-bold text-[#E5E7EB]">{s.name}</TD>
@@ -176,8 +218,8 @@ export default function AdminShopStaffsPage() {
             <Button variant="ghost" onClick={() => setAddOpen(false)}>
               キャンセル
             </Button>
-            <Button onClick={handleCreate} disabled={loading}>
-              {loading ? "作成中..." : "作成（PW発行）"}
+            <Button onClick={handleCreate} disabled={creating}>
+              {creating ? "作成中..." : "作成（PW発行）"}
             </Button>
           </>
         }
