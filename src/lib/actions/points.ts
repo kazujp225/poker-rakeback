@@ -4,7 +4,23 @@ import { z } from "zod"
 import { db } from "@/lib/db"
 import { requireAuth, requireAdmin, requirePlayer } from "@/lib/auth/require-role"
 import { calculatePlayerBalance, lockPlayerBalance } from "@/lib/points/balance"
+import {
+  loadAdminPointPage,
+  loadAdminPointSummary,
+  type AdminPointPage,
+  type AdminPointPageParams,
+  type AdminPointSummary,
+} from "@/lib/points/admin-point-page"
 import type { ActionResult } from "./types"
+
+export type {
+  AdminPointEntry,
+  AdminPointFilter,
+  AdminPointPage,
+  AdminPointPageParams,
+  AdminPointPageSize,
+  AdminPointSummary,
+} from "@/lib/points/admin-point-page"
 
 // ---------------------------------------------------------------------------
 // Player Balance
@@ -56,92 +72,58 @@ export async function getPointHistory(
   })
 }
 
-export type AdminPointEntry = {
-  id: string
-  playerId: string
-  playerName: string
-  playerEmail: string
-  roomName: string | null
-  sessionId: string | null
-  sessionStartedAt: string | null
-  sessionEndedAt: string | null
-  sessionPlayMinutes: number | null
-  entryType: string
-  pointsDelta: number
-  balanceAfter: number
-  currentBalance: number
-  status: string
-  note: string | null
-  createdAt: string
-  approvedAt: string | null
-  approvedByActorType: string | null
-  effectiveAt: string
-}
-
-type PointFilter = "pending" | "applied" | "rejected" | "all"
-
 export async function getAdminPointEntries(
-  filter: PointFilter = "pending",
-): Promise<AdminPointEntry[]> {
+  params: AdminPointPageParams,
+): Promise<AdminPointPage> {
   await requireAdmin()
 
-  const statusFilter =
-    filter === "all" ? { in: ["pending", "applied", "rejected", "approved"] } : filter
-
-  const entries = await db.pointLedgerEntry.findMany({
-    where: {
-      entryType: { in: ["grant", "grant_bonus"] },
-      status: statusFilter,
-    },
-    orderBy: { createdAt: "desc" },
-    take: 200,
-    include: {
-      player: { select: { id: true, screenName: true, email: true } },
-      relatedSession: {
-        select: {
-          id: true,
-          roomId: true,
-          startedAt: true,
-          endedAt: true,
-          totalPlayMinutes: true,
-          room: { select: { name: true } },
-        },
-      },
-    },
+  return loadAdminPointPage(params, {
+    runInTransaction: (operation) =>
+      db.$transaction(
+        async (tx) =>
+          operation({
+            countEntries: (args) => tx.pointLedgerEntry.count(args),
+            findEntries: async (args) => {
+              const entries = await tx.pointLedgerEntry.findMany({
+                ...args,
+                include: {
+                  player: { select: { id: true, screenName: true, email: true } },
+                  relatedSession: {
+                    select: { roomId: true, room: { select: { name: true } } },
+                  },
+                },
+              })
+              return entries.map((entry) => ({
+                id: entry.id,
+                playerId: entry.playerId,
+                playerName: entry.player.screenName,
+                playerEmail: entry.player.email,
+                roomName: entry.relatedSession?.room?.name ?? null,
+                entryType: entry.entryType,
+                pointsDelta: entry.pointsDelta,
+                balanceAfter: entry.balanceAfter,
+                status: entry.status,
+                note: entry.note,
+                createdAt: entry.createdAt.toISOString(),
+                approvedAt: entry.approvedAt?.toISOString() ?? null,
+                approvedByActorType: entry.approvedByActorType,
+                effectiveAt: entry.effectiveAt.toISOString(),
+              }))
+            },
+            findConfirmedLedgerEntries: (args) => tx.pointLedgerEntry.findMany(args),
+          }),
+        { isolationLevel: "RepeatableRead" },
+      ),
   })
+}
 
-  const uniquePlayerIds = [...new Set(entries.map((entry) => entry.playerId))]
-  const balances = await Promise.all(
-    uniquePlayerIds.map(async (playerId) => ({
-      playerId,
-      balance: await calculatePlayerBalance(db, playerId),
-    })),
-  )
-  const balanceByPlayerId = new Map(
-    balances.map(({ playerId, balance }) => [playerId, balance]),
-  )
+export async function getAdminPointSummary(): Promise<AdminPointSummary> {
+  await requireAdmin()
 
-  return entries.map((e) => ({
-    id: e.id,
-    playerId: e.playerId,
-    playerName: e.player.screenName,
-    playerEmail: e.player.email,
-    roomName: e.relatedSession?.room?.name ?? null,
-    sessionId: e.relatedSession?.id ?? null,
-    sessionStartedAt: e.relatedSession?.startedAt.toISOString() ?? null,
-    sessionEndedAt: e.relatedSession?.endedAt?.toISOString() ?? null,
-    sessionPlayMinutes: e.relatedSession?.totalPlayMinutes ?? null,
-    entryType: e.entryType,
-    pointsDelta: e.pointsDelta,
-    balanceAfter: e.balanceAfter,
-    currentBalance: balanceByPlayerId.get(e.playerId) ?? 0,
-    status: e.status,
-    note: e.note,
-    createdAt: e.createdAt.toISOString(),
-    approvedAt: e.approvedAt?.toISOString() ?? null,
-    approvedByActorType: e.approvedByActorType,
-    effectiveAt: e.effectiveAt.toISOString(),
-  }))
+  return loadAdminPointSummary(new Date(), {
+    countPendingEntries: (args) => db.pointLedgerEntry.count(args),
+    aggregateTodayPendingPoints: (args) => db.pointLedgerEntry.aggregate(args),
+  })
 }
 
 // 後方互換 — shop側の getPendingPoints はそのまま残す

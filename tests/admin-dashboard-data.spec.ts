@@ -61,11 +61,16 @@ type TestPromo = {
   playerId: string;
   adminStatus: "pending" | "approved" | "rejected";
 };
+type TestPoint = { id: string };
+type TestPointsSource = {
+  entries: TestPoint[];
+  summary: { pendingCount: number; todayPendingPoints: number };
+};
 
 type TestSources = DashboardSourceValues<{
   players: TestPlayer[];
   promos: { records: TestPromo[]; promotions: Array<{ id: string }> };
-  points: Array<{ id: string }>;
+  points: TestPointsSource;
   purchases: Array<{ id: string }>;
   sessions: Array<{ id: string }>;
   "session-corrections": Array<{ id: string }>;
@@ -74,7 +79,7 @@ type TestSources = DashboardSourceValues<{
 const INITIAL_VALUES: TestSources = {
   players: [{ id: "player-old" }],
   promos: { records: [], promotions: [] },
-  points: [],
+  points: { entries: [], summary: { pendingCount: 0, todayPendingPoints: 0 } },
   purchases: [],
   sessions: [],
   "session-corrections": [],
@@ -86,7 +91,10 @@ function makeLoaders(
   return {
     players: async () => [{ id: "player-new" }],
     promos: async () => ({ records: [], promotions: [] }),
-    points: async () => [],
+    points: async () => ({
+      entries: [],
+      summary: { pendingCount: 0, todayPendingPoints: 0 },
+    }),
     purchases: async () => [],
     sessions: async () => [],
     "session-corrections": async () => [],
@@ -147,7 +155,10 @@ test.describe("ADM-DASH-02 settled dashboard loading", () => {
         players: async () => {
           throw new Error("players unavailable");
         },
-        points: async () => [{ id: "point-fresh" }],
+        points: async () => ({
+          entries: [{ id: "point-fresh" }],
+          summary: { pendingCount: 201, todayPendingPoints: 402 },
+        }),
       }),
       INITIAL_VALUES,
     );
@@ -155,7 +166,10 @@ test.describe("ADM-DASH-02 settled dashboard loading", () => {
     expect(state.status).toBe("partial");
     expect(state.errors).toEqual(["players"]);
     expect(state.values.players).toEqual([{ id: "player-old" }]);
-    expect(state.values.points).toEqual([{ id: "point-fresh" }]);
+    expect(state.values.points).toEqual({
+      entries: [{ id: "point-fresh" }],
+      summary: { pendingCount: 201, todayPendingPoints: 402 },
+    });
   });
 
   test("TC-ADM-DASH-02-B: retry success clears error and supplies fresh value", async () => {
@@ -221,7 +235,10 @@ test.describe("ADM-DASH-02 settled dashboard loading", () => {
         players: () => {
           throw new Error("synchronous server action failure");
         },
-        points: async () => [{ id: "point-still-available" }],
+        points: async () => ({
+          entries: [{ id: "point-still-available" }],
+          summary: { pendingCount: 1, todayPendingPoints: 10 },
+        }),
       }),
       INITIAL_VALUES,
     );
@@ -229,7 +246,7 @@ test.describe("ADM-DASH-02 settled dashboard loading", () => {
     expect(state.status).toBe("partial");
     expect(state.errors).toEqual(["players"]);
     expect(state.values.players).toEqual([{ id: "player-old" }]);
-    expect(state.values.points).toEqual([{ id: "point-still-available" }]);
+    expect(state.values.points.entries).toEqual([{ id: "point-still-available" }]);
   });
 
   test("all six source failures produce total failure while retaining prior values", async () => {
@@ -320,14 +337,25 @@ test.describe("ADM-DASH-03 approval refresh", () => {
       },
       () =>
         loadDashboardData(
-          makeLoaders({ points: async () => [...points] }),
+          makeLoaders({
+            points: async () => ({
+              entries: [...points],
+              summary: {
+                pendingCount: points.length,
+                todayPendingPoints: points.length * 10,
+              },
+            }),
+          }),
           INITIAL_VALUES,
         ),
     );
 
     expect(approvalCount).toBe(1);
     expect(outcome.approved).toBe(true);
-    expect(outcome.refresh?.values.points).toEqual([{ id: "point-2" }]);
+    expect(outcome.refresh?.values.points).toEqual({
+      entries: [{ id: "point-2" }],
+      summary: { pendingCount: 1, todayPendingPoints: 10 },
+    });
   });
 
   test("TC-ADM-DASH-03-C: approval success remains success when refresh is partial and reload failure remains actionable", async () => {
@@ -467,6 +495,21 @@ test.describe("dashboard page controller", () => {
 });
 
 test.describe("dashboard production wiring", () => {
+  test("point cards consume the aggregate while detail rows consume page entries", () => {
+    const sourceText = readFileSync(
+      path.join(REPO_ROOT, "src/app/(admin)/admin/dashboard/page.tsx"),
+      "utf8",
+    );
+
+    expect(sourceText).toContain("getAdminPointSummary");
+    expect(sourceText).toContain("entries: page.items");
+    expect(sourceText).toContain("summary");
+    expect(sourceText).toContain("pointSummary.todayPendingPoints");
+    expect(sourceText).toContain("pointSummary.pendingCount");
+    expect(sourceText).toContain("next.values.points.entries");
+    expect(sourceText).toContain("next.values.points.summary");
+  });
+
   test("page wires one pending summary to its card, detail heading, and detail rows", () => {
     const source = parseSource("src/app/(admin)/admin/dashboard/page.tsx");
     const openings = descendants(

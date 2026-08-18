@@ -15,7 +15,9 @@ import { getAdminPurchaseHistory } from "@/lib/actions/point-payments";
 import {
   approvePoints,
   getAdminPointEntries,
+  getAdminPointSummary,
   type AdminPointEntry,
+  type AdminPointSummary,
 } from "@/lib/actions/points";
 import { approvePromoApplication } from "@/lib/actions/promo-applications";
 import {
@@ -108,7 +110,7 @@ type SessionCorrectionRow = AdminSessionCorrectionRequest;
 type DashboardSources = DashboardSourceValues<{
   players: PlayerRow[];
   promos: { records: PromoRow[]; promotions: PromotionContentRow[] };
-  points: AdminPointEntry[];
+  points: { entries: AdminPointEntry[]; summary: AdminPointSummary };
   purchases: PurchaseRow[];
   sessions: ActiveSessionRow[];
   "session-corrections": SessionCorrectionRow[];
@@ -138,7 +140,10 @@ const DETAIL_TITLES: Record<DetailKey, string> = {
 const EMPTY_DASHBOARD_VALUES: DashboardSources = {
   players: [],
   promos: { records: [], promotions: [] },
-  points: [],
+  points: {
+    entries: [],
+    summary: { pendingCount: 0, todayPendingPoints: 0 },
+  },
   purchases: [],
   sessions: [],
   "session-corrections": [],
@@ -300,6 +305,10 @@ export default function AdminDashboardPage() {
   const [promos, setPromos] = useState<PromoRow[]>([]);
   const [promotionContents, setPromotionContents] = useState<PromotionContentRow[]>([]);
   const [pendingPoints, setPendingPoints] = useState<AdminPointEntry[]>([]);
+  const [pointSummary, setPointSummary] = useState<AdminPointSummary>({
+    pendingCount: 0,
+    todayPendingPoints: 0,
+  });
   const [purchases, setPurchases] = useState<PurchaseRow[]>([]);
   const [runningSessions, setRunningSessions] = useState<ActiveSessionRow[]>([]);
   const [sessionCorrections, setSessionCorrections] = useState<SessionCorrectionRow[]>([]);
@@ -327,7 +336,13 @@ export default function AdminDashboardPage() {
           {
             players: () => fetchDashboardPlayers<PlayerRow>(),
             promos: () => fetchDashboardPromos<PromoRow, PromotionContentRow>(),
-            points: () => getAdminPointEntries("pending"),
+            points: async () => {
+              const [page, summary] = await Promise.all([
+                getAdminPointEntries({ filter: "pending", page: 1, pageSize: 50 }),
+                getAdminPointSummary(),
+              ]);
+              return { entries: page.items, summary };
+            },
             purchases: () => getAdminPurchaseHistory(),
             sessions: () => getAdminActiveSessions(),
             "session-corrections": () => getPendingSessionCorrectionRequests(),
@@ -339,7 +354,8 @@ export default function AdminDashboardPage() {
         setDbPlayers(next.values.players);
         setPromos(next.values.promos.records);
         setPromotionContents(next.values.promos.promotions);
-        setPendingPoints(next.values.points);
+        setPendingPoints(next.values.points.entries);
+        setPointSummary(next.values.points.summary);
         setPurchases(next.values.purchases);
         setRunningSessions(next.values.sessions);
         setSessionCorrections(next.values["session-corrections"]);
@@ -386,10 +402,7 @@ export default function AdminDashboardPage() {
   const todayPendingEntries = pendingPoints.filter(
     (entry) => formatJstDate(entry.createdAt) === todayJst,
   );
-  const todayPendingPointTotal = todayPendingEntries.reduce(
-    (sum, entry) => sum + entry.pointsDelta,
-    0,
-  );
+  const todayPendingPointTotal = pointSummary.todayPendingPoints;
   const todayPurchases = purchases.filter(
     (purchase) =>
       purchase.status === "completed" &&
@@ -520,7 +533,7 @@ export default function AdminDashboardPage() {
         />
         <StatCard
           label="ポイント承認待ち"
-          value={pendingPoints.length}
+          value={pointSummary.pendingCount}
           suffix="件"
           tone="warning"
           pending={initialLoading}
