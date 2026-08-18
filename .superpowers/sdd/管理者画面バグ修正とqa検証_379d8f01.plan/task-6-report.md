@@ -17,6 +17,11 @@ API route and Server Action.
   application ID entered the transaction and returned 200. A follow-up RED
   verified that rejection reload failure used `danger` instead of `warning`.
 - Review fix GREEN: the strengthened focused spec passed 14/14.
+- Body-validation fix RED: the 15-test spec failed the new route execution
+  case because a `null` JSON body reached destructuring and returned fixed 500.
+- Body-validation fix GREEN: the focused spec passed 15/15 after validating the
+  parsed body as a non-null, non-array object and mapping JSON parse failure to
+  400 before transaction entry.
 
 ## Implemented behavior
 
@@ -40,6 +45,8 @@ API route and Server Action.
   rejection.
 - The approval API accepts only a non-empty string application ID; invalid
   runtime values return 400 before the transaction.
+- The API also treats a `null` body, array body, and invalid JSON as invalid
+  input and returns the same 400 without entering the transaction.
 - Route and Server Action coverage now executes the real approval core over a
   stateful fake transaction. AST `CallExpression` checks replace the former
   source-string checks and guard the shared core/transaction/page wiring.
@@ -56,7 +63,7 @@ API route and Server Action.
 
 ## Verification
 
-- Focused Playwright spec: 14 passed.
+- Focused Playwright spec: 15 passed.
 - `npm run typecheck`: passed.
 - `git diff --check`: passed.
 - `npm run build`: passed. Next.js emitted the repository's multiple-lockfile
@@ -69,6 +76,9 @@ Focused Task 6 commit (hash recorded in the task handoff).
 
 Review fix committed separately as a focused follow-up (hash recorded in the
 task handoff).
+
+Body-validation fix committed separately as a focused follow-up (hash recorded
+in the task handoff).
 
 ## Concerns
 

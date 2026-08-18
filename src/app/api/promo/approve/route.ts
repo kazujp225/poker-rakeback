@@ -10,7 +10,16 @@ import {
 export async function POST(req: NextRequest) {
   try {
     const user = await requireAdmin();
-    const { applicationId } = await req.json();
+    let body: unknown;
+    try {
+      body = await req.json();
+    } catch {
+      return NextResponse.json({ error: "applicationId is required" }, { status: 400 });
+    }
+    if (typeof body !== "object" || body === null || Array.isArray(body)) {
+      return NextResponse.json({ error: "applicationId is required" }, { status: 400 });
+    }
+    const applicationId = (body as Record<string, unknown>).applicationId;
     if (typeof applicationId !== "string" || applicationId.trim().length === 0) {
       return NextResponse.json({ error: "applicationId is required" }, { status: 400 });
     }

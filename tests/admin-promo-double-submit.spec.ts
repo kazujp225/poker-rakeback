@@ -521,6 +521,28 @@ test("route rejects every non-string or empty application ID with 400 before tra
   }
 });
 
+test("route rejects null, array, and invalid JSON bodies with 400 before transaction", async () => {
+  const invalidBodies: Array<() => Promise<unknown>> = [
+    async () => null,
+    async () => [],
+    async () => {
+      throw new SyntaxError("invalid JSON detail must not escape");
+    },
+  ];
+
+  for (const json of invalidBodies) {
+    const seam = makeExecutionSeam();
+    const response = await seam.post({ json });
+
+    expect(response).toEqual({
+      body: { error: "applicationId is required" },
+      status: 400,
+    });
+    expect(seam.events).toEqual(["auth"]);
+    expect(seam.fake.playerUpdates).toHaveLength(0);
+  }
+});
+
 test("route maps not-found, conflict, auth, and unexpected failures without leaks", async () => {
   const missing = makeExecutionSeam({ exists: false });
   expect(await missing.post({ json: async () => ({ applicationId: "missing" }) })).toEqual({
