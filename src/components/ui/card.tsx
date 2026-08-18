@@ -1,11 +1,26 @@
 import { cn } from "@/lib/cn";
 import type { HTMLAttributes } from "react";
 
-export function Card({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
+export type CardVariant = "panel" | "metric" | "form" | "default";
+
+const variants: Record<CardVariant, string> = {
+  default: "",
+  panel: "ui-card--panel",
+  metric: "ui-card--metric",
+  form: "ui-card--form",
+};
+
+export function Card({
+  className,
+  variant = "default",
+  ...props
+}: HTMLAttributes<HTMLDivElement> & { variant?: CardVariant }) {
   return (
     <div
+      data-ui-card-variant={variant}
       className={cn(
-        "bg-transparent border border-transparent rounded-[3px] p-4 shadow-[0_2px_8px_rgba(0,0,0,0.06)]",
+        "ui-card bg-transparent border border-transparent rounded-[3px] p-4 shadow-[0_2px_8px_rgba(0,0,0,0.06)]",
+        variants[variant],
         className
       )}
       {...props}

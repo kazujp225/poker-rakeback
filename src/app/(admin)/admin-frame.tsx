@@ -3,10 +3,61 @@
 import Link from "next/link";
 import { useAuth } from "@/lib/hooks/use-auth";
 import { INK } from "@/lib/theme";
-import { AppFrame, UnauthenticatedMessage } from "@/components/app-frame";
+import {
+  AppFrame,
+  UnauthenticatedMessage,
+  type AdminNavGroup,
+} from "@/components/app-frame";
 import { useI18n } from "@/lib/i18n";
 
 import { useState, useEffect } from "react";
+
+const ADMIN_NAVIGATION = [
+  {
+    label: "Dashboard",
+    items: [{ href: "/admin/dashboard", label: "ダッシュボード" }],
+  },
+  {
+    label: "Approvals",
+    items: [
+      { href: "/admin/promo-applications", label: "プロモ申請" },
+      { href: "/admin/point-approvals", label: "ポイント付与" },
+      { href: "/admin/session-corrections", label: "稼働時間修正" },
+      { href: "/admin/point-exchanges", label: "交換申請" },
+      { href: "/admin/kyc-verifications", label: "本人確認" },
+    ],
+  },
+  {
+    label: "Operations",
+    items: [
+      { href: "/admin/active-sessions", label: "稼働セッション" },
+      { href: "/admin/point-purchases", label: "ポイント決済履歴" },
+      { href: "/admin/movements", label: "テーブル移動履歴" },
+    ],
+  },
+  {
+    label: "Master",
+    items: [
+      { href: "/admin/players", label: "プレイヤー" },
+      { href: "/admin/rooms", label: "国・ルーム" },
+      { href: "/admin/tables", label: "テーブル・レート" },
+      { href: "/admin/shop-staffs", label: "店舗アカウント" },
+      { href: "/admin/admins", label: "管理者アカウント" },
+      { href: "/admin/exchange-rates", label: "換算レート" },
+      { href: "/admin/store-products", label: "店舗商品" },
+      { href: "/admin/room-point-settings", label: "店舗ポイント設定" },
+      { href: "/admin/exchange-menus", label: "交換メニュー" },
+    ],
+  },
+  {
+    label: "Content",
+    items: [
+      { href: "/admin/content", label: "プロモ・広告" },
+      { href: "/admin/campaigns", label: "キャンペーン" },
+      { href: "/admin/promotions", label: "プロモーション" },
+    ],
+  },
+] as const satisfies readonly AdminNavGroup[];
 
 export function AdminFrame({ children }: { children: React.ReactNode }) {
   const { user, isAuthenticated, isLoading, signOut } = useAuth();
@@ -38,6 +89,8 @@ export function AdminFrame({ children }: { children: React.ReactNode }) {
 
   return (
     <AppFrame
+      variant="admin-console"
+      adminNavigation={ADMIN_NAVIGATION}
       tabs={tabs}
       logoText={t("admin")}
       logoHref="/admin/dashboard"
@@ -48,7 +101,7 @@ export function AdminFrame({ children }: { children: React.ReactNode }) {
             target="_blank"
             rel="noopener noreferrer"
             title="公開ホームを別タブで開く"
-            className="whitespace-nowrap rounded-full border px-2.5 py-1 text-[9px] font-black tracking-[0.08em]"
+            className="inline-flex min-h-11 items-center whitespace-nowrap rounded-[2px] border px-3 text-[10px] font-bold tracking-[0.08em]"
             style={{ borderColor: "rgba(255,255,255,0.12)", color: INK }}
           >
             HOME ↗
@@ -57,7 +110,7 @@ export function AdminFrame({ children }: { children: React.ReactNode }) {
           <button
             type="button"
             onClick={signOut}
-            className="whitespace-nowrap rounded-full border px-3 py-1 text-[10px] font-black tracking-[0.08em]"
+            className="min-h-11 whitespace-nowrap rounded-[2px] border px-3 text-[10px] font-bold tracking-[0.08em]"
             style={{ borderColor: "rgba(255,255,255,0.05)", color: INK }}
           >
             {t("logout")}

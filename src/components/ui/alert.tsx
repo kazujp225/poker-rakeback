@@ -1,13 +1,10 @@
 import { cn } from "@/lib/cn";
+import {
+  SEMANTIC_TONE_STYLES,
+  type SemanticTone,
+} from "@/lib/theme";
 
-type Tone = "info" | "success" | "warning" | "danger";
-
-const tones: Record<Tone, string> = {
-  info: "bg-[#1E2A4A] border-[#3B72E8] text-[#93B5FF]",
-  success: "bg-[#1A3A2A] border-[#00963c] text-[#4ADE80]",
-  warning: "bg-[#374151] border-[#4B5563] text-[#9CA3AF]",
-  danger: "bg-[#3A1A1E] border-[#dc1e32] text-[#FCA5A5]",
-};
+type Tone = Exclude<SemanticTone, "neutral">;
 
 export function Alert({
   tone = "info",
@@ -22,11 +19,15 @@ export function Alert({
 }) {
   return (
     <div
+      role={tone === "danger" ? "alert" : "status"}
+      aria-live={tone === "danger" ? "assertive" : "polite"}
+      aria-atomic="true"
+      data-tone={tone}
       className={cn(
-        "border-l-[3px] rounded-[2px] p-3 text-[14px]",
-        tones[tone],
+        "ui-alert rounded-[2px] border border-l-[3px] p-3 text-[14px]",
         className
       )}
+      style={SEMANTIC_TONE_STYLES[tone]}
     >
       {title && <p className="font-bold mb-1">{title}</p>}
       <div>{children}</div>

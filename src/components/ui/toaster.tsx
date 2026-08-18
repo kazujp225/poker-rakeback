@@ -2,8 +2,12 @@
 
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/cn";
+import {
+  SEMANTIC_TONE_STYLES,
+  type SemanticTone,
+} from "@/lib/theme";
 
-type ToastTone = "info" | "success" | "warning" | "danger";
+type ToastTone = Exclude<SemanticTone, "neutral">;
 type Toast = { id: string; text: string; tone: ToastTone };
 
 export function Toaster() {
@@ -23,17 +27,18 @@ export function Toaster() {
   }, []);
 
   return (
-    <div className="fixed z-50 bottom-4 right-4 flex flex-col gap-2 max-w-[90vw]">
+    <div className="fixed z-50 bottom-4 right-4 flex flex-col gap-2 max-w-[90vw]" aria-label="通知">
       {toasts.map((t) => (
         <div
           key={t.id}
+          role={t.tone === "danger" ? "alert" : "status"}
+          aria-live={t.tone === "danger" ? "assertive" : "polite"}
+          aria-atomic="true"
+          data-tone={t.tone}
           className={cn(
-            "rounded-[2px] px-4 py-3 shadow-[0_8px_24px_rgba(0,0,0,0.12)] text-[14px] font-bold",
-            t.tone === "info" && "bg-[#2864f0] text-white",
-            t.tone === "success" && "bg-[#00963c] text-white",
-            t.tone === "warning" && "bg-[#4B5563] text-[#E5E7EB]",
-            t.tone === "danger" && "bg-[#dc1e32] text-white"
+            "ui-toast rounded-[2px] border border-l-[3px] px-4 py-3 shadow-[0_8px_24px_rgba(0,0,0,0.32)] text-[14px] font-bold"
           )}
+          style={SEMANTIC_TONE_STYLES[t.tone]}
         >
           {t.text}
         </div>

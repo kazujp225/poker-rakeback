@@ -1,7 +1,78 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Button } from "./button";
+
+const openDialogStack: HTMLElement[] = [];
+
+function isTopDialog(dialog: HTMLElement) {
+  return openDialogStack[openDialogStack.length - 1] === dialog;
+}
+
+export function focusDialogInitial(container: HTMLElement): HTMLElement {
+  const focusable = Array.from(
+    container.querySelectorAll<HTMLElement>(
+      '[autofocus], button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+    ),
+  ).find((element) => element.getClientRects().length > 0 && element.getAttribute("aria-hidden") !== "true");
+  const target = focusable ?? container;
+  target.focus();
+  return target;
+}
+
+export function trapDialogTab(
+  container: HTMLElement,
+  event: Pick<KeyboardEvent, "key" | "shiftKey" | "preventDefault">,
+): boolean {
+  if (event.key !== "Tab") return false;
+  const focusable = Array.from(
+    container.querySelectorAll<HTMLElement>(
+      'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+    ),
+  ).filter((element) => element.getClientRects().length > 0 && element.getAttribute("aria-hidden") !== "true");
+
+  if (focusable.length === 0) {
+    event.preventDefault();
+    container.focus();
+    return true;
+  }
+
+  const first = focusable[0];
+  const last = focusable[focusable.length - 1];
+  const active = container.ownerDocument.activeElement;
+  if (event.shiftKey && (active === first || !container.contains(active))) {
+    event.preventDefault();
+    last.focus();
+    return true;
+  }
+  if (!event.shiftKey && (active === last || !container.contains(active))) {
+    event.preventDefault();
+    first.focus();
+    return true;
+  }
+  return false;
+}
+
+export function isDialogDismissKey(key: string, closeAllowed: boolean) {
+  return key === "Escape" && closeAllowed;
+}
+
+export function restoreDialogFocus(trigger: HTMLElement | null): boolean {
+  if (!trigger?.isConnected) return false;
+  trigger.focus();
+  return true;
+}
+
+export function runDialogActionOnce(
+  lock: { current: boolean },
+  blocked: boolean,
+  action: () => void,
+): boolean {
+  if (blocked || lock.current) return false;
+  lock.current = true;
+  action();
+  return true;
+}
 
 export function Modal({
   open,
@@ -10,6 +81,7 @@ export function Modal({
   children,
   footer,
   maxWidth = "max-w-md",
+  closeDisabled = false,
 }: {
   open: boolean;
   onClose: () => void;
@@ -17,22 +89,63 @@ export function Modal({
   children: React.ReactNode;
   footer?: React.ReactNode;
   maxWidth?: string;
+  closeDisabled?: boolean;
 }) {
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const restoreFocusRef = useRef<HTMLElement | null>(null);
+  const titleId = useId();
 
   useEffect(() => {
     if (!open) return;
-    const prev = document.body.style.overflow;
+    restoreFocusRef.current = document.activeElement instanceof HTMLElement
+      ? document.activeElement
+      : null;
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    const previousDialog = openDialogStack[openDialogStack.length - 1];
+    openDialogStack.push(dialog);
+    focusDialogInitial(dialog);
+    if (previousDialog) {
+      previousDialog.setAttribute("aria-hidden", "true");
+      previousDialog.inert = true;
+    }
+    return () => {
+      const wasTopDialog = isTopDialog(dialog);
+      const dialogIndex = openDialogStack.indexOf(dialog);
+      if (dialogIndex >= 0) openDialogStack.splice(dialogIndex, 1);
+      if (wasTopDialog) {
+        const revealedDialog = openDialogStack[openDialogStack.length - 1];
+        if (revealedDialog) {
+          revealedDialog.removeAttribute("aria-hidden");
+          revealedDialog.inert = false;
+        }
+        restoreDialogFocus(restoreFocusRef.current);
+      }
+      restoreFocusRef.current = null;
+    };
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (event: KeyboardEvent) => {
+      const dialog = dialogRef.current;
+      if (!dialog || !isTopDialog(dialog)) return;
+      trapDialogTab(dialog, event);
+      if (isDialogDismissKey(event.key, !closeDisabled)) {
+        event.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [closeDisabled, onClose, open]);
+
+  useEffect(() => {
+    if (!open) return;
+    const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
-      document.body.style.overflow = prev;
+      document.body.style.overflow = previousOverflow;
     };
   }, [open]);
 
@@ -41,34 +154,39 @@ export function Modal({
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
-      onClick={onClose}
+      onClick={(event) => {
+        if (event.target === event.currentTarget && !closeDisabled) onClose();
+      }}
     >
       <div
-        className={`w-full ${maxWidth} flex flex-col rounded-[3px] shadow-[0_8px_24px_rgba(0,0,0,0.5)]`}
+        ref={dialogRef}
+        className={`ui-modal w-full ${maxWidth} flex flex-col rounded-[3px] shadow-[0_8px_24px_rgba(0,0,0,0.5)]`}
         style={{ background: "#1a1d21", maxHeight: "90dvh" }}
-        onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
-        aria-label={title}
+        aria-labelledby={titleId}
+        aria-busy={closeDisabled ? "true" : undefined}
+        tabIndex={-1}
       >
-        {/* ヘッダー */}
         <div className="flex flex-shrink-0 items-start justify-between gap-4 px-4 pb-4 pt-5 sm:px-6">
-          <h3 className="min-w-0 overflow-wrap-anywhere text-[18px] font-bold text-[#E5E7EB]">{title}</h3>
+          <h2 id={titleId} className="min-w-0 overflow-wrap-anywhere text-[18px] font-bold text-[#E5E7EB]">
+            {title}
+          </h2>
           <button
+            type="button"
             onClick={onClose}
+            disabled={closeDisabled}
             aria-label="閉じる"
-            className="flex h-6 w-6 shrink-0 items-center justify-center text-[#6B7280] hover:text-[#E5E7EB]"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[2px] text-[#9CA3AF] hover:bg-[#22262E] hover:text-[#E5E7EB] disabled:cursor-not-allowed disabled:opacity-40"
           >
             ×
           </button>
         </div>
 
-        {/* スクロール可能な本文 */}
-        <div className="min-w-0 flex-1 overflow-x-hidden overflow-y-auto px-4 pb-2 text-[14px] text-[#9CA3AF] sm:px-6">
+        <div className="min-w-0 flex-1 overflow-x-hidden overflow-y-auto px-4 pb-2 text-[14px] text-[#B6BEC9] sm:px-6">
           {children}
         </div>
 
-        {/* フッター（常に画面内） */}
         {footer && (
           <div className="flex flex-shrink-0 flex-wrap items-center justify-end gap-2 border-t border-[#2A2E36] px-4 py-4 sm:px-6">
             {footer}
@@ -87,6 +205,7 @@ export function ConfirmModal({
   description,
   confirmLabel = "実行",
   confirmVariant = "primary",
+  closeDisabled = false,
 }: {
   open: boolean;
   onClose: () => void;
@@ -95,18 +214,41 @@ export function ConfirmModal({
   description: string;
   confirmLabel?: string;
   confirmVariant?: "primary" | "danger";
+  closeDisabled?: boolean;
 }) {
+  const confirmLockRef = useRef(false);
+  const [confirmLocked, setConfirmLocked] = useState(false);
+
+  useEffect(() => {
+    if (!open || !closeDisabled) {
+      confirmLockRef.current = false;
+      setConfirmLocked(false);
+    }
+  }, [closeDisabled, open]);
+
+  const handleConfirm = () => {
+    if (runDialogActionOnce(confirmLockRef, closeDisabled, onConfirm)) {
+      setConfirmLocked(true);
+    }
+  };
+
   return (
     <Modal
       open={open}
       onClose={onClose}
       title={title}
+      closeDisabled={closeDisabled}
       footer={
         <>
-          <Button variant="ghost" onClick={onClose}>
+          <Button type="button" variant="ghost" disabled={closeDisabled} onClick={onClose}>
             キャンセル
           </Button>
-          <Button variant={confirmVariant} onClick={onConfirm}>
+          <Button
+            type="button"
+            variant={confirmVariant}
+            disabled={closeDisabled || confirmLocked}
+            onClick={handleConfirm}
+          >
             {confirmLabel}
           </Button>
         </>

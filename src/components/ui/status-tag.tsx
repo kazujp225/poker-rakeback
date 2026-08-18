@@ -1,14 +1,10 @@
 import { cn } from "@/lib/cn";
+import {
+  SEMANTIC_TONE_STYLES,
+  type SemanticTone,
+} from "@/lib/theme";
 
-export type StatusTone = "neutral" | "info" | "success" | "warning" | "danger";
-
-const tones: Record<StatusTone, string> = {
-  neutral: "bg-[#22262E] text-[#9CA3AF]",
-  info: "bg-[#1E2A4A] text-[#93B5FF]",
-  success: "bg-[#dff5e6] text-[#00772f]",
-  warning: "bg-[#f0f0f0] text-[#555555]",
-  danger: "bg-[#fbe0e4] text-[#a51826]",
-};
+export type StatusTone = SemanticTone;
 
 export function StatusTag({
   children,
@@ -22,10 +18,11 @@ export function StatusTag({
   return (
     <span
       className={cn(
-        "ui-status-tag inline-flex h-6 shrink-0 items-center whitespace-nowrap px-2 rounded-[1px] text-[12px] font-bold leading-none",
-        tones[tone],
+        "ui-status-tag inline-flex h-6 shrink-0 items-center whitespace-nowrap rounded-[1px] border px-2 text-[12px] font-bold leading-none",
         className
       )}
+      data-tone={tone}
+      style={SEMANTIC_TONE_STYLES[tone]}
     >
       {children}
     </span>

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { INK, PINK, SURFACE_MUTED, headingEn, BORDER } from "@/lib/theme";
+import { ADMIN_THEME, INK, PINK, SURFACE_MUTED, headingEn, BORDER } from "@/lib/theme";
 import { LanguageMenu } from "@/components/language-menu";
 import { useI18n } from "@/lib/i18n";
 
@@ -12,17 +12,135 @@ type Tab = {
   readonly labelEn: string;
 };
 
+export type AdminNavItem = {
+  readonly href: string;
+  readonly label: string;
+};
+
+export type AdminNavGroup = {
+  readonly label: string;
+  readonly items: readonly AdminNavItem[];
+};
+
 type AppFrameProps = {
   readonly children: React.ReactNode;
   readonly tabs: readonly Tab[];
   readonly logoText: string;
   readonly logoHref: string;
   readonly headerRight: React.ReactNode;
+  readonly variant?: "default" | "admin-console";
+  readonly adminNavigation?: readonly AdminNavGroup[];
 };
 
-export function AppFrame({ children, tabs, logoText, logoHref, headerRight }: AppFrameProps) {
+function isRouteActive(pathname: string | null, href: string) {
+  return pathname === href || pathname?.startsWith(`${href}/`) === true;
+}
+
+export function AppFrame({
+  children,
+  tabs,
+  logoText,
+  logoHref,
+  headerRight,
+  variant = "default",
+  adminNavigation = [],
+}: AppFrameProps) {
   const pathname = usePathname();
   const { t } = useI18n();
+
+  if (variant === "admin-console") {
+    return (
+      <div
+        data-app-variant="admin-console"
+        className="admin-console-frame"
+        style={{ background: ADMIN_THEME.canvas, color: ADMIN_THEME.text }}
+      >
+        <a href="#admin-main" className="admin-console-skip-link">
+          メインコンテンツへ移動
+        </a>
+        <aside data-admin-sidebar className="admin-console-sidebar">
+          <Link
+            href={logoHref}
+            className="admin-console-sidebar-brand"
+            aria-label={`${logoText} 管理画面トップ`}
+          >
+            <span className="admin-console-brand-mark" aria-hidden="true">PB</span>
+            <span>
+              <span className="admin-console-brand-kicker">POKER BANANA</span>
+              <span className="admin-console-brand-title">{logoText}</span>
+            </span>
+          </Link>
+          <nav className="admin-console-sidebar-nav" aria-label="管理者メニュー">
+            {adminNavigation.map((group) => (
+              <section key={group.label} className="admin-console-nav-group" aria-labelledby={`admin-nav-${group.label}`}>
+                <h2 id={`admin-nav-${group.label}`} className="admin-console-nav-heading">
+                  {group.label}
+                </h2>
+                <div>
+                  {group.items.map((item) => {
+                    const active = isRouteActive(pathname, item.href);
+                    return (
+                      <Link
+                        key={item.href}
+                        href={item.href}
+                        aria-current={active ? "page" : undefined}
+                        className="admin-console-nav-link"
+                        data-current={active ? "true" : undefined}
+                      >
+                        {item.label}
+                      </Link>
+                    );
+                  })}
+                </div>
+              </section>
+            ))}
+          </nav>
+        </aside>
+
+        <header className="admin-console-header">
+          <Link
+            href={logoHref}
+            className="admin-console-mobile-brand"
+            aria-label={`${logoText} 管理画面トップ`}
+          >
+            <span className="admin-console-brand-mark" aria-hidden="true">PB</span>
+            <span className="admin-console-brand-title">{logoText}</span>
+          </Link>
+          <div className="admin-console-utility-label" aria-hidden="true">
+            OPERATIONS CONSOLE
+          </div>
+          <div className="admin-console-header-actions">
+            <LanguageMenu />
+            {headerRight}
+          </div>
+        </header>
+
+        <main id="admin-main" data-admin-main className="admin-console-main" tabIndex={-1}>
+          <div className="admin-console-main-inner">{children}</div>
+        </main>
+
+        <nav data-admin-bottom-nav className="admin-console-bottom-nav" aria-label="管理者モバイルメニュー">
+          <div className="admin-console-bottom-nav-grid" style={{ gridTemplateColumns: `repeat(${tabs.length}, 1fr)` }}>
+            {tabs.map((tab) => {
+              const active = isRouteActive(pathname, tab.href);
+              return (
+                <Link
+                  key={tab.href}
+                  href={tab.href}
+                  aria-current={active ? "page" : undefined}
+                  className="admin-console-bottom-nav-link"
+                  data-current={active ? "true" : undefined}
+                >
+                  <span className="admin-console-bottom-nav-en">{tab.labelEn}</span>
+                  <span className="admin-console-bottom-nav-label">{tab.label}</span>
+                </Link>
+              );
+            })}
+          </div>
+        </nav>
+      </div>
+    );
+  }
 
   return (
     <div className="flex h-[100dvh] min-h-0 flex-col overflow-hidden" style={{ background: "#0B0E11", color: INK }}>

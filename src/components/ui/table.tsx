@@ -25,11 +25,21 @@ function nodeText(node: ReactNode): string {
   return "";
 }
 
-type DataColumnKind = "default" | "identity" | "wide" | "datetime" | "status" | "action";
+export type DataColumnKind =
+  | "default"
+  | "identity"
+  | "wide"
+  | "datetime"
+  | "amount"
+  | "status"
+  | "action";
 
-function columnKind(label: string): DataColumnKind {
+export function getDataColumnKind(label: string): DataColumnKind {
   if (/操作|詳細/.test(label)) return "action";
   if (/ステータス|状態|種別/.test(label)) return "status";
+  if (/金額|価格|料金|報酬|残高|合計|ポイント|(?:付与|利用|交換|購入|獲得).*pt|pt$/i.test(label)) {
+    return "amount";
+  }
   if (/日時|日付|開始|終了|期間|訪問予定|申込|承認日|更新日|作成日|反映予定/.test(label)) {
     return "datetime";
   }
@@ -44,6 +54,7 @@ type DataTableProps = HTMLAttributes<HTMLTableElement> & {
   paginated?: boolean;
   stickyActions?: boolean;
   wideScrollable?: boolean;
+  scrollLabel?: string;
   initialPageSize?: number;
   pageSizeOptions?: readonly number[];
 };
@@ -54,6 +65,7 @@ export function DataTable({
   paginated = false,
   stickyActions = false,
   wideScrollable = false,
+  scrollLabel = "データテーブル（横スクロール可能）",
   initialPageSize = 10,
   pageSizeOptions = DEFAULT_PAGE_SIZES,
   ...props
@@ -78,6 +90,17 @@ export function DataTable({
         .map((cell) =>
           nodeText((cell as ReactElement<{ children?: ReactNode }>).props.children).trim()
         )
+    : [];
+  const headerKinds = headRow
+    ? Children.toArray(headRow.props.children)
+        .filter((cell) => isValidElement(cell) && cell.type === TH)
+        .map((cell) => {
+          const typedCell = cell as ReactElement<{
+            children?: ReactNode;
+            column?: DataColumnKind;
+          }>;
+          return typedCell.props.column ?? getDataColumnKind(nodeText(typedCell.props.children).trim());
+        })
     : [];
   const bodyRows = body ? Children.toArray(body.props.children) : [];
   const dataRows = bodyRows.filter(
@@ -105,7 +128,7 @@ export function DataTable({
         cell as ReactElement<TdHTMLAttributes<HTMLTableCellElement>>,
         {
           "data-label": headerLabels[index] ?? "",
-          "data-column-kind": columnKind(headerLabels[index] ?? ""),
+          "data-column-kind": headerKinds[index] ?? getDataColumnKind(headerLabels[index] ?? ""),
         } as TdHTMLAttributes<HTMLTableCellElement>,
       );
     });
@@ -126,6 +149,9 @@ export function DataTable({
           "data-table-shell max-w-full overflow-hidden border border-[#2A2E36] rounded-[3px] bg-transparent",
           wideScrollable && "data-table-shell--wide",
         )}
+        tabIndex={wideScrollable ? 0 : undefined}
+        role={wideScrollable ? "region" : undefined}
+        aria-label={wideScrollable ? scrollLabel : undefined}
       >
         <table
           className={cn(
@@ -141,7 +167,12 @@ export function DataTable({
       </div>
       {paginated && totalRows > 0 && (
         <div className="mt-3 flex flex-wrap items-center justify-between gap-3 text-[12px] text-[#9CA3AF]">
-          <span className="tabular-nums">
+          <span
+            className="tabular-nums"
+            role="status"
+            aria-live="polite"
+            aria-atomic="true"
+          >
             {firstVisible}〜{lastVisible} / {totalRows}件
           </span>
           <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
@@ -197,11 +228,17 @@ export function TR({ className, ...props }: HTMLAttributes<HTMLTableRowElement>)
   return <tr className={cn("border-b border-[#2A2E36] last:border-b-0 hover:bg-[#2A2E36]", className)} {...props} />;
 }
 
-export function TH({ className, ...props }: ThHTMLAttributes<HTMLTableCellElement>) {
+export function TH({
+  className,
+  column,
+  scope = "col",
+  ...props
+}: ThHTMLAttributes<HTMLTableCellElement> & { column?: DataColumnKind }) {
   const label = nodeText(props.children).trim();
   return (
     <th
-      data-column-kind={columnKind(label)}
+      scope={scope}
+      data-column-kind={column ?? getDataColumnKind(label)}
       className={cn(
         "text-left px-3 h-11 font-bold text-[#E5E7EB] whitespace-nowrap text-[12px] sm:text-[13px]",
         className
@@ -211,9 +248,15 @@ export function TH({ className, ...props }: ThHTMLAttributes<HTMLTableCellElemen
   );
 }
 
-export function TD({ className, children, ...props }: TdHTMLAttributes<HTMLTableCellElement>) {
+export function TD({
+  className,
+  children,
+  column,
+  ...props
+}: TdHTMLAttributes<HTMLTableCellElement> & { column?: DataColumnKind }) {
   return (
     <td
+      data-column-kind={column}
       className={cn("px-3 py-2 align-top text-[#9CA3AF] break-words text-[12px] sm:text-[13px]", className)}
       {...props}
     >

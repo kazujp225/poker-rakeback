@@ -9,6 +9,44 @@ export const SURFACE_SECONDARY = "#22262E";
 export const SURFACE_DARK = "#0B0E11";
 export const BORDER = "transparent";
 
+/** Admin-only operations-console tokens. Keep player/shop brand constants above unchanged. */
+export const ADMIN_THEME = {
+  canvas: "#0B0E11",
+  raised: "#111418",
+  inset: "#1A1D24",
+  border: "#303641",
+  borderStrong: "#454D5A",
+  text: "#F4F6F8",
+  textMuted: "#B6BEC9",
+  accent: "#E8192C",
+  accentText: "#FF7A86",
+  focus: "#7DB2FF",
+} as const;
+
+export type SemanticTone = "neutral" | "info" | "success" | "warning" | "danger";
+
+export const SEMANTIC_TONE_STYLES: Readonly<
+  Record<SemanticTone, { backgroundColor: string; color: string; borderColor: string }>
+> = {
+  neutral: { backgroundColor: "#22262E", color: "#D1D5DB", borderColor: "#4B5563" },
+  info: { backgroundColor: "#142442", color: "#BFDBFE", borderColor: "#3B82F6" },
+  success: { backgroundColor: "#132B20", color: "#86EFAC", borderColor: "#22C55E" },
+  warning: { backgroundColor: "#302714", color: "#FDE68A", borderColor: "#F59E0B" },
+  danger: { backgroundColor: "#35161B", color: "#FECACA", borderColor: "#EF4444" },
+};
+
+export const STATUS_SEMANTICS: Readonly<
+  Record<string, { text: string; tone: SemanticTone }>
+> = {
+  applied: { text: "確定", tone: "success" },
+  pending: { text: "承認待ち", tone: "warning" },
+  approved: { text: "承認済", tone: "info" },
+  rejected: { text: "却下", tone: "danger" },
+  requested: { text: "申請中", tone: "info" },
+  completed: { text: "完了", tone: "success" },
+  cancelled: { text: "取消", tone: "neutral" },
+};
+
 export const inputCls = "w-full rounded-[3px] border px-4 py-3 text-[14px] outline-none focus:ring-2 focus:ring-[#E8192C]/30";
 
 export const headingEn = {
