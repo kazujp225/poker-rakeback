@@ -4,14 +4,14 @@ import { INK, PINK, SURFACE_MUTED, SURFACE_DARK, headingEn } from "@/lib/theme";
 
 export function DesktopSidebar({ navItems }: { navItems: { href: string; label: string }[] }) {
   return (
-    <aside className="sticky top-0 hidden h-screen self-start border-l lg:block" style={{ borderColor: "rgba(255,255,255,0.05)", background: SURFACE_DARK }}>
-      <div className="flex h-screen flex-col px-6 py-8 text-white">
+    <aside className="sticky top-0 hidden h-dvh w-[280px] self-start justify-self-end border-l lg:block" style={{ borderColor: "rgba(255,255,255,0.05)", background: SURFACE_DARK }}>
+      <div className="flex h-full flex-col px-6 py-8 text-white">
         <div className="rounded-[6px] border px-4 py-4" style={{ borderColor: "rgba(255,255,255,0.03)", background: "rgba(255,255,255,0.03)" }}>
           <div className="flex items-center justify-between gap-3">
             <div className="text-[10px] font-black tracking-[0.2em]" style={{ color: SURFACE_MUTED }}>OFFICIAL MENU</div>
             <LanguageMenu />
           </div>
-          <div className="mt-3 text-[28px]" style={{ ...headingEn, color: "#FFF8F6" }}>MENU.</div>
+          <div className="mt-3 text-[28px]" style={{ ...headingEn, color: "#FFF8F6" }}>MENU</div>
         </div>
 
         <nav className="mt-6 grid gap-3 text-[15px] font-black">

@@ -59,6 +59,16 @@ body {
   font-feature-settings: "kern" 1;
 }
 
+html {
+  scroll-behavior: smooth;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
 *,
 *::before,
 *::after {
@@ -88,6 +98,16 @@ button[data-allow-wrap="true"],
 .overflow-wrap-anywhere {
   overflow-wrap: anywhere;
   word-break: break-word;
+}
+
+.desktop-menu-label {
+  display: none;
+}
+
+@media (min-width: 1280px) {
+  .desktop-menu-label {
+    display: block;
+  }
 }
 
 img,

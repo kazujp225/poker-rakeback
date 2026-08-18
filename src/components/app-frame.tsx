@@ -205,18 +205,12 @@ export function AppFrame({
               <Link
                 key={t.href}
                 href={t.href}
-                className="relative flex flex-col items-center justify-center py-2 px-0.5 text-center min-w-0"
+                className="relative flex min-h-[52px] min-w-0 items-center justify-center px-0.5 py-2 text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#E8192C]"
                 style={{ borderTop: active ? `2px solid ${PINK}` : "2px solid transparent" }}
               >
                 <span
-                  className="text-[8px] sm:text-[9px] font-black tracking-[0.05em] sm:tracking-[0.12em] uppercase truncate w-full"
-                  style={{ color: active ? PINK : "rgba(255,255,255,0.55)" }}
-                >
-                  {t.labelEn}
-                </span>
-                <span
-                  className="mt-0.5 text-[9px] sm:text-[11px] font-bold truncate w-full"
-                  style={{ color: active ? INK : "rgba(255,255,255,0.4)" }}
+                  className="w-full truncate text-[10px] font-bold sm:text-[12px]"
+                  style={{ color: active ? PINK : "rgba(255,255,255,0.65)" }}
                 >
                   {t.label}
                 </span>

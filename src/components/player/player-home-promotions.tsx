@@ -18,7 +18,7 @@ const SECTION_COPY = [
   },
   {
     id: "campaign",
-    title: "キャンペーン。",
+    title: "キャンペーン",
     eyebrow: "CAMPAIGN",
     body: "SNSキャンペーンや登録促進企画をまとめています。",
     label: "イベント",
@@ -419,9 +419,9 @@ export function PlayerHomePromotions() {
             className="text-[38px] sm:text-[44px]"
             style={{ ...headingEn, color: INK }}
           >
-            プレイ。
+            プレイ
             <br />
-            獲得。
+            獲得
           </h1>
           {heroPromotion && (
             <Link

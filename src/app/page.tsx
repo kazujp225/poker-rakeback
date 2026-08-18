@@ -4,8 +4,6 @@ import { useEffect, useState } from "react";
 import { useMockStore } from "@/lib/mock-store/provider";
 import { INK } from "@/lib/theme";
 import { MobileHeader } from "@/components/top/mobile-header";
-import { DesktopKeyVisual } from "@/components/top/desktop-key-visual";
-import { DesktopSidebar } from "@/components/top/desktop-sidebar";
 import { MainColumn } from "@/components/top/main-column";
 import type { Promotion } from "@/lib/mock-store/types";
 
@@ -45,8 +43,6 @@ export default function TopPage() {
   const allPromos = activePromotions.filter((p) => p.kind === "promo");
   const allAds = activePromotions.filter((p) => p.kind === "ad");
   const heroPromotion = activePromotions.find((p) => p.placement === "top_hero") ?? allPromos[0] ?? activePromotions[0];
-  const desktopAdItems = allAds.slice(0, 4);
-
   const navItems = [
     { href: "#top", label: "ホーム" },
     { href: "#topics", label: "トピックス" },
@@ -57,21 +53,17 @@ export default function TopPage() {
   return (
     <div id="top" className="min-h-screen" style={{ background: "#0B0E11", color: INK }}>
       <MobileHeader menuOpen={menuOpen} setMenuOpen={setMenuOpen} navItems={navItems} />
+      <div className="h-16 lg:hidden" aria-hidden="true" />
 
-      <div className="mx-auto lg:grid lg:min-h-screen lg:max-w-[1600px] lg:grid-cols-[minmax(280px,0.86fr)_minmax(520px,640px)_minmax(220px,280px)]">
-        <div className="hidden lg:block">
-          <DesktopKeyVisual heroPromotion={heroPromotion} adItems={desktopAdItems} />
-        </div>
-
+      <div className="lg:min-h-screen lg:w-full">
         <div className="min-w-0 lg:border-x" style={{ borderColor: "rgba(255,255,255,0.05)" }}>
           <MainColumn
             heroPromotion={heroPromotion}
             allPromos={allPromos}
             allAds={allAds}
+            navItems={navItems}
           />
         </div>
-
-        <DesktopSidebar navItems={navItems} />
       </div>
     </div>
   );

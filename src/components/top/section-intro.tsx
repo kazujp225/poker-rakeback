@@ -14,7 +14,7 @@ export function SectionIntro({
   const fg = dark ? "#fff" : INK;
 
   return (
-    <div id={id} className="relative px-5 pt-8 pb-6">
+    <div id={id} className="relative scroll-mt-20 px-5 pb-6 pt-8">
       <h2 className="text-[clamp(34px,10vw,52px)]" style={{ ...headingEn, color: INK }}>
         {title}
       </h2>

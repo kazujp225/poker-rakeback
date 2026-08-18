@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import Image from "next/image";
+import { LanguageMenu } from "@/components/language-menu";
 import { useAuth } from "@/lib/hooks/use-auth";
 import { DARK, INK, PINK, SURFACE_MUTED, BORDER, headingEn } from "@/lib/theme";
 import { formatJstDate } from "@/lib/mock-store/selectors";
@@ -12,7 +13,7 @@ import { AdBanner } from "./ad-banner";
 
 function VerticalCardList({ items, label, accent }: { items: Promotion[]; label: string; accent: string }) {
   return (
-    <div className="grid gap-4 px-4 py-3">
+    <div className="grid gap-4 px-4 py-3 sm:grid-cols-2">
       {items.map((item) => (
         <Link key={item.id} href={`/promotions/${item.id}`} className="block">
           <div className="overflow-hidden rounded-[5px] border transition-shadow hover:shadow-md" style={{ borderColor: "rgba(255,255,255,0.08)" }}>
@@ -55,14 +56,32 @@ function promotionHref(promotion?: Promotion) {
   return promotion ? `/promotions/${promotion.id}` : "/signup";
 }
 
+function LatestInfoPanel() {
+  return (
+    <section className="min-w-0 px-4 py-5 xl:col-start-1 xl:row-start-1">
+      <div className="relative mx-auto max-w-[760px] px-5 py-6">
+        <p className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>OFFICIAL SHARE</p>
+        <h2 className="mt-2 whitespace-nowrap text-[clamp(28px,4vw,46px)]" style={{ ...headingEn, color: INK }}>
+          STAY CONNECTED.
+        </h2>
+        <p className="mt-3 max-w-[28rem] text-[13px] leading-7" style={{ color: INK, opacity: 0.78 }}>
+          新着プロモ、提携店舗、イベント情報をまとめてお届けしています。
+        </p>
+      </div>
+    </section>
+  );
+}
+
 export function MainColumn({
   heroPromotion,
   allPromos,
   allAds,
+  navItems,
 }: {
   heroPromotion?: Promotion;
   allPromos: Promotion[];
   allAds: Promotion[];
+  navItems: { href: string; label: string }[];
 }) {
   const { user } = useAuth();
   const accountDestination = user
@@ -96,7 +115,10 @@ export function MainColumn({
     contentBlocks.push({ type: "ad", item: ad });
   }
 
-  const sectionTitles = ["TOPICS.", "CAMPAIGN.", "EVENT.", "MORE."];
+  const lastAdBlock = [...contentBlocks].reverse().find((block) => block.type === "ad");
+  const lastAdId = lastAdBlock?.type === "ad" ? lastAdBlock.item.id : undefined;
+
+  const sectionTitles = ["TOPICS", "CAMPAIGN", "EVENT", "MORE"];
   const sectionBodies = [
     "注目のプロモーションやニュースをご紹介しています。",
     "SNSキャンペーンや登録促進企画をまとめています。",
@@ -108,11 +130,13 @@ export function MainColumn({
   return (
     <>
       <main>
-        {/* Brand header with CTA */}
-        <section className="relative overflow-visible px-4 pb-4 pt-5 lg:px-3 lg:pt-6">
-          <div className="mx-auto max-w-[820px] px-5 pt-6">
-            <div className="relative overflow-visible rounded-[7px] px-4 pb-5 pt-4">
-              <h1 className="relative z-10 text-[clamp(40px,12vw,72px)]" style={{ ...headingEn, color: INK }}>
+        <div className="mx-auto grid max-w-[1600px] items-start lg:grid-cols-[minmax(360px,0.82fr)_minmax(480px,1.18fr)]">
+          <div className="min-w-0 lg:sticky lg:top-0">
+            {/* Brand header with CTA */}
+            <section className="relative overflow-visible px-4 pb-4 pt-5 lg:px-3 lg:pt-6">
+              <div className="mx-auto max-w-[820px] px-5 pt-6">
+                <div className="relative overflow-visible rounded-[7px] px-4 pb-5 pt-4">
+              <h1 className="relative z-10 text-[clamp(48px,7vw,104px)]" style={{ ...headingEn, color: INK }}>
                 POKER
                 <br />
                 BANANA.
@@ -157,19 +181,19 @@ export function MainColumn({
                   </Link>
                 </div>
               )}
-            </div>
-          </div>
-        </section>
+                </div>
+              </div>
+            </section>
 
-        {/* 広告バナー: CMSのad一覧の先頭1件を使用。なければプレースホルダー */}
-        {allAds.length > 0 ? (
-          <section className="px-4 pb-3 lg:px-3">
-            <div className="mx-auto max-w-[820px] px-5">
-              <Link href={promotionHref(allAds[0])} className="block group">
-                <div
-                  className="relative overflow-hidden rounded-[5px] border h-[90px] flex items-center gap-4 px-4 transition-opacity group-hover:opacity-80"
-                  style={{ borderColor: BORDER, background: "rgba(255,255,255,0.03)" }}
-                >
+            {/* 広告バナー: CMSのad一覧の先頭1件を使用。なければプレースホルダー */}
+            {allAds.length > 0 ? (
+              <section className="px-4 pb-3 lg:px-3">
+                <div className="mx-auto max-w-[820px] px-5">
+                  <Link href={promotionHref(allAds[0])} className="block group">
+                    <div
+                      className="relative flex h-[90px] items-center gap-4 overflow-hidden rounded-[5px] border px-4 transition-opacity group-hover:opacity-80"
+                      style={{ borderColor: BORDER, background: "rgba(255,255,255,0.03)" }}
+                    >
                   {/* 左: 広告ラベル */}
                   <div className="shrink-0">
                     <p className="text-[9px] font-black tracking-[0.22em] mb-0.5" style={{ color: INK, opacity: 0.35 }}>
@@ -213,19 +237,42 @@ export function MainColumn({
                         "repeating-linear-gradient(-45deg, rgba(255,255,255,0.01) 0px, rgba(255,255,255,0.01) 1px, transparent 1px, transparent 8px)",
                     }}
                   />
+                    </div>
+                  </Link>
                 </div>
-              </Link>
-            </div>
-          </section>
-        ) : (
-          <AdBanner />
-        )}
+              </section>
+            ) : (
+              <AdBanner />
+            )}
+          </div>
 
-        {/* Hero visual */}
-        {heroPromotion && (
-          <section className="px-4 pb-6 lg:px-3 lg:pb-5">
-            <div className="mx-auto max-w-[820px] px-5">
-              <div className="p-3">
+          <div className="min-w-0">
+            <div className="sticky top-0 z-40 hidden border-b px-6 py-4 lg:block xl:px-8" style={{ borderColor: BORDER, background: "rgba(11,14,17,0.96)", backdropFilter: "blur(14px) saturate(140%)" }}>
+              <div className="flex items-center gap-2">
+                <nav aria-label="メインメニュー" className="flex flex-1 items-center justify-start gap-1 xl:gap-2">
+                  {navItems.map((item) => (
+                    <a
+                      key={item.href}
+                      href={item.href}
+                      className="flex min-h-12 items-center gap-2 rounded-[4px] border px-3 text-[14px] font-black transition-colors hover:bg-white/[0.04] focus:outline-none focus:ring-2 focus:ring-[#E8192C] xl:px-4 xl:text-[15px]"
+                      style={{ borderColor: BORDER, color: INK }}
+                    >
+                      <span className="h-2 w-2 rounded-full" style={{ background: PINK }} />
+                      {item.label}
+                    </a>
+                  ))}
+                </nav>
+                <div className="shrink-0">
+                  <LanguageMenu />
+                </div>
+              </div>
+            </div>
+
+            {/* Hero visual */}
+            {heroPromotion && (
+              <section className="min-w-0 px-4 pb-6 pt-4 lg:px-3 lg:pb-5 lg:pt-4">
+                <div className="mx-auto max-w-[920px] px-5">
+                  <div className="p-3">
                 <div className="flex items-center justify-between gap-3 text-[10px] font-black tracking-[0.16em]" style={{ color: PINK }}>
                   <span>PICK UP</span>
                 </div>
@@ -260,50 +307,69 @@ export function MainColumn({
                     OPEN
                   </Link>
                 </div>
-              </div>
-            </div>
-          </section>
-        )}
+                  </div>
+                </div>
+              </section>
+            )}
+          </div>
+        </div>
 
-        {/* News/Topics first (ニュース最優先から変更、Hero visual の下へ) */}
-        {contentBlocks.length > 0 && contentBlocks[0].type === "promo-section" && (
-          <FramedSection
-            id="topics"
-            title="TOPICS."
-            body="注目のプロモーションやニュースをご紹介しています。"
-            background="transparent"
-            dark={false}
-          >
-            <VerticalCardList items={contentBlocks[0].items} label="TOPICS" accent={PINK} />
-          </FramedSection>
-        )}
-
-        {/* Remaining interleaved content (skip first promo section already shown as topics) */}
-        {contentBlocks.slice(1).map((block, i) => {
-          if (block.type === "ad") {
-            return <InlineAdCard key={`ad-${block.item.id}`} ad={block.item} />;
-          }
-
-          const sectionIdx = block.index;
-          const title = sectionTitles[sectionIdx % sectionTitles.length];
-          const body = sectionBodies[sectionIdx % sectionBodies.length];
-          const sectionId = sectionIds[sectionIdx % sectionIds.length];
-          const accent = sectionIdx % 2 === 0 ? PINK : SURFACE_MUTED;
-          const label = sectionIdx % 2 === 0 ? "TOPICS" : "EVENT";
-
-          return (
+        <div className="mx-auto grid max-w-[1380px] items-start xl:grid-cols-2">
+          {/* News/Topics first (ニュース最優先から変更、Hero visual の下へ) */}
+          {contentBlocks.length > 0 && contentBlocks[0].type === "promo-section" && (
             <FramedSection
-              key={`section-${sectionIdx}`}
-              id={sectionId}
-              title={title}
-              body={body}
+              id="topics"
+              title="TOPICS"
+              body="注目のプロモーションやニュースをご紹介しています。"
               background="transparent"
-              dark={sectionIdx % 2 !== 0}
+              dark={false}
             >
-              <VerticalCardList items={block.items} label={label} accent={accent} />
+              <VerticalCardList items={contentBlocks[0].items} label="TOPICS" accent={PINK} />
             </FramedSection>
-          );
-        })}
+          )}
+
+          {/* Remaining interleaved content (skip first promo section already shown as topics) */}
+          {contentBlocks.slice(1).map((block) => {
+            if (block.type === "ad") {
+              if (block.item.id === lastAdId) {
+                return (
+                  <div key={`ad-${block.item.id}`} className="min-w-0 xl:col-span-2 xl:grid xl:grid-cols-2 xl:items-start">
+                    <div className="min-w-0 xl:col-start-2 xl:row-start-1">
+                      <InlineAdCard ad={block.item} />
+                    </div>
+                    <LatestInfoPanel />
+                  </div>
+                );
+              }
+
+              return (
+                <div key={`ad-${block.item.id}`} className="min-w-0 xl:col-start-2">
+                  <InlineAdCard ad={block.item} />
+                </div>
+              );
+            }
+
+            const sectionIdx = block.index;
+            const title = sectionTitles[sectionIdx % sectionTitles.length];
+            const body = sectionBodies[sectionIdx % sectionBodies.length];
+            const sectionId = sectionIds[sectionIdx % sectionIds.length];
+            const accent = sectionIdx % 2 === 0 ? PINK : SURFACE_MUTED;
+            const label = sectionIdx % 2 === 0 ? "TOPICS" : "EVENT";
+
+            return (
+              <FramedSection
+                key={`section-${sectionIdx}`}
+                id={sectionId}
+                title={title}
+                body={body}
+                background="transparent"
+                dark={sectionIdx % 2 !== 0}
+              >
+                <VerticalCardList items={block.items} label={label} accent={accent} />
+              </FramedSection>
+            );
+          })}
+        </div>
 
         {allPromos.length === 0 && allAds.length === 0 && (
           <div className="px-4 py-12 text-center">
@@ -313,19 +379,7 @@ export function MainColumn({
       </main>
 
       <footer id="contact" className="px-4 pb-10 pt-5 lg:px-3">
-        <div className="mx-auto max-w-[820px] overflow-hidden">
-          <div className="relative px-5 py-6">
-            <p className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>OFFICIAL SHARE</p>
-            <h2 className="mt-2 text-[clamp(32px,10vw,46px)]" style={{ ...headingEn, color: INK }}>
-              STAY
-              <br />
-              CONNECTED.
-            </h2>
-            <p className="mt-3 max-w-[28rem] text-[13px] leading-7" style={{ color: INK, opacity: 0.78 }}>
-              新着プロモ、提携店舗、イベント情報をまとめてお届けしています。
-            </p>
-          </div>
-
+        <div className="mx-auto max-w-[1380px] overflow-hidden">
           <div className="grid gap-8 px-5 py-6">
             <div>
               <div style={{ ...headingEn, color: INK, fontSize: 40 }}>banana.</div>

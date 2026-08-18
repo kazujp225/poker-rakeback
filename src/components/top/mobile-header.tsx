@@ -16,7 +16,7 @@ export function MobileHeader({
 }) {
   return (
     <header
-      className="sticky top-0 z-50 border-b lg:hidden"
+      className="fixed inset-x-0 top-0 z-50 w-full border-b lg:hidden"
       style={{ background: "rgba(11,14,17,0.95)", borderColor: BORDER, backdropFilter: "blur(14px) saturate(140%)" }}
     >
       <div className="mx-auto flex h-16 max-w-[820px] items-center justify-between px-4">
@@ -49,7 +49,7 @@ export function MobileHeader({
       </div>
 
       {menuOpen && (
-        <div className="border-t" style={{ borderColor: BORDER, background: "rgba(11,14,17,0.98)" }}>
+        <div className="max-h-[calc(100dvh-4rem)] overflow-y-auto border-t" style={{ borderColor: BORDER, background: "rgba(11,14,17,0.98)" }}>
           <div className="mx-auto max-w-[820px] px-4 py-5">
             <nav className="grid gap-2">
               {navItems.map((item) => (

@@ -5,7 +5,7 @@ import type { Promotion } from "@/lib/mock-store/types";
 
 export function InlineAdCard({ ad }: { ad: Promotion }) {
   return (
-    <section className="px-4 py-3">
+    <section className="px-4 py-3 xl:pb-4 xl:pt-12">
       <div
         className="mx-auto max-w-[760px] overflow-hidden rounded-[6px] border"
         style={{ borderColor: "rgba(255,255,255,0.06)", background: "transparent" }}

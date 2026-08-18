@@ -180,22 +180,10 @@ export default function SignupPage() {
             className="overflow-hidden rounded-[6px] border"
             style={{ borderColor: BORDER, background: "transparent" }}
           >
-            <div className="flex items-center justify-between px-5 pt-5 pb-2">
-              <div>
-                <div className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>
-                  {t("reg_form")}
-                </div>
-                <div className="mt-1 text-[13px] font-bold" style={{ opacity: 0.6 }}>
-                  ハンドルネーム・メールアドレスのみ
-                </div>
-              </div>
-            </div>
-
-            <div className="px-4 pb-5">
+            <div className="px-4 pb-5 pt-4">
               {FIELDS.map((field) => {
                 const hasError = !!errors[field.key];
                 const isFocused = focusedField === field.key;
-                const label = t(field.labelKey);
                 const placeholder = field.placeholderKey ? t(field.placeholderKey) : (field.placeholderStatic ?? "");
                 const help = field.helpKey ? t(field.helpKey) : undefined;
 
@@ -204,9 +192,6 @@ export default function SignupPage() {
                     <label className="mb-1.5 block">
                       <span className="text-[10px] font-black tracking-[0.14em]" style={{ color: hasError ? "#dc1e32" : PINK }}>
                         {field.labelEn}
-                      </span>
-                      <span className="ml-2 text-[12px] font-bold" style={{ color: INK, opacity: 0.7 }}>
-                        {label}
                       </span>
                     </label>
                     <input

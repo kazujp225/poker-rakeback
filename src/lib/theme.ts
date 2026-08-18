@@ -1,6 +1,7 @@
 /** 全画面共通のブランドカラー・タイポグラフィ定数 */
 
 export const INK = "#FFF8F6";
+export const TEXT_SECONDARY = "#D1D5DB";
 export const DARK = "#1A1A1A";
 export const PINK = "#E8192C";
 export const SURFACE_MUTED = "#374151";

@@ -183,7 +183,7 @@ export default function PointsPage() {
               POINTS
             </span>
             <h1 className="mt-3" style={{ ...headingEn, color: INK, fontSize: "clamp(32px, 10vw, 48px)" }}>
-              Points.
+              Points
             </h1>
             <p className="mt-2 text-[13px] leading-6" style={{ opacity: 0.72 }}>
               円建ての統一ポイント。最終稼働日から1年で有効期限が更新されます

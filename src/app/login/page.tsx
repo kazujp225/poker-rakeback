@@ -189,8 +189,8 @@ function LoginPageInner() {
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className="w-full rounded-[3px] border px-4 py-3 text-[14px] outline-none"
-                  style={{ borderColor: BORDER, background: "transparent", color: INK }}
+                  className="w-full rounded-[4px] border border-[#6B7280] bg-transparent px-4 py-3 text-[16px] outline-none transition-colors placeholder:text-[#8c8989] focus:border-[#E8192C] focus:ring-2 focus:ring-[#E8192C]/30"
+                  style={{ color: INK }}
                   placeholder="email@example.com"
                 />
               </div>
@@ -202,8 +202,8 @@ function LoginPageInner() {
                   type="password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="w-full rounded-[3px] border px-4 py-3 text-[14px] outline-none"
-                  style={{ borderColor: BORDER, background: "transparent", color: INK }}
+                  className="w-full rounded-[4px] border border-[#6B7280] bg-transparent px-4 py-3 text-[16px] outline-none transition-colors placeholder:text-[#8c8989] focus:border-[#E8192C] focus:ring-2 focus:ring-[#E8192C]/30"
+                  style={{ color: INK }}
                   placeholder="••••••••"
                 />
               </div>

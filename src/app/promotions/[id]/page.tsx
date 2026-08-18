@@ -11,7 +11,7 @@ import { useSession } from "next-auth/react";
 import { use, useEffect, useState, useTransition } from "react";
 import { useMockStore } from "@/lib/mock-store/provider";
 import { formatJstDate } from "@/lib/mock-store/selectors";
-import { DARK, INK, PINK, SURFACE_MUTED, headingEn, BORDER , SURFACE_SECONDARY } from "@/lib/theme";
+import { DARK, INK, PINK, SURFACE_MUTED, TEXT_SECONDARY, headingEn, BORDER, SURFACE_SECONDARY } from "@/lib/theme";
 import type { Promotion } from "@/lib/mock-store/types";
 import { submitContact } from "@/lib/actions/contact";
 import { LanguageMenu } from "@/components/language-menu";
@@ -170,14 +170,14 @@ function ContactForm({
   if (done) {
     return (
       <div className="mt-5 rounded-[3px] border p-5 text-center" style={{ borderColor: "rgba(255,248,246,0.15)", background: "rgba(255,248,246,0.04)" }}>
-        <div className="text-[11px] font-black tracking-[0.18em] mb-2" style={{ color: accent }}>SENT.</div>
+        <div className="text-[11px] font-black tracking-[0.18em] mb-2" style={{ color: accent }}>SENT</div>
         <p className="text-[14px] font-bold" style={{ color: INK }}>お問い合わせを受け付けました。</p>
-        <p className="text-[12px] mt-1" style={{ color: INK, opacity: 0.6 }}>担当者よりご連絡いたします。</p>
+        <p className="text-[12px] mt-1" style={{ color: INK, opacity: 0.82 }}>担当者よりご連絡いたします。</p>
         <button
           type="button"
           onClick={onClose}
           className="mt-4 text-[11px] font-bold underline"
-          style={{ color: INK, opacity: 0.5 }}
+          style={{ color: INK, opacity: 0.75 }}
         >
           閉じる
         </button>
@@ -190,7 +190,7 @@ function ContactForm({
       <div className="text-[10px] font-black tracking-[0.18em] mb-3" style={{ color: accent }}>CONTACT FORM</div>
 
       <div>
-        <label className="block text-[11px] font-bold mb-1" style={{ color: INK, opacity: 0.6 }}>お名前 *</label>
+        <label className="block text-[11px] font-bold mb-1" style={{ color: INK, opacity: 0.82 }}>お名前 *</label>
         <input
           required
           type="text"
@@ -202,7 +202,7 @@ function ContactForm({
       </div>
 
       <div>
-        <label className="block text-[11px] font-bold mb-1" style={{ color: INK, opacity: 0.6 }}>メールアドレス *</label>
+        <label className="block text-[11px] font-bold mb-1" style={{ color: INK, opacity: 0.82 }}>メールアドレス *</label>
         <input
           required
           type="email"
@@ -214,7 +214,7 @@ function ContactForm({
       </div>
 
       <div>
-        <label className="block text-[11px] font-bold mb-1" style={{ color: INK, opacity: 0.6 }}>お問い合わせ内容 *</label>
+        <label className="block text-[11px] font-bold mb-1" style={{ color: INK, opacity: 0.82 }}>お問い合わせ内容 *</label>
         <textarea
           required
           rows={4}
@@ -242,7 +242,7 @@ function ContactForm({
           type="button"
           onClick={onClose}
           className="h-11 px-4 text-[12px] font-bold"
-          style={{ color: INK, opacity: 0.5 }}
+          style={{ color: INK, opacity: 0.75 }}
         >
           キャンセル
         </button>
@@ -391,7 +391,7 @@ export default function PromotionDetailPage({
     : undefined;
   const bg = "transparent";
   const fg = INK;
-  const accent = item.kind === "promo" ? PINK : SURFACE_MUTED;
+  const accent = item.kind === "promo" ? PINK : TEXT_SECONDARY;
 
   return (
     <div className="min-h-screen" style={{ background: bg, color: fg }}>
@@ -401,8 +401,8 @@ export default function PromotionDetailPage({
       <section className="relative">
         <div className="mx-auto max-w-[640px] px-4 pt-8 pb-6">
           <span
-            className="font-franklin tabular-nums text-[11px] tracking-widest"
-            style={{ color: accent, fontWeight: 700 }}
+            className="font-franklin tabular-nums text-[12px] font-black tracking-widest"
+            style={{ color: accent }}
           >
             {config.indexLabel} — {config.eyebrow}
           </span>
@@ -420,8 +420,8 @@ export default function PromotionDetailPage({
           </h2>
           {item.summary && (
             <p
-              className="mt-3 text-[14px] leading-relaxed"
-              style={{ color: fg, opacity: 0.85 }}
+              className="overflow-wrap-anywhere mt-3 text-[14px] leading-relaxed"
+              style={{ color: item.kind === "ad" ? TEXT_SECONDARY : fg, opacity: item.kind === "ad" ? 1 : 0.85 }}
             >
               {item.summary}
             </p>
@@ -471,8 +471,8 @@ export default function PromotionDetailPage({
                 style={{ borderTop: idx === 0 ? undefined : "1px dashed rgba(255,248,246,0.08)" }}
               >
                 <dt
-                  className="font-franklin tabular-nums text-[11px] tracking-widest"
-                  style={{ color: accent, fontWeight: 700 }}
+                  className="font-franklin tabular-nums text-[12px] font-black tracking-widest"
+                  style={{ color: accent }}
                 >
                   {row.label}
                 </dt>
@@ -570,8 +570,8 @@ export default function PromotionDetailPage({
         {item.body && (
           <section>
             <span
-              className="font-franklin tabular-nums text-[11px] tracking-widest"
-              style={{ color: accent, fontWeight: 700 }}
+              className="font-franklin tabular-nums text-[12px] font-black tracking-widest"
+              style={{ color: accent }}
             >
               #A — DETAIL
             </span>
@@ -579,10 +579,10 @@ export default function PromotionDetailPage({
               className="mt-1 mb-3"
               style={{ ...headingEn, color: fg, fontSize: 28 }}
             >
-              ABOUT.
+              ABOUT
             </h3>
             <p
-              className="text-[14px] leading-[1.9]"
+              className={item.kind === "ad" ? "text-[16px] leading-[1.9]" : "text-[14px] leading-[1.9]"}
               style={{ whiteSpace: "pre-wrap", color: fg }}
             >
               {stripBodyMeta(item.body)}
@@ -593,8 +593,8 @@ export default function PromotionDetailPage({
         {item.terms && item.terms.length > 0 && (
           <section className="mt-10">
             <span
-              className="font-franklin tabular-nums text-[11px] tracking-widest"
-              style={{ color: accent, fontWeight: 700 }}
+              className="font-franklin tabular-nums text-[12px] font-black tracking-widest"
+              style={{ color: accent }}
             >
               #B — TERMS
             </span>
@@ -602,14 +602,14 @@ export default function PromotionDetailPage({
               className="mt-1 mb-3"
               style={{ ...headingEn, color: fg, fontSize: 28 }}
             >
-              NOTES.
+              NOTES
             </h3>
-            <ul className="space-y-2 text-[13px] leading-7">
+            <ul className={item.kind === "ad" ? "space-y-2 text-[14px] leading-7" : "space-y-2 text-[13px] leading-7"}>
               {item.terms.map((term, idx) => (
                 <li key={idx} className="flex gap-3">
                   <span
-                    className="font-franklin tabular-nums text-[11px] mt-[2px]"
-                    style={{ color: accent, fontWeight: 700 }}
+                    className="font-franklin tabular-nums text-[12px] mt-[2px] font-black"
+                    style={{ color: accent }}
                   >
                     {String(idx + 1).padStart(2, "0")}
                   </span>
@@ -692,7 +692,7 @@ export default function PromotionDetailPage({
             <ContactForm
               promotionId={item.id}
               promotionTitle={item.title}
-              accent={SURFACE_MUTED}
+              accent={TEXT_SECONDARY}
               onClose={() => setContactOpen(false)}
             />
           </div>
