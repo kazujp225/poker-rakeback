@@ -1,0 +1,14 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "incremental": false,
+    "noEmit": true
+  },
+  "include": [
+    "scripts/qa-db-guard.ts",
+    "scripts/seed-qa-data.ts",
+    "scripts/cleanup-qa-data.ts",
+    "src/generated/prisma/**/*.ts"
+  ],
+  "exclude": ["node_modules"]
+}

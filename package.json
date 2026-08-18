@@ -13,6 +13,8 @@
     "start": "next start",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
+    "typecheck:qa": "tsc -p tsconfig.qa-scripts.json",
+    "test:qa-data-safety": "PW_SKIP_SERVER=1 playwright test tests/qa-data-safety.spec.ts --reporter=line",
     "e2e": "playwright test",
     "db:generate": "prisma generate",
     "db:bootstrap": "tsx scripts/bootstrap-database.ts",
