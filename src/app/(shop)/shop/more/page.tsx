@@ -30,17 +30,17 @@ export default function ShopMorePage() {
   }, []);
 
   return (
-    <PageContainer>
+    <PageContainer className="mx-auto w-full max-w-[1200px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
       <PageHeader title="その他" description="各種管理機能" />
-      <div className="space-y-2">
+      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
         {items.map((it) => {
           const badge =
             it.href === "/shop/point-approvals" && pendingPoints > 0
               ? pendingPoints
               : null;
           return (
-            <Link key={it.href} href={it.href}>
-              <Card className="!p-4 hover:bg-[#22262E] transition-colors">
+            <Link key={it.href} href={it.href} className="block h-full">
+              <Card className="h-full border-[#2A2E36] bg-[#11151A] !p-5 transition-colors hover:border-[#4B5563] hover:bg-[#171B21]">
                 <div className="flex items-center justify-between">
                   <div>
                     <div className="font-bold text-[15px] text-[#E5E7EB]">{it.label}</div>

@@ -2,7 +2,23 @@ import { PrismaClient } from "@/generated/prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
 import pg from "pg";
 
-const globalForPrisma = globalThis as unknown as { prisma: PrismaClient };
+const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient };
+
+function getSslConfig(connectionString: string) {
+  try {
+    const { hostname, searchParams } = new URL(connectionString);
+    const sslMode = searchParams.get("sslmode");
+    const isLocal = ["localhost", "127.0.0.1", "::1"].includes(hostname);
+
+    if (sslMode === "disable" || (isLocal && !sslMode)) {
+      return false;
+    }
+  } catch {
+    // PostgreSQL will provide the actionable connection-string error.
+  }
+
+  return { rejectUnauthorized: false };
+}
 
 function createClient(): PrismaClient {
   const isProductionBuild =
@@ -20,7 +36,7 @@ function createClient(): PrismaClient {
     connectionString,
     max: 10,
     idleTimeoutMillis: 10_000,
-    ssl: { rejectUnauthorized: false },
+    ssl: getSslConfig(connectionString),
   });
   const adapter = new PrismaPg(pool);
   return new PrismaClient({
@@ -29,8 +45,29 @@ function createClient(): PrismaClient {
   });
 }
 
-export const db = globalForPrisma.prisma ?? createClient();
+let prismaClient = globalForPrisma.prisma;
 
-if (process.env.NODE_ENV !== "production") {
-  globalForPrisma.prisma = db;
+function getClient(): PrismaClient {
+  if (!prismaClient) {
+    prismaClient = createClient();
+
+    if (process.env.NODE_ENV !== "production") {
+      globalForPrisma.prisma = prismaClient;
+    }
+  }
+
+  return prismaClient;
 }
+
+// Server Action modules are loaded while Next.js prepares routes, including
+// pages that never query the database. Defer Prisma initialization until a
+// model or client method is actually used so public/mock pages can run without
+// DATABASE_URL. DB-backed operations still receive the explicit error above.
+export const db = new Proxy({} as PrismaClient, {
+  get(_target, property) {
+    const client = getClient();
+    const value = Reflect.get(client, property, client);
+
+    return typeof value === "function" ? value.bind(client) : value;
+  },
+});

@@ -67,6 +67,13 @@ function formatDateTime(value: string | Date): string {
   }).format(date);
 }
 
+function normalizePaymentCodeInput(value: string): string {
+  return value
+    .normalize("NFKC")
+    .replace(/[^0-9]/g, "")
+    .slice(0, 8);
+}
+
 export default function ShopCheckoutPage() {
   const [stage, setStage] = useState<CheckoutStage>("scan");
   const [manualCode, setManualCode] = useState("");
@@ -311,14 +318,14 @@ export default function ShopCheckoutPage() {
       : null;
 
   return (
-    <PageContainer>
+    <PageContainer className="mx-auto w-full max-w-[1200px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
       <PageHeader
         title="QR会計"
         description="プレイヤーのQRコードを読み取り、店舗サービスをポイントで決済します"
       />
 
       <ol
-        className="mb-5 grid grid-cols-5 gap-1"
+        className="mb-6 grid grid-cols-5 gap-2 lg:gap-4"
         aria-label="会計の進行状況"
       >
         {STEPS.map((item) => {
@@ -352,79 +359,89 @@ export default function ShopCheckoutPage() {
       </ol>
 
       {stage === "scan" && (
-        <div className="space-y-4">
-          <QrCodeScanner
-            active={!isLookingUp}
-            onScan={handleScannedValue}
-          />
-
-          <div className="flex items-center gap-3" aria-hidden="true">
-            <div className="h-px flex-1 bg-[#2A2E36]" />
-            <span className="text-[11px] font-bold text-[#6B7280]">
-              または受付コード
-            </span>
-            <div className="h-px flex-1 bg-[#2A2E36]" />
+        <div className="grid gap-5 lg:grid-cols-[minmax(0,1.15fr)_minmax(340px,0.85fr)] lg:items-start">
+          <div className="min-w-0 lg:max-w-[640px]">
+            <QrCodeScanner
+              active={!isLookingUp}
+              onScan={handleScannedValue}
+            />
           </div>
 
-          <form onSubmit={submitManualCode} noValidate>
-            <label
-              htmlFor="payment-code"
-              className="mb-1 block text-[14px] font-bold text-[#E5E7EB]"
-            >
-              8桁の受付コード
-            </label>
-            <div className="flex gap-2">
-              <Input
-                id="payment-code"
-                value={manualCode}
-                onChange={(event) => {
-                  setManualCode(event.target.value.replace(/\D/g, "").slice(0, 8));
-                  setLookupError(null);
-                }}
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                pattern="[0-9]{8}"
-                maxLength={8}
-                placeholder="12345678"
-                className="min-w-0 flex-1 text-center font-mono tracking-[0.22em]"
-                aria-describedby="payment-code-help"
-                disabled={isLookingUp}
-              />
-              <Button
-                type="submit"
-                className="shrink-0"
-                disabled={isLookingUp || manualCode.length !== 8}
-              >
-                {isLookingUp ? "確認中..." : "確認"}
-              </Button>
+          <div className="min-w-0 space-y-4 rounded-[4px] border border-[#2A2E36] bg-[#11151A] p-4 sm:p-5">
+            <div className="flex items-center gap-3" aria-hidden="true">
+              <div className="h-px flex-1 bg-[#2A2E36]" />
+              <span className="text-[12px] font-bold text-[#9CA3AF]">
+                受付コードで確認
+              </span>
+              <div className="h-px flex-1 bg-[#2A2E36]" />
             </div>
-            <p
-              id="payment-code-help"
-              className="mt-1 text-[12px] text-[#6B7280]"
-            >
-              カメラが使えない場合も、いつでも手入力できます
-            </p>
-          </form>
 
-          {lookupError && (
-            <Alert tone="danger" title="プレイヤーを確認できません">
-              <p>{lookupError}</p>
-            </Alert>
-          )}
+            <form onSubmit={submitManualCode} noValidate>
+              <label
+                htmlFor="payment-code"
+                className="mb-2 block text-[14px] font-bold text-[#E5E7EB]"
+              >
+                8桁の受付コード
+              </label>
+              <div className="flex gap-2">
+                <Input
+                  id="payment-code"
+                  type="text"
+                  value={manualCode}
+                  onChange={(event) => {
+                    setManualCode(normalizePaymentCodeInput(event.target.value));
+                    setLookupError(null);
+                  }}
+                  inputMode="numeric"
+                  enterKeyHint="done"
+                  autoComplete="one-time-code"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  pattern="[0-9]*"
+                  placeholder="12345678"
+                  className="min-w-0 flex-1 text-center font-mono tracking-[0.22em]"
+                  aria-describedby="payment-code-help"
+                  disabled={isLookingUp}
+                />
+                <Button
+                  type="submit"
+                  className="shrink-0"
+                  disabled={isLookingUp || manualCode.length !== 8}
+                >
+                  {isLookingUp ? "確認中..." : "確認"}
+                </Button>
+              </div>
+              <div
+                id="payment-code-help"
+                className="mt-2 flex items-start justify-between gap-3 text-[12px] leading-5 text-[#9CA3AF]"
+              >
+                <span>全角数字・貼り付けにも対応しています</span>
+                <span className="shrink-0 tabular-nums" aria-live="polite">
+                  {manualCode.length}/8
+                </span>
+              </div>
+            </form>
 
-          <RecentPurchases
-            purchases={recentPurchases}
-            isLoading={isLoadingShopData}
-            onVoid={(purchase) => {
-              setVoidTarget(purchase);
-              setVoidReason("");
-            }}
-          />
+            {lookupError && (
+              <Alert tone="danger" title="プレイヤーを確認できません">
+                <p>{lookupError}</p>
+              </Alert>
+            )}
+
+            <RecentPurchases
+              purchases={recentPurchases}
+              isLoading={isLoadingShopData}
+              onVoid={(purchase) => {
+                setVoidTarget(purchase);
+                setVoidReason("");
+              }}
+            />
+          </div>
         </div>
       )}
 
       {stage === "player" && player && (
-        <div className="space-y-4">
+        <div className="mx-auto max-w-[760px] space-y-4">
           <Card className="border-[#2A2E36] !p-5">
             <p className="text-[11px] font-black tracking-[0.12em] text-[#E8192C]">
               PLAYER
@@ -471,7 +488,7 @@ export default function ShopCheckoutPage() {
       )}
 
       {stage === "product" && player && (
-        <div className="space-y-4">
+        <div className="space-y-5">
           <CompactPlayerCard player={player} onGrant={openGrant} />
 
           <div>
@@ -500,7 +517,7 @@ export default function ShopCheckoutPage() {
               </Link>
             </Card>
           ) : (
-            <div className="space-y-3">
+            <div className="grid gap-3 md:grid-cols-2">
               {activeProducts.map((product) => {
                 const outOfStock =
                   product.stockQuantity !== null && product.stockQuantity <= 0;
@@ -586,7 +603,7 @@ export default function ShopCheckoutPage() {
       )}
 
       {stage === "confirm" && player && selectedProduct && (
-        <div className="space-y-4">
+        <div className="mx-auto max-w-[760px] space-y-4">
           <Card className="border-[#2A2E36] !p-0 overflow-hidden">
             <div className="border-b border-[#2A2E36] p-4">
               <p className="text-[11px] font-bold text-[#9CA3AF]">プレイヤー</p>
@@ -675,7 +692,7 @@ export default function ShopCheckoutPage() {
       )}
 
       {stage === "success" && receipt && (
-        <div className="space-y-4">
+        <div className="mx-auto max-w-[760px] space-y-4">
           <Card className="border-[#00963c] !p-6 text-center">
             <div
               className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#00963c] text-[32px] font-black text-white"

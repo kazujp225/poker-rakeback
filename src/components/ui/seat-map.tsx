@@ -88,6 +88,7 @@ export function SeatMap({
   onSelect,
   breakLabel = "休憩",
   allowOccupied = false,
+  maxWidth = 480,
 }: {
   seatCount: number;
   seats?: SeatInfo[];
@@ -96,6 +97,8 @@ export function SeatMap({
   breakLabel?: string;
   /** trueにすると占有席もタップ可能（スタッフ管理画面用） */
   allowOccupied?: boolean;
+  /** 座席図の最大幅。広い管理画面では大きく表示する */
+  maxWidth?: number;
 }) {
   const positions = getPositions(seatCount);
 
@@ -106,7 +109,7 @@ export function SeatMap({
     }));
 
   return (
-    <div className="relative mx-auto w-full" style={{ maxWidth: 480, aspectRatio: "16 / 10" }}>
+    <div className="relative mx-auto w-full" style={{ maxWidth, aspectRatio: "16 / 10" }}>
       {/* Dealer (top-center, outside table) */}
       <div
         className="absolute left-1/2 -translate-x-1/2 flex items-center justify-center rounded-full border-2"

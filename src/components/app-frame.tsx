@@ -31,6 +31,7 @@ type AppFrameProps = {
   readonly variant?: "default" | "admin-console";
   readonly adminNavigation?: readonly AdminNavGroup[];
   readonly navStatus?: React.ReactNode;
+  readonly contentWidth?: "default" | "wide";
 };
 
 function isRouteActive(pathname: string | null, href: string) {
@@ -46,9 +47,12 @@ export function AppFrame({
   variant = "default",
   adminNavigation = [],
   navStatus,
+  contentWidth = "default",
 }: AppFrameProps) {
   const pathname = usePathname();
   const { t } = useI18n();
+  const contentWidthClass = contentWidth === "wide" ? "max-w-[1200px]" : "max-w-[560px]";
+  const navWidthClass = contentWidth === "wide" ? "max-w-[900px]" : "max-w-[560px]";
 
   if (variant === "admin-console") {
     return (
@@ -150,7 +154,7 @@ export function AppFrame({
         className="relative z-30 shrink-0 border-b"
         style={{ borderColor: BORDER, background: "rgba(11,14,17,0.95)" }}
       >
-        <div className="mx-auto flex h-14 max-w-[560px] items-center justify-between px-4">
+        <div className={`mx-auto flex h-14 w-full ${contentWidthClass} items-center justify-between px-4 sm:px-6`}>
           <Link href={logoHref} className="flex items-center gap-2.5">
             <span
               className="flex h-7 w-7 items-center justify-center rounded-full border text-[9px] font-bold tracking-[0.08em]"
@@ -172,7 +176,7 @@ export function AppFrame({
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-[560px] min-h-0 flex-1 overflow-y-auto overscroll-y-contain scroll-pb-24">
+      <main className={`mx-auto w-full ${contentWidthClass} min-h-0 flex-1 overflow-y-auto overscroll-y-contain scroll-pb-24`}>
         {children}
 
         {/* デザイン選びリンク（フッター） */}
@@ -203,7 +207,7 @@ export function AppFrame({
         }}
       >
         <div
-          className="mx-auto grid max-w-[560px] overflow-x-auto overscroll-x-contain"
+          className={`mx-auto grid ${navWidthClass} overflow-x-auto overscroll-x-contain`}
           style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(44px, 1fr))` }}
         >
           {tabs.map((t) => {

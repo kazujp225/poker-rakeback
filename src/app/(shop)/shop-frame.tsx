@@ -89,9 +89,10 @@ export function ShopFrame({ children }: { children: React.ReactNode }) {
       tabs={mustChange ? [] : tabs}
       logoText={t("shop")}
       logoHref={mustChange ? "#" : "/shop/dashboard"}
+      contentWidth="wide"
       headerRight={
         <>
-          <div className="text-right">
+          <div className="hidden text-right lg:block">
             <div className="text-[10px] font-black" style={{ color: PINK }}>{user.name}</div>
           </div>
           <button

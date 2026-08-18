@@ -123,7 +123,7 @@ export default function ShopPointApprovalsPage() {
   }
 
   return (
-    <PageContainer>
+    <PageContainer className="mx-auto w-full max-w-[1200px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
       <PageHeader
         title="ポイント承認"
         description="自店舗セッションに紐づく保留中のポイント付与を確認・承認します"
@@ -132,6 +132,7 @@ export default function ShopPointApprovalsPage() {
             <Button
               size="sm"
               variant="ghost"
+              className="min-h-11"
               disabled={selectedIds.size === 0 || isLoading || isProcessing}
               onClick={() => setBulkAction("reject")}
             >
@@ -139,6 +140,7 @@ export default function ShopPointApprovalsPage() {
             </Button>
             <Button
               size="sm"
+              className="min-h-11"
               disabled={selectedIds.size === 0 || isLoading || isProcessing}
               onClick={() => setBulkAction("approve")}
             >
@@ -149,12 +151,12 @@ export default function ShopPointApprovalsPage() {
       />
 
       {isLoading ? (
-        <Card>
-          <p className="text-[14px] text-[#6B7280]">読み込み中...</p>
+        <Card className="border-[#2A2E36] bg-[#11151A] !p-8 text-center">
+          <p className="text-[14px] text-[#9CA3AF]">読み込み中...</p>
         </Card>
       ) : sortedEntries.length === 0 ? (
-        <Card>
-          <p className="text-[14px] text-[#6B7280]">保留中のポイント付与はありません。</p>
+        <Card className="border-[#2A2E36] bg-[#11151A] !p-8 text-center">
+          <p className="text-[14px] text-[#9CA3AF]">保留中のポイント付与はありません。</p>
         </Card>
       ) : (
         <DataTable paginated stickyActions>

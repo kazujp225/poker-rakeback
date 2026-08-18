@@ -58,9 +58,9 @@ function StatCard({
       ? "text-[#FBBF24]"
       : "text-[#9CA3AF]";
   return (
-    <Card className="!p-3">
-      <div className="text-[11px] text-[#6B7280]">{label}</div>
-      <div className={`text-[24px] font-bold tabular-nums ${color}`}>{value}</div>
+    <Card className="border-[#2A2E36] bg-[#11151A] !p-4 sm:!p-5">
+      <div className="text-[13px] font-medium text-[#9CA3AF]">{label}</div>
+      <div className={`mt-1 text-[28px] font-bold tabular-nums lg:text-[32px] ${color}`}>{value}</div>
     </Card>
   );
 }
@@ -288,14 +288,15 @@ export default function ShopDashboardPage() {
   const pickedSession = picked?.session;
 
   return (
-    <PageContainer>
-      <div className="mb-4 flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <PageContainer className="mx-auto w-full max-w-[1200px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+      <div className="mb-6 flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <PageHeader title={t("floor_title")} description={t("floor_desc")} />
         <button
           type="button"
           onClick={() => void refreshFloor()}
-          disabled={refreshing}
-          className="h-11 w-full shrink-0 rounded border border-[#374151] px-3 text-[13px] font-bold text-[#E5E7EB] transition active:scale-[0.98] active:bg-[#22262E] hover:border-[#6B7280] hover:text-white disabled:opacity-50 sm:h-10 sm:w-auto"
+          disabled={refreshing || isPending}
+          aria-busy={refreshing}
+          className="min-h-11 w-full shrink-0 rounded-[3px] border border-[#3A404A] px-4 text-[14px] font-bold text-[#D1D5DB] transition-colors hover:border-[#6B7280] hover:bg-[#171B21] hover:text-white active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
           aria-live="polite"
         >
           ↻ {refreshing ? "更新中..." : t("refresh")}
@@ -303,25 +304,27 @@ export default function ShopDashboardPage() {
       </div>
 
       {/* サマリカード */}
-      <div className="mb-4 grid grid-cols-3 gap-2 sm:gap-3">
+      <div className="mb-5 grid grid-cols-3 gap-2 sm:gap-3 lg:gap-4">
         <StatCard label={t("active_status")} value={countActive} tone="info" />
         <StatCard label={t("break_status")} value={countBreak} tone="warning" />
         <StatCard label={t("empty_seat")} value={emptySeats} tone="neutral" />
       </div>
 
-
-      <div className="space-y-4">
+      <div className="space-y-5">
         {/* テーブルタブ */}
-        <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-2 sm:mx-0 sm:flex-wrap sm:px-0">
+        <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-2 sm:mx-0 sm:flex-wrap sm:px-0" role="tablist" aria-label="テーブル選択">
           {tables.map((t) => {
             const active = t.id === selectedTableId;
             const count = t.sessions.length;
             return (
               <button
                 key={t.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
                 onClick={() => setSelectedTableId(t.id)}
                 className={
-                  "h-10 shrink-0 rounded-[2px] border px-3 text-[13px] whitespace-nowrap " +
+                  "h-11 flex-shrink-0 whitespace-nowrap rounded-[3px] border px-4 text-[14px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B72E8] " +
                   (active
                     ? "bg-[#1E2A4A] border-[#3B72E8] text-[#93B5FF] font-bold"
                     : "bg-transparent border-[#2A2E36] text-[#E5E7EB]")
@@ -336,73 +339,77 @@ export default function ShopDashboardPage() {
           })}
         </div>
 
-        {/* 座席マップ */}
-        <Card>
-          <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="min-w-0">
-              <h3 className="text-[16px] font-bold">{selectedTable?.name ?? "-"}</h3>
-              <span className="text-[12px] font-bold text-[#93B5FF]">{selectedTable?.rateLabel ?? "レート未設定"}</span>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-[11px] text-[#6B7280]">
-                {selectedTable?.sessions.length ?? 0}/{selectedTable?.seatCount ?? 0} {t("seated")}
-              </span>
-              <Button
-                size="sm"
-                variant="secondary"
-                className="flex-1 sm:flex-none"
-                onClick={() => setAddSeatOpen(true)}
-                disabled={!selectedTable || selectedTable.seatCount >= 20}
-              >
-                ＋ 席を追加する
-              </Button>
-              <Button
-                size="sm"
-                variant="secondary"
-                className="flex-1 sm:flex-none"
-                onClick={() => setRemoveSeatOpen(true)}
-                disabled={
-                  !selectedTable ||
-                  selectedTable.seatCount <= 1 ||
-                  isLastSeatOccupied
-                }
-                title={
-                  isLastSeatOccupied
-                    ? `席 #${lastSeatNo} は使用中のため減らせません`
-                    : undefined
-                }
-              >
-                − 席を減らす
-              </Button>
-            </div>
-          </div>
-          <SeatMap
-            seatCount={selectedTable?.seatCount ?? 9}
-            seats={selectedSeats}
-            breakLabel={t("break")}
-            allowOccupied
-            onSelect={(seatNo) => {
-              const ses = selectedTable?.sessions.find((s) => s.currentSeatNo === seatNo);
-              setPicked({ tableId: selectedTableId, seatNo, session: ses });
-            }}
-          />
-        </Card>
+        {selectedTable ? (
+          <div className="grid gap-5 lg:grid-cols-[minmax(0,1.35fr)_minmax(300px,0.65fr)] lg:items-start">
+            {/* 座席マップ */}
+            <Card className="border-[#2A2E36] bg-[#11151A] !p-4 sm:!p-6">
+              <div className="mb-5 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="min-w-0">
+                  <h2 className="text-[20px] font-bold text-[#F3F4F6]">{selectedTable.name}</h2>
+                  <p className="mt-1 text-[12px] font-bold text-[#93B5FF]">
+                    {selectedTable.rateLabel ?? "レート未設定"}
+                  </p>
+                  <p className="mt-1 text-[13px] text-[#9CA3AF]">
+                    {selectedTable.sessions.length}/{selectedTable.seatCount} {t("seated")}・席を選択して操作
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    className="min-h-11"
+                    onClick={() => setAddSeatOpen(true)}
+                    disabled={selectedTable.seatCount >= 20}
+                  >
+                    ＋ 席を追加
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    className="min-h-11"
+                    onClick={() => setRemoveSeatOpen(true)}
+                    disabled={selectedTable.seatCount <= 1 || isLastSeatOccupied}
+                    title={
+                      isLastSeatOccupied
+                        ? `席 #${lastSeatNo} は使用中のため減らせません`
+                        : undefined
+                    }
+                  >
+                    − 席を減らす
+                  </Button>
+                </div>
+              </div>
+              <SeatMap
+                seatCount={selectedTable.seatCount}
+                seats={selectedSeats}
+                breakLabel={t("break")}
+                allowOccupied
+                maxWidth={640}
+                onSelect={(seatNo) => {
+                  const ses = selectedTable.sessions.find((s) => s.currentSeatNo === seatNo);
+                  setPicked({ tableId: selectedTableId, seatNo, session: ses });
+                }}
+              />
+            </Card>
 
-        {/* アクティブセッション一覧（テキスト） */}
-        {selectedTable && selectedTable.sessions.length > 0 && (
-          <Card>
-            <h3 className="text-[13px] font-bold text-[#9CA3AF] mb-3">{t("seated_players")}</h3>
-            <div className="space-y-2">
-              {selectedTable.sessions
-                .sort((a, b) => (a.currentSeatNo ?? 0) - (b.currentSeatNo ?? 0))
-                .map((s) => {
-                  const elapsed = now - new Date(s.startedAt).getTime();
-                  return (
+            {/* アクティブセッション一覧（テキスト） */}
+            <Card className="border-[#2A2E36] bg-[#11151A] !p-4 sm:!p-5">
+              <div className="mb-4">
+                <h2 className="text-[16px] font-bold text-[#E5E7EB]">{t("seated_players")}</h2>
+                <p className="mt-1 text-[12px] text-[#9CA3AF]">プレイヤーを選択して席操作を開きます</p>
+              </div>
+              {selectedTable.sessions.length > 0 ? (
+                <div className="space-y-2">
+                  {[...selectedTable.sessions]
+                    .sort((a, b) => (a.currentSeatNo ?? 0) - (b.currentSeatNo ?? 0))
+                    .map((s) => {
+                      const elapsed = now - new Date(s.startedAt).getTime();
+                      return (
                     <button
                       key={s.id}
                       type="button"
                       onClick={() => setPicked({ tableId: selectedTableId, seatNo: s.currentSeatNo ?? 0, session: s })}
-                      className="w-full flex items-center gap-3 p-2.5 rounded-[3px] border border-[#2A2E36] hover:border-[#3B72E8] transition-colors text-left"
+                      className="flex min-h-14 w-full items-center gap-3 rounded-[3px] border border-[#2A2E36] p-3 text-left transition-colors hover:border-[#3B72E8] hover:bg-[#171B21] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B72E8]"
                     >
                       <div
                         className="flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center text-[12px] font-bold"
@@ -414,8 +421,8 @@ export default function ShopDashboardPage() {
                         {s.currentSeatNo}
                       </div>
                       <div className="flex-1 min-w-0">
-                        <div className="text-[13px] font-bold truncate">{s.playerName}</div>
-                        <div className="text-[11px] text-[#6B7280]">
+                        <div className="truncate text-[14px] font-bold text-[#F3F4F6]">{s.playerName}</div>
+                        <div className="mt-0.5 text-[12px] text-[#9CA3AF]">
                           {s.currentRateLabel} · {formatDuration(elapsed, t("hours"), t("minutes"))}
                         </div>
                       </div>
@@ -435,9 +442,19 @@ export default function ShopDashboardPage() {
                         )}
                       </div>
                     </button>
-                  );
-                })}
-            </div>
+                      );
+                    })}
+                </div>
+              ) : (
+                <div className="flex min-h-40 items-center justify-center rounded-[3px] border border-dashed border-[#343A43] px-6 text-center">
+                  <p className="text-[14px] leading-6 text-[#9CA3AF]">このテーブルに着席中のプレイヤーはいません。</p>
+                </div>
+              )}
+            </Card>
+          </div>
+        ) : (
+          <Card className="border-[#2A2E36] bg-[#11151A] !p-8 text-center">
+            <p className="text-[14px] text-[#9CA3AF]">表示できるテーブルがありません。</p>
           </Card>
         )}
       </div>

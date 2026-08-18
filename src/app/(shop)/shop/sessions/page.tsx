@@ -71,10 +71,10 @@ export default function ShopSessionsPage() {
   }, [allSessions, statusFilter, dateFrom, dateTo]);
 
   return (
-    <PageContainer>
+    <PageContainer className="mx-auto w-full max-w-[1200px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
       <PageHeader title="稼働履歴" description="自店舗で発生したセッションの一覧。詳細から稼働情報とタイムラインを確認できます" />
 
-      <Card className="mb-4 !p-3">
+      <Card className="mb-5 border-[#2A2E36] bg-[#11151A] !p-4 sm:!p-5">
         <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
           <div>
             <label className="block text-[12px] font-bold text-[#9CA3AF] mb-1">ステータス</label>
@@ -120,12 +120,12 @@ export default function ShopSessionsPage() {
         <DataTable paginated stickyActions>
           <THead>
             <TR>
-              <TH>プレイヤー</TH>
-              <TH>レート</TH>
-              <TH>開始</TH>
-              <TH>合計時間（稼働 / 休憩）</TH>
-              <TH>ステータス</TH>
-              <TH className="text-right">操作</TH>
+              <TH><span className="relative top-0.5">プレイヤー</span></TH>
+              <TH><span className="relative top-0.5">レート</span></TH>
+              <TH><span className="relative top-0.5">開始</span></TH>
+              <TH><span className="relative top-0.5">合計時間（稼働 / 休憩）</span></TH>
+              <TH><span className="relative top-0.5">ステータス</span></TH>
+              <TH className="text-right"><span className="relative top-0.5">操作</span></TH>
             </TR>
           </THead>
           <TBody>
