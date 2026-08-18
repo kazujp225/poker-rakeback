@@ -1,12 +1,10 @@
 "use server"
 
-import bcrypt from "bcryptjs"
 import { z } from "zod"
 import { db } from "@/lib/db"
 import { requireAuth } from "@/lib/auth/require-role"
 import {
   zDateOfBirth,
-  zPassword,
 } from "@/lib/validations/common"
 
 export async function getMyPlayerProfile() {
@@ -32,7 +30,6 @@ export async function getMyPlayerProfile() {
 
 const initialRegistrationSchema = z.object({
   dateOfBirth: zDateOfBirth,
-  password: z.string().optional(),
   phone: z.string().trim().max(32, "電話番号は32文字以内").optional(),
 })
 
@@ -46,17 +43,16 @@ export async function completeInitialRegistration(formData: FormData): Promise<A
     return { success: false, error: "この操作の権限がありません" }
   }
 
-  const player = await db.player.findUnique({
+  const playerExists = await db.player.findUnique({
     where: { id: user.id },
-    select: { dateOfBirth: true },
+    select: { id: true },
   })
-  if (!player) {
+  if (!playerExists) {
     return { success: false, error: "プレイヤーが見つかりません" }
   }
 
   const raw = {
     dateOfBirth: formData.get("dateOfBirth"),
-    password: formData.get("password"),
     phone: formData.get("phone") || undefined,
   }
 
@@ -70,27 +66,11 @@ export async function completeInitialRegistration(formData: FormData): Promise<A
     return { success: false, error: "入力内容を確認してください", fieldErrors }
   }
 
-  const password = parsed.data.password?.trim() ?? ""
-  const fieldErrors: Record<string, string> = {}
-  const isInitialIncomplete = !player.dateOfBirth
-  if (isInitialIncomplete || password.length > 0) {
-    const passwordResult = zPassword.safeParse(password)
-    if (!passwordResult.success) {
-      fieldErrors.password = passwordResult.error.issues[0]?.message ?? "パスワードを確認してください"
-    }
-  }
-  if (Object.keys(fieldErrors).length > 0) {
-    return { success: false, error: "入力内容を確認してください", fieldErrors }
-  }
-
-  const passwordHash = password.length > 0 ? await bcrypt.hash(password, 12) : undefined
-
   await db.player.update({
     where: { id: user.id },
     data: {
       dateOfBirth: parsed.data.dateOfBirth,
       phone: parsed.data.phone?.trim() || null,
-      ...(passwordHash ? { passwordHash } : {}),
     },
   })
 

@@ -30,12 +30,26 @@ const statusLabel: Record<string, string> = {
   active: "稼働中", on_break: "休憩中", completed: "完了", force_closed: "強制終了",
 };
 
+function jstDateBoundary(value: string, endOfDay = false): number {
+  return new Date(`${value}T${endOfDay ? "23:59:59.999" : "00:00:00.000"}+09:00`).getTime();
+}
+
 export default function ShopSessionsPage() {
   const [allSessions, setAllSessions] = useState<SessionRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState("all");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
+
+  function changeDateFrom(value: string) {
+    setDateFrom(value);
+    if (value && dateTo && value > dateTo) setDateTo(value);
+  }
+
+  function changeDateTo(value: string) {
+    setDateTo(value);
+    if (value && dateFrom && value < dateFrom) setDateFrom(value);
+  }
 
   useEffect(() => {
     fetch("/api/sessions/shop-list")
@@ -49,15 +63,16 @@ export default function ShopSessionsPage() {
     return allSessions
       .filter((s) => statusFilter === "all" || s.status === statusFilter)
       .filter((s) => {
-        if (dateFrom && new Date(s.startedAt).getTime() < new Date(dateFrom).getTime()) return false;
-        if (dateTo && new Date(s.startedAt).getTime() > new Date(dateTo).getTime() + 24 * 3600 * 1000 - 1) return false;
+        const startedAt = new Date(s.startedAt).getTime();
+        if (dateFrom && startedAt < jstDateBoundary(dateFrom)) return false;
+        if (dateTo && startedAt > jstDateBoundary(dateTo, true)) return false;
         return true;
       });
   }, [allSessions, statusFilter, dateFrom, dateTo]);
 
   return (
     <PageContainer>
-      <PageHeader title="稼働履歴" description="自店舗で発生したセッションの一覧。詳細からタイムライン確認・編集が可能です" />
+      <PageHeader title="稼働履歴" description="自店舗で発生したセッションの一覧。詳細から稼働情報とタイムラインを確認できます" />
 
       <Card className="mb-4 !p-3">
         <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
@@ -73,11 +88,23 @@ export default function ShopSessionsPage() {
           </div>
           <div>
             <label className="block text-[12px] font-bold text-[#9CA3AF] mb-1">開始日（以降）</label>
-            <Input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} />
+            <Input
+              type="date"
+              value={dateFrom}
+              max={dateTo || undefined}
+              onChange={(e) => changeDateFrom(e.target.value)}
+              aria-label="開始日（以降）"
+            />
           </div>
           <div>
             <label className="block text-[12px] font-bold text-[#9CA3AF] mb-1">開始日（以前）</label>
-            <Input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} />
+            <Input
+              type="date"
+              value={dateTo}
+              min={dateFrom || undefined}
+              onChange={(e) => changeDateTo(e.target.value)}
+              aria-label="開始日（以前）"
+            />
           </div>
           <div className="flex items-end">
             <Button variant="ghost" onClick={() => { setStatusFilter("all"); setDateFrom(""); setDateTo(""); }}>

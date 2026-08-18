@@ -120,6 +120,7 @@ const tableSchema = z.object({
   name: z.string().min(1).max(100),
   seatCount: z.number().int().min(2).max(20).default(9),
   sortOrder: z.number().int().min(0).default(0),
+  rateOptionId: z.string().min(1),
 })
 
 export async function createTable(
@@ -129,8 +130,24 @@ export async function createTable(
   const parsed = tableSchema.safeParse(input)
   if (!parsed.success) return { success: false, error: "入力内容を確認してください" }
 
-  const table = await db.pokerTable.create({ data: parsed.data })
-  return { success: true, data: { id: table.id } }
+  try {
+    const rate = await db.rateOption.findFirst({
+      where: {
+        id: parsed.data.rateOptionId,
+        roomId: parsed.data.roomId,
+        status: "active",
+      },
+      select: { id: true },
+    })
+    if (!rate) {
+      return { success: false, error: "この店舗で利用できる固定レートを選択してください" }
+    }
+
+    const table = await db.pokerTable.create({ data: parsed.data })
+    return { success: true, data: { id: table.id } }
+  } catch {
+    return { success: false, error: "テーブルの作成に失敗しました" }
+  }
 }
 
 export async function getTables(roomId: string) {
@@ -138,6 +155,7 @@ export async function getTables(roomId: string) {
 
   return db.pokerTable.findMany({
     where: { roomId },
+    include: { rateOption: true },
     orderBy: { sortOrder: "asc" },
   })
 }
@@ -145,11 +163,15 @@ export async function getTables(roomId: string) {
 export async function updateTable(
   id: string,
   roomId: string,
-  input: { name?: string; seatCount?: number; sortOrder?: number; status?: string },
+  input: { name?: string; seatCount?: number; sortOrder?: number; status?: string; rateOptionId?: string },
 ): Promise<ActionResult> {
   await requireShopContext(roomId)
   try {
-    await db.pokerTable.update({ where: { id }, data: input })
+    if (input.rateOptionId) {
+      const rate = await db.rateOption.findFirst({ where: { id: input.rateOptionId, roomId, status: "active" }, select: { id: true } })
+      if (!rate) return { success: false, error: "この店舗で利用できるレートを選択してください" }
+    }
+    await db.pokerTable.updateMany({ where: { id, roomId }, data: input })
     return { success: true, data: undefined }
   } catch {
     return { success: false, error: "テーブルの更新に失敗しました" }
@@ -220,7 +242,21 @@ export async function getAdminRateOptions(roomIds?: string[]) {
 export async function archiveRateOption(id: string, roomId: string): Promise<ActionResult> {
   await requireShopContext(roomId)
   try {
-    await db.rateOption.update({ where: { id }, data: { status: "archived" } })
+    const assignedTable = await db.pokerTable.findFirst({
+      where: { roomId, rateOptionId: id, status: "active" },
+      select: { name: true },
+    })
+    if (assignedTable) {
+      return {
+        success: false,
+        error: `「${assignedTable.name}」で使用中です。先にテーブルの固定レートを変更してください`,
+      }
+    }
+    const updated = await db.rateOption.updateMany({
+      where: { id, roomId },
+      data: { status: "archived" },
+    })
+    if (updated.count !== 1) return { success: false, error: "レートが見つかりません" }
     return { success: true, data: undefined }
   } catch {
     return { success: false, error: "レートのアーカイブに失敗しました" }

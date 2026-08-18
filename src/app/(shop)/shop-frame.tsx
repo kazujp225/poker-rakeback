@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useEffect, useTransition } from "react";
+import { useState, useEffect, useRef, useTransition } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@/lib/hooks/use-auth";
 import { INK, PINK, BORDER, inputCls } from "@/lib/theme";
 import { AppFrame, UnauthenticatedMessage } from "@/components/app-frame";
@@ -11,6 +12,10 @@ import { useI18n } from "@/lib/i18n";
 
 export function ShopFrame({ children }: { children: React.ReactNode }) {
   const { user, isAuthenticated, isLoading, signOut } = useAuth();
+  const pathname = usePathname();
+  const router = useRouter();
+  const currentShopPathRef = useRef<string | null>(null);
+  const previousShopPathRef = useRef<string | null>(null);
   const [mounted, setMounted] = useState(false);
   const { state, setState } = useMockStore();
   const { locale, t } = useI18n();
@@ -25,6 +30,14 @@ export function ShopFrame({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     setMounted(true);
   }, []);
+
+  useEffect(() => {
+    const previousPath = currentShopPathRef.current;
+    if (previousPath && previousPath !== pathname && previousPath.startsWith("/shop/")) {
+      previousShopPathRef.current = previousPath;
+    }
+    currentShopPathRef.current = pathname;
+  }, [pathname]);
 
   if (!mounted || isLoading) {
     return (
@@ -52,6 +65,25 @@ export function ShopFrame({ children }: { children: React.ReactNode }) {
     }));
   };
 
+  const handleBack = () => {
+    if (previousShopPathRef.current) {
+      router.back();
+      return;
+    }
+
+    try {
+      const referrer = new URL(document.referrer);
+      if (referrer.origin === window.location.origin && referrer.pathname.startsWith("/shop/")) {
+        router.back();
+        return;
+      }
+    } catch {
+      // 直リンクや外部サイトからの遷移では店舗トップへ戻す。
+    }
+
+    router.push("/shop/dashboard");
+  };
+
   return (
     <AppFrame
       tabs={mustChange ? [] : tabs}
@@ -76,7 +108,23 @@ export function ShopFrame({ children }: { children: React.ReactNode }) {
       {mustChange ? (
         <ForceChangePasswordForm staffId={user.id} onSuccess={handlePasswordSuccess} />
       ) : (
-        children
+        <>
+          {pathname !== "/shop/dashboard" && (
+            <div className="px-4 pt-3 sm:pt-4">
+              <button
+                type="button"
+                onClick={handleBack}
+                aria-label="前の画面に戻る"
+                className="inline-flex min-h-11 items-center gap-2 rounded-full border px-4 py-2 text-[13px] font-bold transition-[background-color,transform] hover:bg-white/[0.06] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF4F87] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0B0E11] motion-reduce:transition-none"
+                style={{ borderColor: BORDER, color: INK }}
+              >
+                <span aria-hidden="true" className="text-[16px] leading-none">←</span>
+                <span>戻る</span>
+              </button>
+            </div>
+          )}
+          {children}
+        </>
       )}
     </AppFrame>
   );

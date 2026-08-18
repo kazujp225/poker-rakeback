@@ -24,7 +24,10 @@ test("プレイヤーQRを店舗が読み取り、商品をポイントで即時
 
   try {
     await login(playerPage, "taro@example.com");
-    await playerPage.waitForURL(/\/player\/home/, { timeout: 15_000 });
+    await playerPage.waitForURL(/\/player\/home/, {
+      waitUntil: "commit",
+      timeout: 15_000,
+    });
     await playerPage.goto("/player/pay");
 
     await expect(
@@ -37,7 +40,10 @@ test("プレイヤーQRを店舗が読み取り、商品をポイントで即時
     const shortCode = (await codeButton.innerText()).replace(/\s/g, "");
 
     await login(shopPage, "staff@solaire.ph");
-    await shopPage.waitForURL(/\/shop\/dashboard/, { timeout: 15_000 });
+    await shopPage.waitForURL(/\/shop\/dashboard/, {
+      waitUntil: "commit",
+      timeout: 15_000,
+    });
     await shopPage.goto("/shop/checkout");
 
     await shopPage.locator("#payment-code").fill(shortCode);
@@ -83,7 +89,10 @@ test("プレイヤーQRを店舗が読み取り、商品をポイントで即時
     ).toBeVisible({ timeout: 15_000 });
 
     await login(adminPage, "admin@example.com");
-    await adminPage.waitForURL(/\/admin\/dashboard/, { timeout: 15_000 });
+    await adminPage.waitForURL(/\/admin\/dashboard/, {
+      waitUntil: "commit",
+      timeout: 15_000,
+    });
     await adminPage.goto("/admin/point-purchases");
     const purchaseRow = adminPage
       .getByRole("row")
@@ -136,7 +145,10 @@ test("店舗がプレイヤーQRを確認してポイントを即時付与でき
 
   try {
     await login(playerPage, "taro@example.com");
-    await playerPage.waitForURL(/\/player\/home/, { timeout: 15_000 });
+    await playerPage.waitForURL(/\/player\/home/, {
+      waitUntil: "commit",
+      timeout: 15_000,
+    });
     await playerPage.goto("/player/pay");
     const codeButton = playerPage.getByRole("button", {
       name: "受付コードをコピー",
@@ -145,7 +157,10 @@ test("店舗がプレイヤーQRを確認してポイントを即時付与でき
     const shortCode = (await codeButton.innerText()).replace(/\s/g, "");
 
     await login(shopPage, "staff@solaire.ph");
-    await shopPage.waitForURL(/\/shop\/dashboard/, { timeout: 15_000 });
+    await shopPage.waitForURL(/\/shop\/dashboard/, {
+      waitUntil: "commit",
+      timeout: 15_000,
+    });
     await shopPage.goto("/shop/checkout");
     await shopPage.locator("#payment-code").fill(shortCode);
     await shopPage.getByRole("button", { name: "確認", exact: true }).click();

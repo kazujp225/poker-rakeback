@@ -83,6 +83,7 @@ export function KycCard({
 
       if (res.ok && data?.success) {
         setDbKyc({ status: "pending" });
+        onMockSubmit(passportFile.name, selfieFile?.name ?? "");
         toast("本人確認書類を提出しました。管理者の審査をお待ちください。", "success");
         return;
       }
@@ -105,7 +106,7 @@ export function KycCard({
       : { text: "審査中", bg: SURFACE_MUTED, fg: INK }
     : { text: "未提出", bg: "#22262E", fg: "#999" };
 
-  const canSubmit = !effectiveStatus || effectiveStatus.status === "rejected";
+  const canSubmit = !effectiveStatus || effectiveStatus.status !== "pending";
 
   return (
     <div
@@ -127,9 +128,9 @@ export function KycCard({
       </p>
 
       {effectiveStatus?.status === "approved" && (
-        <div className="rounded-[3px] border px-4 py-3" style={{ borderColor: "#00772f", background: "#e6f9ec" }}>
+        <div className="mb-4 rounded-[3px] border px-4 py-3" style={{ borderColor: "#00772f", background: "#e6f9ec" }}>
           <p className="text-[13px]" style={{ color: "#00772f" }}>
-            本人確認が完了しています。プロモ申込に進めます。
+            本人確認が完了しています。パスポートの更新・紛失などで書類が変わった場合は、下から再提出できます。
           </p>
         </div>
       )}
@@ -151,6 +152,11 @@ export function KycCard({
 
       {canSubmit && (
         <form onSubmit={handleSubmit} className="space-y-4 mt-4">
+          {effectiveStatus?.status === "approved" && (
+            <p className="rounded-[3px] border px-3 py-2 text-[12px]" style={{ borderColor: BORDER, opacity: 0.7 }}>
+              再提出すると、新しい書類は審査待ちになります。現在の承認履歴は削除されません。
+            </p>
+          )}
           <div>
             <label className="text-[10px] font-black tracking-[0.18em] mb-2 block" style={{ color: PINK }}>
               パスポート顔写真ページ <span className="text-[#c62828]">*</span>

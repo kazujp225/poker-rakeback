@@ -60,12 +60,6 @@ function getPromoCtaHref(isPlayerLoggedIn: boolean, promoId: string): string {
   return `/login?callbackUrl=${encodeURIComponent(applicationPath)}`;
 }
 
-const placementLabel: Record<Promotion["placement"], string> = {
-  top_hero: "トップページ ヒーロースロット",
-  inline: "インライン",
-  sidebar: "サイドバー",
-};
-
 /** bodyに埋め込まれた 【KEY】value 形式のメタデータを抽出 */
 function extractBodyMeta(body: string | undefined, key: string): string | null {
   if (!body) return null;
@@ -100,7 +94,6 @@ function buildMetaRows(item: Promotion): MetaRow[] {
   const period = item.period ?? extractBodyMeta(item.body, "PERIOD");
   if (period) rows.push({ label: "PERIOD", value: period });
   if (item.sponsorName) rows.push({ label: "SPONSOR", value: item.sponsorName });
-  rows.push({ label: "PLACEMENT", value: placementLabel[item.placement] ?? item.placement });
   if (item.displayStart) rows.push({ label: "START", value: formatJstDate(item.displayStart) });
   return rows;
 }
@@ -261,7 +254,6 @@ export default function PromotionDetailPage({
   const { id } = use(params);
   const { state } = useMockStore();
   const { data: authSession, status: authStatus } = useSession();
-  const [contactOpen, setContactOpen] = useState(false);
   const [dbItem, setDbItem] = useState<Promotion | null | undefined>(undefined);
   const [applicationStatus, setApplicationStatus] = useState<PromotionApplicationStatus>(null);
   const [application, setApplication] = useState<PromotionApplication | null>(null);
@@ -391,11 +383,13 @@ export default function PromotionDetailPage({
     : undefined;
   const bg = "transparent";
   const fg = INK;
-  const accent = item.kind === "promo" ? PINK : TEXT_SECONDARY;
+  const accent = item.kind === "promo" ? PINK : SURFACE_MUTED;
+  const returnHref = isPlayerLoggedIn ? "/player/home" : "/";
+  const returnLabel = isPlayerLoggedIn ? "← PLAYER HOME" : "← BACK TO TOP";
 
   return (
     <div className="min-h-screen" style={{ background: bg, color: fg }}>
-      <HeaderBar invert={item.kind === "ad"} />
+      <HeaderBar invert={item.kind === "ad"} backHref={returnHref} />
 
       {/* Hero */}
       <section className="relative">
@@ -632,23 +626,22 @@ export default function PromotionDetailPage({
       >
         <div className="mx-auto max-w-[640px] px-4 py-3 flex flex-col gap-2">
           {item.kind === "ad" ? (
-            /* 広告の場合: フォーム展開ボタン */
-            <button
-              type="button"
-              onClick={() => setContactOpen((prev) => !prev)}
+            /* 広告の場合: 専用の問い合わせ画面へ遷移 */
+            <Link
+              href={`/promotions/${item.id}/contact`}
               className="inline-flex h-12 items-center justify-between px-4 font-franklin italic font-black w-full"
               style={{
-                background: contactOpen ? "rgba(255,248,246,0.15)" : config.ctaBg,
-                color: contactOpen ? INK : config.ctaFg,
+                background: config.ctaBg,
+                color: config.ctaFg,
                 fontSize: 14,
                 letterSpacing: "0.04em",
                 border: "1px solid rgba(255,248,246,0.1)",
                 borderRadius: 2,
               }}
             >
-              <span>{contactOpen ? "✕ フォームを閉じる" : config.ctaLabel}</span>
-              {!contactOpen && <span>→</span>}
-            </button>
+              <span>{config.ctaLabel}</span>
+              <span>→</span>
+            </Link>
           ) : !hasAppliedPromotion && (
             /* プロモの場合: プロモ別の専用申込ページ */
             <Link
@@ -668,41 +661,20 @@ export default function PromotionDetailPage({
             </Link>
           )}
           <Link
-            href="/"
+            href={returnHref}
             className="inline-flex h-9 items-center text-[12px] font-franklin italic font-bold"
             style={{ color: INK }}
           >
-            ← BACK TO TOP
+            {returnLabel}
           </Link>
         </div>
       </div>
 
-      {/* お問い合わせフォーム（スライドアップ） */}
-      {item.kind === "ad" && contactOpen && (
-        <div
-          className="fixed bottom-0 left-0 right-0 z-20 overflow-y-auto"
-          style={{
-            background: "rgba(11,14,17,0.98)",
-            backdropFilter: "blur(16px)",
-            maxHeight: "80vh",
-            borderTop: "1px solid rgba(255,248,246,0.12)",
-          }}
-        >
-          <div className="mx-auto max-w-[640px] px-4 pt-4 pb-32">
-            <ContactForm
-              promotionId={item.id}
-              promotionTitle={item.title}
-              accent={TEXT_SECONDARY}
-              onClose={() => setContactOpen(false)}
-            />
-          </div>
-        </div>
-      )}
     </div>
   );
 }
 
-function HeaderBar({ invert = false }: { invert?: boolean }) {
+function HeaderBar({ invert = false, backHref = "/" }: { invert?: boolean; backHref?: string }) {
   return (
     <header
       className="sticky top-0 z-40"
@@ -712,7 +684,7 @@ function HeaderBar({ invert = false }: { invert?: boolean }) {
     >
       <div className="mx-auto max-w-[640px] px-4 h-14 flex items-center justify-between">
         <Link
-          href="/"
+          href={backHref}
           className="flex items-center gap-2 font-franklin italic font-black text-[18px]"
           style={{ color: INK, letterSpacing: "-0.02em" }}
         >
@@ -724,7 +696,7 @@ function HeaderBar({ invert = false }: { invert?: boolean }) {
         <div className="flex items-center gap-3">
           <LanguageMenu />
           <Link
-            href="/"
+            href={backHref}
             className="font-franklin italic font-bold text-[12px] tracking-widest"
             style={{ color: PINK }}
           >

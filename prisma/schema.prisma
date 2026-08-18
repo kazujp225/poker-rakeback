@@ -55,12 +55,15 @@ model PokerTable {
   seatCount Int      @default(9)
   sortOrder Int      @default(0)
   status    String   @default("active") // active | archived
+  rateOptionId String?
   createdAt DateTime @default(now())
 
   room     PokerRoom @relation(fields: [roomId], references: [id])
+  rateOption RateOption? @relation(fields: [rateOptionId], references: [id])
   sessions Session[] @relation("CurrentTable")
 
   @@index([roomId, status])
+  @@index([rateOptionId])
   @@map("poker_tables")
 }
 
@@ -75,6 +78,7 @@ model RateOption {
   createdAt    DateTime @default(now())
 
   room PokerRoom @relation(fields: [roomId], references: [id])
+  tables PokerTable[]
 
   @@unique([roomId, label])
   @@index([roomId, status])
@@ -111,6 +115,21 @@ model Player {
   favoritePromotions FavoritePromotion[]
 
   @@map("players")
+}
+
+model AuthEmailAttempt {
+  id           String    @id @default(cuid())
+  email        String
+  purpose      String // signup | password_reset
+  screenName   String?
+  passwordHash String?
+  expiresAt    DateTime
+  consumedAt   DateTime?
+  createdAt    DateTime  @default(now())
+
+  @@index([email, purpose, createdAt(sort: Desc)])
+  @@index([expiresAt])
+  @@map("auth_email_attempts")
 }
 
 model Admin {

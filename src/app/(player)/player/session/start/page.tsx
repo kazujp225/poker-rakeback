@@ -5,12 +5,11 @@ import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import {
   startSession,
+  getActiveSession,
   getApprovedRoomsForPlayer,
   getTablesForRoom,
-  getRateOptionsForRoom,
   getPlayerOccupiedSeats,
   reportSeatConflict,
-  addSeatToTable,
   type PlayerOccupiedSeat,
 } from "@/lib/actions/sessions";
 import { INK, PINK, headingEn, BORDER, inputCls } from "@/lib/theme";
@@ -20,7 +19,6 @@ import { Modal } from "@/components/ui/modal";
 
 type Room = Awaited<ReturnType<typeof getApprovedRoomsForPlayer>>[number];
 type Table = Awaited<ReturnType<typeof getTablesForRoom>>[number];
-type RateOption = Awaited<ReturnType<typeof getRateOptionsForRoom>>[number];
 
 const selectStyle = {
   borderColor: "rgba(232, 25, 44, 0.3)",
@@ -34,21 +32,17 @@ export default function SessionStartPage() {
 
   const [rooms, setRooms] = useState<Room[]>([]);
   const [tables, setTables] = useState<Table[]>([]);
-  const [rateOptions, setRateOptions] = useState<RateOption[]>([]);
   const [isLoadingRooms, setIsLoadingRooms] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [occupiedSeats, setOccupiedSeats] = useState<PlayerOccupiedSeat[]>([]);
   const [conflictTarget, setConflictTarget] = useState<PlayerOccupiedSeat | null>(null);
   const [isReportingConflict, setIsReportingConflict] = useState(false);
-  const [addSeatOpen, setAddSeatOpen] = useState(false);
-  const [isAddingSeat, setIsAddingSeat] = useState(false);
 
   // 選択状態
   const [countryId, setCountryId] = useState("");
   const [roomId, setRoomId] = useState("");
   const [tableId, setTableId] = useState("");
   const [seatNo, setSeatNo] = useState<number | null>(null);
-  const [rateOptionId, setRateOptionId] = useState("");
 
   const playerId = sessionData?.user?.id ?? "";
 
@@ -56,7 +50,14 @@ export default function SessionStartPage() {
   useEffect(() => {
     if (status !== "authenticated" || !playerId) return;
     setIsLoadingRooms(true);
-    getApprovedRoomsForPlayer(playerId).then((r) => {
+    Promise.all([
+      getActiveSession(playerId),
+      getApprovedRoomsForPlayer(playerId),
+    ]).then(([activeSession, r]) => {
+      if (activeSession) {
+        router.replace("/player/session/active");
+        return;
+      }
       setRooms(r);
       if (r.length > 0) {
         const first = r[0];
@@ -65,27 +66,23 @@ export default function SessionStartPage() {
       }
       setIsLoadingRooms(false);
     });
-  }, [status, playerId]);
+  }, [status, playerId, router]);
 
   // ルーム変更時にテーブル・レートを取得
   useEffect(() => {
     if (!roomId) {
       setTables([]);
-      setRateOptions([]);
       setOccupiedSeats([]);
       return;
     }
     Promise.all([
       getTablesForRoom(roomId),
-      getRateOptionsForRoom(roomId),
       getPlayerOccupiedSeats(roomId),
-    ]).then(([t, r, occupied]) => {
+    ]).then(([t, occupied]) => {
       setTables(t);
-      setRateOptions(r);
       setOccupiedSeats(occupied);
       setTableId("");
       setSeatNo(null);
-      setRateOptionId("");
     });
   }, [roomId]);
 
@@ -110,7 +107,9 @@ export default function SessionStartPage() {
   );
 
   const selectedTable = tables.find((t) => t.id === tableId);
-  const selectedRate = rateOptions.find((r) => r.id === rateOptionId);
+  const selectedRate = selectedTable?.rateOption?.status === "active"
+    ? selectedTable.rateOption
+    : null;
   const selectedRoom = rooms.find((r) => r.id === roomId);
   const selectedTableSeats = selectedTable
     ? Array.from({ length: selectedTable.seatCount }, (_, index) => {
@@ -157,17 +156,18 @@ export default function SessionStartPage() {
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!roomId || !tableId || seatNo === null || !rateOptionId || !selectedRate) {
-      toast("全ての項目を選択してください", "danger");
+    if (!roomId || !tableId || seatNo === null) {
+      toast("店舗・テーブル・席を選択してください", "danger");
+      return;
+    }
+    if (!selectedRate) {
+      toast("選択したテーブルに固定レートが設定されていません", "danger");
       return;
     }
     setIsSubmitting(true);
     const result = await startSession({
       roomId,
       tableId,
-      rateLabel: selectedRate.label,
-      rateAmountMinor: selectedRate.amountMinor,
-      currencyCode: selectedRate.currencyCode,
       seatNo,
       startedAt: new Date().toISOString(),
     });
@@ -209,31 +209,11 @@ export default function SessionStartPage() {
     setIsReportingConflict(false);
   }
 
-  async function submitAddSeat() {
-    if (!selectedTable) return;
-    setIsAddingSeat(true);
-    const result = await addSeatToTable(selectedTable.id);
-    if (result.success) {
-      setTables((current) =>
-        current.map((table) =>
-          table.id === selectedTable.id
-            ? { ...table, seatCount: result.data.seatCount }
-            : table,
-        ),
-      );
-      setAddSeatOpen(false);
-      toast(`席 #${result.data.seatCount} を追加しました`, "success");
-    } else {
-      toast(result.error, "danger");
-    }
-    setIsAddingSeat(false);
-  }
-
   return (
     <div className="min-h-screen px-4 py-10 max-w-3xl mx-auto" style={{ background: "#0B0E11", color: INK }}>
       <div className="mb-8">
         <h1 className="text-[40px] md:text-[56px] leading-none" style={headingEn}>Start</h1>
-        <p className="text-[13px] mt-2 opacity-60">店舗・テーブル・レート・席をタップで選択</p>
+        <p className="text-[13px] mt-2 opacity-60">店舗・テーブル・席を選択</p>
       </div>
 
       <div
@@ -296,33 +276,27 @@ export default function SessionStartPage() {
             </select>
           </div>
 
-          {/* レート */}
+          {/* テーブル固定レート */}
           <div>
             <label className="text-[10px] font-black tracking-[0.18em] mb-2 block" style={{ color: PINK }}>
-              レート <span className="text-[#c62828]">*</span>
+              テーブル固定レート
             </label>
-            {rateOptions.length > 0 ? (
-              <div className="grid grid-cols-2 gap-2">
-                {rateOptions.map((ro) => (
-                  <button
-                    key={ro.id}
-                    type="button"
-                    onClick={() => setRateOptionId(ro.id)}
-                    className="rounded-[4px] border px-3 py-3 text-left transition-colors"
-                    style={{
-                      borderColor: rateOptionId === ro.id ? PINK : "rgba(232, 25, 44, 0.3)",
-                      background: rateOptionId === ro.id ? "rgba(232,25,44,0.08)" : "transparent",
-                      color: INK,
-                    }}
-                  >
-                    <div className="text-[14px] font-black">{ro.label}</div>
-                    <div className="text-[11px] mt-0.5" style={{ opacity: 0.5 }}>{ro.currencyCode} {ro.amountMinor}</div>
-                  </button>
-                ))}
+            {selectedRate ? (
+              <div
+                className="rounded-[4px] border px-3 py-3"
+                style={{ borderColor: "rgba(232, 25, 44, 0.3)" }}
+                aria-live="polite"
+              >
+                <div className="text-[14px] font-black">{selectedRate.label}</div>
+                <div className="mt-0.5 text-[11px]" style={{ opacity: 0.6 }}>
+                  {selectedRate.amountMinor.toLocaleString()} {selectedRate.currencyCode}
+                </div>
               </div>
             ) : (
               <p className="text-[12px]" style={{ opacity: 0.5 }}>
-                {roomId ? "このルームにレートが登録されていません" : "ルームを選択してください"}
+                {selectedTable
+                  ? "このテーブルの固定レートが未設定です。店舗スタッフへ確認してください"
+                  : "テーブルを選択すると固定レートが表示されます"}
               </p>
             )}
           </div>
@@ -352,17 +326,6 @@ export default function SessionStartPage() {
                     setSeatNo(selectedSeatNo);
                   }}
                 />
-                <div className="mt-3 flex justify-end">
-                  <button
-                    type="button"
-                    onClick={() => setAddSeatOpen(true)}
-                    disabled={selectedTable.seatCount >= 20}
-                    className="rounded-full border px-4 py-2 text-[11px] font-black transition-opacity hover:opacity-80 disabled:opacity-40"
-                    style={{ borderColor: BORDER, background: "transparent", color: INK }}
-                  >
-                    ＋ 席を追加する
-                  </button>
-                </div>
               </>
             ) : (
               <p className="text-[12px]" style={{ opacity: 0.5 }}>テーブルを選択してください</p>
@@ -372,7 +335,7 @@ export default function SessionStartPage() {
           {/* Submit */}
           <button
             type="submit"
-            disabled={isSubmitting}
+            disabled={isSubmitting || !selectedRate}
             className="w-full rounded-full border-2 px-6 py-4 text-[15px] font-bold transition-opacity hover:opacity-80 disabled:opacity-50"
             style={{ borderColor: BORDER, background: PINK, color: "#FFF8F6" }}
           >
@@ -380,53 +343,6 @@ export default function SessionStartPage() {
           </button>
         </form>
       </div>
-
-      <Modal
-        open={addSeatOpen}
-        onClose={() => {
-          if (!isAddingSeat) setAddSeatOpen(false);
-        }}
-        title="席を追加する"
-        footer={
-          <>
-            <button
-              type="button"
-              className="rounded-full border px-5 py-2 text-[13px] font-bold"
-              style={{ borderColor: BORDER, background: "transparent", color: INK }}
-              onClick={() => setAddSeatOpen(false)}
-              disabled={isAddingSeat}
-            >
-              キャンセル
-            </button>
-            <button
-              type="button"
-              className="rounded-full border px-5 py-2 text-[13px] font-bold disabled:opacity-50"
-              style={{ borderColor: BORDER, background: PINK, color: "#FFF8F6" }}
-              onClick={submitAddSeat}
-              disabled={
-                isAddingSeat ||
-                !selectedTable ||
-                selectedTable.seatCount >= 20
-              }
-            >
-              {isAddingSeat ? "追加中..." : "1席追加する"}
-            </button>
-          </>
-        }
-      >
-        <div className="space-y-3 text-[13px]">
-          <p className="font-bold" style={{ color: INK }}>
-            {selectedTable?.name ?? "選択中のテーブル"}
-          </p>
-          <p>
-            現在の{selectedTable?.seatCount ?? 0}席に、新しい席
-            #{(selectedTable?.seatCount ?? 0) + 1}を追加します。
-          </p>
-          <p className="text-[11px] opacity-60">
-            実際に店舗で席が増えた場合のみ追加してください。最大20席まで登録できます。
-          </p>
-        </div>
-      </Modal>
 
       <Modal
         open={conflictTarget !== null}

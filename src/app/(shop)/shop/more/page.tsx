@@ -1,17 +1,11 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { PageContainer, PageHeader } from "@/components/ui/page";
 import { Card } from "@/components/ui/card";
 import { MockResetButton } from "@/components/mock-reset-button";
-import { Modal } from "@/components/ui/modal";
-import { FormRow, FieldLabel, Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
 import { useMockStore } from "@/lib/mock-store/provider";
-import { useAuth } from "@/lib/hooks/use-auth";
-import { changeShopStaffPassword } from "@/lib/actions/auth";
-import { toast } from "@/components/ui/toaster";
 
 const items = [
   { href: "/shop/players", label: "プレイヤー", description: "自店舗のプレイヤー検索・詳細" },
@@ -24,14 +18,7 @@ const items = [
 
 export default function ShopMorePage() {
   const { state } = useMockStore();
-  const { user } = useAuth();
   const [pendingPoints, setPendingPoints] = useState(0);
-
-  const [changePasswordOpen, setChangePasswordOpen] = useState(false);
-  const [currentPassword, setCurrentPassword] = useState("");
-  const [newPassword, setNewPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
-  const [isPending, startTransition] = useTransition();
 
   useEffect(() => {
     fetch("/api/points/shop-pending")
@@ -41,31 +28,6 @@ export default function ShopMorePage() {
       })
       .catch(() => {});
   }, []);
-
-  const handlePasswordChange = () => {
-    if (!user?.id) return;
-    if (newPassword !== confirmPassword) {
-      alert("新しいパスワードと確認用パスワードが一致しません");
-      return;
-    }
-
-    startTransition(async () => {
-      const formData = new FormData();
-      formData.append("currentPassword", currentPassword);
-      formData.append("newPassword", newPassword);
-
-      const res = await changeShopStaffPassword(user.id, formData);
-      if (res.success) {
-        toast("パスワードを変更しました", "success");
-        setChangePasswordOpen(false);
-        setCurrentPassword("");
-        setNewPassword("");
-        setConfirmPassword("");
-      } else {
-        alert(res.error || "パスワードの変更に失敗しました");
-      }
-    });
-  };
 
   return (
     <PageContainer>
@@ -95,61 +57,7 @@ export default function ShopMorePage() {
           );
         })}
 
-        {/* パスワード変更ボタン */}
-        <div onClick={() => setChangePasswordOpen(true)} className="cursor-pointer">
-          <Card className="!p-4 hover:bg-[#22262E] transition-colors">
-            <div>
-              <div className="font-bold text-[15px] text-[#E5E7EB]">パスワード変更</div>
-              <div className="text-[12px] text-[#6B7280] mt-0.5">ログインパスワードをいつでも変更できます</div>
-            </div>
-          </Card>
-        </div>
-
       </div>
-
-      <Modal
-        open={changePasswordOpen}
-        onClose={() => setChangePasswordOpen(false)}
-        title="パスワード変更"
-        footer={
-          <>
-            <Button variant="ghost" onClick={() => setChangePasswordOpen(false)}>
-              キャンセル
-            </Button>
-            <Button onClick={handlePasswordChange} disabled={isPending}>
-              {isPending ? "変更中..." : "変更する"}
-            </Button>
-          </>
-        }
-      >
-        <FormRow>
-          <FieldLabel required>現在のパスワード</FieldLabel>
-          <Input
-            type="password"
-            value={currentPassword}
-            onChange={(e) => setCurrentPassword(e.target.value)}
-            disabled={isPending}
-          />
-        </FormRow>
-        <FormRow>
-          <FieldLabel required>新しいパスワード</FieldLabel>
-          <Input
-            type="password"
-            value={newPassword}
-            onChange={(e) => setNewPassword(e.target.value)}
-            disabled={isPending}
-          />
-        </FormRow>
-        <FormRow>
-          <FieldLabel required>新しいパスワード（確認）</FieldLabel>
-          <Input
-            type="password"
-            value={confirmPassword}
-            onChange={(e) => setConfirmPassword(e.target.value)}
-            disabled={isPending}
-          />
-        </FormRow>
-      </Modal>
 
       <div className="mt-8">
         <MockResetButton />

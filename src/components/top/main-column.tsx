@@ -139,7 +139,7 @@ export function MainColumn({
               <h1 className="relative z-10 text-[clamp(48px,7vw,104px)]" style={{ ...headingEn, color: INK }}>
                 POKER
                 <br />
-                BANANA.
+                BANANA
               </h1>
               <p
                 className="relative z-10 mt-4 max-w-[28rem] text-[15px] leading-8"
@@ -382,7 +382,7 @@ export function MainColumn({
         <div className="mx-auto max-w-[1380px] overflow-hidden">
           <div className="grid gap-8 px-5 py-6">
             <div>
-              <div style={{ ...headingEn, color: INK, fontSize: 40 }}>banana.</div>
+              <div style={{ ...headingEn, color: INK, fontSize: 40 }}>banana</div>
               <p className="mt-2 text-[12px] leading-6" style={{ color: INK, opacity: 0.72 }}>
                 海外ポーカールームのプレイ時間を、宿泊や食事券へ変えるモバイル特化リワードLP。
               </p>

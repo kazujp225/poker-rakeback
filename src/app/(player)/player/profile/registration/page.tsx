@@ -3,11 +3,13 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { PlayerCardsCard } from "../_components/player-cards-card";
+import { KycCard } from "../_components/kyc-card";
 import { toast } from "@/components/ui/toaster";
 import { useI18n } from "@/lib/i18n";
 import { useMockStore } from "@/lib/mock-store/provider";
 import { registerPlayerCard } from "@/lib/actions/player-cards";
 import { completeInitialRegistration, getMyPlayerProfile } from "@/lib/actions/players";
+import { changePlayerPassword } from "@/lib/actions/auth";
 import { getApprovedRoomsForPlayer } from "@/lib/actions/sessions";
 import { BORDER, INK, PINK, SURFACE_MUTED, inputCls } from "@/lib/theme";
 
@@ -22,10 +24,16 @@ export default function RegistrationInfoPage() {
   const [initialValues, setInitialValues] = useState({
     dateOfBirth: "",
     phone: "",
-    password: "",
   });
   const [initialErrors, setInitialErrors] = useState<Record<string, string>>({});
   const [initialSaving, setInitialSaving] = useState(false);
+  const [passwordValues, setPasswordValues] = useState({
+    currentPassword: "",
+    newPassword: "",
+    newPasswordConfirmation: "",
+  });
+  const [passwordErrors, setPasswordErrors] = useState<Record<string, string>>({});
+  const [passwordSaving, setPasswordSaving] = useState(false);
 
   const playerId = auth.role === "player" ? auth.playerId : "";
 
@@ -42,7 +50,6 @@ export default function RegistrationInfoPage() {
         setInitialValues({
           dateOfBirth: profileData.dateOfBirth ?? "",
           phone: profileData.phone ?? "",
-          password: "",
         });
       }
       setApprovedRooms(approvedRoomsData);
@@ -134,7 +141,7 @@ export default function RegistrationInfoPage() {
         </p>
         <h1 className="text-[30px] font-bold leading-tight">登録情報</h1>
         <p className="text-[13px] mt-2 opacity-60">
-          基本情報、ログインパスワード、プレイヤーズカード番号
+          基本情報、本人確認、ログインパスワード、プレイヤーズカード番号
         </p>
       </div>
 
@@ -176,7 +183,7 @@ export default function RegistrationInfoPage() {
         <p className="text-[13px] opacity-50 mb-4">
           {initialRegistrationComplete
             ? basicInfoDescription
-            : "仮登録が完了しました。生年月日・ログイン用パスワードを登録すると次のステップへ進めます。本名はプロモ申請時に提出します。"}
+            : "アカウント登録が完了しました。生年月日を登録すると次のステップへ進めます。本名はプロモ申請時に提出します。"}
         </p>
 
         <form
@@ -189,7 +196,6 @@ export default function RegistrationInfoPage() {
             const formData = new FormData();
             formData.set("dateOfBirth", initialValues.dateOfBirth);
             formData.set("phone", initialValues.phone);
-            formData.set("password", initialValues.password);
 
             const result = await completeInitialRegistration(formData);
             setInitialSaving(false);
@@ -303,31 +309,6 @@ export default function RegistrationInfoPage() {
             )}
           </div>
 
-          <div>
-            <label className="text-[10px] font-black tracking-[0.18em] mb-2 block" style={{ color: PINK }}>
-              {t("password")}
-            </label>
-            <input
-              type="password"
-              className={inputCls}
-              style={{
-                borderColor: initialErrors.password ? "#dc1e32" : BORDER,
-                background: "transparent",
-                color: INK,
-              }}
-              value={initialValues.password}
-              onChange={(event) =>
-                setInitialValues((previous) => ({ ...previous, password: event.target.value }))
-              }
-              placeholder={initialRegistrationComplete ? "変更する場合のみ入力" : "6文字以上"}
-            />
-            {initialErrors.password && (
-              <p className="mt-1 text-[11px] font-bold" style={{ color: "#dc1e32" }}>
-                {initialErrors.password}
-              </p>
-            )}
-          </div>
-
           <div className="md:col-span-2">
             <button
               type="submit"
@@ -336,6 +317,107 @@ export default function RegistrationInfoPage() {
               style={{ background: PINK, color: "#FFF8F6", borderColor: BORDER }}
             >
               {initialSaving ? "保存中..." : initialRegistrationComplete ? "更新" : "保存して次へ"}
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <KycCard
+        playerId={playerId}
+        kyc={state.kycVerifications.find((item) => item.playerId === playerId)}
+        onMockSubmit={(passportImageKey, selfieImageKey) => {
+          setState((previous) => ({
+            ...previous,
+            kycVerifications: [
+              ...previous.kycVerifications,
+              {
+                id: `kyc-${playerId}-${Date.now()}`,
+                playerId,
+                passportImageKey,
+                selfieImageKey: selfieImageKey || undefined,
+                status: "pending" as const,
+                createdAt: new Date().toISOString(),
+              },
+            ],
+          }));
+        }}
+      />
+
+      <div
+        className="mb-5 rounded-[6px] border px-5 py-5"
+        style={{ borderColor: BORDER, background: "transparent" }}
+      >
+        <p className="mb-1 text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>
+          SECURITY
+        </p>
+        <h2 className="text-[18px] font-bold">パスワード変更</h2>
+        <p className="mb-4 mt-1 text-[13px] opacity-55">
+          本人確認のため、現在のパスワードを入力してから変更してください。
+        </p>
+        <form
+          className="grid gap-4 md:grid-cols-2"
+          onSubmit={async (event) => {
+            event.preventDefault();
+            setPasswordSaving(true);
+            setPasswordErrors({});
+            const formData = new FormData();
+            formData.set("currentPassword", passwordValues.currentPassword);
+            formData.set("newPassword", passwordValues.newPassword);
+            formData.set("newPasswordConfirmation", passwordValues.newPasswordConfirmation);
+            const result = await changePlayerPassword(formData);
+            setPasswordSaving(false);
+            if (!result.success) {
+              setPasswordErrors(result.fieldErrors ?? {});
+              toast(result.error, "danger");
+              return;
+            }
+            setPasswordValues({
+              currentPassword: "",
+              newPassword: "",
+              newPasswordConfirmation: "",
+            });
+            toast("パスワードを変更しました", "success");
+          }}
+        >
+          {[
+            ["currentPassword", "現在のパスワード", "current-password"],
+            ["newPassword", "新しいパスワード（6文字以上）", "new-password"],
+            ["newPasswordConfirmation", "新しいパスワード（確認）", "new-password"],
+          ].map(([key, label, autoComplete]) => (
+            <div key={key}>
+              <label htmlFor={key} className="mb-2 block text-[10px] font-black tracking-[0.12em]" style={{ color: PINK }}>
+                {label}
+              </label>
+              <input
+                id={key}
+                type="password"
+                autoComplete={autoComplete}
+                value={passwordValues[key as keyof typeof passwordValues]}
+                onChange={(event) => setPasswordValues((previous) => ({ ...previous, [key]: event.target.value }))}
+                className={inputCls}
+                style={{
+                  borderColor: passwordErrors[key] ? "#dc1e32" : BORDER,
+                  background: "transparent",
+                  color: INK,
+                }}
+                required
+                aria-invalid={Boolean(passwordErrors[key])}
+              />
+              {passwordErrors[key] && (
+                <p className="mt-1 text-[11px] font-bold" style={{ color: "#dc1e32" }}>
+                  {passwordErrors[key]}
+                </p>
+              )}
+            </div>
+          ))}
+          <div className="md:col-span-2">
+            <button
+              type="submit"
+              disabled={passwordSaving}
+              className="min-h-11 rounded-full border px-6 py-3 text-[13px] font-black disabled:opacity-50"
+              style={{ borderColor: BORDER, background: PINK, color: "#fff" }}
+            >
+              {passwordSaving ? "変更中..." : "本人確認して変更する"}
             </button>
           </div>
         </form>

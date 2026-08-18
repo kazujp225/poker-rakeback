@@ -57,6 +57,18 @@ export function QrCodeScanner({
   useEffect(() => {
     if (!active) return;
 
+    const restartWhenVisible = () => {
+      if (document.visibilityState === "visible" && !controlsRef.current) {
+        setRestartKey((key) => key + 1);
+      }
+    };
+    document.addEventListener("visibilitychange", restartWhenVisible);
+    return () => document.removeEventListener("visibilitychange", restartWhenVisible);
+  }, [active]);
+
+  useEffect(() => {
+    if (!active) return;
+
     let cancelled = false;
     hasScannedRef.current = false;
     setError(null);
@@ -77,6 +89,13 @@ export function QrCodeScanner({
     }
 
     async function startCamera() {
+      if (globalThis.isSecureContext === false) {
+        setError(
+          "カメラはHTTPS接続でのみ利用できます。安全な接続で開き直すか、下の受付コード入力をご利用ください。",
+        );
+        setIsStarting(false);
+        return;
+      }
       if (
         typeof navigator === "undefined" ||
         !navigator.mediaDevices?.getUserMedia
@@ -186,6 +205,13 @@ export function QrCodeScanner({
           muted
           playsInline
           autoPlay
+          onLoadedMetadata={(event) => {
+            void event.currentTarget.play().catch(() => {
+              setError(
+                "カメラ映像を自動再生できませんでした。下の「カメラを起動」を押してください。",
+              );
+            });
+          }}
           aria-label="QRコード読み取り用カメラ"
         />
 
@@ -255,6 +281,15 @@ export function QrCodeScanner({
           onChange={decodeImage}
           disabled={isDecodingImage}
         />
+        <Button
+          type="button"
+          variant="secondary"
+          className="w-full"
+          onClick={() => setRestartKey((key) => key + 1)}
+          disabled={isStarting || isDecodingImage}
+        >
+          {isStarting ? "カメラを起動中..." : isScanning ? "カメラを再起動" : "カメラを起動"}
+        </Button>
         <Button
           type="button"
           variant="secondary"

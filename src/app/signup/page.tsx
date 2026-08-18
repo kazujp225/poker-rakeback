@@ -1,50 +1,64 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { signIn } from "next-auth/react";
 import { toast } from "@/components/ui/toaster";
 import { z } from "zod";
 import {
   flatten,
   zEmail,
+  zPassword,
   zScreenName,
 } from "@/lib/validations/common";
 import { DARK, INK, PINK, SURFACE_MUTED, headingEn, BORDER, SURFACE_SECONDARY } from "@/lib/theme";
 import { useI18n } from "@/lib/i18n";
 import { LanguageMenu } from "@/components/language-menu";
 
-const signupSchema = z.object({
-  screenName: zScreenName,
-  email: zEmail,
-});
+const signupSchema = z
+  .object({
+    screenName: zScreenName,
+    email: zEmail,
+    password: zPassword,
+    passwordConfirmation: z.string().min(1, "確認用パスワードを入力してください"),
+  })
+  .refine((value) => value.password === value.passwordConfirmation, {
+    path: ["passwordConfirmation"],
+    message: "パスワードが一致しません",
+  });
 
 type FieldConfig = {
-  key: "screenName" | "email";
+  key: "screenName" | "email" | "password" | "passwordConfirmation";
   labelKey: string;
   labelEn: string;
   type?: string;
   placeholderKey?: string;
   placeholderStatic?: string;
   helpKey?: string;
+  autoComplete?: string;
   transform?: (v: string) => string;
 };
 
 const FIELDS: FieldConfig[] = [
   { key: "screenName", labelKey: "screen_name", labelEn: "HANDLE NAME", placeholderStatic: "taro_poker" },
-  { key: "email", labelKey: "email", labelEn: "EMAIL", type: "email", placeholderStatic: "taro@example.com" },
+  { key: "email", labelKey: "email", labelEn: "EMAIL", type: "email", placeholderStatic: "taro@example.com", autoComplete: "email" },
+  { key: "password", labelKey: "password", labelEn: "PASSWORD", type: "password", placeholderStatic: "6文字以上", autoComplete: "new-password" },
+  { key: "passwordConfirmation", labelKey: "password_confirmation", labelEn: "CONFIRM PASSWORD", type: "password", placeholderStatic: "もう一度入力", autoComplete: "new-password" },
 ];
 
 export default function SignupPage() {
-  const router = useRouter();
   const { locale, t } = useI18n();
 
-  const [values, setValues] = useState({ screenName: "", email: "" });
+  const [values, setValues] = useState({
+    screenName: "",
+    email: "",
+    password: "",
+    passwordConfirmation: "",
+  });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [focusedField, setFocusedField] = useState<string | null>(null);
   const [serverError, setServerError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [verificationEmail, setVerificationEmail] = useState("");
 
   function updateField(key: string, value: string) {
     setValues((prev) => ({ ...prev, [key]: value }));
@@ -57,8 +71,7 @@ export default function SignupPage() {
     }
   }
 
-  async function onSubmit(e: React.FormEvent) {
-    e.preventDefault();
+  async function requestVerification() {
     setServerError("");
 
     const parsed = signupSchema.safeParse(values);
@@ -73,42 +86,29 @@ export default function SignupPage() {
       const formData = new FormData();
       formData.set("email", values.email);
       formData.set("screenName", values.screenName.trim());
+      formData.set("password", values.password);
 
-      const { signUpPlayer } = await import("@/lib/actions/auth");
-      const result = await signUpPlayer(formData);
+      const { requestPlayerSignupVerification } = await import("@/lib/actions/auth");
+      const result = await requestPlayerSignupVerification(formData);
 
       if (!result.success) {
         if (result.fieldErrors) setErrors(result.fieldErrors);
         setServerError(result.error);
-        setLoading(false);
         return;
       }
 
-      if (!result.tempPassword) {
-        setServerError(t("signup_success_auto_login_fail"));
-        setLoading(false);
-        return;
-      }
-
-      const signInResult = await signIn("credentials", {
-        email: values.email,
-        password: result.tempPassword,
-        redirect: false,
-      });
-
-      if (signInResult?.error) {
-        setServerError(t("signup_success_auto_login_fail"));
-        setLoading(false);
-        return;
-      }
-
-      toast(t("success_registration"), "success");
-      router.push("/player/profile");
-      router.refresh();
+      setVerificationEmail(result.data.email);
+      toast("認証メールを送信しました", "success");
     } catch {
       setServerError(t("registration_error"));
+    } finally {
       setLoading(false);
     }
+  }
+
+  async function onSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    await requestVerification();
   }
 
   return (
@@ -151,12 +151,56 @@ export default function SignupPage() {
             ENTRY.
           </h1>
           <p className="mt-3 text-[13px] leading-7" style={{ color: INK, opacity: 0.72 }}>
-            初回はハンドルネームとメールアドレスだけで仮登録できます。残りの情報は次の画面で入力します。
+            ハンドルネーム・メールアドレス・ログイン用パスワードを設定します。メール認証が完了するまでアカウントは有効になりません。
           </p>
         </div>
 
+        {verificationEmail && (
+          <section
+            className="mb-6 rounded-[6px] border p-5 sm:p-6"
+            style={{ borderColor: BORDER, background: "rgba(232,25,44,0.04)" }}
+            aria-live="polite"
+          >
+            <p className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>
+              VERIFY YOUR EMAIL
+            </p>
+            <h2 className="mt-2 text-[22px] font-black">認証メールを確認してください</h2>
+            <p className="mt-3 break-all text-[14px] font-bold">{verificationEmail}</p>
+            <p className="mt-3 text-[13px] leading-6 opacity-70">
+              メール内の認証リンクは30分間有効です。リンクを開くと登録が完了します。
+            </p>
+            {serverError && (
+              <p className="mt-3 text-[12px] font-bold text-[#ff7180]" role="alert">
+                {serverError}
+              </p>
+            )}
+            <div className="mt-5 grid gap-3 sm:grid-cols-2">
+              <button
+                type="button"
+                disabled={loading}
+                onClick={() => void requestVerification()}
+                className="min-h-12 rounded-full border px-5 text-[12px] font-black focus-visible:outline-none focus-visible:ring-2 disabled:opacity-50"
+                style={{ borderColor: BORDER, color: INK }}
+              >
+                {loading ? "送信中..." : "認証メールを再送"}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setVerificationEmail("");
+                  setServerError("");
+                }}
+                className="min-h-12 rounded-full px-5 text-[12px] font-black focus-visible:outline-none focus-visible:ring-2"
+                style={{ background: SURFACE_SECONDARY, color: "#fff" }}
+              >
+                入力内容を修正
+              </button>
+            </div>
+          </section>
+        )}
+
         {/* Stepper */}
-        <div className="mb-6 flex items-center gap-2">
+        <div className={verificationEmail ? "hidden" : "mb-6 flex items-center gap-2"}>
           {[t("step_pre_reg"), t("step_promo"), t("step_card")].map((step, i) => (
             <div key={step} className="flex items-center gap-2">
               {i > 0 && <div className="h-px w-4" style={{ background: "rgba(255,255,255,0.05)" }} />}
@@ -175,12 +219,23 @@ export default function SignupPage() {
         </div>
 
         {/* Form Card */}
-        <form onSubmit={onSubmit} noValidate>
+        <form onSubmit={onSubmit} noValidate className={verificationEmail ? "hidden" : undefined}>
           <div
             className="overflow-hidden rounded-[6px] border"
             style={{ borderColor: BORDER, background: "transparent" }}
           >
-            <div className="px-4 pb-5 pt-4">
+            <div className="flex items-center justify-between px-5 pt-5 pb-2">
+              <div>
+                <div className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>
+                  {t("reg_form")}
+                </div>
+                <div className="mt-1 text-[13px] font-bold" style={{ opacity: 0.6 }}>
+                  ログインに必要な情報を入力してください
+                </div>
+              </div>
+            </div>
+
+            <div className="px-4 pb-5">
               {FIELDS.map((field) => {
                 const hasError = !!errors[field.key];
                 const isFocused = focusedField === field.key;
@@ -189,18 +244,23 @@ export default function SignupPage() {
 
                 return (
                   <div key={field.key} className="mt-4 first:mt-2">
-                    <label className="mb-1.5 block">
+                    <label htmlFor={`signup-${field.key}`} className="mb-1.5 block">
                       <span className="text-[10px] font-black tracking-[0.14em]" style={{ color: hasError ? "#dc1e32" : PINK }}>
                         {field.labelEn}
                       </span>
                     </label>
                     <input
+                      id={`signup-${field.key}`}
                       type={field.type ?? "text"}
+                      autoComplete={field.autoComplete}
                       value={values[field.key]}
                       onChange={(e) => updateField(field.key, field.transform ? field.transform(e.target.value) : e.target.value)}
                       onFocus={() => setFocusedField(field.key)}
                       onBlur={() => setFocusedField(null)}
                       placeholder={placeholder}
+                      required
+                      aria-invalid={hasError}
+                      aria-describedby={hasError ? `${field.key}-error` : undefined}
                       className="w-full rounded-[3px] border px-4 py-3 text-[15px] font-bold outline-none transition-colors"
                       style={{
                         borderColor: hasError ? "#dc1e32" : isFocused ? PINK : "rgba(255,255,255,0.05)",
@@ -209,7 +269,7 @@ export default function SignupPage() {
                       }}
                     />
                     {hasError && (
-                      <p className="mt-1 text-[11px] font-bold" style={{ color: "#dc1e32" }}>
+                      <p id={`${field.key}-error`} className="mt-1 text-[11px] font-bold" style={{ color: "#dc1e32" }}>
                         {errors[field.key]}
                       </p>
                     )}
@@ -233,10 +293,10 @@ export default function SignupPage() {
             <button
               type="submit"
               disabled={loading}
-              className="h-9 px-8 inline-flex items-center justify-center rounded-full border text-[11px] font-black tracking-[0.1em] transition-colors disabled:opacity-50"
+              className="min-h-12 px-8 inline-flex items-center justify-center rounded-full border text-[11px] font-black tracking-[0.1em] transition-colors focus-visible:outline-none focus-visible:ring-2 disabled:opacity-50"
               style={{ background: PINK, color: "#FFF8F6", borderColor: BORDER }}
             >
-              {loading ? t("registering_button") : `${t("register_button").toUpperCase()}`}
+              {loading ? "認証メールを送信中..." : "認証メールを送信"}
             </button>
           </div>
         </form>

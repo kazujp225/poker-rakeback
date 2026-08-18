@@ -72,7 +72,7 @@ src/
 npm install
 
 # .env を作成し、以下の環境変数を設定
-# DATABASE_URL, NEXTAUTH_SECRET, NEXTAUTH_URL
+# DATABASE_URL, AUTH_SECRET, AUTH_URL
 
 npm run db:generate
 
@@ -96,11 +96,15 @@ Prismaで表現できないPostgreSQL設定を空DBに作成し、既存のマ�
 | 変数名 | 説明 |
 |--------|------|
 | `DATABASE_URL` | PostgreSQL 接続文字列 |
-| `NEXTAUTH_SECRET` | NextAuth シークレットキー |
-| `NEXTAUTH_URL` | アプリURL (`http://localhost:3000`) |
+| `AUTH_SECRET` | Auth.js シークレットキー（`NEXTAUTH_SECRET` も利用可） |
+| `AUTH_URL` | アプリURL (`http://localhost:3000`)。メール認証リンクの戻り先にも使用（`NEXTAUTH_URL` も利用可） |
 | `ALLOW_DEMO_AUTH` | 本番で固定デモアカウントを明示的に許可する場合のみ `true` |
 | `NEXT_PUBLIC_SUPABASE_URL` | Supabase プロジェクトURL |
-| `SUPABASE_SERVICE_ROLE_KEY` | Supabase Service Role キー（画像ストレージ用） |
+| `SUPABASE_SERVICE_ROLE_KEY` | Supabase Service Role キー（メール認証・画像ストレージ用） |
+
+新規登録のメール認証とパスワード再設定には Supabase Auth の Magic Link を使用します。
+Supabase Dashboard の **Authentication > URL Configuration > Redirect URLs** に
+`<AUTH_URL>/auth/email-verified` を登録してください。本番では `AUTH_URL` も本番URLに必ず変更します。
 
 ## デザイン
 

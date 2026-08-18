@@ -15,7 +15,7 @@ const loaders: Record<Exclude<Locale, "ja">, () => Promise<TranslationMap>> = {
   ko: () => import("@/lib/translations/ui.ko.json").then((module) => module.default),
 };
 
-const TRANSLATABLE_ATTRIBUTES = ["placeholder", "title", "aria-label", "alt"] as const;
+const TRANSLATABLE_ATTRIBUTES = ["placeholder", "title", "aria-label", "alt", "data-label"] as const;
 
 function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

@@ -17,13 +17,10 @@ export function SessionControls({ sessionId, roomId, tableId, onSuccess }: Sessi
   const { execute: executeEnd, isLoading: isEnding } = useServerAction(endSession);
 
   const handleStart = async () => {
-    // ※ダミーの開始データを送る想定（実際はUIからレートや席を選択する）
+    // レートはサーバー側でテーブルの固定レートから決定する。
     const result = await executeStart({
       roomId: roomId || "",
       tableId: tableId || "",
-      rateLabel: "1/2 NL",
-      rateAmountMinor: 200,
-      currencyCode: "USD",
       seatNo: 1,
       startedAt: new Date().toISOString(),
     });

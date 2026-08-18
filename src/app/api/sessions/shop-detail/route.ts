@@ -11,10 +11,23 @@ export async function GET(req: NextRequest) {
     const session = await db.session.findUnique({
       where: { id },
       include: {
-        player: { select: { screenName: true, realNameAlpha: true } },
+        player: {
+          select: {
+            id: true,
+            screenName: true,
+            realNameAlpha: true,
+            email: true,
+            phone: true,
+            dateOfBirth: true,
+            registrationStage: true,
+            status: true,
+          },
+        },
         room: { select: { name: true } },
         currentTable: { select: { name: true } },
-        events: { orderBy: { occurredAt: "asc" } },
+        events: {
+          orderBy: [{ occurredAt: "asc" }, { createdAt: "asc" }],
+        },
       },
     });
 
@@ -22,25 +35,97 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: "not found" }, { status: 404 });
     }
 
+    const tableIds = [
+      ...new Set(
+        session.events
+          .map((event) => event.tableId)
+          .filter((tableId): tableId is string => Boolean(tableId)),
+      ),
+    ];
+    const eventTables = tableIds.length
+      ? await db.pokerTable.findMany({
+          where: { id: { in: tableIds }, roomId: user.scopeId },
+          select: { id: true, name: true },
+        })
+      : [];
+    const tableNames = new Map(eventTables.map((table) => [table.id, table.name]));
+
+    let livePlayMs = 0;
+    let liveBreakMs = 0;
+    let playStartedAt: Date | null = null;
+    let breakStartedAt: Date | null = null;
+    const calculationEnd = session.endedAt ?? new Date();
+
+    for (const event of session.events) {
+      const occurredAt = event.occurredAt;
+      if (event.eventType === "start" || event.eventType === "resume") {
+        if (breakStartedAt) {
+          liveBreakMs += Math.max(0, occurredAt.getTime() - breakStartedAt.getTime());
+          breakStartedAt = null;
+        }
+        playStartedAt = occurredAt;
+      } else if (event.eventType === "break") {
+        if (playStartedAt) {
+          livePlayMs += Math.max(0, occurredAt.getTime() - playStartedAt.getTime());
+          playStartedAt = null;
+        }
+        breakStartedAt = occurredAt;
+      } else if (event.eventType === "end" || event.eventType === "force_end") {
+        if (playStartedAt) {
+          livePlayMs += Math.max(0, occurredAt.getTime() - playStartedAt.getTime());
+          playStartedAt = null;
+        }
+        if (breakStartedAt) {
+          liveBreakMs += Math.max(0, occurredAt.getTime() - breakStartedAt.getTime());
+          breakStartedAt = null;
+        }
+      }
+    }
+    if (playStartedAt) {
+      livePlayMs += Math.max(0, calculationEnd.getTime() - playStartedAt.getTime());
+    }
+    if (breakStartedAt) {
+      liveBreakMs += Math.max(0, calculationEnd.getTime() - breakStartedAt.getTime());
+    }
+
+    const isActive = session.status === "active" || session.status === "on_break";
+    const calculatedPlayMinutes = Math.floor(livePlayMs / 60_000);
+    const calculatedBreakMinutes = Math.floor(liveBreakMs / 60_000);
+
     return NextResponse.json({
       session: {
-        id: session.id, playerId: session.playerId,
-        playerName: session.player.screenName,
+        id: session.id,
+        playerId: session.playerId,
+        player: session.player,
         roomName: session.room.name,
         status: session.status,
         startedAt: session.startedAt.toISOString(),
         endedAt: session.endedAt?.toISOString() ?? null,
-        totalPlayMinutes: session.totalPlayMinutes,
-        totalBreakMinutes: session.totalBreakMinutes,
+        totalPlayMinutes: isActive
+          ? calculatedPlayMinutes
+          : (session.totalPlayMinutes ?? calculatedPlayMinutes),
+        totalBreakMinutes: isActive
+          ? calculatedBreakMinutes
+          : (session.totalBreakMinutes ?? calculatedBreakMinutes),
         currentTableName: session.currentTable?.name ?? null,
         currentRateLabel: session.currentRateLabel,
+        currentRateAmountMinor: session.currentRateAmountMinor,
+        currentCurrencyCode: session.currentCurrencyCode,
         currentSeatNo: session.currentSeatNo,
+        endedByActorType: session.endedByActorType,
+        updatedAt: session.updatedAt.toISOString(),
       },
       events: session.events.map((e) => ({
-        id: e.id, eventType: e.eventType,
+        id: e.id,
+        eventType: e.eventType,
         occurredAt: e.occurredAt.toISOString(),
-        tableName: null, // would need join
-        rateLabel: e.rateLabel, seatNo: e.seatNo,
+        tableName: e.tableId ? (tableNames.get(e.tableId) ?? null) : null,
+        rateLabel: e.rateLabel,
+        rateAmountMinor: e.rateAmountMinor,
+        currencyCode: e.currencyCode,
+        seatNo: e.seatNo,
+        performedByActorType: e.performedByActorType,
+        editedAt: e.editedAt?.toISOString() ?? null,
         note: e.note,
       })),
     });

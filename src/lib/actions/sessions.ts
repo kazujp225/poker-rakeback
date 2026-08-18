@@ -64,9 +64,6 @@ async function assertSessionAccess(
 const startSessionSchema = z.object({
   roomId: z.string().min(1),
   tableId: z.string().min(1),
-  rateLabel: z.string().min(1),
-  rateAmountMinor: z.number().int().positive(),
-  currencyCode: z.string().length(3),
   seatNo: zSeatNo,
   startedAt: z.string().datetime(),
   playerId: z.string().min(1).optional(),
@@ -85,7 +82,7 @@ export async function startSession(
     return { success: false, error: "入力内容を確認してください" }
   }
 
-  const { roomId, tableId, rateLabel, rateAmountMinor, currencyCode, seatNo, startedAt, playerId: inputPlayerId } = parsed.data
+  const { roomId, tableId, seatNo, startedAt, playerId: inputPlayerId } = parsed.data
 
   let playerId: string
   const requestedStartedAt = new Date(startedAt)
@@ -132,34 +129,27 @@ export async function startSession(
         throw new Error("既にアクティブなセッションがあります")
       }
 
-      const [table, rate] = await Promise.all([
-        tx.pokerTable.findFirst({
-          where: {
-            id: tableId,
-            roomId,
-            status: "active",
-            room: { status: "active" },
-          },
-          include: {
-            room: { select: { countryId: true } },
-          },
-        }),
-        tx.rateOption.findFirst({
-          where: {
-            roomId,
-            label: rateLabel,
-            amountMinor: rateAmountMinor,
-            currencyCode,
-            status: "active",
-          },
-        }),
-      ])
+      const table = await tx.pokerTable.findFirst({
+        where: {
+          id: tableId,
+          roomId,
+          status: "active",
+          room: { status: "active" },
+        },
+        include: {
+          room: { select: { countryId: true } },
+          rateOption: true,
+        },
+      })
       if (!table) {
         throw new Error("選択したテーブルが見つかりません")
       }
-      if (!rate) {
-        throw new Error("選択したレートが見つからないか、内容が変更されています")
+      if (!table.rateOption || table.rateOption.status !== "active") {
+        throw new Error("このテーブルの固定レートが未設定です。店舗スタッフへ確認してください")
       }
+      const rateLabel = table.rateOption.label
+      const rateAmountMinor = table.rateOption.amountMinor
+      const currencyCode = table.rateOption.currencyCode
       if (user.role === "player") {
         const approval = await tx.promoApplication.findFirst({
           where: {
@@ -757,121 +747,13 @@ function decodeSessionCorrectionNote(note: string | null | undefined) {
 }
 
 export async function requestSessionEndCorrection(
-  input: z.infer<typeof endCorrectionRequestSchema>,
+  _input: z.infer<typeof endCorrectionRequestSchema>,
 ): Promise<ActionResult> {
   const user = await requireAuth()
-  if (user.role !== "player") {
-    return { success: false, error: "プレイヤーのみ申請できます" }
+  if (user.role === "player") {
+    return { success: false, error: "稼働履歴の修正は店舗スタッフまたは管理者へ依頼してください" }
   }
-
-  const parsed = endCorrectionRequestSchema.safeParse(input)
-  if (!parsed.success) return { success: false, error: "開始・休憩・終了時刻と申請理由を確認してください" }
-
-  const requestedEndAt = new Date(parsed.data.endedAt)
-  const now = new Date()
-  if (requestedEndAt > now) {
-    return { success: false, error: "終了時刻は現在時刻以前にしてください" }
-  }
-
-  try {
-    await db.$transaction(async (tx) => {
-      const session = await tx.session.findUnique({
-        where: { id: parsed.data.sessionId },
-        include: { events: { orderBy: { occurredAt: "asc" } } },
-      })
-      if (!session) throw new Error("セッションが見つかりません")
-      if (session.playerId !== user.id) throw new Error("他のプレイヤーのセッションは申請できません")
-      if (!["active", "on_break", "completed", "force_closed"].includes(session.status)) {
-        throw new Error("このセッションは開始・休憩・終了時刻の修正を申請できません")
-      }
-      if (session.events.some((event) => event.eventType === "end_request")) {
-        throw new Error("開始・休憩・終了時刻の修正依頼はすでに申請済みです")
-      }
-
-      const closingForgottenSession = ["active", "on_break"].includes(session.status)
-      const eligibleEvents = session.events.filter(
-        (event) => new Date(event.occurredAt) <= requestedEndAt,
-      )
-      const currentMinutes = closingForgottenSession
-        ? calculateSessionMinutes(eligibleEvents, requestedEndAt)
-        : {
-            totalPlayMinutes: session.totalPlayMinutes ?? 0,
-            totalBreakMinutes: session.totalBreakMinutes ?? 0,
-          }
-      const requestedStartAt = parsed.data.startedAt
-        ? new Date(parsed.data.startedAt)
-        : session.startedAt
-      const requestedBreakMinutes =
-        parsed.data.totalBreakMinutes ?? currentMinutes.totalBreakMinutes
-      const requestedDurationMinutes = Math.floor(
-        (requestedEndAt.getTime() - requestedStartAt.getTime()) / 60_000,
-      )
-      if (requestedStartAt > requestedEndAt) {
-        throw new Error("開始時刻は終了時刻以前にしてください")
-      }
-      if (requestedBreakMinutes > requestedDurationMinutes) {
-        throw new Error("休憩時間は開始から終了までの時間以内にしてください")
-      }
-      const correctedMinutes = {
-        totalPlayMinutes: requestedDurationMinutes - requestedBreakMinutes,
-        totalBreakMinutes: requestedBreakMinutes,
-      }
-
-      await tx.sessionEvent.create({
-        data: {
-          sessionId: session.id,
-          eventType: "end_request",
-          occurredAt: requestedEndAt,
-          performedByActorType: "player",
-          performedByActorId: user.id,
-          note: encodeSessionCorrectionNote({
-            startedAt: requestedStartAt.toISOString(),
-            totalBreakMinutes: requestedBreakMinutes,
-            reason: parsed.data.reason || "開始・休憩・終了時刻の修正依頼",
-            originalStartedAt: session.startedAt.toISOString(),
-            originalEndedAt: session.endedAt?.toISOString() ?? null,
-            originalPlayMinutes: currentMinutes.totalPlayMinutes,
-            originalBreakMinutes: currentMinutes.totalBreakMinutes,
-          }),
-        },
-      })
-
-      // 稼働中のまま終了を押し忘れていた場合は、申請時点で仮終了して席を解放する。
-      // ポイントは店舗・管理者が申請を承認してログを確定した時に再計算する。
-      if (closingForgottenSession) {
-        await tx.session.update({
-          where: { id: session.id },
-          data: {
-            status: "completed",
-            endedAt: requestedEndAt,
-            totalPlayMinutes: correctedMinutes.totalPlayMinutes,
-            totalBreakMinutes: correctedMinutes.totalBreakMinutes,
-            endedByActorType: "player",
-            endedByActorId: user.id,
-            updatedAt: now,
-          },
-        })
-        await tx.sessionEvent.create({
-          data: {
-            sessionId: session.id,
-            eventType: "end",
-            occurredAt: requestedEndAt,
-            performedByActorType: "player",
-            performedByActorId: user.id,
-            note: "終了押し忘れ申請による仮終了（確認待ち）",
-          },
-        })
-        await tx.player.update({
-          where: { id: session.playerId },
-          data: { lastActiveAt: requestedEndAt },
-        })
-      }
-    })
-
-    return { success: true, data: undefined }
-  } catch (e) {
-    return { success: false, error: e instanceof Error ? e.message : "修正依頼の申請に失敗しました" }
-  }
+  return { success: false, error: "この申請経路は廃止されました。管理画面から稼働履歴を修正してください" }
 }
 
 // ---------------------------------------------------------------------------
@@ -976,6 +858,9 @@ export async function changeSeat(
   input: z.infer<typeof seatChangeSchema>,
 ): Promise<ActionResult> {
   const user = await requireAuth()
+  if (user.role === "player") {
+    return { success: false, error: "席・テーブル・レートの変更は店舗スタッフのみ行えます" }
+  }
   const parsed = seatChangeSchema.safeParse(input)
   if (!parsed.success) {
     return { success: false, error: "入力内容を確認してください" }
@@ -1577,6 +1462,7 @@ export async function getActiveCountries() {
 export async function getTablesForRoom(roomId: string) {
   return db.pokerTable.findMany({
     where: { roomId, status: "active" },
+    include: { rateOption: true },
     orderBy: { sortOrder: "asc" },
   })
 }
@@ -1609,19 +1495,9 @@ export async function addSeatToTable(
       return { success: false, error: "この店舗のテーブルは変更できません" }
     }
     if (user.role === "player") {
-      const approval = await db.promoApplication.findFirst({
-        where: {
-          playerId: user.id,
-          countryId: table.room.countryId,
-          adminStatus: "approved",
-        },
-        select: { id: true },
-      })
-      if (!approval) {
-        return { success: false, error: "管理者承認済みの国にある店舗のみ変更できます" }
-      }
+      return { success: false, error: "席の追加は店舗スタッフまたは管理者のみ行えます" }
     }
-    if (!["player", "shop_staff", "admin"].includes(user.role)) {
+    if (!["shop_staff", "admin"].includes(user.role)) {
       return { success: false, error: "席を追加する権限がありません" }
     }
 
@@ -1832,6 +1708,9 @@ export type FloorTable = {
   name: string
   seatCount: number
   sortOrder: number
+  rateLabel: string | null
+  rateAmountMinor: number | null
+  rateCurrencyCode: string | null
   sessions: FloorSession[]
 }
 
@@ -1864,6 +1743,7 @@ export async function getRoomFloorStatus(roomId: string): Promise<FloorTable[]> 
     db.pokerTable.findMany({
       where: { roomId, status: "active" },
       orderBy: { sortOrder: "asc" },
+      include: { rateOption: true },
     }),
     db.session.findMany({
       where: { roomId, status: { in: ["active", "on_break"] } },
@@ -1883,6 +1763,9 @@ export async function getRoomFloorStatus(roomId: string): Promise<FloorTable[]> 
     name: table.name,
     seatCount: table.seatCount,
     sortOrder: table.sortOrder,
+    rateLabel: table.rateOption?.status === "active" ? table.rateOption.label : null,
+    rateAmountMinor: table.rateOption?.status === "active" ? table.rateOption.amountMinor : null,
+    rateCurrencyCode: table.rateOption?.status === "active" ? table.rateOption.currencyCode : null,
     sessions: activeSessions
       .filter((s) => s.currentTableId === table.id)
       .map((s) => ({
@@ -1953,9 +1836,6 @@ const transferSchema = z.object({
   sessionId: z.string().min(1),
   tableId: z.string().min(1),
   seatNo: zSeatNo,
-  rateLabel: z.string().min(1),
-  rateAmountMinor: z.number().int().positive(),
-  currencyCode: z.string().length(3),
 })
 
 export async function staffTransferSeat(
@@ -1969,9 +1849,6 @@ export async function staffTransferSeat(
     sessionId,
     tableId,
     seatNo,
-    rateLabel,
-    rateAmountMinor,
-    currencyCode,
   } = parsed.data
 
   try {
@@ -1983,13 +1860,20 @@ export async function staffTransferSeat(
       return { success: false, error: "終了済みのセッションです" }
     }
 
+    const table = await db.pokerTable.findFirst({
+      where: { id: tableId, roomId: staff.scopeId, status: "active" },
+      include: { rateOption: true },
+    })
+    if (!table?.rateOption || table.rateOption.status !== "active") {
+      return { success: false, error: "移動先テーブルの固定レートを設定してください" }
+    }
     return changeSeat({
       sessionId,
       tableId,
       seatNo,
-      rateLabel,
-      rateAmountMinor,
-      currencyCode,
+      rateLabel: table.rateOption.label,
+      rateAmountMinor: table.rateOption.amountMinor,
+      currencyCode: table.rateOption.currencyCode,
     })
   } catch (e) {
     return { success: false, error: e instanceof Error ? e.message : "席移動に失敗しました" }

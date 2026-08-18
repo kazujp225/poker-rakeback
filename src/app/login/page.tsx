@@ -182,33 +182,50 @@ function LoginPageInner() {
             </div>
             <div className="px-5 pb-5 space-y-4">
               <div>
-                <label className="text-[11px] font-bold block mb-1.5" style={{ opacity: 0.6 }}>
+                <label htmlFor="login-email" className="text-[11px] font-bold block mb-1.5" style={{ opacity: 0.6 }}>
                   {t("email")}
                 </label>
                 <input
+                  id="login-email"
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className="w-full rounded-[4px] border border-[#6B7280] bg-transparent px-4 py-3 text-[16px] outline-none transition-colors placeholder:text-[#8c8989] focus:border-[#E8192C] focus:ring-2 focus:ring-[#E8192C]/30"
-                  style={{ color: INK }}
+                  autoComplete="email"
+                  required
+                  className="min-h-12 w-full rounded-[3px] border px-4 py-3 text-[14px] outline-none focus-visible:ring-2"
+                  style={{ borderColor: BORDER, background: "transparent", color: INK }}
                   placeholder="email@example.com"
                 />
               </div>
               <div>
-                <label className="text-[11px] font-bold block mb-1.5" style={{ opacity: 0.6 }}>
+                <label htmlFor="login-password" className="text-[11px] font-bold block mb-1.5" style={{ opacity: 0.6 }}>
                   {t("password")}
                 </label>
                 <input
+                  id="login-password"
                   type="password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="w-full rounded-[4px] border border-[#6B7280] bg-transparent px-4 py-3 text-[16px] outline-none transition-colors placeholder:text-[#8c8989] focus:border-[#E8192C] focus:ring-2 focus:ring-[#E8192C]/30"
-                  style={{ color: INK }}
+                  autoComplete="current-password"
+                  required
+                  aria-invalid={Boolean(error)}
+                  aria-describedby={error ? "login-error" : undefined}
+                  className="min-h-12 w-full rounded-[3px] border px-4 py-3 text-[14px] outline-none focus-visible:ring-2"
+                  style={{ borderColor: BORDER, background: "transparent", color: INK }}
                   placeholder="••••••••"
                 />
               </div>
+              <div className="text-right">
+                <Link
+                  href="/forgot-password"
+                  className="inline-flex min-h-11 items-center text-[12px] font-bold underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:underline"
+                  style={{ color: PINK }}
+                >
+                  パスワードを忘れた方
+                </Link>
+              </div>
               {error && (
-                <p className="text-[12px] font-bold" style={{ color: "#dc1e32" }}>{error}</p>
+                <p id="login-error" className="text-[12px] font-bold" style={{ color: "#dc1e32" }} role="alert">{error}</p>
               )}
               <button
                 type="submit"

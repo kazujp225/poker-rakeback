@@ -29,7 +29,7 @@ export function DesktopKeyVisual({
             <div className="text-[10px] font-black tracking-[0.2em]" style={{ color: PINK }}>
               KEY VISUAL
             </div>
-            <h2 className="mt-2 text-[36px]" style={{ ...headingEn, color: INK }}>
+            <h2 className="mt-2 text-[40px]" style={{ ...headingEn, color: INK }}>
               PLAY
               <br />
               EARN

@@ -1,44 +1,80 @@
 "use client";
 
 import Link from "next/link";
-import { use, useMemo, useState, useTransition } from "react";
-import { nanoid } from "nanoid";
-import { updateSessionLog } from "@/lib/actions/sessions";
-import { useMockStore } from "@/lib/mock-store/provider";
-import { PageContainer, PageHeader } from "@/components/ui/page";
-import { Card } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { StatusTag } from "@/components/ui/status-tag";
+import { use, useCallback, useEffect, useState, useTransition } from "react";
+import { staffForceEnd } from "@/lib/actions/sessions";
 import { Alert } from "@/components/ui/alert";
-import { ConfirmModal, Modal } from "@/components/ui/modal";
-import { FieldLabel, FormRow, Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { ConfirmModal } from "@/components/ui/modal";
+import { PageContainer, PageHeader } from "@/components/ui/page";
+import { StatusTag, type StatusTone } from "@/components/ui/status-tag";
 import { toast } from "@/components/ui/toaster";
-import {
-  computePlayMinutes,
-  formatJst,
-  formatMinutes,
-  getPlayerById,
-  getSessionEvents,
-  getTableById,
-} from "@/lib/mock-store/selectors";
-import { buildSessionEndUpdates } from "@/lib/points/calculate";
-import type { SessionEvent, SessionEventType, SessionStatus } from "@/lib/mock-store/types";
 
-const statusTone: Record<SessionStatus, "info" | "warning" | "success" | "danger"> = {
-  active: "info",
-  on_break: "warning",
-  completed: "success",
-  force_closed: "danger",
+type PlayerDetail = {
+  id: string;
+  screenName: string;
+  realNameAlpha: string;
+  email: string;
+  phone: string | null;
+  dateOfBirth: string;
+  registrationStage: string;
+  status: string;
 };
 
-const statusLabel: Record<SessionStatus, string> = {
+type SessionDetail = {
+  id: string;
+  playerId: string;
+  player: PlayerDetail;
+  roomName: string;
+  status: string;
+  startedAt: string;
+  endedAt: string | null;
+  totalPlayMinutes: number;
+  totalBreakMinutes: number;
+  currentTableName: string | null;
+  currentRateLabel: string | null;
+  currentRateAmountMinor: number | null;
+  currentCurrencyCode: string | null;
+  currentSeatNo: number | null;
+  endedByActorType: string | null;
+  updatedAt: string;
+};
+
+type SessionEvent = {
+  id: string;
+  eventType: string;
+  occurredAt: string;
+  tableName: string | null;
+  rateLabel: string | null;
+  rateAmountMinor: number | null;
+  currencyCode: string | null;
+  seatNo: number | null;
+  performedByActorType: string;
+  editedAt: string | null;
+  note: string | null;
+};
+
+type DetailResponse = {
+  session: SessionDetail;
+  events: SessionEvent[];
+};
+
+const statusLabel: Record<string, string> = {
   active: "稼働中",
   on_break: "休憩中",
   completed: "完了",
   force_closed: "強制終了",
 };
 
-const eventLabel: Record<SessionEventType, string> = {
+const statusTone: Record<string, StatusTone> = {
+  active: "info",
+  on_break: "warning",
+  completed: "success",
+  force_closed: "danger",
+};
+
+const eventLabel: Record<string, string> = {
   start: "開始",
   break: "休憩",
   resume: "復帰",
@@ -47,280 +83,141 @@ const eventLabel: Record<SessionEventType, string> = {
   end: "終了",
   force_end: "強制終了",
   end_request: "開始・休憩・終了時刻修正依頼",
-  end_request_approved: "開始・休憩・終了時刻修正承認",
+  end_request_approved: "時刻修正承認",
   seat_conflict_report: "席の重複報告",
 };
 
-// ISO → datetime-local の value（"YYYY-MM-DDTHH:mm"）。ローカル時刻ベースで扱う
-function isoToLocalInput(iso: string): string {
-  const d = new Date(iso);
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+const actorLabel: Record<string, string> = {
+  player: "プレイヤー",
+  shop_staff: "店舗スタッフ",
+  admin: "管理者",
+};
+
+const registrationLabel: Record<string, string> = {
+  tier1: "基本登録",
+  tier2_applied: "本人確認申請中",
+  tier2_approved: "本人確認済み",
+  tier3: "本登録完了",
+};
+
+const playerStatusLabel: Record<string, string> = {
+  active: "有効",
+  suspended: "停止中",
+  deleted: "削除済み",
+};
+
+function formatDateTime(value: string | null): string {
+  if (!value) return "-";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "-";
+  return new Intl.DateTimeFormat("ja-JP", {
+    timeZone: "Asia/Tokyo",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  }).format(date);
 }
 
-function localInputToIso(v: string): string {
-  // "YYYY-MM-DDTHH:mm" を new Date() で解釈（ローカル扱い）→ ISO
-  return new Date(v).toISOString();
+function formatMinutes(minutes: number): string {
+  const safeMinutes = Math.max(0, Math.floor(minutes));
+  const hours = Math.floor(safeMinutes / 60);
+  const remainder = safeMinutes % 60;
+  return hours > 0 ? `${hours}時間 ${remainder}分` : `${remainder}分`;
 }
 
-export default function ShopSessionDetailPage({ params }: { params: Promise<{ id: string }> }) {
+function DetailItem({ label, value }: { label: string; value: React.ReactNode }) {
+  return (
+    <div className="min-w-0 rounded-[3px] border border-[#2A2E36] px-3 py-2.5">
+      <dt className="text-[11px] font-bold text-[#6B7280]">{label}</dt>
+      <dd className="mt-1 break-words text-[13px] font-bold text-[#E5E7EB]">{value}</dd>
+    </div>
+  );
+}
+
+export default function ShopSessionDetailPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
   const { id } = use(params);
-  const { state, setState } = useMockStore();
+  const [data, setData] = useState<DetailResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [endOpen, setEndOpen] = useState(false);
-  const [editTarget, setEditTarget] = useState<SessionEvent | null>(null);
-  const [editValue, setEditValue] = useState("");
-
-  if (state.auth.role !== "shop_staff") return null;
-  const roomId = state.auth.roomId;
-  const staffId = state.auth.staffId;
-
-  const session = state.sessions.find((s) => s.id === id);
-
-  // ログ編集用ステート
-  const [logEditOpen, setLogEditOpen] = useState(false);
-  const [startedAtInput, setStartedAtInput] = useState(session ? isoToLocalInput(session.startedAt) : "");
-  const [endedAtInput, setEndedAtInput] = useState(session?.endedAt ? isoToLocalInput(session.endedAt) : "");
-  const [rateLabelInput, setRateLabelInput] = useState(session?.currentRateLabel ?? "");
-  const [rateAmountInput, setRateAmountInput] = useState(session?.currentRateAmountMinor ?? 0);
-  const [currencyCodeInput, setCurrencyCodeInput] = useState(session?.currentCurrencyCode ?? "PHP");
-  const [playMinInput, setPlayMinInput] = useState(session?.totalPlayMinutes ?? 0);
-  const [breakMinInput, setBreakMinInput] = useState(session?.totalBreakMinutes ?? 0);
   const [isPending, startTransition] = useTransition();
 
-  const openLogEdit = () => {
-    if (!session) return;
-    setStartedAtInput(isoToLocalInput(session.startedAt));
-    setEndedAtInput(session.endedAt ? isoToLocalInput(session.endedAt) : "");
-    setRateLabelInput(session.currentRateLabel ?? "");
-    setRateAmountInput(session.currentRateAmountMinor ?? 0);
-    setCurrencyCodeInput(session.currentCurrencyCode ?? "PHP");
-    setPlayMinInput(session.totalPlayMinutes ?? 0);
-    setBreakMinInput(session.totalBreakMinutes ?? 0);
-    setLogEditOpen(true);
-  };
-  const events = useMemo(() => getSessionEvents(state, id), [state, id]);
+  const loadDetail = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const response = await fetch(`/api/sessions/shop-detail?id=${encodeURIComponent(id)}`, {
+        cache: "no-store",
+      });
+      if (!response.ok) {
+        setData(null);
+        setError(
+          response.status === 404
+            ? "このセッションは存在しないか、自店舗のセッションではありません。"
+            : "セッション詳細を読み込めませんでした。",
+        );
+        return;
+      }
+      setData((await response.json()) as DetailResponse);
+    } catch {
+      setData(null);
+      setError("通信エラーでセッション詳細を読み込めませんでした。");
+    } finally {
+      setLoading(false);
+    }
+  }, [id]);
 
-  if (!session) {
-    return (
-      <PageContainer>
-        <PageHeader title="セッション詳細" />
-        <Alert tone="warning" title="セッションが見つかりません">
-          ID: {id} のセッションは存在しません。
-        </Alert>
-        <div className="mt-4">
-          <Link href="/shop/sessions">
-            <Button variant="secondary">一覧に戻る</Button>
-          </Link>
-        </div>
-      </PageContainer>
-    );
-  }
-
-  if (session.roomId !== roomId) {
-    return (
-      <PageContainer>
-        <PageHeader title="セッション詳細" />
-        <Alert tone="danger" title="アクセス権がありません">
-          このセッションは自店舗のものではありません。
-        </Alert>
-      </PageContainer>
-    );
-  }
-
-  const player = getPlayerById(state, session.playerId);
-  const isActiveLike = session.status === "active" || session.status === "on_break";
-  let playMin = session.totalPlayMinutes ?? 0;
-  let breakMin = session.totalBreakMinutes ?? 0;
-  if (isActiveLike) {
-    const computed = computePlayMinutes(state, session.id);
-    playMin = computed.playMinutes;
-    breakMin = computed.breakMinutes;
-  }
+  useEffect(() => {
+    void loadDetail();
+  }, [loadDetail]);
 
   function forceEnd() {
-    const now = new Date().toISOString();
-
-    const preCalc = buildSessionEndUpdates(state, {
-      playerId: session!.playerId,
-      sessionId: session!.id,
-      now,
-    });
-
-    setState((prev) => {
-      const { playMinutes, breakMinutes } = computePlayMinutes(prev, session!.id);
-      const { newLedger, newAllocations } = buildSessionEndUpdates(prev, {
-        playerId: session!.playerId,
-        sessionId: session!.id,
-        now,
-      });
-
-      return {
-        ...prev,
-        sessionEvents: [
-          ...prev.sessionEvents,
-          {
-            id: `se-${nanoid(8)}`,
-            sessionId: session!.id,
-            eventType: "force_end",
-            occurredAt: now,
-            performedByActorType: "shop_staff",
-            performedByActorId: staffId,
-          },
-        ],
-        sessions: prev.sessions.map((s) =>
-          s.id === session!.id
-            ? {
-                ...s,
-                status: "force_closed",
-                endedAt: now,
-                totalPlayMinutes: playMinutes,
-                totalBreakMinutes: breakMinutes,
-                endedByActorType: "shop_staff",
-                endedByActorId: staffId,
-              }
-            : s
-        ),
-        ledger: newLedger,
-        unapprovedPointAllocations: newAllocations,
-      };
-    });
-
-    const r = preCalc.result;
-    const grantedPoints = r.regularGrant?.points ?? 0;
-    const missionInfo = r.missionConsumptions.length > 0
-      ? `ミッション${r.totalMissionMinutes}分消化 / `
-      : "";
-    toast(
-      "セッションを強制終了しました" +
-        `（${missionInfo}${grantedPoints > 0 ? `承認待ち ${grantedPoints}pt` : "ポイント対象なし"}）`,
-      "warning"
-    );
-    setEndOpen(false);
-  }
-
-  const handleSaveLog = () => {
-    if (!session) return;
-    const startIso = localInputToIso(startedAtInput);
-    const endIso = endedAtInput ? localInputToIso(endedAtInput) : new Date().toISOString();
-
     startTransition(async () => {
-      const res = await updateSessionLog({
-        sessionId: session.id,
-        startedAt: startIso,
-        endedAt: endIso,
-        rateLabel: rateLabelInput,
-        rateAmountMinor: rateAmountInput,
-        currencyCode: currencyCodeInput,
-        totalPlayMinutes: playMinInput,
-        totalBreakMinutes: breakMinInput,
-      });
-
-      if (res.success) {
-        // モックストアの同期
-        setState((prev) => {
-          const previousPlayMinutes = session.totalPlayMinutes ?? 0;
-          const revertedAllocations = prev.unapprovedPointAllocations.map((a) => {
-            if (a.playerId === session.playerId && (a.status === "active" || a.status === "completed")) {
-              const elapsedHours = previousPlayMinutes / 60;
-              return {
-                ...a,
-                completedHours: Math.max(0, a.completedHours - elapsedHours),
-                status: "active" as const,
-              };
-            }
-            return a;
-          });
-
-          const clearedLedger = prev.ledger.filter((e) => e.relatedSessionId !== session.id);
-
-          const updatedSessions = prev.sessions.map((s) =>
-            s.id === session.id
-              ? {
-                  ...s,
-                  startedAt: startIso,
-                  endedAt: endIso,
-                  currentRateLabel: rateLabelInput,
-                  currentRateAmountMinor: rateAmountInput,
-                  currentCurrencyCode: currencyCodeInput,
-                  totalPlayMinutes: playMinInput,
-                  totalBreakMinutes: breakMinInput,
-                }
-              : s
-          );
-
-          const newEvent = {
-            id: `se-${nanoid(8)}`,
-            sessionId: session.id,
-            eventType: "seat_change" as const,
-            occurredAt: new Date().toISOString(),
-            performedByActorType: "shop_staff" as const,
-            performedByActorId: staffId,
-            note: `セッションログ編集 (稼働:${playMinInput}分, レート:${rateLabelInput})`,
-          };
-
-          const tempState = {
-            ...prev,
-            sessions: updatedSessions,
-            unapprovedPointAllocations: revertedAllocations,
-            ledger: clearedLedger,
-          };
-
-          const { newLedger, newAllocations } = buildSessionEndUpdates(tempState, {
-            playerId: session.playerId,
-            sessionId: session.id,
-            now: new Date().toISOString(),
-          });
-
-          return {
-            ...prev,
-            sessions: updatedSessions,
-            sessionEvents: [...prev.sessionEvents, newEvent],
-            ledger: newLedger,
-            unapprovedPointAllocations: newAllocations,
-          };
-        });
-
-        toast("セッション情報を更新し、ポイントを再計算しました", "success");
-        setLogEditOpen(false);
-      } else {
-        alert(res.error || "更新に失敗しました");
+      const result = await staffForceEnd(id);
+      if (!result.success) {
+        toast(result.error ?? "セッションを強制終了できませんでした", "danger");
+        return;
       }
+      toast("セッションを強制終了しました", "success");
+      setEndOpen(false);
+      await loadDetail();
     });
-  };
-
-  function openEdit(ev: SessionEvent) {
-    setEditTarget(ev);
-    setEditValue(isoToLocalInput(ev.occurredAt));
   }
 
-  function saveEdit() {
-    if (!editTarget) return;
-    let nextIso: string;
-    try {
-      nextIso = localInputToIso(editValue);
-      if (isNaN(new Date(nextIso).getTime())) throw new Error("invalid date");
-    } catch {
-      toast("時刻の指定が不正です", "danger");
-      return;
-    }
-    const now = new Date().toISOString();
-    setState((prev) => ({
-      ...prev,
-      sessionEvents: prev.sessionEvents.map((e) =>
-        e.id === editTarget.id
-          ? {
-              ...e,
-              occurredAt: nextIso,
-              editedByActorType: "shop_staff",
-              editedByActorId: staffId,
-              editedAt: now,
-            }
-          : e
-      ),
-    }));
-    toast("イベント時刻を更新しました", "success");
-    setEditTarget(null);
+  if (loading) {
+    return (
+      <PageContainer>
+        <PageHeader title="セッション詳細" />
+        <p className="py-10 text-center text-[13px] text-[#9CA3AF]" role="status">
+          読み込み中...
+        </p>
+      </PageContainer>
+    );
   }
+
+  if (error || !data) {
+    return (
+      <PageContainer>
+        <PageHeader title="セッション詳細" />
+        <Alert tone="danger" title="セッション詳細を表示できません">
+          {error ?? "セッションが見つかりません。"}
+        </Alert>
+        <Link href="/shop/sessions" className="mt-4 inline-block">
+          <Button variant="secondary">一覧へ戻る</Button>
+        </Link>
+      </PageContainer>
+    );
+  }
+
+  const { session, events } = data;
+  const isActive = session.status === "active" || session.status === "on_break";
 
   return (
     <PageContainer>
@@ -328,12 +225,17 @@ export default function ShopSessionDetailPage({ params }: { params: Promise<{ id
         title="セッション詳細"
         description={`ID: ${session.id}`}
         actions={
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <Link href="/shop/sessions">
               <Button variant="ghost" size="sm">一覧へ戻る</Button>
             </Link>
-            {isActiveLike && (
-              <Button variant="danger" size="sm" onClick={() => setEndOpen(true)}>
+            {isActive && (
+              <Button
+                variant="danger"
+                size="sm"
+                onClick={() => setEndOpen(true)}
+                disabled={isPending}
+              >
                 強制終了
               </Button>
             )}
@@ -341,196 +243,127 @@ export default function ShopSessionDetailPage({ params }: { params: Promise<{ id
         }
       />
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-4">
-        <Card className="!p-3">
-          <div className="text-[11px] text-[#6B7280]">プレイヤー</div>
-          <div className="font-bold text-[16px]">{player?.screenName ?? "-"}</div>
-          <div className="text-[12px] text-[#6B7280]">{player?.realNameAlpha ?? ""}</div>
+      <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <Card className="border-[#2A2E36] !p-4">
+          <p className="text-[11px] font-bold text-[#6B7280]">ステータス</p>
+          <div className="mt-2">
+            <StatusTag tone={statusTone[session.status] ?? "neutral"}>
+              {statusLabel[session.status] ?? session.status}
+            </StatusTag>
+          </div>
+          <p className="mt-3 text-[12px] text-[#9CA3AF]">
+            最終更新: {formatDateTime(session.updatedAt)}
+          </p>
         </Card>
-        <Card className="!p-3">
-          <div className="text-[11px] text-[#6B7280]">ステータス</div>
-          <div className="mt-1">
-            <StatusTag tone={statusTone[session.status]}>{statusLabel[session.status]}</StatusTag>
-          </div>
-          <div className="text-[12px] text-[#9CA3AF] mt-2">
-            開始: {formatJst(session.startedAt)}
-          </div>
-          {session.endedAt && (
-            <div className="text-[12px] text-[#9CA3AF]">
-              終了: {formatJst(session.endedAt)}
-            </div>
-          )}
+        <Card className="border-[#2A2E36] !p-4">
+          <p className="text-[11px] font-bold text-[#6B7280]">稼働時間</p>
+          <p className="mt-1 text-[18px] font-black tabular-nums text-[#E5E7EB]">
+            {formatMinutes(session.totalPlayMinutes)}
+          </p>
+          <p className="mt-1 text-[12px] text-[#9CA3AF]">
+            休憩 {formatMinutes(session.totalBreakMinutes)}
+          </p>
         </Card>
-        <Card className="!p-3">
-          <div className="text-[11px] text-[#6B7280]">合計時間</div>
-          <div className="font-bold text-[16px] tabular-nums">
-            稼働 {formatMinutes(playMin)} / 休憩 {formatMinutes(breakMin)}
-          </div>
-          <div className="text-[12px] text-[#9CA3AF] mt-1">
-            レート: {session.currentRateLabel ?? "-"}
-          </div>
+        <Card className="border-[#2A2E36] !p-4 sm:col-span-2 lg:col-span-1">
+          <p className="text-[11px] font-bold text-[#6B7280]">現在／終了時の座席</p>
+          <p className="mt-1 text-[16px] font-black text-[#E5E7EB]">
+            {session.currentTableName ?? "テーブル未設定"}
+            {session.currentSeatNo !== null ? `・席 #${session.currentSeatNo}` : ""}
+          </p>
+          <p className="mt-1 text-[12px] text-[#93B5FF]">
+            {session.currentRateLabel ?? "レート未設定"}
+            {session.currentRateAmountMinor !== null
+              ? ` ／ ${session.currentRateAmountMinor.toLocaleString()} ${session.currentCurrencyCode ?? ""}`
+              : ""}
+          </p>
         </Card>
       </div>
 
-      <Card>
-        <div className="flex items-center justify-between mb-3">
-          <h3 className="text-[16px] font-bold">タイムライン</h3>
-          <div className="text-[12px] text-[#6B7280]">セッションログは閲覧専用です。修正は管理者へ依頼してください。</div>
+      <Card className="mb-4 border-[#2A2E36]">
+        <h2 className="mb-3 text-[16px] font-bold text-[#E5E7EB]">稼働情報</h2>
+        <dl className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <DetailItem label="店舗" value={session.roomName} />
+          <DetailItem label="開始日時" value={formatDateTime(session.startedAt)} />
+          <DetailItem label="終了日時" value={formatDateTime(session.endedAt)} />
+          <DetailItem
+            label="終了処理者"
+            value={session.endedByActorType ? (actorLabel[session.endedByActorType] ?? session.endedByActorType) : "-"}
+          />
+        </dl>
+      </Card>
+
+      <Card className="mb-4 border-[#2A2E36]">
+        <h2 className="mb-3 text-[16px] font-bold text-[#E5E7EB]">プレイヤー情報</h2>
+        <dl className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <DetailItem label="スクリーンネーム" value={session.player.screenName} />
+          <DetailItem label="本名（英字）" value={session.player.realNameAlpha} />
+          <DetailItem label="プレイヤーID" value={session.player.id} />
+          <DetailItem
+            label="アカウント状態"
+            value={playerStatusLabel[session.player.status] ?? session.player.status}
+          />
+          <DetailItem label="メールアドレス" value={session.player.email} />
+          <DetailItem label="電話番号" value={session.player.phone ?? "未登録"} />
+          <DetailItem label="生年月日" value={session.player.dateOfBirth} />
+          <DetailItem
+            label="登録状況"
+            value={registrationLabel[session.player.registrationStage] ?? session.player.registrationStage}
+          />
+        </dl>
+      </Card>
+
+      <Card className="border-[#2A2E36]">
+        <div className="mb-4 flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+          <h2 className="text-[16px] font-bold text-[#E5E7EB]">タイムライン</h2>
+          <p className="text-[11px] text-[#6B7280]">セッションログは閲覧専用です</p>
         </div>
-        <ol className="relative border-l-2 border-[#2A2E36] pl-4 space-y-4">
+        <ol className="relative ml-1 space-y-4 border-l-2 border-[#2A2E36] pl-5">
           {events.length === 0 && (
-            <li className="text-[14px] text-[#6B7280]">イベントはまだありません</li>
+            <li className="text-[13px] text-[#6B7280]">イベントはありません</li>
           )}
-          {events.map((ev) => {
-            const table = ev.tableId ? getTableById(state, ev.tableId) : undefined;
-            return (
-              <li key={ev.id} className="relative">
-                <span className="absolute -left-[22px] top-1 h-3 w-3 rounded-full bg-[#2864f0] border-2 border-white shadow" />
-                <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-2">
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="font-bold text-[#E5E7EB]">{eventLabel[ev.eventType]}</span>
-                      <span className="text-[12px] text-[#6B7280]">{formatJst(ev.occurredAt)}</span>
-                    </div>
-                    <div className="text-[12px] text-[#9CA3AF] mt-0.5">
-                      {table && <>卓: {table.name} </>}
-                      {ev.seatNo !== undefined && <>／ 席#{ev.seatNo} </>}
-                      {ev.rateLabel && <>／ {ev.rateLabel} </>}
-                      {ev.note && <>／ 備考: {ev.note}</>}
-                    </div>
-                    {ev.editedAt && (
-                      <div className="text-[11px] text-[#555555] mt-0.5">
-                        編集済み（{formatJst(ev.editedAt)}）
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </li>
-            );
-          })}
+          {events.map((event) => (
+            <li key={event.id} className="relative min-w-0">
+              <span
+                className="absolute -left-[27px] top-1 h-3 w-3 rounded-full border-2 border-[#0B0E11] bg-[#3B72E8]"
+                aria-hidden="true"
+              />
+              <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:gap-3">
+                <span className="font-bold text-[#E5E7EB]">
+                  {eventLabel[event.eventType] ?? event.eventType}
+                </span>
+                <time className="text-[12px] tabular-nums text-[#9CA3AF]">
+                  {formatDateTime(event.occurredAt)}
+                </time>
+              </div>
+              <p className="mt-1 break-words text-[12px] leading-5 text-[#9CA3AF]">
+                {event.tableName ? `テーブル: ${event.tableName}` : ""}
+                {event.seatNo !== null ? ` ／ 席 #${event.seatNo}` : ""}
+                {event.rateLabel ? ` ／ ${event.rateLabel}` : ""}
+                {event.rateAmountMinor !== null
+                  ? ` ${event.rateAmountMinor.toLocaleString()} ${event.currencyCode ?? ""}`
+                  : ""}
+                {event.note ? ` ／ 備考: ${event.note}` : ""}
+              </p>
+              <p className="mt-0.5 text-[11px] text-[#6B7280]">
+                操作者: {actorLabel[event.performedByActorType] ?? event.performedByActorType}
+                {event.editedAt ? ` ／ 編集済み ${formatDateTime(event.editedAt)}` : ""}
+              </p>
+            </li>
+          ))}
         </ol>
       </Card>
 
       <ConfirmModal
         open={endOpen}
-        onClose={() => setEndOpen(false)}
+        onClose={() => {
+          if (!isPending) setEndOpen(false);
+        }}
         onConfirm={forceEnd}
         title="セッションを強制終了しますか？"
-        description="強制終了は取り消せません。稼働時間は現在時刻で確定します。"
-        confirmLabel="強制終了"
+        description="強制終了は取り消せません。稼働時間と休憩時間は現在時刻で確定します。"
+        confirmLabel={isPending ? "終了中..." : "強制終了"}
         confirmVariant="danger"
       />
-
-      <Modal
-        open={editTarget !== null}
-        onClose={() => setEditTarget(null)}
-        title="イベント時刻を編集"
-        footer={
-          <>
-            <Button variant="ghost" onClick={() => setEditTarget(null)}>キャンセル</Button>
-            <Button onClick={saveEdit}>保存</Button>
-          </>
-        }
-      >
-        <FormRow>
-          <FieldLabel required>発生時刻</FieldLabel>
-          <Input
-            type="datetime-local"
-            value={editValue}
-            onChange={(e) => setEditValue(e.target.value)}
-          />
-        </FormRow>
-        {editTarget && (
-          <div className="text-[12px] text-[#6B7280]">
-            対象: {eventLabel[editTarget.eventType]} / 元: {formatJst(editTarget.occurredAt)}
-          </div>
-        )}
-      </Modal>
-
-      {/* ─── セッションログ編集モーダル ────────────────────────────────── */}
-      <Modal
-        open={logEditOpen}
-        onClose={() => setLogEditOpen(false)}
-        title="セッションログを編集"
-        footer={
-          <>
-            <Button variant="ghost" onClick={() => setLogEditOpen(false)}>キャンセル</Button>
-            <Button onClick={handleSaveLog} disabled={isPending}>
-              {isPending ? "保存中..." : "保存（再計算）"}
-            </Button>
-          </>
-        }
-      >
-        <FormRow>
-          <FieldLabel required>開始日時</FieldLabel>
-          <Input
-            type="datetime-local"
-            value={startedAtInput}
-            onChange={(e) => setStartedAtInput(e.target.value)}
-            disabled={isPending}
-          />
-        </FormRow>
-        <FormRow>
-          <FieldLabel required>終了日時</FieldLabel>
-          <Input
-            type="datetime-local"
-            value={endedAtInput}
-            onChange={(e) => setEndedAtInput(e.target.value)}
-            disabled={isPending}
-          />
-        </FormRow>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <FormRow>
-            <FieldLabel required>稼働時間 (分)</FieldLabel>
-            <Input
-              type="number"
-              min={0}
-              value={playMinInput}
-              onChange={(e) => setPlayMinInput(Number(e.target.value))}
-              disabled={isPending}
-            />
-          </FormRow>
-          <FormRow>
-            <FieldLabel required>休憩時間 (分)</FieldLabel>
-            <Input
-              type="number"
-              min={0}
-              value={breakMinInput}
-              onChange={(e) => setBreakMinInput(Number(e.target.value))}
-              disabled={isPending}
-            />
-          </FormRow>
-        </div>
-        <FormRow>
-          <FieldLabel required>レート名</FieldLabel>
-          <Input
-            value={rateLabelInput}
-            onChange={(e) => setRateLabelInput(e.target.value)}
-            disabled={isPending}
-          />
-        </FormRow>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <FormRow>
-            <FieldLabel required>基準額（最小単位）</FieldLabel>
-            <Input
-              type="number"
-              min={0}
-              value={rateAmountInput}
-              onChange={(e) => setRateAmountInput(Number(e.target.value))}
-              disabled={isPending}
-            />
-          </FormRow>
-          <FormRow>
-            <FieldLabel required>通貨コード</FieldLabel>
-            <Input
-              maxLength={3}
-              value={currencyCodeInput}
-              onChange={(e) => setCurrencyCodeInput(e.target.value.toUpperCase())}
-              disabled={isPending}
-            />
-          </FormRow>
-        </div>
-      </Modal>
     </PageContainer>
   );
 }

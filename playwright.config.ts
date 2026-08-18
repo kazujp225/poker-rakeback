@@ -36,6 +36,11 @@ export default defineConfig({
       name: "chromium",
       use: { ...devices["Pixel 7"] },
     },
+    {
+      name: "webkit",
+      testMatch: /(?:email-auth|zoom-navigation)\.spec\.ts/,
+      use: { ...devices["iPhone 15"] },
+    },
   ],
   // 既に dev が別ターミナルで起動済のときは PW_SKIP_SERVER=1 で二重起動を抑制
   webServer: process.env.PW_SKIP_SERVER

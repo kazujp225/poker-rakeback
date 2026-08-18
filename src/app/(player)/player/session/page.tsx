@@ -235,7 +235,7 @@ export default function SessionIndexPage() {
                 開始 {formatJst(s.startedAt)} ／ 終了 {s.endedAt ? formatJst(s.endedAt) : "-"}
               </div>
 
-              {s.events[0] ? (
+              {s.events[0] && (
                 <div
                   className="mt-4 rounded-[4px] border px-4 py-3"
                   style={{ borderColor: "#D97706", background: "rgba(217,119,6,0.10)" }}
@@ -256,17 +256,6 @@ export default function SessionIndexPage() {
                       PENDING
                     </span>
                   </div>
-                </div>
-              ) : (
-                <div className="mt-4 flex justify-end">
-                  <button
-                    type="button"
-                    onClick={() => openCorrectionRequest(s)}
-                    className="rounded-full border px-4 py-2 text-[11px] font-black transition-opacity hover:opacity-80"
-                    style={{ borderColor: BORDER, background: "transparent", color: INK }}
-                  >
-                    開始・休憩・終了時刻の修正
-                  </button>
                 </div>
               )}
             </div>

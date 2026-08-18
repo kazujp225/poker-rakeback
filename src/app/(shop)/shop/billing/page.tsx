@@ -226,8 +226,8 @@ export default function ShopBillingPage() {
       />
 
       <Card className="mb-4 !p-3">
-        <div className="flex flex-col md:flex-row md:items-end gap-3">
-          <div className="flex gap-2">
+        <div className="flex flex-col gap-3 md:flex-row md:items-end">
+          <div className="grid grid-cols-3 gap-2">
             <Button
               size="sm"
               variant={period === "this_month" ? "primary" : "secondary"}
@@ -251,7 +251,7 @@ export default function ShopBillingPage() {
             </Button>
           </div>
           {period === "custom" && (
-            <div className="grid w-full grid-cols-1 items-end gap-2 sm:grid-cols-2 md:w-auto">
+            <div className="grid w-full grid-cols-1 items-end gap-3 sm:grid-cols-2 md:w-auto">
               <div className="min-w-0">
                 <label className="block text-[12px] font-bold text-[#9CA3AF] mb-1">開始</label>
                 <Input type="date" value={customFrom} onChange={(e) => setCustomFrom(e.target.value)} />
@@ -262,7 +262,7 @@ export default function ShopBillingPage() {
               </div>
             </div>
           )}
-          <div className="ui-breakable md:ml-auto text-[12px] text-[#9CA3AF]">
+          <div className="break-words text-[12px] leading-5 text-[#9CA3AF] md:ml-auto md:text-right">
             集計範囲: {formatJstDate(range.from.toISOString())} 〜 {formatJstDate(new Date(range.to.getTime() - 1).toISOString())}
           </div>
         </div>

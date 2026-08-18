@@ -69,7 +69,10 @@ async function login(page: Page, fixture: RoleFixture) {
   await page.locator('input[type="email"]').fill(fixture.email);
   await page.locator('input[type="password"]').fill("password123");
   await page.getByRole("button", { name: /^ログイン$/ }).click();
-  await page.waitForURL(fixture.landing, { timeout: 45_000 });
+  await page.waitForURL(fixture.landing, {
+    waitUntil: "commit",
+    timeout: 45_000,
+  });
 }
 
 async function collectLayoutIssues(page: Page, route?: string) {

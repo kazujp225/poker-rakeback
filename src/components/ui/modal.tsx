@@ -202,15 +202,13 @@ export function Modal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
-      onClick={(event) => {
-        if (event.target === event.currentTarget && !closeDisabled) onClose();
-      }}
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-0 sm:items-center sm:p-4"
+      onClick={onClose}
     >
       <div
-        ref={dialogRef}
-        className={`ui-modal w-full ${maxWidth} flex flex-col rounded-[3px] shadow-[0_8px_24px_rgba(0,0,0,0.5)]`}
-        style={{ background: "#1a1d21", maxHeight: "90dvh" }}
+        className={`w-full ${maxWidth} flex flex-col rounded-t-[8px] shadow-[0_8px_24px_rgba(0,0,0,0.5)] sm:rounded-[3px]`}
+        style={{ background: "#1a1d21", maxHeight: "92dvh" }}
+        onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
@@ -237,7 +235,7 @@ export function Modal({
         </div>
 
         {footer && (
-          <div className="flex flex-shrink-0 flex-wrap items-center justify-end gap-2 border-t border-[#2A2E36] px-4 py-4 sm:px-6">
+          <div className="flex flex-shrink-0 flex-col-reverse gap-2 border-t border-[#2A2E36] px-4 py-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end sm:px-6">
             {footer}
           </div>
         )}

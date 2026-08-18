@@ -4,8 +4,10 @@ import { useCallback, useEffect, useState } from "react";
 import { useSession } from "next-auth/react";
 import { getActiveCountries } from "@/lib/actions/sessions";
 import { getMyUnapprovedAllocations } from "@/lib/actions/points";
-import { INK, PINK, headingEn, BORDER } from "@/lib/theme";
+import { INK, PINK, headingEn, BORDER, inputCls } from "@/lib/theme";
 import { useI18n } from "@/lib/i18n";
+import { toast } from "@/components/ui/toaster";
+import { updateMyPromoApplicationSchedule } from "@/lib/actions/promo-applications";
 import {
   AVAILABILITY_COPY,
   formatAvailabilityDate,
@@ -33,6 +35,9 @@ export default function AvailabilityPage() {
   const [promoApplication, setPromoApplication] = useState<PromoApplicationView | null>(null);
   const [promoAllocations, setPromoAllocations] = useState<ActivePromoAllocation[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [editStartDate, setEditStartDate] = useState("");
+  const [editEndDate, setEditEndDate] = useState("");
+  const [isSavingSchedule, setIsSavingSchedule] = useState(false);
 
   const playerId = sessionData?.user?.id ?? "";
 
@@ -53,6 +58,34 @@ export default function AvailabilityPage() {
     setIsLoading(true);
     fetchData().finally(() => setIsLoading(false));
   }, [status, playerId]);
+
+  useEffect(() => {
+    if (!promoApplication) return;
+    setEditStartDate(promoApplication.visitStartDate);
+    setEditEndDate(promoApplication.visitEndDate);
+  }, [promoApplication]);
+
+  async function savePromotionSchedule(event: React.FormEvent) {
+    event.preventDefault();
+    if (!promoApplication) return;
+    setIsSavingSchedule(true);
+    const result = await updateMyPromoApplicationSchedule({
+      applicationId: promoApplication.id,
+      visitStartDate: editStartDate,
+      visitEndDate: editEndDate,
+    });
+    setIsSavingSchedule(false);
+    if (!result.success) {
+      toast(result.error, "danger");
+      return;
+    }
+    setPromoApplication((current) => current ? {
+      ...current,
+      visitStartDate: editStartDate,
+      visitEndDate: editEndDate,
+    } : current);
+    toast(copy.updateSuccess, "success");
+  }
 
   if (status === "loading" || isLoading) {
     return (
@@ -169,6 +202,63 @@ export default function AvailabilityPage() {
             <p className="text-[13px] leading-6" style={{ opacity: 0.62 }}>
               {copy.noActivePromo}
             </p>
+          )}
+
+          {promoApplication && ["pending", "approved"].includes(promoApplication.adminStatus) && (
+            <form
+              onSubmit={savePromotionSchedule}
+              className="mt-5 border-t pt-5"
+              style={{ borderColor: `${BORDER}66` }}
+            >
+              <div className="mb-3">
+                <p className="text-[10px] font-black tracking-[0.16em]" style={{ color: PINK }}>
+                  CHANGE SCHEDULE
+                </p>
+                <h3 className="mt-1 text-[15px] font-black">訪問予定を変更</h3>
+                <p className="mt-1 text-[12px] leading-5 opacity-55">
+                  変更内容は適用中プロモと店舗の訪問予定に反映されます。
+                </p>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label htmlFor="promo-visit-start" className="mb-1.5 block text-[11px] font-bold">
+                    {copy.startDate}
+                  </label>
+                  <input
+                    id="promo-visit-start"
+                    type="date"
+                    value={editStartDate}
+                    onChange={(event) => setEditStartDate(event.target.value)}
+                    className={inputCls}
+                    style={{ borderColor: BORDER, background: "transparent", color: INK }}
+                    required
+                  />
+                </div>
+                <div>
+                  <label htmlFor="promo-visit-end" className="mb-1.5 block text-[11px] font-bold">
+                    {copy.endDate}
+                  </label>
+                  <input
+                    id="promo-visit-end"
+                    type="date"
+                    min={editStartDate}
+                    value={editEndDate}
+                    onChange={(event) => setEditEndDate(event.target.value)}
+                    className={inputCls}
+                    style={{ borderColor: BORDER, background: "transparent", color: INK }}
+                    required
+                  />
+                </div>
+              </div>
+              <button
+                type="submit"
+                disabled={isSavingSchedule || !editStartDate || !editEndDate}
+                className="mt-4 min-h-11 rounded-full px-6 text-[13px] font-black disabled:opacity-50"
+                style={{ background: PINK, color: "#fff" }}
+              >
+                {isSavingSchedule ? copy.submitting : copy.save}
+              </button>
+            </form>
           )}
         </div>
 

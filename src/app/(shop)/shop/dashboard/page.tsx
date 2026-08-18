@@ -10,7 +10,6 @@ import {
   staffTransferSeat,
   addSeatToTable,
   removeSeatFromTable,
-  getRateOptionsForRoom,
   type FloorTable,
   type FloorSession,
 } from "@/lib/actions/sessions";
@@ -31,7 +30,6 @@ type Picked = {
   session?: FloorSession;
 };
 
-type RateOption = Awaited<ReturnType<typeof getRateOptionsForRoom>>[number];
 
 // ─── ヘルパー ─────────────────────────────────────────────────────────────────
 
@@ -74,8 +72,6 @@ function TransferModal({
   onClose,
   session,
   tables,
-  rateOptions,
-  defaultRateOptionId,
   onSubmit,
   isPending,
 }: {
@@ -83,46 +79,16 @@ function TransferModal({
   onClose: () => void;
   session: FloorSession;
   tables: FloorTable[];
-  rateOptions: RateOption[];
-  defaultRateOptionId: string;
   onSubmit: (
     tableId: string,
     seatNo: number,
-    rateLabel: string,
-    rateAmountMinor: number,
-    currencyCode: string,
   ) => void;
   isPending: boolean;
 }) {
   const { t } = useI18n();
   const [tableId, setTableId] = useState(session.currentTableId ?? tables[0]?.id ?? "");
   const [seatNo, setSeatNo] = useState(session.currentSeatNo ?? 1);
-  const [rateOptionId, setRateOptionId] = useState("");
-
-  useEffect(() => {
-    if (!open) return;
-    const defaultRate = rateOptions.find(
-      (rate) => rate.id === defaultRateOptionId,
-    );
-    const currentRate = rateOptions.find(
-      (rate) =>
-        rate.label === session.currentRateLabel &&
-        rate.amountMinor === session.currentRateAmountMinor &&
-        rate.currencyCode === session.currentCurrencyCode,
-    );
-    setRateOptionId(
-      defaultRate?.id ?? currentRate?.id ?? rateOptions[0]?.id ?? "",
-    );
-  }, [
-    open,
-    rateOptions,
-    defaultRateOptionId,
-    session.currentRateLabel,
-    session.currentRateAmountMinor,
-    session.currentCurrencyCode,
-  ]);
-
-  const selectedRate = rateOptions.find((rate) => rate.id === rateOptionId);
+  const selectedTable = tables.find((table) => table.id === tableId);
 
   return (
     <Modal
@@ -134,16 +100,9 @@ function TransferModal({
           <Button variant="ghost" onClick={onClose}>{t("cancel")}</Button>
           <Button
             onClick={() => {
-              if (!selectedRate) return;
-              onSubmit(
-                tableId,
-                seatNo,
-                selectedRate.label,
-                selectedRate.amountMinor,
-                selectedRate.currencyCode,
-              );
+              onSubmit(tableId, seatNo);
             }}
-            disabled={isPending || !tableId || !selectedRate || seatNo < 1}
+            disabled={isPending || !tableId || !selectedTable?.rateLabel || seatNo < 1}
           >
             {isPending ? t("moving") : t("move")}
           </Button>
@@ -154,26 +113,7 @@ function TransferModal({
         <FieldLabel required>{t("destination_table")}</FieldLabel>
         <Select value={tableId} onChange={(e) => setTableId(e.target.value)}>
           {tables.map((t) => (
-            <option key={t.id} value={t.id}>{t.name}</option>
-          ))}
-        </Select>
-      </FormRow>
-      <FormRow>
-        <FieldLabel required>{t("rate_name")}</FieldLabel>
-        <Select
-          value={rateOptionId}
-          onChange={(e) => setRateOptionId(e.target.value)}
-          disabled={rateOptions.length === 0}
-        >
-          <option value="">
-            {rateOptions.length === 0
-              ? "レートマスタに有効なレートがありません"
-              : "レートを選択してください"}
-          </option>
-          {rateOptions.map((rate) => (
-            <option key={rate.id} value={rate.id}>
-              {rate.label} ／ {rate.amountMinor} {rate.currencyCode}
-            </option>
+            <option key={t.id} value={t.id} disabled={!t.rateLabel}>{t.name}</option>
           ))}
         </Select>
       </FormRow>
@@ -197,8 +137,7 @@ export default function ShopDashboardPage() {
   const { data: sessionData, status } = useSession();
   const { t } = useI18n();
   const [tables, setTables] = useState<FloorTable[]>([]);
-  const [rateOptions, setRateOptions] = useState<RateOption[]>([]);
-  const [selectedRateOptionId, setSelectedRateOptionId] = useState("");
+  const [refreshing, setRefreshing] = useState(false);
   const [loading, setLoading] = useState(true);
   const [selectedTableId, setSelectedTableId] = useState<string>("");
   const [picked, setPicked] = useState<Picked | null>(null);
@@ -218,27 +157,29 @@ export default function ShopDashboardPage() {
     return () => clearInterval(timer);
   }, []);
 
-  const fetchFloor = useCallback(async () => {
-    if (!roomId) return;
+  const fetchFloor = useCallback(async (): Promise<boolean> => {
+    if (!roomId) return false;
     try {
-      const [data, rates] = await Promise.all([
-        getRoomFloorStatus(roomId),
-        getRateOptionsForRoom(roomId),
-      ]);
+      const data = await getRoomFloorStatus(roomId);
       setTables(data);
-      setRateOptions(rates);
-      setSelectedRateOptionId((current) =>
-        rates.some((rate) => rate.id === current)
-          ? current
-          : rates[0]?.id ?? "",
-      );
       if (!selectedTableId && data.length > 0) setSelectedTableId(data[0].id);
+      return true;
     } catch {
-      // サイレントフェイル（ポーリング中のエラーは無視）
+      return false;
     } finally {
       setLoading(false);
     }
   }, [roomId, selectedTableId]);
+
+  async function refreshFloor() {
+    setRefreshing(true);
+    const refreshed = await fetchFloor();
+    setRefreshing(false);
+    toast(
+      refreshed ? "最新の座席状況に更新しました" : "座席状況を更新できませんでした",
+      refreshed ? "success" : "danger",
+    );
+  }
 
   // 初回フェッチ
   useEffect(() => {
@@ -348,54 +289,30 @@ export default function ShopDashboardPage() {
 
   return (
     <PageContainer>
-      <div className="flex items-center justify-between mb-4">
+      <div className="mb-4 flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <PageHeader title={t("floor_title")} description={t("floor_desc")} />
         <button
           type="button"
-          onClick={fetchFloor}
-          className="text-[12px] text-[#6B7280] hover:text-white transition-colors px-3 py-1.5 rounded border border-[#2A2E36]"
+          onClick={() => void refreshFloor()}
+          disabled={refreshing}
+          className="h-11 w-full shrink-0 rounded border border-[#374151] px-3 text-[13px] font-bold text-[#E5E7EB] transition active:scale-[0.98] active:bg-[#22262E] hover:border-[#6B7280] hover:text-white disabled:opacity-50 sm:h-10 sm:w-auto"
+          aria-live="polite"
         >
-          ↻ {t("refresh")}
+          ↻ {refreshing ? "更新中..." : t("refresh")}
         </button>
       </div>
 
       {/* サマリカード */}
-      <div className="grid grid-cols-3 gap-2 mb-4">
+      <div className="mb-4 grid grid-cols-3 gap-2 sm:gap-3">
         <StatCard label={t("active_status")} value={countActive} tone="info" />
         <StatCard label={t("break_status")} value={countBreak} tone="warning" />
         <StatCard label={t("empty_seat")} value={emptySeats} tone="neutral" />
       </div>
 
-      <Card className="!p-4 mb-4">
-        <div className="grid gap-2 sm:grid-cols-[160px_minmax(0,1fr)] sm:items-center">
-          <div>
-            <div className="text-[13px] font-bold text-[#E5E7EB]">レート選択</div>
-            <div className="mt-0.5 text-[11px] text-[#6B7280]">
-              席操作に使用するレート
-            </div>
-          </div>
-          <Select
-            value={selectedRateOptionId}
-            onChange={(e) => setSelectedRateOptionId(e.target.value)}
-            disabled={rateOptions.length === 0}
-          >
-            <option value="">
-              {rateOptions.length === 0
-                ? "レートマスタに有効なレートがありません"
-                : "レートを選択してください"}
-            </option>
-            {rateOptions.map((rate) => (
-              <option key={rate.id} value={rate.id}>
-                {rate.label} ／ {rate.amountMinor} {rate.currencyCode}
-              </option>
-            ))}
-          </Select>
-        </div>
-      </Card>
 
       <div className="space-y-4">
         {/* テーブルタブ */}
-        <div className="flex flex-wrap gap-2 pb-1">
+        <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-2 sm:mx-0 sm:flex-wrap sm:px-0">
           {tables.map((t) => {
             const active = t.id === selectedTableId;
             const count = t.sessions.length;
@@ -404,7 +321,7 @@ export default function ShopDashboardPage() {
                 key={t.id}
                 onClick={() => setSelectedTableId(t.id)}
                 className={
-                  "flex-shrink-0 h-10 px-3 rounded-[2px] border text-[13px] whitespace-nowrap " +
+                  "h-10 shrink-0 rounded-[2px] border px-3 text-[13px] whitespace-nowrap " +
                   (active
                     ? "bg-[#1E2A4A] border-[#3B72E8] text-[#93B5FF] font-bold"
                     : "bg-transparent border-[#2A2E36] text-[#E5E7EB]")
@@ -421,15 +338,19 @@ export default function ShopDashboardPage() {
 
         {/* 座席マップ */}
         <Card>
-          <div className="flex items-center justify-between mb-3">
-            <h3 className="text-[16px] font-bold">{selectedTable?.name ?? "-"}</h3>
-            <div className="flex items-center gap-2">
+          <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0">
+              <h3 className="text-[16px] font-bold">{selectedTable?.name ?? "-"}</h3>
+              <span className="text-[12px] font-bold text-[#93B5FF]">{selectedTable?.rateLabel ?? "レート未設定"}</span>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
               <span className="text-[11px] text-[#6B7280]">
                 {selectedTable?.sessions.length ?? 0}/{selectedTable?.seatCount ?? 0} {t("seated")}
               </span>
               <Button
                 size="sm"
                 variant="secondary"
+                className="flex-1 sm:flex-none"
                 onClick={() => setAddSeatOpen(true)}
                 disabled={!selectedTable || selectedTable.seatCount >= 20}
               >
@@ -438,6 +359,7 @@ export default function ShopDashboardPage() {
               <Button
                 size="sm"
                 variant="secondary"
+                className="flex-1 sm:flex-none"
                 onClick={() => setRemoveSeatOpen(true)}
                 disabled={
                   !selectedTable ||
@@ -700,18 +622,13 @@ export default function ShopDashboardPage() {
           onClose={() => setTransferOpen(false)}
           session={pickedSession}
           tables={tables}
-          rateOptions={rateOptions}
-          defaultRateOptionId={selectedRateOptionId}
           isPending={isPending}
-          onSubmit={(tableId, seatNo, rateLabel, rateAmountMinor, currencyCode) =>
+          onSubmit={(tableId, seatNo) =>
             handleAction(() =>
               staffTransferSeat({
                 sessionId: pickedSession.id,
                 tableId,
                 seatNo,
-                rateLabel,
-                rateAmountMinor,
-                currencyCode,
               })
             )
           }

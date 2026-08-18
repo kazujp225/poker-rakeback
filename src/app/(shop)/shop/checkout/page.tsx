@@ -16,6 +16,7 @@ import {
   grantPointsFromPaymentCode,
   getShopRecentPurchases,
   lookupPlayerPaymentCode,
+  voidPointPurchase,
 } from "@/lib/actions/point-payments";
 import { getStoreProducts } from "@/lib/actions/store-products";
 
@@ -81,6 +82,9 @@ export default function ShopCheckoutPage() {
   const [isLookingUp, setIsLookingUp] = useState(false);
   const [isLoadingShopData, setIsLoadingShopData] = useState(true);
   const [isCompleting, setIsCompleting] = useState(false);
+  const [voidTarget, setVoidTarget] = useState<RecentPurchase | null>(null);
+  const [voidReason, setVoidReason] = useState("");
+  const [isVoiding, setIsVoiding] = useState(false);
 
   const [grantOpen, setGrantOpen] = useState(false);
   const [grantPoints, setGrantPoints] = useState("");
@@ -283,6 +287,24 @@ export default function ShopCheckoutPage() {
     }
   }
 
+  async function submitVoid() {
+    if (!voidTarget || !voidReason.trim() || isVoiding) return;
+    setIsVoiding(true);
+    const result = await voidPointPurchase({
+      purchaseId: voidTarget.id,
+      reason: voidReason.trim(),
+    });
+    setIsVoiding(false);
+    if (!result.success) {
+      toast(result.error, "danger");
+      return;
+    }
+    toast(`${result.data.refundedPoints.toLocaleString()}ptを返却しました`, "success");
+    setVoidTarget(null);
+    setVoidReason("");
+    await loadShopData();
+  }
+
   const balanceAfter =
     player && selectedProduct
       ? player.balance - selectedProduct.pricePoints
@@ -393,6 +415,10 @@ export default function ShopCheckoutPage() {
           <RecentPurchases
             purchases={recentPurchases}
             isLoading={isLoadingShopData}
+            onVoid={(purchase) => {
+              setVoidTarget(purchase);
+              setVoidReason("");
+            }}
           />
         </div>
       )}
@@ -710,6 +736,55 @@ export default function ShopCheckoutPage() {
       )}
 
       <Modal
+        open={Boolean(voidTarget)}
+        onClose={() => {
+          if (!isVoiding) {
+            setVoidTarget(null);
+            setVoidReason("");
+          }
+        }}
+        title="誤決済を取り消す"
+        footer={
+          <>
+            <Button type="button" variant="ghost" onClick={() => setVoidTarget(null)} disabled={isVoiding}>
+              戻る
+            </Button>
+            <Button type="button" variant="danger" onClick={submitVoid} disabled={isVoiding || !voidReason.trim()}>
+              {isVoiding ? "返却中..." : "ポイントを返却して取消"}
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          <div className="rounded-[3px] bg-[#22262E] p-3">
+            <p className="text-[11px] text-[#9CA3AF]">対象決済</p>
+            <p className="mt-1 font-bold text-white">
+              {voidTarget?.player.screenName} / {voidTarget?.productName}
+            </p>
+            <p className="mt-1 text-[13px] font-black text-[#FCA5A5]">
+              {voidTarget?.pointsUsed.toLocaleString()}ptを返却
+            </p>
+          </div>
+          <div>
+            <label htmlFor="shop-void-reason" className="mb-1 block text-[14px] font-bold text-[#E5E7EB]">
+              取消理由 <span className="text-[#E8192C]">*</span>
+            </label>
+            <Textarea
+              id="shop-void-reason"
+              value={voidReason}
+              onChange={(event) => setVoidReason(event.target.value)}
+              maxLength={300}
+              placeholder="例: 商品選択を誤ったため"
+              disabled={isVoiding}
+            />
+          </div>
+          <p className="text-[12px] leading-5 text-[#9CA3AF]">
+            ポイントと在庫は即時に戻ります。取消操作は監査履歴に残ります。
+          </p>
+        </div>
+      </Modal>
+
+      <Modal
         open={grantOpen}
         onClose={() => {
           if (!isGranting) setGrantOpen(false);
@@ -818,9 +893,11 @@ function CompactPlayerCard({
 function RecentPurchases({
   purchases,
   isLoading,
+  onVoid,
 }: {
   purchases: RecentPurchase[];
   isLoading: boolean;
+  onVoid: (purchase: RecentPurchase) => void;
 }) {
   return (
     <section className="pt-3" aria-labelledby="recent-purchases-title">
@@ -836,7 +913,7 @@ function RecentPurchases({
         <p className="py-4 text-[12px] text-[#6B7280]">会計履歴はありません</p>
       ) : (
         <div className="mt-2 divide-y divide-[#2A2E36] rounded-[3px] border border-[#2A2E36]">
-          {purchases.slice(0, 5).map((purchase) => (
+          {purchases.map((purchase) => (
             <div
               key={purchase.id}
               className="flex items-start justify-between gap-3 p-3"
@@ -856,6 +933,17 @@ function RecentPurchases({
                 </p>
                 {purchase.status === "voided" && (
                   <StatusTag tone="neutral">取消済み</StatusTag>
+                )}
+                {purchase.status === "completed" && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="danger"
+                    className="mt-1"
+                    onClick={() => onVoid(purchase)}
+                  >
+                    誤決済を取消
+                  </Button>
                 )}
               </div>
             </div>

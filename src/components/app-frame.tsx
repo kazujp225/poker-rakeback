@@ -30,6 +30,7 @@ type AppFrameProps = {
   readonly headerRight: React.ReactNode;
   readonly variant?: "default" | "admin-console";
   readonly adminNavigation?: readonly AdminNavGroup[];
+  readonly navStatus?: React.ReactNode;
 };
 
 function isRouteActive(pathname: string | null, href: string) {
@@ -44,6 +45,7 @@ export function AppFrame({
   headerRight,
   variant = "default",
   adminNavigation = [],
+  navStatus,
 }: AppFrameProps) {
   const pathname = usePathname();
   const { t } = useI18n();
@@ -170,7 +172,7 @@ export function AppFrame({
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-[560px] min-h-0 flex-1 overflow-y-auto overscroll-y-contain">
+      <main className="mx-auto w-full max-w-[560px] min-h-0 flex-1 overflow-y-auto overscroll-y-contain scroll-pb-24">
         {children}
 
         {/* デザイン選びリンク（フッター） */}
@@ -190,27 +192,43 @@ export function AppFrame({
         </div>
       </main>
 
+      {navStatus}
+
       <nav
-        className="relative z-40 shrink-0 border-t"
+        className="sticky bottom-0 z-50 shrink-0 touch-manipulation border-t"
         style={{
           borderColor: "rgba(255,255,255,0.12)",
           background: "#14171C",
           paddingBottom: "env(safe-area-inset-bottom)",
         }}
       >
-        <div className="mx-auto grid max-w-[560px]" style={{ gridTemplateColumns: `repeat(${tabs.length}, 1fr)` }}>
+        <div
+          className="mx-auto grid max-w-[560px] overflow-x-auto overscroll-x-contain"
+          style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(44px, 1fr))` }}
+        >
           {tabs.map((t) => {
             const active = pathname?.startsWith(t.href);
+            const hasSecondaryLabel = t.labelEn.trim().toLocaleLowerCase() !== t.label.trim().toLocaleLowerCase();
             return (
               <Link
                 key={t.href}
                 href={t.href}
-                className="relative flex min-h-[52px] min-w-0 items-center justify-center px-0.5 py-2 text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#E8192C]"
+                aria-label={t.label}
+                className="relative flex min-h-14 min-w-11 touch-manipulation select-none flex-col items-center justify-center px-0.5 py-2 text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset"
                 style={{ borderTop: active ? `2px solid ${PINK}` : "2px solid transparent" }}
               >
+                {hasSecondaryLabel && (
+                  <span
+                    className="w-full truncate text-[8px] font-black uppercase tracking-[0.05em] max-[399px]:hidden sm:text-[9px] sm:tracking-[0.12em]"
+                    style={{ color: active ? PINK : "rgba(255,255,255,0.55)" }}
+                    aria-hidden="true"
+                  >
+                    {t.labelEn}
+                  </span>
+                )}
                 <span
-                  className="w-full truncate text-[10px] font-bold sm:text-[12px]"
-                  style={{ color: active ? PINK : "rgba(255,255,255,0.65)" }}
+                  className={`${hasSecondaryLabel ? "mt-0.5 max-[399px]:mt-0" : ""} w-full truncate text-[10px] font-bold min-[360px]:text-[11px]`}
+                  style={{ color: active ? INK : "rgba(255,255,255,0.4)" }}
                 >
                   {t.label}
                 </span>

@@ -11,7 +11,7 @@ import { ConfirmModal, Modal } from "@/components/ui/modal";
 import { FieldLabel, FormRow, Input, Select } from "@/components/ui/input";
 import { toast } from "@/components/ui/toaster";
 import { cn } from "@/lib/cn";
-import type { PokerTable, RateOption } from "@/generated/prisma/client";
+import type { RateOption } from "@/generated/prisma/client";
 import {
   createTable,
   getTables,
@@ -30,6 +30,7 @@ import {
 } from "@/lib/constants/rate-currencies";
 
 type Room = Awaited<ReturnType<typeof getRooms>>[number];
+type PokerTable = Awaited<ReturnType<typeof getTables>>[number];
 
 export default function ShopTablesPage() {
   const { state } = useMockStore();
@@ -45,7 +46,7 @@ export default function ShopTablesPage() {
   const [editTarget, setEditTarget] = useState<PokerTable | null>(null);
   const [archiveTarget, setArchiveTarget] = useState<PokerTable | null>(null);
   const [restoreTarget, setRestoreTarget] = useState<PokerTable | null>(null);
-  const [form, setForm] = useState({ name: "", seatCount: 9 });
+  const [form, setForm] = useState({ name: "", seatCount: 9, rateOptionId: "" });
 
   // レート用ステート
   const [createRateOpen, setCreateRateOpen] = useState(false);
@@ -138,7 +139,7 @@ export default function ShopTablesPage() {
 
   // テーブル操作関数
   function openCreate() {
-    setForm({ name: "", seatCount: 9 });
+    setForm({ name: "", seatCount: 9, rateOptionId: rateOptions[0]?.id ?? "" });
     setCreateOpen(true);
   }
 
@@ -148,8 +149,12 @@ export default function ShopTablesPage() {
       toast("テーブル名を入力してください", "warning");
       return;
     }
-    if (form.seatCount <= 0 || form.seatCount > 20) {
-      toast("席数は1〜20の範囲で指定してください", "warning");
+    if (form.seatCount < 2 || form.seatCount > 20) {
+      toast("席数は2〜20の範囲で指定してください", "warning");
+      return;
+    }
+    if (!form.rateOptionId) {
+      toast("固定レートを選択してください", "warning");
       return;
     }
     const maxOrder = tables.reduce((m, t) => Math.max(m, t.sortOrder), 0);
@@ -158,6 +163,7 @@ export default function ShopTablesPage() {
       name,
       seatCount: form.seatCount,
       sortOrder: maxOrder + 1,
+      rateOptionId: form.rateOptionId,
     });
     if (result.success) {
       toast("テーブルを追加しました", "success");
@@ -170,7 +176,7 @@ export default function ShopTablesPage() {
 
   function openEdit(t: PokerTable) {
     setEditTarget(t);
-    setForm({ name: t.name, seatCount: t.seatCount });
+    setForm({ name: t.name, seatCount: t.seatCount, rateOptionId: t.rateOptionId ?? "" });
   }
 
   async function submitEdit() {
@@ -180,13 +186,18 @@ export default function ShopTablesPage() {
       toast("テーブル名を入力してください", "warning");
       return;
     }
-    if (form.seatCount <= 0 || form.seatCount > 20) {
-      toast("席数は1〜20の範囲で指定してください", "warning");
+    if (form.seatCount < 2 || form.seatCount > 20) {
+      toast("席数は2〜20の範囲で指定してください", "warning");
+      return;
+    }
+    if (!form.rateOptionId) {
+      toast("固定レートを選択してください", "warning");
       return;
     }
     const result = await updateTable(editTarget.id, roomId, {
       name,
       seatCount: form.seatCount,
+      rateOptionId: form.rateOptionId,
     });
     if (result.success) {
       toast("テーブル情報を更新しました", "success");
@@ -300,7 +311,12 @@ export default function ShopTablesPage() {
         description={isAdmin ? "店舗を選択してテーブルとレート情報を管理します" : "自店舗のテーブルとレート情報を管理します"}
         actions={
           activeTab === "tables" ? (
-            <Button size="sm" onClick={openCreate} disabled={!roomId}>
+            <Button
+              size="sm"
+              onClick={openCreate}
+              disabled={!roomId || rateOptions.length === 0}
+              title={rateOptions.length === 0 ? "先にレートを追加してください" : undefined}
+            >
               ＋ テーブル追加
             </Button>
           ) : (
@@ -345,11 +361,11 @@ export default function ShopTablesPage() {
         </Card>
       )}
 
-      <div className="flex gap-2 mb-4 border-b border-[#2A2E36] pb-2">
+      <div className="mb-4 flex gap-2 overflow-x-auto border-b border-[#2A2E36] pb-2">
         <button
           onClick={() => setActiveTab("tables")}
           className={cn(
-            "px-4 py-2 font-bold text-[14px] border-b-2 transition-colors",
+            "shrink-0 px-4 py-2 font-bold text-[14px] border-b-2 transition-colors",
             activeTab === "tables"
               ? "border-[#3B72E8] text-[#93B5FF]"
               : "border-transparent text-[#6B7280] hover:text-[#E5E7EB]"
@@ -386,6 +402,7 @@ export default function ShopTablesPage() {
                 <TH>表示順</TH>
                 <TH>名称</TH>
                 <TH>席数</TH>
+                <TH>固定レート</TH>
                 <TH>状態</TH>
                 <TH className="text-right">操作</TH>
               </TR>
@@ -396,6 +413,7 @@ export default function ShopTablesPage() {
                   <TD className="tabular-nums">{t.sortOrder}</TD>
                   <TD className="font-bold text-[#E5E7EB]">{t.name}</TD>
                   <TD className="tabular-nums">{t.seatCount}</TD>
+                  <TD>{t.rateOption ? `${t.rateOption.label} ／ ${t.rateOption.amountMinor} ${t.rateOption.currencyCode}` : "未設定"}</TD>
                   <TD>
                     {t.status === "active" ? (
                       <StatusTag tone="success">稼働中</StatusTag>
@@ -494,11 +512,18 @@ export default function ShopTablesPage() {
           <FieldLabel required>席数</FieldLabel>
           <Input
             type="number"
-            min={1}
+            min={2}
             max={20}
             value={form.seatCount}
             onChange={(e) => setForm((f) => ({ ...f, seatCount: Number(e.target.value) }))}
           />
+        </FormRow>
+        <FormRow>
+          <FieldLabel required>固定レート</FieldLabel>
+          <Select value={form.rateOptionId} onChange={(e) => setForm((f) => ({ ...f, rateOptionId: e.target.value }))}>
+            <option value="">選択してください</option>
+            {rateOptions.map((rate) => <option key={rate.id} value={rate.id}>{rate.label} ／ {rate.amountMinor} {rate.currencyCode}</option>)}
+          </Select>
         </FormRow>
       </Modal>
 
@@ -557,11 +582,18 @@ export default function ShopTablesPage() {
           <FieldLabel required>席数</FieldLabel>
           <Input
             type="number"
-            min={1}
+            min={2}
             max={20}
             value={form.seatCount}
             onChange={(e) => setForm((f) => ({ ...f, seatCount: Number(e.target.value) }))}
           />
+        </FormRow>
+        <FormRow>
+          <FieldLabel required>固定レート</FieldLabel>
+          <Select value={form.rateOptionId} onChange={(e) => setForm((f) => ({ ...f, rateOptionId: e.target.value }))}>
+            <option value="">選択してください</option>
+            {rateOptions.map((rate) => <option key={rate.id} value={rate.id}>{rate.label} ／ {rate.amountMinor} {rate.currencyCode}</option>)}
+          </Select>
         </FormRow>
       </Modal>
 

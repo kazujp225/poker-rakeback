@@ -5,6 +5,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import {
   requireAdmin,
+  requireAuth,
   requirePlayer,
   requireShopStaff,
 } from "@/lib/auth/require-role";
@@ -1057,12 +1058,18 @@ async function voidReceiptForPurchase(
 }
 
 /**
- * 誤決済を管理者が取り消し、ポイント返却と在庫復元を同一トランザクションで行う。
+ * 誤決済を管理者または決済店舗のスタッフが取り消し、ポイント返却と在庫復元を同一トランザクションで行う。
  */
 export async function voidPointPurchase(
   input: z.infer<typeof voidPurchaseSchema>,
 ): Promise<ActionResult<VoidReceipt>> {
-  const user = await requireAdmin();
+  const user = await requireAuth();
+  if (user.role === "player") {
+    return { success: false, error: "決済を取り消す権限がありません" };
+  }
+  const shopRoomId = user.role === "shop_staff"
+    ? (await requireActiveShopStaff()).staff.roomId
+    : null;
   const parsed = voidPurchaseSchema.safeParse(input);
   if (!parsed.success) {
     return { success: false, error: "取消理由を入力してください" };
@@ -1097,11 +1104,15 @@ export async function voidPointPurchase(
               throw new Error("この決済は取り消せません");
             }
 
-            const admin = await tx.admin.findFirst({
-              where: { id: user.id, status: "active" },
-              select: { id: true },
-            });
-            if (!admin) throw new Error("管理者アカウントが無効です");
+            if (user.role === "admin") {
+              const admin = await tx.admin.findFirst({
+                where: { id: user.id, status: "active" },
+                select: { id: true },
+              });
+              if (!admin) throw new Error("管理者アカウントが無効です");
+            } else if (!shopRoomId || purchase.roomId !== shopRoomId) {
+              throw new Error("自店舗の決済のみ取り消せます");
+            }
 
             await lockPlayerBalance(tx, purchase.playerId);
             const now = new Date();
@@ -1110,7 +1121,7 @@ export async function voidPointPurchase(
               data: {
                 status: "voided",
                 voidedAt: now,
-                voidedByAdminId: user.id,
+                voidedByAdminId: user.role === "admin" ? user.id : null,
                 voidReason: parsed.data.reason,
               },
             });
@@ -1131,13 +1142,13 @@ export async function voidPointPurchase(
                 relatedPurchaseId: purchase.id,
                 idempotencyKey: refundKey,
                 status: "applied",
-                approvedByActorType: "admin",
+                approvedByActorType: user.role,
                 approvedByActorId: user.id,
                 approvedAt: now,
                 effectiveAt: now,
                 expiresAt: purchase.pointsExpireAt,
                 sourceRoomId: purchase.roomId,
-                createdByActorType: "admin",
+                createdByActorType: user.role,
                 createdByActorId: user.id,
                 note: `決済取消: ${parsed.data.reason}`,
               },

@@ -360,22 +360,12 @@ export default function ActiveSessionPage() {
               休憩にする
             </button>
           )}
-          <button
-            className="w-full rounded-full border-2 px-6 py-3 text-[14px] font-bold transition-opacity hover:opacity-80 disabled:opacity-40"
-            style={{ borderColor: BORDER, background: "transparent", color: INK }}
-            onClick={() => setSeatMoveOpen(true)}
-            disabled={isBreak || isActing}
+          <p
+            className="rounded-[4px] border px-4 py-3 text-center text-[12px] leading-5 opacity-70"
+            style={{ borderColor: BORDER }}
           >
-            席を移動
-          </button>
-          <button
-            className="w-full rounded-full border-2 px-6 py-3 text-[14px] font-bold transition-opacity hover:opacity-80 disabled:opacity-40"
-            style={{ borderColor: BORDER, background: "transparent", color: INK }}
-            onClick={() => setTransferOpen(true)}
-            disabled={isBreak || isActing}
-          >
-            テーブル移動（レート変更）
-          </button>
+            席・テーブル・レートの変更は店舗スタッフへお申し付けください。
+          </p>
           <button
             className="w-full rounded-full border-2 px-6 py-4 text-[15px] font-bold transition-opacity hover:opacity-80 disabled:opacity-50"
             style={{ borderColor: "#c62828", background: "transparent", color: "#c62828" }}
@@ -383,14 +373,6 @@ export default function ActiveSessionPage() {
             disabled={isActing}
           >
             稼働を終了する
-          </button>
-          <button
-            className="w-full rounded-full border px-6 py-3 text-[13px] font-bold transition-opacity hover:opacity-80 disabled:opacity-40"
-            style={{ borderColor: BORDER, background: "transparent", color: INK }}
-            onClick={openEndRequest}
-            disabled={isActing || !!pendingEndRequest}
-          >
-            {pendingEndRequest ? "時刻修正を申請中" : "開始・休憩・終了時刻の修正"}
           </button>
         </div>
 
@@ -403,7 +385,7 @@ export default function ActiveSessionPage() {
             <p className="text-[12px] mt-1 opacity-70">
               希望終了時刻: {formatJst(pendingEndRequest.occurredAt)}
             </p>
-            <p className="text-[11px] mt-1 opacity-50">店舗または管理者が内容を確認してログを修正します。</p>
+            <p className="text-[11px] mt-1 opacity-50">過去に受け付けた申請を店舗または管理者が確認中です。</p>
           </div>
         )}
 
@@ -433,21 +415,6 @@ export default function ActiveSessionPage() {
         </div>
       </div>
 
-      <SeatMoveModal
-        open={seatMoveOpen}
-        onClose={() => setSeatMoveOpen(false)}
-        current={session.currentSeatNo ?? 1}
-        onSubmit={onSeatChange}
-      />
-      <TransferModal
-        open={transferOpen}
-        onClose={() => setTransferOpen(false)}
-        roomId={session.roomId}
-        currentTableId={session.currentTableId ?? undefined}
-        currentRateLabel={session.currentRateLabel ?? undefined}
-        currentRateAmount={session.currentRateAmountMinor ?? undefined}
-        onSubmit={onTransfer}
-      />
       <ConfirmModal
         open={endOpen}
         onClose={() => setEndOpen(false)}

@@ -2,7 +2,7 @@ import NextAuth from "next-auth"
 import { NextResponse } from "next/server"
 import { authConfig } from "@/lib/auth.config"
 
-const PUBLIC_PATHS = ["/", "/login", "/signup", "/promotions", "/estimate", "/api/auth", "/api/content", "/api/diagnose", "/design-selector", "/system-map"]
+const PUBLIC_PATHS = ["/", "/login", "/signup", "/forgot-password", "/auth", "/promotions", "/estimate", "/api/auth", "/api/content", "/api/diagnose", "/design-selector", "/system-map"]
 
 function isPublic(pathname: string): boolean {
   return PUBLIC_PATHS.some(
