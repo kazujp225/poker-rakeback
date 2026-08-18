@@ -63,6 +63,11 @@ export type ValidatedQaEnvironment = {
   database: DatabaseIdentity
 }
 
+export type ValidatedQaIdentityEnvironment = Pick<
+  ValidatedQaEnvironment,
+  "databaseUrl" | "runId" | "expectedFingerprint" | "database"
+>
+
 export class QaSafetyError extends Error {
   constructor(message: string) {
     super(message)
@@ -174,6 +179,26 @@ export function validateQaEnvironment(
   return { databaseUrl, runId, expectedFingerprint, manifestPath, roomId, database }
 }
 
+export function validateQaIdentityEnvironment(env: NodeJS.ProcessEnv): ValidatedQaIdentityEnvironment {
+  const databaseUrl = requireEnvironmentValue(env, "DATABASE_URL")
+  const runId = requireEnvironmentValue(env, "QA_RUN_ID")
+  const expectedFingerprint = requireEnvironmentValue(env, "QA_DB_FINGERPRINT").toLowerCase()
+
+  if (!QA_RUN_ID_PATTERN.test(runId)) {
+    throw new QaSafetyError("QA_RUN_ID must match ^[a-z0-9]{8,20}$")
+  }
+  if (!/^[a-f0-9]{64}$/.test(expectedFingerprint)) {
+    throw new QaSafetyError("QA_DB_FINGERPRINT must be a lowercase SHA-256 fingerprint")
+  }
+
+  const database = parseDatabaseIdentity(databaseUrl)
+  if (database.fingerprint !== expectedFingerprint) {
+    throw new QaSafetyError("QA_DB_FINGERPRINT does not match the normalized database fingerprint")
+  }
+
+  return { databaseUrl, runId, expectedFingerprint, database }
+}
+
 function prefixed(runId: string, suffix: string): string {
   return `qa-${runId}-${suffix}`
 }
@@ -191,10 +216,16 @@ export function buildQaEntityIds(runId: string): QaEntityIds {
     promoApplication: [1, 2, 3].map((number) => prefixed(runId, `promo-application-${number}`)),
     shopApproval: [1, 2, 3].map((number) => prefixed(runId, `shop-approval-${number}`)),
     kycVerification: ["approved", "rejected", "pending"].map((suffix) => prefixed(runId, `kyc-${suffix}`)),
-    session: [prefixed(runId, "session-standard"), prefixed(runId, "session-movement")],
+    session: [
+      prefixed(runId, "session-standard"),
+      prefixed(runId, "session-standard-2"),
+      prefixed(runId, "session-movement"),
+    ],
     sessionEvent: [
       prefixed(runId, "event-standard-start"),
       prefixed(runId, "event-standard-end"),
+      prefixed(runId, "event-standard-2-start"),
+      prefixed(runId, "event-standard-2-end"),
       prefixed(runId, "event-movement-start"),
       prefixed(runId, "event-movement-transfer"),
       prefixed(runId, "event-movement-end"),

@@ -108,11 +108,20 @@ async function createFixtures(
   const [primaryPromotionId, secondaryPromotionId] = ids.contentItem
   const campaignId = ids.campaign[0]
   const pointRuleId = ids.pointRule[0]
-  const [standardSessionId, movementSessionId] = ids.session
-  const [standardStartEventId, standardEndEventId, movementStartEventId, movementTransferEventId, movementEndEventId] =
-    ids.sessionEvent
+  const [standardSessionId, standardSession2Id, movementSessionId] = ids.session
+  const [
+    standardStartEventId,
+    standardEndEventId,
+    standard2StartEventId,
+    standard2EndEventId,
+    movementStartEventId,
+    movementTransferEventId,
+    movementEndEventId,
+  ] = ids.sessionEvent
   const standardStartedAt = shiftMinutes(now, -3 * 24 * 60)
   const standardEndedAt = shiftMinutes(standardStartedAt, 200)
+  const standard2StartedAt = shiftMinutes(now, -2 * 24 * 60)
+  const standard2EndedAt = shiftMinutes(standard2StartedAt, 150)
   const movementStartedAt = shiftMinutes(now, -24 * 60)
   const movementTransferredAt = shiftMinutes(movementStartedAt, 90)
   const movementEndedAt = shiftMinutes(movementStartedAt, 240)
@@ -281,6 +290,25 @@ async function createFixtures(
     })
     await tx.session.create({
       data: {
+        id: standardSession2Id,
+        playerId: activePlayerId,
+        roomId: preflight.roomId,
+        status: "completed",
+        startedAt: standard2StartedAt,
+        endedAt: standard2EndedAt,
+        totalPlayMinutes: 135,
+        totalBreakMinutes: 15,
+        endedByActorType: "player",
+        endedByActorId: activePlayerId,
+        currentTableId: preflight.tableAId,
+        currentRateLabel: preflight.rate.label,
+        currentRateAmountMinor: preflight.rate.amountMinor,
+        currentCurrencyCode: preflight.rate.currencyCode,
+        currentSeatNo: 4,
+      },
+    })
+    await tx.session.create({
+      data: {
         id: movementSessionId,
         playerId: activePlayerId,
         roomId: preflight.roomId,
@@ -325,6 +353,28 @@ async function createFixtures(
         occurredAt: standardEndedAt,
         tableId: preflight.tableAId,
         seatNo: 1,
+        ...eventBase,
+      },
+    })
+    await tx.sessionEvent.create({
+      data: {
+        id: standard2StartEventId,
+        sessionId: standardSession2Id,
+        eventType: "start",
+        occurredAt: standard2StartedAt,
+        tableId: preflight.tableAId,
+        seatNo: 4,
+        ...eventBase,
+      },
+    })
+    await tx.sessionEvent.create({
+      data: {
+        id: standard2EndEventId,
+        sessionId: standardSession2Id,
+        eventType: "end",
+        occurredAt: standard2EndedAt,
+        tableId: preflight.tableAId,
+        seatNo: 4,
         ...eventBase,
       },
     })

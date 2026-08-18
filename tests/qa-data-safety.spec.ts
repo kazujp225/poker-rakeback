@@ -17,7 +17,7 @@ import {
   type QaManifest,
 } from "../scripts/qa-db-guard"
 import { seedQaData } from "../scripts/seed-qa-data"
-import { cleanupQaData, parseCleanupMode } from "../scripts/cleanup-qa-data"
+import { cleanupQaData, parseCleanupMode, runCleanupCli } from "../scripts/cleanup-qa-data"
 
 const RUN_ID = "run12345"
 const DATABASE_URL = "postgresql://qa_user:super-secret@db.example.test/qa_database?sslmode=require"
@@ -304,6 +304,7 @@ test.describe("PRE-02/PRE-03 guard", () => {
     expect(() => parseCleanupMode([])).toThrow("exactly one")
     expect(() => parseCleanupMode(["--dry-run", "--execute"])).toThrow("exactly one")
     expect(parseCleanupMode(["--verify"])).toBe("verify")
+    expect(parseCleanupMode(["--assert-absent"])).toBe("assert-absent")
   })
 })
 
@@ -340,15 +341,64 @@ test.describe("PRE-02/PRE-03 seed", () => {
   })
 
   test("TC-PRE-03-D: an injected transaction exception rolls back every recorded row", async () => {
-    const { env, repoRoot } = await fixture()
+    const { env, repoRoot, manifest } = await fixture()
     const fake = new FakeQaDatabase()
-    fake.throwOnTransactionWrite = 4
+    fake.throwOnTransactionWrite = Object.values(manifest.counts).reduce((total, count) => total + count, 0)
 
     await expect(
       seedQaData({ env, repoRoot, createClient: () => fake.asClient() as never, hashPassword: async () => "hash" }),
     ).rejects.toThrow("transaction")
     expect(fake.transactionCount).toBe(1)
     expect(QA_ENTITY_NAMES.every((entity) => fake.store[entity].size === 0)).toBe(true)
+  })
+
+  test("seed creates two standard completed sessions and one ordered table-movement session", async () => {
+    const { env, repoRoot, manifest } = await fixture()
+    const fake = new FakeQaDatabase()
+
+    await seedQaData({
+      env,
+      repoRoot,
+      createClient: () => fake.asClient() as never,
+      hashPassword: async () => "hash",
+      now: new Date("2026-08-18T00:00:00.000Z"),
+    })
+
+    expect(manifest.entities.session).toEqual([
+      `qa-${RUN_ID}-session-standard`,
+      `qa-${RUN_ID}-session-standard-2`,
+      `qa-${RUN_ID}-session-movement`,
+    ])
+    expect(manifest.entities.sessionEvent).toEqual([
+      `qa-${RUN_ID}-event-standard-start`,
+      `qa-${RUN_ID}-event-standard-end`,
+      `qa-${RUN_ID}-event-standard-2-start`,
+      `qa-${RUN_ID}-event-standard-2-end`,
+      `qa-${RUN_ID}-event-movement-start`,
+      `qa-${RUN_ID}-event-movement-transfer`,
+      `qa-${RUN_ID}-event-movement-end`,
+    ])
+
+    const sessions = [...fake.store.session.values()]
+    expect(sessions).toHaveLength(3)
+    expect(sessions.every((session) => session.status === "completed")).toBe(true)
+    expect(sessions.every((session) => session.playerId === `qa-${RUN_ID}-player-active`)).toBe(true)
+
+    const standardSessionIds = manifest.entities.session.slice(0, 2)
+    for (const sessionId of standardSessionIds) {
+      const events = [...fake.store.sessionEvent.values()]
+        .filter((event) => event.sessionId === sessionId)
+        .sort((left, right) => String(left.occurredAt).localeCompare(String(right.occurredAt)))
+      expect(events.map((event) => event.eventType)).toEqual(["start", "end"])
+      expect(events.map((event) => event.tableId)).toEqual(["table-a", "table-a"])
+    }
+
+    const movementEvents = [...fake.store.sessionEvent.values()]
+      .filter((event) => event.sessionId === manifest.entities.session[2])
+      .sort((left, right) => String(left.occurredAt).localeCompare(String(right.occurredAt)))
+    expect(movementEvents.map((event) => event.eventType)).toEqual(["start", "transfer", "end"])
+    expect(movementEvents.map((event) => event.tableId)).toEqual(["table-a", "table-b", "table-b"])
+    expect(fake.store.sessionEvent.size).toBe(7)
   })
 
   test("TC-PRE-03-E: an exact existing manifest/database pair is idempotent", async () => {
@@ -384,6 +434,118 @@ test.describe("PRE-02/PRE-03 seed", () => {
 })
 
 test.describe("PRE-04 cleanup", () => {
+  test("assert-absent reads deterministic selectors without a manifest and performs zero writes", async () => {
+    const { env, manifestPath, repoRoot } = await fixture()
+    delete env.QA_MANIFEST_PATH
+    const store = emptyStore()
+    store.player.set("ordinary-player", { id: "ordinary-player", email: "player@example.com" })
+    store.contentItem.set("ordinary-content", { id: "ordinary-content" })
+    const otherManifest = buildQaManifest("other1234", FINGERPRINT)
+    populateFromManifest(store, otherManifest)
+    const fake = new FakeQaDatabase(store)
+    const output: string[] = []
+
+    const exitCode = await runCleanupCli(
+      { mode: "assert-absent", env, repoRoot, createClient: () => fake.asClient() as never },
+      (line) => output.push(line),
+    )
+
+    expect(exitCode).toBe(0)
+    expect(fake.queryCount).toBe(QA_ENTITY_NAMES.length)
+    expect(fake.writeCount).toBe(0)
+    expect(fake.transactionCount).toBe(0)
+    await expect(stat(manifestPath)).rejects.toMatchObject({ code: "ENOENT" })
+    expect(output).toHaveLength(2)
+    const evidence = JSON.parse(output[1])
+    expect(evidence.mode).toBe("assert-absent")
+    expect(evidence.counts).toEqual(Object.fromEntries(QA_ENTITY_NAMES.map((entity) => [entity, 0])))
+    expect(output.join("\n")).not.toContain("qa_user")
+    expect(output.join("\n")).not.toContain("super-secret")
+  })
+
+  test("assert-absent fails closed for every deterministic entity ID and QA email selector", async () => {
+    const { env, repoRoot, manifest } = await fixture()
+    delete env.QA_MANIFEST_PATH
+
+    for (const entity of QA_ENTITY_NAMES) {
+      const store = emptyStore()
+      const id = manifest.entities[entity][0]
+      store[entity].set(id, entity === "paymentCodeRateLimit" ? { staffId: id } : { id })
+      const fake = new FakeQaDatabase(store)
+
+      const result = await cleanupQaData({
+        mode: "assert-absent",
+        env,
+        repoRoot,
+        createClient: () => fake.asClient() as never,
+      })
+
+      expect(result.exitCode, entity).toBe(1)
+      expect(result.counts[entity], entity).toBe(1)
+      expect(fake.writeCount, entity).toBe(0)
+      expect(fake.transactionCount, entity).toBe(0)
+    }
+
+    for (const entity of ["admin", "shopStaff", "player"] as const) {
+      const store = emptyStore()
+      const id = manifest.entities[entity][0]
+      store[entity].set(`ordinary-${entity}`, {
+        id: `ordinary-${entity}`,
+        email: `${id}@qa.poker-banana.test`,
+      })
+      const fake = new FakeQaDatabase(store)
+
+      const result = await cleanupQaData({
+        mode: "assert-absent",
+        env,
+        repoRoot,
+        createClient: () => fake.asClient() as never,
+      })
+
+      expect(result.exitCode, `${entity} email`).toBe(1)
+      expect(result.counts[entity], `${entity} email`).toBe(1)
+      expect(fake.writeCount, `${entity} email`).toBe(0)
+    }
+  })
+
+  test("assert-absent validates database, run, and fingerprint before its first query", async () => {
+    const { env, repoRoot } = await fixture()
+    delete env.QA_MANIFEST_PATH
+    const cases: Array<{ label: string; patch: Partial<NodeJS.ProcessEnv>; expected: string }> = [
+      { label: "database", patch: { DATABASE_URL: undefined }, expected: "DATABASE_URL" },
+      { label: "run", patch: { QA_RUN_ID: "short" }, expected: "QA_RUN_ID" },
+      { label: "fingerprint", patch: { QA_DB_FINGERPRINT: undefined }, expected: "QA_DB_FINGERPRINT" },
+      { label: "fingerprint mismatch", patch: { QA_DB_FINGERPRINT: "0".repeat(64) }, expected: "fingerprint" },
+    ]
+
+    for (const candidate of cases) {
+      const fake = new FakeQaDatabase()
+      await expect(
+        cleanupQaData({
+          mode: "assert-absent",
+          env: { ...env, ...candidate.patch },
+          repoRoot,
+          createClient: () => fake.asClient() as never,
+        }),
+        candidate.label,
+      ).rejects.toThrow(candidate.expected)
+      expect(fake.queryCount, candidate.label).toBe(0)
+      expect(fake.writeCount, candidate.label).toBe(0)
+    }
+  })
+
+  test("normal dry-run remains externally manifest-bound", async () => {
+    const { env, repoRoot } = await fixture()
+    delete env.QA_MANIFEST_PATH
+    const fake = new FakeQaDatabase()
+
+    await expect(
+      cleanupQaData({ mode: "dry-run", env, repoRoot, createClient: () => fake.asClient() as never }),
+    ).rejects.toThrow("QA_MANIFEST_PATH")
+    expect(fake.queryCount).toBe(0)
+    expect(fake.writeCount).toBe(0)
+  })
+
   test("TC-PRE-04-A/B: dry-run of seeded data succeeds and performs no writes", async () => {
     const { env, manifestPath, repoRoot } = await fixture()
     const fake = new FakeQaDatabase()
@@ -403,6 +565,38 @@ test.describe("PRE-04 cleanup", () => {
     expect(fake.writeCount).toBe(writesAfterSeed)
     expect(fake.transactionCount).toBe(transactionsAfterSeed)
     expect((await stat(manifestPath)).mode & 0o777).toBe(0o600)
+  })
+
+  test("dry-run CLI prints exact manifest ID sets and counts without secrets", async () => {
+    const { env, repoRoot, manifest } = await fixture()
+    const fake = new FakeQaDatabase()
+    await seedQaData({
+      env,
+      repoRoot,
+      createClient: () => fake.asClient() as never,
+      hashPassword: async () => "hash",
+      now: new Date("2026-08-18T00:00:00.000Z"),
+    })
+    const output: string[] = []
+
+    const exitCode = await runCleanupCli(
+      { mode: "dry-run", env, repoRoot, createClient: () => fake.asClient() as never },
+      (line) => output.push(line),
+    )
+
+    expect(exitCode).toBe(0)
+    expect(output).toHaveLength(2)
+    const evidence = JSON.parse(output[1])
+    expect(evidence.mode).toBe("dry-run")
+    expect(evidence.counts).toEqual(manifest.counts)
+    expect(evidence.entities).toEqual(manifest.entities)
+    for (const entity of QA_ENTITY_NAMES) {
+      expect(evidence.entities[entity]).toEqual(manifest.entities[entity])
+      expect(evidence.counts[entity]).toBe(manifest.entities[entity].length)
+    }
+    expect(output.join("\n")).not.toContain("qa_user")
+    expect(output.join("\n")).not.toContain("super-secret")
+    expect(output.join("\n")).not.toContain(env.QA_SEED_PASSWORD)
   })
 
   test("TC-PRE-04-C: manifest/database mismatch refuses deletion", async () => {
@@ -443,7 +637,7 @@ test.describe("PRE-04 cleanup", () => {
     const store = emptyStore()
     populateFromManifest(store, manifest)
     const fake = new FakeQaDatabase(store)
-    fake.deleteCountMismatchEntity = "pointLedgerEntry"
+    fake.deleteCountMismatchEntity = "sessionEvent"
 
     await expect(
       cleanupQaData({ mode: "execute", env, repoRoot, createClient: () => fake.asClient() as never }),

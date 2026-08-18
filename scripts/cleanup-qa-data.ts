@@ -5,6 +5,7 @@ import {
   QA_ENTITY_NAMES,
   QaSafetyError,
   assertManifestMatchesEnvironment,
+  buildQaEntityIds,
   ensureManifestDestination,
   formatConnectionSummary,
   loadQaManifest,
@@ -12,12 +13,13 @@ import {
   resolveGitWorktreeRoot,
   safeQaErrorMessage,
   validateQaEnvironment,
+  validateQaIdentityEnvironment,
   type QaEntityCounts,
   type QaEntityIds,
   type QaManifest,
 } from "./qa-db-guard"
 
-export type CleanupMode = "dry-run" | "execute" | "verify"
+export type CleanupMode = "assert-absent" | "dry-run" | "execute" | "verify"
 
 export type CleanupQaDataOptions = {
   mode: CleanupMode
@@ -29,6 +31,12 @@ export type CleanupQaDataOptions = {
 type IdentifiedRow = { id: string; email?: string }
 type RunScopedRows = Record<keyof QaEntityIds, IdentifiedRow[]>
 type QaReadClient = Pick<Prisma.TransactionClient, keyof QaEntityIds>
+
+export type CleanupQaDataResult = {
+  exitCode: 0 | 1
+  counts: QaEntityCounts
+  entities?: QaEntityIds
+}
 
 function createPrismaClient(databaseUrl: string): PrismaClient {
   const { PrismaClient: RuntimePrismaClient } = require("../src/generated/prisma/client") as typeof import("../src/generated/prisma/client")
@@ -45,11 +53,14 @@ function sameIds(left: readonly string[], right: readonly string[]): boolean {
   return sortedLeft.length === sortedRight.length && sortedLeft.every((id, index) => id === sortedRight[index])
 }
 
-export async function readRunScopedRows(db: QaReadClient, manifest: QaManifest): Promise<RunScopedRows> {
-  const prefix = `qa-${manifest.runId}-`
-  const playerEmails = manifest.entities.player.map(qaEmail)
-  const adminEmails = manifest.entities.admin.map(qaEmail)
-  const staffEmails = manifest.entities.shopStaff.map(qaEmail)
+function idSelector(ids: string[], prefix?: string): { in: string[] } | { startsWith: string } {
+  return prefix ? { startsWith: prefix } : { in: ids }
+}
+
+async function readQaRows(db: QaReadClient, ids: QaEntityIds, prefix?: string): Promise<RunScopedRows> {
+  const playerEmails = ids.player.map(qaEmail)
+  const adminEmails = ids.admin.map(qaEmail)
+  const staffEmails = ids.shopStaff.map(qaEmail)
 
   const [
     admins,
@@ -76,36 +87,51 @@ export async function readRunScopedRows(db: QaReadClient, manifest: QaManifest):
     playerCards,
   ] = await Promise.all([
     db.admin.findMany({
-      where: { OR: [{ id: { startsWith: prefix } }, { email: { in: adminEmails } }] },
+      where: { OR: [{ id: idSelector(ids.admin, prefix) }, { email: { in: adminEmails } }] },
       select: { id: true, email: true },
     }),
     db.shopStaff.findMany({
-      where: { OR: [{ id: { startsWith: prefix } }, { email: { in: staffEmails } }] },
+      where: { OR: [{ id: idSelector(ids.shopStaff, prefix) }, { email: { in: staffEmails } }] },
       select: { id: true, email: true },
     }),
     db.player.findMany({
-      where: { OR: [{ id: { startsWith: prefix } }, { email: { in: playerEmails } }] },
+      where: { OR: [{ id: idSelector(ids.player, prefix) }, { email: { in: playerEmails } }] },
       select: { id: true, email: true },
     }),
-    db.contentItem.findMany({ where: { id: { startsWith: prefix } }, select: { id: true } }),
-    db.campaign.findMany({ where: { id: { startsWith: prefix } }, select: { id: true } }),
-    db.pointRule.findMany({ where: { id: { startsWith: prefix } }, select: { id: true } }),
-    db.promoApplication.findMany({ where: { id: { startsWith: prefix } }, select: { id: true } }),
-    db.shopApproval.findMany({ where: { id: { startsWith: prefix } }, select: { id: true } }),
-    db.kycVerification.findMany({ where: { id: { startsWith: prefix } }, select: { id: true } }),
-    db.session.findMany({ where: { id: { startsWith: prefix } }, select: { id: true } }),
-    db.sessionEvent.findMany({ where: { id: { startsWith: prefix } }, select: { id: true } }),
-    db.pointLedgerEntry.findMany({ where: { id: { startsWith: prefix } }, select: { id: true } }),
-    db.unapprovedPointAllocation.findMany({ where: { id: { startsWith: prefix } }, select: { id: true } }),
-    db.playerAvailability.findMany({ where: { id: { startsWith: prefix } }, select: { id: true } }),
-    db.favoritePromotion.findMany({ where: { id: { startsWith: prefix } }, select: { id: true } }),
-    db.exchangeMenu.findMany({ where: { id: { startsWith: prefix } }, select: { id: true } }),
-    db.pointExchangeRequest.findMany({ where: { id: { startsWith: prefix } }, select: { id: true } }),
-    db.storeProduct.findMany({ where: { id: { startsWith: prefix } }, select: { id: true } }),
-    db.paymentQrToken.findMany({ where: { id: { startsWith: prefix } }, select: { id: true } }),
-    db.paymentCodeRateLimit.findMany({ where: { staffId: { startsWith: prefix } }, select: { staffId: true } }),
-    db.pointPurchase.findMany({ where: { id: { startsWith: prefix } }, select: { id: true } }),
-    db.playerCard.findMany({ where: { id: { startsWith: prefix } }, select: { id: true } }),
+    db.contentItem.findMany({ where: { id: idSelector(ids.contentItem, prefix) }, select: { id: true } }),
+    db.campaign.findMany({ where: { id: idSelector(ids.campaign, prefix) }, select: { id: true } }),
+    db.pointRule.findMany({ where: { id: idSelector(ids.pointRule, prefix) }, select: { id: true } }),
+    db.promoApplication.findMany({ where: { id: idSelector(ids.promoApplication, prefix) }, select: { id: true } }),
+    db.shopApproval.findMany({ where: { id: idSelector(ids.shopApproval, prefix) }, select: { id: true } }),
+    db.kycVerification.findMany({ where: { id: idSelector(ids.kycVerification, prefix) }, select: { id: true } }),
+    db.session.findMany({ where: { id: idSelector(ids.session, prefix) }, select: { id: true } }),
+    db.sessionEvent.findMany({ where: { id: idSelector(ids.sessionEvent, prefix) }, select: { id: true } }),
+    db.pointLedgerEntry.findMany({ where: { id: idSelector(ids.pointLedgerEntry, prefix) }, select: { id: true } }),
+    db.unapprovedPointAllocation.findMany({
+      where: { id: idSelector(ids.unapprovedPointAllocation, prefix) },
+      select: { id: true },
+    }),
+    db.playerAvailability.findMany({
+      where: { id: idSelector(ids.playerAvailability, prefix) },
+      select: { id: true },
+    }),
+    db.favoritePromotion.findMany({
+      where: { id: idSelector(ids.favoritePromotion, prefix) },
+      select: { id: true },
+    }),
+    db.exchangeMenu.findMany({ where: { id: idSelector(ids.exchangeMenu, prefix) }, select: { id: true } }),
+    db.pointExchangeRequest.findMany({
+      where: { id: idSelector(ids.pointExchangeRequest, prefix) },
+      select: { id: true },
+    }),
+    db.storeProduct.findMany({ where: { id: idSelector(ids.storeProduct, prefix) }, select: { id: true } }),
+    db.paymentQrToken.findMany({ where: { id: idSelector(ids.paymentQrToken, prefix) }, select: { id: true } }),
+    db.paymentCodeRateLimit.findMany({
+      where: { staffId: idSelector(ids.paymentCodeRateLimit, prefix) },
+      select: { staffId: true },
+    }),
+    db.pointPurchase.findMany({ where: { id: idSelector(ids.pointPurchase, prefix) }, select: { id: true } }),
+    db.playerCard.findMany({ where: { id: idSelector(ids.playerCard, prefix) }, select: { id: true } }),
   ])
 
   return {
@@ -132,6 +158,14 @@ export async function readRunScopedRows(db: QaReadClient, manifest: QaManifest):
     pointPurchase: pointPurchases,
     playerCard: playerCards,
   }
+}
+
+export async function readRunScopedRows(db: QaReadClient, manifest: QaManifest): Promise<RunScopedRows> {
+  return readQaRows(db, manifest.entities, `qa-${manifest.runId}-`)
+}
+
+export async function readExpectedQaRows(db: QaReadClient, runId: string): Promise<RunScopedRows> {
+  return readQaRows(db, buildQaEntityIds(runId))
 }
 
 export function countsForRows(rows: RunScopedRows): QaEntityCounts {
@@ -224,8 +258,21 @@ export async function deleteManifestRows(db: PrismaClient, manifest: QaManifest)
   }, { isolationLevel: "Serializable" })
 }
 
-export async function cleanupQaData(options: CleanupQaDataOptions): Promise<{ exitCode: 0 | 1; counts: QaEntityCounts }> {
+export async function cleanupQaData(options: CleanupQaDataOptions): Promise<CleanupQaDataResult> {
   const env = options.env ?? process.env
+  if (options.mode === "assert-absent") {
+    const validated = validateQaIdentityEnvironment(env)
+    const db = (options.createClient ?? createPrismaClient)(validated.databaseUrl)
+    try {
+      const rows = await readExpectedQaRows(db, validated.runId)
+      const counts = countsForRows(rows)
+      const hasCollisions = QA_ENTITY_NAMES.some((entity) => counts[entity] !== 0)
+      return { exitCode: hasCollisions ? 1 : 0, counts }
+    } finally {
+      await db.$disconnect()
+    }
+  }
+
   const repoRoot = options.repoRoot ?? resolveGitWorktreeRoot(process.cwd())
   const validated = validateQaEnvironment(env, repoRoot)
   await ensureManifestDestination(validated.manifestPath, repoRoot)
@@ -243,7 +290,7 @@ export async function cleanupQaData(options: CleanupQaDataOptions): Promise<{ ex
 
     assertManifestDatabaseMatch(manifest, rows)
     if (options.mode === "execute") await deleteManifestRows(db, manifest)
-    return { exitCode: 0, counts }
+    return { exitCode: 0, counts, entities: options.mode === "dry-run" ? manifest.entities : undefined }
   } finally {
     await db.$disconnect()
   }
@@ -251,22 +298,42 @@ export async function cleanupQaData(options: CleanupQaDataOptions): Promise<{ ex
 
 export function parseCleanupMode(args: readonly string[]): CleanupMode {
   const modes = [
+    args.includes("--assert-absent") ? "assert-absent" : undefined,
     args.includes("--dry-run") ? "dry-run" : undefined,
     args.includes("--execute") ? "execute" : undefined,
     args.includes("--verify") ? "verify" : undefined,
   ].filter((mode): mode is CleanupMode => mode !== undefined)
-  if (modes.length !== 1 || args.some((arg) => !["--dry-run", "--execute", "--verify"].includes(arg))) {
-    throw new QaSafetyError("exactly one cleanup mode is required: --dry-run, --execute, or --verify")
+  if (
+    modes.length !== 1 ||
+    args.some((arg) => !["--assert-absent", "--dry-run", "--execute", "--verify"].includes(arg))
+  ) {
+    throw new QaSafetyError(
+      "exactly one cleanup mode is required: --assert-absent, --dry-run, --execute, or --verify",
+    )
   }
   return modes[0]
 }
 
+export async function runCleanupCli(
+  options: CleanupQaDataOptions,
+  writeOutput: (line: string) => void = console.log,
+): Promise<0 | 1> {
+  const result = await cleanupQaData(options)
+  const env = options.env ?? process.env
+  writeOutput(formatConnectionSummary(env.DATABASE_URL ?? ""))
+  writeOutput(
+    JSON.stringify({
+      mode: options.mode,
+      counts: result.counts,
+      ...(result.entities ? { entities: result.entities } : {}),
+    }),
+  )
+  return result.exitCode
+}
+
 async function main(): Promise<void> {
   const mode = parseCleanupMode(process.argv.slice(2))
-  const result = await cleanupQaData({ mode })
-  console.log(formatConnectionSummary(process.env.DATABASE_URL ?? ""))
-  console.log(JSON.stringify({ mode, counts: result.counts }))
-  process.exitCode = result.exitCode
+  process.exitCode = await runCleanupCli({ mode })
 }
 
 if (typeof require !== "undefined" && require.main === module) {
