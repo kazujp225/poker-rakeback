@@ -44,14 +44,17 @@ export default function AdminSessionCorrectionsPage() {
   const [manualAdjustmentTarget, setManualAdjustmentTarget] =
     useState<AdminSessionCorrectionRequest | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
   const loadRequests = useCallback(async () => {
+    setLoading(true);
     try {
       const rows = await getPendingSessionCorrectionRequests();
       setRequests(rows);
+      setLoadError(null);
     } catch {
-      toast("稼働時間修正申請の読み込みに失敗しました", "danger");
+      setLoadError("稼働時間修正申請の読み込みに失敗しました。表示内容は最後に取得できた状態です。");
     } finally {
       setLoading(false);
     }
@@ -60,6 +63,8 @@ export default function AdminSessionCorrectionsPage() {
   useEffect(() => {
     void loadRequests();
   }, [loadRequests]);
+
+  const initialLoading = loading && requests.length === 0 && loadError === null;
 
   function handleApprove() {
     if (!approveTarget) return;
@@ -100,11 +105,29 @@ export default function AdminSessionCorrectionsPage() {
   }
 
   return (
-    <PageContainer>
+    <PageContainer className="max-sm:[&_.data-table-shell+div_select]:h-11 max-sm:[&_.data-table-shell+div_button]:h-11">
       <PageHeader
         title="稼働時間修正申請"
         description="プレイヤーから届いた開始・休憩・終了時刻の修正申請を確認・承認します"
       />
+
+      {loadError && (
+        <div
+          role="alert"
+          className="mb-4 flex flex-col gap-3 rounded-[3px] border border-[#F87171] bg-[#2A1518] px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+        >
+          <p className="text-[13px] font-bold text-[#FCA5A5]">{loadError}</p>
+          <Button
+            size="sm"
+            className="min-h-11"
+            variant="secondary"
+            disabled={loading}
+            onClick={() => void loadRequests()}
+          >
+            {loading ? "再取得中..." : "再試行"}
+          </Button>
+        </div>
+      )}
 
       <SectionHeader
         title="修正申請キュー"
@@ -123,7 +146,7 @@ export default function AdminSessionCorrectionsPage() {
       </div>
 
       <div data-ui="operations-table" className="min-w-0">
-        {loading ? (
+        {initialLoading ? (
           <p className="py-10 text-center text-[13px] text-[var(--admin-text-muted)]">
             読み込み中...
           </p>

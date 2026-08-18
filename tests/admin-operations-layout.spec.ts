@@ -133,6 +133,112 @@ test("TC-ADM-DESIGN-03-D: status/action labels are explicit and small copy uses 
   }
 });
 
+test("A11Y review: dashboard emergency action is one keyboard-operable link", () => {
+  const source = parseSource(DASHBOARD_PATH);
+  const actionLink = descendants(
+    source,
+    (node): node is ts.JsxElement => ts.isJsxElement(node),
+  ).find(
+    (node) =>
+      node.openingElement.tagName.getText(source) === "Link" &&
+      node.getText(source).includes('/admin/active-sessions'),
+  );
+
+  expect(actionLink).toBeDefined();
+  expect(actionLink!.getText(source)).not.toContain("<Button");
+  expect(actionLink!.getText(source)).toContain("min-h-11");
+  expect(actionLink!.getText(source)).toContain("bg-[#dc1e32]");
+});
+
+test("A11Y review: point selection checkboxes have concrete names and 44px label targets", () => {
+  const source = parseSource(POINT_PATH);
+  const checkboxes = descendants(
+    source,
+    (node): node is ts.JsxSelfClosingElement =>
+      ts.isJsxSelfClosingElement(node) &&
+      node.tagName.getText(source) === "input" &&
+      jsxAttribute(node, "type")?.initializer?.getText(source) === '"checkbox"',
+  );
+  const checkboxLabels = descendants(
+    source,
+    (node): node is ts.JsxElement =>
+      ts.isJsxElement(node) &&
+      node.openingElement.tagName.getText(source) === "label" &&
+      node.getText(source).includes('type="checkbox"'),
+  );
+
+  expect(checkboxes).toHaveLength(2);
+  expect(checkboxLabels).toHaveLength(2);
+  for (const checkbox of checkboxes) {
+    expect(jsxAttribute(checkbox, "aria-label")).toBeDefined();
+  }
+  for (const label of checkboxLabels) {
+    expect(label.openingElement.getText(source)).toContain("min-h-11");
+    expect(label.openingElement.getText(source)).toContain("min-w-11");
+    expect(label.getText(source)).toContain("sr-only");
+  }
+});
+
+test("A11Y review: approval filters expose grouped toggle state", () => {
+  for (const relativePath of [POINT_PATH, PROMO_PATH]) {
+    const source = sourceText(relativePath);
+    expect(source, relativePath).toContain('role="group"');
+    expect(source, relativePath).toContain('aria-label="申請状態で絞り込み"');
+    expect(source, relativePath).toContain("aria-pressed={filter === key}");
+  }
+});
+
+test("A11Y review: server pagination range is a polite atomic status", () => {
+  const source = parseSource(POINT_PATH);
+  const statuses = descendants(
+    source,
+    (node): node is ts.JsxElement =>
+      ts.isJsxElement(node) &&
+      jsxAttribute(node.openingElement, "role")?.initializer?.getText(source) === '"status"' &&
+      node.getText(source).includes("pageData.total"),
+  );
+
+  expect(statuses).toHaveLength(1);
+  expect(statuses[0].openingElement.getText(source)).toContain('aria-live="polite"');
+  expect(statuses[0].openingElement.getText(source)).toContain('aria-atomic="true"');
+});
+
+test("code review: promo and session load failures stay visible with retry and last-known rows", () => {
+  for (const [relativePath, rowsState] of [
+    [PROMO_PATH, "setRows"],
+    [CORRECTIONS_PATH, "setRequests"],
+  ] as const) {
+    const source = sourceText(relativePath);
+
+    expect(source, relativePath).toContain("const [loadError, setLoadError]");
+    expect(source, relativePath).toContain('role="alert"');
+    expect(source, relativePath).toContain("再試行");
+    expect(source, relativePath).toContain("initialLoading");
+    expect(source, relativePath).not.toContain(`${rowsState}([])`);
+  }
+
+  const promo = sourceText(PROMO_PATH);
+  expect(promo).toContain("if (propagateError) throw error");
+  expect(promo).not.toContain("fetchData().catch(() => {})");
+});
+
+test("code review: operations pagination has page-scoped 44px mobile targets without changing DataTable defaults", () => {
+  const mobileSelectTarget = "max-sm:[&_.data-table-shell+div_select]:h-11";
+  const mobileButtonTarget = "max-sm:[&_.data-table-shell+div_button]:h-11";
+
+  for (const relativePath of [DASHBOARD_PATH, PROMO_PATH, CORRECTIONS_PATH]) {
+    const source = sourceText(relativePath);
+    expect(source, relativePath).toContain(mobileSelectTarget);
+    expect(source, relativePath).toContain(mobileButtonTarget);
+  }
+
+  const point = sourceText(POINT_PATH);
+  const table = sourceText("src/components/ui/table.tsx");
+  expect(point).toContain('className="h-11 rounded-[2px] border');
+  expect(table).toContain('className="h-8 rounded-[2px] border');
+  expect(table.match(/className="h-8 shrink-0/g) ?? []).toHaveLength(2);
+});
+
 test("TC-ADM-DASH-04-A: dense point detail headers retain one-line semantic sizing", () => {
   const dashboard = sourceText(DASHBOARD_PATH);
   const table = sourceText("src/components/ui/table.tsx");

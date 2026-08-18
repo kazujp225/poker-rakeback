@@ -232,12 +232,17 @@ export default function AdminPointApprovalsPage() {
         data-ui="operations-toolbar"
         className="mb-3 flex flex-wrap items-center justify-between gap-3 border-y border-[#303641] bg-[#111418] px-3 py-2.5"
       >
-        <div className="flex flex-wrap gap-2" aria-label="申請状態で絞り込み">
+        <div
+          className="flex flex-wrap gap-2"
+          role="group"
+          aria-label="申請状態で絞り込み"
+        >
           {(["pending", "confirmed", "rejected", "all"] as FilterKey[]).map((key) => (
             <Button
               key={key}
               size="sm"
               className="min-h-11"
+              aria-pressed={filter === key}
               variant={filter === key ? "primary" : "secondary"}
               onClick={() => {
                 setSelected(new Set());
@@ -288,12 +293,16 @@ export default function AdminPointApprovalsPage() {
               <TR>
                 {filter === "pending" && (
                   <TH className="w-[44px] min-w-[44px]">
-                    <input
-                      type="checkbox"
-                      checked={allChecked}
-                      onChange={toggleAll}
-                      className="h-4 w-4"
-                    />
+                    <label className="flex min-h-11 min-w-11 cursor-pointer items-center justify-center">
+                      <span className="sr-only">表示中の承認待ち申請をすべて選択</span>
+                      <input
+                        type="checkbox"
+                        aria-label="表示中の承認待ち申請をすべて選択"
+                        checked={allChecked}
+                        onChange={toggleAll}
+                        className="h-4 w-4"
+                      />
+                    </label>
                   </TH>
                 )}
                 <TH className="min-w-[150px] whitespace-nowrap">日時</TH>
@@ -315,13 +324,17 @@ export default function AdminPointApprovalsPage() {
                 <TR key={e.id}>
                   {filter === "pending" && (
                     <TD className="w-[44px] min-w-[44px]">
-                      <input
-                        type="checkbox"
-                        checked={selected.has(e.id)}
-                        onChange={() => toggleOne(e.id)}
-                        className="h-4 w-4"
-                        disabled={e.status !== "pending"}
-                      />
+                      <label className="flex min-h-11 min-w-11 cursor-pointer items-center justify-center">
+                        <span className="sr-only">{e.playerName}のポイント申請を選択</span>
+                        <input
+                          type="checkbox"
+                          aria-label={`${e.playerName}のポイント申請を選択`}
+                          checked={selected.has(e.id)}
+                          onChange={() => toggleOne(e.id)}
+                          className="h-4 w-4"
+                          disabled={e.status !== "pending"}
+                        />
+                      </label>
                     </TD>
                   )}
                   <TD className="min-w-[150px] whitespace-nowrap text-[12px]">
@@ -382,7 +395,12 @@ export default function AdminPointApprovalsPage() {
           </DataTable>
           {pageData.total > 0 && (
           <div className="mt-3 flex flex-wrap items-center justify-between gap-3 text-[12px] text-[#9CA3AF]">
-            <span className="tabular-nums">
+            <span
+              className="tabular-nums"
+              role="status"
+              aria-live="polite"
+              aria-atomic="true"
+            >
               {(pageData.page - 1) * pageData.pageSize + 1}〜
               {Math.min(pageData.page * pageData.pageSize, pageData.total)} / {pageData.total}件
             </span>
@@ -397,7 +415,7 @@ export default function AdminPointApprovalsPage() {
                     setPage(1);
                     setPageSize(Number(event.target.value) as AdminPointPageSize);
                   }}
-                  className="h-8 rounded-[2px] border border-[#374151] bg-[#1A1D24] px-2 text-[12px] text-[#E5E7EB]"
+                  className="h-11 rounded-[2px] border border-[#374151] bg-[#1A1D24] px-2 text-[12px] text-[#E5E7EB]"
                 >
                   {([10, 25, 50, 100] as AdminPointPageSize[]).map((size) => (
                     <option key={size} value={size}>{size}件</option>

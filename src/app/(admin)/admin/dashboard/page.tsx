@@ -457,13 +457,16 @@ export default function AdminDashboardPage() {
   }
 
   return (
-    <PageContainer>
+    <PageContainer className="max-sm:[&_.data-table-shell+div_select]:h-11 max-sm:[&_.data-table-shell+div_button]:h-11">
       <PageHeader
         title="ダッシュボード"
         description="全体サマリーと直近の動き"
         actions={
-          <Link href="/admin/active-sessions">
-            <Button className="min-h-11" size="sm" variant="danger">稼動の強制終了</Button>
+          <Link
+            href="/admin/active-sessions"
+            className="inline-flex min-h-11 shrink-0 items-center justify-center whitespace-nowrap rounded-[2px] border border-[#dc1e32] bg-[#dc1e32] px-3 text-[13px] font-bold text-white transition-colors hover:opacity-90"
+          >
+            稼動の強制終了
           </Link>
         }
       />

@@ -46,12 +46,14 @@ export default function AdminPromoApplicationsPage() {
   const [reason, setReason] = useState("");
   const [rows, setRows] = useState<PromoRow[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [documentPreview, setDocumentPreview] = useState<PromoDocumentPreview | null>(null);
   const [countries, setCountries] = useState<Array<{ id: string; name: string }>>([]);
   const [approvingIds, setApprovingIds] = useState<Set<string>>(() => new Set());
   const [isRejectPending, setIsRejectPending] = useState(false);
 
-  const fetchData = useCallback(async () => {
+  const fetchData = useCallback(async (propagateError = true) => {
+    setLoading(true);
     try {
       const res = await fetch("/api/promo/list");
       if (!res.ok) throw new Error("promo list request failed");
@@ -74,12 +76,16 @@ export default function AdminPromoApplicationsPage() {
         passportImageUrl: (r.passportImageUrl as string) ?? "",
         flightTicketImageUrl: (r.flightTicketImageUrl as string) ?? "",
       } as PromoRow)));
+      setLoadError(null);
+    } catch (error) {
+      setLoadError("プロモ申込の読み込みに失敗しました。表示内容は最後に取得できた状態です。");
+      if (propagateError) throw error;
     } finally {
       setLoading(false);
     }
   }, []);
 
-  useEffect(() => { void fetchData().catch(() => {}); }, [fetchData]);
+  useEffect(() => { void fetchData(false); }, [fetchData]);
 
   useEffect(() => {
     getCountries()
@@ -88,6 +94,7 @@ export default function AdminPromoApplicationsPage() {
   }, []);
 
   const filtered = rows.filter((a) => filter === "all" ? true : a.adminStatus === filter);
+  const initialLoading = loading && rows.length === 0 && loadError === null;
 
   const approvalController = useMemo(() => createPromoApprovalSingleFlight({
     request: (applicationId) => fetch("/api/promo/approve", {
@@ -133,11 +140,29 @@ export default function AdminPromoApplicationsPage() {
   }
 
   return (
-    <PageContainer>
+    <PageContainer className="max-sm:[&_.data-table-shell+div_select]:h-11 max-sm:[&_.data-table-shell+div_button]:h-11">
       <PageHeader
         title="プロモ申込承認"
         description="提出された書類を確認し、プロモ申込を承認・却下します"
       />
+
+      {loadError && (
+        <div
+          role="alert"
+          className="mb-4 flex flex-col gap-3 rounded-[3px] border border-[#F87171] bg-[#2A1518] px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+        >
+          <p className="text-[13px] font-bold text-[#FCA5A5]">{loadError}</p>
+          <Button
+            size="sm"
+            className="min-h-11"
+            variant="secondary"
+            disabled={loading}
+            onClick={() => void fetchData(false)}
+          >
+            {loading ? "再取得中..." : "再試行"}
+          </Button>
+        </div>
+      )}
 
       <SectionHeader
         title="申込審査キュー"
@@ -147,12 +172,17 @@ export default function AdminPromoApplicationsPage() {
         data-ui="operations-toolbar"
         className="mb-3 flex flex-wrap items-center justify-between gap-3 border-y border-[#303641] bg-[#111418] px-3 py-2.5"
       >
-        <div className="flex flex-wrap gap-2" aria-label="申込状態で絞り込み">
+        <div
+          className="flex flex-wrap gap-2"
+          role="group"
+          aria-label="申請状態で絞り込み"
+        >
           {(["pending", "approved", "rejected", "all"] as FilterKey[]).map((key) => (
             <Button
               key={key}
               size="sm"
               className="min-h-11"
+              aria-pressed={filter === key}
               variant={filter === key ? "primary" : "secondary"}
               onClick={() => setFilter(key)}
             >
@@ -169,7 +199,7 @@ export default function AdminPromoApplicationsPage() {
       </div>
 
       <div data-ui="operations-table" className="min-w-0">
-        {loading ? (
+        {initialLoading ? (
           <p className="py-8 text-center text-[13px] text-[var(--admin-text-muted)]">
             読み込み中...
           </p>
