@@ -1220,7 +1220,7 @@ export default function DesignSelectorContent() {
   const isPc = IS_PC_SCREEN(activeScreen);
 
   return (
-    <div className="min-h-screen bg-[#080A0D] text-[#F4F5F7]">
+    <div data-no-translate className="min-h-screen bg-[#080A0D] text-[#F4F5F7]">
       <header className="border-b border-white/10 bg-[#0B0E11] px-4 py-4 sm:px-6">
         <div className="mx-auto flex max-w-[1680px] flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
