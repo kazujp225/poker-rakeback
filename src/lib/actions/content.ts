@@ -569,9 +569,11 @@ export async function getPromoReportData(
     },
   })
   const ruleIds = promo?.pointCampaign?.rules.map((rule) => rule.id) ?? []
-  if (!promo || promo.promoApplications.length === 0) {
+  if (!promo) {
     return { records: [], playerSummaries: [] }
   }
+
+  const hasApplications = promo.promoApplications.length > 0
 
   const applicationsByPlayer = new Map<
     string,
@@ -583,12 +585,20 @@ export async function getPromoReportData(
     applicationsByPlayer.set(application.playerId, rows)
   }
 
-  // 2. 承認済み申込の訪問期間かつ、プロモの対象店舗に該当する稼働だけを取得
+  // 2. セッション取得
+  // 承認済み申込がある場合: 申込プレイヤー×訪問期間で絞る
+  // 承認済み申込がない場合: プロモ対象ルームの全稼働を取得（フォールバック）
   const candidateSessions = await db.session.findMany({
     where: {
-      playerId: { in: [...applicationsByPlayer.keys()] },
       status: { in: ["completed", "force_closed"] },
-      ...(promo.targetAllRooms ? {} : { roomId: { in: promo.targetRoomIds } }),
+      ...(hasApplications
+        ? {
+            playerId: { in: [...applicationsByPlayer.keys()] },
+            ...(promo.targetAllRooms ? {} : { roomId: { in: promo.targetRoomIds } }),
+          }
+        : promo.targetAllRooms
+          ? {}
+          : { roomId: { in: promo.targetRoomIds } }),
     },
     include: {
       player: {
@@ -601,7 +611,7 @@ export async function getPromoReportData(
       room: { select: { name: true } },
       ledger: {
         where: {
-          relatedRuleId: { in: ruleIds },
+          ...(ruleIds.length ? { relatedRuleId: { in: ruleIds } } : {}),
           entryType: { in: ["grant", "grant_bonus"] },
           status: "applied",
         },
@@ -610,13 +620,17 @@ export async function getPromoReportData(
     },
     orderBy: { startedAt: "asc" },
   })
-  const sessions = candidateSessions.filter((session) => {
-    const sessionDate = session.startedAt.toISOString().slice(0, 10)
-    return applicationsByPlayer.get(session.playerId)?.some(
-      (application) =>
-        application.visitStartDate <= sessionDate && application.visitEndDate >= sessionDate,
-    )
-  })
+
+  // 承認済み申込がある場合のみ訪問期間フィルタを適用
+  const sessions = hasApplications
+    ? candidateSessions.filter((session) => {
+        const sessionDate = session.startedAt.toISOString().slice(0, 10)
+        return applicationsByPlayer.get(session.playerId)?.some(
+          (application) =>
+            application.visitStartDate <= sessionDate && application.visitEndDate >= sessionDate,
+        )
+      })
+    : candidateSessions
 
   // 3. データ整形
   const formatTime = (d: Date) => {
@@ -643,7 +657,7 @@ export async function getPromoReportData(
     }
   })
 
-  // 4. プレイヤー別集計データ。達成報酬はセッション非依存のため専用台帳から合算する。
+  // 4. プレイヤー別集計データ
   const summaryMap = new Map<
     string,
     { playerId: string; hours: number; reward: number }
@@ -663,7 +677,7 @@ export async function getPromoReportData(
     })
   })
 
-  const achievementRewards = ruleIds.length
+  const achievementRewards = ruleIds.length && hasApplications
     ? await db.pointLedgerEntry.groupBy({
         by: ["playerId"],
         where: {
