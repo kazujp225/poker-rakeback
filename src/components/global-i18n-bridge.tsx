@@ -192,8 +192,16 @@ export function GlobalI18nBridge({ locale, children }: { locale: Locale; childre
 
       observer = new MutationObserver((records) => {
         for (const record of records) {
-          if (record.type === "characterData") translateTextNode(record.target as Text);
-          if (record.type === "attributes") translateAttribute(record.target as Element, record.attributeName ?? "");
+          if (record.type === "characterData") {
+            const parent = record.target.parentElement;
+            if (parent?.closest("[data-no-translate]")) continue;
+            translateTextNode(record.target as Text);
+          }
+          if (record.type === "attributes") {
+            const el = record.target as Element;
+            if (el.closest("[data-no-translate]")) continue;
+            translateAttribute(el, record.attributeName ?? "");
+          }
           for (const node of record.addedNodes) translateTree(node);
         }
       });
