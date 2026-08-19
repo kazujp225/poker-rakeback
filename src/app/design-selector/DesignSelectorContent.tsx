@@ -150,8 +150,8 @@ const DESIGNS: DesignSystem[] = [
 
 /* Mobile screens */
 const MOBILE_SCREENS: { id: ScreenId; label: string; short: string }[] = [
-  { id: "home", label: "ホーム", short: "HOME" },
   { id: "playerHome", label: "プレイヤーホーム", short: "PLAYER" },
+  { id: "home", label: "ホーム", short: "HOME" },
   { id: "tools", label: "ツール", short: "TOOLS" },
   { id: "login", label: "ログイン", short: "LOGIN" },
 ];
