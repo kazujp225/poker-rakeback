@@ -904,10 +904,10 @@ function LoginScreen({ d }: { d: DesignSystem }) {
 
 function AdminScreen({ d }: { d: DesignSystem }) {
   const sidebarItems = [
-    { group: "DASHBOARD", items: [{ label: "ダッシュボード", active: true }] },
-    { group: "APPROVALS", items: [{ label: "プロモ申請" }, { label: "ポイント付与" }, { label: "稼働時間修正" }, { label: "交換申請" }, { label: "本人確認" }] },
-    { group: "OPERATIONS", items: [{ label: "稼働セッション" }, { label: "ポイント決済履歴" }, { label: "テーブル移動履歴" }] },
-    { group: "MASTER", items: [{ label: "プレイヤー" }, { label: "国・ルーム" }, { label: "テーブル・レート" }, { label: "アカウント" }] },
+    { group: "ダッシュボード", items: [{ label: "ダッシュボード", active: true }] },
+    { group: "承認", items: [{ label: "プロモ申請" }, { label: "ポイント付与" }, { label: "稼働時間修正" }, { label: "交換申請" }, { label: "本人確認" }] },
+    { group: "オペレーション", items: [{ label: "稼働セッション" }, { label: "ポイント決済履歴" }, { label: "テーブル移動履歴" }] },
+    { group: "マスター", items: [{ label: "プレイヤー" }, { label: "国・ルーム" }, { label: "テーブル・レート" }, { label: "アカウント" }] },
   ];
 
   return (
