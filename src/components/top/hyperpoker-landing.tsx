@@ -371,8 +371,14 @@ export function HyperPokerLanding() {
 
       {/* ─── 2. HERO SECTION WITH CLEAR DOWNLOAD.JPG BACKGROUND ─── */}
       <section className="relative overflow-hidden py-20 lg:py-28">
-        {/* download.jpg を鮮明に背景に配置 */}
-        <div className="absolute inset-0 z-0">
+        {/* download.jpg を鮮明に背景に配置 (maskImageで下端を黒背景へ完全にフェード溶け込み) */}
+        <div
+          className="absolute inset-0 z-0 pointer-events-none"
+          style={{
+            WebkitMaskImage: "linear-gradient(to bottom, rgba(0,0,0,1) 40%, rgba(0,0,0,0) 100%)",
+            maskImage: "linear-gradient(to bottom, rgba(0,0,0,1) 40%, rgba(0,0,0,0) 100%)",
+          }}
+        >
           <Image
             src="/images/download.jpg"
             alt="Poker Room Main Background"
@@ -380,8 +386,7 @@ export function HyperPokerLanding() {
             priority
             className="object-cover object-center brightness-100 contrast-105"
           />
-          {/* 上から下へ完全に黒背景(#0B0E11)へ溶け込むフェードグラデーション */}
-          <div className="absolute inset-0 bg-gradient-to-b from-[#0B0E11]/30 via-[#0B0E11]/60 to-[#0B0E11]" />
+          <div className="absolute inset-0 bg-gradient-to-b from-[#0B0E11]/20 via-[#0B0E11]/40 to-[#0B0E11]" />
         </div>
 
         {/* 背景ネオン発光エフェクト */}
