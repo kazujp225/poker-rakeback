@@ -26,6 +26,14 @@ const selectStyle = {
   color: INK,
 } as const;
 
+type MyPromoApp = {
+  id: string;
+  promotionId: string;
+  promotionTitle: string;
+  promotionVenue: string | null;
+  adminStatus: string;
+};
+
 export default function SessionStartPage() {
   const router = useRouter();
   const { data: sessionData, status } = useSession();
@@ -38,6 +46,11 @@ export default function SessionStartPage() {
   const [conflictTarget, setConflictTarget] = useState<PlayerOccupiedSeat | null>(null);
   const [isReportingConflict, setIsReportingConflict] = useState(false);
 
+  // 稼働タイプ & プロモ選択
+  const [workType, setWorkType] = useState<"promo" | "regular">("promo");
+  const [myPromotions, setMyPromotions] = useState<MyPromoApp[]>([]);
+  const [selectedPromoId, setSelectedPromoId] = useState("");
+
   // 選択状態
   const [countryId, setCountryId] = useState("");
   const [roomId, setRoomId] = useState("");
@@ -47,19 +60,29 @@ export default function SessionStartPage() {
 
   const playerId = sessionData?.user?.id ?? "";
 
-  // 承認済みルーム取得
+  // 承認済みルーム & 適用中プロモ取得
   useEffect(() => {
     if (status !== "authenticated" || !playerId) return;
     setIsLoadingRooms(true);
     Promise.all([
       getActiveSession(playerId),
       getApprovedRoomsForPlayer(playerId),
-    ]).then(([activeSession, r]) => {
+      fetch("/api/promo/me").then((r) => r.json()).catch(() => ({ applications: [] })),
+    ]).then(([activeSession, r, promoRes]) => {
       if (activeSession) {
         router.replace("/player/session/active");
         return;
       }
       setRooms(r);
+      const apps = (promoRes?.applications ?? []).filter((a: any) => a.adminStatus === "approved");
+      setMyPromotions(apps);
+      if (apps.length > 0) {
+        setWorkType("promo");
+        setSelectedPromoId(apps[0].id);
+      } else {
+        setWorkType("regular");
+      }
+
       if (r.length > 0) {
         const first = r[0];
         setCountryId(first.countryId);
@@ -228,6 +251,60 @@ export default function SessionStartPage() {
         style={{ borderColor: BORDER, background: "transparent" }}
       >
         <form onSubmit={submit} className="space-y-5">
+          {/* 稼働種別の選択（一番最初の選択肢） */}
+          <div className="rounded-[6px] border p-4" style={{ borderColor: `${BORDER}88`, background: "rgba(255,255,255,0.02)" }}>
+            <label className="text-[10px] font-black tracking-[0.18em] mb-2 block" style={{ color: PINK }}>
+              稼働種別 <span className="text-[#c62828]">*</span>
+            </label>
+            <div className="space-y-2 text-[13px]">
+              <label className="flex items-center gap-2 cursor-pointer font-bold">
+                <input
+                  type="radio"
+                  name="workType"
+                  value="promo"
+                  checked={workType === "promo"}
+                  onChange={() => setWorkType("promo")}
+                  className="accent-pink-500"
+                />
+                <span>適用中のプロモを適用して稼働</span>
+              </label>
+
+              {workType === "promo" && (
+                <div className="ml-6 mt-2">
+                  {myPromotions.length > 0 ? (
+                    <select
+                      className={inputCls + " appearance-none text-[12px] py-2"}
+                      style={selectStyle}
+                      value={selectedPromoId}
+                      onChange={(e) => setSelectedPromoId(e.target.value)}
+                    >
+                      {myPromotions.map((app) => (
+                        <option key={app.id} value={app.id}>
+                          {app.promotionTitle}（{app.promotionVenue || "対象店舗"}）
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <p className="text-[11px] text-[#9CA3AF]">
+                      現在適用中の承認済みプロモはありません（通常稼働となります）。
+                    </p>
+                  )}
+                </div>
+              )}
+
+              <label className="flex items-center gap-2 cursor-pointer font-bold">
+                <input
+                  type="radio"
+                  name="workType"
+                  value="regular"
+                  checked={workType === "regular"}
+                  onChange={() => setWorkType("regular")}
+                  className="accent-pink-500"
+                />
+                <span>通常稼働（プロモ非適用）</span>
+              </label>
+            </div>
+          </div>
           {/* 訪問国 */}
           <div>
             <label className="text-[10px] font-black tracking-[0.18em] mb-2 block" style={{ color: PINK }}>
