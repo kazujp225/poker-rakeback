@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { LanguageMenu } from "@/components/language-menu";
@@ -11,6 +11,41 @@ import { INK, BORDER, headingEn } from "@/lib/theme";
 const YELLOW = "#FACC15";
 const YELLOW_MUTED = "rgba(250, 204, 21, 0.15)";
 const PINK = "#E8192C";
+
+// カウントアップ数値コンポーネント (アニメーション ＆ リアルタイム微増エフェクト)
+function CountUpNumber({ endValue, incrementInterval = 4000 }: { endValue: number; incrementInterval?: number }) {
+  const [displayValue, setDisplayValue] = useState(0);
+
+  useEffect(() => {
+    let start = 0;
+    const duration = 1500;
+    const stepTime = 30;
+    const steps = duration / stepTime;
+    const increment = endValue / steps;
+
+    const timer = setInterval(() => {
+      start += increment;
+      if (start >= endValue) {
+        setDisplayValue(endValue);
+        clearInterval(timer);
+      } else {
+        setDisplayValue(Math.floor(start));
+      }
+    }, stepTime);
+
+    return () => clearInterval(timer);
+  }, [endValue]);
+
+  // リアルタイム動的カウントアップエフェクト
+  useEffect(() => {
+    const liveTimer = setInterval(() => {
+      setDisplayValue((prev) => prev + Math.floor(Math.random() * 3) + 1);
+    }, incrementInterval);
+    return () => clearInterval(liveTimer);
+  }, [incrementInterval]);
+
+  return <span>{displayValue.toLocaleString()}</span>;
+}
 
 // モックの大会/稼働セッションデータ (HyperPokerスタイル)
 const UPCOMING_GAMES = [
@@ -120,6 +155,15 @@ const LIVE_TABLES = [
     cards: ["A♠", "K♣", "Q♥", "J♦", "T♠"],
     players: "9人",
   },
+  {
+    id: "l5",
+    room: "Win Win Poker 旗艦館",
+    title: "10,000 GTD Final Table",
+    level: "レベル 7",
+    timeRemaining: "00:22:15",
+    cards: ["K♦", "K♠", "7♣", "2♥", "A♣"],
+    players: "6人",
+  },
 ];
 
 // 提携パートナー
@@ -132,6 +176,8 @@ const PARTNERS = [
   "Win Win Poker",
   "Showcard Taiwan",
   "POKER QUEST",
+  "Hero Poker",
+  "ABC Poker Club",
 ];
 
 // FAQアコーディオンデータ
@@ -226,7 +272,7 @@ export function HyperPokerLanding() {
         </div>
       </header>
 
-      {/* ─── 2. HERO SECTION WITH IMAGE BACKGROUND & EFFECTS ─── */}
+      {/* ─── 2. HERO SECTION WITH CASINO BG ─── */}
       <section className="relative overflow-hidden border-b py-16 lg:py-24" style={{ borderColor: BORDER }}>
         {/* 背景高画質カジノ画像 ＋ ネオンオーバーレイ */}
         <div className="absolute inset-0 z-0 opacity-25">
@@ -260,7 +306,7 @@ export function HyperPokerLanding() {
             </p>
           </div>
 
-          {/* 検索フィルターボックス (ネオンゴールドボーダー＆グラスモルフィズム) */}
+          {/* 検索フィルターボックス */}
           <div className="mt-10 rounded-2xl border p-4 sm:p-6 backdrop-blur-xl shadow-2xl shadow-yellow-500/10 transition-all hover:border-yellow-400/60" style={{ borderColor: `${YELLOW}55`, background: "rgba(20, 23, 28, 0.88)" }}>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
               <div>
@@ -328,7 +374,101 @@ export function HyperPokerLanding() {
         </div>
       </section>
 
-      {/* ─── 3. UPCOMING TOURNAMENTS & CLUBS ─── */}
+      {/* ─── 3. 無限横スクロール PARTNERS MARQUEE TICKER ─── */}
+      <section className="py-6 border-b overflow-hidden bg-black/40" style={{ borderColor: BORDER }}>
+        <div className="flex items-center gap-2 px-6 mb-3">
+          <span className="text-[10px] font-black tracking-widest text-[#FACC15]">PARTNER CLUBS</span>
+          <span className="h-px flex-1 bg-white/10" />
+        </div>
+        <div className="relative flex overflow-x-hidden">
+          <div className="animate-marquee flex items-center gap-6 whitespace-nowrap py-2">
+            {[...PARTNERS, ...PARTNERS].map((p, i) => (
+              <span key={i} className="inline-flex items-center gap-2 rounded-xl border px-5 py-2 text-xs font-extrabold text-white shadow-sm transition-all hover:border-yellow-400/60" style={{ borderColor: BORDER, background: "rgba(20,23,28,0.85)" }}>
+                <span className="text-yellow-400">♠️</span>
+                <span>{p}</span>
+              </span>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ─── 4. LIVE NOW 進行中卓ボード (無限横スライド MARQUEE) ─── */}
+      <section className="py-12 border-b overflow-hidden" style={{ borderColor: BORDER }}>
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 mb-6">
+          <div className="flex items-center gap-3">
+            <span className="flex h-3 w-3 rounded-full bg-emerald-400 animate-ping" />
+            <div>
+              <p className="text-[10px] font-black tracking-widest text-emerald-400">LIVE NOW · 進行中</p>
+              <h2 className="text-xl font-black text-white sm:text-2xl mt-0.5">
+                いま進行中の大会・卓リアルタイムボード (自動スライド中)
+              </h2>
+            </div>
+          </div>
+        </div>
+
+        {/* 無限横スライド Marquee 演出 */}
+        <div className="relative flex overflow-x-hidden">
+          <div className="animate-marquee flex items-center gap-4 py-2">
+            {[...LIVE_TABLES, ...LIVE_TABLES].map((table, idx) => (
+              <div key={idx} className="w-72 shrink-0 rounded-2xl border p-4 space-y-3 shadow-md transition-all hover:border-emerald-500/50 hover:scale-102" style={{ borderColor: `${BORDER}aa`, background: "rgba(15, 18, 22, 0.95)" }}>
+                <div className="text-[11px] font-bold text-yellow-400 truncate">{table.room}</div>
+                <div className="text-sm font-black text-white truncate">{table.title}</div>
+                <div className="flex items-center justify-between text-xs text-gray-400">
+                  <span>{table.level}</span>
+                  <span className="font-mono text-emerald-400 font-bold">{table.timeRemaining}</span>
+                </div>
+
+                {/* ボードカード表示演出 */}
+                <div className="flex gap-1.5 pt-1 justify-center">
+                  {table.cards.map((card, cIdx) => (
+                    <span key={cIdx} className="rounded border px-1.5 py-1 text-xs font-black bg-gradient-to-b from-white to-gray-200 text-black font-mono shadow-md">
+                      {card}
+                    </span>
+                  ))}
+                </div>
+
+                <div className="text-right text-[11px] font-bold text-gray-400">
+                  着席: <span className="text-white font-black">{table.players}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ─── 5. REAL-TIME STATS (動的カウントアップエフェクト) ─── */}
+      <section className="py-14 border-b relative overflow-hidden" style={{ borderColor: BORDER, background: "rgba(250, 204, 21, 0.02)" }}>
+        <div className="pointer-events-none absolute top-1/2 left-1/2 h-64 w-64 -translate-x-1/2 -translate-y-1/2 rounded-full bg-yellow-500/10 blur-[100px]" />
+
+        <div className="relative z-10 mx-auto max-w-7xl px-4 sm:px-6">
+          <div className="text-center mb-10">
+            <p className="text-[10px] font-black tracking-widest text-[#FACC15]">REAL-TIME · リアルタイム指標</p>
+            <h2 className="mt-1 text-2xl font-black text-white sm:text-3xl">
+              成長し続けるポーカーネットワーク
+            </h2>
+          </div>
+
+          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+            {[
+              { num: 41788, label: "プラットフォーム利用者数" },
+              { num: 1972, label: "予約成立した大会数" },
+              { num: 27227, label: "累計予約回数" },
+              { num: 8266800, label: "節約できた待ち時間（秒）" },
+            ].map((stat, i) => (
+              <div key={i} className="rounded-2xl border p-6 text-center shadow-lg transition-all hover:border-yellow-400/50 hover:shadow-yellow-500/10" style={{ borderColor: BORDER, background: "rgba(20, 23, 28, 0.75)" }}>
+                <div className="text-2xl font-black text-[#FACC15] sm:text-4xl tabular-nums tracking-tight drop-shadow">
+                  <CountUpNumber endValue={stat.num} />
+                </div>
+                <div className="mt-2 text-xs font-bold text-gray-400">
+                  {stat.label}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ─── 6. UPCOMING TOURNAMENTS & CLUBS (検索結果グリッド) ─── */}
       <section className="py-14 border-b" style={{ borderColor: BORDER }}>
         <div className="mx-auto max-w-7xl px-4 sm:px-6">
           <div className="flex items-center justify-between mb-6">
@@ -384,80 +524,7 @@ export function HyperPokerLanding() {
         </div>
       </section>
 
-      {/* ─── 4. REAL-TIME STATS (発光カウンター) ─── */}
-      <section className="py-14 border-b relative overflow-hidden" style={{ borderColor: BORDER, background: "rgba(250, 204, 21, 0.02)" }}>
-        <div className="pointer-events-none absolute top-1/2 left-1/2 h-64 w-64 -translate-x-1/2 -translate-y-1/2 rounded-full bg-yellow-500/10 blur-[100px]" />
-
-        <div className="relative z-10 mx-auto max-w-7xl px-4 sm:px-6">
-          <div className="text-center mb-10">
-            <p className="text-[10px] font-black tracking-widest text-[#FACC15]">REAL-TIME · リアルタイム指標</p>
-            <h2 className="mt-1 text-2xl font-black text-white sm:text-3xl">
-              成長し続けるポーカーネットワーク
-            </h2>
-          </div>
-
-          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-            {[
-              { num: "41,788", label: "プラットフォーム利用者数" },
-              { num: "1,972", label: "予約成立した大会数" },
-              { num: "27,556", label: "累計予約回数" },
-              { num: "8,266,800", label: "節約できた待ち時間（秒）" },
-            ].map((stat, i) => (
-              <div key={i} className="rounded-2xl border p-6 text-center shadow-lg transition-all hover:border-yellow-400/40" style={{ borderColor: BORDER, background: "rgba(20, 23, 28, 0.75)" }}>
-                <div className="text-2xl font-black text-[#FACC15] sm:text-4xl tabular-nums tracking-tight drop-shadow">
-                  {stat.num}
-                </div>
-                <div className="mt-2 text-xs font-bold text-gray-400">
-                  {stat.label}
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ─── 5. LIVE NOW 進行中ボード ─── */}
-      <section className="py-14 border-b" style={{ borderColor: BORDER }}>
-        <div className="mx-auto max-w-7xl px-4 sm:px-6">
-          <div className="flex items-center gap-3 mb-6">
-            <span className="flex h-3 w-3 rounded-full bg-emerald-400 animate-ping" />
-            <div>
-              <p className="text-[10px] font-black tracking-widest text-emerald-400">LIVE NOW · 進行中</p>
-              <h2 className="text-xl font-black text-white sm:text-2xl mt-0.5">
-                いま進行中の大会・卓リアルタイムボード
-              </h2>
-            </div>
-          </div>
-
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {LIVE_TABLES.map((table) => (
-              <div key={table.id} className="rounded-2xl border p-4 space-y-3 shadow-md transition-all hover:border-emerald-500/40" style={{ borderColor: `${BORDER}aa`, background: "rgba(15, 18, 22, 0.9)" }}>
-                <div className="text-[11px] font-bold text-yellow-400 truncate">{table.room}</div>
-                <div className="text-sm font-black text-white truncate">{table.title}</div>
-                <div className="flex items-center justify-between text-xs text-gray-400">
-                  <span>{table.level}</span>
-                  <span className="font-mono text-emerald-400 font-bold">{table.timeRemaining}</span>
-                </div>
-
-                {/* ボードカード表示演出 */}
-                <div className="flex gap-1.5 pt-1 justify-center">
-                  {table.cards.map((card, idx) => (
-                    <span key={idx} className="rounded border px-1.5 py-1 text-xs font-black bg-gradient-to-b from-white to-gray-200 text-black font-mono shadow-md">
-                      {card}
-                    </span>
-                  ))}
-                </div>
-
-                <div className="text-right text-[11px] font-bold text-gray-400">
-                  着席: <span className="text-white font-black">{table.players}</span>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ─── 6. 5大特徴 SECTIONS (01〜05) WITH IMAGE MOCKUP ─── */}
+      {/* ─── 7. 5大特徴 SECTIONS (01〜05) WITH IMAGE MOCKUP ─── */}
       <section className="py-16 border-b" style={{ borderColor: BORDER }}>
         <div className="mx-auto max-w-7xl px-4 sm:px-6 space-y-20">
           {[
@@ -517,27 +584,6 @@ export function HyperPokerLanding() {
               </div>
             </div>
           ))}
-        </div>
-      </section>
-
-      {/* ─── 7. PARTNERS ─── */}
-      <section className="py-14 border-b" style={{ borderColor: BORDER }}>
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 text-center">
-          <p className="text-[10px] font-black tracking-widest text-[#FACC15]">PARTNERS · パートナー</p>
-          <h2 className="mt-1 text-2xl font-black text-white sm:text-3xl">
-            これらのクラブはすでに POKER BANANA を導入
-          </h2>
-          <p className="mt-2 text-xs text-gray-400 max-w-xl mx-auto">
-            連携クラブは運営効率を大きく高め、人件費を大幅に削減。提携リストは拡大中。
-          </p>
-
-          <div className="mt-8 flex flex-wrap justify-center gap-3">
-            {PARTNERS.map((p, i) => (
-              <span key={i} className="rounded-xl border px-5 py-2.5 text-xs font-extrabold text-white shadow-md transition-all hover:border-yellow-400/50" style={{ borderColor: BORDER, background: "rgba(20,23,28,0.8)" }}>
-                ♠️ {p}
-              </span>
-            ))}
-          </div>
         </div>
       </section>
 
