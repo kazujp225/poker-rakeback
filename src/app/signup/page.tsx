@@ -47,8 +47,33 @@ const FIELDS: FieldConfig[] = [
   { key: "passwordConfirmation", labelKey: "password_confirmation", labelEn: "CONFIRM PASSWORD", type: "password", placeholderStatic: "もう一度入力", autoComplete: "new-password" },
 ];
 
+type DemoRole = "player" | "shop_staff" | "admin";
+
+const ROLE_OPTIONS: { value: DemoRole; labelEn: string }[] = [
+  { value: "player", labelEn: "プレイヤー" },
+  { value: "shop_staff", labelEn: "店舗スタッフ" },
+  { value: "admin", labelEn: "管理者" },
+];
+
+const DEMO_ACCOUNTS: Record<DemoRole, { name: string; email: string }[]> = {
+  player: [
+    { name: "taro_poker", email: "taro@example.com" },
+    { name: "hanako_aces", email: "hanako@example.com" },
+    { name: "kenta_bluff", email: "kenta@example.com" },
+    { name: "new_player", email: "newbie@example.com" },
+  ],
+  shop_staff: [
+    { name: "Solaire スタッフ", email: "staff@example.com" },
+    { name: "MCC スタッフ", email: "mcc_staff@example.com" },
+  ],
+  admin: [
+    { name: "システム管理者", email: "admin@example.com" },
+  ],
+};
+
 export default function SignupPage() {
   const { locale, t } = useI18n();
+  const [demoRole, setDemoRole] = useState<DemoRole>("player");
 
   const [values, setValues] = useState({
     screenName: "",
@@ -362,6 +387,54 @@ export default function SignupPage() {
             </button>
           </div>
         </form>
+
+        {/* ─── テスト用アカウントワンタップ選択UI (スクショ完全同一UI) ─── */}
+        <div className="mt-8 mb-6 border-t pt-6 border-white/10">
+          <div className="mb-3 text-[11px] font-bold text-yellow-400">
+            タップで即自動入力・テストアカウント（パスワード: password123）
+          </div>
+          <div className="mb-3 flex gap-2">
+            {ROLE_OPTIONS.map((opt) => (
+              <button
+                key={opt.value}
+                type="button"
+                onClick={() => setDemoRole(opt.value)}
+                className="flex-1 rounded-full border py-2.5 text-center transition-all shadow"
+                style={{
+                  borderColor: demoRole === opt.value ? "#FACC15" : "rgba(255,255,255,0.1)",
+                  background: demoRole === opt.value ? SURFACE_SECONDARY : "rgba(20,23,28,0.6)",
+                  color: demoRole === opt.value ? "#fff" : INK,
+                }}
+              >
+                <div className="text-[12px] font-black">{opt.labelEn}</div>
+                <div className="mt-0.5 text-[10px] opacity-60">{opt.labelEn}</div>
+              </button>
+            ))}
+          </div>
+
+          <div className="space-y-2">
+            {DEMO_ACCOUNTS[demoRole].map((account) => (
+              <button
+                key={account.email}
+                type="button"
+                onClick={() => {
+                  updateField("screenName", account.name);
+                  updateField("email", account.email);
+                  updateField("password", "password123");
+                  updateField("passwordConfirmation", "password123");
+                  toast(`${account.name} (${account.email}) の情報を入力しました`, "info");
+                }}
+                className="w-full rounded-[6px] border p-3.5 text-left transition-all hover:border-yellow-400/60 hover:bg-white/5 active:scale-99"
+                style={{ borderColor: "rgba(255,255,255,0.12)", background: "rgba(26,29,36,0.6)" }}
+              >
+                <div className="truncate text-[13px] font-black text-white">{account.name}</div>
+                <div className="mt-0.5 truncate text-[11px] font-mono text-gray-400">
+                  {account.email}
+                </div>
+              </button>
+            ))}
+          </div>
+        </div>
 
         {/* Login CTA */}
         <div
