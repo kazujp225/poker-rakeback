@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { LanguageMenu } from "@/components/language-menu";
 import { useAuth } from "@/lib/hooks/use-auth";
 import { INK, BORDER, headingEn } from "@/lib/theme";
@@ -136,7 +137,7 @@ const PARTNERS = [
 // FAQアコーディオンデータ
 const FAQS = [
   {
-    q: "Poker Banana / HyperPoker とは何ですか？",
+    q: "POKER BANANA とは何ですか？",
     a: "アジア最大級のライブポーカー・プラットフォームです。提携しているポーカールームの卓状況、予約、稼働チェックイン、ポイント獲得をスマートフォン1つでリアルタイムに管理・完結できます。",
   },
   {
@@ -173,7 +174,7 @@ export function HyperPokerLanding() {
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6">
           {/* LOGO */}
           <Link href="/" className="flex items-center gap-3">
-            <span className="flex h-8 w-8 items-center justify-center rounded-full text-[10px] font-black tracking-widest text-black shadow-lg" style={{ background: YELLOW }}>
+            <span className="flex h-8 w-8 items-center justify-center rounded-full text-[10px] font-black tracking-widest text-black shadow-lg shadow-yellow-500/20" style={{ background: YELLOW }}>
               PB
             </span>
             <div>
@@ -198,7 +199,7 @@ export function HyperPokerLanding() {
                     ? "/shop/dashboard"
                     : "/player/home"
                 }
-                className="rounded-full px-5 py-2 text-xs font-bold text-black transition-transform hover:scale-105"
+                className="rounded-full px-5 py-2 text-xs font-bold text-black transition-transform hover:scale-105 shadow-md shadow-yellow-500/20"
                 style={{ background: YELLOW }}
               >
                 マイページへ
@@ -214,7 +215,7 @@ export function HyperPokerLanding() {
                 </Link>
                 <Link
                   href="/signup"
-                  className="rounded-full px-5 py-2 text-xs font-black text-black transition-transform hover:scale-105"
+                  className="rounded-full px-5 py-2 text-xs font-black text-black transition-transform hover:scale-105 shadow-md shadow-yellow-500/20"
                   style={{ background: YELLOW }}
                 >
                   SIGN UP / 新規登録
@@ -225,30 +226,42 @@ export function HyperPokerLanding() {
         </div>
       </header>
 
-      {/* ─── 2. HERO SECTION ─── */}
+      {/* ─── 2. HERO SECTION WITH IMAGE BACKGROUND & EFFECTS ─── */}
       <section className="relative overflow-hidden border-b py-16 lg:py-24" style={{ borderColor: BORDER }}>
-        {/* 背景グラデーション演出 */}
-        <div className="pointer-events-none absolute -top-40 left-1/2 h-96 w-96 -translate-x-1/2 rounded-full bg-yellow-500/10 blur-[120px]" />
+        {/* 背景高画質カジノ画像 ＋ ネオンオーバーレイ */}
+        <div className="absolute inset-0 z-0 opacity-25">
+          <Image
+            src="/images/poker_hero_bg.png"
+            alt="Poker Room Background"
+            fill
+            priority
+            className="object-cover object-center filter blur-[1px] brightness-90"
+          />
+          <div className="absolute inset-0 bg-gradient-to-b from-[#0B0E11]/80 via-[#0B0E11]/90 to-[#0B0E11]" />
+        </div>
 
-        <div className="mx-auto max-w-7xl px-4 sm:px-6">
+        {/* 背景ネオン発光エフェクト */}
+        <div className="pointer-events-none absolute -top-40 left-1/2 h-[500px] w-[500px] -translate-x-1/2 rounded-full bg-yellow-500/15 blur-[140px]" />
+
+        <div className="relative z-10 mx-auto max-w-7xl px-4 sm:px-6">
           <div className="text-center">
-            <div className="inline-flex items-center gap-2 rounded-full border px-4 py-1.5 text-[11px] font-black tracking-widest" style={{ borderColor: "rgba(250, 204, 21, 0.3)", background: YELLOW_MUTED, color: YELLOW }}>
+            <div className="inline-flex items-center gap-2 rounded-full border px-4 py-1.5 text-[11px] font-black tracking-widest shadow-lg shadow-yellow-500/10" style={{ borderColor: "rgba(250, 204, 21, 0.4)", background: YELLOW_MUTED, color: YELLOW }}>
               <span className="h-2 w-2 rounded-full bg-yellow-400 animate-pulse" />
               アジア最大のライブポーカー・プラットフォーム
             </div>
 
-            <h1 className="mt-6 text-3xl font-black tracking-tight sm:text-5xl lg:text-6xl text-white">
+            <h1 className="mt-6 text-3xl font-black tracking-tight sm:text-5xl lg:text-6xl text-white drop-shadow-md">
               今すぐ予約 テキサスホールデムのクラブ大会
             </h1>
 
-            <p className="mx-auto mt-4 max-w-2xl text-sm leading-relaxed text-gray-400 sm:text-base">
+            <p className="mx-auto mt-4 max-w-2xl text-sm leading-relaxed text-gray-300 sm:text-base">
               都市・日付・バイイン帯を選べば、いま予約できる大会がすぐに表示。
               スマホからオンラインで10秒で席を確保、会場ではそのまま着席できます。
             </p>
           </div>
 
-          {/* 検索フィルターボックス */}
-          <div className="mt-10 rounded-2xl border p-4 sm:p-6 backdrop-blur-xl" style={{ borderColor: `${YELLOW}44`, background: "rgba(20, 23, 28, 0.85)" }}>
+          {/* 検索フィルターボックス (ネオンゴールドボーダー＆グラスモルフィズム) */}
+          <div className="mt-10 rounded-2xl border p-4 sm:p-6 backdrop-blur-xl shadow-2xl shadow-yellow-500/10 transition-all hover:border-yellow-400/60" style={{ borderColor: `${YELLOW}55`, background: "rgba(20, 23, 28, 0.88)" }}>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
               <div>
                 <label className="block text-[11px] font-bold uppercase tracking-wider text-gray-400 mb-1.5">
@@ -257,7 +270,7 @@ export function HyperPokerLanding() {
                 <select
                   value={selectedCity}
                   onChange={(e) => setSelectedCity(e.target.value)}
-                  className="w-full rounded-xl border bg-black/60 px-3 py-2.5 text-xs font-bold text-white focus:outline-none focus:ring-2 focus:ring-yellow-400"
+                  className="w-full rounded-xl border bg-black/70 px-3 py-2.5 text-xs font-bold text-white focus:outline-none focus:ring-2 focus:ring-yellow-400"
                   style={{ borderColor: BORDER }}
                 >
                   <option value="すべて">すべて (全エリア)</option>
@@ -274,7 +287,7 @@ export function HyperPokerLanding() {
                 <select
                   value={selectedDate}
                   onChange={(e) => setSelectedDate(e.target.value)}
-                  className="w-full rounded-xl border bg-black/60 px-3 py-2.5 text-xs font-bold text-white focus:outline-none focus:ring-2 focus:ring-yellow-400"
+                  className="w-full rounded-xl border bg-black/70 px-3 py-2.5 text-xs font-bold text-white focus:outline-none focus:ring-2 focus:ring-yellow-400"
                   style={{ borderColor: BORDER }}
                 >
                   <option value="今日">今日</option>
@@ -291,7 +304,7 @@ export function HyperPokerLanding() {
                 <select
                   value={selectedBuyin}
                   onChange={(e) => setSelectedBuyin(e.target.value)}
-                  className="w-full rounded-xl border bg-black/60 px-3 py-2.5 text-xs font-bold text-white focus:outline-none focus:ring-2 focus:ring-yellow-400"
+                  className="w-full rounded-xl border bg-black/70 px-3 py-2.5 text-xs font-bold text-white focus:outline-none focus:ring-2 focus:ring-yellow-400"
                   style={{ borderColor: BORDER }}
                 >
                   <option value="指定なし">指定なし</option>
@@ -304,7 +317,7 @@ export function HyperPokerLanding() {
               <div className="flex items-end">
                 <button
                   type="button"
-                  className="w-full rounded-xl py-3 text-xs font-black text-black transition-all hover:brightness-110 active:scale-95 shadow-lg"
+                  className="w-full rounded-xl py-3 text-xs font-black text-black transition-all hover:brightness-110 active:scale-95 shadow-lg shadow-yellow-500/25"
                   style={{ background: YELLOW }}
                 >
                   検索する ({filteredGames.length}件)
@@ -336,12 +349,12 @@ export function HyperPokerLanding() {
             {filteredGames.map((game) => (
               <div
                 key={game.id}
-                className="group relative overflow-hidden rounded-2xl border p-5 transition-all hover:border-yellow-400/50 hover:bg-white/[0.03]"
+                className="group relative overflow-hidden rounded-2xl border p-5 transition-all hover:border-yellow-400/60 hover:shadow-xl hover:shadow-yellow-500/5 hover:-translate-y-0.5"
                 style={{ borderColor: BORDER, background: "rgba(20, 23, 28, 0.6)" }}
               >
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-bold text-yellow-400">{game.time}</span>
-                  <span className="rounded-full px-2.5 py-0.5 text-[10px] font-extrabold text-black" style={{ background: YELLOW }}>
+                  <span className="rounded-full px-2.5 py-0.5 text-[10px] font-extrabold text-black shadow-sm" style={{ background: YELLOW }}>
                     {game.tag}
                   </span>
                 </div>
@@ -359,7 +372,7 @@ export function HyperPokerLanding() {
 
                   <Link
                     href="/player/session/start"
-                    className="rounded-full px-4 py-1.5 text-xs font-extrabold text-black transition-all hover:scale-105"
+                    className="rounded-full px-4 py-1.5 text-xs font-extrabold text-black transition-all hover:scale-105 shadow-md shadow-yellow-500/20"
                     style={{ background: YELLOW }}
                   >
                     10秒で即予約
@@ -371,9 +384,11 @@ export function HyperPokerLanding() {
         </div>
       </section>
 
-      {/* ─── 4. REAL-TIME STATS ─── */}
-      <section className="py-14 border-b relative" style={{ borderColor: BORDER, background: "rgba(250, 204, 21, 0.02)" }}>
-        <div className="mx-auto max-w-7xl px-4 sm:px-6">
+      {/* ─── 4. REAL-TIME STATS (発光カウンター) ─── */}
+      <section className="py-14 border-b relative overflow-hidden" style={{ borderColor: BORDER, background: "rgba(250, 204, 21, 0.02)" }}>
+        <div className="pointer-events-none absolute top-1/2 left-1/2 h-64 w-64 -translate-x-1/2 -translate-y-1/2 rounded-full bg-yellow-500/10 blur-[100px]" />
+
+        <div className="relative z-10 mx-auto max-w-7xl px-4 sm:px-6">
           <div className="text-center mb-10">
             <p className="text-[10px] font-black tracking-widest text-[#FACC15]">REAL-TIME · リアルタイム指標</p>
             <h2 className="mt-1 text-2xl font-black text-white sm:text-3xl">
@@ -388,8 +403,8 @@ export function HyperPokerLanding() {
               { num: "27,556", label: "累計予約回数" },
               { num: "8,266,800", label: "節約できた待ち時間（秒）" },
             ].map((stat, i) => (
-              <div key={i} className="rounded-2xl border p-6 text-center" style={{ borderColor: BORDER, background: "rgba(20, 23, 28, 0.7)" }}>
-                <div className="text-2xl font-black text-[#FACC15] sm:text-4xl tabular-nums tracking-tight">
+              <div key={i} className="rounded-2xl border p-6 text-center shadow-lg transition-all hover:border-yellow-400/40" style={{ borderColor: BORDER, background: "rgba(20, 23, 28, 0.75)" }}>
+                <div className="text-2xl font-black text-[#FACC15] sm:text-4xl tabular-nums tracking-tight drop-shadow">
                   {stat.num}
                 </div>
                 <div className="mt-2 text-xs font-bold text-gray-400">
@@ -416,7 +431,7 @@ export function HyperPokerLanding() {
 
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {LIVE_TABLES.map((table) => (
-              <div key={table.id} className="rounded-2xl border p-4 space-y-3" style={{ borderColor: `${BORDER}aa`, background: "rgba(15, 18, 22, 0.9)" }}>
+              <div key={table.id} className="rounded-2xl border p-4 space-y-3 shadow-md transition-all hover:border-emerald-500/40" style={{ borderColor: `${BORDER}aa`, background: "rgba(15, 18, 22, 0.9)" }}>
                 <div className="text-[11px] font-bold text-yellow-400 truncate">{table.room}</div>
                 <div className="text-sm font-black text-white truncate">{table.title}</div>
                 <div className="flex items-center justify-between text-xs text-gray-400">
@@ -425,9 +440,9 @@ export function HyperPokerLanding() {
                 </div>
 
                 {/* ボードカード表示演出 */}
-                <div className="flex gap-1 pt-1 justify-center">
+                <div className="flex gap-1.5 pt-1 justify-center">
                   {table.cards.map((card, idx) => (
-                    <span key={idx} className="rounded border px-1.5 py-1 text-xs font-black bg-white text-black font-mono shadow">
+                    <span key={idx} className="rounded border px-1.5 py-1 text-xs font-black bg-gradient-to-b from-white to-gray-200 text-black font-mono shadow-md">
                       {card}
                     </span>
                   ))}
@@ -442,9 +457,9 @@ export function HyperPokerLanding() {
         </div>
       </section>
 
-      {/* ─── 6. 5大特徴 SECTIONS (01〜05) ─── */}
+      {/* ─── 6. 5大特徴 SECTIONS (01〜05) WITH IMAGE MOCKUP ─── */}
       <section className="py-16 border-b" style={{ borderColor: BORDER }}>
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 space-y-16">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 space-y-20">
           {[
             {
               no: "01",
@@ -481,18 +496,24 @@ export function HyperPokerLanding() {
               <div className="lg:col-span-6 space-y-4">
                 <div className="text-4xl font-black text-yellow-400 font-mono tracking-wider">{item.no}</div>
                 <h3 className="text-2xl font-black text-white sm:text-3xl leading-snug">{item.title}</h3>
-                <p className="text-sm text-gray-400 leading-relaxed">{item.desc}</p>
+                <p className="text-sm text-gray-300 leading-relaxed">{item.desc}</p>
                 <div className="flex flex-wrap gap-2 pt-2">
                   {item.tags.map((t, i) => (
-                    <span key={i} className="rounded-full border px-3 py-1 text-xs font-bold text-yellow-300" style={{ borderColor: `${YELLOW}55`, background: YELLOW_MUTED }}>
+                    <span key={i} className="rounded-full border px-3 py-1 text-xs font-bold text-yellow-300 shadow-sm" style={{ borderColor: `${YELLOW}55`, background: YELLOW_MUTED }}>
                       ✓ {t}
                     </span>
                   ))}
                 </div>
               </div>
-              <div className="lg:col-span-6 rounded-2xl border p-6 text-center min-h-48 flex flex-col justify-center items-center" style={{ borderColor: BORDER, background: "rgba(20,23,28,0.7)" }}>
-                <span className="text-4xl">📱</span>
-                <span className="mt-2 text-xs font-bold text-gray-400">アプリ画面リアルタイムプレビュー</span>
+              <div className="lg:col-span-6 flex justify-center">
+                <div className="relative aspect-square w-full max-w-sm overflow-hidden rounded-3xl border p-4 shadow-2xl shadow-yellow-500/10 transition-transform hover:scale-105" style={{ borderColor: `${YELLOW}44`, background: "rgba(20,23,28,0.85)" }}>
+                  <Image
+                    src="/images/poker_app_mockup.png"
+                    alt="POKER BANANA App Preview"
+                    fill
+                    className="object-cover object-center rounded-2xl"
+                  />
+                </div>
               </div>
             </div>
           ))}
@@ -512,7 +533,7 @@ export function HyperPokerLanding() {
 
           <div className="mt-8 flex flex-wrap justify-center gap-3">
             {PARTNERS.map((p, i) => (
-              <span key={i} className="rounded-xl border px-5 py-2.5 text-xs font-extrabold text-white" style={{ borderColor: BORDER, background: "rgba(20,23,28,0.8)" }}>
+              <span key={i} className="rounded-xl border px-5 py-2.5 text-xs font-extrabold text-white shadow-md transition-all hover:border-yellow-400/50" style={{ borderColor: BORDER, background: "rgba(20,23,28,0.8)" }}>
                 ♠️ {p}
               </span>
             ))}
@@ -548,7 +569,7 @@ export function HyperPokerLanding() {
                 text: "POKER BANANA の使い勝手が本当に気に入っています。予約が速く、テーブル状況もリアルタイムで共有され、各クラブのトーナメント情報がまとまっているので探し回らなくてもすぐ見つかります。",
               },
             ].map((rev, i) => (
-              <div key={i} className="rounded-2xl border p-5 space-y-3" style={{ borderColor: BORDER, background: "rgba(20,23,28,0.7)" }}>
+              <div key={i} className="rounded-2xl border p-5 space-y-3 shadow-md" style={{ borderColor: BORDER, background: "rgba(20,23,28,0.75)" }}>
                 <div className="flex items-center justify-between">
                   <span className="font-extrabold text-white text-sm">{rev.name}</span>
                   <span className="text-[11px] text-gray-500 font-mono">{rev.tag}</span>
