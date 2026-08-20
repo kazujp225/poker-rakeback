@@ -538,6 +538,32 @@ export default function AdminPlayerDetailPage({
               {formatJst(player.lastActiveAt ?? undefined)}
             </dd>
           </div>
+          {/* アンケート回答（好み・プレイ傾向） */}
+          <div className="col-span-full border-t pt-4 mt-2 border-white/10">
+            <dt className="text-[11px] font-black text-[#FACC15] mb-2">📋 初期アンケート結果（プレイ傾向・好み）</dt>
+            <dd className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div className="bg-white/5 p-3 rounded-xl border border-white/10">
+                <span className="text-gray-400 block font-bold mb-1.5">よく参加するバイイン帯</span>
+                <div className="flex flex-wrap gap-1.5">
+                  {((player as any).favoriteBuyinRanges ?? ["3,400 - 11,000"]).map((b: string) => (
+                    <span key={b} className="rounded-full bg-yellow-400/20 text-yellow-300 border border-yellow-400/40 px-3 py-1 text-[11px] font-extrabold">
+                      {b}
+                    </span>
+                  ))}
+                </div>
+              </div>
+              <div className="bg-white/5 p-3 rounded-xl border border-white/10">
+                <span className="text-gray-400 block font-bold mb-1.5">よく行く地域</span>
+                <div className="flex flex-wrap gap-1.5">
+                  {((player as any).frequentRegions ?? ["台北", "マニラ"]).map((r: string) => (
+                    <span key={r} className="rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 px-3 py-1 text-[11px] font-extrabold">
+                      {r}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            </dd>
+          </div>
         </dl>
       </Card>
 

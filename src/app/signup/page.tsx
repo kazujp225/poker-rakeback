@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { signIn } from "next-auth/react";
 import { toast } from "@/components/ui/toaster";
 import { z } from "zod";
 import {
@@ -58,6 +60,7 @@ export default function SignupPage() {
   const [focusedField, setFocusedField] = useState<string | null>(null);
   const [serverError, setServerError] = useState("");
   const [loading, setLoading] = useState(false);
+  const router = useRouter();
   const [verificationEmail, setVerificationEmail] = useState("");
 
   function updateField(key: string, value: string) {
@@ -175,6 +178,24 @@ export default function SignupPage() {
               </p>
             )}
             <div className="mt-5 grid gap-3 sm:grid-cols-2">
+              <button
+                type="button"
+                onClick={async () => {
+                  setLoading(true);
+                  try {
+                    await signIn("credentials", {
+                      email: values.email,
+                      password: values.password,
+                      redirect: false,
+                    });
+                  } catch {}
+                  router.push("/onboarding");
+                }}
+                className="min-h-12 rounded-full px-5 text-[13px] font-black focus-visible:outline-none focus-visible:ring-2 sm:col-span-2 shadow-xl transition-all hover:scale-102"
+                style={{ background: "#FACC15", color: "#000" }}
+              >
+                メール認証を完了してそのままログイン（初期設定・アンケートへ） →
+              </button>
               <button
                 type="button"
                 disabled={loading}

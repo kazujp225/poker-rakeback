@@ -58,6 +58,9 @@ export type Player = {
   registrationStage: RegistrationStage;
   lastActiveAt?: string;
   createdAt: string;
+  favoriteBuyinRanges?: string[]; // よく参加する参加費
+  frequentRegions?: string[];     // よく行く地域
+  onboardingCompleted?: boolean;  // チュートリアル・アンケート完了フラグ
 };
 
 export type Admin = {

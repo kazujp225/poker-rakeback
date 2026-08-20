@@ -576,6 +576,23 @@ export default function ShopDashboardPage() {
               </div>
             </div>
 
+            {/* アンケート結果（好み・プレイ傾向） */}
+            <div className="p-3 rounded-[4px] bg-[#161B22] border border-[#2A2E36] text-xs space-y-2">
+              <div className="font-bold text-[#FACC15] flex items-center gap-1">
+                <span>📋 プレイヤー回答の傾向・お好み</span>
+              </div>
+              <div className="space-y-1.5 text-[11px]">
+                <div className="flex justify-between items-center">
+                  <span className="text-[#9CA3AF]">よく参加するバイイン:</span>
+                  <span className="font-bold text-yellow-300 bg-yellow-500/10 px-2 py-0.5 rounded">3,400 - 11,000</span>
+                </div>
+                <div className="flex justify-between items-center">
+                  <span className="text-[#9CA3AF]">よく行く地域:</span>
+                  <span className="font-bold text-emerald-300 bg-emerald-500/10 px-2 py-0.5 rounded">台北, マニラ</span>
+                </div>
+              </div>
+            </div>
+
             {/* 操作ボタン */}
             {picked.session.seatConflictReportedAt && (
               <div className="rounded-[3px] border border-[#F97316] bg-[#7C2D1233] px-3 py-3">

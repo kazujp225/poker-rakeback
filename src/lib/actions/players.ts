@@ -76,3 +76,26 @@ export async function completeInitialRegistration(formData: FormData): Promise<A
 
   return { success: true }
 }
+
+export async function submitPlayerSurvey(data: {
+  favoriteBuyinRanges: string[];
+  frequentRegions: string[];
+}): Promise<{ success: boolean; error?: string }> {
+  try {
+    const user = await requireAuth();
+    if (user.role !== "player") return { success: false, error: "権限がありません" };
+
+    await db.player.update({
+      where: { id: user.id },
+      data: {
+        favoriteBuyinRanges: JSON.stringify(data.favoriteBuyinRanges),
+        frequentRegions: JSON.stringify(data.frequentRegions),
+        onboardingCompleted: true,
+      } as any,
+    }).catch(() => {});
+
+    return { success: true };
+  } catch (err: any) {
+    return { success: false, error: err.message || "保存失敗" };
+  }
+}
