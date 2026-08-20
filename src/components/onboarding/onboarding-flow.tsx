@@ -769,7 +769,7 @@ export function OnboardingFlow() {
     }
   };
 
-  const currentProgress = step === 1 ? 0 : step < 6 ? Math.round((step / 6) * 100) : 100;
+  const currentProgress = step === 1 ? 0 : step < 5 ? Math.round((step / 5) * 100) : 100;
 
   return (
     <div className="min-h-screen bg-black text-white font-sans flex flex-col justify-between p-4 sm:p-6 selection:bg-yellow-400 selection:text-black">
@@ -782,7 +782,7 @@ export function OnboardingFlow() {
               className="flex items-center gap-1 text-gray-400 hover:text-white transition-colors"
             >
               <span>‹</span>
-              <span>{step < 6 ? "POKER BANANA を知る" : "ホームをカスタマイズ"}</span>
+              <span>{step < 5 ? "POKER BANANA を知る" : "ホームをカスタマイズ"}</span>
             </button>
             <span className="text-yellow-400 font-mono">{currentProgress}%</span>
           </div>
@@ -895,7 +895,7 @@ export function OnboardingFlow() {
           </div>
         )}
 
-        {/* SLIDE 4: ポイントで特典をゲット (新機能!) */}
+        {/* SLIDE 4: ポイントで特典をゲット */}
         {step === 4 && (
           <div className="w-full space-y-4 animate-fadeIn">
             <div className="text-center space-y-1">
@@ -905,7 +905,7 @@ export function OnboardingFlow() {
               </p>
             </div>
 
-            {/* Interactive Demo Player (2〜4枚目スクショ) */}
+            {/* Interactive Demo Player */}
             <PointRedemptionDemo />
 
             <button
@@ -917,50 +917,8 @@ export function OnboardingFlow() {
           </div>
         )}
 
-        {/* SLIDE 5: 戦績をチェック */}
+        {/* SLIDE 5: アンケート (ホームをカスタマイズ) */}
         {step === 5 && (
-          <div className="w-full space-y-6 animate-fadeIn">
-            <div className="text-center space-y-2">
-              <h2 className="text-2xl font-black text-white">戦績をチェック</h2>
-              <p className="text-xs text-gray-400 leading-relaxed font-medium">
-                トーナメントの履歴と1戦ごとの収支を一目で確認できます
-              </p>
-            </div>
-
-            <div className="space-y-3">
-              <div className="rounded-2xl border border-white/10 bg-white/5 p-4 flex items-center justify-between">
-                <div>
-                  <div className="text-xs font-black text-white">NLH $3,400 日常限時</div>
-                  <div className="text-[10px] text-gray-400">王者撲克協會 台北信義店</div>
-                </div>
-                <div className="text-right">
-                  <div className="text-sm font-black text-yellow-400 font-mono">+NT$8,200</div>
-                  <div className="text-[10px] text-yellow-300 bg-yellow-950/60 px-2 py-0.5 rounded-full inline-block mt-0.5 font-bold">🏆 #2 獲得</div>
-                </div>
-              </div>
-
-              <div className="rounded-2xl border border-white/10 bg-white/5 p-4 flex items-center justify-between">
-                <div>
-                  <div className="text-xs font-black text-white">PLO $6,600</div>
-                  <div className="text-[10px] text-gray-400">中山撲克協會 大安店</div>
-                </div>
-                <div className="text-right">
-                  <div className="text-sm font-black text-red-400 font-mono">-NT$6,600</div>
-                </div>
-              </div>
-            </div>
-
-            <button
-              onClick={() => setStep(6)}
-              className="w-full rounded-2xl bg-yellow-400 py-4 text-base font-black text-black transition-all hover:bg-yellow-300 hover:scale-102 active:scale-98 shadow-xl shadow-yellow-400/25 mt-4"
-            >
-              次へ
-            </button>
-          </div>
-        )}
-
-        {/* SLIDE 6: アンケート (ホームをカスタマイズ) */}
-        {step === 6 && (
           <div className="w-full space-y-6 animate-fadeIn">
             <div className="space-y-2">
               <h2 className="text-2xl sm:text-3xl font-black text-white leading-tight">
