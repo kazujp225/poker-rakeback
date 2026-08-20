@@ -1,7 +1,7 @@
 "use server"
 
 import { db } from "@/lib/db"
-import { AuthError, requireAdmin, requirePlayer } from "@/lib/auth/require-role"
+import { AuthError, requireAdmin, requirePlayer, requireRole } from "@/lib/auth/require-role"
 import {
   approvePromoApplicationCore,
   PromoApplicationAlreadyProcessedError,
@@ -56,9 +56,9 @@ export async function approvePromoApplication(
   applicationId: string,
 ): Promise<ActionResult> {
   try {
-    const admin = await requireAdmin()
+    const reviewer = await requireRole("admin", "shop_staff")
     await approvePromoApplicationCore(
-      { applicationId, reviewedByAdminId: admin.id },
+      { applicationId, reviewedByAdminId: reviewer.id },
       (operation) => db.$transaction((tx) => operation(tx)),
     )
     return { success: true, data: undefined }
@@ -78,14 +78,14 @@ export async function rejectPromoApplication(
   applicationId: string,
   reason?: string,
 ): Promise<ActionResult> {
-  const admin = await requireAdmin()
+  const reviewer = await requireRole("admin", "shop_staff")
   try {
     await db.promoApplication.update({
       where: { id: applicationId },
       data: {
         adminStatus: "rejected",
         adminReviewedAt: new Date(),
-        adminReviewedByAdminId: admin.id,
+        adminReviewedByAdminId: reviewer.id,
         adminRejectReason: reason ?? null,
       },
     })
