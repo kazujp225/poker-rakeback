@@ -475,11 +475,11 @@ export function HyperPokerLanding() {
             {/* 右カラム (5列): LIVE NOW 進行中大会 (高さ固定 ＆ 縦自動スライド MARQUEE) */}
             <div className="lg:col-span-5 space-y-4">
               <div>
-                <p className="text-xs font-black tracking-widest text-emerald-400 font-mono">
+                <p className="text-xs font-black tracking-widest text-[#FACC15] font-mono">
                   LIVE NOW · 進行中
                 </p>
                 <h2 className="mt-1 text-2xl font-black text-white">
-                  いま <span className="text-emerald-400">進行中</span> の大会
+                  いま <span className="text-[#FACC15]">進行中</span> の大会
                 </h2>
                 <p className="text-[11px] text-gray-400 font-bold mt-0.5">ボードカードはイメージです</p>
               </div>
@@ -490,7 +490,7 @@ export function HyperPokerLanding() {
                   {[...LIVE_TABLES, ...LIVE_TABLES, ...LIVE_TABLES].map((table, idx) => (
                     <div
                       key={idx}
-                      className="rounded-2xl border p-4 shadow-lg transition-all hover:border-emerald-500/60"
+                      className="rounded-2xl border p-4 shadow-lg transition-all hover:border-yellow-400/80"
                       style={{ borderColor: "rgba(255,255,255,0.08)", background: "rgba(20, 24, 30, 0.95)" }}
                     >
                       <div className="flex items-center justify-between gap-2">
