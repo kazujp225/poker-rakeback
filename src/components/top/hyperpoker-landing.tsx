@@ -370,7 +370,7 @@ export function HyperPokerLanding() {
       </header>
 
       {/* ─── 2. HERO SECTION WITH CLEAR DOWNLOAD.JPG BACKGROUND ─── */}
-      <section className="relative overflow-hidden border-b py-20 lg:py-28" style={{ borderColor: BORDER }}>
+      <section className="relative overflow-hidden py-20 lg:py-28">
         {/* download.jpg を鮮明に背景に配置 */}
         <div className="absolute inset-0 z-0">
           <Image
@@ -380,8 +380,8 @@ export function HyperPokerLanding() {
             priority
             className="object-cover object-center brightness-100 contrast-105"
           />
-          {/* オーバーレイで文字の視認性を高める */}
-          <div className="absolute inset-0 bg-gradient-to-b from-[#0B0E11]/70 via-[#0B0E11]/75 to-[#0B0E11]" />
+          {/* 上から下へ完全に黒背景(#0B0E11)へ溶け込むフェードグラデーション */}
+          <div className="absolute inset-0 bg-gradient-to-b from-[#0B0E11]/30 via-[#0B0E11]/60 to-[#0B0E11]" />
         </div>
 
         {/* 背景ネオン発光エフェクト */}
