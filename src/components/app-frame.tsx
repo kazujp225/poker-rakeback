@@ -176,7 +176,7 @@ export function AppFrame({
         </div>
       </header>
 
-      <main className={`mx-auto w-full ${contentWidthClass} flex-1 scroll-pb-24`}>
+      <main className={`mx-auto w-full ${contentWidthClass} flex-1 pb-28`}>
         {children}
 
         {/* デザイン選びリンク（フッター） */}
@@ -196,16 +196,18 @@ export function AppFrame({
         </div>
       </main>
 
-      {navStatus}
-
-      <nav
-        className="sticky bottom-0 z-50 shrink-0 touch-manipulation border-t"
-        style={{
-          borderColor: "rgba(255,255,255,0.12)",
-          background: "#14171C",
-          paddingBottom: "env(safe-area-inset-bottom)",
-        }}
-      >
+      <div className="fixed bottom-0 left-0 right-0 z-50 flex flex-col pointer-events-none">
+        <div className="pointer-events-auto">
+          {navStatus}
+        </div>
+        <nav
+          className="pointer-events-auto shrink-0 touch-manipulation border-t"
+          style={{
+            borderColor: "rgba(255,255,255,0.12)",
+            background: "#14171C",
+            paddingBottom: "env(safe-area-inset-bottom)",
+          }}
+        >
         <div
           className={`mx-auto grid ${navWidthClass} overflow-x-auto overscroll-x-contain`}
           style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(44px, 1fr))` }}
@@ -242,7 +244,8 @@ export function AppFrame({
         </div>
       </nav>
     </div>
-  );
+  </div>
+);
 }
 
 export function UnauthenticatedMessage({ message }: { readonly message: string }) {
