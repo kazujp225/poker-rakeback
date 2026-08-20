@@ -151,16 +151,22 @@ export async function startSession(
       const rateAmountMinor = table.rateOption.amountMinor
       const currencyCode = table.rateOption.currencyCode
       if (user.role === "player") {
-        const approval = await tx.promoApplication.findFirst({
+        const approvals = await tx.promoApplication.findMany({
           where: {
             playerId,
-            countryId: table.room.countryId,
             adminStatus: "approved",
           },
-          select: { id: true },
+          include: {
+            promotion: {
+              select: {
+                targetAllRooms: true,
+                targetRoomIds: true,
+              },
+            },
+          },
         })
-        if (!approval) {
-          throw new Error("この国で管理者承認済みのプロモ申込がありません")
+        if (approvals.length === 0) {
+          throw new Error("管理者承認済みのプロモ申込がありません。プロモ申込を送信し承認を受けてください。")
         }
       }
       if (seatNo > table.seatCount) {
