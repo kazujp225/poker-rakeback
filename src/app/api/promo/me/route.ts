@@ -21,6 +21,7 @@ export async function GET(req: NextRequest) {
               id: true,
               title: true,
               summary: true,
+              body: true,
               imageUrl: true,
               displayEnd: true,
               targetAllRooms: true,
@@ -98,6 +99,7 @@ export async function GET(req: NextRequest) {
       promotionId: app.promotionId,
       promotionTitle: app.promotion?.title ?? "プロモーション申込",
       promotionSummary: app.promotion?.summary ?? null,
+      promotionBody: app.promotion?.body ?? null,
       promotionImageUrl: app.promotion?.imageUrl ?? null,
       promotionDisplayEnd: app.promotion?.displayEnd?.toISOString().slice(0, 10) ?? null,
       promotionVenue: app.promotion?.targetAllRooms

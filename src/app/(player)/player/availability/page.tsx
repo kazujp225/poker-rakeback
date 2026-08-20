@@ -22,6 +22,11 @@ type PromoApplicationView = {
   visitStartDate: string;
   visitEndDate: string;
   adminStatus: "pending" | "approved" | "rejected";
+  promotionTitle?: string;
+  promotionSummary?: string | null;
+  promotionBody?: string | null;
+  promotionImageUrl?: string | null;
+  promotionVenue?: string | null;
 };
 
 // ─── メインページ ────────────────────────────────────────────────────────────
@@ -183,16 +188,51 @@ export default function AvailabilityPage() {
               })}
             </div>
           ) : promoApplication?.adminStatus === "approved" ? (
-            <div className="rounded-[4px] border p-3" style={{ borderColor: `${BORDER}55` }}>
-              <p className="text-[13px] font-black">
-                {applicationCountry ? getLocalizedCountryName(applicationCountry, locale) : copy.approvedPromoApplication}
-              </p>
-              <p className="mt-1 text-[12px]" style={{ opacity: 0.58 }}>
-                {copy.targetPeriod(
-                  formatAvailabilityDate(promoApplication.visitStartDate, locale),
-                  formatAvailabilityDate(promoApplication.visitEndDate, locale),
-                )}
-              </p>
+            <div className="rounded-[4px] border p-4" style={{ borderColor: `${BORDER}77`, background: "rgba(255,255,255,0.02)" }}>
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <span className="inline-block rounded px-2 py-0.5 text-[10px] font-black text-[#9EF0B7] border border-[#9EF0B7]/30 mb-1.5" style={{ background: "rgba(158,240,183,0.1)" }}>
+                    適用中
+                  </span>
+                  <h3 className="text-[16px] font-black text-[#E5E7EB]">
+                    {promoApplication.promotionTitle || (applicationCountry ? getLocalizedCountryName(applicationCountry, locale) : copy.approvedPromoApplication)}
+                  </h3>
+                </div>
+              </div>
+
+              <div className="mt-3 grid gap-2 text-[12px] border-t border-b py-2.5 my-2.5" style={{ borderColor: `${BORDER}44` }}>
+                <div className="flex items-center gap-2">
+                  <span className="text-[11px] font-bold opacity-50 shrink-0">📍 開催場所・店舗:</span>
+                  <span className="font-black text-[#93B5FF]">
+                    {promoApplication.promotionVenue || (applicationCountry ? getLocalizedCountryName(applicationCountry, locale) : "全店舗")}
+                  </span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="text-[11px] font-bold opacity-50 shrink-0">📅 訪問予定期間:</span>
+                  <span className="font-bold">
+                    {copy.targetPeriod(
+                      formatAvailabilityDate(promoApplication.visitStartDate, locale),
+                      formatAvailabilityDate(promoApplication.visitEndDate, locale),
+                    )}
+                  </span>
+                </div>
+              </div>
+
+              {promoApplication.promotionSummary && (
+                <div className="mt-2 text-[12px] leading-5 opacity-80">
+                  <p className="font-bold text-[#E5E7EB] mb-0.5">【概要】</p>
+                  <p className="whitespace-pre-wrap">{promoApplication.promotionSummary}</p>
+                </div>
+              )}
+
+              {promoApplication.promotionBody && (
+                <details className="mt-2 text-[12px] leading-5 opacity-80 cursor-pointer">
+                  <summary className="font-bold text-pink-400 hover:underline">▶ 詳細情報を見る</summary>
+                  <p className="mt-2 whitespace-pre-wrap rounded border p-2.5 text-[11px] leading-5" style={{ borderColor: `${BORDER}44`, background: "rgba(0,0,0,0.2)" }}>
+                    {promoApplication.promotionBody}
+                  </p>
+                </details>
+              )}
             </div>
           ) : promoApplication?.adminStatus === "pending" ? (
             <p className="text-[13px] leading-6" style={{ opacity: 0.62 }}>
