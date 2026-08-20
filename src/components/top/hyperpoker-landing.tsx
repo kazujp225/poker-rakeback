@@ -371,12 +371,12 @@ export function HyperPokerLanding() {
 
       {/* ─── 2. HERO SECTION WITH SEAMLESS BLACK-FADING DOWNLOAD.JPG BACKGROUND ─── */}
       <section className="relative py-20 lg:py-28">
-        {/* download.jpg を背景に配置 (元から下部が黒シャドウの画像 ＋ maskImageで100%シームレス溶け込み) */}
+        {/* download.jpg を背景に配置 (色相#0B0E11で完全グラデーション溶け込み) */}
         <div
-          className="absolute top-0 left-0 right-0 h-[130%] z-0 pointer-events-none"
+          className="absolute top-0 left-0 right-0 h-[150%] z-0 pointer-events-none"
           style={{
-            WebkitMaskImage: "linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,1) 50%, rgba(0,0,0,0) 100%)",
-            maskImage: "linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,1) 50%, rgba(0,0,0,0) 100%)",
+            WebkitMaskImage: "linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,0.8) 40%, rgba(0,0,0,0) 90%)",
+            maskImage: "linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,0.8) 40%, rgba(0,0,0,0) 90%)",
           }}
         >
           <Image
@@ -386,7 +386,7 @@ export function HyperPokerLanding() {
             priority
             className="object-cover object-top brightness-105 contrast-105"
           />
-          <div className="absolute inset-0 bg-gradient-to-b from-[#0B0E11]/10 via-[#0B0E11]/30 to-[#0B0E11]" />
+          <div className="absolute inset-0 bg-gradient-to-b from-[#0B0E11]/10 via-[#0B0E11]/50 to-[#0B0E11]" />
         </div>
 
         {/* 背景ネオン発光エフェクト */}
@@ -478,8 +478,10 @@ export function HyperPokerLanding() {
                 <p className="text-xs font-black tracking-widest text-[#FACC15] font-mono">
                   LIVE NOW · 進行中
                 </p>
-                <h2 className="mt-1 text-2xl font-black text-white">
-                  いま <span className="text-[#FACC15]">進行中</span> の大会
+                <h2 className="mt-1 text-2xl font-black text-white" suppressHydrationWarning>
+                  {"いま "}
+                  <span className="text-[#FACC15]">進行中</span>
+                  {" の大会"}
                 </h2>
                 <p className="text-[11px] text-gray-400 font-bold mt-0.5">ボードカードはイメージです</p>
               </div>
