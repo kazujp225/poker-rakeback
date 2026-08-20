@@ -35,56 +35,49 @@ const REGION_OPTIONS = [
 
 function SeatSelectionDemo() {
   const [stage, setStage] = useState<"selecting" | "active">("selecting");
-  const [selectedSeat, setSelectedSeat] = useState<number | null>(null);
-  const [btnPressed, setBtnPressed] = useState(false);
-  const [cursorState, setCursorState] = useState<{ top: string; left: string; click: boolean; opacity: number }>({
-    top: "10%",
-    left: "50%",
-    click: false,
-    opacity: 0,
-  });
+  const [seatSelected, setSeatSelected] = useState(false);
+  const [btnClicked, setBtnClicked] = useState(false);
+  const [pointerPhase, setPointerPhase] = useState<"hidden" | "seat" | "button">("hidden");
 
   useEffect(() => {
     let t1: NodeJS.Timeout, t2: NodeJS.Timeout, t3: NodeJS.Timeout, t4: NodeJS.Timeout, t5: NodeJS.Timeout, t6: NodeJS.Timeout;
 
     const runLoop = () => {
       setStage("selecting");
-      setSelectedSeat(null);
-      setBtnPressed(false);
-      setCursorState({ top: "15%", left: "50%", click: false, opacity: 0 });
+      setSeatSelected(false);
+      setBtnClicked(false);
+      setPointerPhase("hidden");
 
-      // 1. カーソルが出現し、まっすぐ5番席ノード(top: 70%)の真上へ移動
+      // 1. カーソルが5番席に向かって出現・到達
       t1 = setTimeout(() => {
-        setCursorState({ top: "70%", left: "50%", click: false, opacity: 1 });
-      }, 700);
+        setPointerPhase("seat");
+      }, 500);
 
-      // 2. 5番席の真上に指が重なった瞬間クリック！(同時に5番席が赤く点灯)
+      // 2. 5番席直上でタップ！(タップした瞬間に5番席が赤く点灯)
       t2 = setTimeout(() => {
-        setCursorState({ top: "70%", left: "50%", click: true, opacity: 1 });
-        setSelectedSeat(5);
-      }, 1600);
+        setSeatSelected(true);
+      }, 1400);
 
-      // 3. クリック解除し、下の「Start Session (稼働を開始する)」ボタン(top: 89%)へ移動
+      // 3. カーソルが下の Start Session ボタンへ移動
       t3 = setTimeout(() => {
-        setCursorState({ top: "89%", left: "50%", click: false, opacity: 1 });
-      }, 2300);
+        setPointerPhase("button");
+      }, 2100);
 
-      // 4. ボタンをタップ！
+      // 4. Start Session ボタンをタップ！
       t4 = setTimeout(() => {
-        setCursorState({ top: "89%", left: "50%", click: true, opacity: 1 });
-        setBtnPressed(true);
-      }, 3000);
+        setBtnClicked(true);
+      }, 2800);
 
-      // 5. 3枚目スクショのアクティブ稼働画面(Play Time 00:00)に切り替え！
+      // 5. 3枚目スクショのアクティブ稼働画面(Play Time 00:00)へ切り替え！
       t5 = setTimeout(() => {
         setStage("active");
-        setCursorState({ top: "89%", left: "50%", click: false, opacity: 0 });
-      }, 3600);
+        setPointerPhase("hidden");
+      }, 3400);
 
-      // 6. 8秒周期でデモをループ再生
+      // 6. 8秒周期でループ再生
       t6 = setTimeout(() => {
         runLoop();
-      }, 8200);
+      }, 8000);
     };
 
     runLoop();
@@ -166,13 +159,13 @@ function SeatSelectionDemo() {
                 { seatNo: 8, top: 36, left: 12 },
                 { seatNo: 9, top: 9, left: 32 },
               ].map((seat) => {
-                const isSelected = selectedSeat === seat.seatNo;
+                const isSelected = seat.seatNo === 5 && seatSelected;
                 return (
                   <div
                     key={seat.seatNo}
-                    className={`absolute z-10 -translate-x-1/2 -translate-y-1/2 w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold transition-all duration-200 shadow-md ${
+                    className={`absolute z-10 -translate-x-1/2 -translate-y-1/2 w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold transition-all duration-300 shadow-md ${
                       isSelected
-                        ? "bg-[#E8192C] text-white ring-4 ring-red-500/60 scale-110 shadow-lg shadow-red-600/70 font-black animate-pulse"
+                        ? "bg-[#E8192C] text-white ring-4 ring-red-500/60 scale-110 shadow-lg shadow-red-600/70 font-black"
                         : "bg-[#161a22] text-gray-300 border border-[#2c3340]"
                     }`}
                     style={{ top: `${seat.top}%`, left: `${seat.left}%` }}
@@ -181,21 +174,65 @@ function SeatSelectionDemo() {
                   </div>
                 );
               })}
+
+              {/* 👆 テーブル領域内での絶対配置：5番席(top: 91%, left: 50%)に100%ピンポイントピタッと重なる指ポインター */}
+              {pointerPhase === "seat" && (
+                <div
+                  className="pointer-events-none absolute z-50 -translate-x-1/2 transition-all duration-500 ease-out"
+                  style={{
+                    top: "91%",
+                    left: "50%",
+                    transform: `translate(-35%, -15%) ${seatSelected ? "scale(0.85)" : "scale(1)"}`,
+                  }}
+                >
+                  <div className="relative">
+                    <span className="text-3xl drop-shadow-[0_4px_10px_rgba(0,0,0,0.95)] filter">
+                      👆
+                    </span>
+                    {seatSelected && (
+                      <span className="absolute -top-1 left-0 w-8 h-8 rounded-full border-2 border-yellow-400 animate-ping opacity-90" />
+                    )}
+                  </div>
+                </div>
+              )}
             </div>
 
-            {/* Start Session Button */}
-            <button
-              type="button"
-              className={`w-full rounded-2xl py-3 text-xs font-black text-white transition-all duration-200 ${
-                btnPressed
-                  ? "bg-red-700 scale-95 shadow-inner"
-                  : selectedSeat === 5
-                  ? "bg-[#E8192C] shadow-lg shadow-red-600/40 scale-102"
-                  : "bg-[#E8192C]/80 opacity-80"
-              }`}
-            >
-              Start Session
-            </button>
+            {/* Start Session Button Area */}
+            <div className="relative">
+              <button
+                type="button"
+                className={`w-full rounded-2xl py-3 text-xs font-black text-white transition-all duration-200 ${
+                  btnClicked
+                    ? "bg-red-700 scale-95 shadow-inner"
+                    : seatSelected
+                    ? "bg-[#E8192C] shadow-lg shadow-red-600/40 scale-102"
+                    : "bg-[#E8192C]/80 opacity-80"
+                }`}
+              >
+                Start Session
+              </button>
+
+              {/* 👆 ボタン領域内での絶対配置：Start Sessionボタン中央に100%ピンポイント重なる指ポインター */}
+              {pointerPhase === "button" && (
+                <div
+                  className="pointer-events-none absolute z-50 transition-all duration-300 ease-out"
+                  style={{
+                    top: "50%",
+                    left: "50%",
+                    transform: `translate(-35%, -35%) ${btnClicked ? "scale(0.85)" : "scale(1)"}`,
+                  }}
+                >
+                  <div className="relative">
+                    <span className="text-3xl drop-shadow-[0_4px_10px_rgba(0,0,0,0.95)] filter">
+                      👆
+                    </span>
+                    {btnClicked && (
+                      <span className="absolute -top-1 left-0 w-8 h-8 rounded-full border-2 border-yellow-400 animate-ping opacity-90" />
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
         ) : (
           /* Active Screen (3枚目のスクショ完全再現) */
@@ -238,26 +275,6 @@ function SeatSelectionDemo() {
             </div>
           </div>
         )}
-
-        {/* 👆 人差し指先端が5番席ノード・ボタンの中心に完璧に重なる高精度ポインター */}
-        <div
-          className="pointer-events-none absolute z-50 transition-all duration-700 ease-out"
-          style={{
-            top: cursorState.top,
-            left: cursorState.left,
-            opacity: cursorState.opacity,
-            transform: `translate(-32%, -5%) ${cursorState.click ? "scale(0.85)" : "scale(1)"}`,
-          }}
-        >
-          <div className="relative">
-            <span className="text-3xl drop-shadow-[0_4px_10px_rgba(0,0,0,0.95)] filter">
-              👆
-            </span>
-            {cursorState.click && (
-              <span className="absolute -top-1 left-0 w-8 h-8 rounded-full border-2 border-yellow-400 animate-ping opacity-90" />
-            )}
-          </div>
-        </div>
       </div>
     </div>
   );
