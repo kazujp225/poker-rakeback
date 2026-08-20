@@ -143,7 +143,7 @@ export default function SignupPage() {
 
       <div className="mx-auto max-w-[560px] px-4 pt-8 pb-16">
         {/* Hero */}
-        <div className="mb-8">
+        <div className="mb-6">
           <span
             className="inline-block rounded-full px-3 py-1 text-[10px] font-black tracking-[0.18em]"
             style={{ background: SURFACE_MUTED, color: INK }}
@@ -156,6 +156,47 @@ export default function SignupPage() {
           <p className="mt-3 text-[13px] leading-7" style={{ color: INK, opacity: 0.72 }}>
             ハンドルネーム・メールアドレス・ログイン用パスワードを設定します。メール認証が完了するまでアカウントは有効になりません。
           </p>
+        </div>
+
+        {/* テスト用ワンタップダミー自動入力ボタン */}
+        <div className="mb-8 rounded-2xl border p-4 shadow-xl" style={{ borderColor: "rgba(250,204,21,0.4)", background: "rgba(250,204,21,0.06)" }}>
+          <div className="flex items-center gap-2 mb-2">
+            <span className="text-yellow-400 text-xs font-black">🧪 テスト用ワンタップ自動入力（パスワード: password123）</span>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                const rand = Math.floor(1000 + Math.random() * 9000);
+                updateField("screenName", `テストプレイヤー_${rand}`);
+                updateField("email", `test_player_${rand}@example.com`);
+                updateField("password", "password123");
+                updateField("passwordConfirmation", "password123");
+                toast(`ダミープレイヤー_${rand} の情報を入力しました`, "info");
+              }}
+              className="rounded-xl border px-3 py-2.5 text-xs font-bold text-left transition-all hover:bg-yellow-400/20 flex items-center justify-between"
+              style={{ borderColor: "rgba(250,204,21,0.3)", color: INK }}
+            >
+              <span>🎲 プレイヤー用ダミー自動セット</span>
+              <span className="text-[10px] text-yellow-400 font-mono font-black">セット ›</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                const rand = Math.floor(1000 + Math.random() * 9000);
+                updateField("screenName", `テスト店舗スタッフ_${rand}`);
+                updateField("email", `test_staff_${rand}@example.com`);
+                updateField("password", "password123");
+                updateField("passwordConfirmation", "password123");
+                toast(`ダミー店舗スタッフ_${rand} の情報を入力しました`, "info");
+              }}
+              className="rounded-xl border px-3 py-2.5 text-xs font-bold text-left transition-all hover:bg-yellow-400/20 flex items-center justify-between"
+              style={{ borderColor: "rgba(250,204,21,0.3)", color: INK }}
+            >
+              <span>🎲 店舗スタッフ用ダミー自動セット</span>
+              <span className="text-[10px] text-yellow-400 font-mono font-black">セット ›</span>
+            </button>
+          </div>
         </div>
 
         {verificationEmail && (
