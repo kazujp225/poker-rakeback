@@ -456,8 +456,8 @@ export function HyperPokerLanding() {
                     className="relative overflow-hidden rounded-3xl border p-6 flex flex-col justify-center min-h-[160px] shadow-2xl transition-all hover:scale-102 hover:border-yellow-400/80"
                     style={{
                       borderColor: "rgba(250, 204, 21, 0.4)",
-                      background: "linear-gradient(135deg, rgba(161, 128, 12, 0.25) 0%, rgba(15, 23, 42, 0.95) 100%)",
-                      boxShadow: "0 10px 30px -10px rgba(250, 204, 21, 0.15)",
+                      background: "rgba(15, 18, 22, 0.95)",
+                      boxShadow: "0 10px 30px -10px rgba(0, 0, 0, 0.5)",
                     }}
                   >
                     <div className="text-3xl sm:text-4xl font-black text-[#FACC15] tabular-nums tracking-tight font-mono drop-shadow">
