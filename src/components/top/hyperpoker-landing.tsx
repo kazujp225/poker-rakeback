@@ -378,7 +378,7 @@ export function HyperPokerLanding() {
             alt="Poker Room Main Background"
             fill
             priority
-            className="object-cover object-center filter brightness-90 contrast-105"
+            className="object-cover object-center brightness-100 contrast-105"
           />
           {/* オーバーレイで文字の視認性を高める */}
           <div className="absolute inset-0 bg-gradient-to-b from-[#0B0E11]/70 via-[#0B0E11]/75 to-[#0B0E11]" />
