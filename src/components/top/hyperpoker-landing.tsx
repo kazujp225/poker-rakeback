@@ -634,47 +634,7 @@ export function HyperPokerLanding() {
         </div>
       </section>
 
-      {/* ─── 7. LIVE NOW 進行中卓ボード (自動スライド) ─── */}
-      <section className="py-12 border-b overflow-hidden" style={{ borderColor: BORDER }}>
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 mb-6">
-          <div className="flex items-center gap-3">
-            <span className="flex h-3 w-3 rounded-full bg-emerald-400 animate-ping" />
-            <div>
-              <p className="text-[10px] font-black tracking-widest text-emerald-400">LIVE NOW · 進行中</p>
-              <h2 className="text-xl font-black text-white sm:text-2xl mt-0.5">
-                いま進行中の大会・卓リアルタイムボード (自動スライド中)
-              </h2>
-            </div>
-          </div>
-        </div>
 
-        <div className="relative flex w-full overflow-hidden">
-          <div className="animate-marquee flex shrink-0 items-center gap-4 py-2">
-            {[...LIVE_TABLES, ...LIVE_TABLES, ...LIVE_TABLES].map((table, idx) => (
-              <div key={idx} className="w-72 shrink-0 rounded-2xl border p-4 space-y-3 shadow-md transition-all hover:border-emerald-500/50" style={{ borderColor: `${BORDER}aa`, background: "rgba(15, 18, 22, 0.95)" }}>
-                <div className="text-[11px] font-bold text-yellow-400 truncate">{table.room}</div>
-                <div className="text-sm font-black text-white truncate">{table.title}</div>
-                <div className="flex items-center justify-between text-xs text-gray-400">
-                  <span>{table.level}</span>
-                  <span className="font-mono text-emerald-400 font-bold">{table.timeRemaining}</span>
-                </div>
-
-                <div className="flex gap-1.5 pt-1 justify-center">
-                  {table.cards.map((card, cIdx) => (
-                    <span key={cIdx} className="rounded border px-1.5 py-1 text-xs font-black bg-gradient-to-b from-white to-gray-200 text-black font-mono shadow-md">
-                      {card}
-                    </span>
-                  ))}
-                </div>
-
-                <div className="text-right text-[11px] font-bold text-gray-400">
-                  着席: <span className="text-white font-black">{table.players}</span>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
 
       {/* ─── 8. PARTNERS MARQUEE TICKER ─── */}
       <section className="py-6 border-b overflow-hidden bg-black/40" style={{ borderColor: BORDER }}>
