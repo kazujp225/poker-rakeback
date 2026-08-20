@@ -92,6 +92,22 @@ export async function GET(req: NextRequest) {
     const calculatedPlayMinutes = Math.floor(livePlayMs / 60_000);
     const calculatedBreakMinutes = Math.floor(liveBreakMs / 60_000);
 
+    // このセッションに紐づくポイント付与
+    const sessionLedger = await db.pointLedgerEntry.findMany({
+      where: { relatedSessionId: session.id },
+      orderBy: { createdAt: "desc" },
+    });
+
+    // プレイヤーの過去のポイント付与履歴
+    const playerPointHistory = await db.pointLedgerEntry.findMany({
+      where: {
+        playerId: session.playerId,
+        entryType: { in: ["grant", "grant_bonus", "point2_activate"] },
+      },
+      orderBy: { createdAt: "desc" },
+      take: 10,
+    });
+
     return NextResponse.json({
       session: {
         id: session.id,
@@ -127,6 +143,22 @@ export async function GET(req: NextRequest) {
         performedByActorType: e.performedByActorType,
         editedAt: e.editedAt?.toISOString() ?? null,
         note: e.note,
+      })),
+      sessionLedger: sessionLedger.map((l) => ({
+        id: l.id,
+        entryType: l.entryType,
+        pointsDelta: l.pointsDelta,
+        status: l.status,
+        note: l.note,
+        createdAt: l.createdAt.toISOString(),
+      })),
+      playerPointHistory: playerPointHistory.map((l) => ({
+        id: l.id,
+        entryType: l.entryType,
+        pointsDelta: l.pointsDelta,
+        status: l.status,
+        note: l.note,
+        createdAt: l.createdAt.toISOString(),
       })),
     });
   } catch { return NextResponse.json({ error: "failed" }, { status: 500 }); }

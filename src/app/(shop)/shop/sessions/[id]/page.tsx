@@ -55,9 +55,20 @@ type SessionEvent = {
   note: string | null;
 };
 
+type PointLedgerItem = {
+  id: string;
+  entryType: string;
+  pointsDelta: number;
+  status: string;
+  note: string | null;
+  createdAt: string;
+};
+
 type DetailResponse = {
   session: SessionDetail;
   events: SessionEvent[];
+  sessionLedger?: PointLedgerItem[];
+  playerPointHistory?: PointLedgerItem[];
 };
 
 const statusLabel: Record<string, string> = {
@@ -312,7 +323,7 @@ export default function ShopSessionDetailPage({
         </dl>
       </Card>
 
-      <Card className="border-[#2A2E36]">
+      <Card className="mb-4 border-[#2A2E36]">
         <div className="mb-4 flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
           <h2 className="text-[16px] font-bold text-[#E5E7EB]">タイムライン</h2>
           <p className="text-[11px] text-[#6B7280]">セッションログは閲覧専用です</p>
@@ -351,6 +362,60 @@ export default function ShopSessionDetailPage({
             </li>
           ))}
         </ol>
+      </Card>
+
+      {/* このセッションでの獲得ポイント */}
+      <Card className="mb-4 border-[#2A2E36]">
+        <h2 className="mb-3 text-[16px] font-bold text-[#E5E7EB]">このセッションのポイント付与情報</h2>
+        {!data?.sessionLedger || data.sessionLedger.length === 0 ? (
+          <p className="text-[13px] text-[#6B7280]">このセッションに紐づくポイント付与データはありません。</p>
+        ) : (
+          <div className="space-y-2">
+            {data.sessionLedger.map((item) => (
+              <div key={item.id} className="flex items-center justify-between rounded-[4px] border border-[#2A2E36] px-3.5 py-2.5">
+                <div>
+                  <div className="text-[13px] font-bold text-[#E5E7EB]">
+                    {item.entryType === "grant" ? "通常プレイ稼働付与" : item.entryType === "grant_bonus" ? "達成ボーナス" : item.entryType}
+                  </div>
+                  <div className="text-[11px] text-[#6B7280]">{formatDateTime(item.createdAt)} {item.note ? `／ ${item.note}` : ""}</div>
+                </div>
+                <div className="flex items-center gap-3">
+                  <span className="text-[15px] font-black text-[#93B5FF]">+{item.pointsDelta.toLocaleString()} pt</span>
+                  <StatusTag tone={item.status === "applied" ? "success" : item.status === "pending" ? "warning" : "neutral"}>
+                    {item.status === "applied" ? "反映済み" : item.status === "pending" ? "承認待ち" : "却下"}
+                  </StatusTag>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </Card>
+
+      {/* プレイヤーの過去のポイント付与履歴 */}
+      <Card className="border-[#2A2E36]">
+        <h2 className="mb-3 text-[16px] font-bold text-[#E5E7EB]">このプレイヤーの過去のポイント付与履歴</h2>
+        {!data?.playerPointHistory || data.playerPointHistory.length === 0 ? (
+          <p className="text-[13px] text-[#6B7280]">過去のポイント付与履歴はありません。</p>
+        ) : (
+          <div className="space-y-2">
+            {data.playerPointHistory.map((item) => (
+              <div key={item.id} className="flex items-center justify-between rounded-[4px] border border-[#2A2E36] px-3.5 py-2.5">
+                <div>
+                  <div className="text-[13px] font-bold text-[#E5E7EB]">
+                    {item.entryType === "grant" ? "稼働付与" : item.entryType === "grant_bonus" ? "達成ボーナス" : item.entryType === "point2_activate" ? "P2ポイント確定" : item.entryType}
+                  </div>
+                  <div className="text-[11px] text-[#6B7280]">{formatDateTime(item.createdAt)} {item.note ? `／ ${item.note}` : ""}</div>
+                </div>
+                <div className="flex items-center gap-3">
+                  <span className="text-[14px] font-bold text-[#93B5FF]">+{item.pointsDelta.toLocaleString()} pt</span>
+                  <StatusTag tone={item.status === "applied" ? "success" : item.status === "pending" ? "warning" : "neutral"}>
+                    {item.status === "applied" ? "反映済み" : item.status === "pending" ? "承認待ち" : "却下"}
+                  </StatusTag>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </Card>
 
       <ConfirmModal

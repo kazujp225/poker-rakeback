@@ -994,15 +994,48 @@ export async function getSessionDetail(sessionId: string) {
   const session = await db.session.findUnique({
     where: { id: sessionId },
     include: {
-      player: { select: { id: true, screenName: true, email: true } },
+      player: {
+        select: {
+          id: true,
+          screenName: true,
+          email: true,
+          realNameAlpha: true,
+          phone: true,
+          dateOfBirth: true,
+          status: true,
+          registrationStage: true,
+        },
+      },
       room: true,
       currentTable: true,
       events: { orderBy: { occurredAt: "asc" } },
+      ledger: {
+        orderBy: { createdAt: "desc" },
+      },
     },
   })
   if (!session) return null
   await assertSessionAccess(db, user, session)
-  return session
+
+  // プレイヤーの過去のポイント付与履歴も一緒に取得
+  const playerPointHistory = await db.pointLedgerEntry.findMany({
+    where: {
+      playerId: session.playerId,
+      entryType: { in: ["grant", "grant_bonus", "point2_activate"] },
+    },
+    orderBy: { createdAt: "desc" },
+    take: 20,
+    include: {
+      relatedSession: {
+        select: { id: true, room: { select: { name: true } } },
+      },
+    },
+  })
+
+  return {
+    ...session,
+    playerPointHistory,
+  }
 }
 
 export async function getPlayerSessionHistory(playerId: string, limit = 10) {
