@@ -15,6 +15,7 @@ import type { RateOption } from "@/generated/prisma/client";
 import {
   getRooms,
   getTables,
+  updateTable,
   createTableWithRateLabel,
   updateTableWithRateLabel,
   archiveTable,
@@ -331,8 +332,7 @@ export default function ShopTablesPage() {
             <Button
               size="sm"
               onClick={openCreate}
-              disabled={!roomId || rateOptions.length === 0}
-              title={rateOptions.length === 0 ? "先にレートを追加してください" : undefined}
+              disabled={!roomId}
             >
               ＋ テーブル追加
             </Button>
@@ -419,43 +419,49 @@ export default function ShopTablesPage() {
                 <TH>表示順</TH>
                 <TH>名称</TH>
                 <TH>席数</TH>
-                <TH>固定レート</TH>
+                <TH>レート</TH>
                 <TH>状態</TH>
                 <TH className="text-right">操作</TH>
               </TR>
             </THead>
             <TBody>
-              {sortedTables.map((t) => (
-                <TR key={t.id}>
-                  <TD className="tabular-nums">{t.sortOrder}</TD>
-                  <TD className="font-bold text-[#E5E7EB]">{t.name}</TD>
-                  <TD className="tabular-nums">{t.seatCount}</TD>
-                  <TD>{t.rateOption ? `${t.rateOption.label} ／ ${t.rateOption.amountMinor} ${t.rateOption.currencyCode}` : "未設定"}</TD>
-                  <TD>
-                    {t.status === "active" ? (
-                      <StatusTag tone="success">稼働中</StatusTag>
-                    ) : (
-                      <StatusTag tone="neutral">アーカイブ</StatusTag>
-                    )}
-                  </TD>
-                  <TD className="text-right">
-                    <div className="flex justify-end gap-2">
-                      <Button size="sm" variant="ghost" onClick={() => openEdit(t)}>
-                        編集
-                      </Button>
+              {sortedTables.map((t) => {
+                const ratesList = (t as any).rateOptions?.length > 0
+                  ? (t as any).rateOptions.map((r: any) => r.label).join(", ")
+                  : t.rateOption ? `${t.rateOption.label}` : "未設定";
+
+                return (
+                  <TR key={t.id}>
+                    <TD className="tabular-nums">{t.sortOrder}</TD>
+                    <TD className="font-bold text-[#E5E7EB]">{t.name}</TD>
+                    <TD className="tabular-nums">{t.seatCount}</TD>
+                    <TD className="font-semibold text-[#93B5FF]">{ratesList}</TD>
+                    <TD>
                       {t.status === "active" ? (
-                        <Button size="sm" variant="secondary" onClick={() => setArchiveTarget(t)} title="無効化">
-                          無効化
-                        </Button>
+                        <StatusTag tone="success">稼働中</StatusTag>
                       ) : (
-                        <Button size="sm" variant="secondary" onClick={() => setRestoreTarget(t)}>
-                          復帰
-                        </Button>
+                        <StatusTag tone="neutral">アーカイブ</StatusTag>
                       )}
-                    </div>
-                  </TD>
-                </TR>
-              ))}
+                    </TD>
+                    <TD className="text-right">
+                      <div className="flex justify-end gap-2">
+                        <Button size="sm" variant="ghost" onClick={() => openEdit(t)}>
+                          編集
+                        </Button>
+                        {t.status === "active" ? (
+                          <Button size="sm" variant="secondary" onClick={() => setArchiveTarget(t)} title="無効化">
+                            無効化
+                          </Button>
+                        ) : (
+                          <Button size="sm" variant="secondary" onClick={() => setRestoreTarget(t)}>
+                            復帰
+                          </Button>
+                        )}
+                      </div>
+                    </TD>
+                  </TR>
+                );
+              })}
             </TBody>
           </DataTable>
         )
