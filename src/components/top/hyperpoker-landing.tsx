@@ -369,14 +369,14 @@ export function HyperPokerLanding() {
         </div>
       </header>
 
-      {/* ─── 2. HERO SECTION WITH CLEAR DOWNLOAD.JPG BACKGROUND ─── */}
+      {/* ─── 2. HERO SECTION WITH SEAMLESS BLACK-FADING DOWNLOAD.JPG BACKGROUND ─── */}
       <section className="relative py-20 lg:py-28">
-        {/* download.jpg を背景に配置 (h-[140%]まで突き出させてmaskImageで完全に溶け込み) */}
+        {/* download.jpg を背景に配置 (元から下部が黒シャドウの画像 ＋ maskImageで100%シームレス溶け込み) */}
         <div
-          className="absolute top-0 left-0 right-0 h-[140%] z-0 pointer-events-none"
+          className="absolute top-0 left-0 right-0 h-[130%] z-0 pointer-events-none"
           style={{
-            WebkitMaskImage: "linear-gradient(to bottom, rgba(0,0,0,1) 30%, rgba(0,0,0,0.6) 70%, rgba(0,0,0,0) 100%)",
-            maskImage: "linear-gradient(to bottom, rgba(0,0,0,1) 30%, rgba(0,0,0,0.6) 70%, rgba(0,0,0,0) 100%)",
+            WebkitMaskImage: "linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,1) 50%, rgba(0,0,0,0) 100%)",
+            maskImage: "linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,1) 50%, rgba(0,0,0,0) 100%)",
           }}
         >
           <Image
@@ -384,7 +384,7 @@ export function HyperPokerLanding() {
             alt="Poker Room Main Background"
             fill
             priority
-            className="object-cover object-center brightness-105 contrast-105"
+            className="object-cover object-top brightness-105 contrast-105"
           />
           <div className="absolute inset-0 bg-gradient-to-b from-[#0B0E11]/10 via-[#0B0E11]/30 to-[#0B0E11]" />
         </div>
