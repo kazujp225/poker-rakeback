@@ -157,6 +157,12 @@ async function findPaymentToken(client: PaymentTokenClient, code: string) {
             status: true,
           },
         },
+        purchase: {
+          select: {
+            productName: true,
+            pointsUsed: true,
+          },
+        },
       },
     });
     if (active) return active;
@@ -175,6 +181,12 @@ async function findPaymentToken(client: PaymentTokenClient, code: string) {
             status: true,
           },
         },
+        purchase: {
+          select: {
+            productName: true,
+            pointsUsed: true,
+          },
+        },
       },
     });
   }
@@ -188,6 +200,12 @@ async function findPaymentToken(client: PaymentTokenClient, code: string) {
           screenName: true,
           realNameAlpha: true,
           status: true,
+        },
+      },
+      purchase: {
+        select: {
+          productName: true,
+          pointsUsed: true,
         },
       },
     },
@@ -413,6 +431,8 @@ export async function getMyPaymentCodeStatus(
 ): Promise<
   ActionResult<{
     status: "active" | "used" | "expired";
+    productName?: string;
+    pointsUsed?: number;
   }>
 > {
   try {
@@ -432,7 +452,17 @@ export async function getMyPaymentCodeStatus(
       : token.expiresAt <= new Date()
         ? "expired"
         : "active";
-    return { success: true, data: { status } };
+
+    const purchase = token.purchase as { productName?: string; pointsUsed?: number } | null;
+
+    return {
+      success: true,
+      data: {
+        status,
+        productName: purchase?.productName,
+        pointsUsed: purchase?.pointsUsed,
+      },
+    };
   } catch (error) {
     return {
       success: false,

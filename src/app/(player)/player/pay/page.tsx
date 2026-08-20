@@ -226,6 +226,11 @@ export default function PlayerPayPage() {
     return () => window.clearInterval(timer);
   }, [issuePaymentCode, paymentCode]);
 
+  const [acquiredProduct, setAcquiredProduct] = useState<{
+    name: string;
+    points: number;
+  } | null>(null);
+
   useEffect(() => {
     if (
       sessionStatus !== "authenticated" ||
@@ -249,6 +254,9 @@ export default function PlayerPayPage() {
           autoRefreshedTokenRef.current !== token
         ) {
           autoRefreshedTokenRef.current = token;
+          const productName = result.data.productName || "商品";
+          const pointsUsed = result.data.pointsUsed || 0;
+          setAcquiredProduct({ name: productName, points: pointsUsed });
           setPaymentCode((current) =>
             current?.token === token ? null : current,
           );
@@ -727,6 +735,45 @@ export default function PlayerPayPage() {
           )}
         </section>
       </div>
+
+      {/* 🎉 商品獲得・決済完了おめでとうダイアログモーダル */}
+      {acquiredProduct && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-md animate-fadeIn">
+          <div className="relative w-full max-w-sm overflow-hidden rounded-3xl border border-yellow-500/40 bg-[#12161F] p-6 text-center shadow-2xl shadow-yellow-500/25">
+            {/* 装飾背景・トロフィー/クラッカーアイコン */}
+            <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-yellow-400 to-amber-500 text-3xl shadow-lg shadow-yellow-400/40 animate-bounce">
+              🎉
+            </div>
+
+            <div className="space-y-3">
+              <h3 className="text-xl font-black text-yellow-400 tracking-tight">
+                おめでとうございます！
+              </h3>
+              <p className="text-base font-black text-white leading-relaxed">
+                <span className="inline-block text-yellow-300 underline decoration-yellow-400 decoration-2 underline-offset-4">
+                  {acquiredProduct.name}
+                </span>
+                <br />
+                を獲得しました
+              </p>
+            </div>
+
+            {acquiredProduct.points > 0 && (
+              <div className="mt-4 rounded-xl border border-white/10 bg-white/5 py-2.5 px-3 text-xs font-bold text-gray-300">
+                利用ポイント: <span className="font-mono text-yellow-400 text-sm font-black">{acquiredProduct.points.toLocaleString()} pt</span>
+              </div>
+            )}
+
+            <button
+              type="button"
+              onClick={() => setAcquiredProduct(null)}
+              className="mt-6 w-full rounded-2xl bg-yellow-400 py-3.5 text-sm font-black text-black transition-all hover:bg-yellow-300 hover:scale-102 active:scale-98 shadow-xl shadow-yellow-400/25"
+            >
+              確認して閉じる
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
