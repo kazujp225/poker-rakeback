@@ -206,7 +206,7 @@ export function MainColumn({
                     )}
                   </div>
                   {/* 中央: 画像 or タイトル */}
-                  <div className="flex-1 min-w-0">
+                  <div className="relative flex-1 min-w-0 overflow-hidden">
                     {allAds[0].imageKey ? (
                       <Image
                         src={allAds[0].imageKey}
