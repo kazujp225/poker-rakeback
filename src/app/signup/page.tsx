@@ -168,7 +168,7 @@ export default function SignupPage() {
 
       <div className="mx-auto max-w-[560px] px-4 pt-8 pb-16">
         {/* Hero */}
-        <div className="mb-6">
+        <div className="mb-8">
           <span
             className="inline-block rounded-full px-3 py-1 text-[10px] font-black tracking-[0.18em]"
             style={{ background: SURFACE_MUTED, color: INK }}
@@ -181,47 +181,6 @@ export default function SignupPage() {
           <p className="mt-3 text-[13px] leading-7" style={{ color: INK, opacity: 0.72 }}>
             ハンドルネーム・メールアドレス・ログイン用パスワードを設定します。メール認証が完了するまでアカウントは有効になりません。
           </p>
-        </div>
-
-        {/* テスト用ワンタップダミー自動入力ボタン */}
-        <div className="mb-8 rounded-2xl border p-4 shadow-xl" style={{ borderColor: "rgba(250,204,21,0.4)", background: "rgba(250,204,21,0.06)" }}>
-          <div className="flex items-center gap-2 mb-2">
-            <span className="text-yellow-400 text-xs font-black">🧪 テスト用ワンタップ自動入力（パスワード: password123）</span>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                const rand = Math.floor(1000 + Math.random() * 9000);
-                updateField("screenName", `テストプレイヤー_${rand}`);
-                updateField("email", `test_player_${rand}@example.com`);
-                updateField("password", "password123");
-                updateField("passwordConfirmation", "password123");
-                toast(`ダミープレイヤー_${rand} の情報を入力しました`, "info");
-              }}
-              className="rounded-xl border px-3 py-2.5 text-xs font-bold text-left transition-all hover:bg-yellow-400/20 flex items-center justify-between"
-              style={{ borderColor: "rgba(250,204,21,0.3)", color: INK }}
-            >
-              <span>🎲 プレイヤー用ダミー自動セット</span>
-              <span className="text-[10px] text-yellow-400 font-mono font-black">セット ›</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                const rand = Math.floor(1000 + Math.random() * 9000);
-                updateField("screenName", `テスト店舗スタッフ_${rand}`);
-                updateField("email", `test_staff_${rand}@example.com`);
-                updateField("password", "password123");
-                updateField("passwordConfirmation", "password123");
-                toast(`ダミー店舗スタッフ_${rand} の情報を入力しました`, "info");
-              }}
-              className="rounded-xl border px-3 py-2.5 text-xs font-bold text-left transition-all hover:bg-yellow-400/20 flex items-center justify-between"
-              style={{ borderColor: "rgba(250,204,21,0.3)", color: INK }}
-            >
-              <span>🎲 店舗スタッフ用ダミー自動セット</span>
-              <span className="text-[10px] text-yellow-400 font-mono font-black">セット ›</span>
-            </button>
-          </div>
         </div>
 
         {verificationEmail && (
@@ -417,19 +376,34 @@ export default function SignupPage() {
               <button
                 key={account.email}
                 type="button"
-                onClick={() => {
+                onClick={async () => {
                   updateField("screenName", account.name);
                   updateField("email", account.email);
                   updateField("password", "password123");
                   updateField("passwordConfirmation", "password123");
-                  toast(`${account.name} (${account.email}) の情報を入力しました`, "info");
+
+                  try {
+                    await signIn("credentials", {
+                      email: account.email,
+                      password: "password123",
+                      redirect: false,
+                    });
+                  } catch {}
+
+                  toast(`認証完了済みアカウント「${account.name}」でログイン・チュートリアルへ移動します`, "success");
+                  router.push("/onboarding");
                 }}
-                className="w-full rounded-[6px] border p-3.5 text-left transition-all hover:border-yellow-400/60 hover:bg-white/5 active:scale-99"
+                className="w-full rounded-[6px] border p-3.5 text-left transition-all hover:border-yellow-400/60 hover:bg-white/5 active:scale-99 flex items-center justify-between"
                 style={{ borderColor: "rgba(255,255,255,0.12)", background: "rgba(26,29,36,0.6)" }}
               >
-                <div className="truncate text-[13px] font-black text-white">{account.name}</div>
-                <div className="mt-0.5 truncate text-[11px] font-mono text-gray-400">
-                  {account.email}
+                <div>
+                  <div className="truncate text-[13px] font-black text-white">{account.name}</div>
+                  <div className="mt-0.5 truncate text-[11px] font-mono text-gray-400">
+                    {account.email}
+                  </div>
+                </div>
+                <div className="text-[10px] font-extrabold text-yellow-400 border border-yellow-400/40 bg-yellow-400/10 px-2.5 py-1 rounded-full shrink-0">
+                  即チュートリアルへ ›
                 </div>
               </button>
             ))}
