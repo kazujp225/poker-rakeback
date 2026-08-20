@@ -6,31 +6,20 @@ import { useMockStore } from "@/lib/mock-store/provider";
 import { submitPlayerSurvey } from "@/lib/actions/players";
 
 const BUYIN_OPTIONS = [
-  "3,400 未満",
-  "3,400 - 11,000",
-  "11,000 - 50,000",
-  "50,000 以上",
+  "30,000 未満",
+  "30,000 - 70,000",
+  "70,000 - 100,000",
+  "100,000 以上",
 ];
 
 const REGION_OPTIONS = [
-  "台北",
-  "新北",
-  "基隆",
-  "桃園",
-  "新竹",
-  "台中",
-  "彰化",
-  "雲林",
-  "嘉義",
-  "台南",
-  "高雄",
-  "屏東",
-  "宜蘭",
-  "花蓮",
-  "マニラ",
   "ソウル",
-  "東京",
-  "大阪",
+  "済州",
+  "マカオ",
+  "フィリピン",
+  "セブ",
+  "クアラルンプール",
+  "カンボジア",
 ];
 
 /* ─────────────────────────────────────────────────────────────
@@ -732,8 +721,8 @@ export function OnboardingFlow() {
   const router = useRouter();
   const { state, setState } = useMockStore();
   const [step, setStep] = useState<number>(1);
-  const [selectedBuyins, setSelectedBuyins] = useState<string[]>(["3,400 - 11,000"]);
-  const [selectedRegions, setSelectedRegions] = useState<string[]>(["台北", "マニラ"]);
+  const [selectedBuyins, setSelectedBuyins] = useState<string[]>(["30,000 - 70,000"]);
+  const [selectedRegions, setSelectedRegions] = useState<string[]>(["ソウル", "マカオ"]);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const toggleBuyin = (val: string) => {
