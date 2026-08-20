@@ -39,17 +39,27 @@ function fieldErrorsFromZod(error: z.ZodError) {
 }
 
 async function getAuthRedirectUrl(path: string) {
-  const configuredUrl = process.env.AUTH_URL ?? process.env.NEXTAUTH_URL
-  if (configuredUrl) return new URL(path, configuredUrl).toString()
+  const requestHeaders = await headers()
+  const host = requestHeaders.get("x-forwarded-host") ?? requestHeaders.get("host")
+  const proto = requestHeaders.get("x-forwarded-proto") ?? "https"
 
-  if (process.env.NODE_ENV === "production") {
-    throw new Error("AUTH_URL is required for email authentication")
+  // リクエストが本番ドメインから来ている場合はそれを優先してURLを作成
+  if (host && !host.includes("localhost") && !host.includes("127.0.0.1")) {
+    return new URL(path, `${proto}://${host}`).toString()
   }
 
-  const requestHeaders = await headers()
-  const host = requestHeaders.get("host") ?? "localhost:3000"
-  const protocol = requestHeaders.get("x-forwarded-proto") ?? "http"
-  return new URL(path, `${protocol}://${host}`).toString()
+  const configuredUrl =
+    process.env.AUTH_URL ??
+    process.env.NEXTAUTH_URL ??
+    process.env.NEXT_PUBLIC_APP_URL ??
+    (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : undefined)
+
+  if (configuredUrl) {
+    return new URL(path, configuredUrl).toString()
+  }
+
+  const fallbackHost = host ?? "localhost:3000"
+  return new URL(path, `${proto}://${fallbackHost}`).toString()
 }
 
 async function assertEmailAttemptRateLimit(email: string, purpose: string) {
