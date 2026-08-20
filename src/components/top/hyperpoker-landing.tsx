@@ -429,32 +429,110 @@ export function HyperPokerLanding() {
         </div>
       </section>
 
-      {/* ─── 3. REAL-TIME STATS (動的カウントアップエフェクト) ─── */}
-      <section className="py-14 border-b relative overflow-hidden bg-black/40" style={{ borderColor: BORDER }}>
+      {/* ─── 3. REAL-TIME STATS & LIVE NOW (スクリーンショット完全再現 2カラム構造) ─── */}
+      <section className="py-16 border-b relative overflow-hidden bg-black/60" style={{ borderColor: BORDER }}>
         <div className="mx-auto max-w-7xl px-4 sm:px-6">
-          <div className="text-center mb-8">
-            <p className="text-[10px] font-black tracking-widest text-[#FACC15]">REAL-TIME · リアルタイム指標</p>
-            <h2 className="mt-1 text-2xl font-black text-white sm:text-3xl">
-              成長し続けるポーカーネットワーク
-            </h2>
-          </div>
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
 
-          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-            {[
-              { num: 41756, label: "プラットフォーム利用者数" },
-              { num: 1949, label: "予約成立した大会数" },
-              { num: 27227, label: "累計予約回数" },
-              { num: 8316722, label: "節約できた待ち時間（秒）" },
-            ].map((stat, i) => (
-              <div key={i} className="rounded-2xl border p-5 text-center shadow-lg transition-all hover:border-yellow-400/50" style={{ borderColor: BORDER, background: "rgba(20, 23, 28, 0.8)" }}>
-                <div className="text-2xl font-black text-[#FACC15] sm:text-3xl tabular-nums tracking-tight">
-                  <CountUpNumber endValue={stat.num} />
-                </div>
-                <div className="mt-1.5 text-xs font-bold text-gray-400">
-                  {stat.label}
+            {/* 左カラム (7列): REAL-TIME 指標 & 2x2 ネオングリーンカード */}
+            <div className="lg:col-span-7 space-y-6">
+              <div>
+                <p className="text-xs font-black tracking-widest text-emerald-400 font-mono">
+                  REAL-TIME · リアルタイム指標
+                </p>
+                <h2 className="mt-1 text-2xl sm:text-4xl font-black text-white leading-tight">
+                  成長し続けるポーカーネットワーク
+                </h2>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {[
+                  { num: 41792, label: "プラットフォーム利用者数" },
+                  { num: 1978, label: "予約成立した大会数" },
+                  { num: 27596, label: "累計予約回数" },
+                  { num: 8246100, label: "節約できた待ち時間（秒）" },
+                ].map((stat, i) => (
+                  <div
+                    key={i}
+                    className="relative overflow-hidden rounded-3xl border p-6 flex flex-col justify-center min-h-[160px] shadow-2xl transition-all hover:scale-102"
+                    style={{
+                      borderColor: "rgba(34, 197, 94, 0.35)",
+                      background: "linear-gradient(135deg, rgba(22, 101, 52, 0.35) 0%, rgba(15, 23, 42, 0.9) 100%)",
+                      boxShadow: "0 10px 30px -10px rgba(34, 197, 94, 0.15)",
+                    }}
+                  >
+                    <div className="text-3xl sm:text-4xl font-black text-emerald-400 tabular-nums tracking-tight font-mono">
+                      <CountUpNumber endValue={stat.num} />
+                    </div>
+                    <div className="mt-3 text-xs font-bold text-gray-300">
+                      {stat.label}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* 右カラム (5列): LIVE NOW 進行中大会 (高さ固定 ＆ 縦自動スライド MARQUEE) */}
+            <div className="lg:col-span-5 space-y-4">
+              <div>
+                <p className="text-xs font-black tracking-widest text-emerald-400 font-mono">
+                  LIVE NOW · 進行中
+                </p>
+                <h2 className="mt-1 text-2xl font-black text-white">
+                  いま <span className="text-emerald-400">進行中</span> の大会
+                </h2>
+                <p className="text-[11px] text-gray-400 font-bold mt-0.5">ボードカードはイメージです</p>
+              </div>
+
+              {/* 縦自動スライドコンテナ (h-[480px] でクリッピングされ縦無限ループ) */}
+              <div className="relative h-[480px] overflow-hidden rounded-3xl border p-2" style={{ borderColor: `${BORDER}bb`, background: "rgba(15, 18, 22, 0.85)" }}>
+                <div className="animate-marquee-vertical space-y-3 py-1">
+                  {[...LIVE_TABLES, ...LIVE_TABLES, ...LIVE_TABLES].map((table, idx) => (
+                    <div
+                      key={idx}
+                      className="rounded-2xl border p-4 shadow-lg transition-all hover:border-emerald-500/60"
+                      style={{ borderColor: "rgba(255,255,255,0.08)", background: "rgba(20, 24, 30, 0.95)" }}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 truncate">
+                          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-yellow-400/10 text-yellow-400 text-xs font-black border border-yellow-400/20">
+                            ♠️
+                          </span>
+                          <div className="truncate">
+                            <div className="text-[10px] font-bold text-gray-400 truncate">{table.room}</div>
+                            <div className="text-xs font-black text-white truncate">{table.title}</div>
+                          </div>
+                        </div>
+                        <span className="shrink-0 rounded-full px-2 py-0.5 text-[9px] font-extrabold bg-white/10 text-gray-300">
+                          {table.level}
+                        </span>
+                      </div>
+
+                      <div className="mt-3 flex items-center justify-between border-t pt-2.5" style={{ borderColor: "rgba(255,255,255,0.06)" }}>
+                        <div>
+                          <span className="text-[9px] text-gray-400 block font-bold">終了予定</span>
+                          <span className="font-mono text-xs font-black text-white">{table.timeRemaining}</span>
+                        </div>
+
+                        {/* ボードカード */}
+                        <div className="flex gap-1">
+                          {table.cards.slice(0, 3).map((card, cIdx) => (
+                            <span key={cIdx} className="rounded border px-1.5 py-0.5 text-[10px] font-black bg-white text-black font-mono shadow">
+                              {card}
+                            </span>
+                          ))}
+                        </div>
+
+                        <div className="text-right">
+                          <span className="text-xs font-black text-white">{table.players}</span>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
                 </div>
               </div>
-            ))}
+            </div>
+
           </div>
         </div>
       </section>
