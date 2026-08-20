@@ -369,58 +369,57 @@ export function HyperPokerLanding() {
         </div>
       </header>
 
-      {/* ─── 2. HERO SECTION WITH SEAMLESS BLACK-FADING DOWNLOAD.JPG BACKGROUND ─── */}
-      <section className="relative py-20 lg:py-28">
-        {/* download.jpg を背景に配置 (色相#0B0E11で完全グラデーション溶け込み) */}
-        <div
-          className="absolute top-0 left-0 right-0 h-[150%] z-0 pointer-events-none"
-          style={{
-            WebkitMaskImage: "linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,0.8) 40%, rgba(0,0,0,0) 90%)",
-            maskImage: "linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,0.8) 40%, rgba(0,0,0,0) 90%)",
-          }}
-        >
+      {/* ─── 2. HERO SECTION (シームレスフルスクリーンカジノビジュアル) ─── */}
+      <section className="relative py-24 lg:py-32 border-b overflow-hidden" style={{ borderColor: `${BORDER}66` }}>
+        {/* download.jpg 背景 (フルスクリーンカバー ＋ シームレスフェード) */}
+        <div className="absolute inset-0 z-0 pointer-events-none">
           <Image
             src="/images/download.jpg"
             alt="Poker Room Main Background"
             fill
             priority
-            className="object-cover object-top brightness-105 contrast-105"
+            className="object-cover object-center brightness-110 contrast-105 scale-105 transition-transform duration-1000"
           />
-          <div className="absolute inset-0 bg-gradient-to-b from-[#0B0E11]/10 via-[#0B0E11]/50 to-[#0B0E11]" />
+          {/* 上・中央・下の多段階同化グラデーション */}
+          <div className="absolute inset-0 bg-gradient-to-b from-[#0B0E11]/60 via-[#0B0E11]/40 to-[#0B0E11]" />
+          <div className="absolute inset-0 bg-radial-gradient from-transparent via-[#0B0E11]/40 to-[#0B0E11]" />
         </div>
 
-        {/* 背景ネオン発光エフェクト */}
-        <div className="pointer-events-none absolute -top-40 left-1/2 h-[600px] w-[600px] -translate-x-1/2 rounded-full bg-yellow-500/20 blur-[150px]" />
+        {/* 空間ネオン発光エフェクト */}
+        <div className="pointer-events-none absolute -top-40 left-1/2 h-[650px] w-[650px] -translate-x-1/2 rounded-full bg-yellow-500/15 blur-[160px]" />
 
         <div className="relative z-10 mx-auto max-w-7xl px-4 sm:px-6">
           <div className="text-center">
-            <div className="inline-flex items-center gap-2 rounded-full border px-4 py-1.5 text-[11px] font-black tracking-widest shadow-xl shadow-yellow-500/20" style={{ borderColor: "rgba(250, 204, 21, 0.6)", background: "rgba(20,23,28,0.85)", color: YELLOW }}>
-              <span className="h-2.5 w-2.5 rounded-full bg-yellow-400 animate-pulse" />
-              アジア最大のライブポーカー・プラットフォーム
+            {/* 公式バッジ */}
+            <div className="inline-flex items-center gap-2 rounded-full border px-5 py-2 text-xs font-black tracking-widest shadow-2xl shadow-yellow-500/20 backdrop-blur-md" style={{ borderColor: "rgba(250, 204, 21, 0.6)", background: "rgba(15, 18, 22, 0.85)", color: YELLOW }}>
+              <span className="h-2 py-0.5 w-2 rounded-full bg-yellow-400 animate-ping" />
+              POKER BANANA OFFICIAL PLATFORM
             </div>
 
-            <h1 className="mt-6 text-3xl font-black tracking-tight sm:text-5xl lg:text-6xl text-white drop-shadow-lg leading-tight">
-              今すぐ予約 テキサスホールデムのクラブ大会
+            {/* 大見出し */}
+            <h1 className="mt-8 text-3xl font-black tracking-tight sm:text-5xl lg:text-7xl text-white drop-shadow-2xl leading-tight">
+              アジア最大のライブポーカー・プラットフォーム
             </h1>
 
-            <p className="mx-auto mt-4 max-w-2xl text-sm leading-relaxed text-gray-200 sm:text-base drop-shadow">
+            <p className="mx-auto mt-6 max-w-2xl text-base sm:text-lg leading-relaxed text-gray-200 drop-shadow font-medium">
               都市・日付・バイイン帯を選べば、いま予約できる大会がすぐに表示。
+              <br className="hidden sm:inline" />
               スマホからオンラインで10秒で席を確保、会場ではそのまま着席できます。
             </p>
 
-            {/* 新規登録 / ログイン 2大アクションボタン (この背景も download.jpg) */}
+            {/* 新規登録 / ログイン 2大アクションボタン */}
             <div className="mt-10 flex flex-col sm:flex-row items-center justify-center gap-4 max-w-md mx-auto">
               <Link
                 href="/signup"
-                className="w-full sm:w-1/2 text-center rounded-2xl py-4 px-6 text-sm font-black text-black transition-all hover:scale-105 active:scale-95 shadow-2xl shadow-yellow-500/30 border"
+                className="w-full sm:w-1/2 text-center rounded-2xl py-4 px-6 text-sm font-black text-black transition-all hover:scale-105 active:scale-95 shadow-2xl shadow-yellow-500/40 border"
                 style={{ background: YELLOW, borderColor: YELLOW }}
               >
                 新規登録 (SIGN UP)
               </Link>
               <Link
                 href="/login"
-                className="w-full sm:w-1/2 text-center rounded-2xl py-4 px-6 text-sm font-black text-white transition-all hover:scale-105 active:scale-95 backdrop-blur-xl border hover:bg-white/10"
-                style={{ borderColor: `${YELLOW}88`, background: "rgba(20, 23, 28, 0.85)" }}
+                className="w-full sm:w-1/2 text-center rounded-2xl py-4 px-6 text-sm font-black text-white transition-all hover:scale-105 active:scale-95 backdrop-blur-xl border hover:bg-white/10 shadow-xl"
+                style={{ borderColor: `${YELLOW}aa`, background: "rgba(15, 18, 22, 0.85)" }}
               >
                 ログイン (LOGIN)
               </Link>
