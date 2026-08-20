@@ -140,13 +140,105 @@ export async function createTable(
       select: { id: true },
     })
     if (!rate) {
-      return { success: false, error: "この店舗で利用できる固定レートを選択してください" }
+      return { success: false, error: "この店舗で利用できるレートを選択してください" }
     }
 
     const table = await db.pokerTable.create({ data: parsed.data })
     return { success: true, data: { id: table.id } }
   } catch {
     return { success: false, error: "テーブルの作成に失敗しました" }
+  }
+}
+
+/**
+ * テーブル作成（レートをテキスト入力で指定）。
+ * 既存のRateOptionがあれば再利用、なければ自動作成する。
+ */
+export async function createTableWithRateLabel(
+  input: { roomId: string; name: string; seatCount: number; sortOrder: number; rateLabel: string; currencyCode?: string },
+): Promise<ActionResult<{ id: string }>> {
+  await requireShopContext(input.roomId)
+  const label = input.rateLabel.trim()
+  if (!label) return { success: false, error: "レートを入力してください" }
+  if (!input.name.trim()) return { success: false, error: "テーブル名を入力してください" }
+
+  try {
+    // 既存のRateOptionを検索
+    let rate = await db.rateOption.findFirst({
+      where: { roomId: input.roomId, label, status: "active" },
+      select: { id: true },
+    })
+
+    // なければ自動作成
+    if (!rate) {
+      const maxOrder = await db.rateOption.count({ where: { roomId: input.roomId } })
+      rate = await db.rateOption.create({
+        data: {
+          roomId: input.roomId,
+          label,
+          amountMinor: 0,
+          currencyCode: input.currencyCode || "PHP",
+          sortOrder: maxOrder,
+        },
+        select: { id: true },
+      })
+    }
+
+    const table = await db.pokerTable.create({
+      data: {
+        roomId: input.roomId,
+        name: input.name.trim(),
+        seatCount: input.seatCount,
+        sortOrder: input.sortOrder,
+        rateOptionId: rate.id,
+      },
+    })
+    return { success: true, data: { id: table.id } }
+  } catch {
+    return { success: false, error: "テーブルの作成に失敗しました" }
+  }
+}
+
+/**
+ * テーブル更新（レートをテキスト入力で指定）
+ */
+export async function updateTableWithRateLabel(
+  id: string,
+  roomId: string,
+  input: { name?: string; seatCount?: number; rateLabel?: string; currencyCode?: string },
+): Promise<ActionResult> {
+  await requireShopContext(roomId)
+  try {
+    const updateData: Record<string, unknown> = {}
+    if (input.name) updateData.name = input.name.trim()
+    if (input.seatCount) updateData.seatCount = input.seatCount
+
+    if (input.rateLabel) {
+      const label = input.rateLabel.trim()
+      let rate = await db.rateOption.findFirst({
+        where: { roomId, label, status: "active" },
+        select: { id: true },
+      })
+      if (!rate) {
+        const maxOrder = await db.rateOption.count({ where: { roomId } })
+        rate = await db.rateOption.create({
+          data: {
+            roomId,
+            label,
+            amountMinor: 0,
+            currencyCode: input.currencyCode || "PHP",
+            sortOrder: maxOrder,
+          },
+          select: { id: true },
+        })
+      }
+      updateData.rateOptionId = rate.id
+    }
+
+    await db.pokerTable.updateMany({ where: { id, roomId }, data: updateData })
+    return { success: true, data: undefined }
+  } catch {
+    return { success: false, error: "テーブルの更新に失敗しました" }
   }
 }
 

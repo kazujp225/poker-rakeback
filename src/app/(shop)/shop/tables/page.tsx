@@ -13,15 +13,15 @@ import { toast } from "@/components/ui/toaster";
 import { cn } from "@/lib/cn";
 import type { RateOption } from "@/generated/prisma/client";
 import {
-  createTable,
+  getRooms,
   getTables,
-  updateTable,
+  createTableWithRateLabel,
+  updateTableWithRateLabel,
   archiveTable,
+  getRateOptions,
   createRateOption,
   updateRateOption,
-  getRateOptions,
   archiveRateOption,
-  getRooms,
 } from "@/lib/actions/master";
 import {
   isRateCurrencyCode,
@@ -46,7 +46,7 @@ export default function ShopTablesPage() {
   const [editTarget, setEditTarget] = useState<PokerTable | null>(null);
   const [archiveTarget, setArchiveTarget] = useState<PokerTable | null>(null);
   const [restoreTarget, setRestoreTarget] = useState<PokerTable | null>(null);
-  const [form, setForm] = useState({ name: "", seatCount: 9, rateOptionId: "" });
+  const [form, setForm] = useState({ name: "", seatCount: 9, rateLabel: "" });
 
   // レート用ステート
   const [createRateOpen, setCreateRateOpen] = useState(false);
@@ -139,7 +139,7 @@ export default function ShopTablesPage() {
 
   // テーブル操作関数
   function openCreate() {
-    setForm({ name: "", seatCount: 9, rateOptionId: rateOptions[0]?.id ?? "" });
+    setForm({ name: "", seatCount: 9, rateLabel: "" });
     setCreateOpen(true);
   }
 
@@ -153,17 +153,18 @@ export default function ShopTablesPage() {
       toast("席数は2〜20の範囲で指定してください", "warning");
       return;
     }
-    if (!form.rateOptionId) {
-      toast("固定レートを選択してください", "warning");
+    if (!form.rateLabel.trim()) {
+      toast("レートを入力してください", "warning");
       return;
     }
     const maxOrder = tables.reduce((m, t) => Math.max(m, t.sortOrder), 0);
-    const result = await createTable({
+    const result = await createTableWithRateLabel({
       roomId,
       name,
       seatCount: form.seatCount,
       sortOrder: maxOrder + 1,
-      rateOptionId: form.rateOptionId,
+      rateLabel: form.rateLabel.trim(),
+      currencyCode: defaultRateCurrency,
     });
     if (result.success) {
       toast("テーブルを追加しました", "success");
@@ -176,7 +177,7 @@ export default function ShopTablesPage() {
 
   function openEdit(t: PokerTable) {
     setEditTarget(t);
-    setForm({ name: t.name, seatCount: t.seatCount, rateOptionId: t.rateOptionId ?? "" });
+    setForm({ name: t.name, seatCount: t.seatCount, rateLabel: t.rateOption?.label ?? "" });
   }
 
   async function submitEdit() {
@@ -190,14 +191,15 @@ export default function ShopTablesPage() {
       toast("席数は2〜20の範囲で指定してください", "warning");
       return;
     }
-    if (!form.rateOptionId) {
-      toast("固定レートを選択してください", "warning");
+    if (!form.rateLabel.trim()) {
+      toast("レートを入力してください", "warning");
       return;
     }
-    const result = await updateTable(editTarget.id, roomId, {
+    const result = await updateTableWithRateLabel(editTarget.id, roomId, {
       name,
       seatCount: form.seatCount,
-      rateOptionId: form.rateOptionId,
+      rateLabel: form.rateLabel.trim(),
+      currencyCode: defaultRateCurrency,
     });
     if (result.success) {
       toast("テーブル情報を更新しました", "success");
@@ -519,11 +521,12 @@ export default function ShopTablesPage() {
           />
         </FormRow>
         <FormRow>
-          <FieldLabel required>固定レート</FieldLabel>
-          <Select value={form.rateOptionId} onChange={(e) => setForm((f) => ({ ...f, rateOptionId: e.target.value }))}>
-            <option value="">選択してください</option>
-            {rateOptions.map((rate) => <option key={rate.id} value={rate.id}>{rate.label} ／ {rate.amountMinor} {rate.currencyCode}</option>)}
-          </Select>
+          <FieldLabel required>レート</FieldLabel>
+          <Input
+            value={form.rateLabel}
+            onChange={(e) => setForm((f) => ({ ...f, rateLabel: e.target.value }))}
+            placeholder="例: 1/2 NL, 2/5 PLO, 25/50 NL"
+          />
         </FormRow>
       </Modal>
 
@@ -589,11 +592,12 @@ export default function ShopTablesPage() {
           />
         </FormRow>
         <FormRow>
-          <FieldLabel required>固定レート</FieldLabel>
-          <Select value={form.rateOptionId} onChange={(e) => setForm((f) => ({ ...f, rateOptionId: e.target.value }))}>
-            <option value="">選択してください</option>
-            {rateOptions.map((rate) => <option key={rate.id} value={rate.id}>{rate.label} ／ {rate.amountMinor} {rate.currencyCode}</option>)}
-          </Select>
+          <FieldLabel required>レート</FieldLabel>
+          <Input
+            value={form.rateLabel}
+            onChange={(e) => setForm((f) => ({ ...f, rateLabel: e.target.value }))}
+            placeholder="例: 1/2 NL, 2/5 PLO, 25/50 NL"
+          />
         </FormRow>
       </Modal>
 
