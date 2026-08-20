@@ -90,7 +90,7 @@ export function OnboardingFlow() {
   const currentProgress = step === 1 ? 0 : step < 5 ? 14 : 29;
 
   return (
-    <div className="min-h-screen bg-black text-white font-sans flex flex-col justify-between p-4 sm:p-6 selection:bg-emerald-500 selection:text-black">
+    <div className="min-h-screen bg-black text-white font-sans flex flex-col justify-between p-4 sm:p-6 selection:bg-yellow-400 selection:text-black">
       {/* ── Top Bar ── */}
       {step > 1 && (
         <div className="w-full max-w-md mx-auto pt-2 pb-4">
@@ -100,13 +100,13 @@ export function OnboardingFlow() {
               className="flex items-center gap-1 text-gray-400 hover:text-white transition-colors"
             >
               <span>‹</span>
-              <span>{step < 5 ? "HyperPoker を知る" : "ホームをカスタマイズ"}</span>
+              <span>{step < 5 ? "POKER BANANA を知る" : "ホームをカスタマイズ"}</span>
             </button>
-            <span className="text-emerald-400 font-mono">{currentProgress}%</span>
+            <span className="text-yellow-400 font-mono">{currentProgress}%</span>
           </div>
           <div className="h-1.5 w-full bg-gray-900 rounded-full overflow-hidden">
             <div
-              className="h-full bg-emerald-500 transition-all duration-300 rounded-full"
+              className="h-full bg-yellow-400 transition-all duration-300 rounded-full"
               style={{ width: `${currentProgress}%` }}
             />
           </div>
@@ -120,11 +120,11 @@ export function OnboardingFlow() {
           <div className="text-center space-y-8 animate-fadeIn">
             {/* Logo */}
             <div className="flex items-center justify-center gap-3">
-              <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-500 text-black font-black text-xl shadow-lg shadow-emerald-500/30">
-                P
+              <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-yellow-400 text-black font-black text-xl shadow-lg shadow-yellow-400/30">
+                PB
               </span>
               <span className="text-3xl font-black tracking-tight text-white font-mono">
-                HyperPoker
+                POKER BANANA
               </span>
             </div>
 
@@ -139,13 +139,13 @@ export function OnboardingFlow() {
             {/* Stats */}
             <div className="grid grid-cols-2 gap-4 py-4 border-y border-white/10">
               <div>
-                <div className="text-2xl sm:text-3xl font-black text-emerald-400 font-mono">
+                <div className="text-2xl sm:text-3xl font-black text-yellow-400 font-mono">
                   41,792
                 </div>
                 <div className="text-xs text-gray-400 font-bold mt-1">登録会員数</div>
               </div>
               <div>
-                <div className="text-2xl sm:text-3xl font-black text-emerald-400 font-mono">
+                <div className="text-2xl sm:text-3xl font-black text-yellow-400 font-mono">
                   1,978
                 </div>
                 <div className="text-xs text-gray-400 font-bold mt-1">予約成立数</div>
@@ -157,14 +157,14 @@ export function OnboardingFlow() {
               <span>|</span>
               <span>English</span>
               <span>|</span>
-              <span className="text-emerald-400 font-black">日本語</span>
+              <span className="text-yellow-400 font-black">日本語</span>
               <span>|</span>
               <span>한국어</span>
             </div>
 
             <button
               onClick={() => setStep(2)}
-              className="w-full rounded-2xl bg-emerald-500 py-4 text-base font-black text-black transition-all hover:bg-emerald-400 hover:scale-102 active:scale-98 shadow-xl shadow-emerald-500/25"
+              className="w-full rounded-2xl bg-yellow-400 py-4 text-base font-black text-black transition-all hover:bg-yellow-300 hover:scale-102 active:scale-98 shadow-xl shadow-yellow-400/25"
             >
               数ステップで始められます
             </button>
@@ -193,7 +193,7 @@ export function OnboardingFlow() {
                 </div>
                 <div className="text-xs text-gray-400 font-medium">王者撲克協會 台北信義店</div>
                 <div className="flex items-center justify-between text-xs pt-1">
-                  <span className="text-emerald-400 font-black">NT$ 3,400</span>
+                  <span className="text-yellow-400 font-black">NT$ 3,400</span>
                   <span className="text-gray-400">18:00 | 👥 1/9</span>
                 </div>
               </div>
@@ -205,7 +205,7 @@ export function OnboardingFlow() {
                 </div>
                 <div className="text-xs text-gray-400 font-medium">中山撲克協會 大安店</div>
                 <div className="flex items-center justify-between text-xs pt-1">
-                  <span className="text-emerald-400 font-black">NT$ 6,600</span>
+                  <span className="text-yellow-400 font-black">NT$ 6,600</span>
                   <span className="text-gray-400">21:00 | 👥 0/9</span>
                 </div>
               </div>
@@ -213,7 +213,7 @@ export function OnboardingFlow() {
 
             <button
               onClick={() => setStep(3)}
-              className="w-full rounded-2xl bg-emerald-500 py-4 text-base font-black text-black transition-all hover:bg-emerald-400 hover:scale-102 active:scale-98 shadow-xl shadow-emerald-500/25 mt-4"
+              className="w-full rounded-2xl bg-yellow-400 py-4 text-base font-black text-black transition-all hover:bg-yellow-300 hover:scale-102 active:scale-98 shadow-xl shadow-yellow-400/25 mt-4"
             >
               次へ
             </button>
@@ -235,7 +235,7 @@ export function OnboardingFlow() {
               <div className="grid grid-cols-3 gap-2 border-b border-white/10 pb-3 text-xs font-bold text-gray-400 text-center">
                 <span>参加状況</span>
                 <span>予約リスト</span>
-                <span className="text-emerald-400 border-b-2 border-emerald-400 pb-1">情報</span>
+                <span className="text-yellow-400 border-b-2 border-yellow-400 pb-1">情報</span>
               </div>
               <div className="space-y-3 text-xs">
                 <div className="flex justify-between">
@@ -248,14 +248,14 @@ export function OnboardingFlow() {
                 </div>
                 <div className="flex justify-between">
                   <span className="text-gray-400">参加費用</span>
-                  <span className="font-mono font-black text-emerald-400">$3,400</span>
+                  <span className="font-mono font-black text-yellow-400">$3,400</span>
                 </div>
               </div>
             </div>
 
             <button
               onClick={() => setStep(4)}
-              className="w-full rounded-2xl bg-emerald-500 py-4 text-base font-black text-black transition-all hover:bg-emerald-400 hover:scale-102 active:scale-98 shadow-xl shadow-emerald-500/25 mt-4"
+              className="w-full rounded-2xl bg-yellow-400 py-4 text-base font-black text-black transition-all hover:bg-yellow-300 hover:scale-102 active:scale-98 shadow-xl shadow-yellow-400/25 mt-4"
             >
               次へ
             </button>
@@ -279,8 +279,8 @@ export function OnboardingFlow() {
                   <div className="text-[10px] text-gray-400">王者撲克協會 台北信義店</div>
                 </div>
                 <div className="text-right">
-                  <div className="text-sm font-black text-emerald-400 font-mono">+NT$8,200</div>
-                  <div className="text-[10px] text-emerald-300 bg-emerald-950/60 px-2 py-0.5 rounded-full inline-block mt-0.5 font-bold">🏆 #2 獲得</div>
+                  <div className="text-sm font-black text-yellow-400 font-mono">+NT$8,200</div>
+                  <div className="text-[10px] text-yellow-300 bg-yellow-950/60 px-2 py-0.5 rounded-full inline-block mt-0.5 font-bold">🏆 #2 獲得</div>
                 </div>
               </div>
 
@@ -297,7 +297,7 @@ export function OnboardingFlow() {
 
             <button
               onClick={() => setStep(5)}
-              className="w-full rounded-2xl bg-emerald-500 py-4 text-base font-black text-black transition-all hover:bg-emerald-400 hover:scale-102 active:scale-98 shadow-xl shadow-emerald-500/25 mt-4"
+              className="w-full rounded-2xl bg-yellow-400 py-4 text-base font-black text-black transition-all hover:bg-yellow-300 hover:scale-102 active:scale-98 shadow-xl shadow-yellow-400/25 mt-4"
             >
               次へ
             </button>
@@ -331,7 +331,7 @@ export function OnboardingFlow() {
                       onClick={() => toggleBuyin(opt)}
                       className={`rounded-full border px-4 py-3 text-xs font-bold transition-all text-center ${
                         isSelected
-                          ? "border-emerald-500 bg-emerald-500/20 text-emerald-400 shadow-md shadow-emerald-500/10"
+                          ? "border-yellow-400 bg-yellow-400/20 text-yellow-300 shadow-md shadow-yellow-400/10"
                           : "border-white/10 bg-white/5 text-gray-400 hover:border-white/20 hover:text-white"
                       }`}
                     >
@@ -357,7 +357,7 @@ export function OnboardingFlow() {
                       onClick={() => toggleRegion(region)}
                       className={`rounded-full border px-4 py-2 text-xs font-bold transition-all ${
                         isSelected
-                          ? "border-emerald-500 bg-emerald-500/20 text-emerald-400 shadow-md shadow-emerald-500/10"
+                          ? "border-yellow-400 bg-yellow-400/20 text-yellow-300 shadow-md shadow-yellow-400/10"
                           : "border-white/10 bg-white/5 text-gray-400 hover:border-white/20 hover:text-white"
                       }`}
                     >
@@ -373,7 +373,7 @@ export function OnboardingFlow() {
               <button
                 onClick={handleFinish}
                 disabled={isSubmitting}
-                className="w-full rounded-2xl bg-emerald-500 py-4 text-base font-black text-black transition-all hover:bg-emerald-400 hover:scale-102 active:scale-98 shadow-xl shadow-emerald-500/25 disabled:opacity-50"
+                className="w-full rounded-2xl bg-yellow-400 py-4 text-base font-black text-black transition-all hover:bg-yellow-300 hover:scale-102 active:scale-98 shadow-xl shadow-yellow-400/25 disabled:opacity-50"
               >
                 {isSubmitting ? "設定保存中..." : "この内容で次へ"}
               </button>
