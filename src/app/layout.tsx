@@ -10,6 +10,8 @@ export const metadata: Metadata = {
   description: "海外ポーカールームでプレイする日本人プレイヤー向けの稼働・ポイント管理システム（モック）",
 };
 
+import { GlobalErrorListener } from "@/components/global-error-listener";
+
 export default function RootLayout({
   children,
 }: {
@@ -18,6 +20,7 @@ export default function RootLayout({
   return (
     <html lang="ja">
       <body suppressHydrationWarning>
+        <GlobalErrorListener />
         <SessionProvider>
           <I18nProvider>
             <MockStoreProvider>
