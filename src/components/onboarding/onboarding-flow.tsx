@@ -33,6 +33,9 @@ const REGION_OPTIONS = [
   "大阪",
 ];
 
+/* ─────────────────────────────────────────────────────────────
+ * SLIDE 2 DEMO: 座席選択 〜 Start Session 〜 アクティブ稼働画面
+ * ───────────────────────────────────────────────────────────── */
 function SeatSelectionDemo() {
   const [stage, setStage] = useState<"selecting" | "active">("selecting");
   const [seatSelected, setSeatSelected] = useState(false);
@@ -48,7 +51,7 @@ function SeatSelectionDemo() {
       setBtnClicked(false);
       setPointerPhase("hidden");
 
-      // 1. カーソルが5番席に向かって出現・到達
+      // 1. 指が5番席に向かって出現・到達
       t1 = setTimeout(() => {
         setPointerPhase("seat");
       }, 500);
@@ -90,23 +93,16 @@ function SeatSelectionDemo() {
   return (
     /* 📱 リアルなスマホ（縦横 9:16 比率 / iPhone風）フレーム構造 */
     <div className="relative w-full max-w-[285px] aspect-[9/16] mx-auto rounded-[38px] border-[7px] border-[#222731] bg-[#0b0e11] p-3 shadow-2xl overflow-hidden select-none ring-1 ring-white/15 flex flex-col justify-between">
-      {/* 📱 本物そっくりのステータスバー (左:時刻 / 中:ノッチ / 右:5G ＆ バッテリー) */}
+      {/* 📱 ステータスバー */}
       <div className="w-full flex items-center justify-between px-1.5 pt-0.5 pb-1.5 border-b border-white/5 z-40 select-none">
-        {/* 左上: 小さく時間 */}
         <span className="text-[10px] font-black text-white font-mono tracking-tight">19:06</span>
-
-        {/* 中央: ダイナミックアイランド / カメラノッチ */}
         <div className="w-16 h-3 bg-black rounded-full flex items-center justify-center border border-white/10 shadow-inner">
           <div className="w-2 h-2 bg-[#111] rounded-full mr-1.5" />
           <div className="w-1 h-1 bg-[#0a1a2f] rounded-full" />
         </div>
-
-        {/* 右上: 5G + 充電マーク */}
         <div className="flex items-center gap-1 text-[9px] font-black text-white font-mono">
           <span className="tracking-tighter text-[9px]">5G</span>
-          {/* 電波アンテナ */}
           <span className="text-[8px] opacity-90">📶</span>
-          {/* バッテリーマーク 🔋 */}
           <div className="w-3.5 h-2 rounded-[2px] border border-white/80 p-[0.5px] flex items-center ml-0.5">
             <div className="h-full w-[75%] bg-emerald-400 rounded-[0.5px]" />
           </div>
@@ -175,7 +171,7 @@ function SeatSelectionDemo() {
                 );
               })}
 
-              {/* 👆 テーブル領域内での絶対配置：5番席(top: 91%, left: 50%)に100%ピンポイントピタッと重なる指ポインター */}
+              {/* 👆 テーブル領域内での絶対配置：5番席(top: 91%, left: 50%)に100%ピンポイント重なる指ポインター */}
               {pointerPhase === "seat" && (
                 <div
                   className="pointer-events-none absolute z-50 -translate-x-1/2 transition-all duration-500 ease-out"
@@ -280,6 +276,236 @@ function SeatSelectionDemo() {
   );
 }
 
+/* ─────────────────────────────────────────────────────────────
+ * SLIDE 3 DEMO: 準備はできましたか？ 〜 Metro Card Clubタップ 〜 申し込み完了モーダル
+ * ───────────────────────────────────────────────────────────── */
+function PromoApplicationDemo() {
+  const [stage, setStage] = useState<"browsing" | "completed">("browsing");
+  const [mcClicked, setMcClicked] = useState(false);
+  const [pointerPhase, setPointerPhase] = useState<"hidden" | "card" | "modal_btn">("hidden");
+
+  useEffect(() => {
+    let t1: NodeJS.Timeout, t2: NodeJS.Timeout, t3: NodeJS.Timeout, t4: NodeJS.Timeout, t5: NodeJS.Timeout;
+
+    const runLoop = () => {
+      setStage("browsing");
+      setMcClicked(false);
+      setPointerPhase("hidden");
+
+      // 1. 指が Metro Card Club カードに向かって移動
+      t1 = setTimeout(() => {
+        setPointerPhase("card");
+      }, 600);
+
+      // 2. Metro Card Club カードをタップ！
+      t2 = setTimeout(() => {
+        setMcClicked(true);
+      }, 1500);
+
+      // 3. モーダル画面(3枚目スクショ)に切り替え！
+      t3 = setTimeout(() => {
+        setStage("completed");
+        setPointerPhase("modal_btn");
+      }, 2100);
+
+      // 4. モーダルの「ホームで申込状況を見る」ボタンをタップ！
+      t4 = setTimeout(() => {
+        // action
+      }, 3000);
+
+      // 5. ループ再生
+      t5 = setTimeout(() => {
+        runLoop();
+      }, 7500);
+    };
+
+    runLoop();
+
+    return () => {
+      clearTimeout(t1); clearTimeout(t2); clearTimeout(t3); clearTimeout(t4); clearTimeout(t5);
+    };
+  }, []);
+
+  return (
+    /* 📱 リアルなスマホ（縦横 9:16 比率 / iPhone風）フレーム構造 */
+    <div className="relative w-full max-w-[285px] aspect-[9/16] mx-auto rounded-[38px] border-[7px] border-[#222731] bg-[#0b0e11] p-3 shadow-2xl overflow-hidden select-none ring-1 ring-white/15 flex flex-col justify-between">
+      {/* 📱 ステータスバー */}
+      <div className="w-full flex items-center justify-between px-1.5 pt-0.5 pb-1.5 border-b border-white/5 z-40 select-none">
+        <span className="text-[10px] font-black text-white font-mono tracking-tight">19:06</span>
+        <div className="w-16 h-3 bg-black rounded-full flex items-center justify-center border border-white/10 shadow-inner">
+          <div className="w-2 h-2 bg-[#111] rounded-full mr-1.5" />
+          <div className="w-1 h-1 bg-[#0a1a2f] rounded-full" />
+        </div>
+        <div className="flex items-center gap-1 text-[9px] font-black text-white font-mono">
+          <span className="tracking-tighter text-[9px]">5G</span>
+          <span className="text-[8px] opacity-90">📶</span>
+          <div className="w-3.5 h-2 rounded-[2px] border border-white/80 p-[0.5px] flex items-center ml-0.5">
+            <div className="h-full w-[75%] bg-emerald-400 rounded-[0.5px]" />
+          </div>
+        </div>
+      </div>
+
+      {/* スマホ画面内部コンテンツ */}
+      <div className="relative flex-1 flex flex-col justify-between overflow-hidden pt-1 font-sans">
+        {/* 2枚目のスクショ画面完全再現 */}
+        <div className="w-full h-full flex flex-col justify-between text-left space-y-2">
+          {/* Header */}
+          <div className="flex items-center justify-between pt-1">
+            <h3 className="text-xs font-black text-white tracking-tight">準備はできましたか？</h3>
+            <span className="text-xs text-gray-400">🔔</span>
+          </div>
+
+          {/* Banner Card */}
+          <div className="rounded-xl bg-[#1a170f] border border-yellow-500/20 p-2 space-y-1">
+            <div className="flex items-center gap-1.5">
+              <span className="w-4 h-4 rounded bg-yellow-400 text-black text-[8px] font-black flex items-center justify-center">PB</span>
+              <span className="text-[9px] font-bold text-yellow-300">PokerBanana</span>
+            </div>
+            <div className="text-[11px] font-black text-white">今夜の予定を先に確認</div>
+            <div className="text-[8px] text-gray-400">トーナメント・イベント・配信を一覧でチェック</div>
+          </div>
+
+          {/* Filter Pills */}
+          <div className="flex items-center gap-1">
+            <span className="rounded-full border border-yellow-400/50 bg-yellow-400/10 px-2 py-0.5 text-[8px] font-bold text-yellow-300">すべて</span>
+            <span className="ml-auto text-[10px] text-gray-400">🔍</span>
+          </div>
+
+          {/* Venue Cards Grid (2枚目スクショ) */}
+          <div className="grid grid-cols-2 gap-1.5 relative">
+            {/* 1. Metro Card Club (指ポインターのターゲット) */}
+            <div
+              className={`rounded-xl border p-1.5 space-y-1 transition-all duration-200 relative ${
+                mcClicked
+                  ? "border-yellow-400 bg-yellow-500/20 scale-95 shadow-lg shadow-yellow-400/30"
+                  : "border-white/10 bg-[#161a22]"
+              }`}
+            >
+              <div className="w-full h-11 rounded-lg bg-gradient-to-br from-amber-900/80 to-amber-950 flex items-end p-1 relative overflow-hidden">
+                <span className="absolute top-1 right-1 bg-emerald-500/80 text-[7px] font-black text-black px-1 rounded-full">● LIVE</span>
+                <span className="w-4 h-4 rounded bg-yellow-400 text-black text-[8px] font-black flex items-center justify-center shadow">MC</span>
+              </div>
+              <div className="text-[9px] font-black text-white truncate">Metro Card Club</div>
+              <div className="text-[7px] text-gray-400 flex items-center gap-0.5">
+                <span>🇵🇭</span>
+                <span>Makati, Manila</span>
+              </div>
+              <div className="inline-block text-[7px] font-bold text-yellow-400 bg-yellow-400/10 border border-yellow-400/30 px-1 py-0.5 rounded">
+                12 Tables
+              </div>
+
+              {/* 👆 指ポインター: Metro Card Club の真上 */}
+              {pointerPhase === "card" && (
+                <div
+                  className="pointer-events-none absolute z-50 transition-all duration-500 ease-out"
+                  style={{
+                    top: "50%",
+                    left: "50%",
+                    transform: `translate(-35%, -20%) ${mcClicked ? "scale(0.85)" : "scale(1)"}`,
+                  }}
+                >
+                  <div className="relative">
+                    <span className="text-3xl drop-shadow-[0_4px_10px_rgba(0,0,0,0.95)] filter">
+                      👆
+                    </span>
+                    {mcClicked && (
+                      <span className="absolute -top-1 left-0 w-8 h-8 rounded-full border-2 border-yellow-400 animate-ping opacity-90" />
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* 2. Solaire Poker Room */}
+            <div className="rounded-xl border border-white/10 bg-[#161a22] p-1.5 space-y-1 opacity-80">
+              <div className="w-full h-11 rounded-lg bg-gradient-to-br from-blue-900/60 to-purple-950 flex items-end p-1 relative overflow-hidden">
+                <span className="w-4 h-4 rounded bg-yellow-400 text-black text-[8px] font-black flex items-center justify-center shadow">SL</span>
+              </div>
+              <div className="text-[9px] font-black text-white truncate">Solaire Poker Room</div>
+              <div className="text-[7px] text-gray-400 flex items-center gap-0.5">
+                <span>🇵🇭</span>
+                <span>Parañaque, Manila</span>
+              </div>
+              <div className="inline-block text-[7px] font-bold text-yellow-400 bg-yellow-400/10 border border-yellow-400/30 px-1 py-0.5 rounded">
+                18 Tables
+              </div>
+            </div>
+          </div>
+
+          {/* Bottom Bar Controls (2枚目スクショ) */}
+          <div className="flex items-center justify-between border-t border-white/10 pt-1 text-[8px] text-gray-400">
+            <div className="flex items-center gap-1.5">
+              <span className="text-yellow-400">🏠 ホーム</span>
+              <span>👤 プレイヤー</span>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <span>🔧 ツール</span>
+              <span>🔑 ログイン</span>
+            </div>
+          </div>
+        </div>
+
+        {/* 3枚目のスクショ画面完全再現 (申し込みが完了しました モーダル) */}
+        {stage === "completed" && (
+          <div className="absolute inset-0 z-40 bg-black/80 backdrop-blur-xs flex items-center justify-center p-2.5 animate-fadeIn">
+            <div className="w-full rounded-2xl border border-white/15 bg-[#171B22] p-3 text-center space-y-2.5 shadow-2xl relative">
+              <div className="flex items-center justify-between text-[11px] font-bold text-white border-b border-white/10 pb-1.5">
+                <span>申し込みが完了しました</span>
+                <span className="text-gray-400 text-xs">✕</span>
+              </div>
+
+              {/* Red Circle Check Icon */}
+              <div className="mx-auto w-9 h-9 rounded-full bg-red-950/80 border border-red-600/60 flex items-center justify-center text-red-500 text-base font-black shadow-lg">
+                ✓
+              </div>
+
+              <div className="space-y-1">
+                <h4 className="text-[11px] font-black text-white leading-snug">
+                  プロモーションへの申し込みを受け付けました。
+                </h4>
+                <p className="text-[8px] text-gray-400 leading-relaxed font-medium">
+                  管理者が内容を確認します。承認状況はプレイヤーホームから確認できます。
+                </p>
+              </div>
+
+              {/* Action Button */}
+              <div className="relative pt-0.5">
+                <button
+                  type="button"
+                  className="w-full rounded-full bg-[#E8192C] py-2 text-[9px] font-black text-white shadow-lg shadow-red-600/40"
+                >
+                  ホームで申込状況を見る
+                </button>
+
+                {/* 👆 指ポインター: モーダルボタンの真上 */}
+                {pointerPhase === "modal_btn" && (
+                  <div
+                    className="pointer-events-none absolute z-50 transition-all duration-300 ease-out"
+                    style={{
+                      top: "50%",
+                      left: "50%",
+                      transform: "translate(-35%, -35%)",
+                    }}
+                  >
+                    <div className="relative">
+                      <span className="text-3xl drop-shadow-[0_4px_10px_rgba(0,0,0,0.95)] filter">
+                        👆
+                      </span>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/* ─────────────────────────────────────────────────────────────
+ * MAIN ONBOARDING FLOW COMPONENT
+ * ───────────────────────────────────────────────────────────── */
 export function OnboardingFlow() {
   const router = useRouter();
   const { state, setState } = useMockStore();
@@ -438,42 +664,22 @@ export function OnboardingFlow() {
           </div>
         )}
 
-        {/* SLIDE 3: トーナメント詳細 */}
+        {/* SLIDE 3: イベント・プロモーションへの申し込み */}
         {step === 3 && (
-          <div className="w-full space-y-6 animate-fadeIn">
-            <div className="text-center space-y-2">
-              <h2 className="text-2xl font-black text-white">トーナメント詳細</h2>
+          <div className="w-full space-y-4 animate-fadeIn">
+            <div className="text-center space-y-1">
+              <h2 className="text-2xl font-black text-white">プロモーションに申込</h2>
               <p className="text-xs text-gray-400 leading-relaxed font-medium">
-                トーナメント情報、ブラインドストラクチャー、参加者リストをまとめて確認できます
+                気になるクラブを選んでワンタップで申し込みを完了できます
               </p>
             </div>
 
-            <div className="rounded-2xl border border-white/10 bg-white/5 p-5 space-y-4">
-              <div className="text-sm font-black text-white">3400 日常限時</div>
-              <div className="grid grid-cols-3 gap-2 border-b border-white/10 pb-3 text-xs font-bold text-gray-400 text-center">
-                <span>参加状況</span>
-                <span>予約リスト</span>
-                <span className="text-yellow-400 border-b-2 border-yellow-400 pb-1">情報</span>
-              </div>
-              <div className="space-y-3 text-xs">
-                <div className="flex justify-between">
-                  <span className="text-gray-400">開始予定</span>
-                  <span className="font-mono font-bold text-white">2026/04/13 18:00</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-gray-400">クラブ</span>
-                  <span className="font-bold text-white">王者撲克協會 台北信義店</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-gray-400">参加費用</span>
-                  <span className="font-mono font-black text-yellow-400">$3,400</span>
-                </div>
-              </div>
-            </div>
+            {/* Interactive Demo Player (2枚目〜3枚目スクショ) */}
+            <PromoApplicationDemo />
 
             <button
               onClick={() => setStep(4)}
-              className="w-full rounded-2xl bg-yellow-400 py-4 text-base font-black text-black transition-all hover:bg-yellow-300 hover:scale-102 active:scale-98 shadow-xl shadow-yellow-400/25 mt-4"
+              className="w-full rounded-2xl bg-yellow-400 py-4 text-base font-black text-black transition-all hover:bg-yellow-300 hover:scale-102 active:scale-98 shadow-xl shadow-yellow-400/25 mt-2"
             >
               次へ
             </button>
