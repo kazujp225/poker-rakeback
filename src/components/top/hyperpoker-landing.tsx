@@ -533,30 +533,35 @@ export function HyperPokerLanding() {
               title: "即予約、クラブをまたいだ補欠も逃さない",
               desc: "スマホで30秒で大会を選び、QRでチェックイン、卓状況はリアルタイム同期。対応クラブは自動同期、未対応クラブも基本情報を表示。対応店舗は順次拡大中。",
               tags: ["地図でクラブ検索", "リアルタイム卓状況", "補欠リスト同期", "プッシュ通知"],
+              image: "/images/poker_app_booking.png",
             },
             {
               no: "02",
               title: "残高一覧、参加費・ポイント・チケットが一目で",
               desc: "アプリで各クラブの保有状況をいつでも確認 — 前払い参加費、アクティビティポイント、未使用チケットを一画面で。カウンターに聞いたり記録を探す必要はありません。クラブをまたいだ保有も同じアカウントに集約。",
               tags: ["前払い参加費", "アクティビティポイント", "未使用チケット", "全クラブ横断"],
+              image: "/images/poker_app_balance.png",
             },
             {
               no: "03",
               title: "戦績記録、都市をまたいでワンタップ生成",
               desc: "バイイン / キャッシュ / ファイナルテーブル、ROI を自動精算。プラットフォーム外のプライベートゲームも bankroll ツールで手動記録が可能。アジア各クラブで同じプロフィールが付いてまわり、出資デッキや履歴にはシェアリンクをそのまま。",
               tags: ["クラブ横断で集計", "ROI 分析", "手動 Bankroll 記録", "グラフ自動生成"],
+              image: "/images/poker_app_analytics.png",
             },
             {
               no: "04",
               title: "ハンドリプレイ、一手ずつ完全再現",
               desc: "プリフロップからリバーまでの各アクション、ポットの変化、最終ボードを一枚の画像で再現。セッション後の振り返り、判断の検討、重要ハンドの共有まで一目瞭然。",
               tags: ["ストリート再生", "アクションとポット", "最終ボード", "ワンタップ共有"],
+              image: "/images/poker_app_handreplay.png",
             },
             {
               no: "05",
               title: "ランキング、出資者や見込みの生徒に見せられる",
               desc: "月間 / 年間リーダーボード、アジア・都市別ランキングを PBP（Poker Banana Points）で集計、戦績は公開検証可能。スポンサー探し・生徒募集・個人ブランディングに、POKER BANANA プロフィールはあなたのポーカー版 LinkedIn。",
               tags: ["公開戦績", "出資者フレンドリー", "生徒募集", "ソーシャルプルーフ"],
+              image: "/images/poker_app_leaderboard.png",
             },
           ].map((item, idx) => (
             <div key={idx} className="grid grid-cols-1 gap-8 lg:grid-cols-12 items-center">
@@ -573,10 +578,10 @@ export function HyperPokerLanding() {
                 </div>
               </div>
               <div className="lg:col-span-6 flex justify-center">
-                <div className="relative aspect-square w-full max-w-sm overflow-hidden rounded-3xl border p-4 shadow-2xl shadow-yellow-500/10 transition-transform hover:scale-105" style={{ borderColor: `${YELLOW}44`, background: "rgba(20,23,28,0.85)" }}>
+                <div className="relative aspect-square w-full max-w-sm overflow-hidden rounded-3xl border p-4 shadow-2xl shadow-yellow-500/15 transition-all hover:scale-105 hover:border-yellow-400/70" style={{ borderColor: `${YELLOW}55`, background: "rgba(20,23,28,0.85)" }}>
                   <Image
-                    src="/images/poker_app_mockup.png"
-                    alt="POKER BANANA App Preview"
+                    src={item.image}
+                    alt={`POKER BANANA Feature ${item.no}`}
                     fill
                     className="object-cover object-center rounded-2xl"
                   />
