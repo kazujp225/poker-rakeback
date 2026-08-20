@@ -475,12 +475,10 @@ export function HyperPokerLanding() {
             <div className="lg:col-span-5 space-y-4">
               <div>
                 <p className="text-xs font-black tracking-widest text-[#FACC15] font-mono">
-                  LIVE NOW · 進行中
+                  LIVE NOW · リアルタイム
                 </p>
                 <h2 className="mt-1 text-2xl font-black text-white" suppressHydrationWarning>
-                  {"いま "}
-                  <span className="text-[#FACC15]">進行中</span>
-                  {" の大会"}
+                  <span className="text-[#FACC15]">直近の</span>大会
                 </h2>
                 <p className="text-[11px] text-gray-400 font-bold mt-0.5">ボードカードはイメージです</p>
               </div>
