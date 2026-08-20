@@ -11,13 +11,13 @@ export type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
 };
 
 const base =
-  "inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-[2px] font-bold transition-colors select-none disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-[#285ac8] focus-visible:ring-offset-2";
+  "inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-[8px] font-bold transition-all select-none disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FACC15] focus-visible:ring-offset-2";
 
 const variants: Record<ButtonVariant, string> = {
   primary:
-    "bg-[#E8192C] text-white border border-[#E8192C] hover:bg-[#CC0000] active:bg-[#AA0000]",
+    "bg-[#FACC15] text-black font-black border border-[#FACC15] hover:bg-[#EAB308] active:bg-[#CA8A04] shadow-md shadow-yellow-500/20",
   secondary:
-    "bg-transparent text-[#E8192C] border border-[#E8192C] hover:bg-[#22262E]",
+    "bg-yellow-500/10 text-yellow-300 border border-yellow-500/40 hover:bg-yellow-500/20",
   danger: "bg-[#dc1e32] text-white border border-[#dc1e32] hover:opacity-90",
   ghost: "bg-transparent text-[#E5E7EB] hover:bg-[#22262E]",
 };

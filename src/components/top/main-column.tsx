@@ -254,7 +254,7 @@ export function MainColumn({
                     <a
                       key={item.href}
                       href={item.href}
-                      className="flex min-h-12 items-center gap-2 rounded-[4px] border px-3 text-[14px] font-black transition-colors hover:bg-white/[0.04] focus:outline-none focus:ring-2 focus:ring-[#E8192C] xl:px-4 xl:text-[15px]"
+                      className="flex min-h-12 items-center gap-2 rounded-[8px] border px-3 text-[14px] font-black transition-colors hover:bg-white/[0.04] focus:outline-none focus:ring-2 focus:ring-[#FACC15] xl:px-4 xl:text-[15px]"
                       style={{ borderColor: BORDER, color: INK }}
                     >
                       <span className="h-2 w-2 rounded-full" style={{ background: PINK }} />

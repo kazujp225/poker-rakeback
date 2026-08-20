@@ -250,8 +250,8 @@ export default function ShopProductsPage() {
               onClick={() => setFilter(value)}
               className="min-w-0 px-2 py-3 text-[12px] font-bold transition-colors"
               style={{
-                background: selected ? "#E8192C" : "#14171C",
-                color: selected ? "#FFFFFF" : "#9CA3AF",
+                background: selected ? "#FACC15" : "#14171C",
+                color: selected ? "#000000" : "#9CA3AF",
               }}
             >
               <span className="block truncate">{label}</span>

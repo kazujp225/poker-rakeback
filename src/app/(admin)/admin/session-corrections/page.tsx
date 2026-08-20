@@ -285,7 +285,7 @@ export default function AdminSessionCorrectionsPage() {
                   休憩 {formatDuration(approveTarget.currentBreakMinutes)}
                 </div>
               </div>
-              <div className="rounded-[3px] border border-[#E8192C] bg-[#E8192C0A] p-4">
+              <div className="rounded-[8px] border border-[#FACC15] bg-[#FACC150A] p-4">
                 <div className="text-[11px] font-bold text-[var(--admin-accent-text)]">承認後</div>
                 <div className="mt-2 font-bold text-[#FBBF24]">
                   開始 {formatJst(approveTarget.requestedStartedAt)}

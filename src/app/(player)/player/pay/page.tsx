@@ -393,7 +393,7 @@ export default function PlayerPayPage() {
         <header className="mb-5">
           <span
             className="inline-block rounded-full px-3 py-1 text-[10px] font-black tracking-[0.18em]"
-            style={{ background: PINK, color: "#FFF8F6" }}
+            style={{ background: PINK, color: "#000000" }}
           >
             POINT PAY
           </span>
@@ -414,9 +414,9 @@ export default function PlayerPayPage() {
         <section
           className="mb-4 overflow-hidden rounded-[12px] border"
           style={{
-            borderColor: "rgba(255,255,255,0.12)",
+            borderColor: "rgba(250,204,21,0.3)",
             background:
-              "linear-gradient(145deg, rgba(232,25,44,0.18), rgba(34,38,46,0.72) 42%, rgba(11,14,17,0.96))",
+              "linear-gradient(145deg, rgba(250,204,21,0.15), rgba(34,38,46,0.72) 42%, rgba(11,14,17,0.96))",
           }}
         >
           <div className="flex items-end justify-between gap-3 px-5 pb-4 pt-5">

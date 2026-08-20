@@ -843,7 +843,7 @@ function PromotionSummaryCard({
             aria-haspopup="dialog"
             aria-label={`${promotion.title}の${metric.label}${metric.value}人を表示`}
             onClick={() => onOpen(metric.filter)}
-            className="min-h-11 whitespace-normal border-b border-r border-[#303641] px-3 py-2.5 text-left transition-colors hover:bg-[#1A1D24] focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[#E8192C]"
+            className="min-h-11 whitespace-normal border-b border-r border-[#303641] px-3 py-2.5 text-left transition-colors hover:bg-[#1A1D24] focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[#FACC15]"
           >
             <div className="text-[10px] font-bold text-[var(--admin-text-muted)]">{metric.label}</div>
             <div className={`mt-0.5 text-[20px] font-bold tabular-nums ${metric.color}`}>
@@ -1534,7 +1534,7 @@ function StatCard({
       onClick={onClick}
       aria-haspopup="dialog"
       data-primary-metric={primaryMetric}
-      className="group min-h-[104px] border-b border-[#303641] bg-transparent p-4 text-left transition-colors last:border-b-0 hover:bg-[#1A1D24] focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[#E8192C] sm:border-b-0"
+      className="group min-h-[104px] border-b border-[#303641] bg-transparent p-4 text-left transition-colors last:border-b-0 hover:bg-[#1A1D24] focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[#FACC15] sm:border-b-0"
     >
       <div className="text-[11px] font-bold text-[#9CA3AF]">{label}</div>
       <div
@@ -1588,7 +1588,7 @@ function LiveMetric({
       type="button"
       aria-haspopup="dialog"
       onClick={onClick}
-      className="flex min-h-[72px] items-center justify-between gap-3 border-b border-[#303641] px-4 py-3 text-left transition-colors last:border-b-0 hover:bg-[#111418] focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[#E8192C] lg:border-b-0"
+      className="flex min-h-[72px] items-center justify-between gap-3 border-b border-[#303641] px-4 py-3 text-left transition-colors last:border-b-0 hover:bg-[#111418] focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[#FACC15] lg:border-b-0"
     >
       <span className="text-[12px] font-bold text-[var(--admin-text-muted)]">{label}</span>
       <span className="whitespace-nowrap text-[20px] font-bold tabular-nums text-[#E5E7EB]">

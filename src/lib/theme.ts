@@ -3,7 +3,7 @@
 export const INK = "#FFF8F6";
 export const TEXT_SECONDARY = "#D1D5DB";
 export const DARK = "#1A1A1A";
-export const PINK = "#E8192C";
+export const PINK = "#FACC15";
 export const SURFACE_MUTED = "#374151";
 export const SURFACE_TRANSPARENT = "transparent";
 export const SURFACE_SECONDARY = "#22262E";
@@ -19,9 +19,9 @@ export const ADMIN_THEME = {
   borderStrong: "#454D5A",
   text: "#F4F6F8",
   textMuted: "#B6BEC9",
-  accent: "#E8192C",
-  accentText: "#FF7A86",
-  focus: "#7DB2FF",
+  accent: "#FACC15",
+  accentText: "#FDE047",
+  focus: "#FACC15",
 } as const;
 
 export type SemanticTone = "neutral" | "info" | "success" | "warning" | "danger";
@@ -48,7 +48,7 @@ export const STATUS_SEMANTICS: Readonly<
   cancelled: { text: "取消", tone: "neutral" },
 };
 
-export const inputCls = "w-full rounded-[3px] border px-4 py-3 text-[14px] outline-none focus:ring-2 focus:ring-[#E8192C]/30";
+export const inputCls = "w-full rounded-[8px] border px-4 py-3 text-[14px] outline-none focus:ring-2 focus:ring-[#FACC15]/40";
 
 export const headingEn = {
   fontFamily: '"Noto Sans JP", sans-serif',

@@ -216,7 +216,7 @@ function ContentImagePicker({
         onDrop={handleDrop}
         className={`block cursor-pointer overflow-hidden rounded-[3px] border-2 border-dashed transition-colors ${
           dragActive
-            ? "border-[#E8192C] bg-[#E8192C12]"
+            ? "border-[#FACC15] bg-[#FACC1512]"
             : "border-[#374151] hover:border-[#6B7280]"
         } ${disabled ? "pointer-events-none opacity-50" : ""}`}
       >
@@ -353,7 +353,7 @@ function ContentForm({
                     onChange({ ...values, targetAllRooms: true, targetRoomIds: [] })
                   }
                   disabled={disabled}
-                  className="h-4 w-4 accent-[#E8192C]"
+                  className="h-4 w-4 accent-[#FACC15]"
                 />
                 <span className="text-[13px] font-bold text-[#E5E7EB]">全店舗</span>
               </label>
@@ -364,7 +364,7 @@ function ContentForm({
                   checked={!values.targetAllRooms}
                   onChange={() => set("targetAllRooms", false)}
                   disabled={disabled}
-                  className="h-4 w-4 accent-[#E8192C]"
+                  className="h-4 w-4 accent-[#FACC15]"
                 />
                 <span className="text-[13px] font-bold text-[#E5E7EB]">特定の店舗</span>
               </label>
@@ -387,7 +387,7 @@ function ContentForm({
                         checked={values.targetRoomIds.includes(room.id)}
                         onChange={() => toggleRoom(room.id)}
                         disabled={disabled}
-                        className="h-4 w-4 accent-[#E8192C]"
+                        className="h-4 w-4 accent-[#FACC15]"
                       />
                       <span className="text-[13px] text-[#E5E7EB]">
                         {room.name}

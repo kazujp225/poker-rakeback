@@ -3,9 +3,9 @@
 
 @theme {
   /* Brand colors */
-  --color-primary: #E8192C;
-  --color-primary-hover: #CC0000;
-  --color-primary-active: #AA0000;
+  --color-primary: #FACC15;
+  --color-primary-hover: #EAB308;
+  --color-primary-active: #CA8A04;
   --color-success: #22C55E;
   --color-warning: #6B7280;
   --color-danger: #EF4444;
@@ -20,12 +20,12 @@
   --color-subtle-surface: #22262E;
 
   /* Accent */
-  --color-promotion-accent: #E8192C;
+  --color-promotion-accent: #FACC15;
 
   /* Seat status */
-  --color-seat-active: #E8192C;
+  --color-seat-active: #FACC15;
   --color-seat-break: #374151;
-  --color-seat-empty: #22262E;
+  --color-seat-[#22262E]: #22262E;
 
   /* Typography */
   --font-family-sans:

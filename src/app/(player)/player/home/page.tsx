@@ -139,18 +139,18 @@ export default function PlayerHomePage() {
             key={i}
             className="mb-6 rounded-[8px] border-l-[6px] p-5 flex items-start gap-3.5"
             style={{
-              borderColor: warn.level === "danger" ? "#E8192C" : "#EAB308",
-              background: warn.level === "danger" ? "rgba(232, 25, 44, 0.12)" : "rgba(234, 179, 8, 0.12)",
+              borderColor: "#FACC15",
+              background: "rgba(250, 204, 21, 0.12)",
               color: INK,
             }}
           >
             <span className="text-[20px] shrink-0 leading-none mt-0.5">
-              {warn.level === "danger" ? "⚠️" : "💡"}
+              ⚠️
             </span>
             <div className="flex-1">
               <h3
                 className="text-[14px] font-black tracking-wide"
-                style={{ color: warn.level === "danger" ? "#FF808B" : "#FDE047" }}
+                style={{ color: "#FDE047" }}
               >
                 {getWarningTitle(warn.level)}
               </h3>
@@ -162,8 +162,8 @@ export default function PlayerHomePage() {
                   href="/player/availability"
                   className="inline-flex h-8 items-center justify-center rounded-full px-4 text-[11px] font-black tracking-wider transition-opacity hover:opacity-80"
                   style={{
-                    background: warn.level === "danger" ? "#E8192C" : "#EAB308",
-                    color: warn.level === "danger" ? "#FFF8F6" : "#0B0E11",
+                    background: "#FACC15",
+                    color: "#0B0E11",
                   }}
                 >
                   {locale === "en" ? "Modify Schedule"

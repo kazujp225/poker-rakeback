@@ -340,9 +340,9 @@ export default function ShopCheckoutPage() {
               <div
                 className="mx-auto flex h-7 w-7 items-center justify-center rounded-full border text-[11px] font-black"
                 style={{
-                  background: complete || active ? "#E8192C" : "transparent",
-                  borderColor: complete || active ? "#E8192C" : "#374151",
-                  color: complete || active ? "#FFFFFF" : "#6B7280",
+                  background: complete || active ? "#FACC15" : "transparent",
+                  borderColor: complete || active ? "#FACC15" : "#374151",
+                  color: complete || active ? "#000000" : "#6B7280",
                 }}
               >
                 {complete ? "✓" : item.number}
@@ -443,13 +443,13 @@ export default function ShopCheckoutPage() {
       {stage === "player" && player && (
         <div className="mx-auto max-w-[760px] space-y-4">
           <Card className="border-[#2A2E36] !p-5">
-            <p className="text-[11px] font-black tracking-[0.12em] text-[#E8192C]">
+            <p className="text-[11px] font-black tracking-[0.12em] text-[#FACC15]">
               PLAYER
             </p>
             <h2 className="mt-2 break-words text-[24px] font-black text-white">
               {player.playerName}
             </h2>
-            <div className="mt-5 rounded-[3px] bg-[#22262E] p-4">
+            <div className="mt-5 rounded-[8px] bg-[#22262E] p-4">
               <p className="text-[11px] font-bold text-[#9CA3AF]">利用可能残高</p>
               <p className="mt-1 text-[32px] font-black tabular-nums text-white">
                 {player.balance.toLocaleString()}
@@ -511,7 +511,7 @@ export default function ShopCheckoutPage() {
               </p>
               <Link
                 href="/shop/products"
-                className="mt-3 inline-flex text-[13px] font-bold text-[#E8192C] underline"
+                className="mt-3 inline-flex text-[13px] font-bold text-[#FACC15] underline"
               >
                 商品管理で登録する
               </Link>
@@ -530,7 +530,7 @@ export default function ShopCheckoutPage() {
                     type="button"
                     onClick={() => chooseProduct(product)}
                     disabled={disabled}
-                    className="w-full rounded-[4px] border border-[#2A2E36] bg-transparent p-4 text-left transition-colors hover:border-[#E8192C] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E8192C] disabled:cursor-not-allowed disabled:opacity-55"
+                    className="w-full rounded-[8px] border border-[#2A2E36] bg-transparent p-4 text-left transition-colors hover:border-[#FACC15] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FACC15] disabled:cursor-not-allowed disabled:opacity-55"
                     aria-label={`${product.name}、${product.pricePoints.toLocaleString()}ポイント${
                       outOfStock
                         ? "、在庫切れ"
@@ -626,7 +626,7 @@ export default function ShopCheckoutPage() {
               </div>
               <div className="flex items-center justify-between gap-3">
                 <dt className="text-[13px] text-[#9CA3AF]">お支払い</dt>
-                <dd className="text-[20px] font-black tabular-nums text-[#E8192C]">
+                <dd className="text-[20px] font-black tabular-nums text-[#FACC15]">
                   -{selectedProduct.pricePoints.toLocaleString()} pt
                 </dd>
               </div>
@@ -726,7 +726,7 @@ export default function ShopCheckoutPage() {
               </div>
               <div className="flex items-center justify-between gap-4">
                 <dt className="text-[12px] text-[#9CA3AF]">利用ポイント</dt>
-                <dd className="text-[18px] font-black tabular-nums text-[#E8192C]">
+                <dd className="text-[18px] font-black tabular-nums text-[#FACC15]">
                   {receipt.pointsUsed.toLocaleString()} pt
                 </dd>
               </div>

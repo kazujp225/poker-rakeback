@@ -206,7 +206,7 @@ export function PlayerPlayTimeSummary({
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="text-[10px] font-bold tracking-[0.18em] text-[#E8192C]">PLAY TIME</p>
+          <p className="text-[10px] font-bold tracking-[0.18em] text-[#FACC15]">PLAY TIME</p>
           <h2 id={`play-time-summary-${playerId}`} className="mt-1 text-[20px] font-bold text-[#E5E7EB]">
             稼働時間サマリー
           </h2>

@@ -51,7 +51,7 @@ export function DesktopKeyVisual({
               <Link
                 key={ad.id}
                 href={promotionHref(ad)}
-                className="flex min-h-[112px] overflow-hidden rounded-[4px] border bg-transparent transition-colors hover:bg-white/[0.03] focus:outline-none focus:ring-2 focus:ring-[#E8192C]"
+                className="flex min-h-[112px] overflow-hidden rounded-[8px] border bg-transparent transition-colors hover:bg-white/[0.03] focus:outline-none focus:ring-2 focus:ring-[#FACC15]"
                 style={{ borderColor: BORDER }}
               >
                 <div className="relative w-[38%] shrink-0">

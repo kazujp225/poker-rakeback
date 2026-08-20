@@ -2,7 +2,7 @@ import { forwardRef, type InputHTMLAttributes, type SelectHTMLAttributes, type T
 import { cn } from "@/lib/cn";
 
 const inputBase =
-  "w-full h-11 px-3 text-[16px] text-[#E5E7EB] placeholder-[#8c8989] bg-[#22262E] rounded-[2px] border border-[#374151] focus:outline-none focus:border-[#E8192C] focus:ring-1 focus:ring-[#E8192C] disabled:bg-[#374151] disabled:cursor-not-allowed";
+  "w-full h-11 px-3 text-[16px] text-[#E5E7EB] placeholder-[#8c8989] bg-[#22262E] rounded-[8px] border border-[#374151] focus:outline-none focus:border-[#FACC15] focus:ring-1 focus:ring-[#FACC15] disabled:bg-[#374151] disabled:cursor-not-allowed";
 
 export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(
   function Input({ className, ...props }, ref) {

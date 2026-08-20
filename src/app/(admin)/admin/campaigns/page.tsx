@@ -1113,7 +1113,7 @@ export default function AdminCampaignsPage() {
                 checked={ruleRoomIds.length === 0}
                 onChange={() => setRuleRoomIds([])}
                 disabled={isProcessing}
-                className="h-4 w-4 accent-[#E8192C]"
+                className="h-4 w-4 accent-[#FACC15]"
               />
               <span className="font-bold text-[#E5E7EB]">全店舗</span>
             </label>
@@ -1128,7 +1128,7 @@ export default function AdminCampaignsPage() {
                     checked={ruleRoomIds.includes(room.id)}
                     onChange={() => toggleRuleRoom(room.id)}
                     disabled={isProcessing}
-                    className="h-4 w-4 accent-[#E8192C]"
+                    className="h-4 w-4 accent-[#FACC15]"
                   />
                   <span className="text-[13px] text-[#E5E7EB]">{room.name}</span>
                 </label>
@@ -1154,7 +1154,7 @@ export default function AdminCampaignsPage() {
                 checked={ruleRateLabels.length === 0}
                 onChange={() => setRuleRateLabels([])}
                 disabled={isProcessing}
-                className="h-4 w-4 accent-[#E8192C]"
+                className="h-4 w-4 accent-[#FACC15]"
               />
               <span className="font-bold text-[#E5E7EB]">全レート</span>
             </label>
@@ -1169,7 +1169,7 @@ export default function AdminCampaignsPage() {
                     checked={ruleRateLabels.includes(rate.label)}
                     onChange={() => toggleRuleRate(rate.label)}
                     disabled={isProcessing}
-                    className="mt-0.5 h-4 w-4 shrink-0 accent-[#E8192C]"
+                    className="mt-0.5 h-4 w-4 shrink-0 accent-[#FACC15]"
                   />
                   <span className="min-w-0">
                     <span className="block font-bold text-[#E5E7EB]">
@@ -1427,7 +1427,7 @@ export default function AdminCampaignsPage() {
                   checked={loopEnabled}
                   disabled={isProcessing}
                   onChange={(event) => setLoopEnabled(event.target.checked)}
-                  className="h-4 w-4 accent-[#E8192C]"
+                  className="h-4 w-4 accent-[#FACC15]"
                 />
                 <span className="font-bold text-[#E5E7EB]">
                   上記以降の継続ループルールを設定する

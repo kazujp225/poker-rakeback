@@ -251,7 +251,7 @@ export default function AdminPointPurchasesPage() {
               htmlFor="void-reason"
               className="mb-1 block font-bold text-[#E5E7EB]"
             >
-              取消理由 <span className="text-[#E8192C]">*</span>
+              取消理由 <span className="text-[#FACC15]">*</span>
             </label>
             <Textarea
               id="void-reason"
