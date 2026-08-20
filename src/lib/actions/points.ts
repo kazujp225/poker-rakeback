@@ -180,6 +180,51 @@ export async function getPendingPoints(roomId?: string) {
   })
 }
 
+export async function getApprovedPointHistory(roomId?: string) {
+  const user = await requireAuth()
+  if (user.role === "player") {
+    throw new Error("この操作の権限がありません")
+  }
+  if (user.role === "shop_staff" && !user.scopeId) {
+    throw new Error("店舗スコープが設定されていません")
+  }
+
+  const scopedRoomId = user.role === "shop_staff" ? user.scopeId : roomId
+  if (user.role === "shop_staff") {
+    const activeStaff = await db.shopStaff.findFirst({
+      where: {
+        id: user.id,
+        roomId: user.scopeId,
+        status: "active",
+        room: { status: "active" },
+      },
+      select: { id: true },
+    })
+    if (!activeStaff) throw new Error("店舗アカウントが無効です")
+  }
+
+  return db.pointLedgerEntry.findMany({
+    where: {
+      status: { in: ["applied", "rejected"] },
+      entryType: { in: ["grant", "grant_bonus", "point2_activate"] },
+      ...(scopedRoomId && {
+        OR: [
+          { relatedSession: { roomId: scopedRoomId } },
+          { sourceRoomId: scopedRoomId },
+        ],
+      }),
+    },
+    orderBy: { createdAt: "desc" },
+    take: 100,
+    include: {
+      player: { select: { id: true, screenName: true, email: true, realNameAlpha: true } },
+      relatedSession: {
+        select: { id: true, roomId: true, room: { select: { name: true } } },
+      },
+    },
+  })
+}
+
 // ---------------------------------------------------------------------------
 // Approve Points (batch)
 // ---------------------------------------------------------------------------

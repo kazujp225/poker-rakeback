@@ -9,14 +9,17 @@ import { StatusTag } from "@/components/ui/status-tag";
 import { DataTable, EmptyRow, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { ConfirmModal } from "@/components/ui/modal";
 import { toast } from "@/components/ui/toaster";
+import { cn } from "@/lib/cn";
 import { formatJst } from "@/lib/mock-store/selectors";
 import {
   getPendingPoints,
+  getApprovedPointHistory,
   approvePoints,
   rejectPoints,
 } from "@/lib/actions/points";
 
 type PendingEntry = Awaited<ReturnType<typeof getPendingPoints>>[number];
+type HistoryEntry = Awaited<ReturnType<typeof getApprovedPointHistory>>[number];
 
 const entryTypeLabel: Record<string, string> = {
   grant: "付与",
@@ -32,7 +35,9 @@ const entryTypeLabel: Record<string, string> = {
 
 export default function ShopPointApprovalsPage() {
   const { state } = useMockStore();
+  const [activeTab, setActiveTab] = useState<"pending" | "history">("pending");
   const [pendingEntries, setPendingEntries] = useState<PendingEntry[]>([]);
+  const [historyEntries, setHistoryEntries] = useState<HistoryEntry[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isProcessing, setIsProcessing] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
@@ -41,11 +46,15 @@ export default function ShopPointApprovalsPage() {
   if (state.auth.role !== "shop_staff") return null;
   const roomId = state.auth.roomId;
 
-  async function loadPendingEntries() {
+  async function loadAllData() {
     setIsLoading(true);
     try {
-      const data = await getPendingPoints(roomId);
-      setPendingEntries(data);
+      const [pData, hData] = await Promise.all([
+        getPendingPoints(roomId),
+        getApprovedPointHistory(roomId),
+      ]);
+      setPendingEntries(pData);
+      setHistoryEntries(hData);
     } catch (error) {
       toast("申請情報の取得に失敗しました", "danger");
     } finally {
@@ -55,7 +64,7 @@ export default function ShopPointApprovalsPage() {
 
   useEffect(() => {
     if (roomId) {
-      loadPendingEntries();
+      loadAllData();
     }
   }, [roomId]);
 
@@ -91,7 +100,7 @@ export default function ShopPointApprovalsPage() {
         toast(`${ids.size}件を承認しました`, "success");
         setSelectedIds(new Set());
         setBulkAction(null);
-        await loadPendingEntries();
+        await loadAllData();
       } else {
         toast(res.error || "承認に失敗しました", "danger");
       }
@@ -111,7 +120,7 @@ export default function ShopPointApprovalsPage() {
         toast(`${ids.size}件を却下しました`, "info");
         setSelectedIds(new Set());
         setBulkAction(null);
-        await loadPendingEntries();
+        await loadAllData();
       } else {
         toast(res.error || "却下に失敗しました", "danger");
       }
@@ -126,96 +135,168 @@ export default function ShopPointApprovalsPage() {
     <PageContainer className="mx-auto w-full max-w-[1200px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
       <PageHeader
         title="ポイント承認"
-        description="自店舗セッションに紐づく保留中のポイント付与を確認・承認します"
+        description="自店舗セッションに紐づくポイント付与の確認・承認・過去履歴の参照を行います"
         actions={
-          <div className="flex gap-2">
-            <Button
-              size="sm"
-              variant="ghost"
-              className="min-h-11"
-              disabled={selectedIds.size === 0 || isLoading || isProcessing}
-              onClick={() => setBulkAction("reject")}
-            >
-              選択を却下（{selectedIds.size}）
-            </Button>
-            <Button
-              size="sm"
-              className="min-h-11"
-              disabled={selectedIds.size === 0 || isLoading || isProcessing}
-              onClick={() => setBulkAction("approve")}
-            >
-              選択を承認（{selectedIds.size}）
-            </Button>
-          </div>
+          activeTab === "pending" ? (
+            <div className="flex gap-2">
+              <Button
+                size="sm"
+                variant="ghost"
+                className="min-h-11"
+                disabled={selectedIds.size === 0 || isLoading || isProcessing}
+                onClick={() => setBulkAction("reject")}
+              >
+                選択を却下（{selectedIds.size}）
+              </Button>
+              <Button
+                size="sm"
+                className="min-h-11"
+                disabled={selectedIds.size === 0 || isLoading || isProcessing}
+                onClick={() => setBulkAction("approve")}
+              >
+                選択を承認（{selectedIds.size}）
+              </Button>
+            </div>
+          ) : undefined
         }
       />
+
+      <div className="mb-4 flex gap-2 overflow-x-auto border-b border-[#2A2E36] pb-2">
+        <button
+          onClick={() => setActiveTab("pending")}
+          className={cn(
+            "shrink-0 px-4 py-2 font-bold text-[14px] border-b-2 transition-colors",
+            activeTab === "pending"
+              ? "border-[#3B72E8] text-[#93B5FF]"
+              : "border-transparent text-[#6B7280] hover:text-[#E5E7EB]"
+          )}
+        >
+          承認待ち（{pendingEntries.length}件）
+        </button>
+        <button
+          onClick={() => setActiveTab("history")}
+          className={cn(
+            "px-4 py-2 font-bold text-[14px] border-b-2 transition-colors",
+            activeTab === "history"
+              ? "border-[#3B72E8] text-[#93B5FF]"
+              : "border-transparent text-[#6B7280] hover:text-[#E5E7EB]"
+          )}
+        >
+          過去の履歴（{historyEntries.length}件）
+        </button>
+      </div>
 
       {isLoading ? (
         <Card className="border-[#2A2E36] bg-[#11151A] !p-8 text-center">
           <p className="text-[14px] text-[#9CA3AF]">読み込み中...</p>
         </Card>
-      ) : sortedEntries.length === 0 ? (
+      ) : activeTab === "pending" ? (
+        sortedEntries.length === 0 ? (
+          <Card className="border-[#2A2E36] bg-[#11151A] !p-8 text-center">
+            <p className="text-[14px] text-[#9CA3AF]">保留中のポイント付与はありません。</p>
+          </Card>
+        ) : (
+          <DataTable paginated stickyActions>
+            <THead>
+              <TR>
+                <TH className="w-10">
+                  <input
+                    type="checkbox"
+                    checked={allSelected}
+                    onChange={toggleAll}
+                    aria-label="全選択"
+                    disabled={isProcessing}
+                  />
+                </TH>
+                <TH>プレイヤー</TH>
+                <TH>種別</TH>
+                <TH className="text-right">ポイント</TH>
+                <TH>関連セッション</TH>
+                <TH>発生</TH>
+                <TH>ステータス</TH>
+                <TH className="text-right">操作</TH>
+              </TR>
+            </THead>
+            <TBody>
+              {sortedEntries.map((e) => {
+                const player = e.player;
+                return (
+                  <TR key={e.id}>
+                    <TD>
+                      <input
+                        type="checkbox"
+                        checked={selectedIds.has(e.id)}
+                        onChange={() => toggleOne(e.id)}
+                        aria-label={`${e.id} を選択`}
+                        disabled={isProcessing}
+                      />
+                    </TD>
+                    <TD>
+                      <div className="font-bold">{player?.screenName ?? "-"}</div>
+                      <div className="text-[11px] text-[#6B7280]">{player?.realNameAlpha ?? ""}</div>
+                    </TD>
+                    <TD>{entryTypeLabel[e.entryType] ?? e.entryType}</TD>
+                    <TD className="text-right tabular-nums font-bold text-[#93B5FF]">
+                      +{e.pointsDelta.toLocaleString()}
+                    </TD>
+                    <TD className="text-[12px] text-[#6B7280]">{e.relatedSessionId ?? "-"}</TD>
+                    <TD>{formatJst(new Date(e.createdAt).toISOString())}</TD>
+                    <TD>
+                      <StatusTag tone="warning">承認待ち</StatusTag>
+                    </TD>
+                    <TD className="text-right">
+                      <div className="flex justify-end gap-2">
+                        <Button size="sm" variant="ghost" onClick={() => runReject(new Set([e.id]))} disabled={isProcessing}>
+                          却下
+                        </Button>
+                        <Button size="sm" onClick={() => runApprove(new Set([e.id]))} disabled={isProcessing}>
+                          承認
+                        </Button>
+                      </div>
+                    </TD>
+                  </TR>
+                );
+              })}
+            </TBody>
+          </DataTable>
+        )
+      ) : historyEntries.length === 0 ? (
         <Card className="border-[#2A2E36] bg-[#11151A] !p-8 text-center">
-          <p className="text-[14px] text-[#9CA3AF]">保留中のポイント付与はありません。</p>
+          <p className="text-[14px] text-[#9CA3AF]">過去のポイント付与・承認履歴はありません。</p>
         </Card>
       ) : (
         <DataTable paginated stickyActions>
           <THead>
             <TR>
-              <TH className="w-10">
-                <input
-                  type="checkbox"
-                  checked={allSelected}
-                  onChange={toggleAll}
-                  aria-label="全選択"
-                  disabled={isProcessing}
-                />
-              </TH>
               <TH>プレイヤー</TH>
               <TH>種別</TH>
               <TH className="text-right">ポイント</TH>
-              <TH>関連セッション</TH>
-              <TH>発生</TH>
+              <TH>備考 / 理由</TH>
+              <TH>日時</TH>
               <TH>ステータス</TH>
-              <TH className="text-right">操作</TH>
             </TR>
           </THead>
           <TBody>
-            {sortedEntries.map((e) => {
+            {historyEntries.map((e) => {
               const player = e.player;
               return (
                 <TR key={e.id}>
-                  <TD>
-                    <input
-                      type="checkbox"
-                      checked={selectedIds.has(e.id)}
-                      onChange={() => toggleOne(e.id)}
-                      aria-label={`${e.id} を選択`}
-                      disabled={isProcessing}
-                    />
-                  </TD>
                   <TD>
                     <div className="font-bold">{player?.screenName ?? "-"}</div>
                     <div className="text-[11px] text-[#6B7280]">{player?.realNameAlpha ?? ""}</div>
                   </TD>
                   <TD>{entryTypeLabel[e.entryType] ?? e.entryType}</TD>
                   <TD className="text-right tabular-nums font-bold text-[#93B5FF]">
-                    +{e.pointsDelta.toLocaleString()}
+                    +{e.pointsDelta.toLocaleString()} pt
                   </TD>
-                  <TD className="text-[12px] text-[#6B7280]">{e.relatedSessionId ?? "-"}</TD>
-                  <TD>{formatJst(new Date(e.createdAt).toISOString())}</TD>
+                  <TD className="text-[12px] text-[#9CA3AF]">{e.note ?? "-"}</TD>
+                  <TD className="text-[12px] tabular-nums">{formatJst(new Date(e.createdAt).toISOString())}</TD>
                   <TD>
-                    <StatusTag tone="warning">承認待ち</StatusTag>
-                  </TD>
-                  <TD className="text-right">
-                    <div className="flex justify-end gap-2">
-                      <Button size="sm" variant="ghost" onClick={() => runReject(new Set([e.id]))} disabled={isProcessing}>
-                        却下
-                      </Button>
-                      <Button size="sm" onClick={() => runApprove(new Set([e.id]))} disabled={isProcessing}>
-                        承認
-                      </Button>
-                    </div>
+                    {e.status === "applied" ? (
+                      <StatusTag tone="success">反映・承認済み</StatusTag>
+                    ) : (
+                      <StatusTag tone="neutral">却下済み</StatusTag>
+                    )}
                   </TD>
                 </TR>
               );
