@@ -277,11 +277,11 @@ export function HyperPokerLanding() {
         {/* 背景高画質カジノ画像 ＋ ネオンオーバーレイ */}
         <div className="absolute inset-0 z-0 opacity-25">
           <Image
-            src="/images/poker_hero_bg.png"
+            src="/images/download.jpg"
             alt="Poker Room Background"
             fill
             priority
-            className="object-cover object-center filter blur-[1px] brightness-90"
+            className="object-cover object-center filter blur-[0.5px] brightness-95"
           />
           <div className="absolute inset-0 bg-gradient-to-b from-[#0B0E11]/80 via-[#0B0E11]/90 to-[#0B0E11]" />
         </div>
