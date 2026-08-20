@@ -95,25 +95,42 @@ function SeatSelectionDemo() {
   }, []);
 
   return (
-    /* 📱 リアルなスマホ（iPhone風）フレーム構造 */
-    <div className="relative w-full max-w-[320px] mx-auto rounded-[36px] border-[7px] border-[#222731] bg-[#0b0e11] p-3.5 shadow-2xl overflow-hidden select-none ring-1 ring-white/10">
-      {/* スマホ上部ノッチ (ダイナミックアイランド) */}
-      <div className="w-20 h-3.5 bg-black rounded-full mx-auto mb-2 flex items-center justify-center border border-white/5 z-40 relative">
-        <div className="w-2.5 h-2.5 bg-[#111] rounded-full mr-2" />
-        <div className="w-1.5 h-1.5 bg-[#0a1a2f] rounded-full" />
+    /* 📱 リアルなスマホ（縦横 9:16 比率 / iPhone風）フレーム構造 */
+    <div className="relative w-full max-w-[285px] aspect-[9/16] mx-auto rounded-[38px] border-[7px] border-[#222731] bg-[#0b0e11] p-3 shadow-2xl overflow-hidden select-none ring-1 ring-white/15 flex flex-col justify-between">
+      {/* 📱 本物そっくりのステータスバー (左:時刻 / 中:ノッチ / 右:5G ＆ バッテリー) */}
+      <div className="w-full flex items-center justify-between px-1.5 pt-0.5 pb-1.5 border-b border-white/5 z-40 select-none">
+        {/* 左上: 小さく時間 */}
+        <span className="text-[10px] font-black text-white font-mono tracking-tight">19:06</span>
+
+        {/* 中央: ダイナミックアイランド / カメラノッチ */}
+        <div className="w-16 h-3 bg-black rounded-full flex items-center justify-center border border-white/10 shadow-inner">
+          <div className="w-2 h-2 bg-[#111] rounded-full mr-1.5" />
+          <div className="w-1 h-1 bg-[#0a1a2f] rounded-full" />
+        </div>
+
+        {/* 右上: 5G + 充電マーク */}
+        <div className="flex items-center gap-1 text-[9px] font-black text-white font-mono">
+          <span className="tracking-tighter text-[9px]">5G</span>
+          {/* 電波アンテナ */}
+          <span className="text-[8px] opacity-90">📶</span>
+          {/* バッテリーマーク 🔋 */}
+          <div className="w-3.5 h-2 rounded-[2px] border border-white/80 p-[0.5px] flex items-center ml-0.5">
+            <div className="h-full w-[75%] bg-emerald-400 rounded-[0.5px]" />
+          </div>
+        </div>
       </div>
 
       {/* スマホ画面内部コンテンツ */}
-      <div className="relative min-h-[360px] flex flex-col justify-between overflow-hidden">
+      <div className="relative flex-1 flex flex-col justify-between overflow-hidden pt-1.5">
         {stage === "selecting" ? (
-          <div className="relative w-full h-full flex flex-col justify-between space-y-2.5 animate-fadeIn">
+          <div className="relative w-full h-full flex flex-col justify-between space-y-2 animate-fadeIn">
             {/* Header Card (1/2 NL 200 PHP) */}
-            <div className="rounded-xl border border-red-900/60 bg-[#12161F] p-2.5 text-left">
+            <div className="rounded-xl border border-red-900/60 bg-[#12161F] p-2 text-left">
               <div className="text-xs font-black text-white">1/2 NL</div>
-              <div className="text-[10px] text-gray-400 font-mono">200 PHP</div>
+              <div className="text-[9px] text-gray-400 font-mono">200 PHP</div>
             </div>
 
-            <div className="text-left text-[10px] font-bold text-red-500 tracking-wide pl-1">
+            <div className="text-left text-[9px] font-bold text-red-500 tracking-wide pl-1">
               Seat Number *
             </div>
 
