@@ -100,11 +100,11 @@ function PointTypeCard({
           style={{ borderColor: "#b8860b30", background: "#fff8e110" }}
         >
           <p className="text-[10px] font-black tracking-[0.12em] mb-0.5" style={{ color: "#b8860b" }}>
-            PENDING × {pendingCount}
+            承認待ち × {pendingCount}
           </p>
           <p className="text-[15px] font-black tabular-nums">
             +{pending.toLocaleString()}
-            <span className="text-[11px] font-bold ml-1" style={{ opacity: 0.5 }}>pt</span>
+            <span className="text-[11px] font-bold ml-1" style={{ opacity: 0.8 }}>pt (承認待ち)</span>
           </p>
         </div>
       )}

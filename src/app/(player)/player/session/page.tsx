@@ -253,7 +253,7 @@ export default function SessionIndexPage() {
                       className="rounded-full px-3 py-1 text-[9px] font-black tracking-[0.12em]"
                       style={{ background: "#D97706", color: "#0B0E11" }}
                     >
-                      PENDING
+                      承認待ち
                     </span>
                   </div>
                 </div>

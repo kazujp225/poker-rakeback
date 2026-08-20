@@ -194,7 +194,7 @@ export function Tier2Card({
                   className="shrink-0 rounded-full px-3 py-1 text-[10px] font-black tracking-[0.12em]"
                   style={{ background: boxBorder, color: isApproved ? "#0B0E11" : "#0B0E11" }}
                 >
-                  {isApproved ? "APPROVED" : "PENDING"}
+                  {isApproved ? "承認済み" : "承認待ち"}
                 </span>
               </div>
             );
