@@ -434,10 +434,10 @@ export function HyperPokerLanding() {
         <div className="mx-auto max-w-7xl px-4 sm:px-6">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
 
-            {/* 左カラム (7列): REAL-TIME 指標 & 2x2 ネオングリーンカード */}
+            {/* 左カラム (7列): REAL-TIME 指標 & 2x2 イエローゴールドカード */}
             <div className="lg:col-span-7 space-y-6">
               <div>
-                <p className="text-xs font-black tracking-widest text-emerald-400 font-mono">
+                <p className="text-xs font-black tracking-widest text-[#FACC15] font-mono">
                   REAL-TIME · リアルタイム指標
                 </p>
                 <h2 className="mt-1 text-2xl sm:text-4xl font-black text-white leading-tight">
@@ -447,21 +447,21 @@ export function HyperPokerLanding() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 {[
-                  { num: 41792, label: "プラットフォーム利用者数" },
-                  { num: 1978, label: "予約成立した大会数" },
-                  { num: 27596, label: "累計予約回数" },
-                  { num: 8246100, label: "節約できた待ち時間（秒）" },
+                  { num: 41845, label: "プラットフォーム利用者数" },
+                  { num: 2021, label: "予約成立した大会数" },
+                  { num: 27651, label: "累計予約回数" },
+                  { num: 8246156, label: "節約できた待ち時間（秒）" },
                 ].map((stat, i) => (
                   <div
                     key={i}
-                    className="relative overflow-hidden rounded-3xl border p-6 flex flex-col justify-center min-h-[160px] shadow-2xl transition-all hover:scale-102"
+                    className="relative overflow-hidden rounded-3xl border p-6 flex flex-col justify-center min-h-[160px] shadow-2xl transition-all hover:scale-102 hover:border-yellow-400/80"
                     style={{
-                      borderColor: "rgba(34, 197, 94, 0.35)",
-                      background: "linear-gradient(135deg, rgba(22, 101, 52, 0.35) 0%, rgba(15, 23, 42, 0.9) 100%)",
-                      boxShadow: "0 10px 30px -10px rgba(34, 197, 94, 0.15)",
+                      borderColor: "rgba(250, 204, 21, 0.4)",
+                      background: "linear-gradient(135deg, rgba(161, 128, 12, 0.25) 0%, rgba(15, 23, 42, 0.95) 100%)",
+                      boxShadow: "0 10px 30px -10px rgba(250, 204, 21, 0.15)",
                     }}
                   >
-                    <div className="text-3xl sm:text-4xl font-black text-emerald-400 tabular-nums tracking-tight font-mono">
+                    <div className="text-3xl sm:text-4xl font-black text-[#FACC15] tabular-nums tracking-tight font-mono drop-shadow">
                       <CountUpNumber endValue={stat.num} />
                     </div>
                     <div className="mt-3 text-xs font-bold text-gray-300">
