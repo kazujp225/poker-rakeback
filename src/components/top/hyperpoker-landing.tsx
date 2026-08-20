@@ -214,7 +214,19 @@ export function HyperPokerLanding() {
   });
 
   return (
-    <div className="min-h-screen bg-[#0B0E11] text-[#E5E7EB] font-sans selection:bg-yellow-500 selection:text-black">
+    <div className="relative min-h-screen bg-[#0B0E11] text-[#E5E7EB] font-sans selection:bg-yellow-500 selection:text-black">
+      {/* ─── 全画面共通 カジノ背景画像 ─── */}
+      <div className="fixed inset-0 z-0 opacity-30 pointer-events-none">
+        <Image
+          src="/images/download.jpg"
+          alt="Poker Room Global Background"
+          fill
+          priority
+          className="object-cover object-center filter blur-[0.5px] brightness-90"
+        />
+        <div className="absolute inset-0 bg-gradient-to-b from-[#0B0E11]/70 via-[#0B0E11]/85 to-[#0B0E11]" />
+      </div>
+
       {/* ─── 1. TOP HEADER ─── */}
       <header className="sticky top-0 z-50 border-b backdrop-blur-md bg-[#0B0E11]/90" style={{ borderColor: BORDER }}>
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6">
