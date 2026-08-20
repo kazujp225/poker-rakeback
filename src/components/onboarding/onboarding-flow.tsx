@@ -51,40 +51,40 @@ function SeatSelectionDemo() {
       setStage("selecting");
       setSelectedSeat(null);
       setBtnPressed(false);
-      setCursorState({ top: "10%", left: "50%", click: false, opacity: 0 });
+      setCursorState({ top: "15%", left: "50%", click: false, opacity: 0 });
 
-      // 1. カーソル出現 & #5席の直上にスムーズ移動
+      // 1. カーソルが出現し、まっすぐ5番席ノード(top: 70%)の真上へ移動
       t1 = setTimeout(() => {
-        setCursorState({ top: "54%", left: "50%", click: false, opacity: 1 });
-      }, 500);
+        setCursorState({ top: "70%", left: "50%", click: false, opacity: 1 });
+      }, 700);
 
-      // 2. 5番席の真上でクリック！(同時に5番席が赤く点灯)
+      // 2. 5番席の真上に指が重なった瞬間クリック！(同時に5番席が赤く点灯)
       t2 = setTimeout(() => {
-        setCursorState({ top: "54%", left: "50%", click: true, opacity: 1 });
+        setCursorState({ top: "70%", left: "50%", click: true, opacity: 1 });
         setSelectedSeat(5);
-      }, 1500);
+      }, 1600);
 
-      // 3. クリック解除 & Start Sessionボタンへ移動
+      // 3. クリック解除し、下の「Start Session (稼働を開始する)」ボタン(top: 89%)へ移動
       t3 = setTimeout(() => {
-        setCursorState({ top: "67%", left: "50%", click: false, opacity: 1 });
-      }, 2100);
+        setCursorState({ top: "89%", left: "50%", click: false, opacity: 1 });
+      }, 2300);
 
-      // 4. Start Sessionボタンをクリック！
+      // 4. ボタンをタップ！
       t4 = setTimeout(() => {
-        setCursorState({ top: "67%", left: "50%", click: true, opacity: 1 });
+        setCursorState({ top: "89%", left: "50%", click: true, opacity: 1 });
         setBtnPressed(true);
-      }, 2800);
+      }, 3000);
 
-      // 5. 3枚目スクショのアクティブ稼働画面へ切り替え！
+      // 5. 3枚目スクショのアクティブ稼働画面(Play Time 00:00)に切り替え！
       t5 = setTimeout(() => {
         setStage("active");
-        setCursorState({ top: "67%", left: "50%", click: false, opacity: 0 });
-      }, 3400);
+        setCursorState({ top: "89%", left: "50%", click: false, opacity: 0 });
+      }, 3600);
 
-      // 6. 7.5秒後に自動ループ再生
+      // 6. 8秒周期でデモをループ再生
       t6 = setTimeout(() => {
         runLoop();
-      }, 7800);
+      }, 8200);
     };
 
     runLoop();
@@ -222,22 +222,22 @@ function SeatSelectionDemo() {
           </div>
         )}
 
-        {/* 👆 先端がぴったり5番席・ボタンに重なるように計算されたリアルタッチポインター */}
+        {/* 👆 人差し指先端が5番席ノード・ボタンの中心に完璧に重なる高精度ポインター */}
         <div
           className="pointer-events-none absolute z-50 transition-all duration-700 ease-out"
           style={{
             top: cursorState.top,
             left: cursorState.left,
             opacity: cursorState.opacity,
-            transform: `translate(-15%, -10%) ${cursorState.click ? "scale(0.85)" : "scale(1)"}`,
+            transform: `translate(-32%, -5%) ${cursorState.click ? "scale(0.85)" : "scale(1)"}`,
           }}
         >
           <div className="relative">
-            <span className="text-2xl drop-shadow-[0_4px_8px_rgba(0,0,0,0.9)] filter">
+            <span className="text-3xl drop-shadow-[0_4px_10px_rgba(0,0,0,0.95)] filter">
               👆
             </span>
             {cursorState.click && (
-              <span className="absolute -top-2 -left-2 w-7 h-7 rounded-full border-2 border-yellow-400 animate-ping opacity-90" />
+              <span className="absolute -top-1 left-0 w-8 h-8 rounded-full border-2 border-yellow-400 animate-ping opacity-90" />
             )}
           </div>
         </div>
