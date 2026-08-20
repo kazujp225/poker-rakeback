@@ -464,9 +464,9 @@ export function HyperPokerLanding() {
           <span className="text-xs font-bold text-yellow-400">{PLAYER_HOME_TOPICS.length}件</span>
         </div>
 
-        <div className="relative flex overflow-x-hidden">
+        <div className="relative flex w-full overflow-hidden">
           <div className="animate-marquee flex shrink-0 items-center gap-5 whitespace-nowrap py-2">
-            {[...PLAYER_HOME_TOPICS, ...PLAYER_HOME_TOPICS].map((topic, idx) => (
+            {[...PLAYER_HOME_TOPICS, ...PLAYER_HOME_TOPICS, ...PLAYER_HOME_TOPICS, ...PLAYER_HOME_TOPICS].map((topic, idx) => (
               <div key={idx} className="w-64 shrink-0 rounded-2xl border overflow-hidden shadow-xl transition-all hover:border-yellow-400/60 hover:scale-102" style={{ borderColor: BORDER, background: "rgba(20, 23, 28, 0.9)" }}>
                 <div className="relative h-32 overflow-hidden">
                   <Image src={topic.image} alt={topic.title} fill className="object-cover object-center" />
@@ -476,7 +476,7 @@ export function HyperPokerLanding() {
                     <h3 className="text-sm font-black text-white leading-snug truncate">{topic.title}</h3>
                   </div>
                 </div>
-                <div className="p-3">
+                <div className="p-3 whitespace-normal">
                   <p className="text-xs text-gray-400 leading-relaxed line-clamp-2">{topic.description}</p>
                   <div className="mt-3 text-right text-xs font-black text-yellow-400 hover:underline">開く ›</div>
                 </div>
@@ -495,10 +495,10 @@ export function HyperPokerLanding() {
           <h2 className="text-xl font-black text-white sm:text-2xl">SNSキャンペーン</h2>
         </div>
 
-        <div className="relative flex overflow-x-hidden">
+        <div className="relative flex w-full overflow-hidden">
           <div className="animate-marquee flex shrink-0 items-center gap-5 whitespace-nowrap py-2">
-            {[...PLAYER_HOME_CAMPAIGNS, ...PLAYER_HOME_CAMPAIGNS].map((item, idx) => (
-              <div key={idx} className="w-60 shrink-0 rounded-2xl border overflow-hidden shadow-xl transition-all hover:border-yellow-400/60" style={{ borderColor: BORDER, background: "rgba(20, 23, 28, 0.9)" }}>
+            {[...PLAYER_HOME_CAMPAIGNS, ...PLAYER_HOME_CAMPAIGNS, ...PLAYER_HOME_CAMPAIGNS, ...PLAYER_HOME_CAMPAIGNS, ...PLAYER_HOME_CAMPAIGNS].map((item, idx) => (
+              <div key={idx} className="w-64 shrink-0 rounded-2xl border overflow-hidden shadow-xl transition-all hover:border-yellow-400/60" style={{ borderColor: BORDER, background: "rgba(20, 23, 28, 0.9)" }}>
                 <div className="relative h-28 overflow-hidden">
                   <Image src={item.image} alt={item.title} fill className="object-cover object-center" />
                   <div className="absolute inset-0 bg-gradient-to-t from-black via-black/30 to-transparent" />
@@ -506,7 +506,7 @@ export function HyperPokerLanding() {
                     <h3 className="text-sm font-black text-white leading-snug truncate">{item.title}</h3>
                   </div>
                 </div>
-                <div className="p-3">
+                <div className="p-3 whitespace-normal">
                   <p className="text-xs text-gray-400 leading-relaxed line-clamp-2">{item.description}</p>
                   <span className="mt-2 block text-[10px] font-bold text-gray-500">{item.date}</span>
                 </div>
@@ -525,9 +525,9 @@ export function HyperPokerLanding() {
           <span className="text-xs font-bold text-gray-400">広告</span>
         </div>
 
-        <div className="relative flex overflow-x-hidden">
+        <div className="relative flex w-full overflow-hidden">
           <div className="animate-marquee flex shrink-0 items-center gap-5 whitespace-nowrap py-2">
-            {[...PLAYER_HOME_ADS, ...PLAYER_HOME_ADS].map((item, idx) => (
+            {[...PLAYER_HOME_ADS, ...PLAYER_HOME_ADS, ...PLAYER_HOME_ADS, ...PLAYER_HOME_ADS, ...PLAYER_HOME_ADS].map((item, idx) => (
               <div key={idx} className="w-64 shrink-0 rounded-2xl border overflow-hidden shadow-xl transition-all hover:border-yellow-400/60" style={{ borderColor: BORDER, background: "rgba(20, 23, 28, 0.9)" }}>
                 <div className="relative h-32 overflow-hidden">
                   <Image src={item.image} alt={item.title} fill className="object-cover object-center" />
@@ -542,7 +542,7 @@ export function HyperPokerLanding() {
                     <h3 className="text-sm font-black text-white leading-snug truncate">{item.title}</h3>
                   </div>
                 </div>
-                <div className="p-3">
+                <div className="p-3 whitespace-normal">
                   <p className="text-xs text-gray-400 leading-relaxed line-clamp-2">{item.description}</p>
                 </div>
               </div>
