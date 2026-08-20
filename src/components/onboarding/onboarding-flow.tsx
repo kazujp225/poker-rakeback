@@ -115,46 +115,47 @@ function SeatSelectionDemo() {
             Seat Number *
           </div>
 
-          {/* Perfectly Positioned Oval Poker Table with Seat Nodes */}
-          <div className="relative w-full h-56 rounded-2xl bg-[#090C0F] border border-white/10 p-2 overflow-hidden my-1">
-            {/* Table Felt (Center Oval) */}
+          {/* 2枚目スクショ完全再現の小ぶりで綺麗なポーカーテーブル (高さ250px) */}
+          <div className="relative w-full h-[250px] rounded-2xl bg-[#0b0e11] border border-white/10 p-3 overflow-hidden my-1 flex items-center justify-center">
+            {/* 中央の楕円テーブルフェルト (2枚目スクショ同一カラー・比率) */}
             <div
-              className="absolute rounded-[100px] border-4 border-[#1e342b] bg-[#0c221a] shadow-2xl flex items-center justify-center"
-              style={{ top: "16%", left: "14%", width: "72%", height: "68%" }}
+              className="absolute rounded-[100%] border border-[#254538] bg-[#0e221b] shadow-2xl flex items-center justify-center"
+              style={{ top: "22%", left: "18%", width: "64%", height: "56%" }}
             >
-              <div className="text-[10px] font-black text-[#1e4838] tracking-[0.2em] font-mono">
+              {/* テーブル中央ロゴ */}
+              <div className="text-[10px] font-black text-[#1b3d30] tracking-[0.25em] font-mono select-none">
                 POKER BANANA
               </div>
             </div>
 
-            {/* Dealer Pod (D) */}
+            {/* ディーラーボタン D (上部中央) */}
             <div
-              className="absolute z-10 -translate-x-1/2 -translate-y-1/2 w-6 h-6 rounded-full flex items-center justify-center text-[9px] font-black bg-amber-900/90 text-amber-200 border border-amber-500/80 shadow-md"
+              className="absolute z-10 -translate-x-1/2 -translate-y-1/2 w-6 h-6 rounded-full flex items-center justify-center text-[9px] font-black bg-[#3a3218] text-[#d4af37] border border-[#6b5821] shadow-md"
               style={{ top: "6%", left: "50%" }}
             >
               D
             </div>
 
-            {/* 9 Seat Pods (Clockwise around table) */}
+            {/* 2枚目スクショ完全同一配置の 9つの席ノード */}
             {[
-              { seatNo: 1, top: 9, left: 72 },
-              { seatNo: 2, top: 36, left: 93 },
-              { seatNo: 3, top: 68, left: 93 },
-              { seatNo: 4, top: 92, left: 74 },
+              { seatNo: 1, top: 8, left: 68 },
+              { seatNo: 2, top: 36, left: 88 },
+              { seatNo: 3, top: 66, left: 88 },
+              { seatNo: 4, top: 92, left: 72 },
               { seatNo: 5, top: 92, left: 50 }, // Target seat
-              { seatNo: 6, top: 92, left: 26 },
-              { seatNo: 7, top: 68, left: 7 },
-              { seatNo: 8, top: 36, left: 7 },
-              { seatNo: 9, top: 9, left: 28 },
+              { seatNo: 6, top: 92, left: 28 },
+              { seatNo: 7, top: 66, left: 12 },
+              { seatNo: 8, top: 36, left: 12 },
+              { seatNo: 9, top: 8, left: 32 },
             ].map((seat) => {
               const isSelected = selectedSeat === seat.seatNo;
               return (
                 <div
                   key={seat.seatNo}
-                  className={`absolute z-10 -translate-x-1/2 -translate-y-1/2 w-8 h-8 rounded-full flex items-center justify-center text-[11px] font-black transition-all duration-300 ${
+                  className={`absolute z-10 -translate-x-1/2 -translate-y-1/2 w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold transition-all duration-300 shadow-md ${
                     isSelected
-                      ? "bg-red-600 text-white ring-4 ring-red-500/60 scale-110 shadow-lg shadow-red-600/60"
-                      : "bg-[#1E232D] text-gray-300 border border-white/20 shadow-md"
+                      ? "bg-[#E8192C] text-white ring-4 ring-red-500/50 scale-110 shadow-lg shadow-red-600/60 font-black"
+                      : "bg-[#161a22] text-gray-300 border border-[#2c3340]"
                   }`}
                   style={{ top: `${seat.top}%`, left: `${seat.left}%` }}
                 >
