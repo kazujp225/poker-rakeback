@@ -370,7 +370,7 @@ export function HyperPokerLanding() {
       </header>
 
       {/* ─── 2. HERO SECTION (シームレスフルスクリーンカジノビジュアル) ─── */}
-      <section className="relative py-24 lg:py-32 border-b overflow-hidden" style={{ borderColor: `${BORDER}66` }}>
+      <section className="relative py-24 lg:py-32 overflow-hidden">
         {/* download.jpg 背景 (フルスクリーンカバー ＋ シームレスフェード) */}
         <div className="absolute inset-0 z-0 pointer-events-none">
           <Image
@@ -429,7 +429,7 @@ export function HyperPokerLanding() {
       </section>
 
       {/* ─── 3. REAL-TIME STATS & LIVE NOW (スクリーンショット完全再現 2カラム構造) ─── */}
-      <section className="py-16 border-b relative overflow-hidden bg-black/60" style={{ borderColor: BORDER }}>
+      <section className="py-16 relative overflow-hidden bg-black/60">
         <div className="mx-auto max-w-7xl px-4 sm:px-6">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
 
@@ -537,7 +537,7 @@ export function HyperPokerLanding() {
       </section>
 
       {/* ─── 4. トピックス (横スライド Marquee & 画像カード) ─── */}
-      <section id="topics" className="py-12 border-b overflow-hidden" style={{ borderColor: BORDER }}>
+      <section id="topics" className="py-12 overflow-hidden">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 mb-6 flex items-center justify-between">
           <div>
             <p className="text-[10px] font-black tracking-widest text-[#FACC15]">TOPICS · 最新ニュース</p>
@@ -569,7 +569,7 @@ export function HyperPokerLanding() {
       </section>
 
       {/* ─── 5. SNSキャンペーン (横スライド Marquee & 画像カード) ─── */}
-      <section id="campaign" className="py-12 border-b overflow-hidden" style={{ borderColor: BORDER }}>
+      <section id="campaign" className="py-12 overflow-hidden">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 mb-6 flex items-center gap-3">
           <span className="rounded-full px-3 py-1 text-xs font-black text-black" style={{ background: YELLOW }}>
             キャンペーン
@@ -599,7 +599,7 @@ export function HyperPokerLanding() {
       </section>
 
       {/* ─── 6. イベント・広告 (横スライド Marquee & タイアップ枠) ─── */}
-      <section id="event" className="py-12 border-b overflow-hidden" style={{ borderColor: BORDER }}>
+      <section id="event" className="py-12 overflow-hidden">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 mb-6 flex items-center justify-between">
           <span className="rounded-full px-3 py-1 text-xs font-black text-white border" style={{ borderColor: `${YELLOW}66`, background: "rgba(250,204,21,0.1)" }}>
             イベント
@@ -636,7 +636,7 @@ export function HyperPokerLanding() {
 
 
       {/* ─── 8. PARTNERS MARQUEE TICKER ─── */}
-      <section className="py-6 border-b overflow-hidden bg-black/40" style={{ borderColor: BORDER }}>
+      <section className="py-6 overflow-hidden bg-black/40">
         <div className="flex items-center gap-2 px-6 mb-3 mx-auto max-w-7xl">
           <span className="text-[10px] font-black tracking-widest text-[#FACC15]">PARTNER CLUBS</span>
           <span className="h-px flex-1 bg-white/10" />
@@ -654,7 +654,7 @@ export function HyperPokerLanding() {
       </section>
 
       {/* ─── 9. 5大特徴 SECTIONS (01〜05) WITH IMAGE MOCKUP ─── */}
-      <section className="py-16 border-b" style={{ borderColor: BORDER }}>
+      <section className="py-16">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 space-y-20">
           {[
             {
@@ -722,7 +722,7 @@ export function HyperPokerLanding() {
       </section>
 
       {/* ─── 10. FAQ ACCORDION ─── */}
-      <section className="py-14 border-b" style={{ borderColor: BORDER }}>
+      <section className="py-14">
         <div className="mx-auto max-w-4xl px-4 sm:px-6">
           <div className="text-center mb-10">
             <p className="text-[10px] font-black tracking-widest text-[#FACC15]">FAQ · よくある質問</p>
