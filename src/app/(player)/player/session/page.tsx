@@ -231,8 +231,20 @@ export default function SessionIndexPage() {
                 <span className="tabular-nums">稼働 {formatMinutes(s.totalPlayMinutes ?? 0)}</span>
                 <span className="tabular-nums">休憩 {formatMinutes(s.totalBreakMinutes ?? 0)}</span>
               </div>
-              <div className="mt-2 text-[12px] tabular-nums" style={{ color: INK, opacity: 0.55 }}>
-                開始 {formatJst(s.startedAt)} ／ 終了 {s.endedAt ? formatJst(s.endedAt) : "-"}
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t pt-3" style={{ borderColor: `${BORDER}44` }}>
+                <div className="text-[12px] tabular-nums" style={{ color: INK, opacity: 0.55 }}>
+                  開始 {formatJst(s.startedAt)} ／ 終了 {s.endedAt ? formatJst(s.endedAt) : "-"}
+                </div>
+                {!s.events[0] && (
+                  <button
+                    type="button"
+                    onClick={() => openCorrectionRequest(s)}
+                    className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-bold transition-all hover:scale-105 shadow-sm"
+                    style={{ borderColor: "rgba(250, 204, 21, 0.4)", color: "#FACC15", background: "rgba(250, 204, 21, 0.08)" }}
+                  >
+                    <span>✏️ 開始・休憩・終了時刻の修正依頼</span>
+                  </button>
+                )}
               </div>
 
               {s.events[0] && (
