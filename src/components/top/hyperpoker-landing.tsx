@@ -306,70 +306,22 @@ export function HyperPokerLanding() {
             </p>
           </div>
 
-          {/* 検索フィルターボックス */}
-          <div className="mt-10 rounded-2xl border p-4 sm:p-6 backdrop-blur-xl shadow-2xl shadow-yellow-500/10 transition-all hover:border-yellow-400/60" style={{ borderColor: `${YELLOW}55`, background: "rgba(20, 23, 28, 0.88)" }}>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
-              <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-gray-400 mb-1.5">
-                  都市
-                </label>
-                <select
-                  value={selectedCity}
-                  onChange={(e) => setSelectedCity(e.target.value)}
-                  className="w-full rounded-xl border bg-black/70 px-3 py-2.5 text-xs font-bold text-white focus:outline-none focus:ring-2 focus:ring-yellow-400"
-                  style={{ borderColor: BORDER }}
-                >
-                  <option value="すべて">すべて (全エリア)</option>
-                  <option value="マニラ">マニラ (フィリピン)</option>
-                  <option value="台北">台北 (台湾)</option>
-                  <option value="ソウル">ソウル (韓国)</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-gray-400 mb-1.5">
-                  日付
-                </label>
-                <select
-                  value={selectedDate}
-                  onChange={(e) => setSelectedDate(e.target.value)}
-                  className="w-full rounded-xl border bg-black/70 px-3 py-2.5 text-xs font-bold text-white focus:outline-none focus:ring-2 focus:ring-yellow-400"
-                  style={{ borderColor: BORDER }}
-                >
-                  <option value="今日">今日</option>
-                  <option value="明日">明日</option>
-                  <option value="今週末">今週末</option>
-                  <option value="指定なし">指定なし</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-gray-400 mb-1.5">
-                  バイイン / レート
-                </label>
-                <select
-                  value={selectedBuyin}
-                  onChange={(e) => setSelectedBuyin(e.target.value)}
-                  className="w-full rounded-xl border bg-black/70 px-3 py-2.5 text-xs font-bold text-white focus:outline-none focus:ring-2 focus:ring-yellow-400"
-                  style={{ borderColor: BORDER }}
-                >
-                  <option value="指定なし">指定なし</option>
-                  <option value="low">低レート (50/100 PHP〜)</option>
-                  <option value="mid">中レート (100/200 PHP〜)</option>
-                  <option value="high">高レート (High Roller)</option>
-                </select>
-              </div>
-
-              <div className="flex items-end">
-                <button
-                  type="button"
-                  className="w-full rounded-xl py-3 text-xs font-black text-black transition-all hover:brightness-110 active:scale-95 shadow-lg shadow-yellow-500/25"
-                  style={{ background: YELLOW }}
-                >
-                  検索する ({filteredGames.length}件)
-                </button>
-              </div>
-            </div>
+          {/* 新規登録 / ログイン 2大アクションボタン */}
+          <div className="mt-10 flex flex-col sm:flex-row items-center justify-center gap-4 max-w-md mx-auto">
+            <Link
+              href="/signup"
+              className="w-full sm:w-1/2 text-center rounded-2xl py-4 px-6 text-sm font-black text-black transition-all hover:scale-105 active:scale-95 shadow-xl shadow-yellow-500/25 border"
+              style={{ background: YELLOW, borderColor: YELLOW }}
+            >
+              新規登録 (SIGN UP)
+            </Link>
+            <Link
+              href="/login"
+              className="w-full sm:w-1/2 text-center rounded-2xl py-4 px-6 text-sm font-black text-white transition-all hover:scale-105 active:scale-95 backdrop-blur-xl border hover:bg-white/10"
+              style={{ borderColor: `${YELLOW}66`, background: "rgba(20, 23, 28, 0.85)" }}
+            >
+              ログイン (LOGIN)
+            </Link>
           </div>
         </div>
       </section>
@@ -380,12 +332,12 @@ export function HyperPokerLanding() {
           <span className="text-[10px] font-black tracking-widest text-[#FACC15]">PARTNER CLUBS</span>
           <span className="h-px flex-1 bg-white/10" />
         </div>
-        <div className="relative flex overflow-x-hidden">
-          <div className="animate-marquee flex items-center gap-6 whitespace-nowrap py-2">
-            {[...PARTNERS, ...PARTNERS].map((p, i) => (
-              <span key={i} className="inline-flex items-center gap-2 rounded-xl border px-5 py-2 text-xs font-extrabold text-white shadow-sm transition-all hover:border-yellow-400/60" style={{ borderColor: BORDER, background: "rgba(20,23,28,0.85)" }}>
+        <div className="relative flex w-full overflow-hidden">
+          <div className="animate-marquee flex shrink-0 items-center gap-6 whitespace-nowrap py-2">
+            {[...PARTNERS, ...PARTNERS, ...PARTNERS].map((p, i) => (
+              <span key={i} className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-xl border px-5 py-2 text-xs font-extrabold text-white shadow-sm transition-all hover:border-yellow-400/60" style={{ borderColor: BORDER, background: "rgba(20,23,28,0.85)" }}>
                 <span className="text-yellow-400">♠️</span>
-                <span>{p}</span>
+                <span className="whitespace-nowrap">{p}</span>
               </span>
             ))}
           </div>

@@ -49,8 +49,11 @@
 
 .animate-marquee {
   display: flex;
+  flex-wrap: nowrap;
+  white-space: nowrap;
   width: max-content;
-  animation: marquee 20s linear infinite;
+  will-change: transform;
+  animation: marquee 25s linear infinite;
 }
 
 .animate-marquee:hover {
