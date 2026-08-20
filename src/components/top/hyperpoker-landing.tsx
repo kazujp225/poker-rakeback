@@ -178,10 +178,10 @@ export function HyperPokerLanding() {
             </span>
             <div>
               <div className="text-[9px] font-black tracking-[0.2em] text-[#FACC15]">
-                POKER BANANA × HYPERPOKER
+                POKER BANANA
               </div>
               <div className="text-base font-extrabold tracking-tight text-white" style={headingEn}>
-                HYPER POKER PLATFORM
+                POKER BANANA PLATFORM
               </div>
             </div>
           </Link>
@@ -473,7 +473,7 @@ export function HyperPokerLanding() {
             {
               no: "05",
               title: "ランキング、出資者や見込みの生徒に見せられる",
-              desc: "月間 / 年間リーダーボード、アジア・都市別ランキングを HPP（HyperPoker Points）で集計、戦績は公開検証可能。スポンサー探し・生徒募集・個人ブランディングに、HyperPoker プロフィールはあなたのポーカー版 LinkedIn。",
+              desc: "月間 / 年間リーダーボード、アジア・都市別ランキングを PBP（Poker Banana Points）で集計、戦績は公開検証可能。スポンサー探し・生徒募集・個人ブランディングに、POKER BANANA プロフィールはあなたのポーカー版 LinkedIn。",
               tags: ["公開戦績", "出資者フレンドリー", "生徒募集", "ソーシャルプルーフ"],
             },
           ].map((item, idx) => (
@@ -504,7 +504,7 @@ export function HyperPokerLanding() {
         <div className="mx-auto max-w-7xl px-4 sm:px-6 text-center">
           <p className="text-[10px] font-black tracking-widest text-[#FACC15]">PARTNERS · パートナー</p>
           <h2 className="mt-1 text-2xl font-black text-white sm:text-3xl">
-            これらのクラブはすでに HyperPoker を導入
+            これらのクラブはすでに POKER BANANA を導入
           </h2>
           <p className="mt-2 text-xs text-gray-400 max-w-xl mx-auto">
             連携クラブは運営効率を大きく高め、人件費を大幅に削減。提携リストは拡大中。
@@ -535,17 +535,17 @@ export function HyperPokerLanding() {
               {
                 name: "Ray Yen",
                 tag: "@playraygun0920",
-                text: "自動スケジュールが最高。毎週火木 19:00 のターボで、HyperPoker が席を確保し、埋まったら早めに来るよう通知してくれる。3か月ノーノーショー、クラブのオーナーに覚えられた。",
+                text: "自動スケジュールが最高。毎週火木 19:00 のターボで、POKER BANANA が席を確保し、埋まったら早めに来るよう通知してくれる。3か月ノーノーショー、クラブのオーナーに覚えられた。",
               },
               {
                 name: "Charlie Chao",
                 tag: "@charlie_chao",
-                text: "グループチャットで卓を探す必要はもうない。HyperPoker なら 30秒で予約完了。先週末は 6BET で2戦、卓状況はリアルタイム同期。",
+                text: "グループチャットで卓を探す必要はもうない。POKER BANANA なら 30秒で予約完了。先週末は 6BET で2戦、卓状況はリアルタイム同期。",
               },
               {
                 name: "Yi-Pin Chang",
                 tag: "@pingz1018",
-                text: "HyperPoker の使い勝手が本当に気に入っています。予約が速く、テーブル状況もリアルタイムで共有され、各クラブのトーナメント情報がまとまっているので探し回らなくてもすぐ見つかります。",
+                text: "POKER BANANA の使い勝手が本当に気に入っています。予約が速く、テーブル状況もリアルタイムで共有され、各クラブのトーナメント情報がまとまっているので探し回らなくてもすぐ見つかります。",
               },
             ].map((rev, i) => (
               <div key={i} className="rounded-2xl border p-5 space-y-3" style={{ borderColor: BORDER, background: "rgba(20,23,28,0.7)" }}>
@@ -566,7 +566,7 @@ export function HyperPokerLanding() {
           <div className="text-center mb-10">
             <p className="text-[10px] font-black tracking-widest text-[#FACC15]">FAQ · よくある質問</p>
             <h2 className="mt-1 text-2xl font-black text-white sm:text-3xl">
-              HyperPoker に関するご質問
+              POKER BANANA に関するご質問
             </h2>
           </div>
 
@@ -600,7 +600,7 @@ export function HyperPokerLanding() {
             <Link href="/login" className="text-gray-300 font-bold hover:underline">ログイン</Link>
             <Link href="/design-selector" className="text-gray-400 hover:underline">🎨 デザイン選択</Link>
           </div>
-          <p>© 2026 POKER BANANA × HYPERPOKER. All rights reserved.</p>
+          <p>© 2026 POKER BANANA. All rights reserved.</p>
         </div>
       </footer>
     </div>

@@ -48,7 +48,7 @@ type DesignSystem = {
 const DESIGNS: DesignSystem[] = [
   {
     id: "hyper-gold", number: "01", name: "Hyper Gold", shortName: "HYPER GOLD",
-    description: "HyperPokerのような黒い舞台に、王道のゴールドを一本通す案。大きな見出しと情報カードが最も映える本命。",
+    description: "POKER BANANAのような黒い舞台に、王道のゴールドを一本通す案。大きな見出しと情報カードが最も映える本命。",
     bestFor: "ブランドの第一候補・ホーム画面", tags: ["王道ゴールド", "黒ベース", "本命"],
     bg: "#050505", surface: "#0D0D0D", surfaceRaised: "#171717",
     text: "#FFFDF2", muted: "#A7A28F", accent: "#F5C542", accent2: "#FFE58A",
@@ -1241,7 +1241,7 @@ export default function DesignSelectorContent() {
         <aside className="border-b border-white/10 bg-[#0E1116] p-4 lg:sticky lg:top-0 lg:h-[calc(100vh-73px)] lg:overflow-y-auto lg:border-b-0 lg:border-r sm:p-5">
           <div className="rounded-[5px] border border-white/10 bg-[#141820] p-4">
             <div className="text-[11px] font-black tracking-[0.16em] text-[#F5C542]">01 / DESIGN DIRECTION</div>
-            <h2 className="mt-2 text-[18px] font-black text-white">HyperPokerを参考にした黒×黄色の10案</h2>
+            <h2 className="mt-2 text-[18px] font-black text-white">POKER BANANAを参考にした黒×黄色の10案</h2>
             <p className="mt-2 text-[12px] leading-5 text-[#CCCCCC]">モバイル3画面 + PC管理画面2画面でプレビューできます。</p>
           </div>
 
