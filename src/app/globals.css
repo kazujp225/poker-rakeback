@@ -47,6 +47,16 @@
   100% { transform: translateX(-50%); }
 }
 
+@keyframes scanBeam {
+  0% { top: 0%; opacity: 0.8; }
+  50% { top: 95%; opacity: 1; }
+  100% { top: 0%; opacity: 0.8; }
+}
+
+.animate-scanBeam {
+  animation: scanBeam 1.5s ease-in-out infinite;
+}
+
 .animate-marquee {
   display: flex;
   flex-wrap: nowrap;
