@@ -36,206 +36,210 @@ const REGION_OPTIONS = [
 function SeatSelectionDemo() {
   const [stage, setStage] = useState<"selecting" | "active">("selecting");
   const [selectedSeat, setSelectedSeat] = useState<number | null>(null);
-  const [cursorState, setCursorState] = useState<{ x: number; y: number; click: boolean; opacity: number }>({
-    x: 240,
-    y: 40,
+  const [btnPressed, setBtnPressed] = useState(false);
+  const [cursorState, setCursorState] = useState<{ top: string; left: string; click: boolean; opacity: number }>({
+    top: "10%",
+    left: "50%",
     click: false,
     opacity: 0,
   });
 
   useEffect(() => {
-    let timer1: NodeJS.Timeout;
-    let timer2: NodeJS.Timeout;
-    let timer3: NodeJS.Timeout;
-    let timer4: NodeJS.Timeout;
-    let timer5: NodeJS.Timeout;
-    let timer6: NodeJS.Timeout;
+    let t1: NodeJS.Timeout, t2: NodeJS.Timeout, t3: NodeJS.Timeout, t4: NodeJS.Timeout, t5: NodeJS.Timeout, t6: NodeJS.Timeout;
 
     const runLoop = () => {
       setStage("selecting");
       setSelectedSeat(null);
-      setCursorState({ x: 240, y: 40, click: false, opacity: 1 });
+      setBtnPressed(false);
+      setCursorState({ top: "10%", left: "50%", click: false, opacity: 0 });
 
-      // 1. カーソルが #5 席にスムーズ移動
-      timer1 = setTimeout(() => {
-        setCursorState({ x: 160, y: 220, click: false, opacity: 1 });
-      }, 800);
+      // 1. カーソル出現 & #5席の直上にスムーズ移動
+      t1 = setTimeout(() => {
+        setCursorState({ top: "54%", left: "50%", click: false, opacity: 1 });
+      }, 500);
 
-      // 2. #5 席をタップ！
-      timer2 = setTimeout(() => {
-        setCursorState({ x: 160, y: 220, click: true, opacity: 1 });
+      // 2. 5番席の真上でクリック！(同時に5番席が赤く点灯)
+      t2 = setTimeout(() => {
+        setCursorState({ top: "54%", left: "50%", click: true, opacity: 1 });
         setSelectedSeat(5);
-      }, 1600);
+      }, 1500);
 
-      // 3. タップ解除 & カーソルが Start Session ボタンへ移動
-      timer3 = setTimeout(() => {
-        setCursorState({ x: 160, y: 285, click: false, opacity: 1 });
+      // 3. クリック解除 & Start Sessionボタンへ移動
+      t3 = setTimeout(() => {
+        setCursorState({ top: "67%", left: "50%", click: false, opacity: 1 });
       }, 2100);
 
-      // 4. Start Session ボタンをタップ！
-      timer4 = setTimeout(() => {
-        setCursorState({ x: 160, y: 285, click: true, opacity: 1 });
+      // 4. Start Sessionボタンをクリック！
+      t4 = setTimeout(() => {
+        setCursorState({ top: "67%", left: "50%", click: true, opacity: 1 });
+        setBtnPressed(true);
       }, 2800);
 
-      // 5. 稼働中アクティブ画面 (3枚目のスクショ) に切り替え！
-      timer5 = setTimeout(() => {
+      // 5. 3枚目スクショのアクティブ稼働画面へ切り替え！
+      t5 = setTimeout(() => {
         setStage("active");
-        setCursorState({ x: 160, y: 285, click: false, opacity: 0 });
-      }, 3300);
+        setCursorState({ top: "67%", left: "50%", click: false, opacity: 0 });
+      }, 3400);
 
-      // 6. 7秒後にリセットして最初から繰り返しデモ
-      timer6 = setTimeout(() => {
+      // 6. 7.5秒後に自動ループ再生
+      t6 = setTimeout(() => {
         runLoop();
-      }, 7500);
+      }, 7800);
     };
 
     runLoop();
 
     return () => {
-      clearTimeout(timer1);
-      clearTimeout(timer2);
-      clearTimeout(timer3);
-      clearTimeout(timer4);
-      clearTimeout(timer5);
-      clearTimeout(timer6);
+      clearTimeout(t1); clearTimeout(t2); clearTimeout(t3); clearTimeout(t4); clearTimeout(t5); clearTimeout(t6);
     };
   }, []);
 
   return (
-    <div className="relative w-full max-w-sm mx-auto rounded-3xl border border-white/15 bg-[#0B0E11] p-4 shadow-2xl overflow-hidden min-h-[360px] flex flex-col justify-between select-none">
-      {stage === "selecting" ? (
-        <div className="relative w-full h-full flex flex-col justify-between space-y-3 animate-fadeIn">
-          {/* Header Card (1/2 NL 200 PHP) */}
-          <div className="rounded-xl border border-red-900/60 bg-[#12161F] p-3 text-left">
-            <div className="text-sm font-black text-white">1/2 NL</div>
-            <div className="text-[10px] text-gray-400 font-mono">200 PHP</div>
-          </div>
+    /* 📱 リアルなスマホ（iPhone風）フレーム構造 */
+    <div className="relative w-full max-w-[320px] mx-auto rounded-[36px] border-[7px] border-[#222731] bg-[#0b0e11] p-3.5 shadow-2xl overflow-hidden select-none ring-1 ring-white/10">
+      {/* スマホ上部ノッチ (ダイナミックアイランド) */}
+      <div className="w-20 h-3.5 bg-black rounded-full mx-auto mb-2 flex items-center justify-center border border-white/5 z-40 relative">
+        <div className="w-2.5 h-2.5 bg-[#111] rounded-full mr-2" />
+        <div className="w-1.5 h-1.5 bg-[#0a1a2f] rounded-full" />
+      </div>
 
-          <div className="text-left text-[11px] font-bold text-red-500 tracking-wide">
-            Seat Number *
-          </div>
-
-          {/* 2枚目スクショ完全再現の小ぶりで綺麗なポーカーテーブル (高さ250px) */}
-          <div className="relative w-full h-[250px] rounded-2xl bg-[#0b0e11] border border-white/10 p-3 overflow-hidden my-1 flex items-center justify-center">
-            {/* 中央の楕円テーブルフェルト (2枚目スクショ同一カラー・比率) */}
-            <div
-              className="absolute rounded-[100%] border border-[#254538] bg-[#0e221b] shadow-2xl flex items-center justify-center"
-              style={{ top: "22%", left: "18%", width: "64%", height: "56%" }}
-            >
-              {/* テーブル中央ロゴ */}
-              <div className="text-[10px] font-black text-[#1b3d30] tracking-[0.25em] font-mono select-none">
-                POKER BANANA
-              </div>
+      {/* スマホ画面内部コンテンツ */}
+      <div className="relative min-h-[360px] flex flex-col justify-between overflow-hidden">
+        {stage === "selecting" ? (
+          <div className="relative w-full h-full flex flex-col justify-between space-y-2.5 animate-fadeIn">
+            {/* Header Card (1/2 NL 200 PHP) */}
+            <div className="rounded-xl border border-red-900/60 bg-[#12161F] p-2.5 text-left">
+              <div className="text-xs font-black text-white">1/2 NL</div>
+              <div className="text-[10px] text-gray-400 font-mono">200 PHP</div>
             </div>
 
-            {/* ディーラーボタン D (上部中央) */}
-            <div
-              className="absolute z-10 -translate-x-1/2 -translate-y-1/2 w-6 h-6 rounded-full flex items-center justify-center text-[9px] font-black bg-[#3a3218] text-[#d4af37] border border-[#6b5821] shadow-md"
-              style={{ top: "6%", left: "50%" }}
-            >
-              D
+            <div className="text-left text-[10px] font-bold text-red-500 tracking-wide pl-1">
+              Seat Number *
             </div>
 
-            {/* 2枚目スクショ完全同一配置の 9つの席ノード */}
-            {[
-              { seatNo: 1, top: 8, left: 68 },
-              { seatNo: 2, top: 36, left: 88 },
-              { seatNo: 3, top: 66, left: 88 },
-              { seatNo: 4, top: 92, left: 72 },
-              { seatNo: 5, top: 92, left: 50 }, // Target seat
-              { seatNo: 6, top: 92, left: 28 },
-              { seatNo: 7, top: 66, left: 12 },
-              { seatNo: 8, top: 36, left: 12 },
-              { seatNo: 9, top: 8, left: 32 },
-            ].map((seat) => {
-              const isSelected = selectedSeat === seat.seatNo;
-              return (
-                <div
-                  key={seat.seatNo}
-                  className={`absolute z-10 -translate-x-1/2 -translate-y-1/2 w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold transition-all duration-300 shadow-md ${
-                    isSelected
-                      ? "bg-[#E8192C] text-white ring-4 ring-red-500/50 scale-110 shadow-lg shadow-red-600/60 font-black"
-                      : "bg-[#161a22] text-gray-300 border border-[#2c3340]"
-                  }`}
-                  style={{ top: `${seat.top}%`, left: `${seat.left}%` }}
-                >
-                  {seat.seatNo}
+            {/* 2枚目スクショ完全再現の小ぶりで綺麗なポーカーテーブル (高さ210px) */}
+            <div className="relative w-full h-[210px] rounded-2xl bg-[#0b0e11] p-1 overflow-hidden my-0.5 flex items-center justify-center">
+              {/* 中央の楕円テーブルフェルト */}
+              <div
+                className="absolute rounded-[100%] border border-[#254538] bg-[#0e221b] shadow-xl flex items-center justify-center"
+                style={{ top: "20%", left: "16%", width: "68%", height: "60%" }}
+              >
+                <div className="text-[9px] font-black text-[#1b3d30] tracking-[0.2em] font-mono select-none">
+                  POKER BANANA
                 </div>
-              );
-            })}
-          </div>
-
-          {/* Start Session Button (2枚目スクショ完全再現) */}
-          <button
-            type="button"
-            className={`w-full rounded-2xl py-3.5 text-sm font-black text-white transition-all duration-200 ${
-              selectedSeat === 5
-                ? "bg-red-600 shadow-lg shadow-red-600/30 scale-102"
-                : "bg-red-600/80 opacity-70"
-            }`}
-          >
-            Start Session
-          </button>
-        </div>
-      ) : (
-        /* Active Screen (3枚目のスクショ完全再現) */
-        <div className="relative w-full h-full flex flex-col justify-between space-y-4 animate-fadeIn">
-          {/* Top Status Card */}
-          <div className="rounded-2xl border border-white/20 bg-[#161A22] p-4 text-center relative shadow-xl">
-            <div className="flex items-center justify-between">
-              <div>
-                <span className="text-[10px] font-bold text-red-400 block text-left">Status</span>
-                <span className="inline-block rounded-full bg-red-600 px-2.5 py-0.5 text-[10px] font-black text-white shadow-sm mt-0.5">
-                  Active
-                </span>
               </div>
-              <div className="text-right">
-                <span className="text-[10px] font-bold text-red-400 block">Seat</span>
-                <span className="text-lg font-black text-white font-mono">#5</span>
+
+              {/* ディーラーボタン D (上部中央) */}
+              <div
+                className="absolute z-10 -translate-x-1/2 -translate-y-1/2 w-5 h-5 rounded-full flex items-center justify-center text-[8px] font-black bg-[#3a3218] text-[#d4af37] border border-[#6b5821] shadow-md"
+                style={{ top: "6%", left: "50%" }}
+              >
+                D
+              </div>
+
+              {/* 2枚目スクショ完全同一配置の 9つの席ノード */}
+              {[
+                { seatNo: 1, top: 9, left: 68 },
+                { seatNo: 2, top: 36, left: 88 },
+                { seatNo: 3, top: 66, left: 88 },
+                { seatNo: 4, top: 91, left: 72 },
+                { seatNo: 5, top: 91, left: 50 }, // Target seat #5
+                { seatNo: 6, top: 91, left: 28 },
+                { seatNo: 7, top: 66, left: 12 },
+                { seatNo: 8, top: 36, left: 12 },
+                { seatNo: 9, top: 9, left: 32 },
+              ].map((seat) => {
+                const isSelected = selectedSeat === seat.seatNo;
+                return (
+                  <div
+                    key={seat.seatNo}
+                    className={`absolute z-10 -translate-x-1/2 -translate-y-1/2 w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold transition-all duration-200 shadow-md ${
+                      isSelected
+                        ? "bg-[#E8192C] text-white ring-4 ring-red-500/60 scale-110 shadow-lg shadow-red-600/70 font-black animate-pulse"
+                        : "bg-[#161a22] text-gray-300 border border-[#2c3340]"
+                    }`}
+                    style={{ top: `${seat.top}%`, left: `${seat.left}%` }}
+                  >
+                    {seat.seatNo}
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Start Session Button */}
+            <button
+              type="button"
+              className={`w-full rounded-2xl py-3 text-xs font-black text-white transition-all duration-200 ${
+                btnPressed
+                  ? "bg-red-700 scale-95 shadow-inner"
+                  : selectedSeat === 5
+                  ? "bg-[#E8192C] shadow-lg shadow-red-600/40 scale-102"
+                  : "bg-[#E8192C]/80 opacity-80"
+              }`}
+            >
+              Start Session
+            </button>
+          </div>
+        ) : (
+          /* Active Screen (3枚目のスクショ完全再現) */
+          <div className="relative w-full h-full flex flex-col justify-between space-y-3 animate-fadeIn">
+            {/* Top Status Card */}
+            <div className="rounded-2xl border border-white/20 bg-[#161A22] p-3.5 text-center relative shadow-xl">
+              <div className="flex items-center justify-between">
+                <div>
+                  <span className="text-[9px] font-bold text-red-400 block text-left">Status</span>
+                  <span className="inline-block rounded-full bg-[#E8192C] px-2.5 py-0.5 text-[9px] font-black text-white shadow-sm mt-0.5">
+                    Active
+                  </span>
+                </div>
+                <div className="text-right">
+                  <span className="text-[9px] font-bold text-red-400 block">Seat</span>
+                  <span className="text-base font-black text-white font-mono">#5</span>
+                </div>
+              </div>
+
+              <div className="my-2">
+                <span className="text-[9px] text-red-400 font-bold block">Play Time</span>
+                <div className="text-2xl font-black text-white font-mono tracking-wider">00:00</div>
+                <div className="text-[9px] text-gray-400 mt-0.5 font-medium">Total break 0 minutes</div>
+              </div>
+
+              <div className="border-t border-white/10 pt-2 text-[10px] text-gray-300 font-bold space-y-0.5">
+                <div>Resorts World Manila ／ Table 01 ／ 1/2 NL</div>
+                <div className="text-[8px] text-gray-500 font-mono">Start: 08/20 20:12</div>
               </div>
             </div>
 
-            <div className="my-2">
-              <span className="text-[10px] text-red-400 font-bold block">Play Time</span>
-              <div className="text-3xl font-black text-white font-mono tracking-wider">00:00</div>
-              <div className="text-[10px] text-gray-400 mt-0.5 font-medium">Total break 0 minutes</div>
-            </div>
-
-            <div className="border-t border-white/10 pt-2 text-[11px] text-gray-300 font-bold space-y-0.5">
-              <div>Resorts World Manila ／ Table 01 ／ 1/2 NL</div>
-              <div className="text-[9px] text-gray-500 font-mono">Start: 08/20 20:12</div>
-            </div>
-          </div>
-
-          {/* Action Buttons */}
-          <div className="space-y-2">
-            <div className="w-full rounded-full bg-slate-800/90 py-3 text-xs font-bold text-gray-200 text-center shadow-md">
-              take a break
-            </div>
-            <div className="w-full rounded-full border border-red-600/80 bg-transparent py-2.5 text-xs font-bold text-red-500 text-center">
-              end operation
+            {/* Action Buttons */}
+            <div className="space-y-2">
+              <div className="w-full rounded-full bg-slate-800/90 py-2.5 text-[11px] font-bold text-gray-200 text-center shadow-md">
+                take a break
+              </div>
+              <div className="w-full rounded-full border border-red-600/80 bg-transparent py-2 text-[11px] font-bold text-red-500 text-center">
+                end operation
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        )}
 
-      {/* Simulated Finger Pointer Cursor */}
-      <div
-        className="pointer-events-none absolute z-30 transition-all duration-700 ease-out"
-        style={{
-          left: `${cursorState.x}px`,
-          top: `${cursorState.y}px`,
-          opacity: cursorState.opacity,
-          transform: cursorState.click ? "scale(0.85)" : "scale(1)",
-        }}
-      >
-        <div className="relative">
-          <span className="text-2xl drop-shadow-lg filter drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]">
-            👆
-          </span>
-          {cursorState.click && (
-            <span className="absolute -top-1 -left-1 w-8 h-8 rounded-full border-2 border-yellow-400 animate-ping opacity-75" />
-          )}
+        {/* 👆 先端がぴったり5番席・ボタンに重なるように計算されたリアルタッチポインター */}
+        <div
+          className="pointer-events-none absolute z-50 transition-all duration-700 ease-out"
+          style={{
+            top: cursorState.top,
+            left: cursorState.left,
+            opacity: cursorState.opacity,
+            transform: `translate(-15%, -10%) ${cursorState.click ? "scale(0.85)" : "scale(1)"}`,
+          }}
+        >
+          <div className="relative">
+            <span className="text-2xl drop-shadow-[0_4px_8px_rgba(0,0,0,0.9)] filter">
+              👆
+            </span>
+            {cursorState.click && (
+              <span className="absolute -top-2 -left-2 w-7 h-7 rounded-full border-2 border-yellow-400 animate-ping opacity-90" />
+            )}
+          </div>
         </div>
       </div>
     </div>
