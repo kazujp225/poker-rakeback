@@ -504,52 +504,55 @@ export default function SessionStartPage() {
           </div>
 
           <div className="border-t pt-3" style={{ borderColor: `${BORDER}44` }}>
-            <label className="block text-[11px] font-black mb-1.5" style={{ color: PINK }}>
-              ⏰ 稼働開始時刻の調整
-            </label>
+            <div className="flex items-center justify-between mb-1">
+              <label className="text-[11px] font-black" style={{ color: PINK }}>
+                ⏰ 稼働開始時刻の調整 (1分単位)
+              </label>
+              <span className="text-[12px] font-black text-[#93B5FF] tabular-nums">
+                {minutesOffset === 0
+                  ? "現在時刻"
+                  : minutesOffset < 0
+                    ? `${Math.abs(minutesOffset)}分前`
+                    : `${minutesOffset}分後`}
+              </span>
+            </div>
             <p className="text-[11px] opacity-60 mb-3">
-              チェックイン忘れ防止用：現在の前後1時間程度の範囲で開始時刻を調整できます。
+              スライダーを左右にスクロール（ドラッグ）して自由な時間（-60分〜+60分）を指定できます。
             </p>
 
-            {/* クイック切替ボタン */}
-            <div className="flex flex-wrap gap-1.5 mb-3">
-              {[
-                { label: "現在", offset: 0 },
-                { label: "5分前", offset: -5 },
-                { label: "10分前", offset: -10 },
-                { label: "15分前", offset: -15 },
-                { label: "30分前", offset: -30 },
-                { label: "45分前", offset: -45 },
-                { label: "1時間前", offset: -60 },
-              ].map((item) => (
+            {/* スクロール・スライダーUI (1分刻み) */}
+            <div className="px-2 py-3 rounded border" style={{ borderColor: `${BORDER}66`, background: "rgba(0,0,0,0.2)" }}>
+              <input
+                type="range"
+                min={-60}
+                max={60}
+                step={1}
+                value={minutesOffset}
+                onChange={(e) => setMinutesOffset(Number(e.target.value))}
+                className="w-full h-3 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-pink-500"
+              />
+              <div className="flex justify-between text-[10px] opacity-50 mt-2 font-bold">
+                <span>1時間前 (-60分)</span>
                 <button
-                  key={item.offset}
                   type="button"
-                  onClick={() => setMinutesOffset(item.offset)}
-                  className="rounded-full px-3 py-1 text-[11px] font-bold border transition-colors"
-                  style={{
-                    borderColor: minutesOffset === item.offset ? PINK : `${BORDER}88`,
-                    background: minutesOffset === item.offset ? "rgba(232, 25, 44, 0.2)" : "transparent",
-                    color: minutesOffset === item.offset ? "#FFF8F6" : INK,
-                  }}
+                  onClick={() => setMinutesOffset(0)}
+                  className="text-pink-400 font-bold underline cursor-pointer hover:text-pink-300"
                 >
-                  {item.label}
+                  [現在時刻に戻す]
                 </button>
-              ))}
+                <span>1時間後 (+60分)</span>
+              </div>
             </div>
 
-            <div className="rounded border p-3 text-center" style={{ borderColor: `${BORDER}66`, background: "rgba(0,0,0,0.3)" }}>
+            <div className="mt-3 rounded border p-3 text-center" style={{ borderColor: `${BORDER}66`, background: "rgba(0,0,0,0.3)" }}>
               <div className="text-[10px] font-bold opacity-50">設定される開始時刻</div>
-              <div className="text-[20px] font-black text-[#93B5FF] tabular-nums mt-0.5">
+              <div className="text-[22px] font-black text-[#93B5FF] tabular-nums mt-0.5">
                 {new Intl.DateTimeFormat("ja-JP", {
                   hour: "2-digit",
                   minute: "2-digit",
                   second: "2-digit",
                   timeZone: "Asia/Tokyo",
                 }).format(new Date(Date.now() + minutesOffset * 60 * 1000))}
-              </div>
-              <div className="text-[11px] font-bold mt-1 opacity-75">
-                {minutesOffset === 0 ? "（現在時刻即時スタート）" : `${Math.abs(minutesOffset)}分 ${minutesOffset < 0 ? "過去" : "未来"}からスタート`}
               </div>
             </div>
           </div>

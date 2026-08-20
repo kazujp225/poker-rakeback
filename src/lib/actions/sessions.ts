@@ -88,7 +88,7 @@ export async function startSession(
   const requestedStartedAt = new Date(startedAt)
   const nowMs = Date.now()
   const minAllowedMs = nowMs - 90 * 60 * 1000 // 90分前まで許可
-  const maxAllowedMs = nowMs + 30 * 60 * 1000 // 30分後まで許可
+  const maxAllowedMs = nowMs + 90 * 60 * 1000 // 90分後まで許可
 
   if (
     Number.isNaN(requestedStartedAt.getTime()) ||
@@ -97,7 +97,7 @@ export async function startSession(
   ) {
     return {
       success: false,
-      error: "開始時刻は現在時刻の1時間前から30分後の範囲で指定してください",
+      error: "開始時刻は現在時刻の1時間前後（過去・未来1時間）の範囲で指定してください",
     }
   }
 
