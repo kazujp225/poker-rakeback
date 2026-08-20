@@ -62,10 +62,10 @@ export function PlayerFrame({ children }: { children: React.ReactNode }) {
     return () => window.clearInterval(timer);
   }, [activeSession]);
 
-  if (!mounted || isLoading) {
+  if (!mounted) {
     return (
       <div className="min-h-screen flex items-center justify-center" style={{ background: "#0B0E11", color: INK }}>
-        <div className="h-6 w-6 animate-spin rounded-full border-2 border-white/10 border-t-white/60" />
+        <div className="h-6 w-6 animate-spin rounded-full border-2 border-yellow-400/20 border-t-yellow-400" />
       </div>
     );
   }

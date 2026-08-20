@@ -1,5 +1,6 @@
 "use client";
 
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useMockStore } from "@/lib/mock-store/provider";
 import { INK, PINK, BORDER } from "@/lib/theme";
@@ -51,30 +52,21 @@ export default function PlayerHomePage() {
   const { state } = useMockStore();
   const { t, locale } = useI18n();
   const { auth } = state;
+  const [mounted, setMounted] = useState(false);
 
-  if (auth.role !== "player") {
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  if (!mounted) {
     return (
-      <div className="min-h-screen" style={{ background: "#0B0E11", color: INK }}>
-        <div className="mx-auto max-w-[640px] px-4 pt-16 text-center">
-          <div
-            className="rounded-[6px] border p-8"
-            style={{ borderColor: BORDER, background: "transparent" }}
-          >
-            <p className="text-[14px] font-bold mb-4">{t("login_required")}</p>
-            <Link
-              href="/login"
-              className="inline-flex h-11 items-center justify-center rounded-full border px-6 text-[12px] font-black tracking-[0.1em]"
-              style={{ background: PINK, color: "#FFF8F6", borderColor: BORDER }}
-            >
-              {t("login").toUpperCase()}
-            </Link>
-          </div>
-        </div>
+      <div className="min-h-screen flex items-center justify-center" style={{ background: "#0B0E11", color: INK }}>
+        <div className="h-6 w-6 animate-spin rounded-full border-2 border-yellow-400/20 border-t-yellow-400" />
       </div>
     );
   }
 
-  const playerId = auth.role === "player" ? auth.playerId : state.players[0]?.id;
+  const playerId = auth.role === "player" ? auth.playerId : (state.players[0]?.id ?? "p-1");
   const player = state.players.find((p) => p.id === playerId) ?? state.players[0];
 
   const active = getActiveSessionOfPlayer(state, playerId);
