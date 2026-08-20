@@ -1472,15 +1472,61 @@ export async function getApprovedRoomsForPlayer(playerId: string) {
       playerId,
       adminStatus: "approved",
     },
-    select: { countryId: true },
+    include: {
+      promotion: {
+        select: {
+          targetAllRooms: true,
+          targetRoomIds: true,
+        },
+      },
+    },
   })
 
-  const countryIds = [...new Set(approvals.map((approval) => approval.countryId))]
-  return db.pokerRoom.findMany({
-    where: { countryId: { in: countryIds }, status: "active" },
+  if (approvals.length === 0) {
+    return []
+  }
+
+  // 1. targetAllRooms: true のプロモが1つでもあれば、全アクティブ店舗を返す
+  const hasAllRoomsPromo = approvals.some((app) => app.promotion?.targetAllRooms)
+  if (hasAllRoomsPromo) {
+    return db.pokerRoom.findMany({
+      where: { status: "active" },
+      include: { country: true },
+      orderBy: { name: "asc" },
+    })
+  }
+
+  // 2. targetRoomIds で指定された店舗IDを集約
+  const specificRoomIds = [
+    ...new Set(approvals.flatMap((app) => app.promotion?.targetRoomIds ?? [])),
+  ]
+
+  // 3. 申込の countryId から紐づく国IDを集約
+  const countryIds = [...new Set(approvals.map((app) => app.countryId).filter(Boolean))]
+
+  // 指定店舗または国の店舗を検索
+  const rooms = await db.pokerRoom.findMany({
+    where: {
+      status: "active",
+      OR: [
+        ...(specificRoomIds.length > 0 ? [{ id: { in: specificRoomIds } }] : []),
+        ...(countryIds.length > 0 ? [{ countryId: { in: countryIds } }] : []),
+      ],
+    },
     include: { country: true },
     orderBy: { name: "asc" },
   })
+
+  // もし上の検索で結果が得られなかった場合のフォールバック（例：日本の国コード等で店舗が存在しないが承認プロモはある場合）
+  if (rooms.length === 0) {
+    return db.pokerRoom.findMany({
+      where: { status: "active" },
+      include: { country: true },
+      orderBy: { name: "asc" },
+    })
+  }
+
+  return rooms
 }
 
 /** アクティブな国一覧 */
