@@ -51,6 +51,10 @@ export default function SessionStartPage() {
   const [myPromotions, setMyPromotions] = useState<MyPromoApp[]>([]);
   const [selectedPromoId, setSelectedPromoId] = useState("");
 
+  // 稼働開始ダイアログ & 時間調整
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [minutesOffset, setMinutesOffset] = useState<number>(0);
+
   // 選択状態
   const [countryId, setCountryId] = useState("");
   const [roomId, setRoomId] = useState("");
@@ -183,7 +187,7 @@ export default function SessionStartPage() {
     );
   }
 
-  async function submit(e: React.FormEvent) {
+  function handleFormSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!roomId || !tableId || seatNo === null) {
       toast("店舗・テーブル・席を選択してください", "danger");
@@ -193,21 +197,31 @@ export default function SessionStartPage() {
       toast("選択したテーブルに固定レートが設定されていません", "danger");
       return;
     }
+    setMinutesOffset(0);
+    setConfirmOpen(true);
+  }
+
+  async function executeStartSession() {
+    if (!roomId || !tableId || seatNo === null) return;
     setIsSubmitting(true);
+    const targetDate = new Date(Date.now() + minutesOffset * 60 * 1000);
+
     const result = await startSession({
       roomId,
       tableId,
       seatNo,
-      startedAt: new Date().toISOString(),
+      startedAt: targetDate.toISOString(),
     });
     setIsSubmitting(false);
 
     if (result.success) {
+      setConfirmOpen(false);
       toast("稼働を開始しました", "success");
       router.push("/player/session/active");
     } else {
       toast(result.error, "danger");
       if (result.error.includes("使用中") || result.error.includes("重複")) {
+        setConfirmOpen(false);
         const occupied = await refreshOccupiedSeats();
         const target = occupied.find(
           (item) => item.tableId === tableId && item.seatNo === seatNo,
@@ -249,7 +263,7 @@ export default function SessionStartPage() {
         className="rounded-[6px] border px-6 py-8 max-w-[560px]"
         style={{ borderColor: BORDER, background: "transparent" }}
       >
-        <form onSubmit={submit} className="space-y-5">
+        <form onSubmit={handleFormSubmit} className="space-y-5">
           {/* 稼働種別の選択（一番最初の選択肢） */}
           <div className="rounded-[6px] border p-4" style={{ borderColor: `${BORDER}88`, background: "rgba(255,255,255,0.02)" }}>
             <label className="text-[10px] font-black tracking-[0.18em] mb-2 block" style={{ color: PINK }}>
@@ -438,6 +452,109 @@ export default function SessionStartPage() {
           </button>
         </form>
       </div>
+
+      {/* 稼働開始確認・時間調整モーダル */}
+      <Modal
+        open={confirmOpen}
+        onClose={() => {
+          if (!isSubmitting) setConfirmOpen(false);
+        }}
+        title="稼働開始の確認"
+        footer={
+          <div className="flex items-center justify-end gap-3 w-full">
+            <button
+              type="button"
+              className="rounded-full border px-5 py-2 text-[13px] font-bold"
+              style={{ borderColor: BORDER, background: "transparent", color: INK }}
+              onClick={() => setConfirmOpen(false)}
+              disabled={isSubmitting}
+            >
+              キャンセル
+            </button>
+            <button
+              type="button"
+              className="rounded-full border px-6 py-2.5 text-[13px] font-black disabled:opacity-50"
+              style={{ borderColor: BORDER, background: PINK, color: "#FFF8F6" }}
+              onClick={executeStartSession}
+              disabled={isSubmitting}
+            >
+              {isSubmitting ? "開始処理中..." : "この時刻で稼働開始"}
+            </button>
+          </div>
+        }
+      >
+        <div className="space-y-4 text-[13px]">
+          <div className="rounded border p-3 space-y-1.5" style={{ borderColor: `${BORDER}66`, background: "rgba(255,255,255,0.02)" }}>
+            <div className="flex justify-between text-[12px]">
+              <span className="opacity-60">ポーカールーム:</span>
+              <span className="font-bold text-[#E5E7EB]">{selectedRoom?.name ?? "-"}</span>
+            </div>
+            <div className="flex justify-between text-[12px]">
+              <span className="opacity-60">座席:</span>
+              <span className="font-bold text-[#E5E7EB]">
+                {selectedTable?.name ?? "-"} ／ 席 #{seatNo ?? "-"}
+              </span>
+            </div>
+            <div className="flex justify-between text-[12px]">
+              <span className="opacity-60">適用レート:</span>
+              <span className="font-bold text-[#93B5FF]">
+                {selectedRate?.label ?? "-"} ({selectedRate?.amountMinor.toLocaleString()} {selectedRate?.currencyCode})
+              </span>
+            </div>
+          </div>
+
+          <div className="border-t pt-3" style={{ borderColor: `${BORDER}44` }}>
+            <label className="block text-[11px] font-black mb-1.5" style={{ color: PINK }}>
+              ⏰ 稼働開始時刻の調整
+            </label>
+            <p className="text-[11px] opacity-60 mb-3">
+              チェックイン忘れ防止用：現在の前後1時間程度の範囲で開始時刻を調整できます。
+            </p>
+
+            {/* クイック切替ボタン */}
+            <div className="flex flex-wrap gap-1.5 mb-3">
+              {[
+                { label: "現在", offset: 0 },
+                { label: "5分前", offset: -5 },
+                { label: "10分前", offset: -10 },
+                { label: "15分前", offset: -15 },
+                { label: "30分前", offset: -30 },
+                { label: "45分前", offset: -45 },
+                { label: "1時間前", offset: -60 },
+              ].map((item) => (
+                <button
+                  key={item.offset}
+                  type="button"
+                  onClick={() => setMinutesOffset(item.offset)}
+                  className="rounded-full px-3 py-1 text-[11px] font-bold border transition-colors"
+                  style={{
+                    borderColor: minutesOffset === item.offset ? PINK : `${BORDER}88`,
+                    background: minutesOffset === item.offset ? "rgba(232, 25, 44, 0.2)" : "transparent",
+                    color: minutesOffset === item.offset ? "#FFF8F6" : INK,
+                  }}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="rounded border p-3 text-center" style={{ borderColor: `${BORDER}66`, background: "rgba(0,0,0,0.3)" }}>
+              <div className="text-[10px] font-bold opacity-50">設定される開始時刻</div>
+              <div className="text-[20px] font-black text-[#93B5FF] tabular-nums mt-0.5">
+                {new Intl.DateTimeFormat("ja-JP", {
+                  hour: "2-digit",
+                  minute: "2-digit",
+                  second: "2-digit",
+                  timeZone: "Asia/Tokyo",
+                }).format(new Date(Date.now() + minutesOffset * 60 * 1000))}
+              </div>
+              <div className="text-[11px] font-bold mt-1 opacity-75">
+                {minutesOffset === 0 ? "（現在時刻即時スタート）" : `${Math.abs(minutesOffset)}分 ${minutesOffset < 0 ? "過去" : "未来"}からスタート`}
+              </div>
+            </div>
+          </div>
+        </div>
+      </Modal>
 
       <Modal
         open={conflictTarget !== null}

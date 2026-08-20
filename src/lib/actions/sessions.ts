@@ -86,11 +86,22 @@ export async function startSession(
 
   let playerId: string
   const requestedStartedAt = new Date(startedAt)
-  const effectiveStartedAt =
-    user.role === "player" ? new Date() : requestedStartedAt
-  if (requestedStartedAt.getTime() > Date.now() + 60_000) {
-    return { success: false, error: "開始時刻は現在時刻以前にしてください" }
+  const nowMs = Date.now()
+  const minAllowedMs = nowMs - 90 * 60 * 1000 // 90分前まで許可
+  const maxAllowedMs = nowMs + 30 * 60 * 1000 // 30分後まで許可
+
+  if (
+    Number.isNaN(requestedStartedAt.getTime()) ||
+    requestedStartedAt.getTime() < minAllowedMs ||
+    requestedStartedAt.getTime() > maxAllowedMs
+  ) {
+    return {
+      success: false,
+      error: "開始時刻は現在時刻の1時間前から30分後の範囲で指定してください",
+    }
   }
+
+  const effectiveStartedAt = requestedStartedAt
 
   if (user.role === "player") {
     playerId = user.id
