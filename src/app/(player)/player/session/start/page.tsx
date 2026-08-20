@@ -43,6 +43,7 @@ export default function SessionStartPage() {
   const [roomId, setRoomId] = useState("");
   const [tableId, setTableId] = useState("");
   const [seatNo, setSeatNo] = useState<number | null>(null);
+  const [selectedRateId, setSelectedRateId] = useState("");
 
   const playerId = sessionData?.user?.id ?? "";
 
@@ -83,6 +84,7 @@ export default function SessionStartPage() {
       setOccupiedSeats(occupied);
       setTableId("");
       setSeatNo(null);
+      setSelectedRateId("");
     });
   }, [roomId]);
 
@@ -107,9 +109,14 @@ export default function SessionStartPage() {
   );
 
   const selectedTable = tables.find((t) => t.id === tableId);
-  const selectedRate = selectedTable?.rateOption?.status === "active"
-    ? selectedTable.rateOption
-    : null;
+  // 複数レート対応: rateOptionsがあればそちらを優先、なければrateOptionのみ
+  const availableRates = selectedTable
+    ? ((selectedTable as any).rateOptions?.length > 0
+      ? (selectedTable as any).rateOptions.filter((r: any) => r.status === "active")
+      : selectedTable.rateOption?.status === "active" ? [selectedTable.rateOption] : [])
+    : [];
+  const selectedRate = availableRates.find((r: any) => r.id === selectedRateId)
+    ?? (availableRates.length === 1 ? availableRates[0] : null);
   const selectedRoom = rooms.find((r) => r.id === roomId);
   const selectedTableSeats = selectedTable
     ? Array.from({ length: selectedTable.seatCount }, (_, index) => {
@@ -276,12 +283,24 @@ export default function SessionStartPage() {
             </select>
           </div>
 
-          {/* テーブル固定レート */}
+          {/* テーブルレート */}
           <div>
             <label className="text-[10px] font-black tracking-[0.18em] mb-2 block" style={{ color: PINK }}>
-              テーブル固定レート
+              レート <span className="text-[#c62828]">*</span>
             </label>
-            {selectedRate ? (
+            {availableRates.length > 1 ? (
+              <select
+                className="w-full rounded-[4px] border px-3 py-3 text-[14px] font-black"
+                style={selectStyle}
+                value={selectedRateId}
+                onChange={(e) => setSelectedRateId(e.target.value)}
+              >
+                <option value="">レートを選択してください</option>
+                {availableRates.map((r: any) => (
+                  <option key={r.id} value={r.id}>{r.label}</option>
+                ))}
+              </select>
+            ) : selectedRate ? (
               <div
                 className="rounded-[4px] border px-3 py-3"
                 style={{ borderColor: "rgba(232, 25, 44, 0.3)" }}
@@ -289,14 +308,14 @@ export default function SessionStartPage() {
               >
                 <div className="text-[14px] font-black">{selectedRate.label}</div>
                 <div className="mt-0.5 text-[11px]" style={{ opacity: 0.6 }}>
-                  {selectedRate.amountMinor.toLocaleString()} {selectedRate.currencyCode}
+                  {selectedRate.amountMinor > 0 ? `${selectedRate.amountMinor.toLocaleString()} ${selectedRate.currencyCode}` : selectedRate.currencyCode}
                 </div>
               </div>
             ) : (
               <p className="text-[12px]" style={{ opacity: 0.5 }}>
                 {selectedTable
-                  ? "このテーブルの固定レートが未設定です。店舗スタッフへ確認してください"
-                  : "テーブルを選択すると固定レートが表示されます"}
+                  ? "このテーブルのレートが未設定です。店舗スタッフへ確認してください"
+                  : "テーブルを選択するとレートが表示されます"}
               </p>
             )}
           </div>

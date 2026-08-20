@@ -46,7 +46,7 @@ export default function ShopTablesPage() {
   const [editTarget, setEditTarget] = useState<PokerTable | null>(null);
   const [archiveTarget, setArchiveTarget] = useState<PokerTable | null>(null);
   const [restoreTarget, setRestoreTarget] = useState<PokerTable | null>(null);
-  const [form, setForm] = useState({ name: "", seatCount: 9, rateLabel: "" });
+  const [form, setForm] = useState({ name: "", seatCount: 9, rateLabels: [] as string[], rateInput: "" });
 
   // レート用ステート
   const [createRateOpen, setCreateRateOpen] = useState(false);
@@ -139,8 +139,22 @@ export default function ShopTablesPage() {
 
   // テーブル操作関数
   function openCreate() {
-    setForm({ name: "", seatCount: 9, rateLabel: "" });
+    setForm({ name: "", seatCount: 9, rateLabels: [], rateInput: "" });
     setCreateOpen(true);
+  }
+
+  function addRateLabel() {
+    const label = form.rateInput.trim();
+    if (!label) return;
+    if (form.rateLabels.includes(label)) {
+      toast("同じレートが既に追加されています", "warning");
+      return;
+    }
+    setForm(f => ({ ...f, rateLabels: [...f.rateLabels, label], rateInput: "" }));
+  }
+
+  function removeRateLabel(index: number) {
+    setForm(f => ({ ...f, rateLabels: f.rateLabels.filter((_, i) => i !== index) }));
   }
 
   async function submitCreate() {
@@ -153,8 +167,8 @@ export default function ShopTablesPage() {
       toast("席数は2〜20の範囲で指定してください", "warning");
       return;
     }
-    if (!form.rateLabel.trim()) {
-      toast("レートを入力してください", "warning");
+    if (form.rateLabels.length === 0) {
+      toast("レートを追加してください", "warning");
       return;
     }
     const maxOrder = tables.reduce((m, t) => Math.max(m, t.sortOrder), 0);
@@ -163,7 +177,7 @@ export default function ShopTablesPage() {
       name,
       seatCount: form.seatCount,
       sortOrder: maxOrder + 1,
-      rateLabel: form.rateLabel.trim(),
+      rateLabels: form.rateLabels,
       currencyCode: defaultRateCurrency,
     });
     if (result.success) {
@@ -177,7 +191,8 @@ export default function ShopTablesPage() {
 
   function openEdit(t: PokerTable) {
     setEditTarget(t);
-    setForm({ name: t.name, seatCount: t.seatCount, rateLabel: t.rateOption?.label ?? "" });
+    const existingLabels = (t as any).rateOptions?.map((r: RateOption) => r.label) ?? (t.rateOption ? [t.rateOption.label] : []);
+    setForm({ name: t.name, seatCount: t.seatCount, rateLabels: existingLabels, rateInput: "" });
   }
 
   async function submitEdit() {
@@ -191,14 +206,14 @@ export default function ShopTablesPage() {
       toast("席数は2〜20の範囲で指定してください", "warning");
       return;
     }
-    if (!form.rateLabel.trim()) {
-      toast("レートを入力してください", "warning");
+    if (form.rateLabels.length === 0) {
+      toast("レートを追加してください", "warning");
       return;
     }
     const result = await updateTableWithRateLabel(editTarget.id, roomId, {
       name,
       seatCount: form.seatCount,
-      rateLabel: form.rateLabel.trim(),
+      rateLabels: form.rateLabels,
       currencyCode: defaultRateCurrency,
     });
     if (result.success) {
@@ -521,12 +536,27 @@ export default function ShopTablesPage() {
           />
         </FormRow>
         <FormRow>
-          <FieldLabel required>レート</FieldLabel>
-          <Input
-            value={form.rateLabel}
-            onChange={(e) => setForm((f) => ({ ...f, rateLabel: e.target.value }))}
-            placeholder="例: 1/2 NL, 2/5 PLO, 25/50 NL"
-          />
+          <FieldLabel required>レート（複数追加可）</FieldLabel>
+          <div className="flex gap-2">
+            <Input
+              value={form.rateInput}
+              onChange={(e) => setForm((f) => ({ ...f, rateInput: e.target.value }))}
+              onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addRateLabel(); } }}
+              placeholder="例: 1/2 NL"
+              className="flex-1"
+            />
+            <Button type="button" variant="ghost" onClick={addRateLabel}>追加</Button>
+          </div>
+          {form.rateLabels.length > 0 && (
+            <div className="flex flex-wrap gap-1.5 mt-2">
+              {form.rateLabels.map((label, i) => (
+                <span key={label} className="inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[12px] font-bold" style={{ borderColor: "rgba(255,255,255,0.15)", background: "rgba(255,255,255,0.06)" }}>
+                  {label}
+                  <button type="button" onClick={() => removeRateLabel(i)} className="ml-0.5 text-[14px] opacity-50 hover:opacity-100">×</button>
+                </span>
+              ))}
+            </div>
+          )}
         </FormRow>
       </Modal>
 
@@ -592,12 +622,27 @@ export default function ShopTablesPage() {
           />
         </FormRow>
         <FormRow>
-          <FieldLabel required>レート</FieldLabel>
-          <Input
-            value={form.rateLabel}
-            onChange={(e) => setForm((f) => ({ ...f, rateLabel: e.target.value }))}
-            placeholder="例: 1/2 NL, 2/5 PLO, 25/50 NL"
-          />
+          <FieldLabel required>レート（複数追加可）</FieldLabel>
+          <div className="flex gap-2">
+            <Input
+              value={form.rateInput}
+              onChange={(e) => setForm((f) => ({ ...f, rateInput: e.target.value }))}
+              onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addRateLabel(); } }}
+              placeholder="例: 1/2 NL"
+              className="flex-1"
+            />
+            <Button type="button" variant="ghost" onClick={addRateLabel}>追加</Button>
+          </div>
+          {form.rateLabels.length > 0 && (
+            <div className="flex flex-wrap gap-1.5 mt-2">
+              {form.rateLabels.map((label, i) => (
+                <span key={label} className="inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[12px] font-bold" style={{ borderColor: "rgba(255,255,255,0.15)", background: "rgba(255,255,255,0.06)" }}>
+                  {label}
+                  <button type="button" onClick={() => removeRateLabel(i)} className="ml-0.5 text-[14px] opacity-50 hover:opacity-100">×</button>
+                </span>
+              ))}
+            </div>
+          )}
         </FormRow>
       </Modal>
 

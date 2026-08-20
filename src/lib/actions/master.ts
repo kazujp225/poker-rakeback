@@ -151,37 +151,39 @@ export async function createTable(
 }
 
 /**
- * テーブル作成（レートをテキスト入力で指定）。
+ * テーブル作成（レートをテキスト入力で指定。複数レート対応）。
  * 既存のRateOptionがあれば再利用、なければ自動作成する。
  */
 export async function createTableWithRateLabel(
-  input: { roomId: string; name: string; seatCount: number; sortOrder: number; rateLabel: string; currencyCode?: string },
+  input: { roomId: string; name: string; seatCount: number; sortOrder: number; rateLabel?: string; rateLabels?: string[]; currencyCode?: string },
 ): Promise<ActionResult<{ id: string }>> {
   await requireShopContext(input.roomId)
-  const label = input.rateLabel.trim()
-  if (!label) return { success: false, error: "レートを入力してください" }
+  // 複数レート対応: rateLabelsがあればそちらを使用、なければrateLabelを配列化
+  const labels = (input.rateLabels ?? (input.rateLabel ? [input.rateLabel] : [])).map(l => l.trim()).filter(Boolean)
+  if (labels.length === 0) return { success: false, error: "レートを入力してください" }
   if (!input.name.trim()) return { success: false, error: "テーブル名を入力してください" }
 
   try {
-    // 既存のRateOptionを検索
-    let rate = await db.rateOption.findFirst({
-      where: { roomId: input.roomId, label, status: "active" },
-      select: { id: true },
-    })
-
-    // なければ自動作成
-    if (!rate) {
-      const maxOrder = await db.rateOption.count({ where: { roomId: input.roomId } })
-      rate = await db.rateOption.create({
-        data: {
-          roomId: input.roomId,
-          label,
-          amountMinor: 0,
-          currencyCode: input.currencyCode || "PHP",
-          sortOrder: maxOrder,
-        },
+    const rateIds: string[] = []
+    for (const label of labels) {
+      let rate = await db.rateOption.findFirst({
+        where: { roomId: input.roomId, label, status: "active" },
         select: { id: true },
       })
+      if (!rate) {
+        const maxOrder = await db.rateOption.count({ where: { roomId: input.roomId } })
+        rate = await db.rateOption.create({
+          data: {
+            roomId: input.roomId,
+            label,
+            amountMinor: 0,
+            currencyCode: input.currencyCode || "PHP",
+            sortOrder: maxOrder,
+          },
+          select: { id: true },
+        })
+      }
+      rateIds.push(rate.id)
     }
 
     const table = await db.pokerTable.create({
@@ -190,7 +192,8 @@ export async function createTableWithRateLabel(
         name: input.name.trim(),
         seatCount: input.seatCount,
         sortOrder: input.sortOrder,
-        rateOptionId: rate.id,
+        rateOptionId: rateIds[0],
+        rateOptions: { connect: rateIds.map(id => ({ id })) },
       },
     })
     return { success: true, data: { id: table.id } }
@@ -200,21 +203,19 @@ export async function createTableWithRateLabel(
 }
 
 /**
- * テーブル更新（レートをテキスト入力で指定）
+ * テーブル更新（レートをテキスト入力で指定。複数レート対応）
  */
 export async function updateTableWithRateLabel(
   id: string,
   roomId: string,
-  input: { name?: string; seatCount?: number; rateLabel?: string; currencyCode?: string },
+  input: { name?: string; seatCount?: number; rateLabel?: string; rateLabels?: string[]; currencyCode?: string },
 ): Promise<ActionResult> {
   await requireShopContext(roomId)
   try {
-    const updateData: Record<string, unknown> = {}
-    if (input.name) updateData.name = input.name.trim()
-    if (input.seatCount) updateData.seatCount = input.seatCount
+    const labels = (input.rateLabels ?? (input.rateLabel ? [input.rateLabel] : [])).map(l => l.trim()).filter(Boolean)
 
-    if (input.rateLabel) {
-      const label = input.rateLabel.trim()
+    const rateIds: string[] = []
+    for (const label of labels) {
       let rate = await db.rateOption.findFirst({
         where: { roomId, label, status: "active" },
         select: { id: true },
@@ -232,10 +233,20 @@ export async function updateTableWithRateLabel(
           select: { id: true },
         })
       }
-      updateData.rateOptionId = rate.id
+      rateIds.push(rate.id)
     }
 
-    await db.pokerTable.updateMany({ where: { id, roomId }, data: updateData })
+    await db.pokerTable.update({
+      where: { id },
+      data: {
+        ...(input.name ? { name: input.name.trim() } : {}),
+        ...(input.seatCount ? { seatCount: input.seatCount } : {}),
+        ...(rateIds.length > 0 ? {
+          rateOptionId: rateIds[0],
+          rateOptions: { set: rateIds.map(rid => ({ id: rid })) },
+        } : {}),
+      },
+    })
     return { success: true, data: undefined }
   } catch {
     return { success: false, error: "テーブルの更新に失敗しました" }
@@ -247,7 +258,7 @@ export async function getTables(roomId: string) {
 
   return db.pokerTable.findMany({
     where: { roomId },
-    include: { rateOption: true },
+    include: { rateOption: true, rateOptions: true },
     orderBy: { sortOrder: "asc" },
   })
 }

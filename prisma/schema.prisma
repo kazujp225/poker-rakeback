@@ -59,7 +59,8 @@ model PokerTable {
   createdAt DateTime @default(now())
 
   room     PokerRoom @relation(fields: [roomId], references: [id])
-  rateOption RateOption? @relation(fields: [rateOptionId], references: [id])
+  rateOption RateOption? @relation("DefaultRate", fields: [rateOptionId], references: [id])
+  rateOptions RateOption[] @relation("TableRates")
   sessions Session[] @relation("CurrentTable")
 
   @@index([roomId, status])
@@ -78,7 +79,8 @@ model RateOption {
   createdAt    DateTime @default(now())
 
   room PokerRoom @relation(fields: [roomId], references: [id])
-  tables PokerTable[]
+  tables PokerTable[] @relation("DefaultRate")
+  assignedTables PokerTable[] @relation("TableRates")
 
   @@unique([roomId, label])
   @@index([roomId, status])

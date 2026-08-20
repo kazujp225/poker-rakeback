@@ -1462,7 +1462,7 @@ export async function getActiveCountries() {
 export async function getTablesForRoom(roomId: string) {
   return db.pokerTable.findMany({
     where: { roomId, status: "active" },
-    include: { rateOption: true },
+    include: { rateOption: true, rateOptions: true },
     orderBy: { sortOrder: "asc" },
   })
 }
