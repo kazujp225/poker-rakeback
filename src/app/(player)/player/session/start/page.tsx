@@ -84,9 +84,8 @@ export default function SessionStartPage() {
       }
 
       if (r.length > 0) {
-        const first = r[0];
-        setCountryId(first.countryId);
-        setRoomId(first.id);
+        setCountryId("");
+        setRoomId("");
       }
       setIsLoadingRooms(false);
     });
