@@ -74,9 +74,8 @@ export default function PlayerHomePage() {
     );
   }
 
-  const playerId = auth.playerId;
-  const player = state.players.find((p) => p.id === playerId);
-  if (!player) return null;
+  const playerId = auth.role === "player" ? auth.playerId : state.players[0]?.id;
+  const player = state.players.find((p) => p.id === playerId) ?? state.players[0];
 
   const active = getActiveSessionOfPlayer(state, playerId);
 
