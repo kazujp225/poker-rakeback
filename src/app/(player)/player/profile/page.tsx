@@ -76,6 +76,32 @@ export default function ProfilePage() {
         </span>
       </Link>
 
+      {/* パスワード変更（メール認証）カード */}
+      <Link
+        href="/player/profile/change-password"
+        className="mb-6 flex min-h-[84px] w-full items-center justify-between gap-4 rounded-[6px] border px-5 py-4 transition-colors hover:bg-[#22262E]"
+        style={{ borderColor: "rgba(255,255,255,0.1)", background: "transparent", color: INK }}
+      >
+        <div className="min-w-0">
+          <p className="text-[10px] font-black tracking-[0.16em] mb-1" style={{ color: PINK }}>
+            PASSWORD SECURITY
+          </p>
+          <h2 className="text-[17px] font-bold">
+            パスワードの変更 (メール認証)
+          </h2>
+          <p className="text-[12px] opacity-50 truncate mt-0.5">
+            ご登録メールアドレスへの認証メール送信で安全に変更
+          </p>
+        </div>
+        <span
+          className="grid h-9 w-9 shrink-0 place-items-center rounded-full border text-[16px]"
+          style={{ borderColor: "rgba(255,255,255,0.14)", color: PINK }}
+          aria-hidden="true"
+        >
+          &rarr;
+        </span>
+      </Link>
+
       <div
         className="rounded-[6px] border px-6 py-6 mb-6"
         style={{ borderColor: "rgba(255,255,255,0.1)", background: "transparent" }}
