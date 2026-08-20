@@ -149,10 +149,10 @@ export function AppFrame({
   }
 
   return (
-    <div className="flex h-[100dvh] min-h-0 flex-col overflow-hidden" style={{ background: "#0B0E11", color: INK }}>
+    <div className="flex min-h-screen flex-col" style={{ background: "#0B0E11", color: INK }}>
       <header
-        className="relative z-30 shrink-0 border-b"
-        style={{ borderColor: BORDER, background: "rgba(11,14,17,0.95)" }}
+        className="sticky top-0 z-30 shrink-0 border-b"
+        style={{ borderColor: BORDER, background: "rgba(11,14,17,0.95)", backdropFilter: "blur(8px)" }}
       >
         <div className={`mx-auto flex h-14 w-full ${contentWidthClass} items-center justify-between px-4 sm:px-6`}>
           <Link href={logoHref} className="flex items-center gap-2.5">
@@ -176,7 +176,7 @@ export function AppFrame({
         </div>
       </header>
 
-      <main className={`mx-auto w-full ${contentWidthClass} min-h-0 flex-1 overflow-y-auto overscroll-y-contain scroll-pb-24`}>
+      <main className={`mx-auto w-full ${contentWidthClass} flex-1 scroll-pb-24`}>
         {children}
 
         {/* デザイン選びリンク（フッター） */}
