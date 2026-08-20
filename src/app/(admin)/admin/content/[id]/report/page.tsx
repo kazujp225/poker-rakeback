@@ -34,6 +34,7 @@ export default function PromoReportPage({ params }: { params: Promise<{ id: stri
   const [promo, setPromo] = useState<ContentItem | null>(null);
   const [rooms, setRoomsList] = useState<{ id: string; name: string }[]>([]);
   const [selectedRoomName, setSelectedRoomName] = useState<string>("all");
+  const [sortBy, setSortBy] = useState<"room" | "date" | "name" | "playTime">("room");
   const [loading, setLoading] = useState(true);
 
   // 表示モードのステート（デフォルトをスプレッドシート・プロモ別シートに設定）
@@ -114,10 +115,22 @@ export default function PromoReportPage({ params }: { params: Promise<{ id: stri
 
   const records = promoRecords;
 
-  // フィルター処理
-  const filteredRecords = selectedRoomName === "all"
+  // フィルター ＆ 並べ替え処理
+  const filteredRecords = (selectedRoomName === "all"
     ? records
-    : records.filter((r) => r.roomName === selectedRoomName);
+    : records.filter((r: ReportRecord) => r.roomName === selectedRoomName)
+  ).slice().sort((a: ReportRecord, b: ReportRecord) => {
+    if (sortBy === "room") {
+      return a.roomName.localeCompare(b.roomName, "ja") || a.date.localeCompare(b.date);
+    }
+    if (sortBy === "name") {
+      return a.name.localeCompare(b.name, "ja") || a.date.localeCompare(b.date);
+    }
+    if (sortBy === "playTime") {
+      return b.playTime - a.playTime;
+    }
+    return a.date.localeCompare(b.date);
+  });
 
   // プレイヤー別の集計処理
   const playerStatsMap: Record<string, { totalPlayTime: number; totalReward: number }> = {};
@@ -314,19 +327,36 @@ export default function PromoReportPage({ params }: { params: Promise<{ id: stri
         </div>
       </div>
 
-      <div className="mb-6 max-w-xs">
-        <label className="block text-[11px] font-bold text-[#8A94A6] mb-1 uppercase tracking-wider">
-          店舗（外地）選択
-        </label>
-        <Select
-          value={selectedRoomName}
-          onChange={(e) => setSelectedRoomName(e.target.value)}
-        >
-          <option value="all">すべて表示</option>
-          {rooms.map((r) => (
-            <option key={r.id} value={r.name}>{r.name}</option>
-          ))}
-        </Select>
+      <div className="mb-6 flex flex-wrap items-center gap-4">
+        <div className="w-full sm:w-64">
+          <label className="block text-[11px] font-bold text-[#8A94A6] mb-1 uppercase tracking-wider">
+            店舗（外地）選択
+          </label>
+          <Select
+            value={selectedRoomName}
+            onChange={(e) => setSelectedRoomName(e.target.value)}
+          >
+            <option value="all">全店舗表示</option>
+            {rooms.map((r) => (
+              <option key={r.id} value={r.name}>{r.name}</option>
+            ))}
+          </Select>
+        </div>
+
+        <div className="w-full sm:w-64">
+          <label className="block text-[11px] font-bold text-[#8A94A6] mb-1 uppercase tracking-wider">
+            並べ替え（ソート順）
+          </label>
+          <Select
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value as any)}
+          >
+            <option value="room">店舗別順（店舗名あいうえお順）</option>
+            <option value="date">日付順</option>
+            <option value="name">プレイヤー名前順</option>
+            <option value="playTime">プレイ時間順（長い順）</option>
+          </Select>
+        </div>
       </div>
 
       {viewMode === "standard" ? (

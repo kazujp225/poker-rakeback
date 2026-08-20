@@ -612,10 +612,10 @@ export async function getPromoReportData(
       ledger: {
         where: {
           ...(ruleIds.length ? { relatedRuleId: { in: ruleIds } } : {}),
-          entryType: { in: ["grant", "grant_bonus"] },
-          status: "applied",
+          entryType: { in: ["grant", "grant_bonus", "point2_activate"] },
+          status: { in: ["applied", "pending"] },
         },
-        select: { pointsDelta: true, note: true },
+        select: { pointsDelta: true, note: true, status: true },
       },
     },
     orderBy: { startedAt: "asc" },
