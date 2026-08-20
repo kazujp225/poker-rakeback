@@ -148,23 +148,27 @@ async function rowsToContentItems(
 // ---------------------------------------------------------------------------
 
 export async function getPublishedContent(): Promise<ContentItem[]> {
-  const today = new Date()
-  today.setHours(0, 0, 0, 0)
+  try {
+    const today = new Date()
+    today.setHours(0, 0, 0, 0)
 
-  const rows = await db.contentItem.findMany({
-    where: {
-      status: "active",
-      AND: [
-        { OR: [{ displayStart: null }, { displayStart: { lte: today } }] },
-        { OR: [{ displayEnd: null }, { displayEnd: { gte: today } }] },
-      ],
-    },
-    include: {
-      pointCampaign: { include: { rules: { orderBy: { createdAt: "desc" } } } },
-    },
-    orderBy: [{ sortOrder: "asc" }, { createdAt: "desc" }],
-  })
-  return rowsToContentItems(rows)
+    const rows = await db.contentItem.findMany({
+      where: {
+        status: "active",
+        AND: [
+          { OR: [{ displayStart: null }, { displayStart: { lte: today } }] },
+          { OR: [{ displayEnd: null }, { displayEnd: { gte: today } }] },
+        ],
+      },
+      include: {
+        pointCampaign: { include: { rules: { orderBy: { createdAt: "desc" } } } },
+      },
+      orderBy: [{ sortOrder: "asc" }, { createdAt: "desc" }],
+    })
+    return rowsToContentItems(rows as ContentRow[])
+  } catch {
+    return []
+  }
 }
 
 // ---------------------------------------------------------------------------
