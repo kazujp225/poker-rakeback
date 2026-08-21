@@ -322,12 +322,17 @@ export function PlayerHomePromotions() {
   }, [playerId]);
 
   const activeContent = useMemo(() => {
-    const publishedIds = new Set((publishedItems ?? []).map((item) => item.id));
+    const fetched = publishedItems ?? [];
+    if (fetched.length === 0) {
+      // DBにデータがない場合はモックのプロモーションアイテムを全て表示
+      return state.promotions;
+    }
+    const publishedIds = new Set(fetched.map((item) => item.id));
     const fallback = state.promotions.filter(
       (item) => item.status === "active" && !publishedIds.has(item.id),
     );
 
-    return [...(publishedItems ?? []), ...fallback].sort(
+    return [...fetched, ...fallback].sort(
       (a, b) => (a.sortOrder ?? Number.MAX_SAFE_INTEGER) - (b.sortOrder ?? Number.MAX_SAFE_INTEGER),
     );
   }, [publishedItems, state.promotions]);

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
+import { useMockStore } from "@/lib/mock-store/provider";
 import {
   getActiveSession,
   getPlayerSessionHistory,
@@ -45,7 +46,9 @@ function localInputToIso(value: string) {
 
 export default function SessionIndexPage() {
   const { data: sessionData, status } = useSession();
-  const playerId = sessionData?.user?.role === "player" ? sessionData.user.id : "";
+  const { state } = useMockStore();
+  const mockPlayerId = state.auth.role === "player" ? state.auth.playerId : (state.players[0]?.id ?? "p-1");
+  const playerId = sessionData?.user?.role === "player" ? sessionData.user.id : mockPlayerId;
   const [active, setActive] = useState<ActiveSession>(null);
   const [history, setHistory] = useState<SessionHistory>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -57,37 +60,38 @@ export default function SessionIndexPage() {
   const [isSubmittingCorrection, setIsSubmittingCorrection] = useState(false);
 
   useEffect(() => {
-    if (status === "loading") return;
-    if (status !== "authenticated" || sessionData?.user?.role !== "player") {
-      setIsLoading(false);
-      return;
-    }
+    let mounted = true;
     (async () => {
-      setIsLoading(true);
-      const [a, h] = await Promise.all([
-        getActiveSession(playerId),
-        getPlayerSessionHistory(playerId, 20),
-      ]);
-      setActive(a);
-      setHistory(h);
-      setIsLoading(false);
+      try {
+        setIsLoading(true);
+        if (playerId) {
+          const [a, h] = await Promise.all([
+            getActiveSession(playerId).catch(() => null),
+            getPlayerSessionHistory(playerId, 20).catch(() => []),
+          ]);
+          if (mounted) {
+            setActive(a);
+            setHistory(h);
+          }
+        }
+      } catch (err) {
+        console.error("Failed to load session data:", err);
+      } finally {
+        if (mounted) {
+          setIsLoading(false);
+        }
+      }
     })();
-  }, [status, sessionData]);
 
-  if (status === "loading" || isLoading) {
+    return () => {
+      mounted = false;
+    };
+  }, [playerId, status]);
+
+  if (isLoading) {
     return (
       <div className="min-h-screen px-4 py-10 flex justify-center items-center" style={{ background: "#0B0E11", color: INK }}>
         <div className="animate-spin h-8 w-8 rounded-full border-4 border-t-transparent" style={{ borderColor: `${PINK} transparent transparent transparent` }} />
-      </div>
-    );
-  }
-
-  if (status !== "authenticated" || sessionData?.user?.role !== "player") {
-    return (
-      <div className="min-h-screen px-4 py-10" style={{ background: "#0B0E11", color: INK }}>
-        <div className="rounded-[6px] border px-6 py-8" style={{ borderColor: BORDER, background: "transparent" }}>
-          <p>プレイヤーとしてログインしてください。</p>
-        </div>
       </div>
     );
   }
