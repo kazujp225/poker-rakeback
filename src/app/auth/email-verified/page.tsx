@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import { signIn } from "next-auth/react";
 import { LanguageMenu } from "@/components/language-menu";
 import { completePlayerSignup, resetPlayerPasswordWithEmail } from "@/lib/actions/auth";
 import { BORDER, INK, PINK, SURFACE_MUTED, headingEn } from "@/lib/theme";
@@ -54,8 +55,17 @@ function EmailVerifiedContent() {
 
       const result = await completePlayerSignup({ accessToken: token, attemptId });
       if (cancelled) return;
-      if (result.success) setState("signup_done");
-      else {
+      if (result.success) {
+        setState("signup_done");
+        // メール認証完了と同時に、検証済みトークンでパスワードレス・サインインし
+        // そのままログイン状態でオンボーディングへ遷移する。
+        try {
+          await signIn("credentials", { token, redirect: false });
+        } catch {
+          // セッション発行に失敗しても登録自体は完了している。ログイン画面へ誘導。
+        }
+        if (!cancelled) window.location.href = "/onboarding";
+      } else {
         setError(result.error);
         setState("error");
       }
@@ -68,6 +78,7 @@ function EmailVerifiedContent() {
     event.preventDefault();
     setError("");
     setSaving(true);
+    const tokenForLogin = accessToken;
     const result = await resetPlayerPasswordWithEmail({
       accessToken,
       attemptId,
@@ -83,6 +94,13 @@ function EmailVerifiedContent() {
     setNewPassword("");
     setConfirmation("");
     setState("reset_done");
+    // 再設定完了と同時に、検証済みトークンでそのままログイン状態にして遷移する。
+    try {
+      await signIn("credentials", { token: tokenForLogin, redirect: false });
+    } catch {
+      // セッション発行に失敗しても再設定は完了している。ログイン画面へ誘導。
+    }
+    window.location.href = "/player/home";
   }
 
   return (

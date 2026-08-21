@@ -120,12 +120,43 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
       credentials: {
         email: { label: "Email", type: "email" },
         password: { label: "Password", type: "password" },
+        // メール認証(Supabase)完了直後のパスワードレス・サインイン用。
+        // 検証済みSupabaseアクセストークンを渡すと、メール所有証明としてセッションを発行する。
+        token: { label: "VerifiedToken", type: "text" },
       },
       async authorize(credentials) {
         const rawEmail =
           typeof credentials?.email === "string" ? credentials.email : ""
         const rawPassword =
           typeof credentials?.password === "string" ? credentials.password : ""
+        const verifiedToken =
+          typeof credentials?.token === "string" ? credentials.token : ""
+
+        // --- Passwordless sign-in via verified Supabase token ---
+        // メール認証完了時に、パスワードを再入力させずそのままログイン状態にするための経路。
+        // トークンをSupabaseで検証し、email_confirmed_at があるメールのプレイヤーとして認証する。
+        if (verifiedToken) {
+          try {
+            const { getSupabaseAdmin } = await import("@/lib/supabase-storage")
+            const { data, error } = await getSupabaseAdmin().auth.getUser(verifiedToken)
+            const email = data.user?.email?.trim().toLowerCase()
+            if (error || !email || !data.user?.email_confirmed_at) return null
+
+            const { db } = await import("@/lib/db")
+            const player = await db.player.findUnique({ where: { email } })
+            if (player && player.status === "active") {
+              return {
+                id: player.id,
+                email: player.email,
+                name: player.screenName,
+                role: "player" as const,
+              }
+            }
+          } catch {
+            return null
+          }
+          return null
+        }
 
         const localDemoUser = getLocalDemoUser(rawEmail, rawPassword)
         if (localDemoUser) return localDemoUser
