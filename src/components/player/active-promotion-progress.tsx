@@ -61,7 +61,7 @@ export function ActivePromotionProgress({
       className="mb-6 overflow-hidden rounded-[6px] border"
       style={{
         borderColor: `${PINK}88`,
-        background: `linear-gradient(135deg, ${PINK}24, ${SURFACE_MUTED})`,
+        background: SURFACE_MUTED,
       }}
       aria-labelledby="active-promotion-progress-title"
     >
