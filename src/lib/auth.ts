@@ -134,7 +134,11 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           const parsed = loginSchema.safeParse(credentials)
           if (!parsed.success) return null
 
-          const { email, password } = parsed.data
+          // メールは登録時に小文字＋trimで保存される。ログイン入力側も同じ正規化を
+          // かけないと、スマホの自動大文字化や末尾スペースで正しいパスワードでも
+          // 一致せずログインできなくなる。ここで必ず正規化する。
+          const email = parsed.data.email.trim().toLowerCase()
+          const { password } = parsed.data
 
           const { db } = await import("@/lib/db")
 
