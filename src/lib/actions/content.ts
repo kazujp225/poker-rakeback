@@ -556,25 +556,33 @@ export async function getPromoReportData(
   // 1. プロモーション・専用ルール・承認済み申込を取得
   const promo = await db.contentItem.findUnique({
     where: { id: promotionId },
-    select: {
-      targetAllRooms: true,
-      targetRoomIds: true,
+    include: {
       pointCampaign: {
-        select: { rules: { select: { id: true } } },
+        include: {
+          rules: true,
+        },
       },
       promoApplications: {
         where: { adminStatus: "approved" },
-        select: {
-          playerId: true,
-          visitStartDate: true,
-          visitEndDate: true,
-        },
       },
     },
   })
-  const ruleIds = promo?.pointCampaign?.rules.map((rule) => rule.id) ?? []
+  const rules = promo?.pointCampaign?.rules ?? []
+  const ruleIds = rules.map((rule: { id: string }) => rule.id)
   if (!promo) {
     return { records: [], playerSummaries: [] }
+  }
+
+  // プロモ条件の時給ポイント（pointsPerHour）を抽出（デフォルト1000pt/時間）
+  let hourlyRate = 1000
+  for (const rule of rules) {
+    if (rule.params && typeof rule.params === "object") {
+      const paramsObj = rule.params as Record<string, unknown>
+      if (typeof paramsObj.pointsPerHour === "number" && paramsObj.pointsPerHour > 0) {
+        hourlyRate = paramsObj.pointsPerHour
+        break
+      }
+    }
   }
 
   const hasApplications = promo.promoApplications.length > 0
@@ -590,8 +598,6 @@ export async function getPromoReportData(
   }
 
   // 2. セッション取得
-  // 承認済み申込がある場合: 申込プレイヤー×訪問期間で絞る
-  // 承認済み申込がない場合: プロモ対象ルームの全稼働を取得（フォールバック）
   const candidateSessions = await db.session.findMany({
     where: {
       status: { in: ["completed", "force_closed"] },
@@ -636,7 +642,7 @@ export async function getPromoReportData(
       })
     : candidateSessions
 
-  // 3. データ整形
+  // 3. データ整形（稼働時間とプロモ条件に合わせた付与ポイント・報酬計算）
   const formatTime = (d: Date) => {
     return d.toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit", hour12: false })
   }
@@ -645,7 +651,10 @@ export async function getPromoReportData(
   }
 
   const records: PromoReportRecord[] = sessions.map((s) => {
-    const reward = s.ledger.reduce((sum, entry) => sum + entry.pointsDelta, 0)
+    const ledgerSum = s.ledger.reduce((sum, entry) => sum + entry.pointsDelta, 0)
+    const playTimeHours = s.totalPlayMinutes ? s.totalPlayMinutes / 60 : 0
+    // 台帳記録があれば優先、なければ稼働時間 × プロモ時給レートで報酬ポイントを自動算出
+    const reward = ledgerSum > 0 ? ledgerSum : Math.round(playTimeHours * hourlyRate)
     const note = s.ledger[0]?.note ?? null
     const name = s.player.realNameAlpha || s.player.screenName
 
@@ -654,7 +663,7 @@ export async function getPromoReportData(
       name,
       startTime: formatTime(s.startedAt),
       endTime: s.endedAt ? formatTime(s.endedAt) : "-",
-      playTime: s.totalPlayMinutes ? s.totalPlayMinutes / 60 : 0,
+      playTime: playTimeHours,
       reward,
       roomName: s.room.name,
       note,

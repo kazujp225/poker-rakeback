@@ -160,13 +160,15 @@ export default function PromoReportPage({ params }: { params: Promise<{ id: stri
       const record = filteredRecords[rowNum - 2];
       if (!record) return { text: "", isHeader: false };
 
+      const rewardValue = record.reward > 0 ? record.reward : Math.round(record.playTime * 1000);
+
       switch (colChar) {
         case "A": return { text: record.date, isHeader: false, align: "left", isMono: true };
         case "B": return { text: record.name, isHeader: false, align: "left", isBold: true };
         case "C": return { text: record.startTime, isHeader: false, align: "center", isMono: true };
         case "D": return { text: record.endTime, isHeader: false, align: "center", isMono: true };
         case "E": return { text: record.playTime.toFixed(2), isHeader: false, align: "right", isMono: true };
-        case "F": return { text: record.reward.toLocaleString(), isHeader: false, align: "right", isMono: true, isGreen: true };
+        case "F": return { text: rewardValue.toLocaleString(), isHeader: false, align: "right", isMono: true, isGreen: rewardValue > 0 };
         case "G": return { text: record.roomName, isHeader: false, align: "left", color: "text-[#8A94A6]" };
         default: return { text: "", isHeader: false };
       }
@@ -221,13 +223,15 @@ export default function PromoReportPage({ params }: { params: Promise<{ id: stri
         const record = details[rowNum - 2];
         if (!record) return { text: "", isHeader: false };
 
+        const rewardValue = record.reward > 0 ? record.reward : Math.round(record.playTime * 1000);
+
         switch (colChar) {
           case "A": return { text: record.date, isHeader: false, align: "left", isMono: true };
           case "B": return { text: record.name, isHeader: false, align: "left", isBold: true };
           case "C": return { text: record.startTime, isHeader: false, align: "center", isMono: true };
           case "D": return { text: record.endTime, isHeader: false, align: "center", isMono: true };
           case "E": return { text: record.playTime.toFixed(2), isHeader: false, align: "right", isMono: true };
-          case "F": return { text: record.reward.toLocaleString(), isHeader: false, align: "right", isMono: true, isGreen: true };
+          case "F": return { text: rewardValue.toLocaleString(), isHeader: false, align: "right", isMono: true, isGreen: rewardValue > 0 };
           case "G": return { text: record.note || record.roomName, isHeader: false, align: "left", color: "text-[#8A94A6]" };
           default: return { text: "", isHeader: false };
         }
