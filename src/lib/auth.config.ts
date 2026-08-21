@@ -27,6 +27,12 @@ export const authConfig = {
     signIn: "/login",
   },
   callbacks: {
+    authorized({ request: { nextUrl } }) {
+      if (nextUrl.pathname.startsWith("/api")) {
+        return true;
+      }
+      return true;
+    },
     jwt({ token, user }) {
       if (user) {
         token.id = user.id ?? ""
