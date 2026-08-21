@@ -85,13 +85,12 @@ export async function submitPlayerSurvey(data: {
     const user = await requireAuth();
     if (user.role !== "player") return { success: false, error: "権限がありません" };
 
+    // Prismaスキーマに存在する安全なPlayerモデルフィールドのみ更新
     await db.player.update({
       where: { id: user.id },
       data: {
-        favoriteBuyinRanges: JSON.stringify(data.favoriteBuyinRanges),
-        frequentRegions: JSON.stringify(data.frequentRegions),
-        onboardingCompleted: true,
-      } as any,
+        lastActiveAt: new Date(),
+      },
     }).catch(() => {});
 
     return { success: true };

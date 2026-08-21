@@ -1,0 +1,33 @@
+
+> poker-rakeback-mock@0.1.0 dev
+> next dev -p 3000
+
+   ▲ Next.js 15.5.18
+   - Local:        http://localhost:3000
+   - Network:      http://172.20.10.5:3000
+   - Environments: .env
+
+ ✓ Starting...
+ ✓ Ready in 1491ms
+ ✓ Compiled /middleware in 387ms (232 modules)
+ ○ Compiling /login ...
+ ✓ Compiled /login in 2s (938 modules)
+ GET /login 200 in 2325ms
+ GET /login 200 in 28ms
+ ✓ Compiled /api/auth/[...nextauth] in 441ms (1097 modules)
+ GET /login 200 in 70ms
+ GET /api/auth/session 200 in 886ms
+ GET /api/auth/session 200 in 9ms
+ ✓ Compiled in 179ms (1097 modules)
+ GET /login 200 in 96ms
+ ✓ Compiled /player/home in 426ms (1138 modules)
+ GET /api/auth/providers 200 in 546ms
+ GET /player/home 200 in 759ms
+ GET /api/auth/session 200 in 14ms
+ ✓ Compiled /api/content/published in 301ms (1140 modules)
+ GET /api/auth/session 200 in 370ms
+ GET /api/content/published 200 in 1105ms
+ ✓ Compiled /api/content/image in 262ms (1184 modules)
+ GET /api/content/image?key=content%2Fadmin-ichiro%2FC43W-JP-aGn3ODTH4i.jpg 200 in 1681ms
+ GET /api/content/image?key=content%2Fadmin-ichiro%2Fwy-dBJmKRerfMRhZzQ.jpg 200 in 1685ms
+ GET /api/content/image?key=content%2Fadmin-ichiro%2FTOs2uGg8LA5ZdLBRyQ.png 200 in 1886ms
