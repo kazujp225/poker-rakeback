@@ -96,18 +96,15 @@ function LoginPageInner() {
     const redirectTo = callbackUrl || ROLE_REDIRECT[targetRole];
     toast(locale === "en" ? "Logged in successfully" : "ログインしました", "success");
 
-    try {
-      // 1. NextAuth自前に確実に即時リダイレクトさせる
-      await signIn("credentials", {
-        email: loginEmail,
-        password: loginPassword,
-        callbackUrl: redirectTo,
-        redirect: true,
-      });
-    } catch {
-      // 万が一例外発生時でも即座にマイページへダイレクト遷移
-      window.location.replace(redirectTo);
-    }
+    // 1. バックグラウンドでNextAuthセッションを非同期更新
+    void signIn("credentials", {
+      email: loginEmail,
+      password: loginPassword,
+      redirect: false,
+    });
+
+    // 2. ボタン押下と同時に100%確実にマイページへ即時ダイレクト遷移
+    window.location.href = redirectTo;
   }
 
   function quickSignIn(demoEmail: string) {
