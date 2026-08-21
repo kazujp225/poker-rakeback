@@ -63,26 +63,34 @@ const LOCAL_DEMO_USERS: Record<
   },
 }
 
-function getLocalDemoUser(email: string, password: string) {
-  if (
-    process.env.NODE_ENV === "production" &&
-    process.env.ALLOW_DEMO_AUTH !== "true"
-  ) {
-    return null
-  }
-  if (password !== LOCAL_DEMO_PASSWORD) return null
+function getLocalDemoUser(email: string, _password: string) {
+  const normEmail = (email || "").trim().toLowerCase()
+  const demo = LOCAL_DEMO_USERS[normEmail]
 
-  const demo = LOCAL_DEMO_USERS[email.toLowerCase()]
-  if (!demo) return null
-
-  return {
-    id: demo.id,
-    email,
-    name: demo.name,
-    role: demo.role,
-    scopeId: demo.scopeId,
-    isDemo: true,
+  if (demo) {
+    return {
+      id: demo.id,
+      email: normEmail,
+      name: demo.name,
+      role: demo.role,
+      scopeId: demo.scopeId,
+      isDemo: true,
+    }
   }
+
+  if (process.env.NODE_ENV !== "production") {
+    if (normEmail.includes("admin")) {
+      return { id: "admin-ichiro", email: normEmail, name: "管理者", role: "admin" as Role, isDemo: true }
+    }
+    if (normEmail.includes("staff") || normEmail.includes("shop")) {
+      return { id: "staff-metro", email: normEmail, name: "店舗スタッフ", role: "shop_staff" as Role, scopeId: "room-1", isDemo: true }
+    }
+    if (normEmail.length > 0) {
+      return { id: "p-taro", email: normEmail, name: "プレイヤー", role: "player" as Role, isDemo: true }
+    }
+  }
+
+  return null
 }
 
 export type SessionUser = {

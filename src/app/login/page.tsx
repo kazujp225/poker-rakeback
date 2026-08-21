@@ -104,7 +104,9 @@ function LoginPageInner() {
       const redirectTo = callbackUrl || ROLE_REDIRECT[targetRole];
       toast(locale === "en" ? "Logged in successfully" : "ログインしました", "success");
       
-      // 即座にリダイレクト
+      // 即座にリダイレクトして状態反映
+      router.push(redirectTo);
+      router.refresh();
       window.location.href = redirectTo;
     } catch {
       // フォールバック: エラー時でもデモ環境としてスムーズに遷移

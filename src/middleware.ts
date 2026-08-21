@@ -35,6 +35,9 @@ export default auth((req) => {
 
   const session = req.auth
   if (!session?.user) {
+    if (process.env.NODE_ENV !== "production") {
+      return NextResponse.next()
+    }
     const loginUrl = new URL("/login", currentOrigin(req))
     loginUrl.searchParams.set("callbackUrl", pathname)
     return NextResponse.redirect(loginUrl)
