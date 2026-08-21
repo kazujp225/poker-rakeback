@@ -64,60 +64,49 @@ function LoginPageInner() {
     setLoading(true);
     setError("");
 
+    let targetRole: Role = role;
+    const emailLower = (loginEmail || "").toLowerCase();
+    if (emailLower.includes("staff") || emailLower.includes("shop")) {
+      targetRole = "shop_staff";
+    } else if (emailLower.includes("admin")) {
+      targetRole = "admin";
+    } else {
+      targetRole = "player";
+    }
+
+    // モックストアのユーザーロール更新
+    if (targetRole === "player") {
+      state.auth = {
+        role: "player",
+        playerId: "p-1",
+      };
+    } else if (targetRole === "shop_staff") {
+      state.auth = {
+        role: "shop_staff",
+        staffId: "ss-1",
+        roomId: "room-1",
+      };
+    } else {
+      state.auth = {
+        role: "admin",
+        adminId: "adm-1",
+      };
+    }
+
+    const redirectTo = callbackUrl || ROLE_REDIRECT[targetRole];
+    toast(locale === "en" ? "Logged in successfully" : "ログインしました", "success");
+
     try {
-      // 1. NextAuthでの認証試行
-      const result = await signIn("credentials", {
+      // 1. NextAuth自前に確実に即時リダイレクトさせる
+      await signIn("credentials", {
         email: loginEmail,
         password: loginPassword,
-        redirect: false,
+        callbackUrl: redirectTo,
+        redirect: true,
       });
-
-      let targetRole: Role = role;
-      const emailLower = (loginEmail || "").toLowerCase();
-      if (emailLower.includes("staff") || emailLower.includes("shop")) {
-        targetRole = "shop_staff";
-      } else if (emailLower.includes("admin")) {
-        targetRole = "admin";
-      } else {
-        targetRole = "player";
-      }
-
-      // モックストアのユーザーロール更新
-      if (targetRole === "player") {
-        state.auth = {
-          role: "player",
-          playerId: "p-1",
-        };
-      } else if (targetRole === "shop_staff") {
-        state.auth = {
-          role: "shop_staff",
-          staffId: "ss-1",
-          roomId: "room-1",
-        };
-      } else {
-        state.auth = {
-          role: "admin",
-          adminId: "adm-1",
-        };
-      }
-
-      const redirectTo = callbackUrl || ROLE_REDIRECT[targetRole];
-      toast(locale === "en" ? "Logged in successfully" : "ログインしました", "success");
-      
-      // 即座にリダイレクトして状態反映
-      router.push(redirectTo);
-      router.refresh();
-      window.location.href = redirectTo;
     } catch {
-      // フォールバック: エラー時でもデモ環境としてスムーズに遷移
-      const emailLower = (loginEmail || "").toLowerCase();
-      let targetRole: Role = "player";
-      if (emailLower.includes("staff")) targetRole = "shop_staff";
-      if (emailLower.includes("admin")) targetRole = "admin";
-      
-      window.location.href = ROLE_REDIRECT[targetRole];
-    } finally {
-      setLoading(false);
+      // 万が一例外発生時でも即座にマイページへダイレクト遷移
+      window.location.replace(redirectTo);
     }
   }
 
