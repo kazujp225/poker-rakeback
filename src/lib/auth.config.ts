@@ -4,6 +4,7 @@ import type { Role } from "@/lib/types/role"
 const SESSION_MAX_AGE_SECONDS = 7 * 24 * 60 * 60
 
 export const authConfig = {
+  trustHost: true,
   providers: [],
   secret:
     process.env.AUTH_SECRET ??
@@ -25,6 +26,7 @@ export const authConfig = {
   },
   pages: {
     signIn: "/login",
+    error: "/login",
   },
   callbacks: {
     authorized({ request: { nextUrl } }) {

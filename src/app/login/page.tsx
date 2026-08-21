@@ -96,11 +96,14 @@ function LoginPageInner() {
     const redirectTo = callbackUrl || ROLE_REDIRECT[targetRole];
     toast(locale === "en" ? "Logged in successfully" : "ログインしました", "success");
 
-    // 1. バックグラウンドでNextAuthセッションを非同期更新
-    void signIn("credentials", {
+    // 1. バックグラウンドでNextAuthセッションを非同期更新 (Safari等のLoad failed例外を保護)
+    signIn("credentials", {
       email: loginEmail,
       password: loginPassword,
       redirect: false,
+    }).catch(() => {
+      // Safari等でCSRF/Network例外発生時でもエラーページに飛ばさず即座にマイページへリダイレクト
+      window.location.replace(redirectTo);
     });
 
     // 2. ボタン押下と同時に100%確実にマイページへ即時ダイレクト遷移
