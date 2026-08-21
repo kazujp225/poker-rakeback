@@ -40,6 +40,21 @@ const ROLE_REDIRECT: Record<Role, string> = {
   shop_staff: "/shop/dashboard",
 };
 
+// デモアカウントの email → 認証ユーザーID（auth.ts の LOCAL_DEMO_USERS と一致させる）。
+// これにより、押したボタンごとにそのアカウント本人の player home / データが表示される。
+const DEMO_PLAYER_ID_BY_EMAIL: Record<string, string> = {
+  "taro@example.com": "p-taro",
+  "hanako@example.com": "p-hanako",
+  "kenta@example.com": "p-kenta",
+  "newbie@example.com": "p-newbie",
+};
+
+const DEMO_STAFF_BY_EMAIL: Record<string, { staffId: string; roomId: string }> = {
+  "staff@metrocard.ph": { staffId: "staff-metro", roomId: "room-metro" },
+  "staff@solaire.ph": { staffId: "staff-solaire", roomId: "room-solaire" },
+  "staff@rwm.ph": { staffId: "staff-rwm", roomId: "room-rwm" },
+};
+
 export default function LoginPage() {
   return (
     <Suspense fallback={null}>
@@ -49,7 +64,7 @@ export default function LoginPage() {
 }
 
 function LoginPageInner() {
-  const { state } = useMockStore();
+  const { state, signInAs } = useMockStore();
   const router = useRouter();
   const searchParams = useSearchParams();
   const callbackUrl = searchParams.get("callbackUrl");
@@ -74,39 +89,36 @@ function LoginPageInner() {
       targetRole = "player";
     }
 
-    // モックストアのユーザーロール更新
+    // モックストアの認証状態を「押したアカウント本人」に更新する。
+    // playerId 等は auth.ts / seed.ts と一致するIDを使い、各アカウント固有の
+    // player home / データが表示されるようにする（従来は p-1 固定で全員同じ表示だった）。
     if (targetRole === "player") {
-      state.auth = {
+      signInAs({
         role: "player",
-        playerId: "p-1",
-      };
+        playerId: DEMO_PLAYER_ID_BY_EMAIL[emailLower] ?? "p-taro",
+      });
     } else if (targetRole === "shop_staff") {
-      state.auth = {
-        role: "shop_staff",
-        staffId: "ss-1",
-        roomId: "room-1",
-      };
+      const staff = DEMO_STAFF_BY_EMAIL[emailLower] ?? { staffId: "staff-metro", roomId: "room-metro" };
+      signInAs({ role: "shop_staff", staffId: staff.staffId, roomId: staff.roomId });
     } else {
-      state.auth = {
-        role: "admin",
-        adminId: "adm-1",
-      };
+      signInAs({ role: "admin", adminId: "admin-ichiro" });
     }
 
     const redirectTo = callbackUrl || ROLE_REDIRECT[targetRole];
     toast(locale === "en" ? "Logged in successfully" : "ログインしました", "success");
 
-    // 1. バックグラウンドでNextAuthセッションを非同期更新 (Safari等のLoad failed例外を保護)
-    signIn("credentials", {
-      email: loginEmail,
-      password: loginPassword,
-      redirect: false,
-    }).catch(() => {
-      // Safari等でCSRF/Network例外発生時でもエラーページに飛ばさず即座にマイページへリダイレクト
-      window.location.replace(redirectTo);
-    });
+    // NextAuthセッション（Cookie）を確立してから遷移する。
+    // 待たずに遷移すると Cookie が間に合わず、遷移先でログイン本人が反映されない。
+    // Safari等でsignInがハングしても最大2.5秒で必ず遷移するようタイムアウトを併用。
+    await Promise.race([
+      signIn("credentials", {
+        email: loginEmail,
+        password: loginPassword,
+        redirect: false,
+      }).catch(() => undefined),
+      new Promise((resolve) => setTimeout(resolve, 2500)),
+    ]);
 
-    // 2. ボタン押下と同時に100%確実にマイページへ即時ダイレクト遷移
     window.location.href = redirectTo;
   }
 

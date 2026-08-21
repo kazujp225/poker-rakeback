@@ -40,3 +40,6 @@ yarn-debug.log*
 .claude/
 
 /src/generated/prisma
+
+# scratch/temp files
+scratch_*
