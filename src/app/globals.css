@@ -707,6 +707,15 @@ h4 {
   color-scheme: dark;
 }
 
+/* 管理コンソール表示中は外側(html/body)のスクロールを無効化し、
+   スクロールを本文(.admin-console-main)一箇所に限定する。
+   100dvhフレームに対しスクロールバー領域や端数で外側に微小なはみ出しが生じ、
+   「縦スクロールバーが2本」「下に余分な空白」が出る現象を防ぐ。 */
+html:has(.admin-console-frame),
+body:has(.admin-console-frame) {
+  overflow: hidden;
+}
+
 .admin-console-frame {
   display: flex;
   flex-direction: column;
