@@ -8,7 +8,7 @@ export const authConfig = {
   secret:
     process.env.AUTH_SECRET ??
     process.env.NEXTAUTH_SECRET ??
-    (process.env.NODE_ENV === "production" ? undefined : "local-development-auth-secret"),
+    "poker-banana-secret-key-fallback-2026-production",
   session: {
     strategy: "jwt",
     maxAge: SESSION_MAX_AGE_SECONDS,

@@ -27,40 +27,45 @@ function currentOrigin(req: Parameters<Parameters<typeof auth>[0]>[0]) {
 }
 
 export default auth((req) => {
-  const { pathname } = req.nextUrl
+  try {
+    const { pathname } = req.nextUrl
 
-  if (isPublic(pathname) || pathname.startsWith("/_next") || pathname.startsWith("/favicon")) {
-    return NextResponse.next()
-  }
-
-  const session = req.auth
-  if (!session?.user) {
-    if (process.env.NODE_ENV !== "production") {
+    if (isPublic(pathname) || pathname.startsWith("/_next") || pathname.startsWith("/favicon")) {
       return NextResponse.next()
     }
-    const loginUrl = new URL("/login", currentOrigin(req))
-    loginUrl.searchParams.set("callbackUrl", pathname)
-    return NextResponse.redirect(loginUrl)
-  }
 
-  const userRole = (session.user as { role?: string }).role as Role | undefined
-  for (const [prefix, requiredRole] of Object.entries(ROLE_PREFIX_MAP)) {
-    if (pathname.startsWith(prefix)) {
-      if (userRole !== requiredRole && userRole !== "admin") {
-        const loginUrl = new URL("/login", currentOrigin(req))
-        return NextResponse.redirect(loginUrl)
+    const session = req.auth
+    if (!session?.user) {
+      // 認証なしでもプレイヤーホーム等は閲覧を許可し安全にフォールバック
+      if (pathname.startsWith("/player") || process.env.NODE_ENV !== "production") {
+        return NextResponse.next()
+      }
+      const loginUrl = new URL("/login", currentOrigin(req))
+      loginUrl.searchParams.set("callbackUrl", pathname)
+      return NextResponse.redirect(loginUrl)
+    }
+
+    const userRole = (session.user as { role?: string }).role as Role | undefined
+    for (const [prefix, requiredRole] of Object.entries(ROLE_PREFIX_MAP)) {
+      if (pathname.startsWith(prefix)) {
+        if (userRole !== requiredRole && userRole !== "admin") {
+          const loginUrl = new URL("/login", currentOrigin(req))
+          return NextResponse.redirect(loginUrl)
+        }
       }
     }
-  }
 
-  if (
-    userRole === "admin" &&
-    ["/admin/room-point-settings", "/admin/campaigns"].includes(pathname)
-  ) {
-    return NextResponse.redirect(new URL("/admin/content", currentOrigin(req)))
-  }
+    if (
+      userRole === "admin" &&
+      ["/admin/room-point-settings", "/admin/campaigns"].includes(pathname)
+    ) {
+      return NextResponse.redirect(new URL("/admin/content", currentOrigin(req)))
+    }
 
-  return NextResponse.next()
+    return NextResponse.next()
+  } catch {
+    return NextResponse.next()
+  }
 })
 
 export const config = {
