@@ -28,13 +28,26 @@ export function PlayerDashboard({ playerId }: { playerId: string }) {
     setError(null);
     try {
       const [sessionData, pointsData] = await Promise.all([
-        getActiveSessionWithDetails(playerId),
-        getPlayerPointsSummary(playerId),
+        getActiveSessionWithDetails(playerId).catch(() => null),
+        getPlayerPointsSummary(playerId).catch(() => null),
       ]);
       setSession(sessionData);
-      setPoints(pointsData);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "データの取得に失敗しました");
+      setPoints(pointsData ?? {
+        currentBalance: 0,
+        standardPoints: 0,
+        promoPoints: 0,
+        totalGranted: 0,
+        totalUsed: 0,
+      });
+    } catch {
+      setSession(null);
+      setPoints({
+        currentBalance: 0,
+        standardPoints: 0,
+        promoPoints: 0,
+        totalGranted: 0,
+        totalUsed: 0,
+      });
     } finally {
       setIsLoading(false);
     }

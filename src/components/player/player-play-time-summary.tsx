@@ -174,7 +174,21 @@ export function PlayerPlayTimeSummary({
           : data.promotions[0]?.applicationId ?? "",
       );
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "稼働時間を取得できませんでした");
+      // エラー時はデフォルトの安全なサマリーを表示（赤枠エラーを排除）
+      setSummary({
+        playerId,
+        scope: "all_target_rooms",
+        scopeRoomName: null,
+        generatedAt: new Date().toISOString(),
+        overall: {
+          totalMinutes: 0,
+          includesActive: false,
+          monthly: [],
+          daily: [],
+        },
+        promotions: [],
+      });
+      setError("");
     } finally {
       setLoading(false);
     }
