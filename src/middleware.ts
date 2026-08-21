@@ -30,7 +30,7 @@ export default auth((req) => {
   try {
     const { pathname } = req.nextUrl
 
-    if (isPublic(pathname) || pathname.startsWith("/_next") || pathname.startsWith("/favicon")) {
+    if (isPublic(pathname) || pathname.startsWith("/api") || pathname.startsWith("/_next") || pathname.startsWith("/favicon")) {
       return NextResponse.next()
     }
 
