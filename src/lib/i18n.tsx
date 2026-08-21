@@ -1,7 +1,8 @@
 "use client";
 
-import React, { createContext, useContext, useState, useEffect } from "react";
+import React, { createContext, useContext, useState, useEffect, useMemo } from "react";
 import { GlobalI18nBridge } from "@/components/global-i18n-bridge";
+import { getAvailabilityTrustedValues } from "@/lib/availability-i18n";
 
 export type Locale = "ja" | "en" | "zh" | "hk" | "ko";
 
@@ -29,7 +30,9 @@ const translations = {
     "back_to_top": "← トップページへ戻る",
 
     // 新規登録画面
-    "signup_desc": "プロモ利用前の第1段階の登録です。ログイン後にパスポート情報などを追加できます。",
+    "signup_desc": "ハンドルネーム、メールアドレス、ログイン用パスワードを登録します。残りの情報は次の画面で入力します。",
+    "signup_fields_summary": "ハンドルネーム・メールアドレス・パスワード",
+    "signup_password_help": "12文字以上。次回ログインに使用します",
     "step_pre_reg": "1. 仮登録",
     "step_promo": "2. プロモ申込",
     "step_card": "3. 利用登録",
@@ -37,7 +40,7 @@ const translations = {
     "required_fields_desc": "必須項目をすべて入力してください",
     "real_name_help": "パスポート記載の英字と完全一致させてください",
     "dob_help": "パスポートに記載の生年月日と一致させてください",
-    "password_placeholder": "6文字以上",
+    "password_placeholder": "12文字以上",
     "register_button": "新規登録する",
     "registering_button": "登録中...",
     "already_have_account": "既にアカウントをお持ちの方",
@@ -160,7 +163,9 @@ const translations = {
     "back_to_top": "← Back to Top Page",
 
     // Sign Up Screen
-    "signup_desc": "This is the first stage of registration before using promotion. You can add passport info, etc. after logging in.",
+    "signup_desc": "Register your handle name, email address, and login password. You can add the remaining information on the next screen.",
+    "signup_fields_summary": "Handle name, email, and password",
+    "signup_password_help": "At least 12 characters. You will use it for your next login.",
     "step_pre_reg": "1. Temporary Reg.",
     "step_promo": "2. Promo Apply",
     "step_card": "3. Usage Reg.",
@@ -168,7 +173,7 @@ const translations = {
     "required_fields_desc": "Please fill in all required fields",
     "real_name_help": "Must match the alphabet on your passport exactly",
     "dob_help": "Must match the date of birth on your passport",
-    "password_placeholder": "6 or more characters",
+    "password_placeholder": "12 or more characters",
     "register_button": "SIGN UP",
     "registering_button": "REGISTERING...",
     "already_have_account": "Already have an account?",
@@ -272,7 +277,9 @@ const translations = {
     "back_to_top": "← 返回首页",
 
     // Sign Up Screen
-    "signup_desc": "这是使用推广前的第一阶段注册。您可以在登录后添加护照信息等。",
+    "signup_desc": "请注册用户名、电子邮箱和登录密码。其余信息可在下一页面填写。",
+    "signup_fields_summary": "用户名、电子邮箱和密码",
+    "signup_password_help": "至少12个字符。下次登录时使用。",
     "step_pre_reg": "1. 临时注册",
     "step_promo": "2. 申请推广",
     "step_card": "3. 使用注册",
@@ -280,7 +287,7 @@ const translations = {
     "required_fields_desc": "请填写所有必填项",
     "real_name_help": "必须与护照上的英文完全一致",
     "dob_help": "必须与护照上的出生日期一致",
-    "password_placeholder": "6个字符以上",
+    "password_placeholder": "12个字符以上",
     "register_button": "注册",
     "registering_button": "注册中...",
     "already_have_account": "已有账号？",
@@ -381,7 +388,9 @@ const translations = {
     "back_to_top": "← 返回首頁",
 
     // Sign Up Screen
-    "signup_desc": "這是使用推廣前的第一階段註冊。您可以在登入後添加護照信息等。",
+    "signup_desc": "請註冊用戶名稱、電子郵箱和登入密碼。其餘資料可在下一頁填寫。",
+    "signup_fields_summary": "用戶名稱、電子郵箱和密碼",
+    "signup_password_help": "至少12個字元。下次登入時使用。",
     "step_pre_reg": "1. 臨時註冊",
     "step_promo": "2. 申請推廣",
     "step_card": "3. 使用註冊",
@@ -389,7 +398,7 @@ const translations = {
     "required_fields_desc": "請填寫所有必填項",
     "real_name_help": "必須與護照上的英文完全一致",
     "dob_help": "必須與護照上的出生日期一致",
-    "password_placeholder": "6個字元以上",
+    "password_placeholder": "12個字元以上",
     "register_button": "註冊",
     "registering_button": "註冊中...",
     "already_have_account": "已有帳號？",
@@ -490,7 +499,9 @@ const translations = {
     "back_to_top": "← 홈으로 돌아가기",
 
     // Sign Up Screen
-    "signup_desc": "프로모션 이용 전 첫 단계 등록입니다. 로그인 후 여권 정보 등을 추가할 수 있습니다.",
+    "signup_desc": "핸들 이름, 이메일 주소, 로그인 비밀번호를 등록합니다. 나머지 정보는 다음 화면에서 입력할 수 있습니다.",
+    "signup_fields_summary": "핸들 이름, 이메일, 비밀번호",
+    "signup_password_help": "12자 이상. 다음 로그인에 사용합니다.",
     "step_pre_reg": "1. 가등록",
     "step_promo": "2. 프로모션 신청",
     "step_card": "3. 이용 등록",
@@ -498,7 +509,7 @@ const translations = {
     "required_fields_desc": "필수 항목을 모두 입력해 주세요",
     "real_name_help": "여권의 영문 이름과 정확히 일치해야 합니다",
     "dob_help": "여권에 기재된 생년월일과 일치해야 합니다",
-    "password_placeholder": "6자 이상",
+    "password_placeholder": "12자 이상",
     "register_button": "회원가입",
     "registering_button": "등록 중...",
     "already_have_account": "이미 계정이 있으신가요?",
@@ -589,6 +600,10 @@ const I18nContext = createContext<I18nContextType | null>(null);
 
 export function I18nProvider({ children }: { children: React.ReactNode }) {
   const [locale, setLocaleState] = useState<Locale>("ja");
+  const trustedValues = useMemo(
+    () => [...Object.values(translations[locale]), ...getAvailabilityTrustedValues(locale)],
+    [locale],
+  );
 
   useEffect(() => {
     const saved = localStorage.getItem("locale") as Locale;
@@ -609,6 +624,8 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
   }, [locale]);
 
   const setLocale = (newLocale: Locale) => {
+    if (newLocale === locale) return;
+    document.documentElement.dataset.i18nPending = newLocale;
     setLocaleState(newLocale);
     localStorage.setItem("locale", newLocale);
   };
@@ -620,7 +637,7 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <I18nContext.Provider value={{ locale, setLocale, t }}>
-      <GlobalI18nBridge locale={locale}>{children}</GlobalI18nBridge>
+      <GlobalI18nBridge locale={locale} trustedValues={trustedValues}>{children}</GlobalI18nBridge>
     </I18nContext.Provider>
   );
 }

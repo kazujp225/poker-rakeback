@@ -780,6 +780,33 @@ export function HyperPokerLanding() {
             ))}
           </div>
 
+          <div className="flex flex-wrap justify-center gap-3" aria-label="Poker Banana social media">
+            {[
+              {
+                name: "LINEはこちら",
+                href: "https://line.me/R/ti/p/@282qvjvq?ts=04172359&oat_content=url",
+                icon: "https://cdn.simpleicons.org/line/FACC15",
+              },
+              {
+                name: "Xはこちら",
+                href: "https://x.com/pokerbananaoffi?s=20",
+                icon: "https://cdn.simpleicons.org/x/FACC15",
+              },
+            ].map((item) => (
+              <a
+                key={item.name}
+                href={item.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-w-36 items-center justify-center gap-2 rounded-full border px-5 py-2.5 text-xs font-black text-gray-100 transition-colors hover:border-yellow-400 hover:bg-yellow-400/10 hover:text-yellow-300"
+                style={{ borderColor: `${YELLOW}55` }}
+              >
+                <Image src={item.icon} alt="" width={18} height={18} unoptimized aria-hidden="true" />
+                <span>{item.name}</span>
+              </a>
+            ))}
+          </div>
+
           <p className="max-w-xl mx-auto text-xs text-gray-400 leading-relaxed pt-2">
             banana 海外ポーカールームのプレイ時間を、宿泊や食事券へ変えるモバイル特化リワードLP。
           </p>

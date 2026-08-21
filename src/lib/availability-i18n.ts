@@ -1,4 +1,5 @@
 import type { Locale } from "@/lib/i18n";
+import { trustLocalizedTarget } from "@/lib/dynamic-i18n";
 
 export const AVAILABILITY_SLOTS = ["morning", "afternoon", "evening", "night"] as const;
 export type AvailabilitySlot = (typeof AVAILABILITY_SLOTS)[number];
@@ -29,8 +30,16 @@ type AvailabilityCopy = {
   inactive: string;
   consumedHours: (completed: number, required: number) => string;
   remainingPoints: (points: number) => string;
+  pointRule: (prefix: string, minutes: string, points: string) => string;
   remaining: string;
   approvedPromoApplication: string;
+  venueLabel: string;
+  allRooms: string;
+  venueNotSet: string;
+  summaryLabel: string;
+  detailsLabel: string;
+  changeScheduleTitle: string;
+  changeScheduleDescription: string;
   targetPeriod: (start: string, end: string) => string;
   shopApprovals: (count: number) => string;
   promoPending: string;
@@ -79,8 +88,16 @@ export const AVAILABILITY_COPY: Record<Locale, AvailabilityCopy> = {
     inactive: "未適用",
     consumedHours: (completed, required) => `${completed}時間 / ${required}時間 消化`,
     remainingPoints: (points) => `${points.toLocaleString("ja-JP")}pt`,
+    pointRule: (prefix, minutes, points) => `${prefix}${minutes}分ごとに${points}pt`,
     remaining: "残り",
     approvedPromoApplication: "承認済みプロモ申込",
+    venueLabel: "開催場所・店舗:",
+    allRooms: "全店舗",
+    venueNotSet: "会場未設定",
+    summaryLabel: "概要",
+    detailsLabel: "詳細情報を見る",
+    changeScheduleTitle: "訪問予定を変更",
+    changeScheduleDescription: "変更内容は適用中プロモと店舗の訪問予定に反映されます。",
     targetPeriod: (start, end) => `対象期間: ${start} 〜 ${end}`,
     shopApprovals: (count) => `店舗承認: ${count}件`,
     promoPending: "プロモ申込は管理者確認中です。承認後、この画面で適用内容を確認できます。",
@@ -127,8 +144,16 @@ export const AVAILABILITY_COPY: Record<Locale, AvailabilityCopy> = {
     inactive: "Inactive",
     consumedHours: (completed, required) => `${completed}h / ${required}h completed`,
     remainingPoints: (points) => `${points.toLocaleString("en-US")} pts`,
+    pointRule: (prefix, minutes, points) => `${prefix}${points}pt every ${minutes} min`,
     remaining: "Remaining",
     approvedPromoApplication: "Approved Promotion Application",
+    venueLabel: "Venue / Room:",
+    allRooms: "All Rooms",
+    venueNotSet: "Venue Not Set",
+    summaryLabel: "Summary",
+    detailsLabel: "View Details",
+    changeScheduleTitle: "Change Visit Schedule",
+    changeScheduleDescription: "Changes are reflected in your active promotion and the room's visit schedule.",
     targetPeriod: (start, end) => `Eligible period: ${start} - ${end}`,
     shopApprovals: (count) => `Room approvals: ${count}`,
     promoPending: "Your promotion application is under admin review. Its details will appear here after approval.",
@@ -175,8 +200,16 @@ export const AVAILABILITY_COPY: Record<Locale, AvailabilityCopy> = {
     inactive: "未适用",
     consumedHours: (completed, required) => `${completed}小时 / ${required}小时 已完成`,
     remainingPoints: (points) => `${points.toLocaleString("zh-CN")}积分`,
+    pointRule: (prefix, minutes, points) => `${prefix}每${minutes}分钟${points}pt`,
     remaining: "剩余",
     approvedPromoApplication: "已批准的推广申请",
+    venueLabel: "举办地点・店铺：",
+    allRooms: "所有店铺",
+    venueNotSet: "未设置场地",
+    summaryLabel: "概要",
+    detailsLabel: "查看详细信息",
+    changeScheduleTitle: "修改访问日程",
+    changeScheduleDescription: "修改内容将同步到适用中的推广活动及店铺的访问日程。",
     targetPeriod: (start, end) => `适用期间：${start} 至 ${end}`,
     shopApprovals: (count) => `店铺批准：${count}家`,
     promoPending: "推广申请正在由管理员审核。批准后可在此页面查看适用内容。",
@@ -223,8 +256,16 @@ export const AVAILABILITY_COPY: Record<Locale, AvailabilityCopy> = {
     inactive: "未適用",
     consumedHours: (completed, required) => `${completed}小時 / ${required}小時 已完成`,
     remainingPoints: (points) => `${points.toLocaleString("zh-HK")}積分`,
+    pointRule: (prefix, minutes, points) => `${prefix}每${minutes}分鐘${points}pt`,
     remaining: "剩餘",
     approvedPromoApplication: "已批准的推廣申請",
+    venueLabel: "舉辦地點・店鋪：",
+    allRooms: "所有店鋪",
+    venueNotSet: "未設定場地",
+    summaryLabel: "概要",
+    detailsLabel: "查看詳細資訊",
+    changeScheduleTitle: "修改到訪日程",
+    changeScheduleDescription: "修改內容將同步到適用中的推廣活動及店鋪的到訪日程。",
     targetPeriod: (start, end) => `適用期間：${start} 至 ${end}`,
     shopApprovals: (count) => `店鋪批准：${count}間`,
     promoPending: "推廣申請正由管理員審核。批准後可在此頁面查看適用內容。",
@@ -271,8 +312,16 @@ export const AVAILABILITY_COPY: Record<Locale, AvailabilityCopy> = {
     inactive: "미적용",
     consumedHours: (completed, required) => `${completed}시간 / ${required}시간 완료`,
     remainingPoints: (points) => `${points.toLocaleString("ko-KR")}pt`,
+    pointRule: (prefix, minutes, points) => `${prefix}${minutes}분마다 ${points}pt`,
     remaining: "남음",
     approvedPromoApplication: "승인된 프로모션 신청",
+    venueLabel: "개최 장소・매장:",
+    allRooms: "전체 매장",
+    venueNotSet: "장소 미설정",
+    summaryLabel: "개요",
+    detailsLabel: "상세 정보 보기",
+    changeScheduleTitle: "방문 일정 변경",
+    changeScheduleDescription: "변경 내용은 적용 중인 프로모션과 매장의 방문 일정에 반영됩니다.",
     targetPeriod: (start, end) => `적용 기간: ${start} - ${end}`,
     shopApprovals: (count) => `매장 승인: ${count}곳`,
     promoPending: "프로모션 신청을 관리자가 검토 중입니다. 승인 후 이 화면에서 적용 내용을 확인할 수 있습니다.",
@@ -310,6 +359,20 @@ export const AVAILABILITY_COPY: Record<Locale, AvailabilityCopy> = {
   },
 };
 
+export function getAvailabilityTrustedValues(locale: Locale): string[] {
+  const values: string[] = [];
+  const collect = (value: unknown) => {
+    if (typeof value === "string") values.push(value);
+    else if (typeof value === "function") {
+      const format = value as (...args: unknown[]) => unknown;
+      const output = format(...Array.from({ length: format.length }, () => "{value}"));
+      if (typeof output === "string") values.push(output);
+    } else if (value && typeof value === "object") Object.values(value).forEach(collect);
+  };
+  collect(AVAILABILITY_COPY[locale]);
+  return values;
+}
+
 export function formatAvailabilityDate(iso: string, locale: Locale): string {
   const date = new Date(`${iso}T00:00:00Z`);
   if (Number.isNaN(date.getTime())) return iso;
@@ -327,8 +390,9 @@ export function getLocalizedCountryName(
 ): string {
   if (!country) return "-";
   try {
-    return new Intl.DisplayNames([LOCALE_TAGS[locale]], { type: "region" }).of(country.code.toUpperCase())
+    const name = new Intl.DisplayNames([LOCALE_TAGS[locale]], { type: "region" }).of(country.code.toUpperCase())
       ?? (locale === "ja" ? country.name : country.code.toUpperCase());
+    return trustLocalizedTarget(locale, name);
   } catch {
     return locale === "ja" ? country.name : country.code.toUpperCase();
   }

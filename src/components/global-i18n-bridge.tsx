@@ -2,10 +2,11 @@
 
 import { useEffect, useRef, type ReactNode } from "react";
 import type { Locale } from "@/lib/i18n";
+import { applyUntranslatedFallback, hasJapaneseText } from "@/lib/dynamic-i18n";
 import { UI_TRANSLATION_OVERRIDES } from "@/lib/ui-translation-overrides";
 
 type TranslationMap = Record<string, string>;
-type PatternTranslation = { regex: RegExp; target: string };
+type PatternTranslation = { regex: RegExp; target: string; literalLength: number };
 type FragmentTranslation = { regex: RegExp; target: string; sourceLength: number };
 
 const loaders: Record<Exclude<Locale, "ja">, () => Promise<TranslationMap>> = {
@@ -25,12 +26,17 @@ function normalizeLookupValue(value: string): string {
   return value.replace(/\s+/g, " ").trim();
 }
 
-function compileTranslator(locale: Locale, generated: TranslationMap) {
+function translatedValue(locale: Locale, value: string, matched: boolean): string {
+  return applyUntranslatedFallback(locale, value, matched);
+}
+
+export function compileTranslator(locale: Locale, generated: TranslationMap, trustedValues: string[] = []) {
   const exact = new Map<string, string>();
 
   for (const [source, target] of Object.entries(generated)) {
     exact.set(normalizeLookupValue(source), target);
   }
+  for (const value of trustedValues) exact.set(normalizeLookupValue(value), value);
 
   for (const item of UI_TRANSLATION_OVERRIDES) {
     const target = item[locale];
@@ -45,7 +51,11 @@ function compileTranslator(locale: Locale, generated: TranslationMap) {
   for (const [source, target] of exact) {
     if (source.includes("{value}")) {
       const parts = source.split("{value}").map(escapeRegExp);
-      patterns.push({ regex: new RegExp(`^${parts.join("(.*?)")}$`, "s"), target });
+      patterns.push({
+        regex: new RegExp(`^${parts.join("(.*?)")}$`, "s"),
+        target,
+        literalLength: source.replaceAll("{value}", "").length,
+      });
       continue;
     }
     if (source !== target && source.length >= 12 && /[ぁ-んァ-ヶ]/.test(source)) {
@@ -53,8 +63,28 @@ function compileTranslator(locale: Locale, generated: TranslationMap) {
       fragments.push({ regex: new RegExp(flexibleWhitespace, "g"), target, sourceLength: source.length });
     }
   }
-  patterns.sort((a, b) => b.regex.source.length - a.regex.source.length);
+  patterns.sort((a, b) => b.literalLength - a.literalLength);
   fragments.sort((a, b) => b.sourceLength - a.sourceLength);
+
+  const patternTranslation = (source: string, depth = 0): string | undefined => {
+    for (const pattern of patterns) {
+      const match = source.match(pattern.regex);
+      if (!match) continue;
+      let capture = 1;
+      let unresolvedJapanese = false;
+      const translated = pattern.target.replace(/\{value\}|\{值\}/g, () => {
+        const captured = match[capture++] ?? "";
+        const normalized = normalizeLookupValue(captured);
+        const known = exact.get(normalized)
+          ?? (depth === 0 ? patternTranslation(normalized, 1) : undefined);
+        if (known !== undefined) return known;
+        if (hasJapaneseText(captured)) unresolvedJapanese = true;
+        return captured;
+      });
+      return unresolvedJapanese ? undefined : translated;
+    }
+    return undefined;
+  };
 
   return (value: string): string => {
     const leading = value.match(/^\s*/)?.[0] ?? "";
@@ -64,34 +94,41 @@ function compileTranslator(locale: Locale, generated: TranslationMap) {
     const lookupCore = normalizeLookupValue(core);
 
     const direct = exact.get(lookupCore);
-    if (direct !== undefined) return `${leading}${direct}${trailing}`;
+    if (direct !== undefined) return translatedValue(locale, `${leading}${direct}${trailing}`, true);
 
-    for (const pattern of patterns) {
-      const match = lookupCore.match(pattern.regex);
-      if (!match) continue;
-      let capture = 1;
-      const translated = pattern.target.replace(/\{value\}|\{值\}/g, () => {
-        const captured = match[capture++] ?? "";
-        return exact.get(normalizeLookupValue(captured)) ?? captured;
-      });
-      return `${leading}${translated}${trailing}`;
+    const grant = lookupCore.match(/^(.+?)さんへ(\d[\d,]*(?:\.\d+)?)ptを付与しました$/);
+    if (grant && locale !== "ja") {
+      const [, name, points] = grant;
+      const translated = locale === "en"
+        ? `Granted ${points}pt to ${name}`
+        : locale === "zh"
+          ? `已向${name}发放${points}pt`
+          : locale === "hk"
+            ? `已向${name}發放${points}pt`
+            : `${name}에게 ${points}pt를 지급했습니다`;
+      return translatedValue(locale, `${leading}${translated}${trailing}`, true);
+    }
+
+    const translatedPattern = patternTranslation(lookupCore);
+    if (translatedPattern !== undefined) {
+      const translated = translatedPattern;
+      return translatedValue(locale, `${leading}${translated}${trailing}`, true);
     }
 
     let translatedCore = core;
     for (const fragment of fragments) {
       translatedCore = translatedCore.replace(fragment.regex, () => fragment.target);
     }
-    if (translatedCore !== core) return `${leading}${translatedCore}${trailing}`;
-    return value;
+    if (translatedCore !== core) return translatedValue(locale, `${leading}${translatedCore}${trailing}`, true);
+    return translatedValue(locale, value, false);
   };
 }
 
-export function GlobalI18nBridge({ locale, children }: { locale: Locale; children: ReactNode }) {
+export function GlobalI18nBridge({ locale, trustedValues, children }: { locale: Locale; trustedValues?: string[]; children: ReactNode }) {
   const textSources = useRef(new WeakMap<Text, string>());
   const textApplied = useRef(new WeakMap<Text, string>());
   const attributeSources = useRef(new WeakMap<Element, Map<string, string>>());
   const attributeApplied = useRef(new WeakMap<Element, Map<string, string>>());
-  const titleSource = useRef<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -100,12 +137,17 @@ export function GlobalI18nBridge({ locale, children }: { locale: Locale; childre
     let startTimer: ReturnType<typeof setTimeout> | null = null;
     let idleCallback: number | null = null;
     let localeChanging = true;
+    if (!document.documentElement.dataset.i18nPending || locale !== "ja") {
+      document.documentElement.dataset.i18nPending = locale;
+    }
 
     const startTranslation = async () => {
       if (cancelled) return;
-      const generated = await (locale === "ja" ? Promise.resolve({} as TranslationMap) : loaders[locale]());
+      const generated = locale === "ja"
+        ? {} as TranslationMap
+        : await loaders[locale]().catch(() => ({} as TranslationMap));
       if (cancelled) return;
-      const translate = compileTranslator(locale, generated);
+      const translate = compileTranslator(locale, generated, trustedValues);
 
       const translateTextNode = (node: Text) => {
         const current = node.data;
@@ -186,9 +228,7 @@ export function GlobalI18nBridge({ locale, children }: { locale: Locale; childre
         }
       };
 
-      if (titleSource.current === null) titleSource.current = document.title;
-      document.title = translate(titleSource.current);
-      translateTree(document.body);
+      translateTree(document.documentElement);
 
       observer = new MutationObserver((records) => {
         for (const record of records) {
@@ -205,13 +245,16 @@ export function GlobalI18nBridge({ locale, children }: { locale: Locale; childre
           for (const node of record.addedNodes) translateTree(node);
         }
       });
-      observer.observe(document.body, {
+      observer.observe(document.documentElement, {
         subtree: true,
         childList: true,
         characterData: true,
         attributes: true,
         attributeFilter: [...TRANSLATABLE_ATTRIBUTES],
       });
+
+      document.documentElement.dataset.i18nLocale = locale;
+      delete document.documentElement.dataset.i18nPending;
 
       localeChangeTimer = setTimeout(() => { localeChanging = false; }, 500);
     };
@@ -230,7 +273,7 @@ export function GlobalI18nBridge({ locale, children }: { locale: Locale; childre
       if (startTimer) clearTimeout(startTimer);
       if (localeChangeTimer) clearTimeout(localeChangeTimer);
     };
-  }, [locale]);
+  }, [locale, trustedValues]);
 
   return children;
 }

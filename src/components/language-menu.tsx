@@ -27,6 +27,7 @@ export function LanguageMenu() {
         aria-expanded={open}
         aria-label={t("select_language")}
         onClick={() => setOpen((v) => !v)}
+        data-pb-color="hover-surface"
         className="inline-flex h-[30px] min-w-[48px] items-center justify-center gap-1.5 rounded-full border px-2 text-[9px] font-black tracking-[0.05em] transition-colors hover:bg-[#22262E]"
         style={{ borderColor: BORDER, color: INK }}
       >
@@ -35,14 +36,14 @@ export function LanguageMenu() {
           <span className="block h-[1.5px] w-3 rounded-full" style={{ background: INK }} />
           <span className="block h-[1.5px] w-3 rounded-full" style={{ background: INK }} />
         </span>
-        <span>{current.code}</span>
+        <span data-no-translate>{current.code}</span>
       </button>
 
       {open && (
         <div
           role="menu"
           className="absolute right-0 top-[calc(100%+8px)] z-50 w-40 overflow-hidden rounded-[6px] border py-1 shadow-xl"
-          style={{ borderColor: BORDER, background: "#14171C" }}
+          style={{ borderColor: BORDER, background: "var(--pb-color-language-panel, #14171C)" }}
         >
           {LANGUAGES.map((item) => {
             const active = item.locale === locale;
@@ -51,7 +52,9 @@ export function LanguageMenu() {
                 key={item.locale}
                 type="button"
                 role="menuitemradio"
+                data-locale={item.locale}
                 aria-checked={active}
+                data-pb-color="hover-surface"
                 onClick={() => {
                   setLocale(item.locale);
                   setOpen(false);
@@ -60,7 +63,7 @@ export function LanguageMenu() {
                 style={{ color: active ? PINK : INK }}
               >
                 <span>{item.label}</span>
-                <span className="text-[10px] font-black">{item.code}</span>
+                <span className="text-[10px] font-black" data-no-translate>{item.code}</span>
               </button>
             );
           })}

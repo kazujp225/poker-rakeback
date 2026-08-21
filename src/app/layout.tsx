@@ -1,16 +1,17 @@
 import type { Metadata } from "next";
 import "./globals.css";
-import { MockStoreProvider } from "@/lib/mock-store/provider";
 import { SessionProvider } from "@/components/auth/session-provider";
+import { MockStoreProvider } from "@/lib/mock-store/provider";
 import { Toaster } from "@/components/ui/toaster";
 import { I18nProvider } from "@/lib/i18n";
+import { GlobalErrorListener } from "@/components/global-error-listener";
 
 export const metadata: Metadata = {
   title: "Poker Banana — 稼働管理システム",
-  description: "海外ポーカールームでプレイする日本人プレイヤー向けの稼働・ポイント管理システム（モック）",
+  description: "海外ポーカールームでプレイするプレイヤー向けの稼働・ポイント管理システム",
 };
 
-import { GlobalErrorListener } from "@/components/global-error-listener";
+const restoreLocaleBeforePaint = `try{const locale=localStorage.getItem("locale");if(["en","zh","hk","ko"].includes(locale)){document.documentElement.dataset.i18nPending=locale;setTimeout(()=>{if(document.documentElement.dataset.i18nPending===locale)delete document.documentElement.dataset.i18nPending},8000)}}catch{}`;
 
 export default function RootLayout({
   children,
@@ -18,7 +19,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="ja">
+    <html lang="ja" suppressHydrationWarning>
+      <head>
+        <style>{`html[data-i18n-pending]:not([data-i18n-pending="ja"]) body{visibility:hidden}`}</style>
+        <script dangerouslySetInnerHTML={{ __html: restoreLocaleBeforePaint }} />
+      </head>
       <body suppressHydrationWarning>
         <GlobalErrorListener />
         <SessionProvider>
