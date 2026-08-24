@@ -8,36 +8,22 @@ import { useMockStore } from "@/lib/mock-store/provider";
 import type { Promotion } from "@/lib/mock-store/types";
 import { BORDER, INK, PINK, SURFACE_MUTED, headingEn } from "@/lib/theme";
 
-const SECTION_COPY = [
-  {
-    id: "topics",
-    title: "トピックス",
-    eyebrow: "TOPICS",
-    body: "注目のプロモーションやニュースをご紹介しています。",
-    label: "トピックス",
-  },
-  {
-    id: "campaign",
-    title: "キャンペーン",
-    eyebrow: "CAMPAIGN",
-    body: "SNSキャンペーンや登録促進企画をまとめています。",
-    label: "イベント",
-  },
-  {
-    id: "event",
-    title: "イベント",
-    eyebrow: "EVENT",
-    body: "提携店舗やイベント情報をご紹介しています。",
-    label: "トピックス",
-  },
-  {
-    id: "more",
-    title: "その他",
-    eyebrow: "MORE",
-    body: "公開中のプロモーション情報をまとめています。",
-    label: "イベント",
-  },
+// プレイヤーホームの名前付き表示枠（管理者が placement で割り当てる）。
+// hero(最上部)は別枠として上部に表示するため、ここには含めない。
+const NAMED_SECTIONS = [
+  { key: "sponsor", id: "sponsor", title: "スポンサー広告枠", eyebrow: "AD SPACE", label: "広告" },
+  { key: "topics", id: "topics", title: "トピックス", eyebrow: "TOPICS", label: "トピックス" },
+  { key: "event", id: "event", title: "イベント", eyebrow: "EVENT", label: "イベント" },
+  { key: "other", id: "more", title: "その他", eyebrow: "MORE", label: "その他" },
 ] as const;
+
+// placement の正規化。旧値 inline / sidebar / 未設定は「その他(other)」に寄せる。
+function normalizePlacement(value?: string): "top_hero" | "sponsor" | "topics" | "event" | "other" {
+  if (value === "top_hero" || value === "sponsor" || value === "topics" || value === "event") {
+    return value;
+  }
+  return "other";
+}
 
 function formatDate(value: string | undefined) {
   return value ? value.slice(0, 10).replace(/-/g, ".") : "";
@@ -337,16 +323,17 @@ export function PlayerHomePromotions() {
     );
   }, [publishedItems, state.promotions]);
 
-  const promotions = activeContent.filter((item) => item.kind === "promo");
-  const advertisements = activeContent.filter((item) => item.kind === "ad");
   const favoriteIdSet = useMemo(() => new Set(favoritePromotionIds), [favoritePromotionIds]);
   const appliedIdSet = useMemo(() => new Set(appliedPromotionIds), [appliedPromotionIds]);
-  const heroPromotion =
-    promotions.find((item) => item.placement === "top_hero") ?? promotions[0];
-  const promotionGroups = Array.from(
-    { length: Math.ceil(promotions.length / 2) },
-    (_, index) => promotions.slice(index * 2, index * 2 + 2),
-  );
+  // 表示枠(placement)ごとにコンテンツを振り分ける。
+  const itemsBySlot = useMemo(() => {
+    const buckets: Record<"top_hero" | "sponsor" | "topics" | "event" | "other", Promotion[]> = {
+      top_hero: [], sponsor: [], topics: [], event: [], other: [],
+    };
+    for (const item of activeContent) buckets[normalizePlacement(item.placement)].push(item);
+    return buckets;
+  }, [activeContent]);
+  const heroPromotion = itemsBySlot.top_hero[0];
   const openLabel =
     locale === "en"
       ? "OPEN"
@@ -448,36 +435,6 @@ export function PlayerHomePromotions() {
         </div>
       </section>
 
-      <section className="py-8" aria-labelledby="sponsor-ads-title">
-        <p className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>
-          AD SPACE
-        </p>
-        <div className="mt-1 flex items-end justify-between gap-4">
-          <h2 id="sponsor-ads-title" className="text-[22px] font-black">
-            スポンサー広告枠
-          </h2>
-          <span className="text-[11px] font-bold opacity-40">{advertisements.length} ADS</span>
-        </div>
-        <div className="mt-4 grid gap-4 sm:grid-cols-2">
-          {advertisements.slice(0, 2).map((advertisement) => (
-            <AdvertisementCard
-              key={`sponsor-${advertisement.id}`}
-              advertisement={advertisement}
-              openLabel={openLabel}
-              compact
-            />
-          ))}
-          {advertisements.length === 0 && (
-            <div
-              className="flex min-h-28 items-center justify-center rounded-[6px] border text-[13px] font-black opacity-50 sm:col-span-2"
-              style={{ borderColor: BORDER }}
-            >
-              広告枠
-            </div>
-          )}
-        </div>
-      </section>
-
       {heroPromotion && (
         <section className="border-y py-7" style={{ borderColor: "rgba(255,255,255,0.08)" }}>
           <p className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>
@@ -497,52 +454,49 @@ export function PlayerHomePromotions() {
         </section>
       )}
 
-      {promotionGroups.map((group, index) => {
-        const copy = SECTION_COPY[index % SECTION_COPY.length];
-        const advertisement = advertisements[index];
+      {/* 名前付き表示枠（管理者が placement で割り当てたコンテンツを枠ごとに表示） */}
+      {NAMED_SECTIONS.map((section) => {
+        const items = itemsBySlot[section.key];
+        if (items.length === 0) return null;
+        const isSponsor = section.key === "sponsor";
 
         return (
-          <div key={`${copy.id}-${index}`}>
-            <section id={copy.id} className="py-9">
-              <p className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>
-                {copy.eyebrow}
-              </p>
-              <h2 className="mt-2 text-[30px] font-black leading-tight">{copy.title}</h2>
-              <p className="mt-2 text-[13px] leading-6 opacity-65">{copy.body}</p>
-              <div className="mt-5 grid gap-4">
-                {group.map((promotion) => (
-                  <PromotionCard
-                    key={promotion.id}
-                    promotion={promotion}
-                    label={copy.label}
+          <section key={section.key} id={section.id} className="py-9">
+            <p className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>
+              {section.eyebrow}
+            </p>
+            <div className="mt-2 flex items-end justify-between gap-4">
+              <h2 className="text-[30px] font-black leading-tight">{section.title}</h2>
+              {isSponsor && (
+                <span className="text-[11px] font-bold opacity-40">{items.length} ADS</span>
+              )}
+            </div>
+            <div className={isSponsor ? "mt-5 grid gap-4 sm:grid-cols-2" : "mt-5 grid gap-4"}>
+              {items.map((item) =>
+                item.kind === "ad" ? (
+                  <AdvertisementCard
+                    key={item.id}
+                    advertisement={item}
                     openLabel={openLabel}
-                    isFavorite={favoriteIdSet.has(promotion.id)}
-                    canFavorite={Boolean(playerId) && !appliedIdSet.has(promotion.id)}
-                    favoritePending={favoritePendingId === promotion.id}
+                    compact={isSponsor}
+                  />
+                ) : (
+                  <PromotionCard
+                    key={item.id}
+                    promotion={item}
+                    label={section.label}
+                    openLabel={openLabel}
+                    isFavorite={favoriteIdSet.has(item.id)}
+                    canFavorite={Boolean(playerId) && !appliedIdSet.has(item.id)}
+                    favoritePending={favoritePendingId === item.id}
                     onToggleFavorite={toggleFavorite}
                   />
-                ))}
-              </div>
-            </section>
-
-            {advertisement && (
-              <section className="border-y py-6" style={{ borderColor: "rgba(255,255,255,0.08)" }}>
-                <AdvertisementCard advertisement={advertisement} openLabel={openLabel} />
-              </section>
-            )}
-          </div>
+                ),
+              )}
+            </div>
+          </section>
         );
       })}
-
-      {advertisements.slice(promotionGroups.length).map((advertisement) => (
-        <section
-          key={`remaining-${advertisement.id}`}
-          className="border-b py-6"
-          style={{ borderColor: "rgba(255,255,255,0.08)" }}
-        >
-          <AdvertisementCard advertisement={advertisement} openLabel={openLabel} />
-        </section>
-      ))}
     </div>
   );
 }

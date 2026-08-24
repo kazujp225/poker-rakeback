@@ -340,7 +340,7 @@ export type Promotion = {
   body?: string;             // 詳細ページ本文（改行含む）
   imageKey?: string;
   sponsorName?: string;
-  placement: "top_hero" | "inline" | "sidebar";
+  placement: "top_hero" | "sponsor" | "topics" | "event" | "other" | "inline" | "sidebar";
   displayStart: string;
   displayEnd: string;
   period?: string;           // 詳細ページに表示する開催期間（表示用文字列）

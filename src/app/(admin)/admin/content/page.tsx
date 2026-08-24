@@ -57,8 +57,12 @@ const KIND_LABELS: Record<string, string> = {
 };
 
 const PLACEMENT_LABELS: Record<string, string> = {
-  top_hero: "ヒーロー（最上部）",
-  inline: "インライン（一覧中）",
+  top_hero: "最上部（ヒーロー）",
+  sponsor: "スポンサー広告枠",
+  topics: "トピックス",
+  event: "イベント",
+  other: "その他",
+  inline: "その他", // 旧値の互換表示
 };
 
 function formatDate(iso: string | null) {
@@ -106,7 +110,7 @@ type FormValues = {
   body: string;
   imageUrl: string;
   sponsor: string;
-  placement: "top_hero" | "inline";
+  placement: "top_hero" | "sponsor" | "topics" | "event" | "other" | "inline";
   displayStart: string;
   displayEnd: string;
   sortOrder: number;
@@ -123,7 +127,7 @@ const EMPTY_FORM: FormValues = {
   body: "",
   imageUrl: "",
   sponsor: "",
-  placement: "inline",
+  placement: "other",
   displayStart: "",
   displayEnd: "",
   sortOrder: 1,
@@ -141,7 +145,8 @@ function itemToForm(item: ContentItem): FormValues {
     body: item.body ?? "",
     imageUrl: item.imageUrl ?? "",
     sponsor: item.sponsor ?? "",
-    placement: item.placement,
+    // 旧値 inline は「その他(other)」に寄せて表示する
+    placement: item.placement === "inline" ? "other" : item.placement,
     displayStart: item.displayStart ?? "",
     displayEnd: item.displayEnd ?? "",
     sortOrder: item.sortOrder,
@@ -563,10 +568,13 @@ function ContentForm({
           />
         </FormRow>
         <FormRow>
-          <FieldLabel required>表示位置</FieldLabel>
+          <FieldLabel required>表示枠（プレイヤーホームの位置）</FieldLabel>
           <Select value={values.placement} onChange={(e) => set("placement", e.target.value as FormValues["placement"])}>
-            <option value="inline">インライン（一覧中）</option>
-            <option value="top_hero">ヒーロー（最上部）</option>
+            <option value="top_hero">最上部（ヒーロー）</option>
+            <option value="sponsor">スポンサー広告枠</option>
+            <option value="topics">トピックス</option>
+            <option value="event">イベント</option>
+            <option value="other">その他</option>
           </Select>
         </FormRow>
       </div>

@@ -19,7 +19,7 @@ export type ContentItem = {
   body: string | null
   imageUrl: string | null
   sponsor: string | null
-  placement: "top_hero" | "inline"
+  placement: "top_hero" | "sponsor" | "topics" | "event" | "other" | "inline"
   displayStart: string | null
   displayEnd: string | null
   sortOrder: number
@@ -112,7 +112,7 @@ function rowToContentItem(row: ContentRow, roomNames: Map<string, string>): Cont
     body: row.body,
     imageUrl: row.imageUrl,
     sponsor: row.sponsor,
-    placement: (row.placement ?? "inline") as "top_hero" | "inline",
+    placement: (row.placement ?? "inline") as "top_hero" | "sponsor" | "topics" | "event" | "other" | "inline",
     displayStart: row.displayStart ? row.displayStart.toISOString().slice(0, 10) : null,
     displayEnd: row.displayEnd ? row.displayEnd.toISOString().slice(0, 10) : null,
     sortOrder: row.sortOrder,
@@ -228,7 +228,7 @@ const contentSchema = z.object({
     )
     .optional(),
   sponsor: z.string().max(80).optional(),
-  placement: z.enum(["top_hero", "inline"]),
+  placement: z.enum(["top_hero", "sponsor", "topics", "event", "other", "inline"]),
   displayStart: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().or(z.literal("")),
   displayEnd: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().or(z.literal("")),
   sortOrder: z.number().int().min(1).max(999),
