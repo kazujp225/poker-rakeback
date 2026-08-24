@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState, Suspense } from "react";
-import { signIn } from "next-auth/react";
+import { signIn, getSession } from "next-auth/react";
 import { useMockStore } from "@/lib/mock-store/provider";
 import { GoogleButton } from "@/components/auth/google-button";
 import { toast } from "@/components/ui/toaster";
@@ -41,21 +41,6 @@ const ROLE_REDIRECT: Record<Role, string> = {
   shop_staff: "/shop/dashboard",
 };
 
-// デモアカウントの email → 認証ユーザーID（auth.ts の LOCAL_DEMO_USERS と一致させる）。
-// これにより、押したボタンごとにそのアカウント本人の player home / データが表示される。
-const DEMO_PLAYER_ID_BY_EMAIL: Record<string, string> = {
-  "taro@example.com": "p-taro",
-  "hanako@example.com": "p-hanako",
-  "kenta@example.com": "p-kenta",
-  "newbie@example.com": "p-newbie",
-};
-
-const DEMO_STAFF_BY_EMAIL: Record<string, { staffId: string; roomId: string }> = {
-  "staff@metrocard.ph": { staffId: "staff-metro", roomId: "room-metro" },
-  "staff@solaire.ph": { staffId: "staff-solaire", roomId: "room-solaire" },
-  "staff@rwm.ph": { staffId: "staff-rwm", roomId: "room-rwm" },
-};
-
 export default function LoginPage() {
   return (
     <Suspense fallback={null}>
@@ -80,46 +65,53 @@ function LoginPageInner() {
     setLoading(true);
     setError("");
 
-    let targetRole: Role = role;
-    const emailLower = (loginEmail || "").toLowerCase();
-    if (emailLower.includes("staff") || emailLower.includes("shop")) {
-      targetRole = "shop_staff";
-    } else if (emailLower.includes("admin")) {
-      targetRole = "admin";
-    } else {
-      targetRole = "player";
-    }
-
-    // モックストアの認証状態を「押したアカウント本人」に更新する。
-    // playerId 等は auth.ts / seed.ts と一致するIDを使い、各アカウント固有の
-    // player home / データが表示されるようにする（従来は p-1 固定で全員同じ表示だった）。
-    if (targetRole === "player") {
-      signInAs({
-        role: "player",
-        playerId: DEMO_PLAYER_ID_BY_EMAIL[emailLower] ?? "p-taro",
-      });
-    } else if (targetRole === "shop_staff") {
-      const staff = DEMO_STAFF_BY_EMAIL[emailLower] ?? { staffId: "staff-metro", roomId: "room-metro" };
-      signInAs({ role: "shop_staff", staffId: staff.staffId, roomId: staff.roomId });
-    } else {
-      signInAs({ role: "admin", adminId: "admin-ichiro" });
-    }
-
-    const redirectTo = callbackUrl || ROLE_REDIRECT[targetRole];
-    toast(locale === "en" ? "Logged in successfully" : "ログインしました", "success");
-
-    // NextAuthセッション（Cookie）を確立してから遷移する。
-    // 待たずに遷移すると Cookie が間に合わず、遷移先でログイン本人が反映されない。
-    // Safari等でsignInがハングしても最大2.5秒で必ず遷移するようタイムアウトを併用。
-    await Promise.race([
-      signIn("credentials", {
+    // signIn を試みる。認証情報エラー(result.error)は明示的に検出し、
+    // Safari等のネットワーク例外(Load failed)は throw されるので握りつぶして
+    // 後段の getSession() で「実際にセッションが張れたか」を最終判定する。
+    let credentialError = false;
+    try {
+      const result = await signIn("credentials", {
         email: loginEmail,
         password: loginPassword,
         redirect: false,
-      }).catch(() => undefined),
-      new Promise((resolve) => setTimeout(resolve, 2500)),
-    ]);
+      });
+      if (result?.error) credentialError = true;
+    } catch {
+      // ネットワーク/CSRF例外。ここでは失敗確定にせず、下でセッションを確認する。
+    }
 
+    // 実際のセッションを確認（Safariで signIn が Load failed でも Cookie が
+    // 張れているケース、逆に成功表示だけで未ログインのケースを正しく判定する）。
+    let session = null as Awaited<ReturnType<typeof getSession>>;
+    try {
+      session = await getSession();
+    } catch {
+      session = null;
+    }
+
+    if (!session?.user) {
+      // ここで初めて失敗確定。嘘の「ログインしました」は出さない。
+      setError(
+        credentialError
+          ? "メールアドレスまたはパスワードが正しくありません"
+          : "ログインに失敗しました。通信環境を確認してもう一度お試しください",
+      );
+      setLoading(false);
+      return;
+    }
+
+    // ── ここから成功。実セッションのユーザーでモックストアも更新 ──
+    const sUser = session.user as { id: string; role: Role; scopeId?: string };
+    if (sUser.role === "player") {
+      signInAs({ role: "player", playerId: sUser.id });
+    } else if (sUser.role === "shop_staff") {
+      signInAs({ role: "shop_staff", staffId: sUser.id, roomId: sUser.scopeId ?? "" });
+    } else if (sUser.role === "admin") {
+      signInAs({ role: "admin", adminId: sUser.id });
+    }
+
+    const redirectTo = callbackUrl || ROLE_REDIRECT[sUser.role];
+    toast(locale === "en" ? "Logged in successfully" : "ログインしました", "success");
     window.location.href = redirectTo;
   }
 
