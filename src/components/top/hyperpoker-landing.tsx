@@ -397,7 +397,7 @@ export function HyperPokerLanding() {
             </div>
 
             {/* 大見出し */}
-            <h1 className="mt-8 text-3xl font-black tracking-tight sm:text-5xl lg:text-7xl text-white drop-shadow-2xl leading-tight">
+            <h1 className="mt-5 sm:mt-8 text-4xl font-black tracking-tight sm:text-5xl lg:text-7xl text-white drop-shadow-2xl leading-tight">
               アジア最大のライブポーカー・プラットフォーム
             </h1>
 
