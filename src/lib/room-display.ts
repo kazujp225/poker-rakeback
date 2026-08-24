@@ -10,6 +10,8 @@ export function flagEmoji(code: string): string {
 
 // アプリ内のカジノ画像（キラキラした内観写真）
 const CASINO_IMAGES = [
+  "/promo/casino-golden-tiger.png",
+  "/promo/casino-grand-hall.png",
   "/promo/casino-solaire.png",
   "/promo/casino-metro-card.png",
   "/promo/casino-resorts-world.png",
