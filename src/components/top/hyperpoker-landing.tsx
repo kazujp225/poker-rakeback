@@ -355,7 +355,21 @@ export function HyperPokerLanding() {
               <button
                 key={tab}
                 type="button"
-                onClick={() => setActiveTab(tab)}
+                onClick={() => {
+                  setActiveTab(tab);
+                  if (tab === "ホーム") {
+                    window.scrollTo({ top: 0, behavior: "smooth" });
+                    return;
+                  }
+                  const anchors: Record<string, string> = {
+                    "トピックス": "topics",
+                    "SNSキャンペーン": "campaign",
+                    "イベント": "event",
+                    "公式": "official",
+                  };
+                  const id = anchors[tab];
+                  if (id) document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+                }}
                 className={`rounded-full px-4 py-1 text-xs font-black transition-all whitespace-nowrap ${
                   activeTab === tab
                     ? "bg-yellow-400 text-black shadow-md shadow-yellow-500/20"
@@ -537,7 +551,7 @@ export function HyperPokerLanding() {
       </section>
 
       {/* ─── 4. トピックス (横スライド Marquee & 画像カード) ─── */}
-      <section id="topics" className="py-12 overflow-hidden">
+      <section id="topics" className="scroll-mt-28 py-12 overflow-hidden">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 mb-6 flex items-center justify-between">
           <div>
             <p className="text-[10px] font-black tracking-widest text-[#FACC15]">TOPICS · 最新ニュース</p>
@@ -569,7 +583,7 @@ export function HyperPokerLanding() {
       </section>
 
       {/* ─── 5. SNSキャンペーン (横スライド Marquee & 画像カード) ─── */}
-      <section id="campaign" className="py-12 overflow-hidden">
+      <section id="campaign" className="scroll-mt-28 py-12 overflow-hidden">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 mb-6 flex items-center gap-3">
           <span className="rounded-full px-3 py-1 text-xs font-black text-black" style={{ background: YELLOW }}>
             キャンペーン
@@ -599,7 +613,7 @@ export function HyperPokerLanding() {
       </section>
 
       {/* ─── 6. イベント・広告 (横スライド Marquee & タイアップ枠) ─── */}
-      <section id="event" className="py-12 overflow-hidden">
+      <section id="event" className="scroll-mt-28 py-12 overflow-hidden">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 mb-6 flex items-center justify-between">
           <span className="rounded-full px-3 py-1 text-xs font-black text-white border" style={{ borderColor: `${YELLOW}66`, background: "rgba(250,204,21,0.1)" }}>
             イベント
@@ -755,7 +769,7 @@ export function HyperPokerLanding() {
       </section>
 
       {/* ─── 11. FOOTER & ナビゲーション ─── */}
-      <footer className="py-12 bg-black text-center text-xs text-gray-400">
+      <footer id="official" className="scroll-mt-28 py-12 bg-black text-center text-xs text-gray-400">
         <div className="mx-auto max-w-7xl px-4 space-y-6">
           <div className="text-[11px] font-black text-yellow-400">ナビゲーション</div>
           <div className="flex flex-wrap justify-center gap-2">
