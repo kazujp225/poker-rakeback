@@ -1,7 +1,9 @@
 import NextAuth, { type DefaultSession } from "next-auth"
 import Credentials from "next-auth/providers/credentials"
+import Google from "next-auth/providers/google"
 import { z } from "zod"
 import bcrypt from "bcryptjs"
+import { randomUUID } from "crypto"
 import { authConfig } from "@/lib/auth.config"
 
 const loginSchema = z.object({
@@ -222,5 +224,67 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         }
       },
     }),
+    // Google OAuth: 環境変数(AUTH_GOOGLE_ID/SECRET)がある時だけ有効化する。
+    // 未設定でもアプリは起動でき、設定後にGoogleログイン/新規登録が使える。
+    ...(process.env.AUTH_GOOGLE_ID && process.env.AUTH_GOOGLE_SECRET
+      ? [
+          Google({
+            clientId: process.env.AUTH_GOOGLE_ID,
+            clientSecret: process.env.AUTH_GOOGLE_SECRET,
+          }),
+        ]
+      : []),
   ],
+  callbacks: {
+    ...authConfig.callbacks,
+    async signIn({ user, account }) {
+      // Googleでのサインイン時、メールを鍵に「同一メールなら統合」でプレイヤーをupsert。
+      // 新規は screenName を空で作成し、後段でハンドルネーム設定に誘導する。
+      if (account?.provider === "google") {
+        const email = user.email?.trim().toLowerCase()
+        if (!email) return false
+        const { db } = await import("@/lib/db")
+        const existing = await db.player.findUnique({ where: { email } })
+        if (!existing) {
+          const randomHash = await bcrypt.hash(randomUUID(), 12)
+          await db.player.create({
+            data: {
+              email,
+              passwordHash: randomHash,
+              realNameAlpha: "",
+              dateOfBirth: "",
+              screenName: "",
+              status: "active",
+              registrationStage: "tier1",
+            },
+          })
+        }
+        return true
+      }
+      return true
+    },
+    async jwt({ token, user, account }) {
+      // Google: メールから実プレイヤーを解決してトークンに載せる
+      if (account?.provider === "google" && user?.email) {
+        const email = user.email.trim().toLowerCase()
+        const { db } = await import("@/lib/db")
+        const player = await db.player.findUnique({ where: { email } })
+        if (player) {
+          token.id = player.id
+          token.role = "player"
+          token.scopeId = undefined
+          token.isDemo = false
+        }
+        return token
+      }
+      // Credentials/デフォルト: 既存挙動を踏襲
+      if (user) {
+        token.id = user.id ?? ""
+        token.role = (user as { role?: Role }).role
+        token.scopeId = (user as { scopeId?: string }).scopeId
+        token.isDemo = (user as { isDemo?: boolean }).isDemo ?? false
+      }
+      return token
+    },
+  },
 })

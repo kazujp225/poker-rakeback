@@ -5,7 +5,40 @@ import { db } from "@/lib/db"
 import { requireAuth } from "@/lib/auth/require-role"
 import {
   zDateOfBirth,
+  zScreenName,
 } from "@/lib/validations/common"
+
+// Google新規登録直後などに、ハンドルネーム(表示名)を設定するためのアクション。
+export async function setPlayerScreenName(formData: FormData): Promise<ActionResult> {
+  const user = await requireAuth()
+  if (user.role !== "player") {
+    return { success: false, error: "この操作の権限がありません" }
+  }
+
+  const parsed = zScreenName.safeParse(formData.get("screenName"))
+  if (!parsed.success) {
+    return {
+      success: false,
+      error: parsed.error.issues[0]?.message ?? "ハンドルネームを確認してください",
+      fieldErrors: { screenName: parsed.error.issues[0]?.message ?? "ハンドルネームを確認してください" },
+    }
+  }
+
+  const playerExists = await db.player.findUnique({
+    where: { id: user.id },
+    select: { id: true },
+  })
+  if (!playerExists) {
+    return { success: false, error: "プレイヤーが見つかりません" }
+  }
+
+  await db.player.update({
+    where: { id: user.id },
+    data: { screenName: parsed.data.trim() },
+  })
+
+  return { success: true }
+}
 
 export async function getMyPlayerProfile() {
   const user = await requireAuth()
