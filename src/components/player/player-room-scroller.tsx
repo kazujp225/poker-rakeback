@@ -108,8 +108,8 @@ export function PlayerRoomScroller() {
             <div key={`sk-${i}`} className="h-[150px] w-[210px] shrink-0 animate-pulse rounded-[12px] bg-white/5" />
           ))}
 
-        {filtered.map((room) => {
-          const img = presetImage(room.name);
+        {filtered.map((room, idx) => {
+          const img = presetImage(room.name, idx);
           const flag = flagEmoji(room.countryCode);
           return (
             <Link
