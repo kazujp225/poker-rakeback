@@ -109,7 +109,7 @@ export function PlayerRoomScroller() {
           ))}
 
         {filtered.map((room, idx) => {
-          const img = presetImage(room.name, idx);
+          const img = room.imageUrl?.trim() ? room.imageUrl : presetImage(room.name, idx);
           const flag = flagEmoji(room.countryCode);
           return (
             <Link

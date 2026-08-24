@@ -59,6 +59,7 @@ const roomSchema = z.object({
   countryId: z.string().min(1),
   name: z.string().min(1).max(200),
   address: z.string().max(500).optional(),
+  imageUrl: z.string().max(1000).optional().or(z.literal("")),
 })
 
 export async function createRoom(
@@ -68,7 +69,9 @@ export async function createRoom(
   const parsed = roomSchema.safeParse(input)
   if (!parsed.success) return { success: false, error: "入力内容を確認してください" }
 
-  const room = await db.pokerRoom.create({ data: parsed.data })
+  const room = await db.pokerRoom.create({
+    data: { ...parsed.data, imageUrl: parsed.data.imageUrl?.trim() || null },
+  })
   return { success: true, data: { id: room.id } }
 }
 
@@ -94,7 +97,13 @@ export async function updateRoom(
   if (!parsed.success) return { success: false, error: "入力内容を確認してください" }
 
   try {
-    await db.pokerRoom.update({ where: { id }, data: parsed.data })
+    const data = {
+      ...parsed.data,
+      ...(parsed.data.imageUrl !== undefined
+        ? { imageUrl: parsed.data.imageUrl?.trim() || null }
+        : {}),
+    }
+    await db.pokerRoom.update({ where: { id }, data })
     return { success: true, data: undefined }
   } catch {
     return { success: false, error: "ルームの更新に失敗しました" }

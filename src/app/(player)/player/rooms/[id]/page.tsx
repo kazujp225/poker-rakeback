@@ -52,7 +52,7 @@ export default function PlayerRoomDetailPage() {
     };
   }, [roomId]);
 
-  const heroImage = room ? roomPresetImage(room.name) : null;
+  const heroImage = room ? (room.imageUrl?.trim() ? room.imageUrl : roomPresetImage(room.name)) : null;
 
   return (
     <div style={{ color: INK }}>

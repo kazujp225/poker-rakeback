@@ -31,6 +31,7 @@ model PokerRoom {
   countryId String
   name      String
   address   String?
+  imageUrl  String? // 店舗カード/店舗ページに表示する画像URL（未設定はプリセット画像）
   status    String   @default("active") // active | archived
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

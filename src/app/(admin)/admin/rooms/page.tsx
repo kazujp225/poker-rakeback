@@ -10,10 +10,85 @@ import { FieldLabel, FormRow, Input } from "@/components/ui/input";
 import { toast } from "@/components/ui/toaster";
 import { DataTable, EmptyRow, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { cn } from "@/lib/cn";
-import { createRoom, getRooms, archiveRoom as archiveRoomAction, getCountries, createCountry, archiveCountry } from "@/lib/actions/master";
+import { createRoom, updateRoom, getRooms, archiveRoom as archiveRoomAction, getCountries, createCountry, archiveCountry } from "@/lib/actions/master";
 
 type Country = Awaited<ReturnType<typeof getCountries>>[number];
 type Room = Awaited<ReturnType<typeof getRooms>>[number];
+
+// 汎用の画像アップロード（コンテンツと同じエンドポイントを再利用）
+async function uploadImage(file: File): Promise<string> {
+  const formData = new FormData();
+  formData.append("image", file);
+  const res = await fetch("/api/content/upload", { method: "POST", body: formData });
+  const data = (await res.json().catch(() => ({}))) as { imageUrl?: string; error?: string };
+  if (!res.ok || !data.imageUrl) throw new Error(data.error ?? "画像のアップロードに失敗しました");
+  return data.imageUrl;
+}
+
+function RoomImageField({ value, onChange }: { value: string; onChange: (url: string) => void }) {
+  const [busy, setBusy] = useState(false);
+  async function pick(file?: File | null) {
+    if (!file) return;
+    if (file.size > 10 * 1024 * 1024) {
+      toast("画像ファイルは10MB以下にしてください", "warning");
+      return;
+    }
+    setBusy(true);
+    try {
+      onChange(await uploadImage(file));
+      toast("画像をアップロードしました", "success");
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "画像のアップロードに失敗しました", "warning");
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <FormRow>
+      <FieldLabel>店舗画像（カード・店舗ページに表示）</FieldLabel>
+      <label className="block cursor-pointer overflow-hidden rounded-[3px] border-2 border-dashed border-[#374151] transition-colors hover:border-[#6B7280]">
+        <input
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          disabled={busy}
+          className="sr-only"
+          onChange={(e) => {
+            pick(e.currentTarget.files?.[0]);
+            e.currentTarget.value = "";
+          }}
+        />
+        {value ? (
+          <div>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={value} alt="店舗画像" className="h-40 w-full object-cover" />
+            <div className="bg-[#16191F] px-4 py-2.5 text-[12px] font-bold text-[#93B5FF]">
+              {busy ? "アップロード中..." : "画像を差し替える →"}
+            </div>
+          </div>
+        ) : (
+          <div className="px-4 py-8 text-center">
+            <div className="text-3xl text-[#6B7280]">＋</div>
+            <div className="mt-2 text-[13px] font-bold text-[#E5E7EB]">
+              {busy ? "アップロード中..." : "画像をドロップまたは選択"}
+            </div>
+            <div className="mt-1 text-[11px] text-[#6B7280]">JPEG・PNG・WebP / 最大10MB</div>
+          </div>
+        )}
+      </label>
+      {value && (
+        <div className="mt-2 flex justify-end">
+          <button
+            type="button"
+            onClick={() => onChange("")}
+            className="text-[12px] font-bold text-[#F87171] hover:underline"
+          >
+            画像を削除
+          </button>
+        </div>
+      )}
+    </FormRow>
+  );
+}
 
 export default function AdminRoomsPage() {
   const [countries, setCountries] = useState<Country[]>([]);
@@ -22,7 +97,11 @@ export default function AdminRoomsPage() {
   const [addOpen, setAddOpen] = useState(false);
   const [newName, setNewName] = useState("");
   const [newAddress, setNewAddress] = useState("");
+  const [newImageUrl, setNewImageUrl] = useState("");
   const [archiveTarget, setArchiveTarget] = useState<Room | null>(null);
+  const [imageTarget, setImageTarget] = useState<Room | null>(null);
+  const [editImageUrl, setEditImageUrl] = useState("");
+  const [savingImage, setSavingImage] = useState(false);
   
   const [addCountryOpen, setAddCountryOpen] = useState(false);
   const [newCountryName, setNewCountryName] = useState("");
@@ -78,12 +157,24 @@ export default function AdminRoomsPage() {
   async function handleAddRoom() {
     if (!newName.trim()) { toast("ルーム名を入力してください", "warning"); return; }
     setLoading(true);
-    const result = await createRoom({ countryId: selectedCountry, name: newName.trim(), address: newAddress.trim() || undefined });
+    const result = await createRoom({ countryId: selectedCountry, name: newName.trim(), address: newAddress.trim() || undefined, imageUrl: newImageUrl || undefined });
     setLoading(false);
     if (!result.success) { toast(result.error, "warning"); return; }
     toast("ルームを追加しました", "success");
     setAddOpen(false);
-    setNewName(""); setNewAddress("");
+    setNewName(""); setNewAddress(""); setNewImageUrl("");
+    await loadAll();
+  }
+
+  async function handleSaveImage() {
+    if (!imageTarget) return;
+    setSavingImage(true);
+    const result = await updateRoom(imageTarget.id, { imageUrl: editImageUrl });
+    setSavingImage(false);
+    if (!result.success) { toast(result.error, "warning"); return; }
+    toast(`${imageTarget.name} の画像を更新しました`, "success");
+    setImageTarget(null);
+    setEditImageUrl("");
     await loadAll();
   }
 
@@ -164,9 +255,22 @@ export default function AdminRoomsPage() {
                 <StatusTag tone="success">有効</StatusTag>
               </TD>
               <TD className="text-right">
-                <Button size="sm" variant="secondary" onClick={() => setArchiveTarget(r)} title="無効化">
-                  無効化
-                </Button>
+                <div className="flex justify-end gap-2">
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => {
+                      setImageTarget(r);
+                      setEditImageUrl((r as { imageUrl?: string | null }).imageUrl ?? "");
+                    }}
+                    title="店舗画像を設定"
+                  >
+                    画像
+                  </Button>
+                  <Button size="sm" variant="secondary" onClick={() => setArchiveTarget(r)} title="無効化">
+                    無効化
+                  </Button>
+                </div>
               </TD>
             </TR>
           ))}
@@ -193,6 +297,22 @@ export default function AdminRoomsPage() {
           <FieldLabel>住所</FieldLabel>
           <Input value={newAddress} onChange={(e) => setNewAddress(e.target.value)} placeholder="例: Makati, Manila" />
         </FormRow>
+        <RoomImageField value={newImageUrl} onChange={setNewImageUrl} />
+      </Modal>
+
+      {/* 店舗画像モーダル */}
+      <Modal
+        open={imageTarget !== null}
+        onClose={() => setImageTarget(null)}
+        title={imageTarget ? `店舗画像を設定（${imageTarget.name}）` : "店舗画像"}
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setImageTarget(null)}>キャンセル</Button>
+            <Button onClick={handleSaveImage} disabled={savingImage}>{savingImage ? "保存中..." : "保存"}</Button>
+          </>
+        }
+      >
+        <RoomImageField value={editImageUrl} onChange={setEditImageUrl} />
       </Modal>
 
       {/* 国追加モーダル */}

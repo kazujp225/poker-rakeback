@@ -6,6 +6,7 @@ export type PlayerHomeRoom = {
   id: string
   name: string
   address: string
+  imageUrl: string | null
   countryName: string
   countryCode: string
   tableCount: number
@@ -36,6 +37,7 @@ async function loadRooms(where: { id?: string }) {
     id: r.id,
     name: r.name,
     address: r.address ?? "",
+    imageUrl: r.imageUrl ?? null,
     countryName: r.country?.name ?? "",
     countryCode: r.country?.code ?? "",
     tableCount: r.tables.length,
