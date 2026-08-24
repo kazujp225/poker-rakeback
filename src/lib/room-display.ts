@@ -12,6 +12,7 @@ export function flagEmoji(code: string): string {
 const CASINO_IMAGES = [
   "/promo/casino-golden-tiger.png",
   "/promo/casino-grand-hall.png",
+  "/promo/casino-royale-roulette.png",
   "/promo/casino-solaire.png",
   "/promo/casino-metro-card.png",
   "/promo/casino-resorts-world.png",
