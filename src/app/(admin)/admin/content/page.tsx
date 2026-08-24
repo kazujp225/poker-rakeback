@@ -56,6 +56,22 @@ const KIND_LABELS: Record<string, string> = {
   ad: "広告",
 };
 
+// ステータス=公開中でも、公開期間の外にあるコンテンツはプレイヤー画面に出ない。
+// その状態を一覧で一目で分かるようにするバッジ判定。
+// displayStart/displayEnd は "YYYY-MM-DD" 文字列（タイムゾーン差を避けるため文字列比較）。
+function scheduleBadge(item: {
+  status: string;
+  displayStart?: string | null;
+  displayEnd?: string | null;
+}): { label: string; tone: "danger" | "warning" } | null {
+  if (item.status !== "active") return null;
+  const now = new Date();
+  const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  if (item.displayEnd && item.displayEnd < todayStr) return { label: "期間切れ", tone: "danger" };
+  if (item.displayStart && item.displayStart > todayStr) return { label: "予約中", tone: "warning" };
+  return null;
+}
+
 const PLACEMENT_LABELS: Record<string, string> = {
   top_hero: "最上部（ヒーロー）",
   sponsor: "スポンサー広告枠",
@@ -900,9 +916,17 @@ export default function AdminContentPage() {
                 </TD>
                 <TD className="hidden sm:table-cell tabular-nums text-center">{item.sortOrder}</TD>
                 <TD>
-                  <StatusTag tone={STATUS_TONES[item.status] ?? "neutral"}>
-                    {STATUS_LABELS[item.status] ?? item.status}
-                  </StatusTag>
+                  <div className="flex flex-col items-start gap-1">
+                    <StatusTag tone={STATUS_TONES[item.status] ?? "neutral"}>
+                      {STATUS_LABELS[item.status] ?? item.status}
+                    </StatusTag>
+                    {(() => {
+                      const badge = scheduleBadge(item);
+                      return badge ? (
+                        <StatusTag tone={badge.tone}>{badge.label}</StatusTag>
+                      ) : null;
+                    })()}
+                  </div>
                 </TD>
                 <TD className="text-right">
                   <div className="flex justify-end items-center gap-1">
