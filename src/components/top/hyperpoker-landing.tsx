@@ -285,10 +285,60 @@ const FAQS = [
   },
 ];
 
+type LpCard = { date?: string; brand?: string; title: string; description: string; image: string };
+
+type PublishedContent = {
+  id: string;
+  kind: "promo" | "ad";
+  title: string;
+  summary?: string | null;
+  body?: string | null;
+  imageKey?: string | null;
+  sponsorName?: string | null;
+  placement?: string | null;
+  displayStart?: string | null;
+  createdAt?: string | null;
+};
+
 export function HyperPokerLanding() {
   const { user } = useAuth();
   const [activeTab, setActiveTab] = useState("ホーム");
   const [openFaq, setOpenFaq] = useState<number | null>(0);
+
+  // 管理者が作成・公開したコンテンツ（プロモ/広告）を取得してLP各枠へ反映する
+  const [published, setPublished] = useState<PublishedContent[] | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/content/published")
+      .then((r) => (r.ok ? r.json() : []))
+      .then((items) => {
+        if (!cancelled) setPublished(Array.isArray(items) ? items : []);
+      })
+      .catch(() => {
+        if (!cancelled) setPublished([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const toCard = (it: PublishedContent): LpCard => {
+    const raw = it.displayStart || (it.createdAt ? String(it.createdAt).slice(0, 10) : "");
+    return {
+      date: raw ? raw.replaceAll("-", ".") : "",
+      brand: it.sponsorName || "PR",
+      title: it.title,
+      description: it.summary || it.body || "",
+      image: it.imageKey || "/images/poker_hero_bg.png",
+    };
+  };
+  const bySlot = (slot: string): LpCard[] =>
+    (published ?? []).filter((i) => (i.placement || "other") === slot).map(toCard);
+
+  // 管理者コンテンツがあればそれを、無ければ従来のプレースホルダーを表示（LPが空にならないように）
+  const topicsData: LpCard[] = published && bySlot("topics").length ? bySlot("topics") : PLAYER_HOME_TOPICS;
+  const campaignData: LpCard[] = published && bySlot("sponsor").length ? bySlot("sponsor") : PLAYER_HOME_CAMPAIGNS;
+  const eventData: LpCard[] = published && bySlot("event").length ? bySlot("event") : PLAYER_HOME_ADS;
 
   return (
     <div className="relative min-h-screen bg-[#0B0E11] text-[#E5E7EB] font-sans selection:bg-yellow-500 selection:text-black">
@@ -557,12 +607,12 @@ export function HyperPokerLanding() {
             <p className="text-[10px] font-black tracking-widest text-[#FACC15]">TOPICS · 最新ニュース</p>
             <h2 className="text-xl font-black text-white sm:text-2xl mt-0.5">トピックス</h2>
           </div>
-          <span className="text-xs font-bold text-yellow-400">{PLAYER_HOME_TOPICS.length}件</span>
+          <span className="text-xs font-bold text-yellow-400">{topicsData.length}件</span>
         </div>
 
         <div className="relative flex w-full overflow-hidden">
           <div className="animate-marquee flex shrink-0 items-center gap-5 whitespace-nowrap py-2">
-            {[...PLAYER_HOME_TOPICS, ...PLAYER_HOME_TOPICS, ...PLAYER_HOME_TOPICS, ...PLAYER_HOME_TOPICS].map((topic, idx) => (
+            {[...topicsData, ...topicsData, ...topicsData, ...topicsData].map((topic, idx) => (
               <div key={idx} className="w-64 shrink-0 rounded-2xl border overflow-hidden shadow-xl transition-all hover:border-yellow-400/60 hover:scale-102" style={{ borderColor: BORDER, background: "rgba(20, 23, 28, 0.9)" }}>
                 <div className="relative h-32 overflow-hidden">
                   <Image src={topic.image} alt={topic.title} fill className="object-cover object-center" />
@@ -593,7 +643,7 @@ export function HyperPokerLanding() {
 
         <div className="relative flex w-full overflow-hidden">
           <div className="animate-marquee flex shrink-0 items-center gap-5 whitespace-nowrap py-2">
-            {[...PLAYER_HOME_CAMPAIGNS, ...PLAYER_HOME_CAMPAIGNS, ...PLAYER_HOME_CAMPAIGNS, ...PLAYER_HOME_CAMPAIGNS, ...PLAYER_HOME_CAMPAIGNS].map((item, idx) => (
+            {[...campaignData, ...campaignData, ...campaignData, ...campaignData, ...campaignData].map((item, idx) => (
               <div key={idx} className="w-64 shrink-0 rounded-2xl border overflow-hidden shadow-xl transition-all hover:border-yellow-400/60" style={{ borderColor: BORDER, background: "rgba(20, 23, 28, 0.9)" }}>
                 <div className="relative h-28 overflow-hidden">
                   <Image src={item.image} alt={item.title} fill className="object-cover object-center" />
@@ -623,7 +673,7 @@ export function HyperPokerLanding() {
 
         <div className="relative flex w-full overflow-hidden">
           <div className="animate-marquee flex shrink-0 items-center gap-5 whitespace-nowrap py-2">
-            {[...PLAYER_HOME_ADS, ...PLAYER_HOME_ADS, ...PLAYER_HOME_ADS, ...PLAYER_HOME_ADS, ...PLAYER_HOME_ADS].map((item, idx) => (
+            {[...eventData, ...eventData, ...eventData, ...eventData, ...eventData].map((item, idx) => (
               <div key={idx} className="w-64 shrink-0 rounded-2xl border overflow-hidden shadow-xl transition-all hover:border-yellow-400/60" style={{ borderColor: BORDER, background: "rgba(20, 23, 28, 0.9)" }}>
                 <div className="relative h-32 overflow-hidden">
                   <Image src={item.image} alt={item.title} fill className="object-cover object-center" />
