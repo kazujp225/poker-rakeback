@@ -737,10 +737,10 @@ export function HyperPokerLanding() {
                 <button
                   type="button"
                   onClick={() => setOpenFaq(openFaq === i ? null : i)}
-                  className="flex w-full items-center justify-between p-5 text-left text-sm font-extrabold text-white hover:text-yellow-400"
+                  className="flex w-full min-w-0 items-center justify-between gap-3 p-5 text-left text-sm font-extrabold text-white hover:text-yellow-400"
                 >
-                  <span>{faq.q}</span>
-                  <span className="text-base font-mono">{openFaq === i ? "−" : "+"}</span>
+                  <span className="min-w-0 break-words">{faq.q}</span>
+                  <span className="shrink-0 text-base font-mono">{openFaq === i ? "−" : "+"}</span>
                 </button>
                 {openFaq === i && (
                   <div className="px-5 pb-5 text-xs leading-relaxed text-gray-400 border-t pt-3" style={{ borderColor: `${BORDER}44` }}>

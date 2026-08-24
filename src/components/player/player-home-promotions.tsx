@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { PlayerRoomScroller } from "@/components/player/player-room-scroller";
 import { useI18n } from "@/lib/i18n";
 import { useMockStore } from "@/lib/mock-store/provider";
 import type { Promotion } from "@/lib/mock-store/types";
@@ -457,44 +458,52 @@ export function PlayerHomePromotions() {
       {/* 名前付き表示枠（管理者が placement で割り当てたコンテンツを枠ごとに表示） */}
       {NAMED_SECTIONS.map((section) => {
         const items = itemsBySlot[section.key];
-        if (items.length === 0) return null;
         const isSponsor = section.key === "sponsor";
 
+        const sectionEl =
+          items.length === 0 ? null : (
+            <section id={section.id} className="py-9">
+              <p className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>
+                {section.eyebrow}
+              </p>
+              <div className="mt-2 flex items-end justify-between gap-4">
+                <h2 className="text-[30px] font-black leading-tight">{section.title}</h2>
+                {isSponsor && (
+                  <span className="text-[11px] font-bold opacity-40">{items.length} ADS</span>
+                )}
+              </div>
+              <div className={isSponsor ? "mt-5 grid gap-4 sm:grid-cols-2" : "mt-5 grid gap-4"}>
+                {items.map((item) =>
+                  item.kind === "ad" ? (
+                    <AdvertisementCard
+                      key={item.id}
+                      advertisement={item}
+                      openLabel={openLabel}
+                      compact={isSponsor}
+                    />
+                  ) : (
+                    <PromotionCard
+                      key={item.id}
+                      promotion={item}
+                      label={section.label}
+                      openLabel={openLabel}
+                      isFavorite={favoriteIdSet.has(item.id)}
+                      canFavorite={Boolean(playerId) && !appliedIdSet.has(item.id)}
+                      favoritePending={favoritePendingId === item.id}
+                      onToggleFavorite={toggleFavorite}
+                    />
+                  ),
+                )}
+              </div>
+            </section>
+          );
+
         return (
-          <section key={section.key} id={section.id} className="py-9">
-            <p className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>
-              {section.eyebrow}
-            </p>
-            <div className="mt-2 flex items-end justify-between gap-4">
-              <h2 className="text-[30px] font-black leading-tight">{section.title}</h2>
-              {isSponsor && (
-                <span className="text-[11px] font-bold opacity-40">{items.length} ADS</span>
-              )}
-            </div>
-            <div className={isSponsor ? "mt-5 grid gap-4 sm:grid-cols-2" : "mt-5 grid gap-4"}>
-              {items.map((item) =>
-                item.kind === "ad" ? (
-                  <AdvertisementCard
-                    key={item.id}
-                    advertisement={item}
-                    openLabel={openLabel}
-                    compact={isSponsor}
-                  />
-                ) : (
-                  <PromotionCard
-                    key={item.id}
-                    promotion={item}
-                    label={section.label}
-                    openLabel={openLabel}
-                    isFavorite={favoriteIdSet.has(item.id)}
-                    canFavorite={Boolean(playerId) && !appliedIdSet.has(item.id)}
-                    favoritePending={favoritePendingId === item.id}
-                    onToggleFavorite={toggleFavorite}
-                  />
-                ),
-              )}
-            </div>
-          </section>
+          <Fragment key={section.key}>
+            {sectionEl}
+            {/* 広告枠(スポンサー)の下に、店舗横スクロールを差し込む */}
+            {isSponsor && <PlayerRoomScroller />}
+          </Fragment>
         );
       })}
     </div>
