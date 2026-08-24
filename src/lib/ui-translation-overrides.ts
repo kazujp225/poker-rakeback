@@ -92,7 +92,7 @@ export const UI_TRANSLATION_OVERRIDES: readonly UiTranslationEntry[] = [
   entry("公式メニュー", "Official Menu", "官方菜单", "官方選單", "공식 메뉴", ["OFFICIAL MENU"]),
   entry("メニュー", "Menu", "菜单", "選單", "메뉴", ["MENU", "MENU."]),
   entry("ホーム", "Home", "首页", "首頁", "홈", ["HOME"]),
-  entry("こんにちは、", "Hello,", "您好，", "您好，", "안녕하세요,", ["Hello,"]),
+  entry("こんにちは", "Hello,", "您好，", "您好，", "안녕하세요,", ["Hello,", "こんにちは、"]),
   entry("次のアクション", "Next Action", "下一步", "下一步", "다음 단계", ["NEXT ACTION"]),
   entry("適用中プロモミッション", "Active Promotion Mission", "当前推广任务", "目前推廣任務", "진행 중인 프로모션 미션", ["ACTIVE PROMO MISSION"]),
   entry("クイックリンク", "Quick Links", "快捷链接", "快速連結", "빠른 링크", ["QUICK LINKS"]),
