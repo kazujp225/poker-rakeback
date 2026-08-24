@@ -1,27 +1,29 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { signIn } from "next-auth/react";
 import { getMyPlayerProfile } from "@/lib/actions/players";
 import { INK } from "@/lib/theme";
 
-// Google等のOAuthサインイン直後の中継ページ。
-// ハンドルネーム未設定の新規ユーザー → ハンドルネーム設定へ、
+// Google等のOAuth(Supabase Auth)サインイン直後の中継ページ。
+// URLハッシュの access_token を NextAuth セッションへ変換し、
+// ハンドルネーム未設定の新規ユーザー → ハンドル設定へ、
 // 既存ユーザー → プレイヤーホームへ振り分ける。
 export default function OAuthCompletePage() {
   const router = useRouter();
+  const [message, setMessage] = useState("ログイン処理中...");
 
   useEffect(() => {
     let cancelled = false;
 
-    async function route(attempt = 0) {
+    async function routeByProfile(attempt = 0): Promise<void> {
       try {
         const profile = await getMyPlayerProfile();
         if (cancelled) return;
         if (!profile) {
-          // セッションがまだ確立していない可能性 → 少し待って再試行
           if (attempt < 3) {
-            setTimeout(() => route(attempt + 1), 500);
+            setTimeout(() => void routeByProfile(attempt + 1), 500);
             return;
           }
           router.replace("/login");
@@ -35,14 +37,41 @@ export default function OAuthCompletePage() {
       } catch {
         if (cancelled) return;
         if (attempt < 3) {
-          setTimeout(() => route(attempt + 1), 500);
+          setTimeout(() => void routeByProfile(attempt + 1), 500);
           return;
         }
         router.replace("/player/home");
       }
     }
 
-    void route();
+    async function run() {
+      const hash = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+      const token = hash.get("access_token") ?? "";
+      const authError = hash.get("error_description") ?? hash.get("error");
+      // トークンをURLから消す（履歴に残さない）
+      window.history.replaceState({}, "", window.location.pathname);
+
+      if (authError) {
+        if (!cancelled) {
+          setMessage("Google認証に失敗しました。ログイン画面に戻ります...");
+          setTimeout(() => router.replace("/login?error=oauth"), 1200);
+        }
+        return;
+      }
+
+      if (token) {
+        // Supabaseの検証済みトークンでNextAuthセッションを発行（新規は自動でプレイヤー作成）
+        try {
+          await signIn("credentials", { token, redirect: false });
+        } catch {
+          // セッション発行に失敗しても、既存セッションがあれば下で拾う
+        }
+      }
+
+      await routeByProfile();
+    }
+
+    void run();
     return () => {
       cancelled = true;
     };
@@ -55,7 +84,7 @@ export default function OAuthCompletePage() {
     >
       <div className="flex flex-col items-center gap-4">
         <div className="h-8 w-8 animate-spin rounded-full border-2 border-white/20 border-t-yellow-400" />
-        <p className="text-[13px] font-bold opacity-70">ログイン処理中...</p>
+        <p className="text-[13px] font-bold opacity-70">{message}</p>
       </div>
     </div>
   );

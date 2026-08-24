@@ -1,6 +1,5 @@
 "use client";
 
-import { signIn } from "next-auth/react";
 import { BORDER } from "@/lib/theme";
 
 function GoogleGlyph() {
@@ -26,13 +25,26 @@ function GoogleGlyph() {
   );
 }
 
-// Google ログイン/新規登録の共通ボタン。
-// サインイン後は /auth/oauth-complete で新規=ハンドル設定、既存=ホームへ振り分ける。
+// Google ログイン/新規登録の共通ボタン（Supabase Auth 経由）。
+// Supabase の authorize エンドポイントへ遷移し、Google認証後は
+// /auth/oauth-complete にトークン付き(#access_token)で戻る。
+// そこで NextAuth セッションへ変換し、新規=ハンドル設定 / 既存=ホームへ振り分ける。
 export function GoogleButton({ label = "Google で続ける" }: { label?: string }) {
+  function startGoogleLogin() {
+    const base = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    if (!base) {
+      // 設定不足時は何もしない（本番ではSupabase URLが必ず入る）
+      return;
+    }
+    const redirectTo = `${window.location.origin}/auth/oauth-complete`;
+    const url = `${base}/auth/v1/authorize?provider=google&redirect_to=${encodeURIComponent(redirectTo)}`;
+    window.location.href = url;
+  }
+
   return (
     <button
       type="button"
-      onClick={() => signIn("google", { callbackUrl: "/auth/oauth-complete" })}
+      onClick={startGoogleLogin}
       className="flex h-12 w-full items-center justify-center gap-3 rounded-full border text-[13px] font-black transition-colors hover:bg-black/5"
       style={{ borderColor: BORDER, background: "#fff", color: "#1f1f1f" }}
     >
