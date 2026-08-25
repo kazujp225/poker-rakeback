@@ -566,6 +566,16 @@ h4 {
   width: 11%;
 }
 
+@container data-table (min-width: 1101px) {
+  .data-table-responsive.point-approval-table {
+    min-width: 1300px;
+  }
+
+  .data-table-responsive.point-approval-table--confirmed {
+    min-width: 1650px;
+  }
+}
+
 
 @container data-table (min-width: 1101px) {
   [data-app-variant="admin-console"] .data-table-sticky-actions thead th:last-child {
