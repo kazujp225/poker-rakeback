@@ -533,6 +533,40 @@ h4 {
   width: 13%;
 }
 
+/*
+ * プロモ申込キューは9列ある。汎用の割合では分類済みだけで
+ * identity 18 + wide 20x2 + datetime 15x2 + status 12 + action 14 = 114% と
+ * 100%を超え、default 扱いの「申請国」「書類」が幅ゼロまで潰れて
+ * 隣の列と重なる。この表専用に合計100%で配分する。
+ */
+.data-table-responsive.promo-application-table [data-column-kind="identity"] {
+  width: 10%;
+}
+
+.data-table-responsive.promo-application-table [data-column-kind="wide"] {
+  width: 10%;
+}
+
+/* 日付は折り返してよい。1行固定だと書類列を圧迫する */
+.data-table-responsive.promo-application-table [data-column-kind="datetime"] {
+  width: 9%;
+  white-space: normal;
+}
+
+.data-table-responsive.promo-application-table [data-column-kind="status"] {
+  width: 9%;
+}
+
+/* 書類列。パスポートと航空券のサムネイル(112px x2 + gap)を横並びで収める */
+.data-table-responsive.promo-application-table [data-column-kind="default"] {
+  width: 23%;
+}
+
+.data-table-responsive.promo-application-table [data-column-kind="action"] {
+  width: 11%;
+}
+
+
 @container data-table (min-width: 1101px) {
   [data-app-variant="admin-console"] .data-table-sticky-actions thead th:last-child {
     position: sticky;

@@ -204,15 +204,15 @@ export default function AdminPromoApplicationsPage() {
             読み込み中...
           </p>
         ) : (
-          <DataTable paginated stickyActions>
+          <DataTable paginated stickyActions className="promo-application-table">
           <THead>
             <TR>
               <TH>プレイヤー</TH>
               <TH>プロモーション</TH>
               <TH>開催会場</TH>
-              <TH>申請国</TH>
+              <TH column="status">申請国</TH>
               <TH>訪問予定</TH>
-              <TH>書類</TH>
+              <TH column="default">書類</TH>
               <TH>ステータス</TH>
               <TH>申込日時</TH>
               <TH className="text-right">操作</TH>
@@ -242,7 +242,7 @@ export default function AdminPromoApplicationsPage() {
                   <TD>{country?.name ?? row.countryId}</TD>
                   <TD className="text-[12px]">{formatJstDate(row.visitStartDate)}<br />〜 {formatJstDate(row.visitEndDate)}</TD>
                   <TD>
-                    <div className="flex gap-2">
+                    <div className="flex flex-wrap gap-2">
                       <DocumentThumbnail
                         label="パスポート"
                         url={row.passportImageUrl}
