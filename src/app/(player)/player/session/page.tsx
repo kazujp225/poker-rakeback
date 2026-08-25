@@ -12,6 +12,7 @@ import {
 import { INK, PINK, SURFACE_MUTED, headingEn, BORDER, inputCls } from "@/lib/theme";
 import { Modal } from "@/components/ui/modal";
 import { toast } from "@/components/ui/toaster";
+import { LineContactCta } from "@/components/line-contact-cta";
 
 type ActiveSession = Awaited<ReturnType<typeof getActiveSession>>;
 type SessionHistory = Awaited<ReturnType<typeof getPlayerSessionHistory>>;
@@ -278,6 +279,11 @@ export default function SessionIndexPage() {
           ))}
         </div>
       )}
+
+      {/* LINE お問い合わせ */}
+      <div className="mt-6">
+        <LineContactCta />
+      </div>
 
       <Modal
         open={correctionTarget !== null}

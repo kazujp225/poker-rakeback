@@ -8,6 +8,7 @@ import { INK, PINK, headingEn, BORDER, inputCls } from "@/lib/theme";
 import { useI18n } from "@/lib/i18n";
 import { toast } from "@/components/ui/toaster";
 import { updateMyPromoApplicationSchedule } from "@/lib/actions/promo-applications";
+import { LineContactCta } from "@/components/line-contact-cta";
 import {
   AVAILABILITY_COPY,
   formatAvailabilityDate,
@@ -300,6 +301,11 @@ export default function AvailabilityPage() {
               </button>
             </form>
           )}
+        </div>
+
+        {/* LINE お問い合わせ */}
+        <div className="mt-6">
+          <LineContactCta />
         </div>
 
       </div>

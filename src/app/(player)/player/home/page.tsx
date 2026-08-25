@@ -6,6 +6,7 @@ import { useMockStore } from "@/lib/mock-store/provider";
 import { INK, PINK, BORDER } from "@/lib/theme";
 import { useI18n } from "@/lib/i18n";
 import { PlayerHomePromotions } from "@/components/player/player-home-promotions";
+import { LineContactCta } from "@/components/line-contact-cta";
 import {
   getActiveSessionOfPlayer,
   isPlayerOnMission,
@@ -238,6 +239,11 @@ export default function PlayerHomePage() {
             </div>
           );
         })()}
+
+        {/* LINE お問い合わせ */}
+        <div className="mt-6">
+          <LineContactCta />
+        </div>
 
       </div>
     </div>

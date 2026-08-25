@@ -6,6 +6,7 @@ import { useSession } from "next-auth/react";
 import { getPlayerPointsSummary, getPointHistory } from "@/lib/actions/points";
 import { INK, PINK, SURFACE_MUTED, headingEn, BORDER } from "@/lib/theme";
 import { StatusPill } from "@/components/ui/status-pill";
+import { LineContactCta } from "@/components/line-contact-cta";
 
 type PointsSummary = NonNullable<Awaited<ReturnType<typeof getPlayerPointsSummary>>>;
 type PointHistory = Awaited<ReturnType<typeof getPointHistory>>;
@@ -311,6 +312,12 @@ export default function PointsPage() {
           )}
         </div>
       </div>
+
+      {/* LINE お問い合わせ */}
+      <div className="mt-6">
+        <LineContactCta />
+      </div>
+
     </div>
   );
 }

@@ -16,6 +16,7 @@ import type { Promotion } from "@/lib/mock-store/types";
 import { submitContact } from "@/lib/actions/contact";
 import { LanguageMenu } from "@/components/language-menu";
 import type { PlayerPlayTimeSummary, PlayTimePromoSummary } from "@/lib/sessions/play-time-summary";
+import { LineContactCta } from "@/components/line-contact-cta";
 
 type MetaRow = { label: string; value: string };
 type PromotionApplicationStatus = "pending" | "approved" | null;
@@ -615,77 +616,21 @@ export default function PromotionDetailPage({
         )}
 
         {/* ─── LINE 公式アカウント CTA ─── */}
-        {(() => {
-          const lineUrl = item.lineUrl || "https://lin.ee/tT9u1sw";
-          const lineQr = `https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(lineUrl)}`;
-          return (
-            <section className="mt-12 mb-6">
-              <span
-                className="font-franklin tabular-nums text-[12px] font-black tracking-widest"
-                style={{ color: accent }}
-              >
-                #C — CONTACT
-              </span>
-              <h3
-                className="mt-1 mb-4"
-                style={{ ...headingEn, color: fg, fontSize: 28 }}
-              >
-                LINE
-              </h3>
-
-              <div
-                className="rounded-xl border overflow-hidden"
-                style={{ borderColor: "rgba(255,255,255,0.1)", background: "rgba(20,23,28,0.7)" }}
-              >
-                {/* メインCTAボタン */}
-                <a
-                  href={lineUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex items-center gap-4 p-5 transition-colors hover:bg-white/[0.04]"
-                >
-                  <div
-                    className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl"
-                    style={{ background: "#06C755" }}
-                  >
-                    {/* LINE icon */}
-                    <svg viewBox="0 0 24 24" fill="white" width="32" height="32">
-                      <path d="M19.365 9.863c.349 0 .63.285.63.631 0 .345-.281.63-.63.63H17.61v1.125h1.755c.349 0 .63.283.63.63 0 .344-.281.629-.63.629h-2.386c-.345 0-.627-.285-.627-.629V8.108c0-.345.282-.63.627-.63h2.386c.349 0 .63.285.63.63 0 .349-.281.63-.63.63H17.61v1.125h1.755zm-3.855 3.016c0 .27-.174.51-.432.596-.064.021-.133.031-.199.031-.211 0-.391-.09-.51-.25l-2.443-3.317v2.94c0 .344-.279.629-.631.629-.346 0-.626-.285-.626-.629V8.108c0-.27.173-.51.43-.595.06-.023.136-.033.194-.033.195 0 .375.104.495.254l2.462 3.33V8.108c0-.345.282-.63.63-.63.345 0 .63.285.63.63v4.771zm-5.741 0c0 .344-.282.629-.631.629-.345 0-.627-.285-.627-.629V8.108c0-.345.282-.63.627-.63.349 0 .631.285.631.63v4.771zm-2.466.629H4.917c-.345 0-.63-.285-.63-.629V8.108c0-.345.285-.63.63-.63.349 0 .63.285.63.63v4.141h1.756c.348 0 .629.283.629.63 0 .344-.281.629-.629.629M24 10.314C24 4.943 18.615.572 12 .572S0 4.943 0 10.314c0 4.811 4.27 8.842 10.035 9.608.391.082.923.258 1.058.59.12.301.079.766.038 1.08l-.164 1.02c-.045.301-.24 1.186 1.049.645 1.291-.539 6.916-4.078 9.436-6.975C23.176 14.393 24 12.458 24 10.314" />
-                    </svg>
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-[15px] font-black text-white">公式LINEで問い合わせ</p>
-                    <p className="text-[12px] text-gray-400 mt-0.5">
-                      タップして友だち追加 → トークで質問OK
-                    </p>
-                  </div>
-                  <span className="shrink-0 text-[20px] text-gray-500">→</span>
-                </a>
-
-                {/* QRコードセクション */}
-                <div
-                  className="flex flex-col items-center gap-3 px-5 py-6 border-t"
-                  style={{ borderColor: "rgba(255,255,255,0.08)" }}
-                >
-                  <p className="text-[11px] font-bold tracking-wider text-gray-500">
-                    QRコードからも追加できます
-                  </p>
-                  <div className="rounded-xl bg-white p-3">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={lineQr}
-                      alt="LINE QRコード"
-                      width={160}
-                      height={160}
-                      className="block"
-                    />
-                  </div>
-                  <p className="text-[10px] text-gray-600 font-mono">@pokerbanana</p>
-                </div>
-              </div>
-            </section>
-          );
-        })()}
+        <section className="mt-12 mb-6">
+          <span
+            className="font-franklin tabular-nums text-[12px] font-black tracking-widest"
+            style={{ color: accent }}
+          >
+            #C — CONTACT
+          </span>
+          <h3
+            className="mt-1 mb-4"
+            style={{ ...headingEn, color: fg, fontSize: 28 }}
+          >
+            LINE
+          </h3>
+          <LineContactCta lineUrl={item.lineUrl} />
+        </section>
       </article>
 
       {/* 下部固定 CTA */}
