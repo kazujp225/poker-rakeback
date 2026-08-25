@@ -1060,6 +1060,7 @@ export default function AdminContentPage() {
         }}
         title="コンテンツを新規作成"
         maxWidth="max-w-2xl"
+        dismissOnBackdrop={false}
         footer={
           <>
             <Button
@@ -1093,6 +1094,7 @@ export default function AdminContentPage() {
         }}
         title="コンテンツを編集"
         maxWidth="max-w-2xl"
+        dismissOnBackdrop={false}
         footer={
           <>
             <Button

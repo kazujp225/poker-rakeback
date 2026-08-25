@@ -135,6 +135,7 @@ export function Modal({
   footer,
   maxWidth = "max-w-md",
   closeDisabled = false,
+  dismissOnBackdrop = true,
 }: {
   open: boolean;
   onClose: () => void;
@@ -143,6 +144,8 @@ export function Modal({
   footer?: React.ReactNode;
   maxWidth?: string;
   closeDisabled?: boolean;
+  // 背景（画面外）クリックで閉じるか。フォーム系は false にして誤操作での消失を防ぐ。
+  dismissOnBackdrop?: boolean;
 }) {
   const dialogRef = useRef<HTMLDivElement>(null);
   const restoreFocusRef = useRef<HTMLElement | null>(null);
@@ -203,7 +206,7 @@ export function Modal({
   return (
     <div
       className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-0 sm:items-center sm:p-4"
-      onClick={onClose}
+      onClick={dismissOnBackdrop && !closeDisabled ? onClose : undefined}
     >
       <div
         className={`w-full ${maxWidth} flex flex-col rounded-t-[8px] shadow-[0_8px_24px_rgba(0,0,0,0.5)] sm:rounded-[3px]`}
