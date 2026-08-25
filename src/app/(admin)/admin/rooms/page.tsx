@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { StatusTag } from "@/components/ui/status-tag";
 import { Modal, ConfirmModal } from "@/components/ui/modal";
 import { FieldLabel, FormRow, Input } from "@/components/ui/input";
+import { ImagePicker } from "@/components/ui/image-picker";
 import { toast } from "@/components/ui/toaster";
 import { DataTable, EmptyRow, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { cn } from "@/lib/cn";
@@ -14,81 +15,6 @@ import { createRoom, updateRoom, getRooms, archiveRoom as archiveRoomAction, get
 
 type Country = Awaited<ReturnType<typeof getCountries>>[number];
 type Room = Awaited<ReturnType<typeof getRooms>>[number];
-
-// 汎用の画像アップロード（コンテンツと同じエンドポイントを再利用）
-async function uploadImage(file: File): Promise<string> {
-  const formData = new FormData();
-  formData.append("image", file);
-  const res = await fetch("/api/content/upload", { method: "POST", body: formData });
-  const data = (await res.json().catch(() => ({}))) as { imageUrl?: string; error?: string };
-  if (!res.ok || !data.imageUrl) throw new Error(data.error ?? "画像のアップロードに失敗しました");
-  return data.imageUrl;
-}
-
-function RoomImageField({ value, onChange }: { value: string; onChange: (url: string) => void }) {
-  const [busy, setBusy] = useState(false);
-  async function pick(file?: File | null) {
-    if (!file) return;
-    if (file.size > 10 * 1024 * 1024) {
-      toast("画像ファイルは10MB以下にしてください", "warning");
-      return;
-    }
-    setBusy(true);
-    try {
-      onChange(await uploadImage(file));
-      toast("画像をアップロードしました", "success");
-    } catch (e) {
-      toast(e instanceof Error ? e.message : "画像のアップロードに失敗しました", "warning");
-    } finally {
-      setBusy(false);
-    }
-  }
-  return (
-    <FormRow>
-      <FieldLabel>店舗画像（カード・店舗ページに表示）</FieldLabel>
-      <label className="block cursor-pointer overflow-hidden rounded-[3px] border-2 border-dashed border-[#374151] transition-colors hover:border-[#6B7280]">
-        <input
-          type="file"
-          accept="image/jpeg,image/png,image/webp"
-          disabled={busy}
-          className="sr-only"
-          onChange={(e) => {
-            pick(e.currentTarget.files?.[0]);
-            e.currentTarget.value = "";
-          }}
-        />
-        {value ? (
-          <div>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={value} alt="店舗画像" className="h-40 w-full object-cover" />
-            <div className="bg-[#16191F] px-4 py-2.5 text-[12px] font-bold text-[#93B5FF]">
-              {busy ? "アップロード中..." : "画像を差し替える →"}
-            </div>
-          </div>
-        ) : (
-          <div className="px-4 py-8 text-center">
-            <div className="text-3xl text-[#6B7280]">＋</div>
-            <div className="mt-2 text-[13px] font-bold text-[#E5E7EB]">
-              {busy ? "アップロード中..." : "画像をドロップまたは選択"}
-            </div>
-            <div className="mt-1 text-[11px] text-[#6B7280]">JPEG・PNG・WebP / 最大10MB</div>
-          </div>
-        )}
-      </label>
-      {value && (
-        <div className="mt-2 flex justify-end">
-          <button
-            type="button"
-            onClick={() => onChange("")}
-            className="text-[12px] font-bold text-[#F87171] hover:underline"
-          >
-            画像を削除
-          </button>
-        </div>
-      )}
-    </FormRow>
-  );
-}
 
 export default function AdminRoomsPage() {
   const [countries, setCountries] = useState<Country[]>([]);
@@ -297,7 +223,13 @@ export default function AdminRoomsPage() {
           <FieldLabel>住所</FieldLabel>
           <Input value={newAddress} onChange={(e) => setNewAddress(e.target.value)} placeholder="例: Makati, Manila" />
         </FormRow>
-        <RoomImageField value={newImageUrl} onChange={setNewImageUrl} />
+        <ImagePicker
+          label="店舗画像（カード・店舗ページに表示）"
+          value={newImageUrl}
+          height="h-40"
+          onUploaded={setNewImageUrl}
+          onRemove={() => setNewImageUrl("")}
+        />
       </Modal>
 
       {/* 店舗画像モーダル */}
@@ -312,7 +244,13 @@ export default function AdminRoomsPage() {
           </>
         }
       >
-        <RoomImageField value={editImageUrl} onChange={setEditImageUrl} />
+        <ImagePicker
+          label="店舗画像（カード・店舗ページに表示）"
+          value={editImageUrl}
+          height="h-40"
+          onUploaded={setEditImageUrl}
+          onRemove={() => setEditImageUrl("")}
+        />
       </Modal>
 
       {/* 国追加モーダル */}

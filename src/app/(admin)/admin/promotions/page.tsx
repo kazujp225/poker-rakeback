@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { StatusTag } from "@/components/ui/status-tag";
 import { Modal, ConfirmModal } from "@/components/ui/modal";
 import { FieldLabel, FormRow, Input, Select, Textarea } from "@/components/ui/input";
+import { ImagePicker } from "@/components/ui/image-picker";
 import { toast } from "@/components/ui/toaster";
 import { DataTable, EmptyRow, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import type { Promotion } from "@/lib/mock-store/types";
@@ -356,14 +357,12 @@ export default function AdminPromotionsPage() {
             placeholder="プロモ申込（管理者承認）が完了していること&#10;必要に応じて対象店舗のプレイヤーズカード番号を登録"
           />
         </FormRow>
-        <FormRow>
-          <FieldLabel>画像キー</FieldLabel>
-          <Input
-            value={imageKey}
-            onChange={(e) => setImageKey(e.target.value)}
-            placeholder="s3/public/promo/xxx.jpg"
-          />
-        </FormRow>
+        <ImagePicker
+          label="画像"
+          value={imageKey}
+          onUploaded={setImageKey}
+          onRemove={() => setImageKey("")}
+        />
         <FormRow>
           <FieldLabel required={kind === "ad"}>スポンサー名（広告枠は必須）</FieldLabel>
           <Input

@@ -32,6 +32,7 @@ import { Button } from "@/components/ui/button";
 import { StatusTag } from "@/components/ui/status-tag";
 import { Modal, ConfirmModal } from "@/components/ui/modal";
 import { FieldLabel, FormRow, Input, Select, Textarea } from "@/components/ui/input";
+import { ImagePicker, uploadImageFile } from "@/components/ui/image-picker";
 import { toast } from "@/components/ui/toaster";
 import { DataTable, EmptyRow, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 
@@ -133,37 +134,6 @@ function formatDate(iso: string | null) {
   return iso.replace(/-/g, "/");
 }
 
-const MAX_IMAGE_SIZE = 10 * 1024 * 1024;
-const ACCEPTED_IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
-
-function imageValidationError(file: File) {
-  if (!ACCEPTED_IMAGE_TYPES.has(file.type)) {
-    return "JPEG・PNG・WebP形式の画像を選択してください";
-  }
-  if (file.size > MAX_IMAGE_SIZE) {
-    return "画像ファイルは10MB以下にしてください";
-  }
-  return null;
-}
-
-async function uploadContentImage(file: File): Promise<string> {
-  const formData = new FormData();
-  formData.append("image", file);
-
-  const response = await fetch("/api/content/upload", {
-    method: "POST",
-    body: formData,
-  });
-  const data = (await response.json().catch(() => ({}))) as {
-    imageUrl?: string;
-    error?: string;
-  };
-  if (!response.ok || !data.imageUrl) {
-    throw new Error(data.error ?? "画像のアップロードに失敗しました");
-  }
-  return data.imageUrl;
-}
-
 // ─── フォーム初期値 ────────────────────────────────────────────────────────────
 
 type FormValues = {
@@ -228,134 +198,6 @@ function itemToForm(item: ContentItem): FormValues {
 }
 
 // ─── フォームコンポーネント ────────────────────────────────────────────────────
-
-function ContentImagePicker({
-  imageUrl,
-  imageFile,
-  disabled,
-  onFileChange,
-  onRemove,
-}: {
-  imageUrl: string;
-  imageFile: File | null;
-  disabled: boolean;
-  onFileChange: (file: File) => void;
-  onRemove: () => void;
-}) {
-  const [dragActive, setDragActive] = useState(false);
-  const [localPreview, setLocalPreview] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!imageFile) {
-      setLocalPreview(null);
-      return;
-    }
-
-    const objectUrl = URL.createObjectURL(imageFile);
-    setLocalPreview(objectUrl);
-    return () => URL.revokeObjectURL(objectUrl);
-  }, [imageFile]);
-
-  function selectFile(file: File | undefined) {
-    if (!file) return;
-    const error = imageValidationError(file);
-    if (error) {
-      toast(error, "warning");
-      return;
-    }
-    onFileChange(file);
-  }
-
-  function handleDrop(event: DragEvent<HTMLLabelElement>) {
-    event.preventDefault();
-    setDragActive(false);
-    if (disabled) return;
-    selectFile(event.dataTransfer.files[0]);
-  }
-
-  const previewUrl = localPreview ?? imageUrl;
-
-  return (
-    <FormRow>
-      <FieldLabel>画像ファイル</FieldLabel>
-      <label
-        onDragEnter={(event) => {
-          event.preventDefault();
-          if (!disabled) setDragActive(true);
-        }}
-        onDragOver={(event) => event.preventDefault()}
-        onDragLeave={(event) => {
-          event.preventDefault();
-          setDragActive(false);
-        }}
-        onDrop={handleDrop}
-        className={`block cursor-pointer overflow-hidden rounded-[3px] border-2 border-dashed transition-colors ${
-          dragActive
-            ? "border-[#FACC15] bg-[#FACC1512]"
-            : "border-[#374151] hover:border-[#6B7280]"
-        } ${disabled ? "pointer-events-none opacity-50" : ""}`}
-      >
-        <input
-          type="file"
-          accept="image/jpeg,image/png,image/webp"
-          disabled={disabled}
-          className="sr-only"
-          onChange={(event) => {
-            selectFile(event.currentTarget.files?.[0]);
-            event.currentTarget.value = "";
-          }}
-        />
-        {previewUrl ? (
-          <div>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={previewUrl}
-              alt="選択したコンテンツ画像"
-              className="h-48 w-full object-cover"
-            />
-            <div className="flex items-center justify-between gap-3 bg-[#16191F] px-4 py-3">
-              <div className="min-w-0">
-                <div className="text-[13px] font-bold text-[#E5E7EB]">
-                  画像を差し替える
-                </div>
-                <div className="truncate text-[11px] text-[#6B7280]">
-                  {imageFile
-                    ? `${imageFile.name} / ${(imageFile.size / 1024 / 1024).toFixed(1)}MB`
-                    : "保存済みの画像"}
-                </div>
-              </div>
-              <span className="whitespace-nowrap text-[11px] font-bold text-[#93B5FF]">
-                選択 →
-              </span>
-            </div>
-          </div>
-        ) : (
-          <div className="px-4 py-8 text-center">
-            <div className="text-3xl text-[#6B7280]">＋</div>
-            <div className="mt-2 text-[14px] font-bold text-[#E5E7EB]">
-              画像をドロップまたは選択
-            </div>
-            <div className="mt-1 text-[11px] text-[#6B7280]">
-              JPEG・PNG・WebP / 最大10MB
-            </div>
-          </div>
-        )}
-      </label>
-      {previewUrl && (
-        <div className="mt-2 flex justify-end">
-          <button
-            type="button"
-            disabled={disabled}
-            onClick={onRemove}
-            className="text-[12px] font-bold text-[#F87171] hover:underline disabled:opacity-50"
-          >
-            画像を削除
-          </button>
-        </div>
-      )}
-    </FormRow>
-  );
-}
 
 function ContentForm({
   values,
@@ -668,11 +510,11 @@ function ContentForm({
         />
       </FormRow>
 
-      <ContentImagePicker
-        imageUrl={values.imageUrl}
-        imageFile={imageFile}
+      <ImagePicker
+        value={values.imageUrl}
+        file={imageFile}
         disabled={disabled}
-        onFileChange={onImageFileChange}
+        onFileSelect={onImageFileChange}
         onRemove={() => {
           onImageFileChange(null);
           set("imageUrl", "");
@@ -1108,7 +950,7 @@ export default function AdminContentPage() {
 
     setUploadingImage(true);
     try {
-      const imageUrl = await uploadContentImage(imageFile);
+      const imageUrl = await uploadImageFile(imageFile);
       const nextValues = { ...formValues, imageUrl };
       setFormValues(nextValues);
       setImageFile(null);
