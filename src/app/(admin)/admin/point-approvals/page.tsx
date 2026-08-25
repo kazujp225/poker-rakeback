@@ -337,7 +337,7 @@ export default function AdminPointApprovalsPage() {
           </p>
         ) : (
           <>
-          <DataTable stickyActions className="min-w-[1120px]">
+          <DataTable stickyActions className="min-w-[1300px]">
             <THead>
               <TR>
                 {filter === "pending" && (
@@ -367,12 +367,13 @@ export default function AdminPointApprovalsPage() {
                 <TH className="min-w-[120px] whitespace-nowrap">種別</TH>
                 <TH className="min-w-[110px] whitespace-nowrap text-right">付与pt</TH>
                 <TH className="min-w-[110px] whitespace-nowrap">ステータス</TH>
+                <TH className="min-w-[180px] w-[18%]">備考</TH>
                 <TH className="min-w-[150px] whitespace-nowrap text-right">操作</TH>
               </TR>
             </THead>
             <TBody>
               {entries.length === 0 && (
-                <EmptyRow colSpan={filter === "pending" ? 8 : filter === "confirmed" ? 10 : 7}>
+                <EmptyRow colSpan={filter === "pending" ? 9 : filter === "confirmed" ? 11 : 8}>
                   該当するポイント申請がありません
                 </EmptyRow>
               )}
@@ -428,6 +429,9 @@ export default function AdminPointApprovalsPage() {
                     {e.status === "approved" && <StatusTag tone="info">承認済</StatusTag>}
                     {e.status === "rejected" && <StatusTag tone="danger">却下</StatusTag>}
                   </TD>
+                  <TD className="min-w-[180px] w-[18%] text-[12px]">
+                    {e.note ?? "-"}
+                  </TD>
                   <TD className="min-w-[150px] whitespace-nowrap text-right">
                     {e.status === "pending" ? (
                       <div className="flex justify-end gap-2">
@@ -453,9 +457,7 @@ export default function AdminPointApprovalsPage() {
                         </Button>
                       </div>
                     ) : (
-                      <span className="text-[12px] text-[var(--admin-text-muted)]">
-                        {e.note ?? "-"}
-                      </span>
+                      <span className="text-[12px] text-[var(--admin-text-muted)]">-</span>
                     )}
                   </TD>
                 </TR>
