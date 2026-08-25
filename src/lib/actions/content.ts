@@ -41,8 +41,11 @@ export type PromotionPointGrant =
     }
   | {
       type: "achievement"
+      // 後方互換のため単一値も保持（tiers の先頭と同じ）
       requiredHours: number
       bonusPoints: number
+      // 複数の達成条件（10h→X pt, 25h→Y pt ...）
+      tiers?: { requiredHours: number; bonusPoints: number }[]
     }
 
 type ContentRow = {
@@ -85,10 +88,27 @@ function pointGrantFromRow(row: ContentRow): PromotionPointGrant | null {
   const rule = row.pointCampaign?.rules.find((item) => item.status === "active")
   if (!rule) return null
   if (rule.type === "achievement") {
+    // 複数マイルストーン(params.milestones)を優先して読み取る
+    const p = (rule.params ?? {}) as Record<string, unknown>
+    const rawTiers = Array.isArray(p.milestones) ? p.milestones : []
+    const tiers = rawTiers
+      .map((m) => {
+        const o = (m ?? {}) as Record<string, unknown>
+        return {
+          requiredHours: Number(o.thresholdHours) || 0,
+          bonusPoints: Number(o.points) || 0,
+        }
+      })
+      .filter((t) => t.requiredHours > 0 && t.bonusPoints > 0)
+      .sort((a, b) => a.requiredHours - b.requiredHours)
+    if (tiers.length > 0) {
+      return { type: "achievement", requiredHours: tiers[0].requiredHours, bonusPoints: tiers[0].bonusPoints, tiers }
+    }
+    // 旧形式（単一）フォールバック
     const requiredHours = numericParam(rule.params, "thresholdMinutes") / 60
     const bonusPoints = numericParam(rule.params, "bonusPoints")
     return requiredHours > 0 && bonusPoints > 0
-      ? { type: "achievement", requiredHours, bonusPoints }
+      ? { type: "achievement", requiredHours, bonusPoints, tiers: [{ requiredHours, bonusPoints }] }
       : null
   }
   const intervalMinutes = numericParam(rule.params, "minutesPerPoint")
@@ -282,11 +302,17 @@ function campaignStatusForContent(status: ContentInput["status"]) {
 
 function pointRuleData(pointGrant: PromotionPointGrant) {
   if (pointGrant.type === "achievement") {
+    const tiers = pointGrant.tiers?.length
+      ? pointGrant.tiers
+      : [{ requiredHours: pointGrant.requiredHours, bonusPoints: pointGrant.bonusPoints }]
+    const first = tiers[0]
     return {
       type: "achievement" as const,
       params: {
-        thresholdMinutes: Math.round(pointGrant.requiredHours * 60),
-        bonusPoints: pointGrant.bonusPoints,
+        // 後方互換のため単一値も残しつつ、複数達成条件を milestones で保存
+        thresholdMinutes: Math.round((first?.requiredHours ?? 0) * 60),
+        bonusPoints: first?.bonusPoints ?? 0,
+        milestones: tiers.map((t) => ({ thresholdHours: t.requiredHours, points: t.bonusPoints })),
       } satisfies Prisma.InputJsonValue,
     }
   }

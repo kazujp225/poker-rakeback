@@ -489,7 +489,7 @@ function ContentForm({
                       "pointGrant",
                       type === "continuous"
                         ? { type: "continuous", pointsPerHour: 10, tiers: [{ minHours: 0, intervalMinutes: 60, points: 10 }] }
-                        : { type: "achievement", requiredHours: 10, bonusPoints: 500 },
+                        : { type: "achievement", requiredHours: 10, bonusPoints: 500, tiers: [{ requiredHours: 10, bonusPoints: 500 }] },
                     );
                   }}
                 >
@@ -528,47 +528,72 @@ function ContentForm({
                   <div className="grid grid-cols-3 text-[10px] text-[#9CA3AF]"><span>時間到達後</span><span>分ごとに</span><span>pt付与</span></div>
                 </div>
               ) : (
-                <>
-                  <FormRow>
-                    <FieldLabel required>達成に必要な稼働時間</FieldLabel>
-                    <NumberField
-                      value={values.pointGrant.requiredHours}
-                      ariaLabel="達成に必要な稼働時間"
-                      onChange={(n) =>
-                        set("pointGrant", {
-                          type: "achievement",
-                          requiredHours: n,
-                          bonusPoints: values.pointGrant.type === "achievement"
-                            ? values.pointGrant.bonusPoints
-                            : 500,
-                        })
-                      }
-                    />
-                  </FormRow>
-                  <FormRow>
-                    <FieldLabel required>達成時の付与ポイント</FieldLabel>
-                    <NumberField
-                      value={values.pointGrant.bonusPoints}
-                      ariaLabel="達成時の付与ポイント"
-                      onChange={(n) =>
-                        set("pointGrant", {
-                          type: "achievement",
-                          requiredHours: values.pointGrant.type === "achievement"
-                            ? values.pointGrant.requiredHours
-                            : 10,
-                          bonusPoints: n,
-                        })
-                      }
-                    />
-                  </FormRow>
-                </>
+                (() => {
+                  const grant = values.pointGrant as Extract<PromotionPointGrant, { type: "achievement" }>;
+                  const tiers = grant.tiers?.length
+                    ? grant.tiers
+                    : [{ requiredHours: grant.requiredHours, bonusPoints: grant.bonusPoints }];
+                  const commit = (next: { requiredHours: number; bonusPoints: number }[]) =>
+                    set("pointGrant", {
+                      type: "achievement",
+                      requiredHours: next[0]?.requiredHours ?? 0,
+                      bonusPoints: next[0]?.bonusPoints ?? 0,
+                      tiers: next,
+                    });
+                  return (
+                    <div className="sm:col-span-2 space-y-3">
+                      <div className="flex items-center justify-between gap-3">
+                        <FieldLabel required>達成条件（複数設定可）</FieldLabel>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => {
+                            const last = tiers[tiers.length - 1];
+                            commit([...tiers, { requiredHours: (last?.requiredHours ?? 0) + 10, bonusPoints: last?.bonusPoints ?? 500 }]);
+                          }}
+                        >
+                          ＋ 条件を追加
+                        </Button>
+                      </div>
+                      {tiers.map((tier, index) => (
+                        <div key={index} className="grid grid-cols-[1fr_1fr_auto] items-center gap-2 rounded-[2px] border border-[#ffffff1a] p-2">
+                          <NumberField
+                            value={tier.requiredHours}
+                            ariaLabel="達成に必要な稼働時間"
+                            onChange={(n) => commit(tiers.map((t, i) => (i === index ? { ...t, requiredHours: n } : t)))}
+                          />
+                          <NumberField
+                            value={tier.bonusPoints}
+                            ariaLabel="達成時の付与ポイント"
+                            onChange={(n) => commit(tiers.map((t, i) => (i === index ? { ...t, bonusPoints: n } : t)))}
+                          />
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            disabled={tiers.length === 1}
+                            onClick={() => commit(tiers.filter((_, i) => i !== index))}
+                          >
+                            ×
+                          </Button>
+                        </div>
+                      ))}
+                      <div className="grid grid-cols-[1fr_1fr_auto] text-[10px] text-[#9CA3AF]">
+                        <span>達成に必要な稼働時間</span>
+                        <span>達成時の付与ポイント</span>
+                        <span />
+                      </div>
+                    </div>
+                  );
+                })()
               )}
             </div>
 
             <div className="mt-3 rounded-[2px] bg-[#00000066] px-3 py-2 text-[12px] font-bold text-[#F9A8D4]">
               {values.pointGrant.type === "continuous"
                 ? `付与内容：${(values.pointGrant.tiers ?? [{ minHours: 0, intervalMinutes: 60, points: values.pointGrant.pointsPerHour }]).map((tier) => `${tier.minHours}時間達成後、${tier.intervalMinutes}分ごとに${tier.points}pt`).join(" / ")}`
-                : `付与内容：累計${values.pointGrant.requiredHours || 0}時間達成で ${values.pointGrant.bonusPoints || 0}pt`}
+                : `付与内容：${(values.pointGrant.tiers ?? [{ requiredHours: values.pointGrant.requiredHours, bonusPoints: values.pointGrant.bonusPoints }]).map((t) => `累計${t.requiredHours || 0}時間で${t.bonusPoints || 0}pt`).join(" / ")}`}
             </div>
           </div>
         </div>
@@ -754,12 +779,14 @@ export default function AdminContentPage() {
         toast("1時間あたりの付与ポイントを1以上で入力してください", "warning");
         return false;
       }
-      if (
-        values.pointGrant.type === "achievement" &&
-        (values.pointGrant.requiredHours <= 0 || values.pointGrant.bonusPoints <= 0)
-      ) {
-        toast("達成に必要な稼働時間と付与ポイントを入力してください", "warning");
-        return false;
+      if (values.pointGrant.type === "achievement") {
+        const tiers = values.pointGrant.tiers?.length
+          ? values.pointGrant.tiers
+          : [{ requiredHours: values.pointGrant.requiredHours, bonusPoints: values.pointGrant.bonusPoints }];
+        if (tiers.some((t) => t.requiredHours <= 0 || t.bonusPoints <= 0)) {
+          toast("各達成条件の稼働時間と付与ポイントを1以上で入力してください", "warning");
+          return false;
+        }
       }
     }
     return true;
