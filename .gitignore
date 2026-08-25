@@ -46,3 +46,7 @@ scratch_*
 
 # 削除前に取得したコンテンツのバックアップ（復元用・コミット対象外）
 content-backup-*.json
+
+# エージェントごとの隔離ビルド/開発用 dist
+.next-build-*
+.next-dev-*
