@@ -108,6 +108,9 @@ export async function GET(req: NextRequest) {
             .map((roomId) => roomNames.get(roomId) ?? roomId)
             .join("、") || (app.promotion ? "会場未設定" : null),
       countryId: app.countryId,
+      // プロモの対象店舗（稼働開始で店舗を自動選択するために使う）
+      targetAllRooms: app.promotion?.targetAllRooms ?? false,
+      targetRoomIds: app.promotion?.targetAllRooms ? [] : (app.promotion?.targetRoomIds ?? []),
       visitStartDate: app.visitStartDate,
       visitEndDate: app.visitEndDate,
       adminStatus: app.adminStatus,

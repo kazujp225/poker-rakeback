@@ -31,6 +31,8 @@ type MyPromoApp = {
   promotionId: string;
   promotionTitle: string;
   promotionVenue: string | null;
+  targetAllRooms: boolean;
+  targetRoomIds: string[];
   adminStatus: string;
 };
 
@@ -46,8 +48,7 @@ export default function SessionStartPage() {
   const [conflictTarget, setConflictTarget] = useState<PlayerOccupiedSeat | null>(null);
   const [isReportingConflict, setIsReportingConflict] = useState(false);
 
-  // 稼働タイプ & プロモ選択
-  const [workType, setWorkType] = useState<"promo" | "regular">("promo");
+  // プロモ選択（このアプリで管理する稼働はプロモ稼働のみ。通常稼働は廃止）
   const [myPromotions, setMyPromotions] = useState<MyPromoApp[]>([]);
   const [selectedPromoId, setSelectedPromoId] = useState("");
 
@@ -81,10 +82,7 @@ export default function SessionStartPage() {
       const apps = (promoRes?.applications ?? []).filter((a: any) => a.adminStatus === "approved");
       setMyPromotions(apps);
       if (apps.length > 0) {
-        setWorkType("promo");
         setSelectedPromoId(apps[0].id);
-      } else {
-        setWorkType("regular");
       }
 
       if (r.length > 0) {
@@ -129,10 +127,37 @@ export default function SessionStartPage() {
       .map((r) => r.country!);
   }, [rooms]);
 
-  const filteredRooms = useMemo(
-    () => (countryId ? rooms.filter((r) => r.countryId === countryId) : rooms),
-    [rooms, countryId]
+  // 選択中プロモ & その対象店舗（rooms内に存在するもの）
+  const selectedPromo = useMemo(
+    () => myPromotions.find((a) => a.id === selectedPromoId) ?? null,
+    [myPromotions, selectedPromoId]
   );
+  const promoRooms = useMemo(() => {
+    if (!selectedPromo || selectedPromo.targetAllRooms) return [] as Room[];
+    const ids = new Set(selectedPromo.targetRoomIds);
+    return rooms.filter((r) => ids.has(r.id));
+  }, [selectedPromo, rooms]);
+  // プロモが特定店舗を対象にしていて、店舗が1つに定まるなら自動選択する
+  const promoLocksRoom = Boolean(selectedPromo && !selectedPromo.targetAllRooms && promoRooms.length === 1);
+
+  useEffect(() => {
+    if (!selectedPromo || selectedPromo.targetAllRooms) return;
+    if (promoRooms.length === 1) {
+      // 訪問国・ポーカールームをプロモの対象店舗から自動設定（毎回選ぶ必要をなくす）
+      setCountryId(promoRooms[0].countryId);
+      setRoomId(promoRooms[0].id);
+    } else if (promoRooms.length > 1) {
+      // 複数対象: 国はその範囲に寄せ、店舗はプロモ対象内から選ばせる
+      setCountryId((prev) => (promoRooms.some((r) => r.countryId === prev) ? prev : promoRooms[0].countryId));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedPromoId, promoRooms.length]);
+
+  const filteredRooms = useMemo(() => {
+    // プロモが特定店舗を対象にしている場合は、その店舗だけを選択肢にする
+    if (selectedPromo && !selectedPromo.targetAllRooms && promoRooms.length > 0) return promoRooms;
+    return countryId ? rooms.filter((r) => r.countryId === countryId) : rooms;
+  }, [rooms, countryId, selectedPromo, promoRooms]);
 
   const selectedTable = tables.find((t) => t.id === tableId);
   // 複数レート対応: rateOptionsがあればそちらを優先、なければrateOptionのみ
@@ -264,79 +289,58 @@ export default function SessionStartPage() {
         style={{ borderColor: BORDER, background: "transparent" }}
       >
         <form onSubmit={handleFormSubmit} className="space-y-5">
-          {/* 稼働種別の選択（一番最初の選択肢） */}
+          {/* 適用するプロモ（このアプリで管理する稼働はプロモ稼働のみ） */}
           <div className="rounded-[6px] border p-4" style={{ borderColor: `${BORDER}88`, background: "rgba(255,255,255,0.02)" }}>
             <label className="text-[10px] font-black tracking-[0.18em] mb-2 block" style={{ color: PINK }}>
-              稼働種別 <span className="text-[#c62828]">*</span>
+              適用するプロモ <span className="text-[#c62828]">*</span>
             </label>
-            <div className="space-y-2 text-[13px]">
-              <label className="flex items-center gap-2 cursor-pointer font-bold">
-                <input
-                  type="radio"
-                  name="workType"
-                  value="promo"
-                  checked={workType === "promo"}
-                  onChange={() => setWorkType("promo")}
-                  className="accent-pink-500"
-                />
-                <span>適用中のプロモを適用して稼働</span>
-              </label>
+            {myPromotions.length > 0 ? (
+              <select
+                className={inputCls + " appearance-none text-[13px]"}
+                style={selectStyle}
+                value={selectedPromoId}
+                onChange={(e) => setSelectedPromoId(e.target.value)}
+              >
+                {myPromotions.map((app) => (
+                  <option key={app.id} value={app.id}>
+                    {app.promotionTitle}（{app.promotionVenue || "対象店舗"}）
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <p className="text-[12px] font-bold text-[#F87171]">
+                現在、承認済みの適用中プロモがありません。プロモに申し込み・承認されると稼働を開始できます。
+              </p>
+            )}
+            {promoLocksRoom && promoRooms[0] && (
+              <p className="mt-2 text-[11px] font-bold" style={{ color: "#9CA3AF" }}>
+                会場：{promoRooms[0].name}（{promoRooms[0].country?.name}）— プロモから自動選択
+              </p>
+            )}
+          </div>
 
-              {workType === "promo" && (
-                <div className="ml-6 mt-2">
-                  {myPromotions.length > 0 ? (
-                    <select
-                      className={inputCls + " appearance-none text-[12px] py-2"}
-                      style={selectStyle}
-                      value={selectedPromoId}
-                      onChange={(e) => setSelectedPromoId(e.target.value)}
-                    >
-                      {myPromotions.map((app) => (
-                        <option key={app.id} value={app.id}>
-                          {app.promotionTitle}（{app.promotionVenue || "対象店舗"}）
-                        </option>
-                      ))}
-                    </select>
-                  ) : (
-                    <p className="text-[11px] text-[#9CA3AF]">
-                      現在適用中の承認済みプロモはありません（通常稼働となります）。
-                    </p>
-                  )}
-                </div>
-              )}
-
-              <label className="flex items-center gap-2 cursor-pointer font-bold">
-                <input
-                  type="radio"
-                  name="workType"
-                  value="regular"
-                  checked={workType === "regular"}
-                  onChange={() => setWorkType("regular")}
-                  className="accent-pink-500"
-                />
-                <span>通常稼働（プロモ非適用）</span>
+          {/* 訪問国（プロモで店舗が確定する場合は非表示） */}
+          {!promoLocksRoom && (
+            <div>
+              <label className="text-[10px] font-black tracking-[0.18em] mb-2 block" style={{ color: PINK }}>
+                訪問国 <span className="text-[#c62828]">*</span>
               </label>
+              <select
+                className={inputCls + " appearance-none"}
+                style={selectStyle}
+                value={countryId}
+                onChange={(e) => { setCountryId(e.target.value); setRoomId(""); setTableId(""); }}
+              >
+                <option value="">選択してください</option>
+                {countries.map((c) => (
+                  <option key={c.id} value={c.id}>{c.name}</option>
+                ))}
+              </select>
             </div>
-          </div>
-          {/* 訪問国 */}
-          <div>
-            <label className="text-[10px] font-black tracking-[0.18em] mb-2 block" style={{ color: PINK }}>
-              訪問国 <span className="text-[#c62828]">*</span>
-            </label>
-            <select
-              className={inputCls + " appearance-none"}
-              style={selectStyle}
-              value={countryId}
-              onChange={(e) => { setCountryId(e.target.value); setRoomId(""); setTableId(""); }}
-            >
-              <option value="">選択してください</option>
-              {countries.map((c) => (
-                <option key={c.id} value={c.id}>{c.name}</option>
-              ))}
-            </select>
-          </div>
+          )}
 
-          {/* ポーカールーム */}
+          {/* ポーカールーム（プロモで店舗が確定する場合は非表示） */}
+          {!promoLocksRoom && (
           <div>
             <label className="text-[10px] font-black tracking-[0.18em] mb-2 block" style={{ color: PINK }}>
               ポーカールーム <span className="text-[#c62828]">*</span>
@@ -353,6 +357,7 @@ export default function SessionStartPage() {
               ))}
             </select>
           </div>
+          )}
 
           {/* テーブル */}
           <div>
