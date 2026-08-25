@@ -3,11 +3,9 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { PlayerActivePromotions } from "@/components/player/player-active-promotions";
-import { Modal } from "@/components/ui/modal";
-import { toast } from "@/components/ui/toaster";
-import { submitPlayerContact } from "@/lib/actions/contact";
 import { getPlayerPointsSummary } from "@/lib/actions/points";
 import { useI18n } from "@/lib/i18n";
+import { OFFICIAL_LINE_URL } from "@/lib/line";
 import { useMockStore } from "@/lib/mock-store/provider";
 import {
   formatJst,
@@ -17,7 +15,7 @@ import {
   getPlayerBalance,
   getRoomById,
 } from "@/lib/mock-store/selectors";
-import { BORDER, DARK, INK, PINK, SURFACE_MUTED, headingEn, inputCls } from "@/lib/theme";
+import { BORDER, DARK, INK, PINK, SURFACE_MUTED, headingEn } from "@/lib/theme";
 
 export function PlayerAccountOverview() {
   const { state } = useMockStore();
@@ -25,10 +23,6 @@ export function PlayerAccountOverview() {
   const playerId = state.auth.role === "player" ? state.auth.playerId : "";
   const player = state.players.find((item) => item.id === playerId);
   const [dbSummary, setDbSummary] = useState<any>(null);
-  const [contactOpen, setContactOpen] = useState(false);
-  const [contactSubject, setContactSubject] = useState("");
-  const [contactMessage, setContactMessage] = useState("");
-  const [contactSubmitting, setContactSubmitting] = useState(false);
 
   useEffect(() => {
     if (!playerId) return;
@@ -194,27 +188,6 @@ export function PlayerAccountOverview() {
           : locale === "ko"
             ? `${player.screenName}님, 환영합니다`
             : `${player.screenName}さん、お帰りなさい`;
-  async function handleContactSubmit() {
-    if (!contactSubject.trim() || contactMessage.trim().length < 10) {
-      toast("件名と10文字以上のお問い合わせ内容を入力してください", "warning");
-      return;
-    }
-    setContactSubmitting(true);
-    const result = await submitPlayerContact({
-      subject: contactSubject.trim(),
-      message: contactMessage.trim(),
-    });
-    setContactSubmitting(false);
-    if (!result.success) {
-      toast(result.error ?? "お問い合わせの送信に失敗しました", "danger");
-      return;
-    }
-    setContactOpen(false);
-    setContactSubject("");
-    setContactMessage("");
-    toast("管理者へお問い合わせを送信しました", "success");
-  }
-
   return (
     <>
       <div className="mb-8">
@@ -233,15 +206,16 @@ export function PlayerAccountOverview() {
         <p className="mt-2 text-[15px] font-bold" style={{ opacity: 0.72 }}>
           {greeting}
         </p>
-        <button
-          type="button"
-          onClick={() => setContactOpen(true)}
+        <a
+          href={OFFICIAL_LINE_URL}
+          target="_blank"
+          rel="noopener noreferrer"
           className="mt-5 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full border-2 px-6 text-[14px] font-black tracking-[0.04em] shadow-[0_10px_30px_rgba(232,25,44,0.28)] transition-all hover:-translate-y-0.5 hover:brightness-110 sm:w-auto"
           style={{ borderColor: PINK, background: PINK, color: "#FFF8F6" }}
         >
           <span aria-hidden="true" className="text-[17px]">✉</span>
-          管理者へお問い合わせ
-        </button>
+          LINEでお問い合わせ
+        </a>
       </div>
 
       <PlayerActivePromotions />
@@ -336,71 +310,6 @@ export function PlayerAccountOverview() {
           <p className="mt-2 text-[18px] font-black">{formatJst(player.lastActiveAt)}</p>
         </div>
       </section>
-
-      <Modal
-        open={contactOpen}
-        onClose={() => {
-          if (!contactSubmitting) setContactOpen(false);
-        }}
-        title="管理者へお問い合わせ"
-        footer={
-          <>
-            <button
-              type="button"
-              onClick={() => setContactOpen(false)}
-              disabled={contactSubmitting}
-              className="rounded-full border px-5 py-2 text-[13px] font-bold"
-              style={{ borderColor: BORDER, background: "transparent", color: INK }}
-            >
-              キャンセル
-            </button>
-            <button
-              type="button"
-              onClick={handleContactSubmit}
-              disabled={contactSubmitting || !contactSubject.trim() || contactMessage.trim().length < 10}
-              className="rounded-full border px-5 py-2 text-[13px] font-bold disabled:opacity-50"
-              style={{ borderColor: BORDER, background: PINK, color: "#FFF8F6" }}
-            >
-              {contactSubmitting ? "送信中..." : "送信する"}
-            </button>
-          </>
-        }
-      >
-        <div className="space-y-4">
-          <p className="text-[12px] leading-5 opacity-60">
-            アカウント、稼働、ポイント、プロモーションなどについて管理者へ連絡できます。
-          </p>
-          <div>
-            <label className="mb-2 block text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>
-              件名
-            </label>
-            <input
-              value={contactSubject}
-              onChange={(event) => setContactSubject(event.target.value)}
-              maxLength={120}
-              placeholder="例：ポイントについて確認したい"
-              className={inputCls}
-              style={{ borderColor: BORDER, background: "transparent", color: INK }}
-            />
-          </div>
-          <div>
-            <label className="mb-2 block text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>
-              お問い合わせ内容
-            </label>
-            <textarea
-              value={contactMessage}
-              onChange={(event) => setContactMessage(event.target.value)}
-              minLength={10}
-              maxLength={2000}
-              rows={6}
-              placeholder="状況や確認したい内容を入力してください（10文字以上）"
-              className={inputCls}
-              style={{ borderColor: BORDER, background: "transparent", color: INK }}
-            />
-            <p className="mt-1 text-right text-[10px] opacity-40">{contactMessage.length}/2000</p>
-          </div>
-        </div>
-      </Modal>
 
       <Link
         href="/player/session"
