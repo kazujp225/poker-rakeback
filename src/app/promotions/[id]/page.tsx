@@ -629,7 +629,7 @@ export default function PromotionDetailPage({
           >
             LINE
           </h3>
-          <LineContactCta lineUrl={item.lineUrl} />
+          <LineContactCta />
         </section>
       </article>
 

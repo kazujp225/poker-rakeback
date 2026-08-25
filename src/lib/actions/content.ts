@@ -20,7 +20,6 @@ export type ContentItem = {
   body: string | null
   imageUrl: string | null
   sponsor: string | null
-  lineUrl: string | null
   // ContentSection.key（組み込み枠 + 管理者が追加した枠）。旧値 inline も残る。
   placement: string
   displayStart: string | null
@@ -59,7 +58,6 @@ type ContentRow = {
   body: string | null
   imageUrl: string | null
   sponsor: string | null
-  lineUrl: string | null
   placement: string
   displayStart: Date | null
   displayEnd: Date | null
@@ -136,7 +134,6 @@ function rowToContentItem(row: ContentRow, roomNames: Map<string, string>): Cont
     body: row.body,
     imageUrl: row.imageUrl,
     sponsor: row.sponsor,
-    lineUrl: row.lineUrl,
     placement: row.placement ?? "inline",
     displayStart: row.displayStart ? row.displayStart.toISOString().slice(0, 10) : null,
     displayEnd: row.displayEnd ? row.displayEnd.toISOString().slice(0, 10) : null,
@@ -257,7 +254,6 @@ const contentSchema = z.object({
     )
     .optional(),
   sponsor: z.string().max(80).optional(),
-  lineUrl: z.string().url().max(500).optional().or(z.literal("")),
   // 表示枠は管理者が追加できるためenumで固定しない（キーの実在はサーバー側で検証する）
   placement: z.string().trim().min(1).max(40),
   displayStart: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().or(z.literal("")),
@@ -393,7 +389,6 @@ export async function createContent(
           body: d.body || null,
           imageUrl: d.imageUrl || null,
           linkUrl: null,
-          lineUrl: d.lineUrl || null,
           sponsor: d.sponsor || null,
           placement,
           displayStart: d.displayStart ? new Date(d.displayStart) : null,
@@ -463,7 +458,6 @@ export async function updateContent(
           body: d.body || null,
           imageUrl: d.imageUrl || null,
           linkUrl: null,
-          lineUrl: d.lineUrl || null,
           sponsor: d.sponsor || null,
           placement,
           displayStart: d.displayStart ? new Date(d.displayStart) : null,

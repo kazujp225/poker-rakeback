@@ -354,7 +354,6 @@ export type Promotion = {
     countryName: string;
   }>;
   terms?: string[];          // 注意事項（箇条書き）
-  lineUrl?: string;          // LINE公式アカウントURL
   sortOrder: number;
   status: "draft" | "active" | "archived";
   createdAt: string;

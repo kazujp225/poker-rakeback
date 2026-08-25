@@ -5,14 +5,12 @@
  * プレイヤー各画面（マイページ / 稼働 / 予定 / ポイント）やプロモ詳細で再利用する。
  */
 
-const DEFAULT_LINE_URL = "https://lin.ee/tT9u1sw";
+import { OFFICIAL_LINE_URL } from "@/lib/line";
 
-export function LineContactCta({ lineUrl }: { lineUrl?: string }) {
-  const url = lineUrl || DEFAULT_LINE_URL;
-
+export function LineContactCta() {
   return (
     <a
-      href={url}
+      href={OFFICIAL_LINE_URL}
       target="_blank"
       rel="noopener noreferrer"
       className="flex items-center gap-3 rounded-xl border p-4 transition-colors hover:bg-white/[0.04]"
