@@ -79,7 +79,11 @@ export default function SessionStartPage() {
         return;
       }
       setRooms(r);
-      const apps = (promoRes?.applications ?? []).filter((a: any) => a.adminStatus === "approved");
+      // プロモが紐づいていない申込（promotionId=null / プロモ削除済み・旧データ）は
+      // 実質「通常稼働」なので、適用するプロモの選択肢から除外する。
+      const apps = (promoRes?.applications ?? []).filter(
+        (a: any) => a.adminStatus === "approved" && a.promotionId
+      );
       setMyPromotions(apps);
       if (apps.length > 0) {
         setSelectedPromoId(apps[0].id);
@@ -303,7 +307,8 @@ export default function SessionStartPage() {
               >
                 {myPromotions.map((app) => (
                   <option key={app.id} value={app.id}>
-                    {app.promotionTitle}（{app.promotionVenue || "対象店舗"}）
+                    {app.promotionTitle}
+                    {app.promotionVenue ? `（${app.promotionVenue}）` : ""}
                   </option>
                 ))}
               </select>
