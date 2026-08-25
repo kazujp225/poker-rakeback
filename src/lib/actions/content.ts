@@ -280,11 +280,17 @@ async function normalizeContentTargets(input: ContentInput) {
     return { targetAllRooms: true, targetRoomIds: [] as string[] }
   }
 
-  const targetRoomIds = Array.from(new Set(input.targetRoomIds))
-  const roomCount = await db.pokerRoom.count({
-    where: { id: { in: targetRoomIds }, status: "active" },
+  const requested = Array.from(new Set(input.targetRoomIds))
+  // 選択IDのうち「今も有効な店舗」だけに絞り込む。
+  // 過去に選んだ店舗がアーカイブ/削除されると、その古いIDが残ったままになり
+  // 有効な店舗を選んでいても保存時にエラーになる（間欠的な誤エラー）ため、
+  // 無効なIDは静かに除外し、有効な店舗が1つも無い時だけエラーにする。
+  const validRooms = await db.pokerRoom.findMany({
+    where: { id: { in: requested }, status: "active" },
+    select: { id: true },
   })
-  if (roomCount !== targetRoomIds.length) return null
+  const targetRoomIds = validRooms.map((r) => r.id)
+  if (targetRoomIds.length === 0) return null
   return { targetAllRooms: false, targetRoomIds }
 }
 
