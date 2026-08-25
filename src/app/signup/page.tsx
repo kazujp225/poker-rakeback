@@ -408,8 +408,17 @@ export default function SignupPage() {
                     });
                   } catch {}
 
-                  toast(`認証完了済みアカウント「${account.name}」でログイン・チュートリアルへ移動します`, "success");
-                  router.push("/onboarding");
+                  // プレイヤーのみチュートリアルへ、それ以外は直接ダッシュボードへ
+                  if (demoRole === "player") {
+                    toast(`認証完了済みアカウント「${account.name}」でログイン・チュートリアルへ移動します`, "success");
+                    router.push("/onboarding");
+                  } else if (demoRole === "shop_staff") {
+                    toast(`「${account.name}」でログインしました`, "success");
+                    router.push("/shop/dashboard");
+                  } else {
+                    toast(`「${account.name}」でログインしました`, "success");
+                    router.push("/admin/dashboard");
+                  }
                 }}
                 className="w-full rounded-[6px] border p-3.5 text-left transition-all hover:border-yellow-400/60 hover:bg-white/5 active:scale-99 flex items-center justify-between"
                 style={{ borderColor: "rgba(255,255,255,0.12)", background: "rgba(26,29,36,0.6)" }}
@@ -421,7 +430,7 @@ export default function SignupPage() {
                   </div>
                 </div>
                 <div className="text-[10px] font-extrabold text-yellow-400 border border-yellow-400/40 bg-yellow-400/10 px-2.5 py-1 rounded-full shrink-0">
-                  即チュートリアルへ ›
+                  {demoRole === "player" ? "即チュートリアルへ ›" : "ログインしてダッシュボードへ ›"}
                 </div>
               </button>
             ))}

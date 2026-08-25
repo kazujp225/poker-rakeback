@@ -247,8 +247,12 @@ const contentSchema = z.object({
     .refine(
       (value) =>
         value === "" ||
-        value.startsWith("/api/content/image?key=") ||
-        z.string().url().safeParse(value).success,
+        // 同一オリジンのパス（アップロード画像の /api/content/image?key=... と、
+        // public/ に置いた既定画像の /promo/xxx.jpeg など）。
+        // "//example.com" は別ホストを指すプロトコル相対URLなので除外する。
+        (value.startsWith("/") && !value.startsWith("//")) ||
+        // 外部URLは http/https のみ（zodのurl()は javascript: なども通すため）
+        /^https?:\/\//i.test(value) && z.string().url().safeParse(value).success,
       "画像URLが不正です",
     )
     .optional(),
@@ -378,7 +382,7 @@ export async function createContent(
   const d = parsed.data
   try {
     const targets = await normalizeContentTargets(d)
-    if (!targets) return { success: false, error: "対象店舗を確認してください" }
+    if (!targets) return { success: false, error: "対象店舗が有効ではありません。アーカイブ済みの店舗しか選ばれていないため、有効な店舗を選び直してください" }
     const placement = await normalizePlacementKey(d.placement)
     const item = await db.$transaction(async (tx) => {
       const content = await tx.contentItem.create({
@@ -447,7 +451,7 @@ export async function updateContent(
   const d = parsed.data
   try {
     const targets = await normalizeContentTargets(d)
-    if (!targets) return { success: false, error: "対象店舗を確認してください" }
+    if (!targets) return { success: false, error: "対象店舗が有効ではありません。アーカイブ済みの店舗しか選ばれていないため、有効な店舗を選び直してください" }
     const placement = await normalizePlacementKey(d.placement)
     await db.$transaction(async (tx) => {
       await tx.contentItem.update({

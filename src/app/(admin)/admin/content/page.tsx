@@ -181,6 +181,9 @@ type FormValues = {
   status: "draft" | "active" | "archived";
   targetAllRooms: boolean;
   targetRoomIds: string[];
+  // 選択済み店舗の表示名(id→名前)。アーカイブ済みで店舗一覧に出ない店舗も
+  // 編集画面に表示して外せるようにするために持つ。保存時はzodが無視する。
+  targetRoomNames: Record<string, string>;
   pointGrant: PromotionPointGrant;
 };
 
@@ -199,6 +202,7 @@ const EMPTY_FORM: FormValues = {
   status: "active",
   targetAllRooms: true,
   targetRoomIds: [],
+  targetRoomNames: {},
   pointGrant: { type: "continuous", pointsPerHour: 10, tiers: [{ minHours: 0, intervalMinutes: 60, points: 10 }] },
 };
 
@@ -219,6 +223,9 @@ function itemToForm(item: ContentItem): FormValues {
     status: item.status,
     targetAllRooms: item.targetAllRooms,
     targetRoomIds: item.targetRoomIds,
+    targetRoomNames: Object.fromEntries(
+      item.targetRoomIds.map((id, index) => [id, item.targetRoomNames[index] ?? id]),
+    ),
     pointGrant: item.pointGrant ?? { type: "continuous", pointsPerHour: 10, tiers: [{ minHours: 0, intervalMinutes: 60, points: 10 }] },
   };
 }
@@ -473,15 +480,42 @@ function ContentForm({
                     </label>
                   ))
                 )}
+
+                {/* 一覧に出ない選択済み店舗（アーカイブ済み・削除済み）。
+                    見えないまま保存だけ弾かれるのを防ぐため、ここに出して外せるようにする。 */}
+                {values.targetRoomIds
+                  .filter((id) => !rooms.some((room) => room.id === id))
+                  .map((id) => (
+                    <label
+                      key={id}
+                      className="flex cursor-pointer items-center gap-3 rounded-[2px] px-2 py-2.5 hover:bg-[#22262E]"
+                    >
+                      <input
+                        type="checkbox"
+                        checked
+                        onChange={() => toggleRoom(id)}
+                        disabled={disabled}
+                        className="h-4 w-4 accent-[#FACC15]"
+                      />
+                      <span className="text-[13px] text-[#9CA3AF]">
+                        {values.targetRoomNames[id] ?? id}
+                        <span className="ml-2 rounded-[2px] bg-[#7f1d1d] px-1.5 py-0.5 text-[10px] font-bold text-[#FCA5A5]">
+                          アーカイブ済み
+                        </span>
+                      </span>
+                    </label>
+                  ))}
               </div>
             )}
             </div>
             <p className="mt-1 text-[11px] text-[#6B7280]">
               {values.targetAllRooms
                 ? "会場：全店舗"
-                : values.targetRoomIds.length > 0
-                  ? `会場：${values.targetRoomIds.length}店舗を選択中`
-                  : "開催する店舗を1店舗以上選択してください"}
+                : values.targetRoomIds.length === 0
+                  ? "開催する店舗を1店舗以上選択してください"
+                  : values.targetRoomIds.some((id) => rooms.some((room) => room.id === id))
+                    ? `会場：${values.targetRoomIds.length}店舗を選択中`
+                    : "選択中の店舗はすべてアーカイブ済みです。有効な店舗を選び直してください"}
             </p>
           </FormRow>
 
@@ -1102,9 +1136,16 @@ export default function AdminContentPage() {
   }
 
   function validateTargetRooms(values: FormValues) {
-    if (values.kind === "promo" && !values.targetAllRooms && values.targetRoomIds.length === 0) {
-      toast("対象店舗を1店舗以上選択してください", "warning");
-      return false;
+    if (values.kind === "promo" && !values.targetAllRooms) {
+      if (values.targetRoomIds.length === 0) {
+        toast("対象店舗を1店舗以上選択してください", "warning");
+        return false;
+      }
+      // 選択済みでもアーカイブ済み店舗しか無いとサーバー側で弾かれるため、ここで止める
+      if (!values.targetRoomIds.some((id) => rooms.some((room) => room.id === id))) {
+        toast("選択中の店舗はすべてアーカイブ済みです。有効な店舗を選び直してください", "warning");
+        return false;
+      }
     }
     if (values.kind === "promo") {
       if (values.pointGrant.type === "continuous" && values.pointGrant.pointsPerHour <= 0) {
