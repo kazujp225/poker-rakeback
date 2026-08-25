@@ -1,0 +1,24 @@
+#!/bin/sh
+set -eu
+
+hook="$(dirname "$0")/pre-push"
+head_sha="$(git rev-parse HEAD)"
+parent_sha="$(git rev-parse HEAD^)"
+zero_sha="0000000000000000000000000000000000000000"
+
+if printf '%s %s %s %s\n' refs/heads/test "$head_sha" refs/heads/main "$zero_sha" | "$hook" >/dev/null 2>&1
+then
+  echo "mainへのpushを拒否できませんでした" >&2
+  exit 1
+fi
+
+printf '%s %s %s %s\n' refs/heads/feature/test "$head_sha" refs/heads/feature/test "$zero_sha" | "$hook"
+printf '%s %s %s %s\n' refs/heads/feature/test "$head_sha" refs/heads/feature/test "$parent_sha" | "$hook"
+
+if printf '%s %s %s %s\n' refs/heads/feature/test "$parent_sha" refs/heads/feature/test "$head_sha" | "$hook" >/dev/null 2>&1
+then
+  echo "non-fast-forward pushを拒否できませんでした" >&2
+  exit 1
+fi
+
+echo "pre-push hook: OK"
