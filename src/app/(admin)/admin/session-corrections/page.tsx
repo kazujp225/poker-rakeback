@@ -151,15 +151,15 @@ export default function AdminSessionCorrectionsPage() {
             読み込み中...
           </p>
         ) : (
-          <DataTable paginated stickyActions>
+          <DataTable paginated stickyActions className="session-correction-table">
             <THead>
               <TR>
                 <TH>プレイヤー</TH>
                 <TH>店舗・テーブル</TH>
-                <TH>現在の記録</TH>
-                <TH>申請内容</TH>
+                <TH column="datetime">現在の記録</TH>
+                <TH column="datetime">申請内容</TH>
                 <TH>稼働時間差</TH>
-                <TH>申請理由・日時</TH>
+                <TH column="wide">申請理由・日時</TH>
                 <TH>ステータス</TH>
                 <TH className="text-right">操作</TH>
               </TR>

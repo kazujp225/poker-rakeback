@@ -504,6 +504,35 @@ h4 {
   width: 7%;
 }
 
+/*
+ * 稼働時間修正キューは8列ある。汎用の割合(identity 18 + wide 20x2 + datetime 15
+ * + status 12 + action 14 = 99%)では default 列に1%しか残らず、「現在の記録」が
+ * 潰れて nowrap の日時が隣の列へはみ出す。この表専用に合計100%で配分する。
+ */
+.data-table-responsive.session-correction-table [data-column-kind="identity"] {
+  width: 15%;
+}
+
+.data-table-responsive.session-correction-table [data-column-kind="wide"] {
+  width: 13%;
+}
+
+.data-table-responsive.session-correction-table [data-column-kind="datetime"] {
+  width: 15%;
+}
+
+.data-table-responsive.session-correction-table [data-column-kind="default"] {
+  width: 8%;
+}
+
+.data-table-responsive.session-correction-table [data-column-kind="status"] {
+  width: 8%;
+}
+
+.data-table-responsive.session-correction-table [data-column-kind="action"] {
+  width: 13%;
+}
+
 @container data-table (min-width: 1101px) {
   [data-app-variant="admin-console"] .data-table-sticky-actions thead th:last-child {
     position: sticky;
