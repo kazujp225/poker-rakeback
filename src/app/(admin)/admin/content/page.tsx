@@ -27,6 +27,43 @@ import { FieldLabel, FormRow, Input, Select, Textarea } from "@/components/ui/in
 import { toast } from "@/components/ui/toaster";
 import { DataTable, EmptyRow, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 
+// 数値入力。編集中は入力文字列をそのまま保持し、空にもできる（type="number"＋数値stateだと
+// 「0が残って直接入力できない/50に上げるのにボタン連打」になる問題を解消）。
+function NumberField({
+  value,
+  onChange,
+  className,
+  ariaLabel,
+  placeholder,
+}: {
+  value: number;
+  onChange: (n: number) => void;
+  className?: string;
+  ariaLabel?: string;
+  placeholder?: string;
+}) {
+  const [draft, setDraft] = useState<string | null>(null);
+  return (
+    <Input
+      type="text"
+      inputMode="decimal"
+      aria-label={ariaLabel}
+      placeholder={placeholder}
+      className={className}
+      value={draft ?? String(value ?? "")}
+      onChange={(e) => {
+        const raw = e.target.value;
+        // 数字と小数点のみ許可（空文字・"." も編集途中として許容）
+        if (raw !== "" && !/^\d*\.?\d*$/.test(raw)) return;
+        setDraft(raw);
+        const n = raw === "" || raw === "." ? 0 : Number(raw);
+        if (!Number.isNaN(n)) onChange(n);
+      }}
+      onBlur={() => setDraft(null)}
+    />
+  );
+}
+
 // ─── 定数 ─────────────────────────────────────────────────────────────────────
 
 type FilterKey = "all" | "draft" | "active" | "archived";
@@ -473,16 +510,16 @@ function ContentForm({
                   </div>
                   {(values.pointGrant.tiers ?? [{ minHours: 0, intervalMinutes: 60, points: values.pointGrant.pointsPerHour }]).map((tier, index, tiers) => (
                     <div key={index} className="grid grid-cols-[1fr_1fr_1fr_auto] gap-2 rounded-[2px] border border-[#ffffff1a] p-2">
-                      <Input type="number" min={0} step={0.5} value={tier.minHours} aria-label="到達時間" onChange={(e) => {
-                        const next = tiers.map((item, i) => i === index ? { ...item, minHours: Number(e.target.value) } : item);
+                      <NumberField value={tier.minHours} ariaLabel="到達時間" onChange={(n) => {
+                        const next = tiers.map((item, i) => i === index ? { ...item, minHours: n } : item);
                         set("pointGrant", { type: "continuous", pointsPerHour: (values.pointGrant as Extract<PromotionPointGrant, { type: "continuous" }>).pointsPerHour, tiers: next });
                       }} />
-                      <Input type="number" min={1} value={tier.intervalMinutes} aria-label="付与間隔（分）" onChange={(e) => {
-                        const next = tiers.map((item, i) => i === index ? { ...item, intervalMinutes: Number(e.target.value) } : item);
+                      <NumberField value={tier.intervalMinutes} ariaLabel="付与間隔（分）" onChange={(n) => {
+                        const next = tiers.map((item, i) => i === index ? { ...item, intervalMinutes: n } : item);
                         set("pointGrant", { type: "continuous", pointsPerHour: (values.pointGrant as Extract<PromotionPointGrant, { type: "continuous" }>).pointsPerHour, tiers: next });
                       }} />
-                      <Input type="number" min={1} value={tier.points} aria-label="付与ポイント" onChange={(e) => {
-                        const next = tiers.map((item, i) => i === index ? { ...item, points: Number(e.target.value) } : item);
+                      <NumberField value={tier.points} ariaLabel="付与ポイント" onChange={(n) => {
+                        const next = tiers.map((item, i) => i === index ? { ...item, points: n } : item);
                         set("pointGrant", { type: "continuous", pointsPerHour: (values.pointGrant as Extract<PromotionPointGrant, { type: "continuous" }>).pointsPerHour, tiers: next });
                       }} />
                       <Button type="button" size="sm" variant="ghost" disabled={tiers.length === 1} onClick={() => set("pointGrant", { type: "continuous", pointsPerHour: (values.pointGrant as Extract<PromotionPointGrant, { type: "continuous" }>).pointsPerHour, tiers: tiers.filter((_, i) => i !== index) })}>×</Button>
@@ -494,15 +531,13 @@ function ContentForm({
                 <>
                   <FormRow>
                     <FieldLabel required>達成に必要な稼働時間</FieldLabel>
-                    <Input
-                      type="number"
-                      min={0.5}
-                      step={0.5}
+                    <NumberField
                       value={values.pointGrant.requiredHours}
-                      onChange={(event) =>
+                      ariaLabel="達成に必要な稼働時間"
+                      onChange={(n) =>
                         set("pointGrant", {
                           type: "achievement",
-                          requiredHours: Number(event.target.value),
+                          requiredHours: n,
                           bonusPoints: values.pointGrant.type === "achievement"
                             ? values.pointGrant.bonusPoints
                             : 500,
@@ -512,18 +547,16 @@ function ContentForm({
                   </FormRow>
                   <FormRow>
                     <FieldLabel required>達成時の付与ポイント</FieldLabel>
-                    <Input
-                      type="number"
-                      min={1}
-                      step={1}
+                    <NumberField
                       value={values.pointGrant.bonusPoints}
-                      onChange={(event) =>
+                      ariaLabel="達成時の付与ポイント"
+                      onChange={(n) =>
                         set("pointGrant", {
                           type: "achievement",
                           requiredHours: values.pointGrant.type === "achievement"
                             ? values.pointGrant.requiredHours
                             : 10,
-                          bonusPoints: Number(event.target.value),
+                          bonusPoints: n,
                         })
                       }
                     />
