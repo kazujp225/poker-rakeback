@@ -17,6 +17,15 @@
 - 最小限の修正で実装する。
 - 編集するファイル数をできるだけ少なくする。
 
+## Gitルール
+
+- `main` / `develop` 上では絶対に作業しない。開始前に `feature/<内容>` ブランチを切る。
+- 今のブランチが `main` なら、作業せずまずブランチを切る。
+- `git push` は明示的に頼まれた時だけ実行する。force push は絶対にしない。
+- 作業開始時に `git config --local core.hooksPath .githooks` を設定し、`--no-verify` でhookを回避しない。
+- マージはしない。PRを作るところまでとする。
+- 作業終了時に「ブランチ名・変更内容・pushしたか」を報告する。
+
 ## Git競合防止ゲート（必須）
 
 - pushが明示的に許可されている場合でも、毎回pushの直前にPRのbaseブランチ（通常は`main`）を`git fetch`で最新化する。
@@ -34,7 +43,7 @@
 - `npm run build`
 - `npm run lint`
 - デプロイ
-- Git操作（commit、push、branch作成など）
+- Git操作（commit、pushなど。作業開始時のfeatureブランチ作成とhook設定を除く）
 
 ## エラー対応
 
