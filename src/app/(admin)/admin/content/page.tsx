@@ -173,6 +173,7 @@ type FormValues = {
   body: string;
   imageUrl: string;
   sponsor: string;
+  lineUrl: string;
   placement: string; // ContentSection.key
   displayStart: string;
   displayEnd: string;
@@ -190,6 +191,7 @@ const EMPTY_FORM: FormValues = {
   body: "",
   imageUrl: "",
   sponsor: "",
+  lineUrl: "",
   placement: "other",
   displayStart: "",
   displayEnd: "",
@@ -208,6 +210,7 @@ function itemToForm(item: ContentItem): FormValues {
     body: item.body ?? "",
     imageUrl: item.imageUrl ?? "",
     sponsor: item.sponsor ?? "",
+    lineUrl: (item as any).lineUrl ?? "",
     // 旧値 inline や削除済みキーは「その他(other)」に寄せて表示する
     placement: item.placement === "inline" ? FALLBACK_PLACEMENT : item.placement,
     displayStart: item.displayStart ?? "",
@@ -653,6 +656,14 @@ function ContentForm({
             value={values.sponsor}
             onChange={(e) => set("sponsor", e.target.value)}
             placeholder="例: ACME Ltd."
+          />
+        </FormRow>
+        <FormRow>
+          <FieldLabel>LINE URL</FieldLabel>
+          <Input
+            value={values.lineUrl}
+            onChange={(e) => set("lineUrl", e.target.value)}
+            placeholder="例: https://lin.ee/tT9u1sw"
           />
         </FormRow>
         <FormRow>

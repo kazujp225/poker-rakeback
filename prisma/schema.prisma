@@ -437,6 +437,7 @@ model ContentItem {
   body           String?
   imageUrl       String?
   linkUrl        String?
+  lineUrl        String?   // LINE公式アカウントURL（未設定時はデフォルトURL使用）
   sponsor        String?
   placement      String    @default("inline") // ContentSection.key（top_hero / sponsor / topics / event / other / 管理者が追加した枠）
   displayStart   DateTime?
