@@ -429,6 +429,25 @@ async function main() {
   })
 
   // -----------------------------------------------------------------------
+  // Content Sections (プレイヤーホーム/LPの表示枠マスタ)
+  // 名称・並び順は管理画面から編集できる。ここでは初期の組み込み枠だけ用意する。
+  // -----------------------------------------------------------------------
+  const defaultSections = [
+    { id: "csec_top_hero", key: "top_hero", label: "最上部（ヒーロー）", eyebrow: "KEY VISUAL", sortOrder: 0, isSystem: true },
+    { id: "csec_sponsor", key: "sponsor", label: "スポンサー広告枠", eyebrow: "AD SPACE", sortOrder: 1, isSystem: false },
+    { id: "csec_topics", key: "topics", label: "トピックス", eyebrow: "TOPICS", sortOrder: 2, isSystem: false },
+    { id: "csec_event", key: "event", label: "イベント", eyebrow: "EVENT", sortOrder: 3, isSystem: false },
+    { id: "csec_other", key: "other", label: "その他", eyebrow: "MORE", sortOrder: 4, isSystem: true },
+  ]
+  for (const section of defaultSections) {
+    await prisma.contentSection.upsert({
+      where: { key: section.key },
+      update: {},
+      create: { ...section, status: "active" },
+    })
+  }
+
+  // -----------------------------------------------------------------------
   // Content Items (Promotions)
   // -----------------------------------------------------------------------
   await prisma.contentItem.upsert({

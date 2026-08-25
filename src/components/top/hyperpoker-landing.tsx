@@ -300,10 +300,53 @@ type PublishedContent = {
   createdAt?: string | null;
 };
 
+type LpSection = { key: string; label: string; eyebrow: string | null; sortOrder: number };
+
+// 管理者が編集・追加できる表示枠マスタ。取得できない場合の既定値。
+const FALLBACK_LP_SECTIONS: LpSection[] = [
+  { key: "top_hero", label: "最上部（ヒーロー）", eyebrow: "KEY VISUAL", sortOrder: 0 },
+  { key: "sponsor", label: "SNSキャンペーン", eyebrow: "AD SPACE", sortOrder: 1 },
+  { key: "topics", label: "トピックス", eyebrow: "TOPICS", sortOrder: 2 },
+  { key: "event", label: "イベント", eyebrow: "EVENT", sortOrder: 3 },
+  { key: "other", label: "その他", eyebrow: "MORE", sortOrder: 4 },
+];
+
+// LPで独自デザインを持つ枠。これ以外（管理者が追加した枠）は汎用セクションで出す。
+const LP_BUILTIN_SECTION_KEYS = ["top_hero", "sponsor", "topics", "event", "other"];
+
+// 枠キー → LP内のアンカーID（既存セクションのIDに合わせる）
+function lpAnchorId(key: string) {
+  if (key === "sponsor") return "campaign";
+  if (key === "topics") return "topics";
+  if (key === "event") return "event";
+  return `section-${key}`;
+}
+
 export function HyperPokerLanding() {
   const { user } = useAuth();
   const [activeTab, setActiveTab] = useState("ホーム");
   const [openFaq, setOpenFaq] = useState<number | null>(0);
+
+  // 表示枠（名称・並び順・追加された枠）を取得する
+  const [sections, setSections] = useState<LpSection[]>(FALLBACK_LP_SECTIONS);
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/content/sections")
+      .then((r) => (r.ok ? r.json() : []))
+      .then((rows) => {
+        if (!cancelled && Array.isArray(rows) && rows.length > 0) setSections(rows);
+      })
+      .catch(() => {
+        // 取得できなければ既定の枠名で表示する
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  const sectionLabel = (key: string, fallback: string) =>
+    sections.find((section) => section.key === key)?.label ?? fallback;
+  const sectionEyebrow = (key: string, fallback: string) =>
+    sections.find((section) => section.key === key)?.eyebrow ?? fallback;
 
   // 管理者が作成・公開したコンテンツ（プロモ/広告）を取得してLP各枠へ反映する
   const [published, setPublished] = useState<PublishedContent[] | null>(null);
@@ -339,6 +382,11 @@ export function HyperPokerLanding() {
   const topicsData: LpCard[] = published && bySlot("topics").length ? bySlot("topics") : PLAYER_HOME_TOPICS;
   const campaignData: LpCard[] = published && bySlot("sponsor").length ? bySlot("sponsor") : PLAYER_HOME_CAMPAIGNS;
   const eventData: LpCard[] = published && bySlot("event").length ? bySlot("event") : PLAYER_HOME_ADS;
+  // 管理者が追加した枠（組み込み以外）。コンテンツがある枠だけ汎用セクションで表示する。
+  const customSections = sections
+    .filter((section) => !LP_BUILTIN_SECTION_KEYS.includes(section.key))
+    .map((section) => ({ ...section, cards: bySlot(section.key) }))
+    .filter((section) => section.cards.length > 0);
 
   return (
     <div className="relative min-h-screen bg-[#0B0E11] text-[#E5E7EB] font-sans selection:bg-yellow-500 selection:text-black">
@@ -401,24 +449,24 @@ export function HyperPokerLanding() {
         {/* ─── デザイン選びにあったサブナビゲーション ─── */}
         <div className="border-t bg-black/60 px-4 py-2 overflow-x-auto" style={{ borderColor: `${BORDER}55` }}>
           <div className="mx-auto flex max-w-7xl items-center gap-2">
-            {["ホーム", "トピックス", "SNSキャンペーン", "イベント", "公式"].map((tab) => (
+            {[
+              { label: "ホーム", anchor: "" },
+              // 表示枠マスタ（管理者が名称・並び・追加を編集できる）から生成する
+              ...sections
+                .filter((section) => section.key !== "top_hero" && section.key !== "other")
+                .map((section) => ({ label: section.label, anchor: lpAnchorId(section.key) })),
+              { label: "公式", anchor: "official" },
+            ].map(({ label: tab, anchor }) => (
               <button
                 key={tab}
                 type="button"
                 onClick={() => {
                   setActiveTab(tab);
-                  if (tab === "ホーム") {
+                  if (!anchor) {
                     window.scrollTo({ top: 0, behavior: "smooth" });
                     return;
                   }
-                  const anchors: Record<string, string> = {
-                    "トピックス": "topics",
-                    "SNSキャンペーン": "campaign",
-                    "イベント": "event",
-                    "公式": "official",
-                  };
-                  const id = anchors[tab];
-                  if (id) document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+                  document.getElementById(anchor)?.scrollIntoView({ behavior: "smooth", block: "start" });
                 }}
                 className={`rounded-full px-4 py-1 text-xs font-black transition-all whitespace-nowrap ${
                   activeTab === tab
@@ -604,8 +652,10 @@ export function HyperPokerLanding() {
       <section id="topics" className="scroll-mt-28 py-12 overflow-hidden">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 mb-6 flex items-center justify-between">
           <div>
-            <p className="text-[10px] font-black tracking-widest text-[#FACC15]">TOPICS · 最新ニュース</p>
-            <h2 className="text-xl font-black text-white sm:text-2xl mt-0.5">トピックス</h2>
+            <p className="text-[10px] font-black tracking-widest text-[#FACC15]">
+              {sectionEyebrow("topics", "TOPICS")} · 最新ニュース
+            </p>
+            <h2 className="text-xl font-black text-white sm:text-2xl mt-0.5">{sectionLabel("topics", "トピックス")}</h2>
           </div>
           <span className="text-xs font-bold text-yellow-400">{topicsData.length}件</span>
         </div>
@@ -638,7 +688,7 @@ export function HyperPokerLanding() {
           <span className="rounded-full px-3 py-1 text-xs font-black text-black" style={{ background: YELLOW }}>
             キャンペーン
           </span>
-          <h2 className="text-xl font-black text-white sm:text-2xl">SNSキャンペーン</h2>
+          <h2 className="text-xl font-black text-white sm:text-2xl">{sectionLabel("sponsor", "SNSキャンペーン")}</h2>
         </div>
 
         <div className="relative flex w-full overflow-hidden">
@@ -666,7 +716,7 @@ export function HyperPokerLanding() {
       <section id="event" className="scroll-mt-28 py-12 overflow-hidden">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 mb-6 flex items-center justify-between">
           <span className="rounded-full px-3 py-1 text-xs font-black text-white border" style={{ borderColor: `${YELLOW}66`, background: "rgba(250,204,21,0.1)" }}>
-            イベント
+            {sectionLabel("event", "イベント")}
           </span>
           <span className="text-xs font-bold text-gray-400">広告</span>
         </div>
@@ -698,6 +748,44 @@ export function HyperPokerLanding() {
       </section>
 
 
+
+      {/* ─── 7. 管理者が追加した表示枠（コンテンツがある枠だけ表示） ─── */}
+      {customSections.map((section) => (
+        <section key={section.key} id={lpAnchorId(section.key)} className="scroll-mt-28 py-12">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6">
+            <div className="mb-6 flex items-end justify-between gap-4">
+              <div>
+                {section.eyebrow && (
+                  <p className="text-[10px] font-black tracking-widest text-[#FACC15]">{section.eyebrow}</p>
+                )}
+                <h2 className="mt-0.5 text-xl font-black text-white sm:text-2xl">{section.label}</h2>
+              </div>
+              <span className="text-xs font-bold text-yellow-400">{section.cards.length}件</span>
+            </div>
+            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+              {section.cards.map((card, idx) => (
+                <div
+                  key={`${section.key}-${idx}`}
+                  className="overflow-hidden rounded-2xl border shadow-xl transition-all hover:border-yellow-400/60"
+                  style={{ borderColor: BORDER, background: "rgba(20, 23, 28, 0.9)" }}
+                >
+                  <div className="relative h-36 overflow-hidden">
+                    <Image src={card.image} alt={card.title} fill className="object-cover object-center" />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black via-black/40 to-transparent" />
+                    <div className="absolute bottom-2 left-3 right-3">
+                      {card.date && <span className="text-[10px] font-black text-yellow-400">{card.date}</span>}
+                      <h3 className="truncate text-sm font-black leading-snug text-white">{card.title}</h3>
+                    </div>
+                  </div>
+                  <div className="p-3">
+                    <p className="line-clamp-2 text-xs leading-relaxed text-gray-400">{card.description}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+      ))}
 
       {/* ─── 8. PARTNERS MARQUEE TICKER ─── */}
       <section className="py-6 overflow-hidden bg-black/40">
@@ -825,9 +913,10 @@ export function HyperPokerLanding() {
           <div className="flex flex-wrap justify-center gap-2">
             {[
               { name: "ホーム", href: "/" },
-              { name: "トピックス", href: "#topics" },
-              { name: "SNSキャンペーン", href: "#campaign" },
-              { name: "イベント", href: "#event" },
+              // 表示枠マスタから生成（管理者が名称・並び・追加を編集できる）
+              ...sections
+                .filter((section) => section.key !== "top_hero" && section.key !== "other")
+                .map((section) => ({ name: section.label, href: `#${lpAnchorId(section.key)}` })),
               { name: "公式", href: "/" },
               { name: "新規登録", href: "/signup" },
               { name: "ログイン", href: "/login" },

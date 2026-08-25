@@ -18,6 +18,14 @@ import {
   type ContentItem,
   type PromotionPointGrant,
 } from "@/lib/actions/content";
+import {
+  getAdminContentSections,
+  createContentSection,
+  updateContentSection,
+  deleteContentSection,
+  reorderContentSections,
+} from "@/lib/actions/content-sections";
+import type { ContentSection } from "@/lib/content-sections";
 import { getRooms } from "@/lib/actions/master";
 import { PageContainer, PageHeader } from "@/components/ui/page";
 import { Button } from "@/components/ui/button";
@@ -109,14 +117,16 @@ function scheduleBadge(item: {
   return null;
 }
 
-const PLACEMENT_LABELS: Record<string, string> = {
-  top_hero: "最上部（ヒーロー）",
-  sponsor: "スポンサー広告枠",
-  topics: "トピックス",
-  event: "イベント",
-  other: "その他",
-  inline: "その他", // 旧値の互換表示
-};
+// 表示枠は管理者が編集・追加できるマスタ（ContentSection）。
+// 旧値 inline や削除済みキーは受け皿の「その他(other)」として扱う。
+const FALLBACK_PLACEMENT = "other";
+
+function placementLabel(sections: ContentSection[], placement: string) {
+  const hit = sections.find((section) => section.key === placement);
+  if (hit) return hit.label;
+  const fallback = sections.find((section) => section.key === FALLBACK_PLACEMENT);
+  return fallback?.label ?? "その他";
+}
 
 function formatDate(iso: string | null) {
   if (!iso) return "-";
@@ -163,7 +173,7 @@ type FormValues = {
   body: string;
   imageUrl: string;
   sponsor: string;
-  placement: "top_hero" | "sponsor" | "topics" | "event" | "other" | "inline";
+  placement: string; // ContentSection.key
   displayStart: string;
   displayEnd: string;
   sortOrder: number;
@@ -198,8 +208,8 @@ function itemToForm(item: ContentItem): FormValues {
     body: item.body ?? "",
     imageUrl: item.imageUrl ?? "",
     sponsor: item.sponsor ?? "",
-    // 旧値 inline は「その他(other)」に寄せて表示する
-    placement: item.placement === "inline" ? "other" : item.placement,
+    // 旧値 inline や削除済みキーは「その他(other)」に寄せて表示する
+    placement: item.placement === "inline" ? FALLBACK_PLACEMENT : item.placement,
     displayStart: item.displayStart ?? "",
     displayEnd: item.displayEnd ?? "",
     sortOrder: item.sortOrder,
@@ -346,6 +356,8 @@ function ContentForm({
   imageFile,
   onImageFileChange,
   rooms,
+  sections,
+  onManageSections,
   disabled,
 }: {
   values: FormValues;
@@ -353,6 +365,8 @@ function ContentForm({
   imageFile: File | null;
   onImageFileChange: (file: File | null) => void;
   rooms: Room[];
+  sections: ContentSection[];
+  onManageSections: () => void;
   disabled: boolean;
 }) {
   const set = <Key extends keyof FormValues>(key: Key, val: FormValues[Key]) =>
@@ -642,13 +656,27 @@ function ContentForm({
           />
         </FormRow>
         <FormRow>
-          <FieldLabel required>表示枠（プレイヤーホームの位置）</FieldLabel>
-          <Select value={values.placement} onChange={(e) => set("placement", e.target.value as FormValues["placement"])}>
-            <option value="top_hero">最上部（ヒーロー）</option>
-            <option value="sponsor">スポンサー広告枠</option>
-            <option value="topics">トピックス</option>
-            <option value="event">イベント</option>
-            <option value="other">その他</option>
+          <div className="flex items-center justify-between gap-2">
+            <FieldLabel required>表示枠（プレイヤーホームの位置）</FieldLabel>
+            <button
+              type="button"
+              className="text-[11px] font-bold text-[#9CA3AF] underline underline-offset-2 hover:text-[#E5E7EB]"
+              onClick={onManageSections}
+            >
+              枠を編集・追加
+            </button>
+          </div>
+          <Select value={values.placement} onChange={(e) => set("placement", e.target.value)}>
+            {sections
+              .filter((section) => section.status === "active")
+              .map((section) => (
+                <option key={section.key} value={section.key}>
+                  {section.label}
+                </option>
+              ))}
+            {!sections.some((section) => section.key === values.placement) && (
+              <option value={values.placement}>{placementLabel(sections, values.placement)}</option>
+            )}
           </Select>
         </FormRow>
       </div>
@@ -688,6 +716,288 @@ function ContentForm({
   );
 }
 
+// ─── 表示枠（セクション）管理モーダル ────────────────────────────────────────
+//
+// 「トピックス」「イベント」「その他」などの枠名を管理者が編集でき、枠の追加・
+// 削除もできる。並び順はプレイヤーホームでのセクションの並びに反映される。
+// 削除した枠のコンテンツは失わず「その他」へ移す。
+
+type SectionDraft = { id: string; key: string; label: string; eyebrow: string; isSystem: boolean };
+
+function SectionManagerModal({
+  open,
+  sections,
+  onClose,
+  onChanged,
+}: {
+  open: boolean;
+  sections: ContentSection[];
+  onClose: () => void;
+  onChanged: () => Promise<void> | void;
+}) {
+  const [drafts, setDrafts] = useState<SectionDraft[]>([]);
+  const [newLabel, setNewLabel] = useState("");
+  const [newEyebrow, setNewEyebrow] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+
+  // モーダルを開くたびにサーバーの内容から編集用の下書きを作り直す
+  useEffect(() => {
+    if (!open) return;
+    setDrafts(
+      sections.map((section) => ({
+        id: section.id,
+        key: section.key,
+        label: section.label,
+        eyebrow: section.eyebrow ?? "",
+        isSystem: section.isSystem,
+      })),
+    );
+    setNewLabel("");
+    setNewEyebrow("");
+    setConfirmDeleteId(null);
+  }, [open, sections]);
+
+  function move(index: number, delta: number) {
+    const next = [...drafts];
+    const target = index + delta;
+    if (target < 0 || target >= next.length) return;
+    [next[index], next[target]] = [next[target], next[index]];
+    setDrafts(next);
+  }
+
+  function setDraft(id: string, patch: Partial<SectionDraft>) {
+    setDrafts((current) => current.map((d) => (d.id === id ? { ...d, ...patch } : d)));
+  }
+
+  // 追加/削除の直後は一覧を取り直して下書きを作り直すため、その前に編集内容を確定させる。
+  // （そうしないと入力途中の名称変更が黙って消える）
+  async function persistEdits() {
+    if (drafts.some((d) => !d.label.trim())) {
+      toast("枠の名称を入力してください", "warning");
+      return false;
+    }
+    const original = new Map(sections.map((section) => [section.id, section]));
+    for (const draft of drafts) {
+      const before = original.get(draft.id);
+      if (before && before.label === draft.label.trim() && (before.eyebrow ?? "") === draft.eyebrow.trim()) {
+        continue;
+      }
+      const result = await updateContentSection(draft.id, {
+        label: draft.label.trim(),
+        eyebrow: draft.eyebrow.trim(),
+      });
+      if (!result.success) {
+        toast(result.error, "danger");
+        return false;
+      }
+    }
+    const orderChanged = drafts.some((draft, index) => sections[index]?.id !== draft.id);
+    if (orderChanged) {
+      const result = await reorderContentSections(drafts.map((draft) => draft.id));
+      if (!result.success) {
+        toast(result.error, "danger");
+        return false;
+      }
+    }
+    return true;
+  }
+
+  async function handleSave() {
+    setBusy(true);
+    try {
+      if (!(await persistEdits())) return;
+      toast("表示枠を保存しました", "success");
+      await onChanged();
+      onClose();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleAdd() {
+    if (!newLabel.trim()) {
+      toast("追加する枠の名称を入力してください", "warning");
+      return;
+    }
+    setBusy(true);
+    try {
+      if (!(await persistEdits())) return;
+      const result = await createContentSection({ label: newLabel.trim(), eyebrow: newEyebrow.trim() });
+      if (!result.success) {
+        toast(result.error, "danger");
+        return;
+      }
+      setNewLabel("");
+      setNewEyebrow("");
+      toast("表示枠を追加しました", "success");
+      await onChanged();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleDelete(id: string) {
+    setBusy(true);
+    try {
+      if (!(await persistEdits())) return;
+      const result = await deleteContentSection(id);
+      if (!result.success) {
+        toast(result.error, "danger");
+        return;
+      }
+      toast(
+        result.data.movedCount > 0
+          ? `表示枠を削除し、${result.data.movedCount}件のコンテンツを「その他」へ移しました`
+          : "表示枠を削除しました",
+        "success",
+      );
+      setConfirmDeleteId(null);
+      await onChanged();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Modal
+      open={open}
+      onClose={() => {
+        if (!busy) onClose();
+      }}
+      title="表示枠を管理"
+      maxWidth="max-w-2xl"
+      dismissOnBackdrop={false}
+      footer={
+        <>
+          <Button variant="ghost" disabled={busy} onClick={onClose}>
+            キャンセル
+          </Button>
+          <Button disabled={busy} onClick={handleSave}>
+            {busy ? "保存中..." : "保存する"}
+          </Button>
+        </>
+      }
+    >
+      <div className="space-y-4">
+        <p className="text-[12px] text-[#9CA3AF]">
+          プレイヤーホームとトップページに出るセクションです。名称と並び順を変更でき、枠の追加もできます。
+          枠を削除すると、その枠のコンテンツは「その他」へ移ります。
+        </p>
+
+        <div className="space-y-2">
+          {drafts.map((draft, index) => (
+            <div
+              key={draft.id}
+              className="rounded-[6px] border p-3"
+              style={{ borderColor: "rgba(255,255,255,0.12)" }}
+            >
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+                <div className="flex-1">
+                  <FieldLabel>枠の名称</FieldLabel>
+                  <Input
+                    value={draft.label}
+                    disabled={busy}
+                    onChange={(e) => setDraft(draft.id, { label: e.target.value })}
+                    placeholder="例: トピックス"
+                  />
+                </div>
+                <div className="w-full sm:w-[160px]">
+                  <FieldLabel>英字ラベル（任意）</FieldLabel>
+                  <Input
+                    value={draft.eyebrow}
+                    disabled={busy}
+                    onChange={(e) => setDraft(draft.id, { eyebrow: e.target.value })}
+                    placeholder="例: TOPICS"
+                  />
+                </div>
+                <div className="flex items-center gap-1 pb-1">
+                  <button
+                    type="button"
+                    className="rounded px-2 py-1 text-[12px] font-bold text-[#9CA3AF] hover:bg-[#1F2937] disabled:opacity-30"
+                    disabled={busy || index === 0}
+                    onClick={() => move(index, -1)}
+                    aria-label="上へ"
+                  >
+                    ▲
+                  </button>
+                  <button
+                    type="button"
+                    className="rounded px-2 py-1 text-[12px] font-bold text-[#9CA3AF] hover:bg-[#1F2937] disabled:opacity-30"
+                    disabled={busy || index === drafts.length - 1}
+                    onClick={() => move(index, 1)}
+                    aria-label="下へ"
+                  >
+                    ▼
+                  </button>
+                  {draft.isSystem ? (
+                    <span className="px-2 text-[10px] font-bold text-[#6B7280]">固定枠</span>
+                  ) : confirmDeleteId === draft.id ? (
+                    <span className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        className="rounded px-2 py-1 text-[11px] font-bold text-[#EF4444] hover:bg-[#7f1d1d] disabled:opacity-40"
+                        disabled={busy}
+                        onClick={() => handleDelete(draft.id)}
+                      >
+                        削除する
+                      </button>
+                      <button
+                        type="button"
+                        className="rounded px-2 py-1 text-[11px] font-bold text-[#9CA3AF] hover:bg-[#1F2937]"
+                        disabled={busy}
+                        onClick={() => setConfirmDeleteId(null)}
+                      >
+                        やめる
+                      </button>
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      className="rounded px-2 py-1 text-[11px] font-bold text-[#EF4444] hover:bg-[#7f1d1d] disabled:opacity-40"
+                      disabled={busy}
+                      onClick={() => setConfirmDeleteId(draft.id)}
+                    >
+                      削除
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <div className="rounded-[6px] border border-dashed p-3" style={{ borderColor: "rgba(255,255,255,0.18)" }}>
+          <p className="mb-2 text-[11px] font-black tracking-[0.14em] text-[#9CA3AF]">枠を追加</p>
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+            <div className="flex-1">
+              <FieldLabel>枠の名称</FieldLabel>
+              <Input
+                value={newLabel}
+                disabled={busy}
+                onChange={(e) => setNewLabel(e.target.value)}
+                placeholder="例: 大会情報"
+              />
+            </div>
+            <div className="w-full sm:w-[160px]">
+              <FieldLabel>英字ラベル（任意）</FieldLabel>
+              <Input
+                value={newEyebrow}
+                disabled={busy}
+                onChange={(e) => setNewEyebrow(e.target.value)}
+                placeholder="例: TOURNAMENT"
+              />
+            </div>
+            <Button size="sm" variant="ghost" disabled={busy} onClick={handleAdd}>
+              追加
+            </Button>
+          </div>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
 // ─── メインページ ─────────────────────────────────────────────────────────────
 
 export default function AdminContentPage() {
@@ -695,6 +1005,8 @@ export default function AdminContentPage() {
   const [filter, setFilter] = useState<FilterKey>("all");
   const [items, setItems] = useState<ContentItem[]>([]);
   const [rooms, setRooms] = useState<Room[]>([]);
+  const [sections, setSections] = useState<ContentSection[]>([]);
+  const [sectionsOpen, setSectionsOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [isPending, startTransition] = useTransition();
 
@@ -725,12 +1037,21 @@ export default function AdminContentPage() {
     fetchItems();
   }, [status, filter]);
 
+  const fetchSections = useCallback(async () => {
+    try {
+      setSections(await getAdminContentSections());
+    } catch {
+      toast("表示枠の取得に失敗しました", "danger");
+    }
+  }, []);
+
   useEffect(() => {
     if (status !== "authenticated" || sessionData?.user?.role !== "admin") return;
     getRooms()
       .then(setRooms)
       .catch(() => toast("店舗情報の取得に失敗しました", "danger"));
-  }, [sessionData?.user?.role, status]);
+    fetchSections();
+  }, [sessionData?.user?.role, status, fetchSections]);
 
   if (status !== "authenticated" || sessionData?.user?.role !== "admin") {
     return (
@@ -901,6 +1222,9 @@ export default function AdminContentPage() {
                 {FILTER_LABELS[k]}
               </Button>
             ))}
+            <Button size="sm" variant="ghost" onClick={() => setSectionsOpen(true)}>
+              表示枠を管理
+            </Button>
             <Button size="sm" onClick={openAdd}>
               + 新規作成
             </Button>
@@ -970,7 +1294,7 @@ export default function AdminContentPage() {
                         : `${item.pointGrant.requiredHours}時間達成 ${item.pointGrant.bonusPoints}pt`}
                   </span>
                 </TD>
-                <TD className="hidden sm:table-cell text-[12px]">{PLACEMENT_LABELS[item.placement]}</TD>
+                <TD className="hidden sm:table-cell text-[12px]">{placementLabel(sections, item.placement)}</TD>
                 <TD className="hidden md:table-cell text-[12px] tabular-nums">
                   {formatDate(item.displayStart)} 〜 {formatDate(item.displayEnd)}
                 </TD>
@@ -1082,6 +1406,8 @@ export default function AdminContentPage() {
           imageFile={imageFile}
           onImageFileChange={setImageFile}
           rooms={rooms}
+          sections={sections}
+          onManageSections={() => setSectionsOpen(true)}
           disabled={formBusy}
         />
       </Modal>
@@ -1116,6 +1442,8 @@ export default function AdminContentPage() {
           imageFile={imageFile}
           onImageFileChange={setImageFile}
           rooms={rooms}
+          sections={sections}
+          onManageSections={() => setSectionsOpen(true)}
           disabled={formBusy}
         />
       </Modal>
@@ -1141,6 +1469,17 @@ export default function AdminContentPage() {
         description={`「${deleteTarget?.title ?? ""}」を完全に削除します。この操作は取り消せません。`}
         confirmLabel="削除する"
         confirmVariant="danger"
+      />
+
+      {/* ─── 表示枠（セクション）管理モーダル ─────────────────────────── */}
+      <SectionManagerModal
+        open={sectionsOpen}
+        sections={sections}
+        onClose={() => setSectionsOpen(false)}
+        onChanged={async () => {
+          await fetchSections();
+          await fetchItems();
+        }}
       />
     </PageContainer>
   );

@@ -9,21 +9,31 @@ import { useMockStore } from "@/lib/mock-store/provider";
 import type { Promotion } from "@/lib/mock-store/types";
 import { BORDER, INK, PINK, SURFACE_MUTED, headingEn } from "@/lib/theme";
 
-// プレイヤーホームの名前付き表示枠（管理者が placement で割り当てる）。
-// hero(最上部)は別枠として上部に表示するため、ここには含めない。
-const NAMED_SECTIONS = [
-  { key: "sponsor", id: "sponsor", title: "スポンサー広告枠", eyebrow: "AD SPACE", label: "広告" },
-  { key: "topics", id: "topics", title: "トピックス", eyebrow: "TOPICS", label: "トピックス" },
-  { key: "event", id: "event", title: "イベント", eyebrow: "EVENT", label: "イベント" },
-  { key: "other", id: "more", title: "その他", eyebrow: "MORE", label: "その他" },
-] as const;
+// プレイヤーホームの表示枠は管理者が編集・追加できるマスタ（/api/content/sections）。
+// hero(最上部)は別枠として上部に出すため、名前付きセクションからは除外する。
+type HomeSection = {
+  key: string;
+  label: string;
+  eyebrow: string | null;
+  sortOrder: number;
+};
 
-// placement の正規化。旧値 inline / sidebar / 未設定は「その他(other)」に寄せる。
-function normalizePlacement(value?: string): "top_hero" | "sponsor" | "topics" | "event" | "other" {
-  if (value === "top_hero" || value === "sponsor" || value === "topics" || value === "event") {
-    return value;
-  }
-  return "other";
+const HERO_SECTION_KEY = "top_hero";
+const FALLBACK_SECTION_KEY = "other";
+
+// マスタが取れないとき（未マイグレーション・通信失敗）でも従来通り表示するための既定値。
+const FALLBACK_SECTIONS: HomeSection[] = [
+  { key: "top_hero", label: "最上部（ヒーロー）", eyebrow: "KEY VISUAL", sortOrder: 0 },
+  { key: "sponsor", label: "スポンサー広告枠", eyebrow: "AD SPACE", sortOrder: 1 },
+  { key: "topics", label: "トピックス", eyebrow: "TOPICS", sortOrder: 2 },
+  { key: "event", label: "イベント", eyebrow: "EVENT", sortOrder: 3 },
+  { key: "other", label: "その他", eyebrow: "MORE", sortOrder: 4 },
+];
+
+// placement の正規化。旧値 inline / 削除済みの枠 / 未設定は「その他(other)」に寄せる。
+function normalizePlacement(sections: HomeSection[], value?: string) {
+  if (value && sections.some((section) => section.key === value)) return value;
+  return FALLBACK_SECTION_KEY;
 }
 
 function formatDate(value: string | undefined) {
@@ -252,6 +262,7 @@ export function PlayerHomePromotions() {
   const { state } = useMockStore();
   const { locale } = useI18n();
   const [publishedItems, setPublishedItems] = useState<Promotion[] | null>(null);
+  const [sections, setSections] = useState<HomeSection[]>(FALLBACK_SECTIONS);
   const [favoritePromotionIds, setFavoritePromotionIds] = useState<string[]>([]);
   const [appliedPromotionIds, setAppliedPromotionIds] = useState<string[]>([]);
   const [favoritePendingId, setFavoritePendingId] = useState("");
@@ -274,6 +285,25 @@ export function PlayerHomePromotions() {
       .catch((error: unknown) => {
         if (error instanceof DOMException && error.name === "AbortError") return;
         setPublishedItems([]);
+      });
+
+    return () => controller.abort();
+  }, []);
+
+  // 表示枠（名称・並び順・追加された枠）を取得する
+  useEffect(() => {
+    const controller = new AbortController();
+
+    fetch("/api/content/sections", { cache: "no-store", signal: controller.signal })
+      .then((response) => {
+        if (!response.ok) throw new Error("Failed to fetch content sections");
+        return response.json();
+      })
+      .then((rows: HomeSection[]) => {
+        if (Array.isArray(rows) && rows.length > 0) setSections(rows);
+      })
+      .catch(() => {
+        // 取得できなければ既定の枠のまま表示する
       });
 
     return () => controller.abort();
@@ -328,13 +358,20 @@ export function PlayerHomePromotions() {
   const appliedIdSet = useMemo(() => new Set(appliedPromotionIds), [appliedPromotionIds]);
   // 表示枠(placement)ごとにコンテンツを振り分ける。
   const itemsBySlot = useMemo(() => {
-    const buckets: Record<"top_hero" | "sponsor" | "topics" | "event" | "other", Promotion[]> = {
-      top_hero: [], sponsor: [], topics: [], event: [], other: [],
-    };
-    for (const item of activeContent) buckets[normalizePlacement(item.placement)].push(item);
+    const buckets: Record<string, Promotion[]> = {};
+    for (const section of sections) buckets[section.key] = [];
+    buckets[FALLBACK_SECTION_KEY] ??= [];
+    for (const item of activeContent) {
+      buckets[normalizePlacement(sections, item.placement)].push(item);
+    }
     return buckets;
-  }, [activeContent]);
-  const heroPromotion = itemsBySlot.top_hero[0];
+  }, [activeContent, sections]);
+  // hero 以外を並び順どおりに表示する
+  const namedSections = useMemo(
+    () => sections.filter((section) => section.key !== HERO_SECTION_KEY),
+    [sections],
+  );
+  const heroPromotion = itemsBySlot[HERO_SECTION_KEY]?.[0];
   const openLabel =
     locale === "en"
       ? "OPEN"
@@ -456,18 +493,20 @@ export function PlayerHomePromotions() {
       )}
 
       {/* 名前付き表示枠（管理者が placement で割り当てたコンテンツを枠ごとに表示） */}
-      {NAMED_SECTIONS.map((section) => {
-        const items = itemsBySlot[section.key];
+      {namedSections.map((section) => {
+        const items = itemsBySlot[section.key] ?? [];
         const isSponsor = section.key === "sponsor";
 
         const sectionEl =
           items.length === 0 ? null : (
-            <section id={section.id} className="py-9">
-              <p className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>
-                {section.eyebrow}
-              </p>
+            <section id={section.key === FALLBACK_SECTION_KEY ? "more" : section.key} className="py-9">
+              {section.eyebrow && (
+                <p className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>
+                  {section.eyebrow}
+                </p>
+              )}
               <div className="mt-2 flex items-end justify-between gap-4">
-                <h2 className="text-[30px] font-black leading-tight">{section.title}</h2>
+                <h2 className="text-[30px] font-black leading-tight">{section.label}</h2>
                 {isSponsor && (
                   <span className="text-[11px] font-bold opacity-40">{items.length} ADS</span>
                 )}

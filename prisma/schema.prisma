@@ -438,7 +438,7 @@ model ContentItem {
   imageUrl       String?
   linkUrl        String?
   sponsor        String?
-  placement      String    @default("inline") // top_hero | inline
+  placement      String    @default("inline") // ContentSection.key（top_hero / sponsor / topics / event / other / 管理者が追加した枠）
   displayStart   DateTime?
   displayEnd     DateTime?
   sortOrder      Int       @default(1)
@@ -455,6 +455,23 @@ model ContentItem {
 
   @@index([status, sortOrder])
   @@map("content_items")
+}
+
+// プレイヤーホーム/LPの表示枠（セクション）マスタ。
+// 名称は管理者が編集でき、枠の追加・削除もできる。ContentItem.placement が key を参照する。
+model ContentSection {
+  id        String   @id @default(cuid())
+  key       String   @unique // 割当の識別子。ラベルを変えても壊れないよう不変
+  label     String // 管理者が編集する表示名（例: トピックス）
+  eyebrow   String? // 見出し上の英字ラベル（例: TOPICS）
+  sortOrder Int      @default(0)
+  isSystem  Boolean  @default(false) // 組み込み枠。削除不可（名称・並びは変更可）
+  status    String   @default("active") // active | archived
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([status, sortOrder])
+  @@map("content_sections")
 }
 
 model FavoritePromotion {

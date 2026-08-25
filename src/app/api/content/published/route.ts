@@ -53,7 +53,7 @@ export async function GET() {
         body: row.body ?? null,
         imageKey: row.imageUrl ?? null,
         sponsorName: row.sponsor ?? null,
-        placement: row.placement as "top_hero" | "sponsor" | "topics" | "event" | "other" | "inline",
+        placement: row.placement,
         displayStart: row.displayStart ? row.displayStart.toISOString().slice(0, 10) : "",
         displayEnd: row.displayEnd ? row.displayEnd.toISOString().slice(0, 10) : "",
         targetAllRooms: row.targetAllRooms,

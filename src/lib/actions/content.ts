@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache"
 import { z } from "zod"
 import { Prisma } from "@/generated/prisma/client"
 import type { ActionResult } from "./types"
+import { FALLBACK_SECTION_KEY } from "@/lib/content-sections"
 
 // ---------------------------------------------------------------------------
 // Types
@@ -19,7 +20,8 @@ export type ContentItem = {
   body: string | null
   imageUrl: string | null
   sponsor: string | null
-  placement: "top_hero" | "sponsor" | "topics" | "event" | "other" | "inline"
+  // ContentSection.key（組み込み枠 + 管理者が追加した枠）。旧値 inline も残る。
+  placement: string
   displayStart: string | null
   displayEnd: string | null
   sortOrder: number
@@ -132,7 +134,7 @@ function rowToContentItem(row: ContentRow, roomNames: Map<string, string>): Cont
     body: row.body,
     imageUrl: row.imageUrl,
     sponsor: row.sponsor,
-    placement: (row.placement ?? "inline") as "top_hero" | "sponsor" | "topics" | "event" | "other" | "inline",
+    placement: row.placement ?? "inline",
     displayStart: row.displayStart ? row.displayStart.toISOString().slice(0, 10) : null,
     displayEnd: row.displayEnd ? row.displayEnd.toISOString().slice(0, 10) : null,
     sortOrder: row.sortOrder,
@@ -248,7 +250,8 @@ const contentSchema = z.object({
     )
     .optional(),
   sponsor: z.string().max(80).optional(),
-  placement: z.enum(["top_hero", "sponsor", "topics", "event", "other", "inline"]),
+  // 表示枠は管理者が追加できるためenumで固定しない（キーの実在はサーバー側で検証する）
+  placement: z.string().trim().min(1).max(40),
   displayStart: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().or(z.literal("")),
   displayEnd: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().or(z.literal("")),
   sortOrder: z.number().int().min(1).max(999),
@@ -274,6 +277,27 @@ const contentSchema = z.object({
 })
 
 type ContentInput = z.infer<typeof contentSchema>
+
+// 表示枠(placement)は ContentSection の key。管理者が枠を追加・削除できるため、
+// 存在しないキーが来た場合は受け皿の「その他」に寄せる（保存を失敗させない）。
+async function normalizePlacementKey(placement: string) {
+  const key = placement.trim()
+  if (!key) return FALLBACK_SECTION_KEY
+  try {
+    const section = await db.contentSection.findFirst({
+      where: { key, status: "active" },
+      select: { key: true },
+    })
+    if (section) return section.key
+    const count = await db.contentSection.count()
+    // テーブルが空＝マイグレーション直後などは既定キーをそのまま通す
+    if (count === 0) return key
+  } catch {
+    // テーブル未作成でも保存できるようにする
+    return key
+  }
+  return FALLBACK_SECTION_KEY
+}
 
 async function normalizeContentTargets(input: ContentInput) {
   if (input.kind !== "promo" || input.targetAllRooms) {
@@ -351,6 +375,7 @@ export async function createContent(
   try {
     const targets = await normalizeContentTargets(d)
     if (!targets) return { success: false, error: "対象店舗を確認してください" }
+    const placement = await normalizePlacementKey(d.placement)
     const item = await db.$transaction(async (tx) => {
       const content = await tx.contentItem.create({
         data: {
@@ -361,7 +386,7 @@ export async function createContent(
           imageUrl: d.imageUrl || null,
           linkUrl: null,
           sponsor: d.sponsor || null,
-          placement: d.placement,
+          placement,
           displayStart: d.displayStart ? new Date(d.displayStart) : null,
           displayEnd: d.displayEnd ? new Date(d.displayEnd) : null,
           sortOrder: d.sortOrder,
@@ -418,6 +443,7 @@ export async function updateContent(
   try {
     const targets = await normalizeContentTargets(d)
     if (!targets) return { success: false, error: "対象店舗を確認してください" }
+    const placement = await normalizePlacementKey(d.placement)
     await db.$transaction(async (tx) => {
       await tx.contentItem.update({
         where: { id },
@@ -429,7 +455,7 @@ export async function updateContent(
           imageUrl: d.imageUrl || null,
           linkUrl: null,
           sponsor: d.sponsor || null,
-          placement: d.placement,
+          placement,
           displayStart: d.displayStart ? new Date(d.displayStart) : null,
           displayEnd: d.displayEnd ? new Date(d.displayEnd) : null,
           sortOrder: d.sortOrder,
