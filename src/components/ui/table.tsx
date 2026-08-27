@@ -146,7 +146,7 @@ export function DataTable({
     <div className="min-w-0 max-w-full">
       <div
         className={cn(
-          "data-table-shell max-w-full overflow-hidden border border-[#2A2E36] rounded-[3px] bg-transparent",
+          "data-table-shell max-w-full overflow-x-auto border border-[#2A2E36] rounded-[3px] bg-transparent",
           wideScrollable && "data-table-shell--wide",
         )}
         tabIndex={wideScrollable ? 0 : undefined}

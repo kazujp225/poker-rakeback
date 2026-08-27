@@ -1129,7 +1129,7 @@ export default function AdminContentPage() {
               <TH className="hidden md:table-cell">表示期間</TH>
               <TH className="hidden sm:table-cell text-center">並び</TH>
               <TH>状態</TH>
-              <TH className="text-right w-[120px]">操作</TH>
+              <TH className="text-right min-w-[160px]">操作</TH>
             </TR>
           </THead>
           <TBody>
