@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/auth/require-role";
 import { db } from "@/lib/db";
 import { calculatePlayerBalance } from "@/lib/points/balance";
+import { toDateOnlyString } from "@/lib/date-only";
 
 export async function GET(req: NextRequest) {
   try {
@@ -96,6 +97,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({
       player: {
         ...player,
+        dateOfBirth: toDateOnlyString(player.dateOfBirth),
         lastActiveAt: serialize(player.lastActiveAt),
         createdAt: player.createdAt.toISOString(),
       },

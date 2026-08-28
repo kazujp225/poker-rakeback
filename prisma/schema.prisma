@@ -97,7 +97,8 @@ model Player {
   email             String    @unique
   passwordHash      String
   realNameAlpha     String // パスポート同一、大文字
-  dateOfBirth       String // YYYY-MM-DD
+  // 未設定は NULL。18歳以上の CHECK は 20260828170000_player_dob_date のSQLが正本。
+  dateOfBirth       DateTime? @db.Date
   screenName        String
   phone             String?
   status            String    @default("active") // active | suspended | deleted

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/auth/require-role";
 import { db } from "@/lib/db";
+import { toDateOnlyString } from "@/lib/date-only";
 
 export async function GET() {
   try {
@@ -29,7 +30,7 @@ export async function GET() {
       reviewedByAdminId: r.reviewedByAdminId,
       rejectReason: r.rejectReason,
       createdAt: r.createdAt.toISOString(),
-      player: r.player,
+      player: { ...r.player, dateOfBirth: toDateOnlyString(r.player.dateOfBirth) },
     }));
 
     return NextResponse.json({ records });

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireShopStaff } from "@/lib/auth/require-role";
 import { db } from "@/lib/db";
+import { toDateOnlyString } from "@/lib/date-only";
 
 export async function GET(req: NextRequest) {
   try {
@@ -112,7 +113,10 @@ export async function GET(req: NextRequest) {
       session: {
         id: session.id,
         playerId: session.playerId,
-        player: session.player,
+        player: {
+          ...session.player,
+          dateOfBirth: toDateOnlyString(session.player.dateOfBirth),
+        },
         roomName: session.room.name,
         status: session.status,
         startedAt: session.startedAt.toISOString(),

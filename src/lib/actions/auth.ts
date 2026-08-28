@@ -219,7 +219,7 @@ export async function completePlayerSignup(
           email,
           passwordHash: attempt.passwordHash,
           realNameAlpha: "",
-          dateOfBirth: "",
+          dateOfBirth: null,
           screenName: attempt.screenName,
           status: "active",
           registrationStage: "tier1",

@@ -7,6 +7,7 @@ import {
   zDateOfBirth,
   zScreenName,
 } from "@/lib/validations/common"
+import { toDateOnlyString } from "@/lib/date-only"
 
 // Google新規登録直後などに、ハンドルネーム(表示名)を設定するためのアクション。
 export async function setPlayerScreenName(formData: FormData): Promise<ActionResult> {
@@ -44,7 +45,7 @@ export async function getMyPlayerProfile() {
   const user = await requireAuth()
   if (user.role !== "player") return null
 
-  return db.player.findUnique({
+  const player = await db.player.findUnique({
     where: { id: user.id },
     select: {
       id: true,
@@ -59,6 +60,8 @@ export async function getMyPlayerProfile() {
       createdAt: true,
     },
   })
+  if (!player) return null
+  return { ...player, dateOfBirth: toDateOnlyString(player.dateOfBirth) }
 }
 
 const initialRegistrationSchema = z.object({
@@ -102,7 +105,7 @@ export async function completeInitialRegistration(formData: FormData): Promise<A
   await db.player.update({
     where: { id: user.id },
     data: {
-      dateOfBirth: parsed.data.dateOfBirth,
+      dateOfBirth: new Date(`${parsed.data.dateOfBirth}T00:00:00.000Z`),
       phone: parsed.data.phone?.trim() || null,
     },
   })

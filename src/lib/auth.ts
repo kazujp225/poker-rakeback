@@ -155,7 +155,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
                   email,
                   passwordHash: randomHash,
                   realNameAlpha: "",
-                  dateOfBirth: "",
+                  dateOfBirth: null,
                   screenName: "",
                   status: "active",
                   registrationStage: "tier1",

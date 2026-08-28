@@ -2,6 +2,7 @@
 
 import { db } from "@/lib/db";
 import { requireAdmin, requirePlayer } from "@/lib/auth/require-role";
+import { toDateOnlyString } from "@/lib/date-only";
 
 export type KycRecord = {
   id: string;
@@ -35,7 +36,7 @@ function toRecord(row: {
     screenName: string;
     realNameAlpha: string;
     email: string;
-    dateOfBirth: string;
+    dateOfBirth: Date | null;
   };
 }): KycRecord {
   return {
@@ -48,7 +49,7 @@ function toRecord(row: {
     reviewedByAdminId: row.reviewedByAdminId,
     rejectReason: row.rejectReason,
     createdAt: row.createdAt.toISOString(),
-    player: row.player,
+    player: { ...row.player, dateOfBirth: toDateOnlyString(row.player.dateOfBirth) },
   };
 }
 
