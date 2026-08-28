@@ -151,7 +151,7 @@ export default function AdminSessionCorrectionsPage() {
             読み込み中...
           </p>
         ) : (
-          <DataTable paginated stickyActions className="session-correction-table">
+          <DataTable paginated stickyActions wideScrollable className="session-correction-table">
             <THead>
               <TR>
                 <TH>プレイヤー</TH>
@@ -161,7 +161,7 @@ export default function AdminSessionCorrectionsPage() {
                 <TH>稼働時間差</TH>
                 <TH column="wide">申請理由・日時</TH>
                 <TH>ステータス</TH>
-                <TH className="text-right">操作</TH>
+                <TH className="text-right min-w-[180px]">操作</TH>
               </TR>
             </THead>
             <TBody>
