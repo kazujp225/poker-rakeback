@@ -93,7 +93,7 @@ export async function GET() {
         id: app.id,
         playerId: app.playerId,
         promotionId: app.promotionId,
-        promotionTitle: app.promotion?.title ?? "従来のプロモ申込",
+        promotionTitle: app.promotion?.title ?? "従来の特典申込",
         venue: app.promotion?.targetAllRooms
           ? "全店舗"
           : app.promotion?.targetRoomIds

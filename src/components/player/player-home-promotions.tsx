@@ -341,7 +341,7 @@ export function PlayerHomePromotions() {
   const activeContent = useMemo(() => {
     const fetched = publishedItems ?? [];
     if (fetched.length === 0) {
-      // DBにデータがない場合はモックのプロモーションアイテムを全て表示
+      // DBにデータがない場合はモックの会員限定特典アイテムを全て表示
       return state.promotions;
     }
     const publishedIds = new Set(fetched.map((item) => item.id));

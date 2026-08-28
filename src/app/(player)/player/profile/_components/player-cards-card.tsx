@@ -29,12 +29,12 @@ export function PlayerCardsCard({
           className="inline-block rounded-full border px-2.5 py-0.5 text-[10px] font-bold"
           style={{ borderColor: `${BORDER}99`, color: `${INK}99` }}
         >
-          プロモ利用時
+          特典利用時
         </span>
       </div>
       <h3 className="text-[15px] font-bold mb-1">利用登録（プレイヤーズカード番号）</h3>
       <p className="text-[12px] opacity-50 mb-4">
-        店舗承認後、プロモを利用する店舗のカード番号を登録してください。
+        店舗承認後、特典を利用する店舗のカード番号を登録してください。
       </p>
 
       {!canRegister ? (

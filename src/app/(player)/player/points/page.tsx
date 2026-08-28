@@ -22,8 +22,8 @@ function entryTypeLabel(entryType: string): string {
     purchase: "店舗サービス利用",
     purchase_refund: "店舗サービス利用（返金）",
     adjust: "調整",
-    point2_preload: "プロモ仮ポイント付与",
-    point2_activate: "プロモポイント確定",
+    point2_preload: "特典仮ポイント付与",
+    point2_activate: "特典ポイント確定",
   };
   return labels[entryType] ?? entryType;
 }
@@ -110,10 +110,10 @@ function PointTypeCard({
         </div>
       )}
 
-      {/* プロモ進行中 */}
+      {/* 特典進行中 */}
       {isPromo && (promoActiveCount ?? 0) > 0 && (
         <p className="text-[11px]" style={{ color: "#7C3AED" }}>
-          {promoActiveCount}件のプロモ進行中
+          {promoActiveCount}件の特典進行中
         </p>
       )}
     </div>
@@ -218,7 +218,7 @@ export default function PointsPage() {
           )}
         </div>
 
-        {/* 2種類ポイントカード — 通常 / プロモ */}
+        {/* 2種類ポイントカード — 通常 / 特典 */}
         <div className="grid grid-cols-2 gap-3 mb-8">
           <PointTypeCard
             label="通常"
@@ -229,8 +229,8 @@ export default function PointsPage() {
             accent={PINK}
           />
           <PointTypeCard
-            label="プロモ"
-            sublabel={"条件達成後に確定する\nプロモポイント"}
+            label="特典"
+            sublabel={"条件達成後に確定する\n特典ポイント"}
             approved={summary?.promoBalance ?? 0}
             pending={0}
             pendingCount={0}

@@ -7,15 +7,20 @@ export const revalidate = 0;
 
 export async function GET() {
   try {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
+    // 公開日は日付だけの値なので、当日中に公開されるよう日単位で判定する
+    const startOfToday = new Date();
+    startOfToday.setHours(0, 0, 0, 0);
+    const endOfToday = new Date();
+    endOfToday.setHours(23, 59, 59, 999);
 
     const rows = await db.contentItem.findMany({
       where: {
         status: "active",
+        // ニュース/特集は公開サイト側で別途扱うため、ここでは対象外にする
+        kind: { in: ["promo", "ad"] },
         AND: [
-          { OR: [{ displayStart: null }, { displayStart: { lte: today } }] },
-          { OR: [{ displayEnd: null }, { displayEnd: { gte: today } }] },
+          { OR: [{ displayStart: null }, { displayStart: { lte: endOfToday } }] },
+          { OR: [{ displayEnd: null }, { displayEnd: { gte: startOfToday } }] },
         ],
       },
       orderBy: [{ sortOrder: "asc" }, { createdAt: "desc" }],

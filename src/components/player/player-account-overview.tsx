@@ -88,7 +88,7 @@ export function PlayerAccountOverview() {
             ? "申請推廣"
             : locale === "ko"
               ? "프로모션을 신청하자"
-              : "プロモを申し込もう";
+              : "特典を申し込もう";
     nextBody =
       locale === "en"
         ? "Choose a promotion and submit the required documents."
@@ -98,19 +98,19 @@ export function PlayerAccountOverview() {
             ? "選擇推廣活動並提交所需文件。"
             : locale === "ko"
               ? "프로모션을 선택하고 필요한 서류를 제출하세요."
-              : "プロモを選び、本名・パスポート・フライトチケットを提出します。";
+              : "特典を選び、本名・パスポート・フライトチケットを提出します。";
     nextCta = {
       href: "/player/home",
       label:
         locale === "en"
-          ? "View Promotions"
+          ? "View Member Benefits"
           : locale === "zh"
             ? "查看推广"
             : locale === "hk"
               ? "查看推廣"
               : locale === "ko"
                 ? "프로모션 보기"
-                : "プロモを見る",
+                : "特典を見る",
     };
   } else if (pendingApplication) {
     nextTitle =

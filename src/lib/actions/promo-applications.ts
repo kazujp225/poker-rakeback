@@ -41,7 +41,7 @@ export async function updateMyPromoApplicationSchedule(
       },
     })
     if (updated.count !== 1) {
-      return { success: false, error: "変更できるプロモ申込が見つかりません" }
+      return { success: false, error: "変更できる特典申込が見つかりません" }
     }
     return { success: true, data: undefined }
   } catch (error) {

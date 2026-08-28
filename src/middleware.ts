@@ -55,10 +55,9 @@ export default auth((req) => {
       }
     }
 
-    if (
-      userRole === "admin" &&
-      ["/admin/room-point-settings", "/admin/campaigns"].includes(pathname)
-    ) {
+    // 店舗ポイント設定はコンテンツ管理(プロモ単位)へ一本化済み。
+    // キャンペーン/ポイントルールは店舗・レート単位の設計に必要なため復活させている。
+    if (userRole === "admin" && pathname === "/admin/room-point-settings") {
       return NextResponse.redirect(new URL("/admin/content", currentOrigin(req)))
     }
 

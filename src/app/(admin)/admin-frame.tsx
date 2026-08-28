@@ -23,8 +23,6 @@ const ADMIN_NAVIGATION = [
       { href: "/admin/promo-applications", label: "プロモ申請" },
       { href: "/admin/point-approvals", label: "ポイント付与" },
       { href: "/admin/session-corrections", label: "稼働時間修正" },
-      { href: "/admin/point-exchanges", label: "交換申請" },
-      { href: "/admin/kyc-verifications", label: "本人確認" },
     ],
   },
   {
@@ -45,14 +43,13 @@ const ADMIN_NAVIGATION = [
       { href: "/admin/admins", label: "管理者アカウント" },
       { href: "/admin/exchange-rates", label: "換算レート" },
       { href: "/admin/store-products", label: "店舗商品" },
-      { href: "/admin/room-point-settings", label: "店舗ポイント設定" },
-      { href: "/admin/exchange-menus", label: "交換メニュー" },
     ],
   },
   {
     label: "Content",
     items: [
-      { href: "/admin/content", label: "プロモ・広告" },
+      { href: "/admin/content", label: "コンテンツ" },
+      { href: "/admin/tournaments", label: "大会情報" },
       { href: "/admin/campaigns", label: "キャンペーン" },
       { href: "/admin/promotions", label: "プロモーション" },
     ],

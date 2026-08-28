@@ -230,7 +230,7 @@ export default function PromotionApplyPage({
           >
             {existing.adminStatus === "approved" ? "管理者承認済み" : "管理者承認待ち"}
           </span>
-          <h2 className="mt-4 text-[18px] font-black">このプロモには申し込み済みです</h2>
+          <h2 className="mt-4 text-[18px] font-black">この特典には申し込み済みです</h2>
           <p className="mt-2 text-[13px] opacity-65">
             訪問予定: {existing.visitStartDate} 〜 {existing.visitEndDate}
           </p>
@@ -257,15 +257,15 @@ export default function PromotionApplyPage({
   return (
     <div className="mx-auto min-h-screen max-w-[640px] px-4 pb-20 pt-8" style={{ color: INK }}>
       <Link href={`/promotions/${id}`} className="text-[12px] font-black" style={{ color: PINK }}>
-        ← プロモ詳細へ戻る
+        ← 特典詳細へ戻る
       </Link>
 
       <header className="mt-7">
         <p className="text-[10px] font-black tracking-[0.2em]" style={{ color: PINK }}>
-          PROMOTION ENTRY
+          MEMBER BENEFIT ENTRY
         </p>
         <h1 className="mt-2" style={{ ...headingEn, color: INK, fontSize: "clamp(34px, 10vw, 52px)" }}>
-          PROMO ENTRY.
+          MEMBER BENEFIT ENTRY.
         </h1>
         <h2 className="mt-3 text-[20px] font-black leading-7">{promotion.title}</h2>
         {promotion.summary && (
@@ -396,7 +396,7 @@ export default function PromotionApplyPage({
           className="flex h-13 w-full items-center justify-center rounded-full text-[14px] font-black tracking-[0.08em] disabled:opacity-50"
           style={{ background: PINK, color: "#fff" }}
         >
-          {submitting ? "送信中..." : "このプロモに申し込む"}
+          {submitting ? "送信中..." : "この特典に申し込む"}
         </button>
       </form>
 
@@ -423,7 +423,7 @@ export default function PromotionApplyPage({
           >
             ✓
           </div>
-          <p className="mt-5 text-[18px] font-black">プロモーションへの申し込みを受け付けました。</p>
+          <p className="mt-5 text-[18px] font-black">会員限定特典への申し込みを受け付けました。</p>
           <p className="mt-2 text-[13px] leading-6 opacity-65">
             管理者が内容を確認します。承認状況はプレイヤーホームから確認できます。
           </p>

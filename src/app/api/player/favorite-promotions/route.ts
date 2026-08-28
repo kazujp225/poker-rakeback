@@ -98,7 +98,7 @@ export async function POST(request: NextRequest) {
       select: { id: true },
     });
     if (!promotion) {
-      return NextResponse.json({ error: "このプロモーションはお気に入り登録できません" }, { status: 404 });
+      return NextResponse.json({ error: "この会員限定特典はお気に入り登録できません" }, { status: 404 });
     }
 
     const application = await db.promoApplication.findFirst({
@@ -110,7 +110,7 @@ export async function POST(request: NextRequest) {
       select: { id: true },
     });
     if (application) {
-      return NextResponse.json({ error: "申込済みのプロモーションはお気に入り登録できません" }, { status: 409 });
+      return NextResponse.json({ error: "申込済みの会員限定特典はお気に入り登録できません" }, { status: 409 });
     }
 
     await db.favoritePromotion.upsert({

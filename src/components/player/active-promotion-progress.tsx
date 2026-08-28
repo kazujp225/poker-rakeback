@@ -67,10 +67,10 @@ export function ActivePromotionProgress({
     >
       <div className="border-b px-5 py-3" style={{ borderColor: BORDER }}>
         <p className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>
-          PROMOTION APPLIED
+          MEMBER BENEFIT APPLIED
         </p>
         <h2 id="active-promotion-progress-title" className="mt-1 text-[17px] font-black">
-          この稼働はプロモに反映中です
+          この稼働は特典に反映中です
         </h2>
         <p className="mt-1 text-[11px] leading-5 opacity-65">
           対象店舗・利用期間内の実プレイ時間だけを自動集計します。休憩時間は含まれません。
@@ -98,7 +98,7 @@ export function ActivePromotionProgress({
                 </div>
 
                 <div className="rounded border p-2.5" style={{ borderColor: `${BORDER}66`, background: "rgba(255, 255, 255, 0.02)" }}>
-                  <p className="text-[9px] font-black tracking-[0.14em] opacity-60">プロモ期間の累計</p>
+                  <p className="text-[9px] font-black tracking-[0.14em] opacity-60">特典期間の累計</p>
                   <p className="mt-0.5 text-[20px] font-black tabular-nums">
                     {formatDuration(promotion.totalMinutes)}
                   </p>
@@ -115,7 +115,7 @@ export function ActivePromotionProgress({
 
       <div className="border-t px-5 py-3" style={{ borderColor: BORDER }}>
         <Link href="/player/profile" className="text-[12px] font-black" style={{ color: PINK }}>
-          プロモ別の月別・日別稼働を見る →
+          特典別の月別・日別稼働を見る →
         </Link>
       </div>
     </section>

@@ -92,7 +92,7 @@ export async function POST(req: NextRequest) {
     });
     if (!promotion) {
       return NextResponse.json(
-        { error: "このプロモーションは現在申し込めません" },
+        { error: "この会員限定特典は現在申し込めません" },
         { status: 404 },
       );
     }
@@ -107,7 +107,7 @@ export async function POST(req: NextRequest) {
       });
       if (eligibleRoomCount === 0) {
         return NextResponse.json(
-          { error: "訪問予定国はこのプロモーションの対象会場から選択してください" },
+          { error: "訪問予定国はこの会員限定特典の対象会場から選択してください" },
           { status: 400 },
         );
       }
@@ -123,7 +123,7 @@ export async function POST(req: NextRequest) {
     });
     if (existing) {
       return NextResponse.json(
-        { error: "このプロモーションにはすでに申し込み済みです" },
+        { error: "この会員限定特典にはすでに申し込み済みです" },
         { status: 409 },
       );
     }

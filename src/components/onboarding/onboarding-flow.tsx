@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { BrandLogo } from "@/components/brand-logo";
 import { useRouter } from "next/navigation";
 import { useMockStore } from "@/lib/mock-store/provider";
 import { submitPlayerSurvey } from "@/lib/actions/players";
@@ -414,7 +415,7 @@ function PromoApplicationDemo() {
 
               <div className="space-y-1">
                 <h4 className="text-[11px] font-black text-white leading-snug">
-                  プロモーションへの申し込みを受け付けました。
+                  会員限定特典への申し込みを受け付けました。
                 </h4>
                 <p className="text-[8px] text-gray-400 leading-relaxed font-medium">
                   管理者が内容を確認します。承認状況はプレイヤーホームから確認できます。
@@ -589,7 +590,7 @@ function PointRedemptionDemo() {
               </div>
             </div>
 
-            {/* 通常 / プロモ 2カラムカード */}
+            {/* 通常 / 特典 2カラムカード */}
             <div className="grid grid-cols-2 gap-1.5">
               <div className="rounded-xl border border-white/10 bg-[#161a24] p-2 space-y-1">
                 <span className="inline-block rounded-full bg-red-600 px-1.5 py-0.5 text-[7px] font-black text-white">通常</span>
@@ -597,7 +598,7 @@ function PointRedemptionDemo() {
                 <div className="text-xs font-black text-white font-mono">50,123 <span className="text-[8px]">pt</span></div>
               </div>
               <div className="rounded-xl border border-purple-500/30 bg-[#181324] p-2 space-y-1">
-                <span className="inline-block rounded-full bg-purple-600 px-1.5 py-0.5 text-[7px] font-black text-white">プロモ</span>
+                <span className="inline-block rounded-full bg-purple-600 px-1.5 py-0.5 text-[7px] font-black text-white">特典</span>
                 <div className="text-[8px] text-gray-400">条件達成後に確定</div>
                 <div className="text-xs font-black text-purple-300 font-mono">0 <span className="text-[8px]">pt</span></div>
               </div>
@@ -802,9 +803,7 @@ export function OnboardingFlow() {
           <div className="text-center space-y-8 animate-fadeIn">
             {/* Logo */}
             <div className="flex items-center justify-center gap-3">
-              <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-yellow-400 text-black font-black text-xl shadow-lg shadow-yellow-400/30">
-                PB
-              </span>
+              <BrandLogo size={56} />
               <span className="text-3xl font-black tracking-tight text-white font-mono">
                 POKER BANANA
               </span>
@@ -874,11 +873,11 @@ export function OnboardingFlow() {
           </div>
         )}
 
-        {/* SLIDE 3: イベント・プロモーションへの申し込み */}
+        {/* SLIDE 3: イベント・会員限定特典への申し込み */}
         {step === 3 && (
           <div className="w-full space-y-4 animate-fadeIn">
             <div className="text-center space-y-1">
-              <h2 className="text-2xl font-black text-white">プロモーションに申込</h2>
+              <h2 className="text-2xl font-black text-white">会員限定特典に申込</h2>
               <p className="text-xs text-gray-400 leading-relaxed font-medium">
                 気になるクラブを選んでワンタップで申し込みを完了できます
               </p>

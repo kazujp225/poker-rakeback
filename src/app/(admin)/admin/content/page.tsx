@@ -26,6 +26,14 @@ import {
   reorderContentSections,
 } from "@/lib/actions/content-sections";
 import type { ContentSection } from "@/lib/content-sections";
+import {
+  getAdminNewsCategories,
+  createNewsCategory,
+  updateNewsCategory,
+  deleteNewsCategory,
+  reorderNewsCategories,
+} from "@/lib/actions/news";
+import type { NewsCategory } from "@/lib/news";
 import { getRooms } from "@/lib/actions/master";
 import { PageContainer, PageHeader } from "@/components/ui/page";
 import { Button } from "@/components/ui/button";
@@ -76,6 +84,7 @@ function NumberField({
 // ─── 定数 ─────────────────────────────────────────────────────────────────────
 
 type FilterKey = "all" | "draft" | "active" | "archived";
+type KindFilter = "all" | "promo" | "ad" | "news" | "feature";
 type Room = Awaited<ReturnType<typeof getRooms>>[number];
 
 const FILTER_LABELS: Record<FilterKey, string> = {
@@ -98,9 +107,22 @@ const STATUS_LABELS: Record<string, string> = {
 };
 
 const KIND_LABELS: Record<string, string> = {
-  promo: "プロモーション",
+  promo: "会員限定特典",
   ad: "広告",
+  news: "ニュース",
+  feature: "特集",
 };
+
+// 分類（カテゴリー）を持つ種別。プロモ/広告は表示枠で分けるため対象外。
+const CATEGORIZED_KINDS = ["news", "feature"] as const;
+
+// トップページ用の表示枠。プレイヤーホーム用の枠とは選択肢を分ける。
+const TOP_PAGE_SECTION_KEYS = ["featured_news", "latest_news", "features_guides"];
+const FEATURED_NEWS_KEY = "featured_news";
+
+function isCategorized(kind: string) {
+  return (CATEGORIZED_KINDS as readonly string[]).includes(kind);
+}
 
 // ステータス=公開中でも、公開期間の外にあるコンテンツはプレイヤー画面に出ない。
 // その状態を一覧で一目で分かるようにするバッジ判定。
@@ -137,7 +159,8 @@ function formatDate(iso: string | null) {
 // ─── フォーム初期値 ────────────────────────────────────────────────────────────
 
 type FormValues = {
-  kind: "promo" | "ad";
+  kind: "promo" | "ad" | "news" | "feature";
+  category: string; // NewsCategory.key（ニュース/特集のみ）
   title: string;
   summary: string;
   body: string;
@@ -158,6 +181,7 @@ type FormValues = {
 
 const EMPTY_FORM: FormValues = {
   kind: "promo",
+  category: "",
   title: "",
   summary: "",
   body: "",
@@ -177,6 +201,7 @@ const EMPTY_FORM: FormValues = {
 function itemToForm(item: ContentItem): FormValues {
   return {
     kind: item.kind,
+    category: item.category ?? "",
     title: item.title,
     summary: item.summary ?? "",
     body: item.body ?? "",
@@ -207,6 +232,8 @@ function ContentForm({
   rooms,
   sections,
   onManageSections,
+  categories,
+  onManageCategories,
   disabled,
 }: {
   values: FormValues;
@@ -216,10 +243,16 @@ function ContentForm({
   rooms: Room[];
   sections: ContentSection[];
   onManageSections: () => void;
+  categories: NewsCategory[];
+  onManageCategories: () => void;
   disabled: boolean;
 }) {
   const set = <Key extends keyof FormValues>(key: Key, val: FormValues[Key]) =>
     onChange({ ...values, [key]: val });
+
+  const activeSections = sections.filter((section) => section.status === "active");
+  // トップページ枠か（＝記事として入稿する枠か）。入力項目の出し分けに使う。
+  const isTopSlot = TOP_PAGE_SECTION_KEYS.includes(values.placement);
 
   function toggleRoom(roomId: string) {
     const nextRoomIds = values.targetRoomIds.includes(roomId)
@@ -230,13 +263,85 @@ function ContentForm({
 
   return (
     <div className="space-y-4">
+      {/* 表示枠。ここで選んだ位置によって、以降の入力項目が変わる */}
+        <FormRow>
+          <div className="flex items-center justify-between gap-2">
+            <FieldLabel required>表示枠（掲載する位置）</FieldLabel>
+            <button
+              type="button"
+              className="text-[11px] font-bold text-[#9CA3AF] underline underline-offset-2 hover:text-[#E5E7EB]"
+              onClick={onManageSections}
+            >
+              枠を編集・追加
+            </button>
+          </div>
+          {/* トップページ用とマイページ用をひとつのリストにまとめ、どちらの枠かが
+              分かるようにグループ分けして表示する */}
+          <Select
+            value={values.placement}
+            onChange={(e) => {
+              const placement = e.target.value;
+              const top = TOP_PAGE_SECTION_KEYS.includes(placement);
+              // 枠に合わない種別が残らないよう寄せる。
+              // トップページ枠は記事(ニュース/特集)、マイページ枠は特典/広告。
+              const kind: FormValues["kind"] = top
+                ? (isCategorized(values.kind) ? values.kind : "news")
+                : (isCategorized(values.kind) ? "promo" : values.kind);
+              onChange({ ...values, placement, kind, category: top ? values.category : "" });
+            }}
+          >
+            <optgroup label="トップページ">
+              {activeSections
+                .filter((section) => TOP_PAGE_SECTION_KEYS.includes(section.key))
+                .map((section) => (
+                  <option key={section.key} value={section.key}>
+                    {section.label}
+                  </option>
+                ))}
+            </optgroup>
+            <optgroup label="マイページ">
+              {activeSections
+                .filter((section) => !TOP_PAGE_SECTION_KEYS.includes(section.key))
+                .map((section) => (
+                  <option key={section.key} value={section.key}>
+                    {section.label}
+                  </option>
+                ))}
+            </optgroup>
+            {!sections.some((section) => section.key === values.placement) && (
+              <option value={values.placement}>{placementLabel(sections, values.placement)}</option>
+            )}
+          </Select>
+          {values.placement === FEATURED_NEWS_KEY && (
+            <p className="mt-1 text-[11px] text-[#9CA3AF]">
+              トップページ上部の大きい枠に固定表示されます。複数ある場合は公開日が新しいものが使われます。
+            </p>
+          )}
+        </FormRow>
+
       {/* 種別 + ステータス */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <FormRow>
           <FieldLabel required>種別</FieldLabel>
-          <Select value={values.kind} onChange={(e) => set("kind", e.target.value as "promo" | "ad")}>
-            <option value="promo">プロモーション</option>
-            <option value="ad">広告</option>
+          <Select
+            value={values.kind}
+            onChange={(e) => {
+              const kind = e.target.value as FormValues["kind"];
+              // 分類を持たない種別に切り替えたらカテゴリーは外す
+              onChange({ ...values, kind, category: isCategorized(kind) ? values.category : "" });
+            }}
+          >
+            {isTopSlot ? (
+              <>
+                <option value="news">ニュース</option>
+                <option value="feature">特集</option>
+              </>
+            ) : (
+              <>
+                <option value="promo">会員限定特典</option>
+                <option value="ad">広告</option>
+              </>
+            )}
           </Select>
         </FormRow>
         <FormRow>
@@ -259,7 +364,7 @@ function ContentForm({
         />
       </FormRow>
 
-      {values.kind === "promo" && (
+      {!isTopSlot && values.kind === "promo" && (
         <div className="space-y-4">
           <FormRow>
             <FieldLabel required>対象店舗（開催会場）</FieldLabel>
@@ -521,8 +626,9 @@ function ContentForm({
         }}
       />
 
-      {/* スポンサー名 + 配置 */}
+      {/* スポンサー名（マイページ枠のみ）+ カテゴリー（トップページ枠のみ） */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        {!isTopSlot && (
         <FormRow>
           <FieldLabel>スポンサー名</FieldLabel>
           <Input
@@ -531,30 +637,34 @@ function ContentForm({
             placeholder="例: ACME Ltd."
           />
         </FormRow>
-        <FormRow>
-          <div className="flex items-center justify-between gap-2">
-            <FieldLabel required>表示枠（プレイヤーホームの位置）</FieldLabel>
-            <button
-              type="button"
-              className="text-[11px] font-bold text-[#9CA3AF] underline underline-offset-2 hover:text-[#E5E7EB]"
-              onClick={onManageSections}
-            >
-              枠を編集・追加
-            </button>
-          </div>
-          <Select value={values.placement} onChange={(e) => set("placement", e.target.value)}>
-            {sections
-              .filter((section) => section.status === "active")
-              .map((section) => (
-                <option key={section.key} value={section.key}>
-                  {section.label}
-                </option>
-              ))}
-            {!sections.some((section) => section.key === values.placement) && (
-              <option value={values.placement}>{placementLabel(sections, values.placement)}</option>
-            )}
-          </Select>
-        </FormRow>
+        )}
+        {isTopSlot && (
+          <FormRow>
+            <div className="flex items-center justify-between gap-2">
+              <FieldLabel>カテゴリー</FieldLabel>
+              <button
+                type="button"
+                className="text-[11px] font-bold text-[#9CA3AF] underline underline-offset-2 hover:text-[#E5E7EB]"
+                onClick={onManageCategories}
+              >
+                カテゴリーを編集・追加
+              </button>
+            </div>
+            <Select value={values.category} onChange={(e) => set("category", e.target.value)}>
+              <option value="">未分類</option>
+              {categories
+                .filter((category) => category.status === "active")
+                .map((category) => (
+                  <option key={category.key} value={category.key}>
+                    {category.label}
+                  </option>
+                ))}
+              {values.category && !categories.some((c) => c.key === values.category) && (
+                <option value={values.category}>{values.category}（削除済み）</option>
+              )}
+            </Select>
+          </FormRow>
+        )}
       </div>
 
       {/* 表示期間 */}
@@ -743,7 +853,6 @@ function SectionManagerModal({
       }}
       title="表示枠を管理"
       maxWidth="max-w-2xl"
-      dismissOnBackdrop={false}
       footer={
         <>
           <Button variant="ghost" disabled={busy} onClick={onClose}>
@@ -874,15 +983,255 @@ function SectionManagerModal({
   );
 }
 
+// ─── ニュース/特集のカテゴリー管理モーダル ──────────────────────────────────
+//
+// 「海外大会」「日本人プレイヤー」などの分類名を管理者が編集でき、追加・削除も
+// できる。並び順はトップページの絞り込みタブの並びに反映される。
+// 削除しても記事は消えず「未分類」に戻るだけ。
+
+type CategoryDraft = { id: string; label: string };
+
+function CategoryManagerModal({
+  open,
+  categories,
+  onClose,
+  onChanged,
+}: {
+  open: boolean;
+  categories: NewsCategory[];
+  onClose: () => void;
+  onChanged: () => Promise<void> | void;
+}) {
+  const [drafts, setDrafts] = useState<CategoryDraft[]>([]);
+  const [newLabel, setNewLabel] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    setDrafts(categories.map((c) => ({ id: c.id, label: c.label })));
+    setNewLabel("");
+    setConfirmDeleteId(null);
+  }, [open, categories]);
+
+  function move(index: number, delta: number) {
+    const next = [...drafts];
+    const target = index + delta;
+    if (target < 0 || target >= next.length) return;
+    [next[index], next[target]] = [next[target], next[index]];
+    setDrafts(next);
+  }
+
+  // 追加/削除の直後は一覧を取り直して下書きを作り直すため、その前に編集内容を確定させる
+  async function persistEdits() {
+    if (drafts.some((d) => !d.label.trim())) {
+      toast("カテゴリー名を入力してください", "warning");
+      return false;
+    }
+    const original = new Map(categories.map((c) => [c.id, c]));
+    for (const draft of drafts) {
+      if (original.get(draft.id)?.label === draft.label.trim()) continue;
+      const result = await updateNewsCategory(draft.id, { label: draft.label.trim() });
+      if (!result.success) {
+        toast(result.error, "danger");
+        return false;
+      }
+    }
+    if (drafts.some((draft, index) => categories[index]?.id !== draft.id)) {
+      const result = await reorderNewsCategories(drafts.map((d) => d.id));
+      if (!result.success) {
+        toast(result.error, "danger");
+        return false;
+      }
+    }
+    return true;
+  }
+
+  async function handleSave() {
+    setBusy(true);
+    try {
+      if (!(await persistEdits())) return;
+      toast("カテゴリーを保存しました", "success");
+      await onChanged();
+      onClose();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleAdd() {
+    if (!newLabel.trim()) {
+      toast("追加するカテゴリー名を入力してください", "warning");
+      return;
+    }
+    setBusy(true);
+    try {
+      if (!(await persistEdits())) return;
+      const result = await createNewsCategory({ label: newLabel.trim() });
+      if (!result.success) {
+        toast(result.error, "danger");
+        return;
+      }
+      setNewLabel("");
+      toast("カテゴリーを追加しました", "success");
+      await onChanged();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleDelete(id: string) {
+    setBusy(true);
+    try {
+      if (!(await persistEdits())) return;
+      const result = await deleteNewsCategory(id);
+      if (!result.success) {
+        toast(result.error, "danger");
+        return;
+      }
+      toast(
+        result.data.clearedCount > 0
+          ? `カテゴリーを削除し、${result.data.clearedCount}件の記事を未分類に戻しました`
+          : "カテゴリーを削除しました",
+        "success",
+      );
+      setConfirmDeleteId(null);
+      await onChanged();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Modal
+      open={open}
+      onClose={() => {
+        if (!busy) onClose();
+      }}
+      title="ニュース・特集のカテゴリーを管理"
+      maxWidth="max-w-2xl"
+      footer={
+        <>
+          <Button variant="ghost" disabled={busy} onClick={onClose}>
+            キャンセル
+          </Button>
+          <Button disabled={busy} onClick={handleSave}>
+            {busy ? "保存中..." : "保存する"}
+          </Button>
+        </>
+      }
+    >
+      <div className="space-y-4">
+        <p className="text-[12px] text-[#9CA3AF]">
+          トップページと最新ニュース一覧の絞り込みタブに使われます。並び順もそのまま反映されます。
+          カテゴリーを削除しても記事は消えず、未分類に戻ります。
+        </p>
+
+        <div className="space-y-2">
+          {drafts.map((draft, index) => (
+            <div
+              key={draft.id}
+              className="flex flex-col gap-2 rounded-[6px] border p-3 sm:flex-row sm:items-end"
+              style={{ borderColor: "rgba(255,255,255,0.12)" }}
+            >
+              <div className="flex-1">
+                <FieldLabel>カテゴリー名</FieldLabel>
+                <Input
+                  value={draft.label}
+                  disabled={busy}
+                  onChange={(e) =>
+                    setDrafts((cur) => cur.map((d) => (d.id === draft.id ? { ...d, label: e.target.value } : d)))
+                  }
+                  placeholder="例: 海外大会"
+                />
+              </div>
+              <div className="flex items-center gap-1 pb-1">
+                <button
+                  type="button"
+                  className="rounded px-2 py-1 text-[12px] font-bold text-[#9CA3AF] hover:bg-[#1F2937] disabled:opacity-30"
+                  disabled={busy || index === 0}
+                  onClick={() => move(index, -1)}
+                  aria-label="上へ"
+                >
+                  ▲
+                </button>
+                <button
+                  type="button"
+                  className="rounded px-2 py-1 text-[12px] font-bold text-[#9CA3AF] hover:bg-[#1F2937] disabled:opacity-30"
+                  disabled={busy || index === drafts.length - 1}
+                  onClick={() => move(index, 1)}
+                  aria-label="下へ"
+                >
+                  ▼
+                </button>
+                {confirmDeleteId === draft.id ? (
+                  <span className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      className="rounded px-2 py-1 text-[11px] font-bold text-[#EF4444] hover:bg-[#7f1d1d] disabled:opacity-40"
+                      disabled={busy}
+                      onClick={() => handleDelete(draft.id)}
+                    >
+                      削除する
+                    </button>
+                    <button
+                      type="button"
+                      className="rounded px-2 py-1 text-[11px] font-bold text-[#9CA3AF] hover:bg-[#1F2937]"
+                      disabled={busy}
+                      onClick={() => setConfirmDeleteId(null)}
+                    >
+                      やめる
+                    </button>
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    className="rounded px-2 py-1 text-[11px] font-bold text-[#EF4444] hover:bg-[#7f1d1d] disabled:opacity-40"
+                    disabled={busy}
+                    onClick={() => setConfirmDeleteId(draft.id)}
+                  >
+                    削除
+                  </button>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <div className="rounded-[6px] border border-dashed p-3" style={{ borderColor: "rgba(255,255,255,0.18)" }}>
+          <p className="mb-2 text-[11px] font-black tracking-[0.14em] text-[#9CA3AF]">カテゴリーを追加</p>
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+            <div className="flex-1">
+              <FieldLabel>カテゴリー名</FieldLabel>
+              <Input
+                value={newLabel}
+                disabled={busy}
+                onChange={(e) => setNewLabel(e.target.value)}
+                placeholder="例: マカオ"
+              />
+            </div>
+            <Button size="sm" variant="ghost" disabled={busy} onClick={handleAdd}>
+              追加
+            </Button>
+          </div>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
 // ─── メインページ ─────────────────────────────────────────────────────────────
 
 export default function AdminContentPage() {
   const { data: sessionData, status } = useSession();
   const [filter, setFilter] = useState<FilterKey>("all");
+  const [kindFilter, setKindFilter] = useState<KindFilter>("all");
   const [items, setItems] = useState<ContentItem[]>([]);
   const [rooms, setRooms] = useState<Room[]>([]);
   const [sections, setSections] = useState<ContentSection[]>([]);
   const [sectionsOpen, setSectionsOpen] = useState(false);
+  const [categories, setCategories] = useState<NewsCategory[]>([]);
+  const [categoriesOpen, setCategoriesOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [isPending, startTransition] = useTransition();
 
@@ -897,6 +1246,8 @@ export default function AdminContentPage() {
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [uploadingImage, setUploadingImage] = useState(false);
   const formBusy = isPending || uploadingImage;
+
+  const visibleItems = items.filter((item) => kindFilter === "all" || item.kind === kindFilter);
 
   const fetchItems = useCallback(async () => {
     try {
@@ -921,13 +1272,22 @@ export default function AdminContentPage() {
     }
   }, []);
 
+  const fetchCategories = useCallback(async () => {
+    try {
+      setCategories(await getAdminNewsCategories());
+    } catch {
+      toast("カテゴリーの取得に失敗しました", "danger");
+    }
+  }, []);
+
   useEffect(() => {
     if (status !== "authenticated" || sessionData?.user?.role !== "admin") return;
     getRooms()
       .then(setRooms)
       .catch(() => toast("店舗情報の取得に失敗しました", "danger"));
     fetchSections();
-  }, [sessionData?.user?.role, status, fetchSections]);
+    fetchCategories();
+  }, [sessionData?.user?.role, status, fetchSections, fetchCategories]);
 
   if (status !== "authenticated" || sessionData?.user?.role !== "admin") {
     return (
@@ -1095,6 +1455,16 @@ export default function AdminContentPage() {
         description="トップページに表示するプロモーション・広告を管理します"
         actions={
           <div className="flex flex-wrap gap-2">
+            {(["all", "promo", "ad", "news", "feature"] as KindFilter[]).map((k) => (
+              <Button
+                key={k}
+                size="sm"
+                variant={kindFilter === k ? "primary" : "secondary"}
+                onClick={() => setKindFilter(k)}
+              >
+                {k === "all" ? "全種別" : KIND_LABELS[k]}
+              </Button>
+            ))}
             {(["all", "draft", "active", "archived"] as FilterKey[]).map((k) => (
               <Button
                 key={k}
@@ -1118,14 +1488,15 @@ export default function AdminContentPage() {
       {loading ? (
         <p className="text-[13px] text-[#6B7280] py-8 text-center">読み込み中...</p>
       ) : (
-        <DataTable paginated stickyActions>
+        <DataTable paginated stickyActions className="content-list-table">
           <THead>
             <TR>
-              <TH>タイトル</TH>
+              <TH column="identity">タイトル</TH>
               <TH>種別</TH>
               <TH className="hidden md:table-cell">対象店舗</TH>
               <TH className="hidden lg:table-cell">ポイント付与</TH>
-              <TH className="hidden sm:table-cell">配置</TH>
+              {/* カテゴリー名は「海外ポーカーガイド」など長いので幅を確保する */}
+              <TH className="hidden sm:table-cell" column="wide">配置</TH>
               <TH className="hidden md:table-cell">表示期間</TH>
               <TH className="hidden sm:table-cell text-center">並び</TH>
               <TH>状態</TH>
@@ -1133,10 +1504,10 @@ export default function AdminContentPage() {
             </TR>
           </THead>
           <TBody>
-            {items.length === 0 && (
+            {visibleItems.length === 0 && (
               <EmptyRow colSpan={9}>コンテンツがありません</EmptyRow>
             )}
-            {items.map((item) => (
+            {visibleItems.map((item) => (
               <TR key={item.id}>
                 <TD>
                   <div className="font-bold text-[#E5E7EB] max-w-[200px] truncate">
@@ -1177,7 +1548,11 @@ export default function AdminContentPage() {
                         : `${item.pointGrant.requiredHours}時間達成 ${item.pointGrant.bonusPoints}pt`}
                   </span>
                 </TD>
-                <TD className="hidden sm:table-cell text-[12px]">{placementLabel(sections, item.placement)}</TD>
+                <TD className="hidden sm:table-cell text-[12px]">
+                  {isCategorized(item.kind)
+                    ? categories.find((c) => c.key === item.category)?.label ?? "未分類"
+                    : placementLabel(sections, item.placement)}
+                </TD>
                 <TD className="hidden md:table-cell text-[12px] tabular-nums">
                   {formatDate(item.displayStart)} 〜 {formatDate(item.displayEnd)}
                 </TD>
@@ -1267,7 +1642,6 @@ export default function AdminContentPage() {
         }}
         title="コンテンツを新規作成"
         maxWidth="max-w-2xl"
-        dismissOnBackdrop={false}
         footer={
           <>
             <Button
@@ -1291,6 +1665,8 @@ export default function AdminContentPage() {
           rooms={rooms}
           sections={sections}
           onManageSections={() => setSectionsOpen(true)}
+          categories={categories}
+          onManageCategories={() => setCategoriesOpen(true)}
           disabled={formBusy}
         />
       </Modal>
@@ -1303,7 +1679,6 @@ export default function AdminContentPage() {
         }}
         title="コンテンツを編集"
         maxWidth="max-w-2xl"
-        dismissOnBackdrop={false}
         footer={
           <>
             <Button
@@ -1327,6 +1702,8 @@ export default function AdminContentPage() {
           rooms={rooms}
           sections={sections}
           onManageSections={() => setSectionsOpen(true)}
+          categories={categories}
+          onManageCategories={() => setCategoriesOpen(true)}
           disabled={formBusy}
         />
       </Modal>
@@ -1361,6 +1738,17 @@ export default function AdminContentPage() {
         onClose={() => setSectionsOpen(false)}
         onChanged={async () => {
           await fetchSections();
+          await fetchItems();
+        }}
+      />
+
+      {/* ─── ニュース/特集のカテゴリー管理モーダル ─────────────────── */}
+      <CategoryManagerModal
+        open={categoriesOpen}
+        categories={categories}
+        onClose={() => setCategoriesOpen(false)}
+        onChanged={async () => {
+          await fetchCategories();
           await fetchItems();
         }}
       />

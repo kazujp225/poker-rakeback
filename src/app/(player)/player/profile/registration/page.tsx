@@ -183,7 +183,7 @@ export default function RegistrationInfoPage() {
         <p className="text-[13px] opacity-50 mb-4">
           {initialRegistrationComplete
             ? basicInfoDescription
-            : "アカウント登録が完了しました。生年月日を登録すると次のステップへ進めます。本名はプロモ申請時に提出します。"}
+            : "アカウント登録が完了しました。生年月日を登録すると次のステップへ進めます。本名は特典申請時に提出します。"}
         </p>
 
         <form

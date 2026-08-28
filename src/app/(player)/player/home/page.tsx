@@ -23,8 +23,8 @@ function daysUntil(dateStr: string): number {
 function getEndDateWarning(endDate: string, locale: string): { level: "danger" | "warning" | null; message: string } {
   const days = daysUntil(endDate);
   if (days < -7) {
-    let msg = `終了日から${Math.abs(days)}日経過 — プロモ終了済み`;
-    if (locale === "en") msg = `Ended ${Math.abs(days)} days ago — Promotion Finished`;
+    let msg = `終了日から${Math.abs(days)}日経過 — 特典終了済み`;
+    if (locale === "en") msg = `Ended ${Math.abs(days)} days ago — Member Benefit Finished`;
     else if (locale === "zh") msg = `已过期 ${Math.abs(days)} 天 — 推广活动已结束`;
     else if (locale === "hk") msg = `已過期 ${Math.abs(days)} 天 — 推廣活動已結束`;
     else if (locale === "ko") msg = `종료일로부터 ${Math.abs(days)}일 경과 — 프로모션 종료됨`;
@@ -112,7 +112,7 @@ export default function PlayerHomePage() {
       if (locale === "zh") return "活跃日程已结束（推广活动已结束）";
       if (locale === "hk") return "活躍日程已結束（推廣活動已結束）";
       if (locale === "ko") return "활성 일정 종료 (프로모션 종료)";
-      return "稼働予定終了（プロモ終了）";
+      return "稼働予定終了（特典終了）";
     } else {
       if (locale === "en") return "Schedule End Approaching";
       if (locale === "zh") return "活跃日程即将结束";
@@ -177,7 +177,7 @@ export default function PlayerHomePage() {
           const mission = activeMissions[0];
           if (!mission) return null;
 
-          // プロモ申込の訪問終了日が過ぎていたら非表示
+          // 特典申込の訪問終了日が過ぎていたら非表示
           const promoApp = state.promoApplications.find(
             (a) => a.playerId === playerId && (a.adminStatus === "approved" || a.adminStatus === "pending")
           );
@@ -192,7 +192,7 @@ export default function PlayerHomePage() {
               style={{ borderColor: "#dc1e3230", background: "rgba(220, 30, 50, 0.05)" }}
             >
               <div className="text-[10px] font-black tracking-[0.18em] mb-2" style={{ color: "#E8192C" }}>
-                ACTIVE PROMO MISSION
+                ACTIVE BENEFIT MISSION
               </div>
               <h2 className="text-[18px] font-black text-white">{mission.promotionId}</h2>
               <p className="mt-1 text-[13px] opacity-70">
@@ -200,7 +200,7 @@ export default function PlayerHomePage() {
                  : locale === "zh" ? "在完成此推广任务之前，常规积分累积将暂停。"
                  : locale === "hk" ? "在完成此推廣任務之前，常規積分累積將暫停。"
                  : locale === "ko" ? "본 프로모션 조건 달성 전까지 일반 포인트 적립은 일시 중단됩니다."
-                 : "本プロモーションの条件達成まで、通常のプレイポイントは一時的にお休みとなります。"}
+                 : "本会員限定特典の条件達成まで、通常のプレイポイントは一時的にお休みとなります。"}
               </p>
               
               <div className="mt-4 grid grid-cols-2 gap-4">

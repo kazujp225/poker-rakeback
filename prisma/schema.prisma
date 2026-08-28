@@ -431,7 +431,9 @@ model ContactInquiry {
 
 model ContentItem {
   id             String    @id @default(cuid())
-  kind           String    @default("promo") // promo | ad
+  kind           String    @default("promo") // promo | ad | news | feature
+  // ニュース/特集の分類（NewsCategory.key）。トップの絞り込みタブに使う。
+  category       String?
   title          String
   summary        String?
   body           String?
@@ -455,7 +457,47 @@ model ContentItem {
   pointCampaign     Campaign?
 
   @@index([status, sortOrder])
+  @@index([kind, status, displayStart(sort: Desc)])
   @@map("content_items")
+}
+
+// ニュース/特集のカテゴリー。管理者が追加・改名できるよう表示枠と同じくマスタで持つ。
+model NewsCategory {
+  id        String   @id @default(cuid())
+  key       String   @unique // 割当の識別子。ラベルを変えても壊れないよう不変
+  label     String // 管理者が編集する表示名（例: 海外大会）
+  sortOrder Int      @default(0)
+  status    String   @default("active") // active | archived
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([status, sortOrder])
+  @@map("news_categories")
+}
+
+// 海外大会（トーナメント）情報。閲覧専用で、サイト内での予約・エントリーは行わない。
+model Tournament {
+  id            String    @id @default(cuid())
+  name          String
+  countryName   String // 開催国（例: フィリピン）
+  cityName      String? // 開催都市（例: マニラ）
+  venueName     String? // 開催会場（例: Newport World Resorts）
+  startDate     DateTime? @db.Date
+  endDate       DateTime? @db.Date
+  mainEventBuyIn String? // Main Event の参加費（表記のまま保持: "PHP 55,000" 等）
+  guaranteeText String? // 保証賞金（表記のまま保持: "PHP 50,000,000" 等）
+  imageUrl      String?
+  detailUrl     String? // 公式サイト等の外部リンク（任意）
+  summary       String?
+  body          String?
+  sortOrder     Int       @default(0)
+  status        String    @default("draft") // draft | active | archived
+  createdBy     String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([status, startDate])
+  @@map("tournaments")
 }
 
 // プレイヤーホーム/LPの表示枠（セクション）マスタ。

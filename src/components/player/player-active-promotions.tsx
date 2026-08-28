@@ -117,10 +117,10 @@ export function PlayerActivePromotions() {
       <div className="flex items-center justify-between gap-3 border-b px-5 py-3" style={{ borderColor: BORDER }}>
         <div>
           <p className="text-[9px] font-black tracking-[0.2em]" style={{ color: PINK }}>
-            ACTIVE PROMOTION
+            ACTIVE MEMBER BENEFIT
           </p>
           <h2 id="active-promotions-title" className="mt-1 text-[16px] font-black">
-            適用中のプロモ
+            適用中の特典
           </h2>
         </div>
         <span
@@ -161,7 +161,7 @@ export function PlayerActivePromotions() {
                       color: application.adminStatus === "approved" ? "#fff" : INK,
                     }}
                   >
-                    プロモ適用中
+                    特典適用中
                   </span>
                 </div>
                 <h3 className="mt-2 truncate text-[14px] font-black">{application.promotionTitle}</h3>
@@ -200,7 +200,7 @@ export function PlayerActivePromotions() {
                   </p>
                 )}
                 <p className="mt-2 text-[10px] font-black" style={{ color: PINK }}>
-                  プロモの詳細・稼働履歴を見る →
+                  特典の詳細・稼働履歴を見る →
                 </p>
               </div>
 

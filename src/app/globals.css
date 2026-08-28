@@ -91,7 +91,9 @@ html,
 body {
   width: 100%;
   max-width: 100%;
-  overflow-x: hidden;
+  /* hidden はスクロールコンテナを作るため position: sticky が効かなくなる
+     （ヘッダーが追従せず流れて消える）。clip なら横はみ出しだけ抑えられる。 */
+  overflow-x: clip;
   background-color: var(--color-background);
   color: var(--color-text-primary);
   font-family: var(--font-family-sans);
@@ -294,28 +296,6 @@ h4 {
   .pop-shimmer {
     animation: none !important;
   }
-}
-
-/* TODO(tailwind-v4-stable): remove fallbacks when Tailwind v4 generates these */
-.hidden { display: none; }
-.block { display: block; }
-.lg\:hidden { display: block; }
-
-@media (min-width: 1024px) {
-  .lg\:hidden { display: none; }
-  .lg\:block { display: block; }
-  .lg\:grid { display: grid; }
-  .hidden.lg\:block { display: block; }
-  .hidden.lg\:grid { display: grid; }
-  .lg\:min-h-screen { min-height: 100vh; }
-  .lg\:max-w-\[1600px\] { max-width: 1600px; }
-  .lg\:grid-cols-\[minmax\(280px\,0\.86fr\)_minmax\(520px\,640px\)_minmax\(220px\,280px\)\] {
-    grid-template-columns: minmax(280px, 0.86fr) minmax(520px, 640px) minmax(220px, 280px);
-  }
-  .lg\:border-x { border-left-width: 1px; border-right-width: 1px; border-color: rgba(255,255,255,0.03); }
-  .lg\:px-3 { padding-left: 0.75rem; padding-right: 0.75rem; }
-  .lg\:pb-5 { padding-bottom: 1.25rem; }
-  .lg\:pt-6 { padding-top: 1.5rem; }
 }
 
 /* Date / time input icons (calendar, clock) — make visible on dark bg */
@@ -531,6 +511,64 @@ h4 {
 
 .data-table-responsive.session-correction-table [data-column-kind="action"] {
   width: 13%;
+}
+
+/*
+ * コンテンツ管理の一覧は9列ある。汎用の割合では wide 20x2 + status 12x2 +
+ * amount + datetime 15 + action 14 で100%を超え、種別のない「配置」「並び」が
+ * 31pxまで潰れてカテゴリー名が1文字ずつ縦に折り返していた。
+ * 配置は wide 扱いにしたうえで、合計100%で配分し直す。
+ */
+/* タイトルが最も重要なので広く取る */
+.data-table-responsive.content-list-table [data-column-kind="identity"] {
+  width: 20%;
+}
+
+.data-table-responsive.content-list-table [data-column-kind="wide"] {
+  width: 12%;
+}
+
+.data-table-responsive.content-list-table [data-column-kind="status"] {
+  width: 8%;
+}
+
+.data-table-responsive.content-list-table [data-column-kind="amount"] {
+  width: 10%;
+}
+
+.data-table-responsive.content-list-table [data-column-kind="datetime"] {
+  width: 12%;
+}
+
+/* 「並び」は数値だけなので最小限に */
+.data-table-responsive.content-list-table [data-column-kind="default"] {
+  width: 5%;
+}
+
+.data-table-responsive.content-list-table [data-column-kind="action"] {
+  width: 13%;
+}
+
+/*
+ * ダッシュボードの「稼働時間修正待ち一覧」も8列ある。汎用の割合では
+ * identity 18 + wide 20 + datetime 15 + action 14 = 102% で既に100%を超え、
+ * default 扱いの「現在の記録」「申請理由」が 34px まで潰れて隣と重なる。
+ * 日時列3・テキスト列3として合計100%で配分する。
+ */
+.data-table-responsive.dashboard-session-correction-table [data-column-kind="identity"] {
+  width: 12%;
+}
+
+.data-table-responsive.dashboard-session-correction-table [data-column-kind="wide"] {
+  width: 13%;
+}
+
+.data-table-responsive.dashboard-session-correction-table [data-column-kind="datetime"] {
+  width: 13%;
+}
+
+.data-table-responsive.dashboard-session-correction-table [data-column-kind="action"] {
+  width: 10%;
 }
 
 /*
@@ -847,13 +885,11 @@ body:has(.admin-console-frame) {
   flex: 0 0 30px;
   align-items: center;
   justify-content: center;
-  border: 1px solid var(--admin-border-strong);
-  border-radius: 2px;
-  background: var(--admin-inset);
-  color: var(--admin-text);
-  font-size: 9px;
-  font-weight: 800;
-  letter-spacing: 0.08em;
+  /* ロゴ画像を置くため、枠・塗り・角丸は付けない */
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  object-fit: contain;
 }
 
 .admin-console-brand-kicker {

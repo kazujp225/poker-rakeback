@@ -179,7 +179,7 @@ export async function GET(request: NextRequest) {
       applications: applications.map((application) => ({
         id: application.id,
         promotionId: application.promotionId,
-        promotionTitle: application.promotion?.title ?? "従来のプロモ申込",
+        promotionTitle: application.promotion?.title ?? "従来の特典申込",
         countryId: application.countryId,
         countryName: countryNames.get(application.countryId),
         visitStartDate: application.visitStartDate,

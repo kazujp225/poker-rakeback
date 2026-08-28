@@ -14,7 +14,9 @@ import { FALLBACK_SECTION_KEY } from "@/lib/content-sections"
 
 export type ContentItem = {
   id: string
-  kind: "promo" | "ad"
+  kind: "promo" | "ad" | "news" | "feature"
+  // ニュース/特集の分類（NewsCategory.key）
+  category: string | null
   title: string
   summary: string | null
   body: string | null
@@ -53,6 +55,7 @@ export type PromotionPointGrant =
 type ContentRow = {
   id: string
   kind: string
+  category: string | null
   title: string
   summary: string | null
   body: string | null
@@ -128,7 +131,8 @@ function pointGrantFromRow(row: ContentRow): PromotionPointGrant | null {
 function rowToContentItem(row: ContentRow, roomNames: Map<string, string>): ContentItem {
   return {
     id: row.id,
-    kind: (row.kind ?? "promo") as "promo" | "ad",
+    kind: (row.kind ?? "promo") as ContentItem["kind"],
+    category: row.category ?? null,
     title: row.title,
     summary: row.summary,
     body: row.body,
@@ -171,15 +175,22 @@ async function rowsToContentItems(
 
 export async function getPublishedContent(): Promise<ContentItem[]> {
   try {
-    const today = new Date()
-    today.setHours(0, 0, 0, 0)
+    // 公開日/終了日は日付だけの値。日付入力の "2026-08-27" は UTC 0時として
+    // 保存されるため「今日0時」と比べると当日中は公開されない。
+    // 開始は「今日の終わり」、終了は「今日の始まり」と比べて日単位で判定する。
+    const startOfToday = new Date()
+    startOfToday.setHours(0, 0, 0, 0)
+    const endOfToday = new Date()
+    endOfToday.setHours(23, 59, 59, 999)
 
     const rows = await db.contentItem.findMany({
       where: {
         status: "active",
+        // ニュース/特集は公開サイト側で別途扱うため、ここでは対象外にする
+        kind: { in: ["promo", "ad"] },
         AND: [
-          { OR: [{ displayStart: null }, { displayStart: { lte: today } }] },
-          { OR: [{ displayEnd: null }, { displayEnd: { gte: today } }] },
+          { OR: [{ displayStart: null }, { displayStart: { lte: endOfToday } }] },
+          { OR: [{ displayEnd: null }, { displayEnd: { gte: startOfToday } }] },
         ],
       },
       include: {
@@ -229,13 +240,22 @@ const promotionPointGrantSchema = z.discriminatedUnion("type", [
   }),
   z.object({
     type: z.literal("achievement"),
+    // 後方互換のための単一値（tiers の先頭と同じ）
     requiredHours: z.number().positive().max(10_000),
     bonusPoints: z.number().int().min(1).max(100_000_000),
+    // 複数の達成条件。定義が無いと zod が黙って捨ててしまい、
+    // 画面で条件を追加しても1件目しか保存されない。
+    tiers: z.array(z.object({
+      requiredHours: z.number().positive().max(10_000),
+      bonusPoints: z.number().int().min(1).max(100_000_000),
+    })).min(1).max(50).optional(),
   }),
 ])
 
 const contentSchema = z.object({
-  kind: z.enum(["promo", "ad"]),
+  kind: z.enum(["promo", "ad", "news", "feature"]),
+  // ニュース/特集の分類。キーの実在はサーバー側で検証する
+  category: z.string().trim().max(40).optional().or(z.literal("")),
   title: z.string().min(1).max(120),
   summary: z.string().max(200).optional(),
   body: z.string().max(5000).optional(),
@@ -275,7 +295,7 @@ const contentSchema = z.object({
     context.addIssue({
       code: "custom",
       path: ["pointGrant"],
-      message: "プロモーションのポイント付与設定を入力してください",
+      message: "会員限定特典のポイント付与設定を入力してください",
     })
   }
 })
@@ -384,6 +404,7 @@ export async function createContent(
       const content = await tx.contentItem.create({
         data: {
           kind: d.kind,
+          category: d.category || null,
           title: d.title,
           summary: d.summary || null,
           body: d.body || null,
@@ -407,7 +428,7 @@ export async function createContent(
           data: {
             promotionId: content.id,
             name: content.title,
-            description: "コンテンツ管理で設定するプロモーションポイント",
+            description: "コンテンツ管理で設定する会員限定特典ポイント",
             ...dates,
             status: campaignStatusForContent(d.status),
             rules: {
@@ -453,6 +474,7 @@ export async function updateContent(
         where: { id },
         data: {
           kind: d.kind,
+          category: d.category || null,
           title: d.title,
           summary: d.summary || null,
           body: d.body || null,
@@ -488,7 +510,7 @@ export async function updateContent(
               data: {
                 promotionId: id,
                 name: d.title,
-                description: "コンテンツ管理で設定するプロモーションポイント",
+                description: "コンテンツ管理で設定する会員限定特典ポイント",
                 ...dates,
                 status: campaignStatusForContent(d.status),
               },

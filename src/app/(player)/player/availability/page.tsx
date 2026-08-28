@@ -140,7 +140,7 @@ export default function AvailabilityPage() {
           </p>
         </div>
 
-        {/* ── 適用中プロモ ── */}
+        {/* ── 適用中特典 ── */}
         <div className="mb-8 rounded-[6px] border p-5" style={{ borderColor: `${BORDER}99`, background: "transparent" }}>
           <div className="flex items-center justify-between gap-3 mb-3">
             <div>
@@ -257,7 +257,7 @@ export default function AvailabilityPage() {
                 </p>
                 <h3 className="mt-1 text-[15px] font-black">訪問予定を変更</h3>
                 <p className="mt-1 text-[12px] leading-5 opacity-55">
-                  変更内容は適用中プロモと店舗の訪問予定に反映されます。
+                  変更内容は適用中特典と店舗の訪問予定に反映されます。
                 </p>
               </div>
               <div className="grid gap-3 sm:grid-cols-2">

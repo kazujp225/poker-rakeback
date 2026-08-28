@@ -177,7 +177,7 @@ export async function startSession(
           },
         })
         if (approvals.length === 0) {
-          throw new Error("管理者承認済みのプロモ申込がありません。プロモ申込を送信し承認を受けてください。")
+          throw new Error("管理者承認済みの特典申込がありません。特典申込を送信し承認を受けてください。")
         }
       }
       if (seatNo > table.seatCount) {
@@ -494,7 +494,7 @@ async function applySessionPoints(
           ? new Date(now.getTime() + 365 * 24 * 60 * 60 * 1000)
           : null,
         note: mc.missionCompleted
-          ? `ミッション完了: ${mission.totalPoints}pt プロモポイント確定`
+          ? `ミッション完了: ${mission.totalPoints}pt 特典ポイント確定`
           : `ミッション進捗: ${mc.hoursConsumed.toFixed(1)}h消化 (${mc.pointsConsumed}pt)`,
       }
     })
@@ -519,7 +519,7 @@ async function applySessionPoints(
           sourceRoomId: session.roomId,
           sourceAmountMinor: regularGrant.points,
           appliedExchangeRate: 1,
-          note: `プロモーション「${regularGrant.promotionTitle}」の稼働ポイント`,
+          note: `会員限定特典「${regularGrant.promotionTitle}」の稼働ポイント`,
         }
       })
     }
@@ -637,7 +637,7 @@ async function applySessionPoints(
           effectiveAt: now,
           expiresAt,
           sourceRoomId: session.roomId,
-          note: `プロモーション「${promotion.title}」達成報酬: ${reward.label} ${applicationMarker} [reward:${reward.key}]`,
+          note: `会員限定特典「${promotion.title}」達成報酬: ${reward.label} ${applicationMarker} [reward:${reward.key}]`,
         },
       })
       existingKeys.add(reward.key)
@@ -2138,7 +2138,7 @@ export async function updateSessionLog(
       })
       if (progressedMission && !manualPointAdjustment) {
         throw new Error(
-          "プロモミッション進捗があるため、このセッションは自動再計算できません。管理者による個別調整が必要です",
+          "特典ミッション進捗があるため、このセッションは自動再計算できません。管理者による個別調整が必要です",
         )
       }
 

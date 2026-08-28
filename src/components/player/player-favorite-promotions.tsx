@@ -53,13 +53,13 @@ export function PlayerFavoritePromotions() {
           <p className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>
             FAVORITES
           </p>
-          <h2 className="mt-1 text-[20px] font-black">お気に入りのプロモ</h2>
+          <h2 className="mt-1 text-[20px] font-black">お気に入りの特典</h2>
           <p className="mt-1 text-[12px] leading-5 opacity-60">
-            気になるプロモを保存して、あとで申し込めます。
+            気になる特典を保存して、あとで申し込めます。
           </p>
         </div>
         <Link href="/player/home" className="text-[12px] font-black" style={{ color: PINK }}>
-          プロモを探す →
+          特典を探す →
         </Link>
       </div>
 
@@ -67,7 +67,7 @@ export function PlayerFavoritePromotions() {
         <p className="py-6 text-center text-[13px] opacity-55">読み込み中...</p>
       ) : favorites.length === 0 ? (
         <div className="mt-4 rounded-[4px] border px-4 py-6 text-center text-[13px]" style={{ borderColor: BORDER, color: SURFACE_MUTED }}>
-          お気に入りのプロモはまだありません
+          お気に入りの特典はまだありません
         </div>
       ) : (
         <div className="mt-4 divide-y" style={{ borderColor: BORDER }}>

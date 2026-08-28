@@ -135,7 +135,7 @@ export function Modal({
   footer,
   maxWidth = "max-w-md",
   closeDisabled = false,
-  dismissOnBackdrop = true,
+  dismissOnBackdrop = false,
 }: {
   open: boolean;
   onClose: () => void;
@@ -144,7 +144,10 @@ export function Modal({
   footer?: React.ReactNode;
   maxWidth?: string;
   closeDisabled?: boolean;
-  // 背景（画面外）クリックで閉じるか。フォーム系は false にして誤操作での消失を防ぐ。
+  // 背景（画面外）クリックで閉じるか。
+  // 既定は false。入力途中に画面外を誤タップして内容が消える事故を防ぐため、
+  // 閉じる操作は ×・キャンセル・Esc に限定する。
+  // 入力を持たない閲覧専用のモーダルだけ true を明示する。
   dismissOnBackdrop?: boolean;
 }) {
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -209,6 +212,7 @@ export function Modal({
       onClick={dismissOnBackdrop && !closeDisabled ? onClose : undefined}
     >
       <div
+        ref={dialogRef}
         className={`w-full ${maxWidth} flex flex-col rounded-t-[8px] shadow-[0_8px_24px_rgba(0,0,0,0.5)] sm:rounded-[3px]`}
         style={{ background: "#1a1d21", maxHeight: "92dvh" }}
         onClick={(e) => e.stopPropagation()}

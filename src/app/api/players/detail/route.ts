@@ -102,7 +102,7 @@ export async function GET(req: NextRequest) {
       balance,
       promos: promos.map((p) => ({
         id: p.id,
-        promotionTitle: p.promotion?.title ?? "従来のプロモ申込",
+        promotionTitle: p.promotion?.title ?? "従来の特典申込",
         countryId: p.countryId,
         visitStartDate: p.visitStartDate,
         visitEndDate: p.visitEndDate,

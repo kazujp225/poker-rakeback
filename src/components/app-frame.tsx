@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { BrandLogo } from "@/components/brand-logo";
 import { usePathname } from "next/navigation";
 import { ADMIN_THEME, INK, PINK, SURFACE_MUTED, headingEn, BORDER } from "@/lib/theme";
 import { LanguageMenu } from "@/components/language-menu";
@@ -70,7 +71,7 @@ export function AppFrame({
             className="admin-console-sidebar-brand"
             aria-label={`${logoText} 管理画面トップ`}
           >
-            <span className="admin-console-brand-mark" aria-hidden="true">PB</span>
+            <BrandLogo size={26} className="admin-console-brand-mark" />
             <span>
               <span className="admin-console-brand-kicker">POKER BANANA</span>
               <span className="admin-console-brand-title">{logoText}</span>
@@ -109,7 +110,7 @@ export function AppFrame({
             className="admin-console-mobile-brand"
             aria-label={`${logoText} 管理画面トップ`}
           >
-            <span className="admin-console-brand-mark" aria-hidden="true">PB</span>
+            <BrandLogo size={26} className="admin-console-brand-mark" />
             <span className="admin-console-brand-title">{logoText}</span>
           </Link>
           <div className="admin-console-utility-label" aria-hidden="true">
@@ -156,12 +157,7 @@ export function AppFrame({
       >
         <div className={`mx-auto flex h-14 w-full ${contentWidthClass} items-center justify-between px-4 sm:px-6`}>
           <Link href={logoHref} className="flex items-center gap-2.5">
-            <span
-              className="flex h-7 w-7 items-center justify-center rounded-full border text-[9px] font-bold tracking-[0.08em]"
-              style={{ borderColor: BORDER, background: SURFACE_MUTED, color: INK }}
-            >
-              PB
-            </span>
+            <BrandLogo size={30} />
             <div>
               <div className="text-[8px] font-black tracking-[0.18em]" style={{ color: PINK }}>
                 POKER BANANA

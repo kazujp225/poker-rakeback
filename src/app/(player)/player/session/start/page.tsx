@@ -48,7 +48,7 @@ export default function SessionStartPage() {
   const [conflictTarget, setConflictTarget] = useState<PlayerOccupiedSeat | null>(null);
   const [isReportingConflict, setIsReportingConflict] = useState(false);
 
-  // プロモ選択（このアプリで管理する稼働はプロモ稼働のみ。通常稼働は廃止）
+  // 特典選択（このアプリで管理する稼働は特典稼働のみ。通常稼働は廃止）
   const [myPromotions, setMyPromotions] = useState<MyPromoApp[]>([]);
   const [selectedPromoId, setSelectedPromoId] = useState("");
 
@@ -65,7 +65,7 @@ export default function SessionStartPage() {
 
   const playerId = sessionData?.user?.id ?? "";
 
-  // 承認済みルーム & 適用中プロモ取得
+  // 承認済みルーム & 適用中特典取得
   useEffect(() => {
     if (status !== "authenticated" || !playerId) return;
     setIsLoadingRooms(true);
@@ -79,8 +79,8 @@ export default function SessionStartPage() {
         return;
       }
       setRooms(r);
-      // プロモが紐づいていない申込（promotionId=null / プロモ削除済み・旧データ）は
-      // 実質「通常稼働」なので、適用するプロモの選択肢から除外する。
+      // 特典が紐づいていない申込（promotionId=null / 特典削除済み・旧データ）は
+      // 実質「通常稼働」なので、適用する特典の選択肢から除外する。
       const apps = (promoRes?.applications ?? []).filter(
         (a: any) => a.adminStatus === "approved" && a.promotionId
       );
@@ -131,7 +131,7 @@ export default function SessionStartPage() {
       .map((r) => r.country!);
   }, [rooms]);
 
-  // 選択中プロモ & その対象店舗（rooms内に存在するもの）
+  // 選択中特典 & その対象店舗（rooms内に存在するもの）
   const selectedPromo = useMemo(
     () => myPromotions.find((a) => a.id === selectedPromoId) ?? null,
     [myPromotions, selectedPromoId]
@@ -141,24 +141,24 @@ export default function SessionStartPage() {
     const ids = new Set(selectedPromo.targetRoomIds);
     return rooms.filter((r) => ids.has(r.id));
   }, [selectedPromo, rooms]);
-  // プロモが特定店舗を対象にしていて、店舗が1つに定まるなら自動選択する
+  // 特典が特定店舗を対象にしていて、店舗が1つに定まるなら自動選択する
   const promoLocksRoom = Boolean(selectedPromo && !selectedPromo.targetAllRooms && promoRooms.length === 1);
 
   useEffect(() => {
     if (!selectedPromo || selectedPromo.targetAllRooms) return;
     if (promoRooms.length === 1) {
-      // 訪問国・ポーカールームをプロモの対象店舗から自動設定（毎回選ぶ必要をなくす）
+      // 訪問国・ポーカールームを特典の対象店舗から自動設定（毎回選ぶ必要をなくす）
       setCountryId(promoRooms[0].countryId);
       setRoomId(promoRooms[0].id);
     } else if (promoRooms.length > 1) {
-      // 複数対象: 国はその範囲に寄せ、店舗はプロモ対象内から選ばせる
+      // 複数対象: 国はその範囲に寄せ、店舗は特典対象内から選ばせる
       setCountryId((prev) => (promoRooms.some((r) => r.countryId === prev) ? prev : promoRooms[0].countryId));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedPromoId, promoRooms.length]);
 
   const filteredRooms = useMemo(() => {
-    // プロモが特定店舗を対象にしている場合は、その店舗だけを選択肢にする
+    // 特典が特定店舗を対象にしている場合は、その店舗だけを選択肢にする
     if (selectedPromo && !selectedPromo.targetAllRooms && promoRooms.length > 0) return promoRooms;
     return countryId ? rooms.filter((r) => r.countryId === countryId) : rooms;
   }, [rooms, countryId, selectedPromo, promoRooms]);
@@ -210,7 +210,7 @@ export default function SessionStartPage() {
         <h1 className="text-[40px] md:text-[56px] leading-none mb-6" style={headingEn}>Start</h1>
         <div className="rounded-[6px] border px-6 py-5" style={{ borderColor: BORDER, background: "transparent" }}>
           <p className="text-[10px] font-black tracking-[0.18em] mb-1" style={{ color: PINK }}>WARNING</p>
-          <p className="text-[14px]">利用できる店舗がありません。プロモ申込を送信し、管理者の承認を受けてください。</p>
+          <p className="text-[14px]">利用できる店舗がありません。特典申込を送信し、管理者の承認を受けてください。</p>
         </div>
       </div>
     );
@@ -293,10 +293,10 @@ export default function SessionStartPage() {
         style={{ borderColor: BORDER, background: "transparent" }}
       >
         <form onSubmit={handleFormSubmit} className="space-y-5">
-          {/* 適用するプロモ（このアプリで管理する稼働はプロモ稼働のみ） */}
+          {/* 適用する特典（このアプリで管理する稼働は特典稼働のみ） */}
           <div className="rounded-[6px] border p-4" style={{ borderColor: `${BORDER}88`, background: "rgba(255,255,255,0.02)" }}>
             <label className="text-[10px] font-black tracking-[0.18em] mb-2 block" style={{ color: PINK }}>
-              適用するプロモ <span className="text-[#c62828]">*</span>
+              適用する特典 <span className="text-[#c62828]">*</span>
             </label>
             {myPromotions.length > 0 ? (
               <select
@@ -314,17 +314,17 @@ export default function SessionStartPage() {
               </select>
             ) : (
               <p className="text-[12px] font-bold text-[#F87171]">
-                現在、承認済みの適用中プロモがありません。プロモに申し込み・承認されると稼働を開始できます。
+                現在、承認済みの適用中特典がありません。特典に申し込み・承認されると稼働を開始できます。
               </p>
             )}
             {promoLocksRoom && promoRooms[0] && (
               <p className="mt-2 text-[11px] font-bold" style={{ color: "#9CA3AF" }}>
-                会場：{promoRooms[0].name}（{promoRooms[0].country?.name}）— プロモから自動選択
+                会場：{promoRooms[0].name}（{promoRooms[0].country?.name}）— 特典から自動選択
               </p>
             )}
           </div>
 
-          {/* 訪問国（プロモで店舗が確定する場合は非表示） */}
+          {/* 訪問国（特典で店舗が確定する場合は非表示） */}
           {!promoLocksRoom && (
             <div>
               <label className="text-[10px] font-black tracking-[0.18em] mb-2 block" style={{ color: PINK }}>
@@ -344,7 +344,7 @@ export default function SessionStartPage() {
             </div>
           )}
 
-          {/* ポーカールーム（プロモで店舗が確定する場合は非表示） */}
+          {/* ポーカールーム（特典で店舗が確定する場合は非表示） */}
           {!promoLocksRoom && (
           <div>
             <label className="text-[10px] font-black tracking-[0.18em] mb-2 block" style={{ color: PINK }}>

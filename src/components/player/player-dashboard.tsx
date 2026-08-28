@@ -105,11 +105,11 @@ export function PlayerDashboard({ playerId }: { playerId: string }) {
           <span className="text-[14px] font-bold ml-2" style={{ opacity: 0.5 }}>pt</span>
         </p>
         <p className="text-[11px] mt-2" style={{ opacity: 0.4 }}>
-          通常 + プロモの合計（交換時はこの合計が利用可能）
+          通常 + 特典の合計（交換時はこの合計が利用可能）
         </p>
       </div>
 
-      {/* ポイントカード — 通常 / プロモ */}
+      {/* ポイントカード — 通常 / 特典 */}
       <div className="grid grid-cols-2 gap-3">
         {/* 通常ポイント */}
         <div
@@ -133,7 +133,7 @@ export function PlayerDashboard({ playerId }: { playerId: string }) {
             </p>
           )}
         </div>
-        {/* プロモポイント */}
+        {/* 特典ポイント */}
         <div
           className="rounded-[6px] border p-4"
           style={{ borderColor: "#7C3AED40", background: "rgba(124,58,237,0.05)" }}
@@ -142,7 +142,7 @@ export function PlayerDashboard({ playerId }: { playerId: string }) {
             className="inline-block rounded-full px-2.5 py-0.5 text-[9px] font-black tracking-[0.14em] mb-3"
             style={{ background: "#7C3AED", color: "#FFF" }}
           >
-            プロモ
+            特典
           </span>
           <p className="text-[22px] font-black tabular-nums leading-none">
             {(points?.promoBalance ?? 0).toLocaleString()}
@@ -151,7 +151,7 @@ export function PlayerDashboard({ playerId }: { playerId: string }) {
           <p className="text-[10px] mt-2" style={{ opacity: 0.4 }}>事前配布・達成型</p>
           {(points?.promoActiveCount ?? 0) > 0 && (
             <p className="text-[11px] mt-1.5" style={{ color: "#7C3AED" }}>
-              {points.promoActiveCount}件のプロモ進行中
+              {points.promoActiveCount}件の特典進行中
             </p>
           )}
         </div>

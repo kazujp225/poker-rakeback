@@ -39,7 +39,7 @@ function PromoSummaryContent({
       <div className={`mt-4 grid gap-3 ${overall ? "sm:grid-cols-2" : "sm:grid-cols-3"}`}>
         <div className="rounded-[4px] border border-[#374151] bg-[#111418] p-4">
           <p className="text-[10px] font-bold tracking-[0.12em] text-[#9CA3AF]">
-            {overall ? "全期間の累計" : "プロモ期間の累計"}
+            {overall ? "全期間の累計" : "特典期間の累計"}
           </p>
           <p className="mt-2 text-[26px] font-bold tabular-nums text-[#4ADE80]">
             {formatDuration(promotion.totalMinutes)}
@@ -93,7 +93,7 @@ function PromoSummaryContent({
             </THead>
             <TBody>
               {promotion.monthly.length === 0 && (
-                <EmptyRow colSpan={2}>{overall ? "稼働記録はまだありません" : "このプロモ期間の稼働はまだありません"}</EmptyRow>
+                <EmptyRow colSpan={2}>{overall ? "稼働記録はまだありません" : "この特典期間の稼働はまだありません"}</EmptyRow>
               )}
               {promotion.monthly.map((month) => (
                 <TR key={month.month}>
@@ -118,7 +118,7 @@ function PromoSummaryContent({
             </THead>
             <TBody>
               {promotion.daily.length === 0 && (
-                <EmptyRow colSpan={5}>{overall ? "稼働記録はまだありません" : "このプロモ期間の稼働はまだありません"}</EmptyRow>
+                <EmptyRow colSpan={5}>{overall ? "稼働記録はまだありません" : "この特典期間の稼働はまだありません"}</EmptyRow>
               )}
               {promotion.daily.map((day) => (
                 <TR key={`${day.date}-${day.roomId}-${day.rateLabel}`}>
@@ -225,7 +225,7 @@ export function PlayerPlayTimeSummary({
             稼働時間サマリー
           </h2>
           <p className="mt-1 text-[12px] leading-5 text-[#9CA3AF]">
-            全稼働の合計を月別・日別で確認できます。承認済みプロモーションは期間別にも確認できます。
+            全稼働の合計を月別・日別で確認できます。承認済み会員限定特典は期間別にも確認できます。
           </p>
           {summary?.scope === "own_room" && (
             <p className="mt-1 text-[11px] font-bold text-[#FBBF24]">
@@ -257,7 +257,7 @@ export function PlayerPlayTimeSummary({
 
           {summary.promotions.length > 0 && <div className="mt-8 border-t border-[#2A2E36] pt-6">
             <label className="mb-1 block text-[12px] font-bold text-[#9CA3AF]" htmlFor={`promo-summary-${playerId}`}>
-              プロモーション期間別の集計
+              会員限定特典期間別の集計
             </label>
             <Select
               id={`promo-summary-${playerId}`}

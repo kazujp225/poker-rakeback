@@ -130,7 +130,7 @@ export function Tier2Card({
           adminStatus: "pending",
           shopApprovals: [],
         });
-        toast("プロモ申込を送信しました。管理者承認をお待ちください。", "success");
+        toast("特典申込を送信しました。管理者承認をお待ちください。", "success");
         return;
       }
 
@@ -162,7 +162,7 @@ export function Tier2Card({
           {statusBadge.text}
         </span>
       </div>
-      <h3 className="text-[18px] font-bold mb-1">プロモ申込</h3>
+      <h3 className="text-[18px] font-bold mb-1">特典申込</h3>
       <p className="text-[13px] opacity-50 mb-4">本名・パスポート画像・航空券画像を提出し、管理者の承認を受けます</p>
 
       {hasActive && effectiveApp ? (
@@ -186,7 +186,7 @@ export function Tier2Card({
                   </p>
                   <p className="text-[13px]" style={{ color: INK }}>
                     {isApproved
-                      ? "管理者によるプロモ審査が完了しました"
+                      ? "管理者による特典審査が完了しました"
                       : "管理者が申込内容を確認しています"}
                   </p>
                 </div>
@@ -286,7 +286,7 @@ export function Tier2Card({
             className="w-full rounded-full border-2 px-6 py-4 text-[15px] font-bold transition-opacity hover:opacity-80 disabled:opacity-40"
             style={{ borderColor: BORDER, background: PINK, color: "#FFF8F6" }}
           >
-            {submitting ? "送信中..." : "プロモ申込を送信する"}
+            {submitting ? "送信中..." : "特典申込を送信する"}
           </button>
         </form>
       )}

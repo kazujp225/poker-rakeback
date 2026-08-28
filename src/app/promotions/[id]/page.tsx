@@ -1,6 +1,6 @@
 "use client";
 
-// プロモ / 広告の詳細ページ。
+// 特典 / 広告の詳細ページ。
 // - antscr.co.jp デザイン言語: 白地 + warm black (#241916) + pink accent (#E4007F) + yellow (#FAEE00)
 // - Libre Franklin イタリック大見出しと tabular-nums のメタ
 // - 下部固定CTAは pink(promo) / dark(ad) で色を分ける
@@ -37,10 +37,10 @@ type PromotionApplication = {
 function getKindConfig(kind: Promotion["kind"]) {
   if (kind === "promo") {
     return {
-      eyebrow: "WORKS / PROMOTION",
+      eyebrow: "WORKS / MEMBER BENEFIT",
       indexLabel: "#01",
-      enTitle: "PROMO.",
-      ctaLabel: "ENTRY / プロモに申し込む",
+      enTitle: "MEMBER BENEFIT.",
+      ctaLabel: "ENTRY / 特典に申し込む",
       ctaBg: PINK,
       ctaFg: "#fff",
     } as const;
@@ -352,7 +352,7 @@ export default function PromotionDetailPage({
             <br />FOUND.
           </h1>
           <p className="text-[13px] leading-7 mt-4 mb-6" style={{ color: INK, opacity: 0.8 }}>
-            ID: {id} のプロモ / 広告は存在しません。すでに掲載終了している可能性があります。
+            ID: {id} の特典 / 広告は存在しません。すでに掲載終了している可能性があります。
           </p>
           <Link
             href="/"
@@ -492,10 +492,10 @@ export default function PromotionDetailPage({
           >
             <div className="border-b px-4 py-3" style={{ borderColor: `${PINK}55` }}>
               <p className="font-franklin text-[10px] font-black tracking-[0.16em]" style={{ color: PINK }}>
-                ACTIVE PROMOTION
+                ACTIVE MEMBER BENEFIT
               </p>
               <h3 id="applied-promotion-status" className="mt-1 text-[18px] font-black" style={{ color: fg }}>
-                プロモ利用状況
+                特典利用状況
               </h3>
             </div>
 
@@ -527,7 +527,7 @@ export default function PromotionDetailPage({
             </div>
 
             <div className="border-t px-4 py-4" style={{ borderColor: `${PINK}55` }}>
-              <p className="text-[9px] font-black tracking-[0.12em] opacity-50">プロモの詳細</p>
+              <p className="text-[9px] font-black tracking-[0.12em] opacity-50">特典の詳細</p>
               <p className="mt-1 text-[13px] font-black" style={{ color: fg }}>会場：{promotionVenue(item)}</p>
               <p className="mt-1 text-[12px] tabular-nums opacity-65" style={{ color: fg }}>
                 利用期間：{application.visitStartDate.replace(/-/g, ".")} 〜 {application.visitEndDate.replace(/-/g, ".")}
@@ -661,7 +661,7 @@ export default function PromotionDetailPage({
               <span>→</span>
             </Link>
           ) : !hasAppliedPromotion && (
-            /* プロモの場合: プロモ別の専用申込ページ */
+            /* 特典の場合: 特典別の専用申込ページ */
             <Link
               href={ctaHref}
               className="inline-flex h-12 items-center justify-between px-4 font-franklin italic font-black"

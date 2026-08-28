@@ -1,0 +1,460 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import Image from "next/image";
+import { SiteHeader } from "@/components/top/site-header";
+import { SiteFooter } from "@/components/top/site-footer";
+import { ArticleBrowser } from "@/components/top/article-browser";
+import {
+  CompactArticleRow,
+  EmptyNotice,
+  FeaturedArticleCard,
+  TournamentCard,
+} from "@/components/top/news-cards";
+import type { NewsArticle, NewsCategory, TournamentItem } from "@/lib/news";
+
+// ログイン前トップページ。
+// まず海外ポーカーのニュースサイトとして見せ、その後に会員限定特典と
+// マイページ機能を案内する構成にする。
+
+const YELLOW = "#FACC15";
+const BORDER = "rgba(255,255,255,0.10)";
+
+function SectionHeading({
+  eyebrow,
+  title,
+  description,
+}: {
+  eyebrow: string;
+  title: string;
+  description?: string;
+}) {
+  return (
+    <div className="mb-6">
+      <p className="text-[10px] font-black tracking-[0.18em]" style={{ color: YELLOW }}>
+        {eyebrow}
+      </p>
+      <h2 className="mt-1 text-[22px] font-black text-white sm:text-[28px]">{title}</h2>
+      {description && <p className="mt-2 max-w-3xl text-[13px] leading-6 text-gray-400">{description}</p>}
+    </div>
+  );
+}
+
+const HOW_IT_WORKS = [
+  "会員登録",
+  "マイページへログイン",
+  "利用する会員限定特典を選択",
+  "プレイ前にサイトから申し込む",
+  "稼働予定を確認する",
+  "提携ポーカールームでプレイする",
+  "稼働実績に基づいてポイントが計算される",
+];
+
+const MYPAGE_FEATURES = [
+  {
+    title: "会員限定特典への申込み",
+    body: "利用したい会員限定特典を選び、プレイ前にサイトから申し込むことができます。",
+  },
+  {
+    title: "稼働管理",
+    body: "申し込んだ内容に基づき、稼働予定、稼働先、実際の稼働時間、過去の稼働履歴を確認できます。",
+  },
+  {
+    title: "ポイント管理",
+    body: "稼働実績に基づいて計算されたポイントの残高、獲得予定、付与履歴、利用履歴を確認できます。",
+  },
+];
+
+const FAQ = [
+  {
+    q: "Poker Bananaとは何ですか？",
+    a: "海外ポーカーのニュースや大会情報を発信するとともに、会員限定特典への申込み、稼働時間、Poker Bananaポイントを管理するサービスです。",
+  },
+  {
+    q: "ニュースや大会情報は登録せずに閲覧できますか？",
+    a: "一般公開されているニュース、大会情報、特集記事は、会員登録をしなくても閲覧できます。",
+  },
+  {
+    q: "会員限定特典を受けるにはどうすればよいですか？",
+    a: "会員登録後、マイページへログインし、プレイ前に利用する特典へお申し込みください。",
+  },
+  {
+    q: "サイトから申し込まずに店舗でプレイした場合も特典を受けられますか？",
+    a: "受けられません。会員限定特典およびポイントを受け取るには、プレイ前に本サイトからのお申込みが必要です。",
+  },
+  {
+    q: "マイページでは何を確認できますか？",
+    a: "会員限定特典の申込み状況、稼働予定、実際の稼働時間、稼働履歴、ポイント残高・履歴を確認できます。",
+  },
+  {
+    q: "ポイントはどのように計算されますか？",
+    a: "申し込んだ会員限定特典の条件と、実際に記録された稼働時間に基づいて計算されます。",
+  },
+];
+
+export function NewsLanding({
+  featured,
+  latestSide,
+  news,
+  features,
+  tournaments,
+  categories,
+}: {
+  featured: NewsArticle | null;
+  latestSide: NewsArticle[];
+  news: NewsArticle[];
+  features: NewsArticle[];
+  tournaments: TournamentItem[];
+  categories: NewsCategory[];
+}) {
+  const [openFaq, setOpenFaq] = useState<number | null>(0);
+
+  return (
+    <div className="min-h-screen bg-[#0B0E11] font-sans text-[#E5E7EB]">
+      {/* ─── 1. ヘッダー ─── */}
+      <SiteHeader />
+
+      {/* ─── 2. ファーストビュー ─── */}
+      <section className="relative overflow-hidden">
+        <div className="absolute inset-0">
+          <Image
+            src="/images/poker_hero_bg.png"
+            alt=""
+            fill
+            priority
+            sizes="100vw"
+            className="object-cover"
+            aria-hidden="true"
+          />
+          {/* 文字を読みやすくするための黒い半透明グラデーション */}
+          <div className="absolute inset-0 bg-black/70" />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#0B0E11] via-transparent to-black/60" />
+        </div>
+
+        {/* 見出し・説明・ボタンは中央揃え（従来のトップページの見え方を踏襲）。
+            背景の高さと文字サイズはいずれも既定の1.3倍にしている。 */}
+        <div className="relative mx-auto max-w-[1400px] px-4 py-14 text-center sm:px-6 sm:py-[9.1rem]">
+          <p className="text-[12px] font-black tracking-[0.16em] sm:text-[17px] sm:tracking-[0.18em]" style={{ color: YELLOW }}>
+            POKER BANANA｜海外ポーカー最新情報
+          </p>
+          <h1 className="mx-auto mt-3 max-w-[1320px] text-[30px] font-black leading-[1.25] text-white sm:mt-5 sm:text-[74px] sm:leading-[1.2]">
+            海外ポーカーの&ldquo;今&rdquo;が、ここにある。
+          </h1>
+          <p className="mx-auto mt-4 max-w-4xl text-[14px] leading-7 text-gray-300 sm:mt-6 sm:text-[24px] sm:leading-10">
+            アジアを中心とした海外ポーカーの最新ニュース、大会情報、現地ポーカールーム情報、日本人プレイヤーの活躍をお届けします。
+          </p>
+
+          <div className="mt-7 flex flex-col items-center justify-center gap-3 sm:mt-10 sm:flex-row sm:gap-4">
+            <Link
+              href="/news"
+              className="inline-flex min-h-[3rem] w-full items-center justify-center rounded-full px-7 text-[15px] font-black text-black transition-transform hover:-translate-y-0.5 sm:min-h-[3.9rem] sm:w-auto sm:px-9 sm:text-[22px]"
+              style={{ background: YELLOW }}
+            >
+              最新ニュースを見る
+            </Link>
+            <Link
+              href="/events"
+              className="inline-flex min-h-[3rem] w-full items-center justify-center rounded-full border px-7 text-[15px] font-black text-white transition-colors hover:bg-white/10 sm:min-h-[3.9rem] sm:w-auto sm:px-9 sm:text-[22px]"
+              style={{ borderColor: "rgba(255,255,255,0.35)", background: "rgba(0,0,0,0.35)" }}
+            >
+              大会情報を見る
+            </Link>
+          </div>
+
+          <div className="mx-auto mt-7 max-w-5xl sm:mt-10">
+            <p className="text-[12px] leading-6 text-gray-400 sm:text-[19px] sm:leading-9">
+              会員限定特典への申込み、稼働時間・ポイントの確認はマイページからご利用いただけます。
+            </p>
+            <Link
+              href="/login"
+              className="mt-1.5 inline-block text-[13px] font-black underline underline-offset-4 sm:text-[19px]"
+              style={{ color: YELLOW }}
+            >
+              マイページにログイン →
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      {/* ─── 3. 注目ニュース ─── */}
+      <section id="featured" className="scroll-mt-24 px-4 py-14 sm:px-6">
+        <div className="mx-auto max-w-7xl">
+          <SectionHeading eyebrow="FEATURED NEWS" title="注目ニュース" />
+          {!featured ? (
+            <EmptyNotice message="公開中のニュースはまだありません。" />
+          ) : (
+            <div className="grid gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+              <FeaturedArticleCard article={featured} />
+              <div className="flex flex-col gap-3">
+                {latestSide.length === 0 ? (
+                  <EmptyNotice message="ほかの記事はまだありません。" />
+                ) : (
+                  latestSide.map((article) => <CompactArticleRow key={article.id} article={article} />)
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* ─── 4. 最新ニュース ─── */}
+      <section id="latest" className="scroll-mt-24 px-4 py-14 sm:px-6">
+        <div className="mx-auto max-w-7xl">
+          <SectionHeading eyebrow="LATEST NEWS" title="海外ポーカー最新ニュース" />
+          <ArticleBrowser
+            articles={news}
+            categories={categories}
+            limit={6}
+            emptyMessage="公開中のニュースはまだありません。"
+          />
+          {news.length > 6 && (
+            <div className="mt-8 text-center">
+              <Link
+                href="/news"
+                className="inline-flex min-h-12 items-center justify-center rounded-full border px-7 text-[13px] font-black text-white transition-colors hover:bg-white/5"
+                style={{ borderColor: BORDER }}
+              >
+                ニュースをもっと見る
+              </Link>
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* ─── 5. 注目の海外大会 ─── */}
+      <section id="events" className="scroll-mt-24 px-4 py-14 sm:px-6">
+        <div className="mx-auto max-w-7xl">
+          <SectionHeading
+            eyebrow="UPCOMING EVENTS"
+            title="注目の海外大会"
+            description="アジアを中心に、これから開催される注目のポーカートーナメントをご紹介します。"
+          />
+          {tournaments.length === 0 ? (
+            <EmptyNotice message="公開中の大会情報はまだありません。" />
+          ) : (
+            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+              {tournaments.slice(0, 6).map((item) => (
+                <TournamentCard key={item.id} item={item} />
+              ))}
+            </div>
+          )}
+          {tournaments.length > 6 && (
+            <div className="mt-8 text-center">
+              <Link
+                href="/events"
+                className="inline-flex min-h-12 items-center justify-center rounded-full border px-7 text-[13px] font-black text-white transition-colors hover:bg-white/5"
+                style={{ borderColor: BORDER }}
+              >
+                大会情報をもっと見る
+              </Link>
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* ─── 6. 特集・海外ポーカーガイド ─── */}
+      <section id="features" className="scroll-mt-24 px-4 py-14 sm:px-6">
+        <div className="mx-auto max-w-7xl">
+          <SectionHeading eyebrow="FEATURES & GUIDES" title="特集・海外ポーカーガイド" />
+          <ArticleBrowser
+            articles={features}
+            categories={categories}
+            limit={6}
+            emptyMessage="公開中の特集記事はまだありません。"
+          />
+        </div>
+      </section>
+
+      {/* ─── 7. 会員限定特典 ─── */}
+      <section id="benefits" className="scroll-mt-24 px-4 py-14 sm:px-6">
+        <div className="mx-auto max-w-7xl">
+          <div
+            className="relative overflow-hidden rounded-[6px] border"
+            style={{ borderColor: "rgba(250,204,21,0.24)", background: "#0F1216" }}
+          >
+            {/* カードスート柄の背景。文字が読めるよう暗い層を重ねる */}
+            <Image
+              src="/images/pattern-card-suits.jpeg"
+              alt=""
+              fill
+              sizes="(max-width: 1024px) 100vw, 1280px"
+              className="object-cover"
+              aria-hidden="true"
+            />
+            <div
+              aria-hidden="true"
+              className="absolute inset-0"
+              style={{
+                background:
+                  "linear-gradient(115deg, rgba(10,12,15,0.94) 0%, rgba(10,12,15,0.86) 45%, rgba(10,12,15,0.72) 100%)",
+              }}
+            />
+            {/* 上辺の細い光 */}
+            <div
+              aria-hidden="true"
+              className="absolute inset-x-0 top-0 h-px"
+              style={{ background: "linear-gradient(90deg, transparent, rgba(250,204,21,0.85), transparent)" }}
+            />
+
+            <div className="relative grid gap-8 p-6 sm:p-10 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:items-center lg:gap-14">
+              <div>
+                <div className="flex items-center gap-3">
+                  <span className="h-px w-8" style={{ background: YELLOW }} aria-hidden="true" />
+                  <p className="text-[10px] font-black tracking-[0.22em]" style={{ color: YELLOW }}>
+                    MEMBER BENEFITS
+                  </p>
+                </div>
+                <h2 className="mt-3 text-[24px] font-black leading-tight text-white sm:text-[32px]">
+                  Poker Banana会員限定特典
+                </h2>
+                <p className="mt-4 max-w-2xl text-[14px] leading-8 text-gray-300">
+                  Poker Banana会員限定の特典をご用意しています。特典を受けるには、プレイ前にマイページへログインし、本サイトからのお申込みが必要です。
+                </p>
+
+                <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+                  <Link
+                    href="/benefits"
+                    className="inline-flex min-h-12 items-center justify-center rounded-full px-7 text-[14px] font-black text-black transition-transform hover:-translate-y-0.5"
+                    style={{ background: YELLOW, boxShadow: "0 10px 30px rgba(250,204,21,0.22)" }}
+                  >
+                    会員限定特典を見る
+                  </Link>
+                  <Link
+                    href="/login"
+                    className="inline-flex min-h-12 items-center justify-center rounded-full border px-7 text-[14px] font-black text-white transition-colors hover:bg-white/5"
+                    style={{ borderColor: "rgba(255,255,255,0.18)" }}
+                  >
+                    マイページにログイン
+                  </Link>
+                </div>
+              </div>
+
+              {/* 注意書き。面で目立たせるのではなく、左の縦線とアイコンで示す */}
+              {/* 仕様: 注意書きは黄色または赤色の枠内に目立つように表示する */}
+              <aside
+                className="rounded-[6px] border-2 p-5 sm:p-6"
+                style={{ borderColor: "rgba(239,68,68,0.55)", background: "rgba(239,68,68,0.07)" }}
+                role="note"
+              >
+                <div className="flex gap-4">
+                  <svg
+                    className="mt-0.5 h-6 w-6 shrink-0"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="#FCA5A5"
+                    strokeWidth="1.8"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M10.3 3.6 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.6a2 2 0 0 0-3.4 0Z" />
+                    <path d="M12 9v4" />
+                    <path d="M12 17h.01" />
+                  </svg>
+                  <div className="min-w-0">
+                    <p className="text-[10px] font-black tracking-[0.2em]" style={{ color: "#FCA5A5" }}>
+                      IMPORTANT
+                    </p>
+                    <p className="mt-2 text-[13px] font-bold leading-7 text-gray-200">
+                      本サイトから事前に申し込まずに店舗で直接プレイした場合、会員限定特典およびポイント付与の対象外となります。
+                    </p>
+                  </div>
+                </div>
+              </aside>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ─── 8. 利用方法 ─── */}
+      <section id="how-it-works" className="scroll-mt-24 px-4 py-14 sm:px-6">
+        <div className="mx-auto max-w-7xl">
+          <SectionHeading eyebrow="HOW IT WORKS" title="会員限定特典とポイントの利用方法" />
+          <ol className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {HOW_IT_WORKS.map((step, index) => (
+              <li
+                key={step}
+                className="flex items-start gap-3 rounded-[6px] border p-4"
+                style={{ borderColor: BORDER, background: "rgba(20,23,28,0.7)" }}
+              >
+                <span
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[13px] font-black text-black"
+                  style={{ background: YELLOW }}
+                >
+                  {index + 1}
+                </span>
+                <span className="pt-1 text-[13px] font-bold leading-6 text-gray-200">{step}</span>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </section>
+
+      {/* ─── 9. マイページでできること ─── */}
+      <section id="mypage" className="scroll-mt-24 px-4 py-14 sm:px-6">
+        <div className="mx-auto max-w-7xl">
+          <SectionHeading eyebrow="YOUR PAGE" title="マイページでできること" />
+          <div className="grid gap-5 sm:grid-cols-3">
+            {MYPAGE_FEATURES.map((item, index) => (
+              <div
+                key={item.title}
+                className="rounded-[6px] border p-5"
+                style={{ borderColor: BORDER, background: "rgba(20,23,28,0.7)" }}
+              >
+                <p className="text-[11px] font-black tracking-[0.16em]" style={{ color: YELLOW }}>
+                  {String(index + 1).padStart(2, "0")}
+                </p>
+                <h3 className="mt-2 text-[16px] font-black text-white">{item.title}</h3>
+                <p className="mt-2 text-[13px] leading-6 text-gray-400">{item.body}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ─── 10. FAQ ─── */}
+      <section id="faq" className="scroll-mt-24 px-4 py-14 sm:px-6">
+        <div className="mx-auto max-w-4xl">
+          <SectionHeading eyebrow="FAQ" title="よくあるご質問" />
+          <div className="space-y-3">
+            {FAQ.map((item, index) => {
+              const open = openFaq === index;
+              return (
+                <div
+                  key={item.q}
+                  className="overflow-hidden rounded-[6px] border"
+                  style={{ borderColor: BORDER, background: "rgba(20,23,28,0.7)" }}
+                >
+                  <button
+                    type="button"
+                    aria-expanded={open}
+                    onClick={() => setOpenFaq(open ? null : index)}
+                    className="flex w-full items-start justify-between gap-4 p-4 text-left"
+                  >
+                    <span className="text-[14px] font-black leading-6 text-white">{item.q}</span>
+                    <span
+                      className="shrink-0 text-[18px] font-black leading-6"
+                      style={{ color: YELLOW }}
+                      aria-hidden="true"
+                    >
+                      {open ? "−" : "＋"}
+                    </span>
+                  </button>
+                  {open && (
+                    <p className="border-t px-4 py-4 text-[13px] leading-7 text-gray-300" style={{ borderColor: BORDER }}>
+                      {item.a}
+                    </p>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      {/* ─── 11. フッター ─── */}
+      <SiteFooter />
+    </div>
+  );
+}

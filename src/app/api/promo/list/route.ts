@@ -69,7 +69,7 @@ export async function GET() {
       id: r.id,
       playerId: r.playerId,
       promotionId: r.promotionId,
-      promotionTitle: r.promotion?.title ?? "従来のプロモ申込",
+      promotionTitle: r.promotion?.title ?? "従来の特典申込",
       promotionVenue: r.promotion
         ? venueLabel(r.promotion.targetAllRooms, r.promotion.targetRoomIds)
         : "会場未設定",
@@ -112,7 +112,7 @@ export async function GET() {
     return NextResponse.json({ records, promotions: promotionRecords });
   } catch (error) {
     return NextResponse.json(
-      { error: "プロモ申込一覧の取得に失敗しました" },
+      { error: "特典申込一覧の取得に失敗しました" },
       { status: dashboardApiErrorStatus(error) },
     );
   }

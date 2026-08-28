@@ -114,12 +114,12 @@ export default function PlayerRoomDetailPage() {
         )}
       </div>
 
-      {/* プロモ一覧 */}
+      {/* 特典一覧 */}
       <section className="mt-6 pb-10">
         <p className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>
-          PROMOTIONS
+          MEMBER BENEFITS
         </p>
-        <h2 className="mt-1 text-[20px] font-black">この店舗で参加できるプロモ</h2>
+        <h2 className="mt-1 text-[20px] font-black">この店舗で参加できる特典</h2>
 
         {promos === null && (
           <div className="mt-4 space-y-3">
@@ -130,7 +130,7 @@ export default function PlayerRoomDetailPage() {
         )}
 
         {promos !== null && promos.length === 0 && (
-          <p className="mt-4 text-[13px] font-bold opacity-60">この店舗で参加できるプロモは現在ありません。</p>
+          <p className="mt-4 text-[13px] font-bold opacity-60">この店舗で参加できる特典は現在ありません。</p>
         )}
 
         {promos !== null && promos.length > 0 && (

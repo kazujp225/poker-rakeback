@@ -1,0 +1,117 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { LanguageMenu } from "@/components/language-menu";
+import { SITE_NAV } from "@/components/top/site-nav";
+import { BrandLogo } from "@/components/brand-logo";
+
+// 公開サイトの共通ヘッダー。
+// スマートフォンではロゴ・ログイン・新規登録だけを出し、
+// その他のメニューはメニューボタン内に収納する。
+
+const YELLOW = "#FACC15";
+const BORDER = "rgba(255,255,255,0.10)";
+
+export function SiteHeader() {
+  const pathname = usePathname();
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  const isCurrent = (href: string) => {
+    const path = href.split("?")[0];
+    if (path === "/") return pathname === "/";
+    return pathname.startsWith(path);
+  };
+
+  return (
+    <header
+      className="sticky top-0 z-40 border-b backdrop-blur"
+      style={{ borderColor: BORDER, background: "rgba(11,14,17,0.92)" }}
+    >
+      <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-3 sm:px-6">
+        {/* ロゴ */}
+        <Link href="/" className="flex shrink-0 items-center gap-2" aria-label="Poker Banana ホーム">
+          <BrandLogo size={36} priority />
+          <span className="text-[15px] font-black tracking-[0.04em] text-white">POKER BANANA</span>
+        </Link>
+
+        {/* 中央メニュー（PCのみ） */}
+        {/* 中央メニュー。狭い画面ではメニューボタンに収納する（スマホ向け）。
+            中間幅では文字を詰め、はみ出す場合だけ横スクロールさせて全項目に届くようにする。 */}
+        <nav
+          className="ml-3 hidden min-w-0 flex-1 items-center gap-0.5 overflow-x-auto md:flex lg:ml-4 lg:gap-1"
+          aria-label="サイトメニュー"
+        >
+          {SITE_NAV.map((item) => (
+            <Link
+              key={item.label}
+              href={item.href}
+              aria-current={isCurrent(item.href) ? "page" : undefined}
+              className="whitespace-nowrap rounded-full px-2 py-2 text-[12px] font-bold transition-colors hover:bg-white/5 hover:text-white lg:px-3 lg:text-[13px]"
+              style={{ color: isCurrent(item.href) ? "#FFFFFF" : "#9CA3AF" }}
+            >
+              {item.label}
+            </Link>
+          ))}
+        </nav>
+
+        <div className="ml-auto flex items-center gap-2">
+          <div className="hidden sm:block">
+            <LanguageMenu />
+          </div>
+          <Link
+            href="/login"
+            className="whitespace-nowrap rounded-full border px-4 py-2 text-[13px] font-bold text-white transition-colors hover:bg-white/5"
+            style={{ borderColor: BORDER }}
+          >
+            ログイン
+          </Link>
+          <Link
+            href="/signup"
+            className="whitespace-nowrap rounded-full px-4 py-2 text-[13px] font-black text-black transition-transform hover:-translate-y-0.5"
+            style={{ background: YELLOW }}
+          >
+            新規登録
+          </Link>
+          <button
+            type="button"
+            onClick={() => setMenuOpen((v) => !v)}
+            aria-expanded={menuOpen}
+            aria-label="メニュー"
+            className="flex h-10 w-10 items-center justify-center rounded-[6px] border text-white md:hidden"
+            style={{ borderColor: BORDER }}
+          >
+            <span className="text-[16px]" aria-hidden="true">
+              {menuOpen ? "×" : "≡"}
+            </span>
+          </button>
+        </div>
+      </div>
+
+      {/* モバイルのメニュー */}
+      {menuOpen && (
+        <nav
+          className="border-t px-4 pb-4 pt-2 md:hidden"
+          style={{ borderColor: BORDER }}
+          aria-label="サイトメニュー"
+        >
+          {SITE_NAV.map((item) => (
+            <Link
+              key={item.label}
+              href={item.href}
+              onClick={() => setMenuOpen(false)}
+              className="block rounded-[6px] px-3 py-3 text-[14px] font-bold transition-colors hover:bg-white/5"
+              style={{ color: isCurrent(item.href) ? "#FFFFFF" : "#9CA3AF" }}
+            >
+              {item.label}
+            </Link>
+          ))}
+          <div className="mt-2 border-t pt-3 sm:hidden" style={{ borderColor: BORDER }}>
+            <LanguageMenu />
+          </div>
+        </nav>
+      )}
+    </header>
+  );
+}

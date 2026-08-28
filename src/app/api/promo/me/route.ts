@@ -97,7 +97,7 @@ export async function GET(req: NextRequest) {
     const applications = apps.map((app) => ({
       id: app.id,
       promotionId: app.promotionId,
-      promotionTitle: app.promotion?.title ?? "プロモーション申込",
+      promotionTitle: app.promotion?.title ?? "会員限定特典申込",
       promotionSummary: app.promotion?.summary ?? null,
       promotionBody: app.promotion?.body ?? null,
       promotionImageUrl: app.promotion?.imageUrl ?? null,
