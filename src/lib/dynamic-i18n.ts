@@ -103,9 +103,8 @@ export function applyUntranslatedFallback(locale: Locale, value: string, matched
   ) return value;
   const hasResidual = matched ? hasLocaleResidual(locale, value) : hasJapaneseText(value);
   if (!hasResidual) return value;
-  const leading = value.match(/^\s*/)?.[0] ?? "";
-  const trailing = value.match(/\s*$/)?.[0] ?? "";
-  return `${leading}${untranslatedDynamicTarget(locale, value.trim())}${trailing}`;
+  // 翻訳がない場合は元の日本語テキストをそのまま表示する
+  return value;
 }
 
 export function parseDynamicTranslations(value: unknown): DynamicTranslationBundle | null {
@@ -129,7 +128,8 @@ export function resolveDynamicField(
   const translated = bundle?.source[field] === original ? bundle[locale][field] : null;
   if (isValidDynamicTarget(locale, original, translated)) return trustLocalizedTarget(locale, translated);
   if (!hasJapaneseText(original)) return original;
-  return trustLocalizedTarget(locale, untranslatedDynamicTarget(locale, original));
+  // 翻訳がない場合は日本語のオリジナルテキストをそのまま表示する
+  return original;
 }
 
 export function resolveDynamicFields(
