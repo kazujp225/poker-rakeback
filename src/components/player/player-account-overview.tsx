@@ -220,7 +220,7 @@ export function PlayerAccountOverview() {
       <div className="mb-8">
         <span
           className="inline-block rounded-full px-3 py-1 text-[10px] font-black tracking-[0.16em]"
-          style={{ background: PINK, color: "#FFF8F6" }}
+          style={{ background: PINK, color: DARK }}
         >
           MY PAGE
         </span>
@@ -238,7 +238,7 @@ export function PlayerAccountOverview() {
           target="_blank"
           rel="noopener noreferrer"
           className="mt-5 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full border-2 px-6 text-[14px] font-black tracking-[0.04em] shadow-[0_10px_30px_rgba(232,25,44,0.28)] transition-all hover:-translate-y-0.5 hover:brightness-110 sm:w-auto"
-          style={{ borderColor: PINK, background: PINK, color: "#FFF8F6" }}
+          style={{ borderColor: PINK, background: PINK, color: DARK }}
         >
           <span aria-hidden="true" className="text-[17px]">✉</span>
           LINEでお問い合わせ

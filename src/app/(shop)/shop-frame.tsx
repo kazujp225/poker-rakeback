@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef, useTransition } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@/lib/hooks/use-auth";
-import { INK, PINK, BORDER, inputCls } from "@/lib/theme";
+import { INK, PINK, BORDER, inputCls, DARK } from "@/lib/theme";
 import { AppFrame, UnauthenticatedMessage } from "@/components/app-frame";
 import {
   changeShopStaffPassword,
@@ -275,7 +275,7 @@ function ForceChangePasswordForm({
           <button
             type="submit"
             className="w-full rounded-full border-2 py-3 text-[14px] font-bold transition-opacity hover:opacity-80 disabled:opacity-40"
-            style={{ borderColor: BORDER, background: PINK, color: "#FFF8F6" }}
+            style={{ borderColor: BORDER, background: PINK, color: DARK }}
             disabled={isPending}
           >
             {isPending ? "変更中..." : "パスワードを変更する"}

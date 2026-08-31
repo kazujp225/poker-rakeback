@@ -7,7 +7,7 @@ import { PlayerRoomScroller } from "@/components/player/player-room-scroller";
 import { useI18n } from "@/lib/i18n";
 import { useMockStore } from "@/lib/mock-store/provider";
 import type { Promotion } from "@/lib/mock-store/types";
-import { BORDER, INK, PINK, SURFACE_MUTED, headingEn } from "@/lib/theme";
+import { BORDER, INK, PINK, SURFACE_MUTED, headingEn, DARK } from "@/lib/theme";
 
 // プレイヤーホームの表示枠は管理者が編集・追加できるマスタ（/api/content/sections）。
 // hero(最上部)は別枠として上部に出すため、名前付きセクションからは除外する。
@@ -147,7 +147,7 @@ function PromotionCard({
           <div className="flex items-center justify-between gap-3">
             <span
               className="rounded-full px-2.5 py-1 text-[9px] font-black tracking-[0.12em]"
-              style={{ background: PINK, color: "#FFF8F6" }}
+              style={{ background: PINK, color: DARK }}
             >
               {label}
             </span>

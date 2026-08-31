@@ -26,6 +26,10 @@ function fmt(n: number): string {
 
 const STYLES = `
 .ec-wrap { background:#f4f6f8; min-height:100vh; color:#1a1d23; }
+/* globals.css の h1..h4 は「色を明示指定」しているため、.ec-wrap の継承色では勝てず
+   ダークテーマ用の白文字(#FFF8F6)のままになる。この画面は明るい背景なので
+   見出しが白背景に白文字となって読めなくなる。ここで明示的に上書きする。 */
+.ec-wrap h1, .ec-wrap h2, .ec-wrap h3, .ec-wrap h4 { color:#1a1d23; }
 .ec-inner { max-width:920px; margin:0 auto; padding:28px 16px 200px; }
 .ec-h1 { font-size:25px; font-weight:900; margin:0; letter-spacing:.01em; }
 .ec-lead { color:#34383f; margin-top:10px; font-size:14.5px; font-weight:600; line-height:1.75; }

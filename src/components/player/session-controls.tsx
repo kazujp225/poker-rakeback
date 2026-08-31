@@ -3,7 +3,7 @@
 import { useServerAction } from "@/lib/hooks/use-server-action";
 import { startSession, endSession } from "@/lib/actions/sessions";
 import { toast } from "@/components/ui/toaster";
-import { PINK, BORDER, INK } from "@/lib/theme";
+import { PINK, BORDER, INK, DARK } from "@/lib/theme";
 
 interface SessionControlsProps {
   sessionId?: string;
@@ -65,7 +65,7 @@ export function SessionControls({ sessionId, roomId, tableId, onSuccess }: Sessi
       onClick={handleStart}
       disabled={isLoading || !roomId || !tableId}
       className="w-full rounded-full border px-6 py-4 text-[15px] font-bold transition-opacity hover:opacity-80 disabled:opacity-50"
-      style={{ borderColor: BORDER, background: PINK, color: "#FFF8F6" }}
+      style={{ borderColor: BORDER, background: PINK, color: DARK }}
     >
       {isStarting ? "処理中..." : "稼働を開始する"}
     </button>

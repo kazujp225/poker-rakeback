@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useMockStore } from "@/lib/mock-store/provider";
-import { INK, PINK, SURFACE_MUTED, BORDER, inputCls } from "@/lib/theme";
+import { INK, PINK, SURFACE_MUTED, BORDER, inputCls, DARK } from "@/lib/theme";
 import { toast } from "@/components/ui/toaster";
 import { validateImageFile } from "@/lib/utils/file-validation";
 import { zAlphaUpper, zIsoDate } from "@/lib/validations/common";
@@ -286,7 +286,7 @@ export function Tier2Card({
             type="submit"
             disabled={submitting}
             className="w-full rounded-full border-2 px-6 py-4 text-[15px] font-bold transition-opacity hover:opacity-80 disabled:opacity-40"
-            style={{ borderColor: BORDER, background: PINK, color: "#FFF8F6" }}
+            style={{ borderColor: BORDER, background: PINK, color: DARK }}
           >
             {submitting ? "送信中..." : "特典申込を送信する"}
           </button>

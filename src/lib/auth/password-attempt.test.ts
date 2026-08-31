@@ -144,18 +144,41 @@ describe("trusted login client IP", () => {
     ["空", { "cf-connecting-ip": "" }],
     ["invalid", { "cf-connecting-ip": "not-an-ip" }],
     ["複数", { "cf-connecting-ip": "203.0.113.1, 203.0.113.2" }],
-  ])("productionの%s CFはvalid XFFがあってもCredentialsSigninへ閉じる", (_case, headers) => {
+  ])(
+    "productionの%s CFはXFF末尾へフォールバックする（Cloudflare非経由の本番でログイン不能にしない）",
+    (_case, headers) => {
+      vi.stubEnv("NODE_ENV", "production")
+
+      expect(
+        parseTrustedClientIp(
+          new Request("https://example.com", {
+            headers: {
+              ...headers,
+              "x-forwarded-for": "198.51.100.20",
+            },
+          }),
+        ),
+      ).toBe("198.51.100.20")
+    },
+  )
+
+  test("productionのXFFはクライアント偽装分を捨て、プロキシが追記した末尾を採用する", () => {
+    vi.stubEnv("NODE_ENV", "production")
+
+    expect(
+      parseTrustedClientIp(
+        new Request("https://example.com", {
+          headers: { "x-forwarded-for": "1.1.1.1, 203.0.113.9" },
+        }),
+      ),
+    ).toBe("203.0.113.9")
+  })
+
+  test("productionでプロキシ由来のヘッダが皆無ならfail closedのままにする", () => {
     vi.stubEnv("NODE_ENV", "production")
 
     expect(() =>
-      parseTrustedClientIp(
-        new Request("https://example.com", {
-          headers: {
-            ...headers,
-            "x-forwarded-for": "198.51.100.20",
-          },
-        }),
-      ),
+      parseTrustedClientIp(new Request("https://example.com")),
     ).toThrow(CredentialsSignin)
   })
 
@@ -166,11 +189,12 @@ describe("trusted login client IP", () => {
     ],
     [
       { "cf-connecting-ip": "bad", "x-forwarded-for": "203.0.113.5, 198.51.100.2" },
-      "203.0.113.5",
+      "198.51.100.2",
     ],
-    [{ "x-forwarded-for": "bad, 203.0.113.5" }, "127.0.0.1"],
+    [{ "x-forwarded-for": "bad, 203.0.113.5" }, "203.0.113.5"],
+    [{ "x-real-ip": "198.51.100.7" }, "198.51.100.7"],
     [{}, "127.0.0.1"],
-  ] as const)("dev/testはCF→XFF first valid→loopbackへ限定fallbackする", (headers, expected) => {
+  ] as const)("dev/testはCF→XFF末尾→x-real-ip→loopbackへfallbackする", (headers, expected) => {
     vi.stubEnv("NODE_ENV", "test")
     expect(
       parseTrustedClientIp(new Request("https://example.com", { headers })),

@@ -7,7 +7,7 @@ import { signIn, getSession } from "next-auth/react";
 import { useMockStore } from "@/lib/mock-store/provider";
 import { GoogleButton } from "@/components/auth/google-button";
 import { toast } from "@/components/ui/toaster";
-import { INK, PINK, SURFACE_MUTED, headingEn, BORDER, SURFACE_SECONDARY } from "@/lib/theme";
+import { INK, PINK, SURFACE_MUTED, headingEn, BORDER, SURFACE_SECONDARY, DARK } from "@/lib/theme";
 import type { Role } from "@/lib/types/role";
 import { useI18n } from "@/lib/i18n";
 import { LanguageMenu } from "@/components/language-menu";
@@ -41,6 +41,14 @@ const ROLE_REDIRECT: Record<Role, string> = {
   admin: "/admin/dashboard",
   shop_staff: "/shop/dashboard",
 };
+
+// デモ即ログインは本番では絶対に使えない。
+// サーバー側の認証は NODE_ENV=production のときデモ経路を無効化し、
+// さらに固定デモメール(LOCAL_DEMO_USERS)を常に拒否する（監査 I-02）。
+// UIだけ残すと「パスワード文字列の露出」と「押しても必ず失敗するボタン」に
+// なるため、本番ビルドでは丸ごと出さない。
+// NODE_ENV はビルド時にインライン化されるので、本番ビルドでは常に false になる。
+const SHOW_DEMO_ACCOUNTS = process.env.NODE_ENV !== "production";
 
 export default function LoginPage() {
   return (
@@ -229,7 +237,7 @@ function LoginPageInner() {
                 type="submit"
                 disabled={loading}
                 className="flex h-12 w-full items-center justify-center rounded-full border text-[13px] font-black tracking-[0.1em] transition-colors disabled:opacity-50"
-                style={{ background: PINK, color: "#FFF8F6", borderColor: BORDER }}
+                style={{ background: PINK, color: DARK, borderColor: BORDER }}
               >
                 {loading ? (locale === "en" ? "LOGGING IN..." : "ログイン中...") : t("login").toUpperCase()}
               </button>
@@ -249,6 +257,7 @@ function LoginPageInner() {
           <GoogleButton />
         </div>
 
+        {SHOW_DEMO_ACCOUNTS && (
         <div className="mb-4">
           <div className="mb-3 text-[11px] font-bold" style={{ color: INK, opacity: 0.5 }}>
             {t("demo_accounts_desc")}
@@ -288,6 +297,7 @@ function LoginPageInner() {
             ))}
           </div>
         </div>
+        )}
 
         {/* Sign up CTA */}
         <div
@@ -301,7 +311,7 @@ function LoginPageInner() {
           <Link
             href="/signup"
             className="mt-4 inline-flex h-12 items-center justify-center rounded-full border px-8 text-[13px] font-black tracking-[0.1em] transition-colors"
-            style={{ background: PINK, color: "#FFF8F6", borderColor: BORDER }}
+            style={{ background: PINK, color: DARK, borderColor: BORDER }}
           >
             {locale === "en" ? "SIGN UP" : "新規登録"}
           </Link>

@@ -9,13 +9,7 @@ import {
   getPlayerWallet,
 } from "@/lib/actions/point-payments";
 import { toast } from "@/components/ui/toaster";
-import {
-  BORDER,
-  INK,
-  PINK,
-  SURFACE_MUTED,
-  headingEn,
-} from "@/lib/theme";
+import { BORDER, INK, PINK, SURFACE_MUTED, headingEn, DARK } from "@/lib/theme";
 
 type Wallet = {
   balance: number;
@@ -370,7 +364,7 @@ export default function PlayerPayPage() {
             type="button"
             onClick={() => void loadWallet(true)}
             className="mt-5 h-11 rounded-full px-6 text-[12px] font-black"
-            style={{ background: PINK, color: "#FFF8F6" }}
+            style={{ background: PINK, color: DARK }}
           >
             もう一度読み込む
           </button>

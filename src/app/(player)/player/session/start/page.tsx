@@ -12,7 +12,7 @@ import {
   reportSeatConflict,
   type PlayerOccupiedSeat,
 } from "@/lib/actions/sessions";
-import { INK, PINK, headingEn, BORDER, inputCls } from "@/lib/theme";
+import { INK, PINK, headingEn, BORDER, inputCls, DARK } from "@/lib/theme";
 import { SeatMap } from "@/components/ui/seat-map";
 import { toast } from "@/components/ui/toaster";
 import { Modal } from "@/components/ui/modal";
@@ -462,7 +462,7 @@ export default function SessionStartPage() {
             type="submit"
             disabled={isSubmitting || !selectedRate}
             className="w-full rounded-full border-2 px-6 py-4 text-[15px] font-bold transition-opacity hover:opacity-80 disabled:opacity-50"
-            style={{ borderColor: BORDER, background: PINK, color: "#FFF8F6" }}
+            style={{ borderColor: BORDER, background: PINK, color: DARK }}
           >
             {isSubmitting ? "処理中..." : "稼働を開始する"}
           </button>
@@ -490,7 +490,7 @@ export default function SessionStartPage() {
             <button
               type="button"
               className="rounded-full border px-6 py-2.5 text-[13px] font-black disabled:opacity-50"
-              style={{ borderColor: BORDER, background: PINK, color: "#FFF8F6" }}
+              style={{ borderColor: BORDER, background: PINK, color: DARK }}
               onClick={executeStartSession}
               disabled={isSubmitting}
             >
@@ -595,7 +595,7 @@ export default function SessionStartPage() {
               <button
                 type="button"
                 className="rounded-full border px-5 py-2 text-[13px] font-bold"
-                style={{ borderColor: BORDER, background: PINK, color: "#FFF8F6" }}
+                style={{ borderColor: BORDER, background: PINK, color: DARK }}
                 onClick={() => router.push("/player/session/active")}
               >
                 自分の稼働を確認
@@ -615,7 +615,7 @@ export default function SessionStartPage() {
               <button
                 type="button"
                 className="rounded-full border px-5 py-2 text-[13px] font-bold disabled:opacity-50"
-                style={{ borderColor: BORDER, background: PINK, color: "#FFF8F6" }}
+                style={{ borderColor: BORDER, background: PINK, color: DARK }}
                 onClick={submitConflictReport}
                 disabled={isReportingConflict || !!conflictTarget?.conflictReported}
               >

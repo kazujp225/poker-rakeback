@@ -9,7 +9,7 @@ import {
   getPlayerSessionHistory,
   requestSessionEndCorrection,
 } from "@/lib/actions/sessions";
-import { INK, PINK, SURFACE_MUTED, headingEn, BORDER, inputCls } from "@/lib/theme";
+import { INK, PINK, SURFACE_MUTED, headingEn, BORDER, inputCls, DARK } from "@/lib/theme";
 import { Modal } from "@/components/ui/modal";
 import { toast } from "@/components/ui/toaster";
 import { LineContactCta } from "@/components/line-contact-cta";
@@ -150,7 +150,7 @@ export default function SessionIndexPage() {
           <div className="flex items-center justify-between mb-3">
             <span
               className="inline-block rounded-full px-3 py-1 text-[11px] font-black tracking-[0.18em]"
-              style={{ background: PINK, color: "#FFF8F6" }}
+              style={{ background: PINK, color: DARK }}
             >
               {active.status === "active" ? "ACTIVE" : "BREAK"}
             </span>
@@ -163,7 +163,7 @@ export default function SessionIndexPage() {
           <Link href="/player/session/active">
             <button
               className="rounded-full border-2 px-6 py-3 text-[14px] font-bold transition-opacity hover:opacity-80"
-              style={{ borderColor: BORDER, background: PINK, color: "#FFF8F6" }}
+              style={{ borderColor: BORDER, background: PINK, color: DARK }}
             >
               稼働画面へ
             </button>
@@ -184,7 +184,7 @@ export default function SessionIndexPage() {
         <Link href="/player/session/start">
           <button
             className="rounded-full border-2 px-6 py-3 text-[14px] font-bold transition-opacity hover:opacity-80 disabled:opacity-40"
-            style={{ borderColor: BORDER, background: PINK, color: "#FFF8F6" }}
+            style={{ borderColor: BORDER, background: PINK, color: DARK }}
             disabled={!!active}
           >
             新しい稼働を開始
@@ -305,7 +305,7 @@ export default function SessionIndexPage() {
             <button
               type="button"
               className="rounded-full border px-5 py-2 text-[13px] font-bold disabled:opacity-50"
-              style={{ borderColor: BORDER, background: PINK, color: "#FFF8F6" }}
+              style={{ borderColor: BORDER, background: PINK, color: DARK }}
               onClick={submitCorrectionRequest}
               disabled={isSubmittingCorrection || !requestedStartAt || !requestedEndAt}
             >

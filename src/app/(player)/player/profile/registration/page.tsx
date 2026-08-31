@@ -11,7 +11,7 @@ import { registerPlayerCard } from "@/lib/actions/player-cards";
 import { completeInitialRegistration, getMyPlayerProfile } from "@/lib/actions/players";
 import { changePlayerPassword } from "@/lib/actions/auth";
 import { getApprovedRoomsForPlayer } from "@/lib/actions/sessions";
-import { BORDER, INK, PINK, SURFACE_MUTED, inputCls } from "@/lib/theme";
+import { BORDER, INK, PINK, SURFACE_MUTED, inputCls, DARK } from "@/lib/theme";
 
 export default function RegistrationInfoPage() {
   const { state, setState } = useMockStore();
@@ -314,7 +314,7 @@ export default function RegistrationInfoPage() {
               type="submit"
               disabled={initialSaving}
               className="rounded-full border px-6 py-3 text-[13px] font-black tracking-[0.08em] disabled:opacity-50"
-              style={{ background: PINK, color: "#FFF8F6", borderColor: BORDER }}
+              style={{ background: PINK, color: DARK, borderColor: BORDER }}
             >
               {initialSaving ? "保存中..." : initialRegistrationComplete ? "更新" : "保存して次へ"}
             </button>

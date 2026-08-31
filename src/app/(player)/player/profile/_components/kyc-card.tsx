@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { INK, PINK, SURFACE_MUTED, SURFACE_TRANSPARENT, BORDER } from "@/lib/theme";
+import { INK, PINK, SURFACE_MUTED, SURFACE_TRANSPARENT, BORDER, DARK } from "@/lib/theme";
 import { toast } from "@/components/ui/toaster";
 import { validateImageFile } from "@/lib/utils/file-validation";
 import type { KycVerification } from "@/lib/mock-store/types";
@@ -198,7 +198,7 @@ export function KycCard({
             type="submit"
             disabled={uploading}
             className="w-full rounded-full border-2 px-6 py-4 text-[15px] font-bold transition-opacity hover:opacity-80 disabled:opacity-40"
-            style={{ borderColor: BORDER, background: PINK, color: "#FFF8F6" }}
+            style={{ borderColor: BORDER, background: PINK, color: DARK }}
           >
             {uploading ? "アップロード中..." : "本人確認書類を提出する"}
           </button>

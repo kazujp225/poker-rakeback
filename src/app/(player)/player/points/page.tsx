@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
 import { getPlayerPointsSummary, getPointHistory } from "@/lib/actions/points";
-import { INK, PINK, SURFACE_MUTED, headingEn, BORDER } from "@/lib/theme";
+import { INK, PINK, SURFACE_MUTED, headingEn, BORDER, DARK } from "@/lib/theme";
 import { StatusPill } from "@/components/ui/status-pill";
 import { LineContactCta } from "@/components/line-contact-cta";
 
@@ -179,7 +179,7 @@ export default function PointsPage() {
           <div>
             <span
               className="inline-block rounded-full px-3 py-1 text-[10px] font-black tracking-[0.18em]"
-              style={{ background: PINK, color: "#FFF8F6" }}
+              style={{ background: PINK, color: DARK }}
             >
               POINTS
             </span>
@@ -193,7 +193,7 @@ export default function PointsPage() {
           <Link
             href="/player/pay"
             className="inline-flex h-11 items-center justify-center rounded-full border px-6 text-[12px] font-black tracking-[0.08em]"
-            style={{ background: PINK, color: "#FFF8F6", borderColor: BORDER }}
+            style={{ background: PINK, color: DARK, borderColor: BORDER }}
           >
             QRでポイントを使う
           </Link>
@@ -243,7 +243,7 @@ export default function PointsPage() {
         <div className="mb-4">
           <span
             className="inline-block rounded-full px-3 py-1 text-[10px] font-black tracking-[0.18em]"
-            style={{ background: PINK, color: "#FFF8F6" }}
+            style={{ background: PINK, color: DARK }}
           >
             HISTORY
           </span>
@@ -282,7 +282,7 @@ export default function PointsPage() {
                         {e.entryType === "grant" && (
                           <span
                             className="inline-block rounded-full px-2 py-0.5 text-[9px] font-black tracking-[0.1em]"
-                            style={{ background: PINK, color: "#FFF8F6" }}
+                            style={{ background: PINK, color: DARK }}
                           >
                             PLAY
                           </span>

@@ -169,7 +169,7 @@ export default function ActiveSessionPage() {
           <Link href="/player/session/start">
             <button
               className="rounded-full border-2 px-6 py-3 text-[14px] font-bold transition-opacity hover:opacity-80"
-              style={{ borderColor: BORDER, background: PINK, color: "#FFF8F6" }}
+              style={{ borderColor: BORDER, background: PINK, color: DARK }}
             >
               稼働を開始する
             </button>
@@ -304,7 +304,7 @@ export default function ActiveSessionPage() {
                 style={
                   isBreak
                     ? { background: DARK, color: SURFACE_MUTED }
-                    : { background: PINK, color: "#FFF8F6" }
+                    : { background: PINK, color: DARK }
                 }
               >
                 {isBreak ? "BREAK" : "ACTIVE"}
@@ -348,7 +348,7 @@ export default function ActiveSessionPage() {
           {isBreak ? (
             <button
               className="w-full rounded-full border-2 px-6 py-4 text-[15px] font-bold transition-opacity hover:opacity-80 disabled:opacity-50"
-              style={{ borderColor: BORDER, background: PINK, color: "#FFF8F6" }}
+              style={{ borderColor: BORDER, background: PINK, color: DARK }}
               onClick={onResume}
               disabled={isActing}
             >
@@ -443,7 +443,7 @@ export default function ActiveSessionPage() {
             </button>
             <button
               className="rounded-full border px-5 py-2 text-[13px] font-bold disabled:opacity-50"
-              style={{ borderColor: BORDER, background: PINK, color: "#FFF8F6" }}
+              style={{ borderColor: BORDER, background: PINK, color: DARK }}
               onClick={onEndRequest}
               disabled={isActing || !requestedStartAt || !requestedEndAt}
             >
@@ -546,7 +546,7 @@ function SeatMoveModal({
           </button>
           <button
             className="rounded-full border px-5 py-2 text-[13px] font-bold transition-opacity hover:opacity-80"
-            style={{ borderColor: BORDER, background: PINK, color: "#FFF8F6" }}
+            style={{ borderColor: BORDER, background: PINK, color: DARK }}
             onClick={() => onSubmit(seat)}
           >
             確定
@@ -643,7 +643,7 @@ function TransferModal({
           </button>
           <button
             className="rounded-full border px-5 py-2 text-[13px] font-bold transition-opacity hover:opacity-80"
-            style={{ borderColor: BORDER, background: PINK, color: "#FFF8F6" }}
+            style={{ borderColor: BORDER, background: PINK, color: DARK }}
             disabled={!tableId || !selectedRate || seat < 1}
             onClick={() => {
               if (!selectedRate) return;

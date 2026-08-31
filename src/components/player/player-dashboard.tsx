@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { getActiveSessionWithDetails } from "@/lib/actions/sessions";
 import { getPlayerPointsSummary } from "@/lib/actions/points";
 import { SessionControls } from "./session-controls";
-import { INK, PINK, SURFACE_MUTED, BORDER, headingEn } from "@/lib/theme";
+import { INK, PINK, SURFACE_MUTED, BORDER, headingEn, DARK } from "@/lib/theme";
 
 // Prismaの戻り値の型を簡略化して定義するか、Anyで受ける
 type SessionDetails = any;
@@ -118,7 +118,7 @@ export function PlayerDashboard({ playerId }: { playerId: string }) {
         >
           <span
             className="inline-block rounded-full px-2.5 py-0.5 text-[9px] font-black tracking-[0.14em] mb-3"
-            style={{ background: PINK, color: "#FFF8F6" }}
+            style={{ background: PINK, color: DARK }}
           >
             通常
           </span>

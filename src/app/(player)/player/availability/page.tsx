@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useSession } from "next-auth/react";
 import { getActiveCountries } from "@/lib/actions/sessions";
 import { getMyUnapprovedAllocations } from "@/lib/actions/points";
-import { INK, PINK, headingEn, BORDER, inputCls } from "@/lib/theme";
+import { INK, PINK, headingEn, BORDER, inputCls, DARK } from "@/lib/theme";
 import { useI18n } from "@/lib/i18n";
 import { toast } from "@/components/ui/toaster";
 import { updateMyPromoApplicationSchedule } from "@/lib/actions/promo-applications";
@@ -135,7 +135,7 @@ export default function AvailabilityPage() {
         <div className="mb-8">
           <span
             className="inline-block rounded-full px-3 py-1 text-[10px] font-black tracking-[0.18em]"
-            style={{ background: PINK, color: "#FFF8F6" }}
+            style={{ background: PINK, color: DARK }}
           >
             {copy.scheduleLabel}
           </span>

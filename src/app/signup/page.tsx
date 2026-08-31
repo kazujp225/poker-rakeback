@@ -358,7 +358,7 @@ export default function SignupPage() {
               type="submit"
               disabled={loading}
               className="min-h-12 px-8 inline-flex items-center justify-center rounded-full border text-[11px] font-black tracking-[0.1em] transition-colors focus-visible:outline-none focus-visible:ring-2 disabled:opacity-50"
-              style={{ background: PINK, color: "#FFF8F6", borderColor: BORDER }}
+              style={{ background: PINK, color: DARK, borderColor: BORDER }}
             >
               {loading ? "認証メールを送信中..." : "認証メールを送信"}
             </button>

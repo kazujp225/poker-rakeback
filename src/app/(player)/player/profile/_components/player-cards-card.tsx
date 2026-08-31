@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { useMockStore } from "@/lib/mock-store/provider";
-import { INK, PINK, BORDER, inputCls } from "@/lib/theme";
+import { INK, PINK, BORDER, inputCls, DARK } from "@/lib/theme";
 import { toast } from "@/components/ui/toaster";
 import { zCardNumber } from "@/lib/validations/common";
 import { getPlayerCardForRoom } from "@/lib/mock-store/selectors";
@@ -103,7 +103,7 @@ function PlayerCardRow({
         />
         <button
           className="shrink-0 rounded-full border px-4 py-2.5 text-[12px] font-bold transition-opacity hover:opacity-80 disabled:opacity-40"
-          style={{ borderColor: BORDER, background: PINK, color: "#FFF8F6" }}
+          style={{ borderColor: BORDER, background: PINK, color: DARK }}
           onClick={() => {
             const parsed = zCardNumber.safeParse(cardNumber);
             if (!parsed.success) {
