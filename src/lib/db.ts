@@ -2,22 +2,86 @@ import { PrismaClient } from "@/generated/prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
 import pg from "pg";
 
-const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient };
+const globalForPrisma = globalThis as unknown as {
+  prisma?: PrismaClient;
+  prismaDisconnectPromise?: Promise<void>;
+  prismaShutdownStarted?: boolean;
+};
+const MAX_POOL_SIZE = 20;
+const ALLOWED_DATABASE_URL_PARAMETERS = new Set(["schema", "sslmode"]);
+const LOCAL_DATABASE_HOSTS = new Set(["localhost", "127.0.0.1", "::1"]);
+const SAFE_SSL_MODES = new Set(["require", "verify-ca", "verify-full"]);
+const UNSAFE_SSL_MODES = new Set(["disable", "no-verify", "prefer", "allow"]);
 
-function getSslConfig(connectionString: string) {
-  try {
-    const { hostname, searchParams } = new URL(connectionString);
-    const sslMode = searchParams.get("sslmode");
-    const isLocal = ["localhost", "127.0.0.1", "::1"].includes(hostname);
-
-    if (sslMode === "disable" || (isLocal && !sslMode)) {
-      return false;
-    }
-  } catch {
-    // PostgreSQL will provide the actionable connection-string error.
+function getPoolMax(): number {
+  const rawValue = process.env.DB_POOL_MAX ?? "8";
+  if (!/^[1-9]\d*$/.test(rawValue)) {
+    throw new Error("DB_POOL_MAX must be a positive integer between 1 and 20");
   }
 
-  return { rejectUnauthorized: false };
+  const value = Number(rawValue);
+  if (!Number.isSafeInteger(value) || value > MAX_POOL_SIZE) {
+    throw new Error("DB_POOL_MAX must be a positive integer between 1 and 20");
+  }
+
+  return value;
+}
+
+function getApplicationName(): string {
+  const instanceId =
+    process.env.RENDER_INSTANCE_ID || process.env.HOSTNAME || String(process.pid);
+  const safeInstanceId = instanceId
+    .normalize("NFKD")
+    .replace(/[^\x00-\x7F]/g, "-")
+    .replace(/[^A-Za-z0-9._-]/g, "-");
+
+  return `poker-rakeback-${safeInstanceId || process.pid}`.slice(0, 63);
+}
+
+function getConnectionConfig(connectionString: string): {
+  connectionString: string;
+  ssl: boolean;
+} {
+  let url: URL;
+  try {
+    url = new URL(connectionString);
+  } catch {
+    throw new Error("DATABASE_URL is invalid");
+  }
+
+  if (url.protocol !== "postgresql:" && url.protocol !== "postgres:") {
+    throw new Error("DATABASE_URL must use the PostgreSQL protocol");
+  }
+
+  const hostname = url.hostname.replace(/^\[|\]$/g, "").toLowerCase();
+  if (!hostname) {
+    throw new Error("DATABASE_URL hostname is required");
+  }
+
+  for (const parameter of url.searchParams.keys()) {
+    if (!ALLOWED_DATABASE_URL_PARAMETERS.has(parameter)) {
+      throw new Error("DATABASE_URL contains an unsupported parameter");
+    }
+  }
+
+  const isLocal = LOCAL_DATABASE_HOSTS.has(hostname);
+  const sslMode = url.searchParams.get("sslmode")?.toLowerCase();
+  if (
+    sslMode &&
+    !SAFE_SSL_MODES.has(sslMode) &&
+    !UNSAFE_SSL_MODES.has(sslMode)
+  ) {
+    throw new Error("DATABASE_URL sslmode is not supported");
+  }
+  if (UNSAFE_SSL_MODES.has(sslMode ?? "") && !(isLocal && sslMode === "disable")) {
+    throw new Error("DATABASE_URL sslmode does not verify the remote database");
+  }
+
+  url.searchParams.delete("sslmode");
+  return {
+    connectionString: url.toString(),
+    ssl: isLocal && (!sslMode || sslMode === "disable") ? false : true,
+  };
 }
 
 function createClient(): PrismaClient {
@@ -32,31 +96,72 @@ function createClient(): PrismaClient {
   if (!connectionString) {
     throw new Error("DATABASE_URL is not set");
   }
+  const connectionConfig = getConnectionConfig(connectionString);
   const pool = new pg.Pool({
-    connectionString,
-    max: 10,
+    connectionString: connectionConfig.connectionString,
+    max: getPoolMax(),
     idleTimeoutMillis: 10_000,
-    ssl: getSslConfig(connectionString),
+    connectionTimeoutMillis: 5_000,
+    statement_timeout: 10_000,
+    query_timeout: 15_000,
+    application_name: getApplicationName(),
+    ssl: connectionConfig.ssl,
   });
-  const adapter = new PrismaPg(pool);
+  const adapter = new PrismaPg(pool, { disposeExternalPool: true });
   return new PrismaClient({
     adapter,
-    log: process.env.NODE_ENV === "development" ? ["error"] : [],
+    // 本番でも失敗の痕跡を残す（台帳破損の原因追跡に必須）。
+    log: ["error", "warn"],
+    // 既定の5秒では残高再計算を含む承認トランザクションが黙って壊れる。
+    transactionOptions: { timeout: 15_000, maxWait: 5_000 },
   });
 }
 
 let prismaClient = globalForPrisma.prisma;
+let disconnectPromise = globalForPrisma.prismaDisconnectPromise;
 
 function getClient(): PrismaClient {
+  if (globalForPrisma.prismaShutdownStarted) {
+    throw new Error("Database is shutting down");
+  }
+
+  prismaClient ??= globalForPrisma.prisma;
   if (!prismaClient) {
     prismaClient = createClient();
-
-    if (process.env.NODE_ENV !== "production") {
-      globalForPrisma.prisma = prismaClient;
-    }
+    globalForPrisma.prisma = prismaClient;
   }
 
   return prismaClient;
+}
+
+export function disconnectDatabase(): Promise<void> {
+  globalForPrisma.prismaShutdownStarted = true;
+
+  const sharedPromise = globalForPrisma.prismaDisconnectPromise ?? disconnectPromise;
+  if (sharedPromise) {
+    disconnectPromise = sharedPromise;
+    return sharedPromise;
+  }
+
+  const client = prismaClient ?? globalForPrisma.prisma;
+  if (!client) {
+    disconnectPromise = Promise.resolve();
+    globalForPrisma.prismaDisconnectPromise = disconnectPromise;
+    return disconnectPromise;
+  }
+
+  let disconnectResult: Promise<void>;
+  try {
+    disconnectResult = client.$disconnect();
+  } catch (error) {
+    disconnectResult = Promise.reject(error);
+  }
+  disconnectPromise = disconnectResult.finally(() => {
+    if (prismaClient === client) prismaClient = undefined;
+    if (globalForPrisma.prisma === client) delete globalForPrisma.prisma;
+  });
+  globalForPrisma.prismaDisconnectPromise = disconnectPromise;
+  return disconnectPromise;
 }
 
 // Server Action modules are loaded while Next.js prepares routes, including

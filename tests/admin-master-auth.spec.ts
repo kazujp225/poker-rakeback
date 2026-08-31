@@ -160,6 +160,7 @@ test("TC-ADM-AUTH-01-A: admin succeeds for countries, rooms, and tables after on
   }]);
   expect(seam.tableQueries).toEqual([{
     where: { roomId: "room-a" },
+    include: { rateOption: true, rateOptions: true },
     orderBy: { sortOrder: "asc" },
   }]);
 });

@@ -1,8 +1,8 @@
 "use server"
 
 import { z } from "zod"
-import bcrypt from "bcryptjs"
 import { nanoid } from "nanoid"
+import { hashPassword } from "@/lib/auth/native-bcrypt"
 import { db } from "@/lib/db"
 import { requireAdmin } from "@/lib/auth/require-role"
 import { zEmail } from "@/lib/validations/common"
@@ -38,7 +38,7 @@ export async function createShopStaff(
   }
 
   const initialPassword = nanoid(12)
-  const passwordHash = await bcrypt.hash(initialPassword, 12)
+  const passwordHash = await hashPassword(initialPassword, 12)
 
   const staff = await db.shopStaff.create({
     data: {
@@ -113,7 +113,7 @@ export async function resetStaffPassword(
 
   try {
     const newPassword = nanoid(12)
-    const passwordHash = await bcrypt.hash(newPassword, 12)
+    const passwordHash = await hashPassword(newPassword, 12)
 
     await db.shopStaff.update({
       where: { id },

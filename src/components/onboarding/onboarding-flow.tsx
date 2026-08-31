@@ -725,6 +725,7 @@ export function OnboardingFlow() {
   const [selectedBuyins, setSelectedBuyins] = useState<string[]>(["30,000 - 70,000"]);
   const [selectedRegions, setSelectedRegions] = useState<string[]>(["ソウル", "マカオ"]);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   const toggleBuyin = (val: string) => {
     setSelectedBuyins((prev) =>
@@ -738,13 +739,25 @@ export function OnboardingFlow() {
     );
   };
 
+  // 「あとで設定する」で固定初期値を回答済みとして保存しない。
+  const handleSkip = () => {
+    router.push("/player/home");
+  };
+
   const handleFinish = async () => {
     setIsSubmitting(true);
+    setSaveError(null);
     try {
-      await submitPlayerSurvey({
+      const result = await submitPlayerSurvey({
         favoriteBuyinRanges: selectedBuyins,
         frequentRegions: selectedRegions,
       });
+      // 保存失敗を成功扱いにしない。
+      if (!result.success) {
+        setSaveError(result.error ?? "保存に失敗しました");
+        setIsSubmitting(false);
+        return;
+      }
 
       const currentPlayerId = state.auth.role === "player" ? state.auth.playerId : null;
       if (currentPlayerId) {
@@ -762,12 +775,14 @@ export function OnboardingFlow() {
           ),
         }));
       }
-    } catch {
-      // ignore
-    } finally {
+    } catch (error: unknown) {
+      console.error("[onboarding] submitPlayerSurvey", error);
+      setSaveError("保存に失敗しました");
       setIsSubmitting(false);
-      router.push("/player/home");
+      return;
     }
+    setIsSubmitting(false);
+    router.push("/player/home");
   };
 
   const currentProgress = step === 1 ? 0 : step < 5 ? Math.round((step / 5) * 100) : 100;
@@ -982,6 +997,11 @@ export function OnboardingFlow() {
 
             {/* Action Buttons */}
             <div className="pt-4 space-y-3 text-center">
+              {saveError && (
+                <p role="alert" className="text-xs font-bold text-red-400">
+                  {saveError}
+                </p>
+              )}
               <button
                 onClick={handleFinish}
                 disabled={isSubmitting}
@@ -992,7 +1012,7 @@ export function OnboardingFlow() {
 
               <button
                 type="button"
-                onClick={handleFinish}
+                onClick={handleSkip}
                 className="text-xs text-gray-500 hover:text-gray-300 transition-colors font-bold underline"
               >
                 あとで設定する

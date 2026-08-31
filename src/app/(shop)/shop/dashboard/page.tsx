@@ -157,19 +157,24 @@ export default function ShopDashboardPage() {
     return () => clearInterval(timer);
   }, []);
 
+  // selectedTableId を依存に持つとテーブルを選び直すたびにポーリングタイマーが
+  // 再生成され、自動更新が実質起きなくなる。初期選択は別 effect に切り出す。
   const fetchFloor = useCallback(async (): Promise<boolean> => {
     if (!roomId) return false;
     try {
       const data = await getRoomFloorStatus(roomId);
       setTables(data);
-      if (!selectedTableId && data.length > 0) setSelectedTableId(data[0].id);
       return true;
     } catch {
       return false;
     } finally {
       setLoading(false);
     }
-  }, [roomId, selectedTableId]);
+  }, [roomId]);
+
+  useEffect(() => {
+    if (!selectedTableId && tables.length > 0) setSelectedTableId(tables[0].id);
+  }, [tables, selectedTableId]);
 
   async function refreshFloor() {
     setRefreshing(true);

@@ -20,8 +20,10 @@ model Country {
   status       String   @default("active") // active | archived
   createdAt    DateTime @default(now())
 
-  rooms         PokerRoom[]
-  exchangeRates ExchangeRate[]
+  rooms                PokerRoom[]
+  exchangeRates        ExchangeRate[]
+  promoApplications    PromoApplication[]
+  playerAvailabilities PlayerAvailability[]
 
   @@map("countries")
 }
@@ -83,7 +85,8 @@ model RateOption {
   tables PokerTable[] @relation("DefaultRate")
   assignedTables PokerTable[] @relation("TableRates")
 
-  @@unique([roomId, label])
+  // NOTE: アクティブ行だけの部分ユニークは Prisma で表現不可。
+  // prisma/migrations/20260828110000_missing_unique_constraints/migration.sql が正本。
   @@index([roomId, status])
   @@map("rate_options")
 }
@@ -97,7 +100,8 @@ model Player {
   email             String    @unique
   passwordHash      String
   realNameAlpha     String // パスポート同一、大文字
-  dateOfBirth       String // YYYY-MM-DD
+  // 未設定は NULL。18歳以上の CHECK は 20260828170000_player_dob_date のSQLが正本。
+  dateOfBirth       DateTime? @db.Date
   screenName        String
   phone             String?
   status            String    @default("active") // active | suspended | deleted
@@ -117,6 +121,11 @@ model Player {
   paymentQrTokens    PaymentQrToken[]
   favoritePromotions FavoritePromotion[]
 
+  // オンボーディングのアンケート回答（バイイン帯・よく行く地域）。
+  onboardingAnswers Json?
+
+  @@index([createdAt(sort: Desc)])
+  @@index([status, lastActiveAt(sort: Desc)])
   @@map("players")
 }
 
@@ -133,6 +142,30 @@ model AuthEmailAttempt {
   @@index([email, purpose, createdAt(sort: Desc)])
   @@index([expiresAt])
   @@map("auth_email_attempts")
+}
+
+model LoginAttempt {
+  id        String   @id @default(cuid())
+  email     String   @db.VarChar(320)
+  ip        String?  @db.VarChar(45)
+  success   Boolean
+  createdAt DateTime @default(now())
+
+  @@index([email, createdAt])
+  @@index([ip, createdAt])
+  @@map("login_attempts")
+}
+
+model UploadRateLimit {
+  keyHash         String   @id @db.Char(64)
+  scope           String   @db.VarChar(8) // actor | ip
+  windowStartedAt DateTime
+  attemptCount    Int      @default(0)
+  expiresAt       DateTime
+  updatedAt       DateTime @default(now()) @updatedAt
+
+  @@index([expiresAt])
+  @@map("upload_rate_limits")
 }
 
 model Admin {
@@ -192,12 +225,13 @@ model Session {
   ledger       PointLedgerEntry[]
 
   // NOTE: 部分ユニークインデックスはPrismaで直接表現不可。
-  // prisma db push 後に手動SQLで追加:
-  // CREATE UNIQUE INDEX IF NOT EXISTS one_active_session_per_player ON sessions(player_id) WHERE status IN ('active','on_break');
-  // CREATE UNIQUE INDEX IF NOT EXISTS one_player_per_seat ON sessions(current_table_id, current_seat_no) WHERE status IN ('active','on_break');
+  // prisma/migrations/20260718090000_enforce_active_session_uniqueness/migration.sql が正本。
+  // NOTE: 稼働分数の非負CHECKと endedAt >= startedAt も Prisma では表現不可。
+  // prisma/migrations/20260828060000_session_minutes_non_negative/migration.sql が正本。
 
   @@index([roomId, status])
   @@index([playerId, status])
+  @@index([status, startedAt])
   @@map("sessions")
 }
 
@@ -222,6 +256,7 @@ model SessionEvent {
   session Session @relation(fields: [sessionId], references: [id])
 
   @@index([sessionId, occurredAt])
+  @@index([eventType, createdAt(sort: Desc)])
   @@map("session_events")
 }
 
@@ -265,7 +300,8 @@ model PointRule {
 model PointLedgerEntry {
   id                   String    @id @default(cuid())
   playerId             String
-  entryType            String // grant | grant_bonus | expire | purchase | purchase_refund | adjust | legacy exchange_* | point2_*
+  // 値集合は 20260828140000_status_check_constraints の CHECK 制約が正本。
+  entryType            String // grant | grant_bonus | expire | purchase | purchase_refund | adjust | exchange_reserve | exchange_cancel | exchange_confirm | point2_activate
   pointsDelta          Int
   balanceAfter         Int
   coolStartAt          DateTime?
@@ -283,12 +319,13 @@ model PointLedgerEntry {
   expiresAt            DateTime?
   sourceCurrencyCode   String?   @db.VarChar(3)
   sourceAmountMinor    Int?
-  appliedExchangeRate  Float?
+  appliedExchangeRate  Decimal?  @db.Decimal(18, 8)
   sourceRoomId         String?
   createdByActorType   String?
   createdByActorId     String?
   note                 String?
   createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
 
   player             Player          @relation(fields: [playerId], references: [id])
   relatedSession     Session?        @relation(fields: [relatedSessionId], references: [id])
@@ -297,6 +334,11 @@ model PointLedgerEntry {
   sourcePaymentToken PaymentQrToken? @relation("QrGrantToken", fields: [sourcePaymentTokenId], references: [id])
 
   @@index([playerId, createdAt(sort: Desc)])
+  @@index([playerId, status, effectiveAt])
+  @@index([playerId, expiresAt])
+  @@index([relatedSessionId])
+  @@index([relatedRuleId])
+  @@index([relatedExchangeId])
   @@index([status, entryType])
   @@index([relatedPurchaseId])
   @@index([sourceRoomId, createdAt(sort: Desc)])
@@ -317,10 +359,34 @@ model UnapprovedPointAllocation {
   activatedAt     DateTime?
   createdAt       DateTime  @default(now())
 
-  player Player @relation(fields: [playerId], references: [id])
+  player    Player      @relation(fields: [playerId], references: [id])
+  promotion ContentItem @relation(fields: [promotionId], references: [id])
 
   @@index([playerId, status])
+  @@index([promotionId])
   @@map("unapproved_point_allocations")
+}
+
+/// 決済取消の追記専用監査イベント（M-23）。UPDATE / DELETE は行わない。
+model PaymentVoidAuditEvent {
+  id            String   @id @default(cuid())
+  purchaseId    String
+  playerId      String
+  roomId        String
+  pointsUsed    Int
+  reason        String
+  requestedBy   String
+  requestedRole String // admin | shop_staff
+  approvedBy    String?
+  approvedRole  String?
+  requestedAt   DateTime @default(now())
+  approvedAt    DateTime?
+  outcome       String // completed | rejected
+
+  @@unique([purchaseId, outcome])
+  @@index([purchaseId])
+  @@index([requestedAt(sort: Desc)])
+  @@map("payment_void_audit_events")
 }
 
 // ============================================================================
@@ -331,7 +397,7 @@ model ExchangeRate {
   id                    String    @id @default(cuid())
   countryId             String
   currencyCode          String    @db.VarChar(3)
-  pointsPerCurrencyUnit Float
+  pointsPerCurrencyUnit Decimal   @db.Decimal(18, 8)
   effectiveFrom         DateTime
   effectiveTo           DateTime?
   createdByAdminId      String
@@ -354,6 +420,9 @@ model PromoApplication {
   countryId              String
   passportImageKey       String
   flightTicketImageKey   String
+  // NOTE: 形式と期間順の CHECK は
+  // prisma/migrations/20260828220000_campaign_date_order/migration.sql が正本。
+  // date 型への移行は読み手が多く別TODO（W-16 後半）で扱う。
   visitStartDate         String // YYYY-MM-DD
   visitEndDate           String // YYYY-MM-DD
   adminStatus            String    @default("pending") // pending | approved | rejected
@@ -365,6 +434,7 @@ model PromoApplication {
 
   player        Player         @relation(fields: [playerId], references: [id])
   promotion     ContentItem?   @relation(fields: [promotionId], references: [id], onDelete: SetNull)
+  country       Country        @relation(fields: [countryId], references: [id], onUpdate: Cascade)
   shopApprovals ShopApproval[]
 
   @@index([playerId, adminStatus])
@@ -398,7 +468,8 @@ model ShopApproval {
 model KycVerification {
   id                String    @id @default(cuid())
   playerId          String
-  passportImageKey  String // S3 object key
+  // 審査確定後は削除して NULL にする（PII の無期限保持を避ける）。
+  passportImageKey  String? // S3 object key
   selfieImageKey    String? // S3 object key (optional)
   status            String    @default("pending") // pending | approved | rejected
   reviewedAt        DateTime?
@@ -453,10 +524,12 @@ model ContentItem {
   updatedAt      DateTime  @updatedAt
 
   promoApplications PromoApplication[]
+  pointAllocations  UnapprovedPointAllocation[]
   favorites         FavoritePromotion[]
   pointCampaign     Campaign?
 
   @@index([status, sortOrder])
+  @@index([targetRoomIds], type: Gin)
   @@index([kind, status, displayStart(sort: Desc)])
   @@map("content_items")
 }
@@ -517,6 +590,14 @@ model ContentSection {
   @@map("content_sections")
 }
 
+model SiteSetting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt
+
+  @@map("site_settings")
+}
+
 model FavoritePromotion {
   id          String   @id @default(cuid())
   playerId    String
@@ -545,6 +626,8 @@ model PlayerAvailability {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  country Country @relation(fields: [countryId], references: [id], onUpdate: Cascade)
+
   @@index([playerId, endDate])
   @@map("player_availabilities")
 }
@@ -567,6 +650,7 @@ model PlayerCard {
   room   PokerRoom @relation(fields: [roomId], references: [id])
 
   @@unique([playerId, roomId])
+  @@unique([roomId, cardNumber])
   @@map("player_cards")
 }
 
@@ -595,6 +679,8 @@ model PointExchangeRequest {
   playerId           String
   menuId             String
   pointsUsed         Int
+  // 申請時点のポイント有効期限。却下時の返却で期限を延長しないための正本。
+  pointsExpireAt     DateTime?
   status             String    @default("requested") // requested | approved | rejected | completed | cancelled
   verificationCode   String? // 照合用コード (例: #1082)。承認時に自動生成
   requestedAt        DateTime  @default(now())
@@ -606,7 +692,7 @@ model PointExchangeRequest {
   menu   ExchangeMenu @relation(fields: [menuId], references: [id])
 
   @@index([playerId])
-  @@index([status])
+  @@index([status, requestedAt(sort: Desc)])
   @@map("point_exchange_requests")
 }
 
@@ -686,6 +772,7 @@ model PointPurchase {
   voidedAt           DateTime?
   voidedByAdminId    String?
   voidReason         String?
+  updatedAt          DateTime  @updatedAt
 
   player       Player             @relation(fields: [playerId], references: [id])
   product      StoreProduct       @relation(fields: [productId], references: [id])

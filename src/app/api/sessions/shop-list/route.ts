@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireShopStaff } from "@/lib/auth/require-role";
 import { db } from "@/lib/db";
+import { apiErrorResponse } from "@/lib/api/error-response";
 
 export async function GET() {
   try {
@@ -36,5 +37,7 @@ export async function GET() {
         endRequestAt: s.events[0]?.occurredAt?.toISOString() ?? null,
       })),
     });
-  } catch { return NextResponse.json({ sessions: [] }); }
+  } catch (error) {
+    return apiErrorResponse("api/sessions/shop-list", error);
+  }
 }

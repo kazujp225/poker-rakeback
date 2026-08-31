@@ -159,6 +159,37 @@ export async function createTable(
   }
 }
 
+const tableRateLabelSchema = z.string().trim().min(1).max(30)
+const tableRateLabelsSchema = z.array(tableRateLabelSchema).min(1).max(20)
+const tableRateNameSchema = z.string().trim().min(1).max(100)
+const tableRateSeatCountSchema = z.number().int().min(2).max(20)
+const tableRateCurrencySchema = z.enum(RATE_CURRENCY_CODES)
+
+const createTableWithRateLabelSchema = z.object({
+  roomId: z.string().min(1),
+  name: tableRateNameSchema,
+  seatCount: tableRateSeatCountSchema,
+  sortOrder: z.number().int().min(0).max(9999),
+  rateLabel: tableRateLabelSchema.optional(),
+  rateLabels: tableRateLabelsSchema.optional(),
+  currencyCode: tableRateCurrencySchema.optional(),
+})
+
+const updateTableWithRateLabelSchema = z.object({
+  roomId: z.string().min(1),
+  name: tableRateNameSchema.optional(),
+  seatCount: tableRateSeatCountSchema.optional(),
+  rateLabel: tableRateLabelSchema.optional(),
+  rateLabels: tableRateLabelsSchema.optional(),
+  currencyCode: tableRateCurrencySchema.optional(),
+}).refine(
+  ({ name, seatCount, rateLabel, rateLabels }) =>
+    name !== undefined
+    || seatCount !== undefined
+    || rateLabel !== undefined
+    || rateLabels !== undefined,
+)
+
 /**
  * テーブル作成（レートをテキスト入力で指定。複数レート対応）。
  * 既存のRateOptionがあれば再利用、なければ自動作成する。
@@ -167,26 +198,28 @@ export async function createTableWithRateLabel(
   input: { roomId: string; name: string; seatCount: number; sortOrder: number; rateLabel?: string; rateLabels?: string[]; currencyCode?: string },
 ): Promise<ActionResult<{ id: string }>> {
   await requireShopContext(input.roomId)
+  const parsed = createTableWithRateLabelSchema.safeParse(input)
+  if (!parsed.success) return { success: false, error: "入力内容を確認してください" }
+
   // 複数レート対応: rateLabelsがあればそちらを使用、なければrateLabelを配列化
-  const labels = (input.rateLabels ?? (input.rateLabel ? [input.rateLabel] : [])).map(l => l.trim()).filter(Boolean)
+  const labels = parsed.data.rateLabels ?? (parsed.data.rateLabel ? [parsed.data.rateLabel] : [])
   if (labels.length === 0) return { success: false, error: "レートを入力してください" }
-  if (!input.name.trim()) return { success: false, error: "テーブル名を入力してください" }
 
   try {
     const rateIds: string[] = []
     for (const label of labels) {
       let rate = await db.rateOption.findFirst({
-        where: { roomId: input.roomId, label, status: "active" },
+        where: { roomId: parsed.data.roomId, label, status: "active" },
         select: { id: true },
       })
       if (!rate) {
-        const maxOrder = await db.rateOption.count({ where: { roomId: input.roomId } })
+        const maxOrder = await db.rateOption.count({ where: { roomId: parsed.data.roomId } })
         rate = await db.rateOption.create({
           data: {
-            roomId: input.roomId,
+            roomId: parsed.data.roomId,
             label,
             amountMinor: 0,
-            currencyCode: input.currencyCode || "PHP",
+            currencyCode: parsed.data.currencyCode ?? "PHP",
             sortOrder: maxOrder,
           },
           select: { id: true },
@@ -197,10 +230,10 @@ export async function createTableWithRateLabel(
 
     const table = await db.pokerTable.create({
       data: {
-        roomId: input.roomId,
-        name: input.name.trim(),
-        seatCount: input.seatCount,
-        sortOrder: input.sortOrder,
+        roomId: parsed.data.roomId,
+        name: parsed.data.name,
+        seatCount: parsed.data.seatCount,
+        sortOrder: parsed.data.sortOrder,
         rateOptionId: rateIds[0],
         rateOptions: { connect: rateIds.map(id => ({ id })) },
       },
@@ -220,23 +253,32 @@ export async function updateTableWithRateLabel(
   input: { name?: string; seatCount?: number; rateLabel?: string; rateLabels?: string[]; currencyCode?: string },
 ): Promise<ActionResult> {
   await requireShopContext(roomId)
+  const parsed = updateTableWithRateLabelSchema.safeParse({ ...input, roomId })
+  if (!parsed.success) return { success: false, error: "入力内容を確認してください" }
+
   try {
-    const labels = (input.rateLabels ?? (input.rateLabel ? [input.rateLabel] : [])).map(l => l.trim()).filter(Boolean)
+    const table = await db.pokerTable.findFirst({
+      where: { id, roomId: parsed.data.roomId },
+      select: { id: true },
+    })
+    if (!table) return { success: false, error: "テーブルが見つかりません" }
+
+    const labels = parsed.data.rateLabels ?? (parsed.data.rateLabel ? [parsed.data.rateLabel] : [])
 
     const rateIds: string[] = []
     for (const label of labels) {
       let rate = await db.rateOption.findFirst({
-        where: { roomId, label, status: "active" },
+        where: { roomId: parsed.data.roomId, label, status: "active" },
         select: { id: true },
       })
       if (!rate) {
-        const maxOrder = await db.rateOption.count({ where: { roomId } })
+        const maxOrder = await db.rateOption.count({ where: { roomId: parsed.data.roomId } })
         rate = await db.rateOption.create({
           data: {
-            roomId,
+            roomId: parsed.data.roomId,
             label,
             amountMinor: 0,
-            currencyCode: input.currencyCode || "PHP",
+            currencyCode: parsed.data.currencyCode ?? "PHP",
             sortOrder: maxOrder,
           },
           select: { id: true },
@@ -246,10 +288,10 @@ export async function updateTableWithRateLabel(
     }
 
     await db.pokerTable.update({
-      where: { id },
+      where: { id, roomId: parsed.data.roomId },
       data: {
-        ...(input.name ? { name: input.name.trim() } : {}),
-        ...(input.seatCount ? { seatCount: input.seatCount } : {}),
+        ...(parsed.data.name !== undefined ? { name: parsed.data.name } : {}),
+        ...(parsed.data.seatCount !== undefined ? { seatCount: parsed.data.seatCount } : {}),
         ...(rateIds.length > 0 ? {
           rateOptionId: rateIds[0],
           rateOptions: { set: rateIds.map(rid => ({ id: rid })) },
@@ -257,7 +299,15 @@ export async function updateTableWithRateLabel(
       },
     })
     return { success: true, data: undefined }
-  } catch {
+  } catch (error) {
+    if (
+      typeof error === "object"
+      && error !== null
+      && "code" in error
+      && error.code === "P2025"
+    ) {
+      return { success: false, error: "テーブルが見つかりません" }
+    }
     return { success: false, error: "テーブルの更新に失敗しました" }
   }
 }
@@ -293,7 +343,11 @@ export async function updateTable(
 export async function archiveTable(id: string, roomId: string): Promise<ActionResult> {
   await requireShopContext(roomId)
   try {
-    await db.pokerTable.update({ where: { id }, data: { status: "archived" } })
+    const updated = await db.pokerTable.updateMany({
+      where: { id, roomId },
+      data: { status: "archived" },
+    })
+    if (updated.count !== 1) return { success: false, error: "テーブルが見つかりません" }
     return { success: true, data: undefined }
   } catch {
     return { success: false, error: "テーブルのアーカイブに失敗しました" }
@@ -306,7 +360,8 @@ export async function archiveTable(id: string, roomId: string): Promise<ActionRe
 
 const rateOptionSchema = z.object({
   roomId: z.string().min(1),
-  label: z.string().min(1).max(30),
+  // PointRule の対象レートは trim して保存・照合するため、こちらも揃える。
+  label: z.string().trim().min(1).max(30),
   amountMinor: z.number().int().positive(),
   currencyCode: z.enum(RATE_CURRENCY_CODES),
   sortOrder: z.number().int().min(0).default(0),
@@ -328,6 +383,7 @@ export async function createRateOption(
 }
 
 export async function getRateOptions(roomId: string) {
+  await requireShopContext(roomId)
   return db.rateOption.findMany({
     where: { roomId, status: "active" },
     orderBy: { sortOrder: "asc" },

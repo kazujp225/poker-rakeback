@@ -1,19 +1,22 @@
 import NextAuth, { type DefaultSession } from "next-auth"
 import Credentials from "next-auth/providers/credentials"
 import { z } from "zod"
-import bcrypt from "bcryptjs"
 import { randomUUID } from "crypto"
 import { authConfig } from "@/lib/auth.config"
+import { hashPassword } from "@/lib/auth/native-bcrypt"
+import {
+  authenticatePasswordAttempt,
+  LoginRateLimitError,
+  parseTrustedClientIp,
+} from "@/lib/auth/password-attempt"
 
 const loginSchema = z.object({
-  email: z.string().email(),
+  email: z.string().email().max(320),
   password: z.string().min(1),
 })
 
 import type { Role } from "@/lib/types/role"
 export type { Role }
-
-const LOCAL_DEMO_PASSWORD = "password123"
 
 const LOCAL_DEMO_USERS: Record<
   string,
@@ -64,34 +67,48 @@ const LOCAL_DEMO_USERS: Record<
   },
 }
 
+// デモ認証はパスワードを検証しない。本番で有効になると任意パスワードで管理者に
+// なれるため、明示的なオプトイン（非本番 かつ ALLOW_DEMO_AUTH=true）でのみ許可する。
+// これがデモ経路の唯一のスイッチ（監査 I-02）。
+const DEMO_AUTH_ENABLED =
+  process.env.NODE_ENV !== "production" &&
+  process.env.ALLOW_DEMO_AUTH === "true"
+
+const LOCAL_DEMO_USER_IDS = new Set(
+  Object.values(LOCAL_DEMO_USERS).map((user) => user.id)
+)
+
+function normalizeEmail(email: string | null | undefined) {
+  return (email || "").trim().toLowerCase()
+}
+
+function isLocalDemoIdentity(identity: {
+  id?: string | null
+  email?: string | null
+} | null | undefined) {
+  if (!identity) return false
+  const email = normalizeEmail(identity.email)
+  return Boolean(
+    (email && LOCAL_DEMO_USERS[email]) ||
+      (identity.id && LOCAL_DEMO_USER_IDS.has(identity.id))
+  )
+}
+
 function getLocalDemoUser(email: string, _password: string) {
-  const normEmail = (email || "").trim().toLowerCase()
+  if (!DEMO_AUTH_ENABLED) return null
+
+  const normEmail = normalizeEmail(email)
   const demo = LOCAL_DEMO_USERS[normEmail]
+  if (!demo) return null
 
-  if (demo) {
-    return {
-      id: demo.id,
-      email: normEmail,
-      name: demo.name,
-      role: demo.role,
-      scopeId: demo.scopeId,
-      isDemo: true,
-    }
+  return {
+    id: demo.id,
+    email: normEmail,
+    name: demo.name,
+    role: demo.role,
+    scopeId: demo.scopeId,
+    isDemo: true,
   }
-
-  if (process.env.NODE_ENV !== "production") {
-    if (normEmail.includes("admin")) {
-      return { id: "admin-ichiro", email: normEmail, name: "管理者", role: "admin" as Role, isDemo: true }
-    }
-    if (normEmail.includes("staff") || normEmail.includes("shop")) {
-      return { id: "staff-metro", email: normEmail, name: "店舗スタッフ", role: "shop_staff" as Role, scopeId: "room-1", isDemo: true }
-    }
-    if (normEmail.length > 0) {
-      return { id: "p-taro", email: normEmail, name: "プレイヤー", role: "player" as Role, isDemo: true }
-    }
-  }
-
-  return null
 }
 
 export type SessionUser = {
@@ -125,7 +142,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         // 検証済みSupabaseアクセストークンを渡すと、メール所有証明としてセッションを発行する。
         token: { label: "VerifiedToken", type: "text" },
       },
-      async authorize(credentials) {
+      async authorize(credentials, request) {
         const rawEmail =
           typeof credentials?.email === "string" ? credentials.email : ""
         const rawPassword =
@@ -142,6 +159,8 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
             const { data, error } = await getSupabaseAdmin().auth.getUser(verifiedToken)
             const email = data.user?.email?.trim().toLowerCase()
             if (error || !email || !data.user?.email_confirmed_at) return null
+            // トークン経路はsynthetic demo認証ではないため、固定デモIDは常に拒否する。
+            if (isLocalDemoIdentity({ email })) return null
 
             const { db } = await import("@/lib/db")
             let player = await db.player.findUnique({ where: { email } })
@@ -149,19 +168,20 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
               // Google等の外部認証(Supabase OAuth)で初めてサインインしたユーザーは
               // ここでプレイヤーを新規作成（同一メールなら統合）。
               // screenNameは空にして、後段でハンドルネーム設定へ誘導する。
-              const randomHash = await bcrypt.hash(randomUUID(), 12)
+              const randomHash = await hashPassword(randomUUID(), 12)
               player = await db.player.create({
                 data: {
                   email,
                   passwordHash: randomHash,
                   realNameAlpha: "",
-                  dateOfBirth: "",
+                  dateOfBirth: null,
                   screenName: "",
                   status: "active",
                   registrationStage: "tier1",
                 },
               })
             }
+            if (isLocalDemoIdentity(player)) return null
             if (player.status === "active") {
               return {
                 id: player.id,
@@ -178,6 +198,8 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
 
         const localDemoUser = getLocalDemoUser(rawEmail, rawPassword)
         if (localDemoUser) return localDemoUser
+        // 固定デモメールは、demo gate無効時に通常DB認証へ流さない。
+        if (isLocalDemoIdentity({ email: rawEmail })) return null
 
         try {
           const parsed = loginSchema.safeParse(credentials)
@@ -188,55 +210,20 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           // 一致せずログインできなくなる。ここで必ず正規化する。
           const email = parsed.data.email.trim().toLowerCase()
           const { password } = parsed.data
+          const ip = parseTrustedClientIp(request)
 
           const { db } = await import("@/lib/db")
-
-          // Try admin first
-          const admin = await db.admin.findUnique({ where: { email } })
-          if (admin && admin.status === "active") {
-            const valid = await bcrypt.compare(password, admin.passwordHash)
-            if (valid) {
-              return {
-                id: admin.id,
-                email: admin.email,
-                name: admin.name,
-                role: "admin" as const,
-              }
-            }
-          }
-
-          // Try shop_staff
-          const staff = await db.shopStaff.findUnique({ where: { email } })
-          if (staff && staff.status === "active") {
-            const valid = await bcrypt.compare(password, staff.passwordHash)
-            if (valid) {
-              return {
-                id: staff.id,
-                email: staff.email,
-                name: staff.name,
-                role: "shop_staff" as const,
-                scopeId: staff.roomId,
-              }
-            }
-          }
-
-          // Try player
-          const player = await db.player.findUnique({ where: { email } })
-          if (player && player.status === "active") {
-            const valid = await bcrypt.compare(password, player.passwordHash)
-            if (valid) {
-              return {
-                id: player.id,
-                email: player.email,
-                name: player.screenName,
-                role: "player" as const,
-              }
-            }
-          }
-
+          return await authenticatePasswordAttempt({
+            database: db,
+            email,
+            password,
+            ip,
+            rejectIdentity: isLocalDemoIdentity,
+          })
+        } catch (error) {
+          if (error instanceof LoginRateLimitError) throw error
+          // DB障害時はデモ認証へフォールバックしない（fail closed / 監査 I-02）。
           return null
-        } catch {
-          return getLocalDemoUser(rawEmail, rawPassword)
         }
       },
     }),

@@ -15,12 +15,18 @@ const rateSchema = z.object({
 
 export async function getExchangeRates() {
   await requireAdmin()
-  return db.exchangeRate.findMany({
+  const rows = await db.exchangeRate.findMany({
     include: {
       country: true,
     },
     orderBy: { effectiveFrom: "desc" },
   })
+  // Prisma Decimal は plain object ではないため、Server Action 境界で
+  // シリアライズできる形（number）に変換してから返す。
+  return rows.map((row) => ({
+    ...row,
+    pointsPerCurrencyUnit: Number(row.pointsPerCurrencyUnit),
+  }))
 }
 
 export async function createExchangeRate(input: z.infer<typeof rateSchema>): Promise<ActionResult<{ id: string }>> {

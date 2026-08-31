@@ -119,9 +119,11 @@ export async function createContentSection(input: {
       },
       select: { id: true, key: true },
     })
+    // 実際の取得先である sections API を無効化しないと、
+    // 300秒キャッシュのあいだ変更が反映されない。
+    revalidatePath("/api/content/sections")
+    revalidatePath("/api/content/published")
     revalidatePath("/admin/content")
-    revalidatePath("/player")
-    revalidatePath("/")
     return { success: true, data: created }
   } catch {
     return { success: false, error: "表示枠の追加に失敗しました" }
@@ -146,9 +148,11 @@ export async function updateContentSection(
         eyebrow: parsed.data.eyebrow?.trim() || null,
       },
     })
+    // 実際の取得先である sections API を無効化しないと、
+    // 300秒キャッシュのあいだ変更が反映されない。
+    revalidatePath("/api/content/sections")
+    revalidatePath("/api/content/published")
     revalidatePath("/admin/content")
-    revalidatePath("/player")
-    revalidatePath("/")
     return { success: true, data: undefined }
   } catch {
     return { success: false, error: "表示枠の更新に失敗しました" }
@@ -167,9 +171,11 @@ export async function reorderContentSections(ids: string[]): Promise<ActionResul
         db.contentSection.update({ where: { id }, data: { sortOrder: index } }),
       ),
     )
+    // 実際の取得先である sections API を無効化しないと、
+    // 300秒キャッシュのあいだ変更が反映されない。
+    revalidatePath("/api/content/sections")
+    revalidatePath("/api/content/published")
     revalidatePath("/admin/content")
-    revalidatePath("/player")
-    revalidatePath("/")
     return { success: true, data: undefined }
   } catch {
     return { success: false, error: "並び替えに失敗しました" }
@@ -197,9 +203,11 @@ export async function deleteContentSection(
     })
     await db.contentSection.delete({ where: { id } })
 
+    // 実際の取得先である sections API を無効化しないと、
+    // 300秒キャッシュのあいだ変更が反映されない。
+    revalidatePath("/api/content/sections")
+    revalidatePath("/api/content/published")
     revalidatePath("/admin/content")
-    revalidatePath("/player")
-    revalidatePath("/")
     return { success: true, data: { movedCount: moved.count } }
   } catch {
     return { success: false, error: "表示枠の削除に失敗しました" }

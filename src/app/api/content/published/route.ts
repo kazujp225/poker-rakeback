@@ -1,9 +1,11 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
+import { apiErrorResponse } from "@/lib/api/error-response";
 
-// 管理画面で公開した内容をプレイヤー画面へ即時反映する
+// ビルド時プリレンダを避ける。DBの無いビルド環境では取得に失敗し、
+// その 500 レスポンスが静的出力として焼き付いてデプロイ後も配信されるため。
+// DB直撃の回避は Cache-Control（s-maxage）でCDN側に任せる。
 export const dynamic = "force-dynamic";
-export const revalidate = 0;
 
 export async function GET() {
   try {
@@ -73,8 +75,12 @@ export async function GET() {
       };
     });
 
-    return NextResponse.json(items);
-  } catch {
-    return NextResponse.json([]);
+    return NextResponse.json(items, {
+      headers: {
+        "Cache-Control": "public, s-maxage=300, stale-while-revalidate=600",
+      },
+    });
+  } catch (error) {
+    return apiErrorResponse("api/content/published", error);
   }
 }

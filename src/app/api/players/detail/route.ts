@@ -2,6 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/auth/require-role";
 import { db } from "@/lib/db";
 import { calculatePlayerBalance } from "@/lib/points/balance";
+import { toDateOnlyString } from "@/lib/time/zoned-date";
+
+// 履歴系の1ページあたり件数。続きは「もっと見る」で別リクエストにする。
+const PLAYER_DETAIL_PAGE_SIZE = 100;
 
 export async function GET(req: NextRequest) {
   try {
@@ -17,6 +21,7 @@ export async function GET(req: NextRequest) {
         realNameAlpha: true,
         screenName: true,
         dateOfBirth: true,
+        onboardingAnswers: true,
         phone: true,
         status: true,
         registrationStage: true,
@@ -26,24 +31,17 @@ export async function GET(req: NextRequest) {
     });
     if (!player) return NextResponse.json({ error: "not found" }, { status: 404 });
 
-    const [
-      promos,
-      sessions,
-      ledger,
-      availabilities,
-      allocations,
-      playerCards,
-      exchangeRequests,
-      pointPurchases,
-      balance,
-    ] = await Promise.all([
+    // 9本を同時発行すると1リクエストで pg.Pool をほぼ使い切る。
+    // 3本ずつ3段に分割し、履歴系には件数上限を付ける。
+    const [promos, sessions, ledger] = await Promise.all([
       db.promoApplication.findMany({
         where: { playerId: id },
         include: {
           promotion: { select: { title: true } },
           shopApprovals: true,
         },
-        orderBy: { createdAt: "desc" },
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        take: PLAYER_DETAIL_PAGE_SIZE,
       }),
       db.session.findMany({
         where: { playerId: id },
@@ -56,37 +54,50 @@ export async function GET(req: NextRequest) {
             take: 1,
           },
         },
-        orderBy: { createdAt: "desc" },
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        take: PLAYER_DETAIL_PAGE_SIZE,
       }),
       db.pointLedgerEntry.findMany({
         where: { playerId: id },
-        orderBy: { createdAt: "desc" },
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        take: PLAYER_DETAIL_PAGE_SIZE,
       }),
+    ]);
+
+    const [availabilities, allocations, playerCards] = await Promise.all([
       db.playerAvailability.findMany({
         where: { playerId: id },
-        orderBy: { endDate: "desc" },
+        orderBy: [{ endDate: "desc" }, { id: "desc" }],
+        take: PLAYER_DETAIL_PAGE_SIZE,
       }),
       db.unapprovedPointAllocation.findMany({
         where: { playerId: id },
-        orderBy: { createdAt: "desc" },
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        take: PLAYER_DETAIL_PAGE_SIZE,
       }),
       db.playerCard.findMany({
         where: { playerId: id },
-        orderBy: { createdAt: "desc" },
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        take: PLAYER_DETAIL_PAGE_SIZE,
       }),
+    ]);
+
+    const [exchangeRequests, pointPurchases, balance] = await Promise.all([
       db.pointExchangeRequest.findMany({
         where: { playerId: id },
         include: {
           menu: { select: { name: true } },
         },
-        orderBy: { requestedAt: "desc" },
+        orderBy: [{ requestedAt: "desc" }, { id: "desc" }],
+        take: PLAYER_DETAIL_PAGE_SIZE,
       }),
       db.pointPurchase.findMany({
         where: { playerId: id },
         include: {
           room: { select: { name: true } },
         },
-        orderBy: { purchasedAt: "desc" },
+        orderBy: [{ purchasedAt: "desc" }, { id: "desc" }],
+        take: PLAYER_DETAIL_PAGE_SIZE,
       }),
       calculatePlayerBalance(db, id),
     ]);
@@ -96,6 +107,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({
       player: {
         ...player,
+        dateOfBirth: toDateOnlyString(player.dateOfBirth),
         lastActiveAt: serialize(player.lastActiveAt),
         createdAt: player.createdAt.toISOString(),
       },

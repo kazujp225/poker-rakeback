@@ -1,9 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { PageContainer, PageHeader } from "@/components/ui/page";
 import { StatusTag } from "@/components/ui/status-tag";
 import { Button } from "@/components/ui/button";
+import { fetchJson } from "@/lib/api/fetch-json";
+import { LoadErrorBanner } from "@/components/ui/load-error-banner";
 import { Modal } from "@/components/ui/modal";
 import { DataTable, EmptyRow, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { formatJst, formatJstDate } from "@/lib/mock-store/selectors";
@@ -20,10 +22,7 @@ type ApprovalRow = {
   playerName: string;
   playerRealName: string;
   playerId: string;
-  playerEmail: string;
-  playerPhone: string | null;
-  playerDateOfBirth: string;
-  playerRegistrationStage: string;
+  playerIdentityVerified: boolean;
   playerStatus: string;
   playerCreatedAt: string;
   playerLastActiveAt: string | null;
@@ -41,10 +40,12 @@ export default function ShopPromoApprovalsPage() {
   const [detailTarget, setDetailTarget] = useState<ApprovalRow | null>(null);
   const [documentPreview, setDocumentPreview] = useState<PromoDocumentPreview | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
-  useEffect(() => {
-    fetch("/api/promo/shop-list")
-      .then((res) => res.json())
+  const fetchData = useCallback(() => {
+    setLoading(true);
+    setLoadError(null);
+    fetchJson<{ records?: Array<Record<string, unknown>> }>("/api/promo/shop-list")
       .then((data) => {
         if (data?.records) {
           setRows(data.records.map((r: Record<string, unknown>) => {
@@ -53,25 +54,19 @@ export default function ShopPromoApprovalsPage() {
               id: string;
               screenName: string;
               realNameAlpha: string;
-              email: string;
-              phone: string | null;
-              dateOfBirth: string;
-              registrationStage: string;
+              identityVerified: boolean;
               status: string;
               createdAt: string;
               lastActiveAt: string | null;
             } | undefined;
             return {
-              id: r.id,
+              id: r.id as string,
               promotionTitle: (app?.promotionTitle as string) ?? "従来のプロモ申込",
               venue: (app?.venue as string) ?? "-",
               playerName: player?.screenName ?? "-",
               playerRealName: player?.realNameAlpha ?? "-",
               playerId: player?.id ?? (app?.playerId as string) ?? "-",
-              playerEmail: player?.email ?? "-",
-              playerPhone: player?.phone ?? null,
-              playerDateOfBirth: player?.dateOfBirth ?? "-",
-              playerRegistrationStage: player?.registrationStage ?? "-",
+              playerIdentityVerified: player?.identityVerified === true,
               playerStatus: player?.status ?? "-",
               playerCreatedAt: player?.createdAt ?? "-",
               playerLastActiveAt: player?.lastActiveAt ?? null,
@@ -86,9 +81,13 @@ export default function ShopPromoApprovalsPage() {
           }));
         }
       })
-      .catch(() => {})
+      .catch((error: unknown) => {
+        setLoadError(error instanceof Error ? error.message : "読み込みに失敗しました");
+      })
       .finally(() => setLoading(false));
   }, []);
+
+  useEffect(() => { fetchData(); }, [fetchData]);
 
   return (
     <PageContainer>
@@ -96,6 +95,10 @@ export default function ShopPromoApprovalsPage() {
         title="プロモ来店予定一覧"
         description="管理者が承認した、自店舗対象のプロモ来店予定プレイヤーを閲覧できます"
       />
+
+      {loadError && (
+        <LoadErrorBanner message={loadError} onRetry={fetchData} disabled={loading} />
+      )}
 
       {loading ? (
         <p className="text-[13px] text-[#6B7280] py-8 text-center">読み込み中...</p>
@@ -119,7 +122,9 @@ export default function ShopPromoApprovalsPage() {
                 <TD>
                   <div className="font-bold text-[#E5E7EB]">{row.playerName}</div>
                   <div className="text-[12px] text-[#6B7280]">{row.playerRealName}</div>
-                  <div className="text-[11px] text-[#6B7280]">{row.playerEmail}</div>
+                  <div className="text-[11px] text-[#6B7280]">
+                    {row.playerIdentityVerified ? "本人確認済み" : "本人確認未完了"}
+                  </div>
                 </TD>
                 <TD className="max-w-[240px] text-[12px]">
                   <div className="font-bold text-[#E5E7EB]">{row.promotionTitle}</div>
@@ -196,11 +201,11 @@ export default function ShopPromoApprovalsPage() {
                 {[
                   ["表示名", detailTarget.playerName],
                   ["本名（パスポート表記）", detailTarget.playerRealName],
-                  ["メールアドレス", detailTarget.playerEmail],
-                  ["電話番号", detailTarget.playerPhone ?? "-"],
-                  ["生年月日", detailTarget.playerDateOfBirth],
+                  [
+                    "本人確認",
+                    detailTarget.playerIdentityVerified ? "確認済み" : "未完了",
+                  ],
                   ["プレイヤーID", detailTarget.playerId],
-                  ["登録ステージ", detailTarget.playerRegistrationStage],
                   ["アカウント状態", detailTarget.playerStatus],
                   ["登録日時", formatJst(detailTarget.playerCreatedAt)],
                   ["最終利用日時", detailTarget.playerLastActiveAt ? formatJst(detailTarget.playerLastActiveAt) : "-"],

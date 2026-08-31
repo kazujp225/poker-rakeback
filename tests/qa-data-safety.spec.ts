@@ -1,23 +1,34 @@
 import { expect, test } from "@playwright/test"
-import { mkdir, mkdtemp, readFile, stat, writeFile } from "node:fs/promises"
+import { spawnSync } from "node:child_process"
+import { access, mkdir, mkdtemp, readFile, stat, writeFile } from "node:fs/promises"
 import os from "node:os"
 import path from "node:path"
+import { Client } from "pg"
 
 import {
   QA_ENTITY_NAMES,
+  QaSafetyError,
+  assertNotProduction,
   assertManifestMatchesEnvironment,
   buildQaManifest,
   computeDatabaseFingerprint,
   ensureManifestDestination,
   formatConnectionSummary,
   loadQaManifest,
+  parseDatabaseIdentity,
   validateManifestPath,
   validateQaEnvironment,
+  validateQaIdentityEnvironment,
   type QaEntityName,
   type QaManifest,
 } from "../scripts/qa-db-guard"
 import { seedQaData } from "../scripts/seed-qa-data"
 import { cleanupQaData, parseCleanupMode, runCleanupCli } from "../scripts/cleanup-qa-data"
+import {
+  E2E_DATABASE_URL,
+  E2E_QA_RUN_ID,
+  createIsolatedE2eEnvironment,
+} from "../scripts/e2e-test-environment"
 
 const RUN_ID = "run12345"
 const DATABASE_URL = "postgresql://qa_user:super-secret@db.example.test/qa_database?sslmode=require"
@@ -174,6 +185,17 @@ async function fixture(): Promise<{
   return { env, manifestPath, repoRoot, manifest: buildQaManifest(RUN_ID, FINGERPRINT, new Date("2026-08-18T00:00:00.000Z")) }
 }
 
+async function fromNonGitWorkingDirectory<T>(operation: () => Promise<T>): Promise<T> {
+  const previousWorkingDirectory = process.cwd()
+  const nonGitDirectory = await mkdtemp(path.join(os.tmpdir(), "qa-safety-non-git-"))
+  process.chdir(nonGitDirectory)
+  try {
+    return await operation()
+  } finally {
+    process.chdir(previousWorkingDirectory)
+  }
+}
+
 function populateFromManifest(store: Store, manifest: QaManifest, runId = manifest.runId): void {
   for (const entity of QA_ENTITY_NAMES) {
     for (const id of manifest.entities[entity]) {
@@ -305,6 +327,700 @@ test.describe("PRE-02/PRE-03 guard", () => {
     expect(() => parseCleanupMode(["--dry-run", "--execute"])).toThrow("exactly one")
     expect(parseCleanupMode(["--verify"])).toBe("verify")
     expect(parseCleanupMode(["--assert-absent"])).toBe("assert-absent")
+  })
+})
+
+test.describe("M-03 isolated E2E harness", () => {
+  test("ignores ambient and production-looking connection settings", () => {
+    const isolated = createIsolatedE2eEnvironment({
+      PATH: process.env.PATH,
+      DATABASE_URL: "postgresql://user:password@project.supabase.co/postgres",
+      DIRECT_DATABASE_URL: "postgresql://user:password@remote.invalid/postgres",
+      NEXT_PUBLIC_SUPABASE_URL: "https://project.supabase.co",
+      SUPABASE_SERVICE_ROLE_KEY: "must-not-survive",
+      PGHOST: "project.supabase.co",
+      PGHOSTADDR: "203.0.113.1",
+      PGPORT: "6543",
+    })
+
+    expect(isolated.DATABASE_URL).toBe(E2E_DATABASE_URL)
+    expect(isolated.DIRECT_DATABASE_URL).toBe(E2E_DATABASE_URL)
+    expect(isolated.QA_RUN_ID).toBe(E2E_QA_RUN_ID)
+    expect(isolated.NEXT_PUBLIC_SUPABASE_URL).toBe("")
+    expect(isolated.SUPABASE_SERVICE_ROLE_KEY).toBe("")
+    expect(isolated.NODE_ENV).toBe("development")
+    expect(isolated.ALLOW_DEMO_AUTH).toBe("true")
+    expect(isolated.PGHOST).toBeUndefined()
+    expect(isolated.PGHOSTADDR).toBeUndefined()
+    expect(isolated.PGPORT).toBeUndefined()
+    expect(JSON.stringify(isolated)).not.toContain("supabase.co")
+    expect(JSON.stringify(isolated)).not.toContain("must-not-survive")
+
+    const ciReady = createIsolatedE2eEnvironment({ E2E_DATABASE_READY: "1" })
+    expect(ciReady.E2E_DATABASE_READY).toBe("1")
+    expect(createIsolatedE2eEnvironment({ E2E_DATABASE_READY: "true" }).E2E_DATABASE_READY).toBeUndefined()
+  })
+
+  test("pins Playwright and Docker to the loopback test database without server reuse", async () => {
+    const [playwrightConfig, qaSafetyConfig, qaTypecheckConfig, compose, packageJson, serverScript, shardRunner] = await Promise.all([
+      readFile(path.join(process.cwd(), "playwright.config.ts"), "utf8"),
+      readFile(path.join(process.cwd(), "playwright.qa-safety.config.ts"), "utf8"),
+      readFile(path.join(process.cwd(), "tsconfig.qa-scripts.json"), "utf8"),
+      readFile(path.join(process.cwd(), "docker-compose.yml"), "utf8"),
+      readFile(path.join(process.cwd(), "package.json"), "utf8"),
+      readFile(path.join(process.cwd(), "scripts/start-e2e-server.ts"), "utf8"),
+      readFile(path.join(process.cwd(), "scripts/run-e2e-shards.ts"), "utf8"),
+    ])
+
+    expect(playwrightConfig).toContain("npm run e2e:server")
+    expect(playwrightConfig).toMatch(/reuseExistingServer:\s*false/)
+    expect(playwrightConfig).toContain("E2E_DATABASE_URL")
+    expect(playwrightConfig).not.toContain("PW_SKIP_SERVER")
+    expect(compose).toContain("127.0.0.1:5433:5432")
+    expect(compose).toContain("POSTGRES_DB: poker_rakeback")
+    expect(compose).toContain("pgdata:/var/lib/postgresql/data")
+    expect(serverScript).toContain('CREATE DATABASE "poker_rakeback_test" OWNER poker')
+    expect(serverScript).toContain('["compose", "up", "-d", "--wait", "db"]')
+    expect(serverScript).toContain('if (environment.E2E_DATABASE_READY === "1") return')
+    expect(serverScript).toContain("verifyTestDatabaseIdentity")
+    expect(serverScript).toContain("current_database()")
+    expect(serverScript).toContain("current_user")
+    expect(serverScript).toContain("database.datallowconn")
+    expect(serverScript).toContain("resetTestDatabaseSchema")
+    expect(serverScript).toContain("DROP SCHEMA public CASCADE")
+    expect(serverScript).toContain("rm(E2E_QA_MANIFEST_PATH, { force: true })")
+    expect(serverScript.indexOf("await verifyTestDatabaseIdentity()"))
+      .toBeLessThan(serverScript.indexOf("await resetTestDatabaseSchema()"))
+    const resetSection = serverScript.slice(
+      serverScript.indexOf("async function resetTestDatabaseSchema"),
+      serverScript.indexOf("function ensureLocalDockerDatabase"),
+    )
+    expect(resetSection).toContain("await assertConnectedTestDatabaseIdentity(client)")
+    expect(resetSection.indexOf("await assertConnectedTestDatabaseIdentity(client)"))
+      .toBeLessThan(resetSection.indexOf('await client.query("DROP SCHEMA public CASCADE")'))
+    expect(serverScript).toContain('["prisma/seed.ts"]')
+    expect(serverScript).toContain('"--disable-source-maps"')
+    expect(serverScript.indexOf('["prisma/seed.ts"]'))
+      .toBeLessThan(serverScript.indexOf("await seedQaData("))
+    expect(packageJson).toContain('"e2e": "tsx scripts/run-e2e-shards.ts"')
+    expect(packageJson).toContain('"e2e:smoke": "playwright test --grep @smoke"')
+    expect(packageJson).toContain('\"e2e:server\": \"tsx scripts/start-e2e-server.ts\"')
+    expect(packageJson).toContain("--config=playwright.qa-safety.config.ts")
+    expect(qaSafetyConfig).toContain("webServer: undefined")
+    expect(qaTypecheckConfig).toContain('"scripts/run-e2e-shards.ts"')
+    expect(playwrightConfig).toContain("if (SHARD_ID && !/^(?:[1-9]|1[0-2])$/.test(SHARD_ID))")
+    expect(shardRunner).toContain("const SHARD_TOTAL = 12")
+    expect(shardRunner).toContain("process.argv.slice(2)")
+    expect(shardRunner).toContain("for (let shardId = 1; shardId <= SHARD_TOTAL; shardId += 1)")
+    expect(shardRunner).toContain("spawnSync(")
+    expect(shardRunner).toContain('`--shard=${shardId}/${SHARD_TOTAL}`')
+    expect(shardRunner).toContain('`--output=${path.join(shardOutputRoot, "test-results")}`')
+    expect(shardRunner.indexOf("...forwardedArgs"))
+      .toBeLessThan(shardRunner.indexOf('`--shard=${shardId}/${SHARD_TOTAL}`'))
+    expect(shardRunner).toContain("E2E_SHARD_ID: String(shardId)")
+    expect(shardRunner).toContain('PLAYWRIGHT_HTML_OUTPUT_DIR: path.join(shardOutputRoot, "playwright-report")')
+    expect(shardRunner).toContain("if (result.status !== 0 && exitCode === 0)")
+    expect(shardRunner).toContain("process.exitCode = exitCode")
+    expect(shardRunner).not.toContain("break")
+  })
+
+  test("keeps the three smoke journeys semantic and verifies persisted state", async () => {
+    const journeyPaths = [
+      "tests/journey-a-player.spec.ts",
+      "tests/journey-b-shop.spec.ts",
+      "tests/journey-c-admin.spec.ts",
+    ]
+    const journeys = await Promise.all(
+      journeyPaths.map((relativePath) => readFile(path.join(process.cwd(), relativePath), "utf8")),
+    )
+
+    for (const journey of journeys) {
+      expect(journey).toContain("@smoke")
+      expect(journey).toContain("getByRole")
+      expect(journey).toContain("queryE2eDatabase")
+      expect(journey).not.toContain("getByText(")
+      expect(journey).not.toContain("hasText:")
+      expect(journey).not.toContain('locator(\"text=')
+    }
+  })
+
+  test("runs smoke in the schema job using only the isolated database", async () => {
+    const workflow = await readFile(path.join(process.cwd(), ".github/workflows/ci.yml"), "utf8")
+    expect(workflow).toContain("poker_rakeback_test")
+    expect(workflow).toContain("5433:5432")
+    expect(workflow).toContain("npm run e2e:smoke")
+    expect(workflow).not.toContain("npm run e2e -- --grep @smoke")
+  })
+})
+
+test.describe("I-06 production database deny guard", () => {
+  const supabasePoolerHost = [
+    "aws-1-ap-northeast-1.",
+    "pooler.supabase.com",
+  ].join("")
+  const supabaseUrl = `postgresql://sensitive-user:sensitive-password@${supabasePoolerHost}:6543/postgres?sslmode=require&token=sensitive-query`
+  const writerDatabaseUrl =
+    "postgresql://writer-user:writer-password@writer-guard.invalid:5432/writer?writer-secret=query"
+  const writerDatabaseFingerprint = computeDatabaseFingerprint(writerDatabaseUrl)
+  const writerScripts = [
+    "prisma/seed.ts",
+    "scripts/bootstrap-database.ts",
+    "scripts/create-test-accounts.ts",
+    "scripts/fix-ph-country-id.ts",
+    "scripts/import-missing-countries.ts",
+    "scripts/import-mock-promos.ts",
+    "scripts/seed-exchange-menus.ts",
+  ] as const
+
+  function runWriter(
+    script: string,
+    databaseUrl: string,
+    productionFingerprints = "",
+    endpointEnvironment: Partial<NodeJS.ProcessEnv> = {},
+  ) {
+    const environment: NodeJS.ProcessEnv = {
+      ...process.env,
+      DATABASE_URL: databaseUrl,
+      PRODUCTION_DB_FINGERPRINTS: productionFingerprints,
+    }
+    delete environment.PGHOST
+    delete environment.PGHOSTADDR
+    Object.assign(environment, endpointEnvironment)
+    const result = spawnSync(path.join(process.cwd(), "node_modules", ".bin", "tsx"), [script], {
+      cwd: process.cwd(),
+      env: environment,
+      encoding: "utf8",
+      timeout: 10_000,
+    })
+    if (result.error) throw result.error
+    return { status: result.status, output: `${result.stdout}${result.stderr}` }
+  }
+
+  function pgDriverIdentity(connectionString: string): { host: string; port: number; database: string } {
+    return (new Client({ connectionString }) as unknown as {
+      connectionParameters: { host: string; port: number; database: string }
+    }).connectionParameters
+  }
+
+  function pgDriverIdentityWithEnvironment(
+    connectionString: string,
+    endpointEnvironment: Partial<Pick<NodeJS.ProcessEnv, "PGHOST" | "PGHOSTADDR" | "PGPORT">>,
+  ): { host: string; port: number; database: string } {
+    const keys = ["PGHOST", "PGHOSTADDR", "PGPORT"] as const
+    const previous = Object.fromEntries(keys.map((key) => [key, process.env[key]]))
+    for (const key of keys) delete process.env[key]
+    Object.assign(process.env, endpointEnvironment)
+    try {
+      return pgDriverIdentity(connectionString)
+    } finally {
+      for (const key of keys) {
+        const value = previous[key]
+        if (value === undefined) delete process.env[key]
+        else process.env[key] = value
+      }
+    }
+  }
+
+  test("I-06: missing hostname denial cannot allow Supabase database URLs or expose credentials", async () => {
+    const { env } = await fixture()
+    for (const databaseUrl of [supabaseUrl, "postgresql://user:password@project.supabase.co/postgres?secret=query"]) {
+      const candidate = {
+        ...env,
+        DATABASE_URL: databaseUrl,
+        QA_DB_FINGERPRINT: computeDatabaseFingerprint(databaseUrl),
+      }
+
+      let error: unknown
+      try {
+        validateQaIdentityEnvironment(candidate)
+      } catch (caught) {
+        error = caught
+      }
+
+      expect(error).toBeInstanceOf(QaSafetyError)
+      expect((error as Error).message).toContain("production")
+      expect((error as Error).message).not.toContain("sensitive-user")
+      expect((error as Error).message).not.toContain("sensitive-password")
+      expect((error as Error).message).not.toContain("sensitive-query")
+    }
+  })
+
+  test("I-06: the driver's last-wins query host override is rejected", () => {
+    const databaseUrl =
+      "postgresql://query-user:query-password@benign.invalid:5432/driverdb?host=first.invalid&host=project.supabase.co&query-secret=1"
+    const driver = pgDriverIdentity(databaseUrl)
+    expect(driver.host).toBe("project.supabase.co")
+
+    let error: unknown
+    try {
+      assertNotProduction(databaseUrl, "")
+    } catch (caught) {
+      error = caught
+    }
+
+    expect(error).toBeInstanceOf(QaSafetyError)
+    expect(() => parseDatabaseIdentity(databaseUrl)).toThrow(QaSafetyError)
+    expect((error as Error).message).not.toContain("query-user")
+    expect((error as Error).message).not.toContain("query-password")
+    expect((error as Error).message).not.toContain("query-secret")
+  })
+
+  test("I-06: percent-encoded authority hosts use the driver's decoded host before production denial", () => {
+    const databaseUrl =
+      "postgresql://encoded-user:encoded-password@project%2esupabase%2eco:5432/driverdb?encoded-secret=1"
+    const driver = pgDriverIdentity(databaseUrl)
+    expect(driver.host).toBe("project.supabase.co")
+
+    let error: unknown
+    try {
+      assertNotProduction(databaseUrl, "")
+    } catch (caught) {
+      error = caught
+    }
+
+    expect(error).toBeInstanceOf(QaSafetyError)
+    expect(parseDatabaseIdentity(databaseUrl).hostname).toBe(driver.host)
+    expect((error as Error).message).not.toContain("encoded-user")
+    expect((error as Error).message).not.toContain("encoded-password")
+    expect((error as Error).message).not.toContain("encoded-secret")
+  })
+
+  test("I-06: the driver's last-wins query port override is rejected", () => {
+    const databaseUrl =
+      "postgresql://port-user:port-password@guard-port.invalid:1111/driverdb?port=2222&port=6543&port-secret=1"
+    const driverFingerprint = "39123195946e677f390a4f88af7b0c410760e1064b8b0ce090af13146a1c3fa7"
+    const driver = pgDriverIdentity(databaseUrl)
+    expect(driver.port).toBe(6543)
+
+    let error: unknown
+    try {
+      assertNotProduction(databaseUrl, driverFingerprint)
+    } catch (caught) {
+      error = caught
+    }
+
+    expect(error).toBeInstanceOf(QaSafetyError)
+    expect(() => parseDatabaseIdentity(databaseUrl)).toThrow(QaSafetyError)
+    expect((error as Error).message).not.toContain("port-user")
+    expect((error as Error).message).not.toContain("port-password")
+    expect((error as Error).message).not.toContain("port-secret")
+  })
+
+  for (const candidate of [
+    { label: "host", query: "host=benign-query.invalid", secret: "benign-query.invalid" },
+    { label: "port", query: "port=5432", secret: "5432" },
+  ]) {
+    test(`I-06: a benign query ${candidate.label} override is rejected without a denylist`, () => {
+      const databaseUrl =
+        `postgresql://override-user:override-password@authority.invalid:1111/driverdb?${candidate.query}`
+
+      let error: unknown
+      try {
+        assertNotProduction(databaseUrl, "")
+      } catch (caught) {
+        error = caught
+      }
+
+      expect(error).toBeInstanceOf(QaSafetyError)
+      expect((error as Error).message).not.toContain("override-user")
+      expect((error as Error).message).not.toContain("override-password")
+      expect((error as Error).message).not.toContain(candidate.secret)
+    })
+  }
+
+  for (const candidate of [
+    { label: "leading zero", value: "06543" },
+    { label: "numeric suffix", value: "6543suffix" },
+    { label: "percent-encoded space", value: "%206543" },
+  ]) {
+    test(`I-06: query port ${candidate.label} cannot bypass the driver's effective port`, () => {
+      const databaseUrl =
+        `postgresql://variant-user:variant-password@port-canonical.invalid:1111/driverdb?port=${candidate.value}&variant-secret=1`
+      const driverFingerprint = "7696b51f0b933b068382947cd3ebed134ee93d1364aac894313cc45eb9b8ef16"
+      const driver = pgDriverIdentity(databaseUrl)
+      expect(driver.port).toBe(6543)
+
+      let error: unknown
+      try {
+        assertNotProduction(databaseUrl, driverFingerprint)
+      } catch (caught) {
+        error = caught
+      }
+
+      expect(error).toBeInstanceOf(QaSafetyError)
+      expect((error as Error).message).not.toContain("variant-user")
+      expect((error as Error).message).not.toContain("variant-password")
+      expect((error as Error).message).not.toContain("variant-secret")
+      expect((error as Error).message).not.toContain(candidate.value)
+    })
+  }
+
+  test("I-06: a query hostaddr is rejected as an ambiguous endpoint setting", () => {
+    const databaseUrl =
+      "postgresql://hostaddr-user:hostaddr-password@authority-host.invalid:5432/driverdb?hostaddr=query-target.invalid&application_name=hostaddr-secret"
+    expect(pgDriverIdentity(databaseUrl).host).toBe("authority-host.invalid")
+
+    let error: unknown
+    try {
+      assertNotProduction(databaseUrl, "")
+    } catch (caught) {
+      error = caught
+    }
+
+    expect(error).toBeInstanceOf(QaSafetyError)
+    expect((error as Error).message).not.toContain("query-target.invalid")
+    expect((error as Error).message).not.toContain("hostaddr-user")
+    expect((error as Error).message).not.toContain("hostaddr-password")
+    expect((error as Error).message).not.toContain("hostaddr-secret")
+  })
+
+  for (const candidate of [
+    { name: "PGHOST", environment: { PGHOST: "ambient-host-target.invalid" } },
+    { name: "PGHOSTADDR", environment: { PGHOSTADDR: "192.0.2.10" } },
+  ] as const) {
+    test(`I-06: ambient ${candidate.name} is rejected as an ambiguous endpoint setting`, () => {
+      const databaseUrl =
+        "postgresql://ambient-host-user:ambient-host-password@ambient-authority.invalid:5432/driverdb?application_name=ambient-host-secret"
+      const databaseFingerprint = "bd8853dd960da88c0de8ba1f29fccf25d4ee1d8d2e7d546a05a47ac6607c9588"
+      expect(pgDriverIdentityWithEnvironment(databaseUrl, candidate.environment).host).toBe(
+        "ambient-authority.invalid",
+      )
+
+      let error: unknown
+      try {
+        validateQaIdentityEnvironment({
+          NODE_ENV: "test",
+          DATABASE_URL: databaseUrl,
+          ...candidate.environment,
+          QA_RUN_ID: RUN_ID,
+          QA_DB_FINGERPRINT: databaseFingerprint,
+        })
+      } catch (caught) {
+        error = caught
+      }
+
+      expect(error).toBeInstanceOf(QaSafetyError)
+      expect((error as Error).message).not.toContain(Object.values(candidate.environment)[0])
+      expect((error as Error).message).not.toContain("ambient-host-user")
+      expect((error as Error).message).not.toContain("ambient-host-password")
+      expect((error as Error).message).not.toContain("ambient-host-secret")
+    })
+  }
+
+  test("I-06: ambient PGPORT cannot bypass a production fingerprint when the URL omits its port", () => {
+    const databaseUrl =
+      "postgresql://ambient-user:ambient-password@ambient-port.invalid/driverdb?application_name=ambient-secret"
+    const defaultFingerprint = "d9f86e8a9c6407641d8a7907e01950b2c593a6ac4ba584b9c33b6562bffb713c"
+    const productionFingerprint = "661f71b2a18f9d328b13407a031bb4c8f5145c7e2129c0c44d54c9566be52be6"
+    expect(pgDriverIdentityWithEnvironment(databaseUrl, { PGPORT: "6543" }).port).toBe(6543)
+
+    let error: unknown
+    try {
+      validateQaIdentityEnvironment({
+        NODE_ENV: "test",
+        DATABASE_URL: databaseUrl,
+        PGPORT: "6543",
+        QA_RUN_ID: RUN_ID,
+        QA_DB_FINGERPRINT: defaultFingerprint,
+        PRODUCTION_DB_FINGERPRINTS: productionFingerprint,
+      })
+    } catch (caught) {
+      error = caught
+    }
+
+    expect(error).toBeInstanceOf(QaSafetyError)
+    expect((error as Error).message).not.toContain("6543")
+    expect((error as Error).message).not.toContain("ambient-user")
+    expect((error as Error).message).not.toContain("ambient-password")
+    expect((error as Error).message).not.toContain("ambient-secret")
+  })
+
+  test("I-06: an omitted URL port without PGPORT keeps the PostgreSQL default", () => {
+    const databaseUrl = "postgresql://default-user:default-password@ambient-port.invalid/driverdb"
+    const defaultFingerprint = "d9f86e8a9c6407641d8a7907e01950b2c593a6ac4ba584b9c33b6562bffb713c"
+    expect(pgDriverIdentityWithEnvironment(databaseUrl, {}).port).toBe(5432)
+
+    const validated = validateQaIdentityEnvironment({
+      NODE_ENV: "test",
+      DATABASE_URL: databaseUrl,
+      QA_RUN_ID: RUN_ID,
+      QA_DB_FINGERPRINT: defaultFingerprint,
+    })
+    expect(validated.database.port).toBe("5432")
+    expect(validated.database.fingerprint).toBe(defaultFingerprint)
+  })
+
+  test("I-06: an explicit URL port takes precedence over ambient PGPORT", () => {
+    const databaseUrl = "postgresql://explicit-user:explicit-password@ambient-port.invalid:5433/driverdb"
+    const explicitFingerprint = "a4271f23fe5f0799ece958908b15f5a172ade49afbdff2de4b801495ec09a719"
+    const ambientFingerprint = "661f71b2a18f9d328b13407a031bb4c8f5145c7e2129c0c44d54c9566be52be6"
+    expect(pgDriverIdentityWithEnvironment(databaseUrl, { PGPORT: "6543" }).port).toBe(5433)
+
+    const validated = validateQaIdentityEnvironment({
+      NODE_ENV: "test",
+      DATABASE_URL: databaseUrl,
+      PGPORT: "6543",
+      QA_RUN_ID: RUN_ID,
+      QA_DB_FINGERPRINT: explicitFingerprint,
+      PRODUCTION_DB_FINGERPRINTS: ambientFingerprint,
+    })
+    expect(validated.database.port).toBe("5433")
+    expect(validated.database.fingerprint).toBe(explicitFingerprint)
+  })
+
+  test("I-06: a trailing-dot authority cannot bypass a canonical production fingerprint", () => {
+    const databaseUrl =
+      "postgresql://dot-user:dot-password@production-alias.invalid.:5432/driverdb?dot-secret=1"
+    const canonicalFingerprint = "a44016ccbdf6fee5643f056235b6aeabc17d15ca246a05a7f7b39a5616ef172f"
+    const driver = pgDriverIdentity(databaseUrl)
+    expect(driver.host).toBe("production-alias.invalid.")
+
+    let error: unknown
+    try {
+      assertNotProduction(databaseUrl, canonicalFingerprint)
+    } catch (caught) {
+      error = caught
+    }
+
+    expect(error).toBeInstanceOf(QaSafetyError)
+    expect(parseDatabaseIdentity(databaseUrl).hostname).toBe("production-alias.invalid")
+    expect(parseDatabaseIdentity(databaseUrl).fingerprint).toBe(canonicalFingerprint)
+    expect((error as Error).message).not.toContain("dot-user")
+    expect((error as Error).message).not.toContain("dot-password")
+    expect((error as Error).message).not.toContain("dot-secret")
+  })
+
+  test("I-06: Unicode DNS dots cannot bypass the Supabase hostname denial", () => {
+    const databaseUrl =
+      "postgresql://unicode-user:unicode-password@project%E3%80%82supabase%E3%80%82co:5432/driverdb?unicode-secret=1"
+    const driver = pgDriverIdentity(databaseUrl)
+    expect(driver.host).toBe("project。supabase。co")
+
+    let error: unknown
+    try {
+      assertNotProduction(databaseUrl, "")
+    } catch (caught) {
+      error = caught
+    }
+
+    expect(error).toBeInstanceOf(QaSafetyError)
+    expect(parseDatabaseIdentity(databaseUrl).hostname).toBe("project.supabase.co")
+    expect((error as Error).message).not.toContain("unicode-user")
+    expect((error as Error).message).not.toContain("unicode-password")
+    expect((error as Error).message).not.toContain("unicode-secret")
+  })
+
+  test("I-06: missing fingerprint denial cannot accept a listed generic production database", async () => {
+    const { env } = await fixture()
+    const databaseUrl = "postgresql://qa:password@generic.example.test/production"
+    const fingerprint = computeDatabaseFingerprint(databaseUrl)
+
+    expect(() =>
+      validateQaIdentityEnvironment({
+        ...env,
+        DATABASE_URL: databaseUrl,
+        QA_DB_FINGERPRINT: fingerprint,
+        PRODUCTION_DB_FINGERPRINTS: ` ${"0".repeat(64)},\n${fingerprint} `,
+      }),
+    ).toThrow(QaSafetyError)
+  })
+
+  test("I-06: malformed non-empty production fingerprints fail closed", async () => {
+    const { env } = await fixture()
+    expect(() => validateQaIdentityEnvironment({ ...env, PRODUCTION_DB_FINGERPRINTS: "not-a-sha256" })).toThrow(
+      QaSafetyError,
+    )
+  })
+
+  test("I-06: a delimiter-only production fingerprint list fails closed", async () => {
+    const { env } = await fixture()
+    expect(() => validateQaIdentityEnvironment({ ...env, PRODUCTION_DB_FINGERPRINTS: ",," })).toThrow(QaSafetyError)
+  })
+
+  test("I-06: production denial precedes all QA metadata validation", () => {
+    let error: unknown
+    try {
+      validateQaIdentityEnvironment({ NODE_ENV: "test", DATABASE_URL: supabaseUrl })
+    } catch (caught) {
+      error = caught
+    }
+
+    expect(error).toBeInstanceOf(QaSafetyError)
+    expect((error as Error).message).toContain("production")
+  })
+
+  test("I-06: production QA seed denial creates no client and performs no database operation", async () => {
+    const { env, repoRoot } = await fixture()
+    const fake = new FakeQaDatabase()
+    let clients = 0
+    env.DATABASE_URL = supabaseUrl
+    env.QA_DB_FINGERPRINT = computeDatabaseFingerprint(supabaseUrl)
+
+    await expect(
+      seedQaData({
+        env,
+        repoRoot,
+        createClient: () => {
+          clients += 1
+          return fake.asClient() as never
+        },
+        hashPassword: async () => "hash",
+      }),
+    ).rejects.toThrow(QaSafetyError)
+    expect(clients).toBe(0)
+    expect(fake.queryCount).toBe(0)
+    expect(fake.writeCount).toBe(0)
+  })
+
+  test("I-06: production QA cleanup denial creates no client and performs no database operation", async () => {
+    const { env, repoRoot } = await fixture()
+    const fake = new FakeQaDatabase()
+    let clients = 0
+    env.DATABASE_URL = supabaseUrl
+    env.QA_DB_FINGERPRINT = computeDatabaseFingerprint(supabaseUrl)
+
+    await expect(
+      cleanupQaData({
+        mode: "assert-absent",
+        env,
+        repoRoot,
+        createClient: () => {
+          clients += 1
+          return fake.asClient() as never
+        },
+      }),
+    ).rejects.toThrow(QaSafetyError)
+    expect(clients).toBe(0)
+    expect(fake.queryCount).toBe(0)
+    expect(fake.writeCount).toBe(0)
+  })
+
+  test("I-06: QA seed rejects injected PGHOST before resolving the Git root", async () => {
+    const { env } = await fixture()
+    const fake = new FakeQaDatabase()
+    let clients = 0
+    env.DATABASE_URL =
+      "postgresql://seed-host-user:seed-host-password@seed-authority.invalid:5432/seeddb?application_name=seed-query-secret"
+    env.PGHOST = "seed-ambient-secret.invalid"
+
+    const error = await fromNonGitWorkingDirectory(() =>
+      seedQaData({
+        env,
+        createClient: () => {
+          clients += 1
+          return fake.asClient() as never
+        },
+        hashPassword: async () => "hash",
+      }),
+    ).then(
+      () => undefined,
+      (caught: unknown) => caught,
+    )
+
+    expect(error).toBeInstanceOf(QaSafetyError)
+    expect((error as Error).message).toContain("ambient PostgreSQL host overrides")
+    expect((error as Error).message).not.toContain("seed-host-user")
+    expect((error as Error).message).not.toContain("seed-host-password")
+    expect((error as Error).message).not.toContain("seed-query-secret")
+    expect((error as Error).message).not.toContain("seed-ambient-secret")
+    expect(clients).toBe(0)
+    expect(fake.queryCount).toBe(0)
+    expect(fake.writeCount).toBe(0)
+  })
+
+  test("I-06: QA cleanup rejects injected PGHOSTADDR before resolving the Git root", async () => {
+    const { env } = await fixture()
+    const fake = new FakeQaDatabase()
+    let clients = 0
+    env.DATABASE_URL =
+      "postgresql://cleanup-host-user:cleanup-host-password@cleanup-authority.invalid:5432/cleanupdb?application_name=cleanup-query-secret"
+    env.PGHOSTADDR = "192.0.2.30"
+
+    const error = await fromNonGitWorkingDirectory(() =>
+      cleanupQaData({
+        mode: "dry-run",
+        env,
+        createClient: () => {
+          clients += 1
+          return fake.asClient() as never
+        },
+      }),
+    ).then(
+      () => undefined,
+      (caught: unknown) => caught,
+    )
+
+    expect(error).toBeInstanceOf(QaSafetyError)
+    expect((error as Error).message).toContain("ambient PostgreSQL host overrides")
+    expect((error as Error).message).not.toContain("cleanup-host-user")
+    expect((error as Error).message).not.toContain("cleanup-host-password")
+    expect((error as Error).message).not.toContain("cleanup-query-secret")
+    expect((error as Error).message).not.toContain("192.0.2.30")
+    expect(clients).toBe(0)
+    expect(fake.queryCount).toBe(0)
+    expect(fake.writeCount).toBe(0)
+  })
+
+  test("I-06: the direct test-points writer is removed", async () => {
+    await expect(access(path.join(process.cwd(), "scripts", "grant-test-points.ts"))).rejects.toMatchObject({
+      code: "ENOENT",
+    })
+  })
+
+  test("I-06: every non-QA writer exits unsuccessfully at its production guard", () => {
+    for (const script of writerScripts) {
+      const result = runWriter(script, writerDatabaseUrl, writerDatabaseFingerprint)
+      expect.soft(result.status, `${script} must exit unsuccessfully`).not.toBe(0)
+      expect.soft(result.output, `${script} must stop at the production guard`).toContain(
+        "production database access is denied",
+      )
+      expect.soft(result.output, `${script} must not expose the username`).not.toContain("writer-user")
+      expect.soft(result.output, `${script} must not expose the password`).not.toContain("writer-password")
+      expect.soft(result.output, `${script} must not expose query text`).not.toContain("writer-secret")
+    }
+  })
+
+  test("I-06: every non-QA writer rejects ambient endpoint settings before database access", () => {
+    for (const script of writerScripts) {
+      const result = runWriter(script, writerDatabaseUrl, "", { PGHOSTADDR: "192.0.2.20" })
+      expect.soft(result.status, `${script} must exit unsuccessfully`).not.toBe(0)
+      expect.soft(result.output, `${script} must stop at the ambient endpoint guard`).toContain(
+        "ambient PostgreSQL host overrides are not allowed",
+      )
+      expect.soft(result.output, `${script} must not expose the username`).not.toContain("writer-user")
+      expect.soft(result.output, `${script} must not expose the password`).not.toContain("writer-password")
+      expect.soft(result.output, `${script} must not expose query text`).not.toContain("writer-secret")
+      expect.soft(result.output, `${script} must not expose the ambient address`).not.toContain("192.0.2.20")
+    }
+  })
+
+  test("I-06: the subprocess writer fixture cannot resolve to an external database host", () => {
+    expect(new URL(writerDatabaseUrl).hostname.endsWith(".invalid")).toBe(true)
+  })
+
+  test("I-06: create-test-accounts guards the effective direct URL after port transformation", () => {
+    const poolerUrl =
+      "postgresql://review-user:review-password@guard-review.invalid:6543/review?review-secret=1"
+    const directUrl = poolerUrl.replace(":6543/", ":5432/")
+    const result = runWriter("scripts/create-test-accounts.ts", poolerUrl, computeDatabaseFingerprint(directUrl))
+
+    expect(result.status).not.toBe(0)
+    expect(result.output).toContain("production database access is denied")
+    expect(result.output).not.toContain("review-user")
+    expect(result.output).not.toContain("review-password")
+    expect(result.output).not.toContain("review-secret")
+  })
+
+  test("I-06: create-test-accounts also guards the source URL before port transformation", () => {
+    const poolerUrl =
+      "postgresql://source-user:source-password@source-guard.invalid:6543/review?source-secret=1"
+    const result = runWriter("scripts/create-test-accounts.ts", poolerUrl, computeDatabaseFingerprint(poolerUrl))
+
+    expect(result.status).not.toBe(0)
+    expect(result.output).toContain("production database access is denied")
+    expect(result.output).not.toContain("source-user")
+    expect(result.output).not.toContain("source-password")
+    expect(result.output).not.toContain("source-secret")
   })
 })
 

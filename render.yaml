@@ -5,5 +5,26 @@ services:
     repo: https://github.com/ZETTAI-INC/poker-rakeback.git
     branch: main
     buildCommand: npm ci && npm run build
+    preDeployCommand: npm run db:migrate:deploy
     startCommand: npm start
     autoDeployTrigger: commit
+    # 接続バジェット: pg.Pool max(DB_POOL_MAX) × インスタンス数が
+    # Supabase transaction pooler の枠を超えないよう明示する。
+    # デプロイ中は新旧インスタンスが重なるため、余裕を残しておく。
+    plan: standard
+    numInstances: 1
+    healthCheckPath: /api/health
+    # 必須シークレット。sync:false によりダッシュボードでの設定を必須化し、
+    # 未設定のままデプロイできないようにする（監査 I-03）。
+    # 値はリポジトリに置かない。AUTH_SECRET は `openssl rand -base64 32` で生成する。
+    envVars:
+      - key: DB_POOL_MAX
+        value: "8"
+      - key: AUTH_SECRET
+        sync: false
+      - key: AUTH_URL
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: DIRECT_DATABASE_URL
+        sync: false

@@ -4,6 +4,7 @@ import { db } from "@/lib/db"
 import { requirePlayer } from "@/lib/auth/require-role"
 import { z } from "zod"
 import type { ActionResult } from "./types"
+import { AVAILABILITY_SLOTS } from "@/lib/availability-i18n"
 
 // ---------------------------------------------------------------------------
 // Types
@@ -24,9 +25,10 @@ export type PlayerAvailability = {
 // Get my availabilities
 // ---------------------------------------------------------------------------
 
-export async function getMyAvailabilities(playerId: string): Promise<PlayerAvailability[]> {
+export async function getMyAvailabilities(): Promise<PlayerAvailability[]> {
+  const user = await requirePlayer()
   const rows = await db.playerAvailability.findMany({
-    where: { playerId },
+    where: { playerId: user.id },
     orderBy: { endDate: "desc" },
   })
   return rows.map((r) => ({
@@ -49,7 +51,8 @@ const addSchema = z.object({
   countryId: z.string().min(1),
   startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  timeSlots: z.array(z.string()).min(1),
+  // 未知の値は表示側で一律「深夜」として扱われるため enum で弾く。
+  timeSlots: z.array(z.enum(AVAILABILITY_SLOTS)).min(1),
 })
 
 export async function addAvailability(

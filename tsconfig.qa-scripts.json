@@ -8,6 +8,9 @@
     "scripts/qa-db-guard.ts",
     "scripts/seed-qa-data.ts",
     "scripts/cleanup-qa-data.ts",
+    "scripts/e2e-test-environment.ts",
+    "scripts/run-e2e-shards.ts",
+    "scripts/start-e2e-server.ts",
     "src/generated/prisma/**/*.ts"
   ],
   "exclude": ["node_modules"]

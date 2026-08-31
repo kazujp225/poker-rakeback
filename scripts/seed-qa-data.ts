@@ -1,10 +1,11 @@
 import { PrismaPg } from "@prisma/adapter-pg"
-import bcrypt from "bcryptjs"
 import type { PrismaClient } from "../src/generated/prisma/client"
+import { hashPassword } from "../src/lib/auth/native-bcrypt"
 
 import {
   QA_ENTITY_NAMES,
   QaSafetyError,
+  assertNotProduction,
   assertManifestMatchesEnvironment,
   buildQaManifest,
   ensureManifestDestination,
@@ -155,7 +156,7 @@ async function createFixtures(
           ...player,
           email: qaEmail(player.id),
           passwordHash,
-          dateOfBirth: "1990-01-01",
+          dateOfBirth: new Date("1990-01-01T00:00:00.000Z"),
           status: "active",
         },
       })
@@ -214,7 +215,7 @@ async function createFixtures(
       },
     })
 
-    const applicationPlayers = [pendingPlayerId, pendingPlayerId, secondaryPlayerId]
+    const applicationPlayers = [kycPlayerId, pendingPlayerId, secondaryPlayerId]
     for (const [index, applicationId] of ids.promoApplication.entries()) {
       await tx.promoApplication.create({
         data: {
@@ -226,7 +227,9 @@ async function createFixtures(
           flightTicketImageKey: `${applicationId}/flight-placeholder.png`,
           visitStartDate: dateOnly(now, 3 + index),
           visitEndDate: dateOnly(now, 14 + index),
-          adminStatus: "pending",
+          adminStatus: index === 0 ? "approved" : "pending",
+          adminReviewedAt: index === 0 ? now : null,
+          adminReviewedByAdminId: index === 0 ? adminId : null,
         },
       })
       await tx.shopApproval.create({
@@ -567,6 +570,9 @@ async function createFixtures(
 
 export async function seedQaData(options: SeedQaDataOptions = {}): Promise<SeedQaDataResult> {
   const env = options.env ?? process.env
+  if (env.DATABASE_URL?.trim()) {
+    assertNotProduction(env.DATABASE_URL, env.PRODUCTION_DB_FINGERPRINTS, env.PGPORT, env.PGHOST, env.PGHOSTADDR)
+  }
   const repoRoot = options.repoRoot ?? resolveGitWorktreeRoot(process.cwd())
   const validated = validateQaEnvironment(env, repoRoot, { requireRoomId: true })
   await ensureManifestDestination(validated.manifestPath, repoRoot)
@@ -592,7 +598,7 @@ export async function seedQaData(options: SeedQaDataOptions = {}): Promise<SeedQ
       throw new QaSafetyError("QA manifest/database mismatch: run-scoped rows exist without the exact manifest")
     }
 
-    const passwordHash = await (options.hashPassword ?? ((password) => bcrypt.hash(password, 12)))(seedPassword!)
+    const passwordHash = await (options.hashPassword ?? ((password) => hashPassword(password, 12)))(seedPassword!)
     try {
       await createFixtures(db, manifest, preflight, passwordHash, options.now ?? new Date())
     } catch {

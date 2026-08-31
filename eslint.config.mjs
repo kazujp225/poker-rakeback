@@ -1,0 +1,29 @@
+import typescriptParser from "@typescript-eslint/parser"
+import reactHooks from "eslint-plugin-react-hooks"
+
+const shopHookPages = [
+  "src/app/(shop)/shop/point-approvals/page.tsx",
+  "src/app/(shop)/shop/players/page.tsx",
+  "src/app/(shop)/shop/billing/page.tsx",
+]
+
+export default [
+  {
+    files: shopHookPages,
+    languageOptions: {
+      parser: typescriptParser,
+      parserOptions: {
+        ecmaFeatures: { jsx: true },
+        ecmaVersion: "latest",
+        sourceType: "module",
+      },
+    },
+    plugins: {
+      "react-hooks": reactHooks,
+    },
+    rules: {
+      "react-hooks/rules-of-hooks": "error",
+      "react-hooks/exhaustive-deps": "error",
+    },
+  },
+]

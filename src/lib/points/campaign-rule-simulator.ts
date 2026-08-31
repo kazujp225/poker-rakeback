@@ -53,7 +53,7 @@ export function normalizeContinuousTiers(params: unknown): ContinuousTier[] {
       return {
         minHours: Math.max(0, finiteNumber(value.minHours)),
         intervalMinutes: Math.max(0, finiteNumber(value.intervalMinutes)),
-        points: Math.max(0, finiteNumber(value.points)),
+        points: Math.max(0, Math.round(finiteNumber(value.points))),
         specialReward:
           typeof value.specialReward === "string" && value.specialReward.trim()
             ? value.specialReward.trim()
@@ -64,7 +64,7 @@ export function normalizeContinuousTiers(params: unknown): ContinuousTier[] {
 
   if (normalized.length === 0) {
     const intervalMinutes = finiteNumber(source.minutesPerPoint);
-    const points = finiteNumber(source.pointsPerUnit);
+    const points = Math.round(finiteNumber(source.pointsPerUnit));
     if (intervalMinutes > 0 && points > 0) {
       normalized.push({ minHours: 0, intervalMinutes, points });
     }
@@ -123,14 +123,14 @@ export function normalizeAchievementMilestones(
       const value = objectParams(row);
       return {
         thresholdHours: Math.max(0, finiteNumber(value.thresholdHours)),
-        points: Math.max(0, finiteNumber(value.points)),
+        points: Math.max(0, Math.round(finiteNumber(value.points))),
       } satisfies AchievementMilestone;
     })
     .filter((milestone) => milestone.thresholdHours > 0 && milestone.points > 0);
 
   if (normalized.length === 0) {
     const thresholdMinutes = finiteNumber(source.thresholdMinutes);
-    const points = finiteNumber(source.bonusPoints);
+    const points = Math.round(finiteNumber(source.bonusPoints));
     if (thresholdMinutes > 0 && points > 0) {
       normalized.push({ thresholdHours: thresholdMinutes / 60, points });
     }
@@ -152,7 +152,7 @@ export function normalizeAchievementLoop(params: unknown): AchievementLoop {
     enabled: loop.enabled === true,
     startHours: Math.max(0, finiteNumber(loop.startHours)),
     intervalHours: Math.max(0, finiteNumber(loop.intervalHours)),
-    points: Math.max(0, finiteNumber(loop.points)),
+    points: Math.max(0, Math.round(finiteNumber(loop.points))),
   };
 }
 

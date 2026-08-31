@@ -5,10 +5,27 @@ import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@/lib/hooks/use-auth";
 import { INK, PINK, BORDER, inputCls } from "@/lib/theme";
 import { AppFrame, UnauthenticatedMessage } from "@/components/app-frame";
-import { useMockStore } from "@/lib/mock-store/provider";
-import { changeShopStaffPassword } from "@/lib/actions/auth";
+import {
+  changeShopStaffPassword,
+  getShopStaffPasswordState,
+} from "@/lib/actions/auth";
 import { toast } from "@/components/ui/toaster";
 import { useI18n } from "@/lib/i18n";
+
+type PasswordGate = {
+  staffId: string;
+  mustChangePassword: boolean;
+};
+
+export function resolveShopPasswordGate(
+  staffId: string,
+  passwordGate: PasswordGate | null,
+  deniedStaffId: string | null,
+): "loading" | "denied" | "change-password" | "ready" {
+  if (deniedStaffId === staffId) return "denied";
+  if (passwordGate?.staffId !== staffId) return "loading";
+  return passwordGate.mustChangePassword ? "change-password" : "ready";
+}
 
 export function ShopFrame({ children }: { children: React.ReactNode }) {
   const { user, isAuthenticated, isLoading, signOut } = useAuth();
@@ -17,7 +34,8 @@ export function ShopFrame({ children }: { children: React.ReactNode }) {
   const currentShopPathRef = useRef<string | null>(null);
   const previousShopPathRef = useRef<string | null>(null);
   const [mounted, setMounted] = useState(false);
-  const { state, setState } = useMockStore();
+  const [passwordGate, setPasswordGate] = useState<PasswordGate | null>(null);
+  const [deniedStaffId, setDeniedStaffId] = useState<string | null>(null);
   const { locale, t } = useI18n();
   const tabs = [
     { href: "/shop/checkout", label: "QR会計", labelEn: locale === "en" ? "PAY" : "QR会計" },
@@ -39,6 +57,35 @@ export function ShopFrame({ children }: { children: React.ReactNode }) {
     currentShopPathRef.current = pathname;
   }, [pathname]);
 
+  useEffect(() => {
+    if (!mounted || isLoading || !isAuthenticated || user?.role !== "shop_staff") {
+      setPasswordGate(null);
+      setDeniedStaffId(null);
+      return;
+    }
+
+    const staffId = user.id;
+    let cancelled = false;
+    setPasswordGate(null);
+    setDeniedStaffId(null);
+
+    void getShopStaffPasswordState()
+      .then(({ mustChangePassword }) => {
+        if (!cancelled) {
+          setPasswordGate({ staffId, mustChangePassword });
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setDeniedStaffId(staffId);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [mounted, isLoading, isAuthenticated, user?.id, user?.role]);
+
   if (!mounted || isLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center" style={{ background: "#0B0E11", color: INK }}>
@@ -51,18 +98,28 @@ export function ShopFrame({ children }: { children: React.ReactNode }) {
     return <UnauthenticatedMessage message="店舗スタッフとしてログインしてください。" />;
   }
 
-  const staff = state.shopStaffs.find((s) => s.id === user.id);
-  // 固定デモパスワードはDB上の初期パスワードとは別経路で認証するため、
-  // デモセッションにDBパスワードを要求しない。通常アカウントの初回変更は維持する。
-  const mustChange = !user.isDemo && (staff?.mustChangePassword ?? false);
+  const passwordGateView = resolveShopPasswordGate(
+    user.id,
+    passwordGate,
+    deniedStaffId,
+  );
+
+  if (passwordGateView === "denied") {
+    return <UnauthenticatedMessage message="店舗アカウントが無効です。" />;
+  }
+
+  if (passwordGateView === "loading") {
+    return (
+      <div className="min-h-screen flex items-center justify-center" style={{ background: "#0B0E11", color: INK }}>
+        <div className="h-6 w-6 animate-spin rounded-full border-2 border-white/10 border-t-white/60" />
+      </div>
+    );
+  }
+
+  const mustChange = passwordGateView === "change-password";
 
   const handlePasswordSuccess = () => {
-    setState((prev) => ({
-      ...prev,
-      shopStaffs: prev.shopStaffs.map((s) =>
-        s.id === user.id ? { ...s, mustChangePassword: false } : s
-      ),
-    }));
+    setPasswordGate({ staffId: user.id, mustChangePassword: false });
   };
 
   const handleBack = () => {

@@ -43,6 +43,10 @@ yarn-debug.log*
 
 # scratch/temp files
 scratch_*
+temp_*
+
+# Supabase CLI local state
+/supabase/.temp/
 
 # 削除前に取得したコンテンツのバックアップ（復元用・コミット対象外）
 content-backup-*.json

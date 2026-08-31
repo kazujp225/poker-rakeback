@@ -4,6 +4,7 @@ import type { Prisma, PrismaClient } from "../src/generated/prisma/client"
 import {
   QA_ENTITY_NAMES,
   QaSafetyError,
+  assertNotProduction,
   assertManifestMatchesEnvironment,
   buildQaEntityIds,
   ensureManifestDestination,
@@ -260,6 +261,9 @@ export async function deleteManifestRows(db: PrismaClient, manifest: QaManifest)
 
 export async function cleanupQaData(options: CleanupQaDataOptions): Promise<CleanupQaDataResult> {
   const env = options.env ?? process.env
+  if (env.DATABASE_URL?.trim()) {
+    assertNotProduction(env.DATABASE_URL, env.PRODUCTION_DB_FINGERPRINTS, env.PGPORT, env.PGHOST, env.PGHOSTADDR)
+  }
   if (options.mode === "assert-absent") {
     const validated = validateQaIdentityEnvironment(env)
     const db = (options.createClient ?? createPrismaClient)(validated.databaseUrl)

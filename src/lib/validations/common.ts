@@ -1,7 +1,11 @@
 import { z } from "zod";
 
+// 認証側は小文字化して照合するため、保存前に必ず正規化する。
+// 大文字混じりで作成されたアカウントは永久にログインできなくなる。
 export const zEmail = z
   .string()
+  .trim()
+  .toLowerCase()
   .min(1, "メールは必須です")
   .email("メール形式が正しくありません");
 

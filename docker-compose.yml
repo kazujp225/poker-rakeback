@@ -1,12 +1,17 @@
 services:
   db:
-    image: postgres:16-alpine
+    image: postgres:16-alpine@sha256:cf78e76683b9ca8c5733cbbdce6c9262b45b6767934dd0a95e671f9a0fc20685
     ports:
-      - "5433:5432"
+      - "127.0.0.1:5433:5432"
     environment:
       POSTGRES_USER: poker
       POSTGRES_PASSWORD: poker_dev
       POSTGRES_DB: poker_rakeback
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U poker -d poker_rakeback"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
     volumes:
       - pgdata:/var/lib/postgresql/data
 

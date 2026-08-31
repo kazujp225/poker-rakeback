@@ -1,7 +1,7 @@
 "use server"
 
 import { db } from "@/lib/db"
-import { requireAdmin, requireAuth, requirePlayer } from "@/lib/auth/require-role"
+import { requireAdmin, requireAuth, requirePlayer, requireRole } from "@/lib/auth/require-role"
 import { z } from "zod"
 import type { ActionResult } from "./types"
 import { calculatePlayerBalance, lockPlayerBalance } from "@/lib/points/balance"
@@ -22,6 +22,7 @@ const menuSchema = z.object({
 type MenuInput = z.infer<typeof menuSchema>
 
 export async function getExchangeMenus() {
+  await requireRole("admin", "shop_staff", "player")
   return db.exchangeMenu.findMany({
     where: { status: "active" },
     orderBy: { sortOrder: "asc" },
@@ -270,7 +271,7 @@ export async function rejectExchangeRequest(
 
       const now = new Date()
       await lockPlayerBalance(tx, request.playerId)
-      const reserveCount = await tx.pointLedgerEntry.count({
+      const reserveEntries = await tx.pointLedgerEntry.findMany({
         where: {
           playerId: request.playerId,
           relatedExchangeId: requestId,
@@ -278,10 +279,17 @@ export async function rejectExchangeRequest(
           pointsDelta: -request.pointsUsed,
           status: { in: ["approved", "applied"] },
         },
+        select: { expiresAt: true },
       })
-      if (reserveCount !== 1) {
+      if (reserveEntries.length !== 1) {
         throw new Error("旧交換申請のポイント予約を確認できないため返金を停止しました")
       }
+      // 返却は「予約当時の有効期限」で戻す。now+365日を付けると
+      // 失効済みポイントが新品の期限で復活してしまう。
+      const refundExpiresAt =
+        request.pointsExpireAt ?? reserveEntries[0].expiresAt ?? now
+      const refundIsSpendable = refundExpiresAt > now
+      const refundable = refundIsSpendable ? request.pointsUsed : 0
 
       // 1. 申請ステータスを rejected に更新
       const updated = await tx.pointExchangeRequest.updateMany({
@@ -299,23 +307,23 @@ export async function rejectExchangeRequest(
       const currentBalance = await calculatePlayerBalance(tx, request.playerId)
 
       // 3. cancel 台帳を記録（ポイント返却、残高加算）
-      const newBalance = currentBalance + request.pointsUsed
+      const newBalance = currentBalance + refundable
       await tx.pointLedgerEntry.create({
         data: {
           playerId: request.playerId,
           entryType: "exchange_cancel",
-          pointsDelta: request.pointsUsed,
+          pointsDelta: refundable,
           balanceAfter: newBalance,
           relatedExchangeId: requestId,
           status: "applied",
           effectiveAt: now,
-          expiresAt: new Date(
-            now.getTime() + 365 * 24 * 60 * 60 * 1000,
-          ),
+          expiresAt: refundExpiresAt,
           approvedByActorType: "admin",
           approvedByActorId: user.id,
           approvedAt: now,
-          note: reason || "管理者による却下",
+          note: refundIsSpendable
+            ? reason || "管理者による却下"
+            : `${reason || "管理者による却下"}（期限切れのため返却なし）`,
         },
       })
     })

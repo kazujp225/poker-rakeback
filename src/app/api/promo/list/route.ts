@@ -3,12 +3,14 @@ import { requireAdmin } from "@/lib/auth/require-role";
 import { db } from "@/lib/db";
 import { createPromoDocumentUrlMap } from "@/lib/promo/document-urls";
 import { dashboardApiErrorStatus } from "@/lib/admin/dashboard-data";
+import { MAX_PAGE_SIZE } from "@/lib/api/pagination";
 
 export async function GET() {
   try {
     await requireAdmin();
     const [rows, promotions] = await Promise.all([
       db.promoApplication.findMany({
+        take: MAX_PAGE_SIZE,
         include: {
           player: { select: { screenName: true, realNameAlpha: true, email: true } },
           promotion: {

@@ -2,9 +2,11 @@ import { expect, test } from "@playwright/test";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import ts from "typescript";
+import { z } from "zod";
 
 const CLIENT_HELPER_PATH = "src/lib/admin/promo-approval-single-flight.ts";
 const SERVER_CORE_PATH = "src/lib/promo/approve-application.ts";
+const PROMO_SCOPE_PATH = "src/lib/promo/scope.ts";
 const ROUTE_PATH = "src/app/api/promo/approve/route.ts";
 const ACTION_PATH = "src/lib/actions/promo-applications.ts";
 const PAGE_PATH = "src/app/(admin)/admin/promo-applications/page.tsx";
@@ -234,7 +236,7 @@ type ApprovalTransaction = {
     updateMany: (args: unknown) => Promise<{ count: number }>;
   };
   player: {
-    update: (args: unknown) => Promise<unknown>;
+    updateMany: (args: unknown) => Promise<{ count: number }>;
   };
 };
 
@@ -255,6 +257,7 @@ function makeApprovalDatabase(options: {
   exists?: boolean;
   initialStatus?: "pending" | "approved" | "rejected";
   forcedCount?: number;
+  playerStage?: "tier1" | "tier2_applied" | "tier2_approved" | "tier3";
 } = {}) {
   const application = options.exists === false
     ? null
@@ -263,6 +266,7 @@ function makeApprovalDatabase(options: {
   const updateQueries: unknown[] = [];
   const playerUpdates: unknown[] = [];
   let status = application?.status;
+  let playerStage = options.playerStage ?? "tier1";
 
   const transaction: ApprovalTransaction = {
     promoApplication: {
@@ -278,16 +282,29 @@ function makeApprovalDatabase(options: {
       },
     },
     player: {
-      update: async (args) => {
+      updateMany: async (args) => {
         playerUpdates.push(args);
-        return {};
+        const where = args as {
+          where?: { registrationStage?: { not?: string } };
+          data?: { registrationStage?: "tier2_approved" };
+        };
+        const count = where.where?.registrationStage?.not === playerStage ? 0 : 1;
+        if (count === 1) playerStage = "tier2_approved";
+        return { count };
       },
     },
   };
   const runInTransaction = async <T>(operation: (tx: ApprovalTransaction) => Promise<T>) =>
     operation(transaction);
 
-  return { findQueries, updateQueries, playerUpdates, transaction, runInTransaction };
+  return {
+    findQueries,
+    updateQueries,
+    playerUpdates,
+    getPlayerStage: () => playerStage,
+    transaction,
+    runInTransaction,
+  };
 }
 
 test.describe("ADM-PROMO-01 transactional approval core", () => {
@@ -319,10 +336,31 @@ test.describe("ADM-PROMO-01 transactional approval core", () => {
     ]);
     expect(fake.playerUpdates).toEqual([
       {
-        where: { id: "player-1" },
+        where: { id: "player-1", registrationStage: { not: "tier3" } },
         data: { registrationStage: "tier2_approved" },
       },
     ]);
+    expect(fake.getPlayerStage()).toBe("tier2_approved");
+  });
+
+  test("TC-ADM-PROMO-01-D2: a tier3 player is never downgraded after approval", async () => {
+    const loaded = approvalCoreModule();
+    expect(typeof loaded.approvePromoApplicationCore).toBe("function");
+    if (!loaded.approvePromoApplicationCore) return;
+    const fake = makeApprovalDatabase({ forcedCount: 1, playerStage: "tier3" });
+
+    await loaded.approvePromoApplicationCore(
+      { applicationId: "application-1", reviewedByAdminId: "admin-1" },
+      fake.runInTransaction,
+    );
+
+    expect(fake.playerUpdates).toEqual([
+      {
+        where: { id: "player-1", registrationStage: { not: "tier3" } },
+        data: { registrationStage: "tier2_approved" },
+      },
+    ]);
+    expect(fake.getPlayerStage()).toBe("tier3");
   });
 
   test("TC-ADM-PROMO-01-E: an existing non-pending row conflicts without a player update", async () => {
@@ -447,7 +485,13 @@ function makeExecutionSeam(options: {
     if (options.authError) throw options.authError;
     return { id: "admin-1", role: "admin" };
   };
+  const requireRole = async (..._roles: string[]) => requireAdmin();
   const db = {
+    promoApplication: {
+      findUnique: async () => options.exists === false
+        ? null
+        : { countryId: "country-1", promotion: null },
+    },
     $transaction: async <T>(operation: (tx: ApprovalTransaction) => Promise<T>) => {
       events.push("transaction");
       if (options.databaseError) throw options.databaseError;
@@ -455,6 +499,9 @@ function makeExecutionSeam(options: {
     },
   };
   const core = approvalCoreModule();
+  const scope = loadTypeScriptModule(PROMO_SCOPE_PATH, {
+    "@/lib/auth/require-role": { AuthError: RuntimeAuthError },
+  });
   const dependencies = {
     "next/server": {
       NextResponse: {
@@ -464,9 +511,15 @@ function makeExecutionSeam(options: {
         }),
       },
     },
-    "@/lib/auth/require-role": { AuthError: RuntimeAuthError, requireAdmin },
+    "@/lib/auth/require-role": {
+      AuthError: RuntimeAuthError,
+      requireAdmin,
+      requireRole,
+    },
     "@/lib/db": { db },
     "@/lib/promo/approve-application": core,
+    "@/lib/promo/scope": scope,
+    zod: { z },
   };
   const route = loadTypeScriptModule(ROUTE_PATH, dependencies);
   const actions = loadTypeScriptModule(ACTION_PATH, dependencies);
@@ -487,7 +540,8 @@ test("route, action, and page ASTs call the shared execution paths", () => {
   expect(routeCalls.filter((call) => call === "requireAdmin")).toHaveLength(1);
   expect(routeCalls.filter((call) => call === "approvePromoApplicationCore")).toHaveLength(1);
   expect(routeCalls.filter((call) => call === "db.$transaction")).toHaveLength(1);
-  expect(actionCalls.filter((call) => call === "requireAdmin")).toHaveLength(1);
+  expect(actionCalls.filter((call) => call === "requireRole")).toHaveLength(1);
+  expect(actionCalls.filter((call) => call === "requirePromoReviewScope")).toHaveLength(1);
   expect(actionCalls.filter((call) => call === "approvePromoApplicationCore")).toHaveLength(1);
   expect(actionCalls.filter((call) => call === "db.$transaction")).toHaveLength(1);
   expect(rejectCalls.filter((call) => call === "handleSuccessfulPromoRejection")).toHaveLength(1);

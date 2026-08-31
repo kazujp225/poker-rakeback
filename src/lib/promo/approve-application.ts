@@ -33,10 +33,10 @@ type PromoApprovalTransaction = {
     }) => Promise<{ count: number }>
   }
   player: {
-    update: (args: {
-      where: { id: string }
+    updateMany: (args: {
+      where: { id: string; registrationStage: { not: "tier3" } }
       data: { registrationStage: "tier2_approved" }
-    }) => Promise<unknown>
+    }) => Promise<{ count: number }>
   }
 }
 
@@ -74,8 +74,8 @@ export async function approvePromoApplicationCore(
       throw new PromoApplicationAlreadyProcessedError()
     }
 
-    await tx.player.update({
-      where: { id: application.playerId },
+    await tx.player.updateMany({
+      where: { id: application.playerId, registrationStage: { not: "tier3" } },
       data: { registrationStage: "tier2_approved" },
     })
   })

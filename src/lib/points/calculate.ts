@@ -7,6 +7,10 @@ import {
 
 /** フォールバック: ルールが見つからない場合のデフォルト値 */
 const DEFAULT_MINUTES_PER_POINT = 10;
+const MINUTE_EPSILON = 1e-6;
+const normalizeMinutes = (minutes: number) => (
+  Math.round(minutes / MINUTE_EPSILON) * MINUTE_EPSILON
+);
 
 // ---------------------------------------------------------------------------
 // 型定義
@@ -55,24 +59,32 @@ export function calculateSessionPointsV2(
   activeMissions: UnapprovedPointAllocation[],
   pointRules: PointRule[],
 ): PointCalculationResult {
-  let remainingMinutes = playMinutes;
+  const normalizedPlayMinutes = normalizeMinutes(playMinutes);
+  let remainingMinutes = normalizedPlayMinutes;
   const missionConsumptions: MissionConsumption[] = [];
 
   // 呼び出し元がフィルタ・ソート済みの配列を渡す前提
   const sorted = activeMissions;
 
   for (const mission of sorted) {
-    if (remainingMinutes <= 0) break;
-
     const missionRemainingHours = mission.requiredHours - mission.completedHours;
-    const missionRemainingMinutes = missionRemainingHours * 60;
+    const missionRemainingMinutes = normalizeMinutes(missionRemainingHours * 60);
 
-    if (missionRemainingMinutes <= 0) continue;
+    if (missionRemainingMinutes <= MINUTE_EPSILON) {
+      missionConsumptions.push({
+        allocationId: mission.id,
+        hoursConsumed: 0,
+        pointsConsumed: 0,
+        missionCompleted: true,
+      });
+      continue;
+    }
+    if (remainingMinutes <= 0) break;
 
     const minutesToConsume = Math.min(remainingMinutes, missionRemainingMinutes);
     const hoursConsumed = minutesToConsume / 60;
     const pointsConsumed = hoursConsumed * mission.pointsPerHour;
-    const missionCompleted = minutesToConsume >= missionRemainingMinutes;
+    const missionCompleted = minutesToConsume >= missionRemainingMinutes - MINUTE_EPSILON;
 
     missionConsumptions.push({
       allocationId: mission.id,
@@ -81,10 +93,10 @@ export function calculateSessionPointsV2(
       missionCompleted,
     });
 
-    remainingMinutes -= minutesToConsume;
+    remainingMinutes = normalizeMinutes(remainingMinutes - minutesToConsume);
   }
 
-  const totalMissionMinutes = playMinutes - remainingMinutes;
+  const totalMissionMinutes = normalizeMinutes(normalizedPlayMinutes - remainingMinutes);
 
   // 残り時間で通常ポイント計算
   let regularGrant: RegularGrant | null = null;
@@ -193,7 +205,8 @@ export function buildSessionEndUpdates(
         .sort((a, b) => (new Date(a.effectiveFrom).getTime() < new Date(b.effectiveFrom).getTime() ? 1 : -1))[0]
     : undefined;
 
-  const appliedExchangeRate = rate ? rate.pointsPerCurrencyUnit : 1.0;
+  // Prisma Decimal は number ではないため、金額計算前に必ず数値へ変換する。
+  const appliedExchangeRate = rate ? Number(rate.pointsPerCurrencyUnit) : 1.0;
   const sourceCurrencyCode = rate ? rate.currencyCode : (session?.currentCurrencyCode ?? "JPY");
 
   // ミッション消化分の台帳エントリ

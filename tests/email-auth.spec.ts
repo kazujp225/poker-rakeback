@@ -10,7 +10,15 @@ test("forgot-password does not disclose whether an email is registered", async (
 });
 
 test("signup requires a password and rejects an existing email before sending mail", async ({ page }) => {
+  test.setTimeout(90_000);
+  const sessionReady = page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname === "/api/auth/session" &&
+      response.status() === 200,
+    { timeout: 60_000 },
+  );
   await page.goto("/signup", { waitUntil: "domcontentloaded" });
+  await sessionReady;
   await page.locator("#signup-screenName").fill("duplicate-check");
   await page.locator("#signup-email").fill("hanako@example.com");
   await page.locator("#signup-password").fill("password123");

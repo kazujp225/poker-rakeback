@@ -1,4 +1,45 @@
 import type { NextConfig } from "next";
+import { resolveAuthOrigin } from "./src/lib/auth-origin";
+
+const authOrigin = new URL(resolveAuthOrigin());
+
+const contentSecurityPolicy = [
+  "default-src 'self'",
+  "base-uri 'self'",
+  "object-src 'none'",
+  "frame-ancestors 'none'",
+  "form-action 'self'",
+  "script-src 'self' 'unsafe-inline'",
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+  "font-src 'self' data: https://fonts.gstatic.com",
+  "img-src 'self' data: blob: https:",
+  "media-src 'self' blob:",
+  "connect-src 'self' https://*.supabase.co wss://*.supabase.co",
+  "worker-src 'self' blob:",
+  "manifest-src 'self'",
+].join("; ");
+
+const securityHeaders = [
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "X-Frame-Options", value: "DENY" },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  {
+    key: "Permissions-Policy",
+    value: "camera=(self), geolocation=(), microphone=()",
+  },
+  ...(process.env.NODE_ENV === "production"
+    ? [
+        {
+          key: "Content-Security-Policy-Report-Only",
+          value: contentSecurityPolicy,
+        },
+        {
+          key: "Strict-Transport-Security",
+          value: "max-age=63072000; includeSubDomains; preload",
+        },
+      ]
+    : []),
+];
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
@@ -13,6 +54,15 @@ const nextConfig: NextConfig = {
   },
   images: {
     unoptimized: true,
+  },
+  experimental: {
+    middlewareClientMaxBodySize: 12 * 1024 * 1024,
+    serverActions: {
+      allowedOrigins: [authOrigin.host],
+    },
+  },
+  async headers() {
+    return [{ source: "/:path*", headers: securityHeaders }];
   },
   serverExternalPackages: ["pg", "@prisma/client", ".prisma/client"],
 };

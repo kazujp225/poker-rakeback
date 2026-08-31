@@ -162,6 +162,7 @@ export default function AdminPlayerDetailPage({
   const [exchangeRequests, setExchangeRequests] = useState<ExchangeRequestRow[]>([]);
   const [pointPurchases, setPointPurchases] = useState<PointPurchaseRow[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
   // 却下モーダル管理
@@ -313,7 +314,9 @@ export default function AdminPlayerDetailPage({
         if (data.exchangeRequests) setExchangeRequests(data.exchangeRequests);
         if (data.pointPurchases) setPointPurchases(data.pointPurchases);
       })
-      .catch(() => {})
+      .catch((error: unknown) => {
+        setLoadError(error instanceof Error ? error.message : "読み込みに失敗しました");
+      })
       .finally(() => setLoading(false));
   }, [id]);
 
@@ -484,6 +487,12 @@ export default function AdminPlayerDetailPage({
           </Link>
         }
       />
+
+      {loadError && (
+        <p role="alert" className="mb-4 text-[13px] font-bold text-[#FCA5A5]">
+          {loadError}
+        </p>
+      )}
 
       <Card className="mb-6">
         <SectionHeader

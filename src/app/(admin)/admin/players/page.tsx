@@ -1,12 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { PageContainer, PageHeader } from "@/components/ui/page";
 import { Input } from "@/components/ui/input";
 import { StatusTag } from "@/components/ui/status-tag";
 import { DataTable, EmptyRow, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { formatJst } from "@/lib/mock-store/selectors";
+import { fetchJson } from "@/lib/api/fetch-json";
+import { LoadErrorBanner } from "@/components/ui/load-error-banner";
 
 type PlayerRow = {
   id: string;
@@ -27,14 +29,20 @@ export default function AdminPlayersPage() {
   const [q, setQ] = useState("");
   const [allPlayers, setAllPlayers] = useState<PlayerRow[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
-  useEffect(() => {
-    fetch("/api/players/list")
-      .then((res) => res.json())
+  const fetchData = useCallback(() => {
+    setLoading(true);
+    setLoadError(null);
+    fetchJson<{ players?: PlayerRow[] }>("/api/players/list")
       .then((data) => { if (data?.players) setAllPlayers(data.players); })
-      .catch(() => {})
+      .catch((error: unknown) => {
+        setLoadError(error instanceof Error ? error.message : "読み込みに失敗しました");
+      })
       .finally(() => setLoading(false));
   }, []);
+
+  useEffect(() => { fetchData(); }, [fetchData]);
 
   const keyword = q.trim().toLowerCase();
   const players = allPlayers.filter((p) => {
@@ -61,6 +69,10 @@ export default function AdminPlayersPage() {
           </div>
         }
       />
+
+      {loadError && (
+        <LoadErrorBanner message={loadError} onRetry={fetchData} disabled={loading} />
+      )}
 
       {loading ? (
         <p className="text-[13px] text-[#6B7280] py-8 text-center">読み込み中...</p>

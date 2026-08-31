@@ -5,17 +5,20 @@
  *   npx dotenv-cli -- npx tsx scripts/create-test-accounts.ts
  */
 
-import bcrypt from "bcryptjs";
 import { nanoid } from "nanoid";
+import { hashPassword } from "../src/lib/auth/native-bcrypt";
 import { PrismaClient } from "../src/generated/prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
+import { assertNotProduction } from "./qa-db-guard";
 
 async function main() {
   const connectionString = process.env.DATABASE_URL;
   if (!connectionString) throw new Error("DATABASE_URL is not set");
+  assertNotProduction(connectionString);
 
   // Use direct connection (port 5432) for scripts
   const directUrl = connectionString.replace(":6543/", ":5432/");
+  assertNotProduction(directUrl);
   const adapter = new PrismaPg(directUrl);
   const prisma = new PrismaClient({ adapter });
 
@@ -42,7 +45,7 @@ async function main() {
     }
 
     const password = nanoid(12);
-    const passwordHash = await bcrypt.hash(password, 12);
+    const passwordHash = await hashPassword(password, 12);
 
     await prisma.shopStaff.create({
       data: {
@@ -65,4 +68,7 @@ async function main() {
   console.log("完了");
 }
 
-main().catch(console.error);
+main().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});

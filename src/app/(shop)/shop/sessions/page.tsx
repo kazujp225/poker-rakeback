@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { PageContainer, PageHeader } from "@/components/ui/page";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -9,6 +9,8 @@ import { StatusTag } from "@/components/ui/status-tag";
 import { DataTable, EmptyRow, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { Input, Select } from "@/components/ui/input";
 import { formatJst, formatMinutes } from "@/lib/mock-store/selectors";
+import { fetchJson } from "@/lib/api/fetch-json";
+import { LoadErrorBanner } from "@/components/ui/load-error-banner";
 
 type SessionRow = {
   id: string;
@@ -37,6 +39,7 @@ function jstDateBoundary(value: string, endOfDay = false): number {
 export default function ShopSessionsPage() {
   const [allSessions, setAllSessions] = useState<SessionRow[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState("all");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
@@ -51,13 +54,18 @@ export default function ShopSessionsPage() {
     if (value && dateFrom && value < dateFrom) setDateFrom(value);
   }
 
-  useEffect(() => {
-    fetch("/api/sessions/shop-list")
-      .then((res) => res.json())
+  const fetchSessions = useCallback(() => {
+    setLoading(true);
+    setLoadError(null);
+    fetchJson<{ sessions?: SessionRow[] }>("/api/sessions/shop-list")
       .then((data) => { if (data?.sessions) setAllSessions(data.sessions); })
-      .catch(() => {})
+      .catch((error: unknown) => {
+        setLoadError(error instanceof Error ? error.message : "読み込みに失敗しました");
+      })
       .finally(() => setLoading(false));
   }, []);
+
+  useEffect(() => { fetchSessions(); }, [fetchSessions]);
 
   const filtered = useMemo(() => {
     return allSessions
@@ -113,6 +121,10 @@ export default function ShopSessionsPage() {
           </div>
         </div>
       </Card>
+
+      {loadError && (
+        <LoadErrorBanner message={loadError} onRetry={fetchSessions} disabled={loading} />
+      )}
 
       {loading ? (
         <p className="text-[13px] text-[#6B7280] py-8 text-center">読み込み中...</p>

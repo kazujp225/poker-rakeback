@@ -83,72 +83,7 @@ type WeightedInterval = {
   scale: number;
 };
 
-const dateFormatters = new Map<string, Intl.DateTimeFormat>();
-
-function getDateFormatter(timezone: string) {
-  let formatter = dateFormatters.get(timezone);
-  if (!formatter) {
-    formatter = new Intl.DateTimeFormat("en-CA", {
-      timeZone: timezone,
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-      hour: "2-digit",
-      minute: "2-digit",
-      second: "2-digit",
-      hourCycle: "h23",
-    });
-    dateFormatters.set(timezone, formatter);
-  }
-  return formatter;
-}
-
-function localParts(timestampMs: number, timezone: string) {
-  const values: Record<string, number> = {};
-  for (const part of getDateFormatter(timezone).formatToParts(new Date(timestampMs))) {
-    if (part.type !== "literal") values[part.type] = Number(part.value);
-  }
-  return {
-    year: values.year,
-    month: values.month,
-    day: values.day,
-    hour: values.hour,
-    minute: values.minute,
-    second: values.second,
-  };
-}
-
-function dateKey(timestampMs: number, timezone: string) {
-  const parts = localParts(timestampMs, timezone);
-  return `${parts.year}-${String(parts.month).padStart(2, "0")}-${String(parts.day).padStart(2, "0")}`;
-}
-
-function addDays(value: string, days: number) {
-  const [year, month, day] = value.split("-").map(Number);
-  const shifted = new Date(Date.UTC(year, month - 1, day + days));
-  return `${shifted.getUTCFullYear()}-${String(shifted.getUTCMonth() + 1).padStart(2, "0")}-${String(shifted.getUTCDate()).padStart(2, "0")}`;
-}
-
-function zonedMidnightUtc(value: string, timezone: string) {
-  const [year, month, day] = value.split("-").map(Number);
-  const desiredAsUtc = Date.UTC(year, month - 1, day, 0, 0, 0);
-  let candidate = desiredAsUtc;
-
-  // 対応国はDSTなしだが、IANA timezoneとして安全に変換できるよう反復補正する。
-  for (let index = 0; index < 3; index += 1) {
-    const parts = localParts(candidate, timezone);
-    const representedAsUtc = Date.UTC(
-      parts.year,
-      parts.month - 1,
-      parts.day,
-      parts.hour,
-      parts.minute,
-      parts.second,
-    );
-    candidate += desiredAsUtc - representedAsUtc;
-  }
-  return candidate;
-}
+import { addDays, dateKey, localParts, zonedMidnightUtc } from "@/lib/time/zoned-date";
 
 function isActiveStatus(status: string) {
   return status === "active" || status === "on_break";
@@ -282,6 +217,10 @@ export function buildPlayerPlayTimeSummary({
     targetAllRooms: true,
     targetRoomIds: [],
   };
+  // 申請 × セッションで再計算しないよう、区間分解は1セッション1回だけ行う。
+  const intervalsBySession = new Map(
+    visibleSessions.map((session) => [session.id, buildWeightedIntervals(session, nowMs)]),
+  );
   const summaries = [overallApplication, ...applications]
     .filter((application) => !scopeRoom || isRoomEligible(application, scopeRoom))
     .map((application): PlayTimePromoSummary => {
@@ -296,7 +235,7 @@ export function buildPlayerPlayTimeSummary({
 
         const promoStartMs = zonedMidnightUtc(application.visitStartDate, room.timezone);
         const promoEndMs = zonedMidnightUtc(addDays(application.visitEndDate, 1), room.timezone);
-        const intervals = buildWeightedIntervals(session, nowMs);
+        const intervals = intervalsBySession.get(session.id) ?? [];
 
         for (const interval of intervals) {
           let cursor = Math.max(interval.startMs, promoStartMs);

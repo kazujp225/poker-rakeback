@@ -338,14 +338,17 @@ async function normalizeContentTargets(input: ContentInput) {
     select: { id: true },
   })
   const targetRoomIds = validRooms.map((r) => r.id)
+  // (targetAllRooms=false, targetRoomIds=[]) は「対象店舗なし」として
+  // 一切効かない設定になるため、保存を許さない。
   if (targetRoomIds.length === 0) return null
   return { targetAllRooms: false, targetRoomIds }
 }
 
-function revalidatePublishedContent() {
+function revalidatePublishedContent(contentId?: string) {
+  // 実在するキャッシュ経路だけを無効化する（存在しないパスの指定は死にコード）。
   revalidatePath("/api/content/published")
-  revalidatePath("/")
-  revalidatePath("/player/home")
+  revalidatePath("/api/content/sections")
+  if (contentId) revalidatePath(`/api/content/${contentId}`)
 }
 
 function campaignStatusForContent(status: ContentInput["status"]) {
@@ -444,7 +447,7 @@ export async function createContent(
 
       return content
     })
-    revalidatePublishedContent()
+    revalidatePublishedContent(item.id)
     return { success: true, data: { id: item.id } }
   } catch (e) {
     return { success: false, error: e instanceof Error ? e.message : "作成に失敗しました" }
@@ -551,7 +554,7 @@ export async function updateContent(
         })
       }
     })
-    revalidatePublishedContent()
+    revalidatePublishedContent(id)
     return { success: true, data: undefined }
   } catch (e) {
     return { success: false, error: e instanceof Error ? e.message : "更新に失敗しました" }
@@ -575,7 +578,7 @@ export async function setContentStatus(
         data: { status: campaignStatusForContent(status) },
       })
     })
-    revalidatePublishedContent()
+    revalidatePublishedContent(id)
     return { success: true, data: undefined }
   } catch (e) {
     return { success: false, error: e instanceof Error ? e.message : "更新に失敗しました" }
@@ -589,8 +592,22 @@ export async function setContentStatus(
 export async function deleteContent(id: string): Promise<ActionResult> {
   await requireAdmin()
   try {
-    await db.contentItem.delete({ where: { id } })
-    revalidatePublishedContent()
+    // 物理削除すると promotionId が null の孤児申込が生まれ、
+    // パスポート・航空券画像が同一国の全店舗から見えてしまう。論理削除に限定する。
+    const archived = await db.contentItem.updateMany({
+      where: { id, status: { not: "archived" } },
+      data: { status: "archived" },
+    })
+    if (archived.count !== 1) {
+      const existing = await db.contentItem.findUnique({
+        where: { id },
+        select: { id: true },
+      })
+      if (!existing) {
+        return { success: false, error: "対象のコンテンツが見つかりません" }
+      }
+    }
+    revalidatePublishedContent(id)
     return { success: true, data: undefined }
   } catch (e) {
     return { success: false, error: e instanceof Error ? e.message : "削除に失敗しました" }
@@ -632,6 +649,10 @@ export type PromoReportResponse = {
   playerSummaries: PromoPlayerSummary[]
 }
 
+// プロモレポート1回あたりに読むセッションの上限。訪問期間レンジと併用する。
+const PROMO_REPORT_SESSION_LIMIT = 5000
+const VISIT_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/
+
 export async function getPromoReportData(
   promotionId: string,
 ): Promise<PromoReportResponse> {
@@ -669,7 +690,10 @@ export async function getPromoReportData(
     }
   }
 
-  const hasApplications = promo.promoApplications.length > 0
+  // 承認済み申込が無いプロモで完了セッションを全件走査しない。
+  if (promo.promoApplications.length === 0) {
+    return { records: [], playerSummaries: [] }
+  }
 
   const applicationsByPlayer = new Map<
     string,
@@ -681,19 +705,29 @@ export async function getPromoReportData(
     applicationsByPlayer.set(application.playerId, rows)
   }
 
-  // 2. セッション取得
+  // 2. セッション取得。申込の訪問期間で必ずレンジを絞り、件数上限も付ける。
+  const visitStartDates = promo.promoApplications
+    .map((application) => application.visitStartDate)
+    .filter((date) => VISIT_DATE_PATTERN.test(date))
+    .sort()
+  const visitEndDates = promo.promoApplications
+    .map((application) => application.visitEndDate)
+    .filter((date) => VISIT_DATE_PATTERN.test(date))
+    .sort()
+  if (visitStartDates.length === 0 || visitEndDates.length === 0) {
+    return { records: [], playerSummaries: [] }
+  }
+  const rangeStart = new Date(`${visitStartDates[0]}T00:00:00.000Z`)
+  const rangeEnd = new Date(`${visitEndDates[visitEndDates.length - 1]}T23:59:59.999Z`)
+
   const candidateSessions = await db.session.findMany({
     where: {
       status: { in: ["completed", "force_closed"] },
-      ...(hasApplications
-        ? {
-            playerId: { in: [...applicationsByPlayer.keys()] },
-            ...(promo.targetAllRooms ? {} : { roomId: { in: promo.targetRoomIds } }),
-          }
-        : promo.targetAllRooms
-          ? {}
-          : { roomId: { in: promo.targetRoomIds } }),
+      startedAt: { gte: rangeStart, lte: rangeEnd },
+      playerId: { in: [...applicationsByPlayer.keys()] },
+      ...(promo.targetAllRooms ? {} : { roomId: { in: promo.targetRoomIds } }),
     },
+    take: PROMO_REPORT_SESSION_LIMIT,
     include: {
       player: {
         select: {
@@ -715,16 +749,14 @@ export async function getPromoReportData(
     orderBy: { startedAt: "asc" },
   })
 
-  // 承認済み申込がある場合のみ訪問期間フィルタを適用
-  const sessions = hasApplications
-    ? candidateSessions.filter((session) => {
-        const sessionDate = session.startedAt.toISOString().slice(0, 10)
-        return applicationsByPlayer.get(session.playerId)?.some(
-          (application) =>
-            application.visitStartDate <= sessionDate && application.visitEndDate >= sessionDate,
-        )
-      })
-    : candidateSessions
+  // 申込ごとの訪問期間に収まるセッションだけを採用する。
+  const sessions = candidateSessions.filter((session) => {
+    const sessionDate = session.startedAt.toISOString().slice(0, 10)
+    return applicationsByPlayer.get(session.playerId)?.some(
+      (application) =>
+        application.visitStartDate <= sessionDate && application.visitEndDate >= sessionDate,
+    )
+  })
 
   // 3. データ整形（稼働時間とプロモ条件に合わせた付与ポイント・報酬計算）
   const formatTime = (d: Date) => {
@@ -774,7 +806,7 @@ export async function getPromoReportData(
     })
   })
 
-  const achievementRewards = ruleIds.length && hasApplications
+  const achievementRewards = ruleIds.length
     ? await db.pointLedgerEntry.groupBy({
         by: ["playerId"],
         where: {

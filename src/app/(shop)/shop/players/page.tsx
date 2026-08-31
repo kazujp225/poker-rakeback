@@ -1,7 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMockStore } from "@/lib/mock-store/provider";
+import { fetchJson } from "@/lib/api/fetch-json";
+import { LoadErrorBanner } from "@/components/ui/load-error-banner";
 import { PageContainer, PageHeader } from "@/components/ui/page";
 import { Button } from "@/components/ui/button";
 import { registerPlayerCard } from "@/lib/actions/player-cards";
@@ -47,33 +49,52 @@ type PlayerRow = {
 
 export default function ShopPlayersPage() {
   const { state } = useMockStore();
+  const auth = state.auth;
+  const isShopStaff = auth.role === "shop_staff";
+  const roomId = isShopStaff ? auth.roomId : "";
   const [query, setQuery] = useState("");
   const [dbPlayers, setDbPlayers] = useState<PlayerRow[]>([]);
   const [availabilities, setAvailabilities] = useState<any[]>([]);
   const [playerCards, setPlayerCards] = useState<any[]>([]);
   const [detailPlayer, setDetailPlayer] = useState<PlayerRow | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [shopRoom, setShopRoom] = useState<{ id: string; name: string; countryId: string } | null>(null);
 
-  if (state.auth.role !== "shop_staff") return null;
-  const roomId = state.auth.roomId;
-  const room = getRoomById(state, roomId);
-  const shopCountryId = room?.countryId;
+  // 国フィルタは seed ではなくサーバーが返す自店舗情報を使う。
+  const shopCountryId = shopRoom?.countryId;
 
-  const fetchData = () => {
-    fetch("/api/players/shop-list")
-      .then((res) => res.json())
+  const fetchData = useCallback(() => {
+    setLoading(true);
+    setLoadError(null);
+    fetchJson<{
+      room?: { id: string; name: string; countryId: string };
+      players?: typeof dbPlayers;
+      availabilities?: typeof availabilities;
+      playerCards?: typeof playerCards;
+    }>(
+      "/api/players/shop-list",
+    )
       .then((data) => {
+        if (data?.room) setShopRoom(data.room);
         if (data?.players) setDbPlayers(data.players);
         if (data?.availabilities) setAvailabilities(data.availabilities);
         if (data?.playerCards) setPlayerCards(data.playerCards);
       })
-      .catch(() => {})
+      .catch((error: unknown) => {
+        setLoadError(error instanceof Error ? error.message : "読み込みに失敗しました");
+      })
       .finally(() => setLoading(false));
-  };
+  }, []);
+
+  // fetchData は useCallback([]) で不変。ref 経由で参照して、
+  // effect の deps を guard 対象（isShopStaff / roomId）だけに保つ（W-05）。
+  const fetchDataRef = useRef(fetchData);
 
   useEffect(() => {
-    fetchData();
-  }, []);
+    if (!isShopStaff || !roomId) return;
+    fetchDataRef.current();
+  }, [isShopStaff, roomId]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -82,6 +103,8 @@ export default function ShopPlayersPage() {
       [p.screenName, p.realNameAlpha, p.email].some((v) => v.toLowerCase().includes(q))
     );
   }, [dbPlayers, query]);
+
+  if (!isShopStaff) return null;
 
   return (
     <PageContainer>
@@ -97,6 +120,10 @@ export default function ShopPlayersPage() {
           placeholder="スクリーンネーム / 実名 / メールアドレスで検索"
         />
       </Card>
+
+      {loadError && (
+        <LoadErrorBanner message={loadError} onRetry={fetchData} disabled={loading} />
+      )}
 
       {loading ? (
         <p className="text-[13px] text-[#6B7280] py-8 text-center">読み込み中...</p>

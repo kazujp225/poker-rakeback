@@ -44,7 +44,14 @@ const CELL_VALUES = [
 
 async function mountPointDetailTable(page: Page, width: number) {
   await page.setViewportSize({ width, height: 915 });
+  const sessionReady = page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname === "/api/auth/session" &&
+      response.status() === 200,
+    { timeout: 60_000 },
+  );
   await page.goto("/login", { waitUntil: "domcontentloaded" });
+  await sessionReady;
   await page.evaluate(
     ({ labels, kinds, values }) => {
       document.body.style.overflow = "hidden";

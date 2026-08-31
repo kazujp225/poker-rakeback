@@ -1,0 +1,161 @@
+name: Pull request CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Scan tracked files for credentials
+        shell: bash
+        run: |
+          set -euo pipefail
+          credential_pattern='AKIA[0-9A-Z]{16}|ASIA[0-9A-Z]{16}|-----BEGIN ([A-Z0-9]+ )?PRIVATE KEY-----|sk_live_[A-Za-z0-9]{16,}|gh[pousr]_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,}'
+          production_database_pattern='postgres(ql)?://[^"[:space:]]*pooler[.]supabase[.]com'
+          if git grep -lI -E "$credential_pattern|$production_database_pattern" -- . ':!package-lock.json'; then
+            echo "Tracked credential-like value detected."
+            exit 1
+          fi
+
+      - name: Use Node.js 22.17.0
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22.17.0
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Verify lockfile and generated declarations
+        run: git diff --exit-code -- package-lock.json next-env.d.ts tsconfig.json
+
+      - name: Lint W-05 React Hooks
+        run: npm run lint:hooks
+
+      - name: Typecheck application
+        run: npm run typecheck
+
+      - name: Typecheck QA scripts
+        run: npm run typecheck:qa
+
+      - name: Run unit and integration tests
+        run: npm test
+
+      - name: Build production application
+        run: npm run build
+        env:
+          AUTH_URL: https://ci.example.invalid
+          AUTH_SECRET: ci-only-auth-secret-value-00000001
+
+      - name: Verify generated declarations after build
+        run: git diff --exit-code -- package-lock.json next-env.d.ts tsconfig.json
+
+  schema:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:16-alpine@sha256:cf78e76683b9ca8c5733cbbdce6c9262b45b6767934dd0a95e671f9a0fc20685
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: poker_rakeback_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d poker_rakeback_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      e2e-postgres:
+        image: postgres:16-alpine@sha256:cf78e76683b9ca8c5733cbbdce6c9262b45b6767934dd0a95e671f9a0fc20685
+        env:
+          POSTGRES_USER: poker
+          POSTGRES_PASSWORD: poker_dev
+          POSTGRES_DB: poker_rakeback_test
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U poker -d poker_rakeback_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/poker_rakeback_ci?schema=public
+      DIRECT_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/poker_rakeback_ci?schema=public
+      I07_TEST_DATABASE_URL: postgresql://poker:poker_dev@localhost:5433/poker_rakeback_i07_test_ci?schema=public
+      I08_TEST_DATABASE_URL: postgresql://poker:poker_dev@localhost:5433/poker_rakeback_i08_test_ci?schema=public
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Use Node.js 22.17.0
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22.17.0
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Create isolated PostgreSQL test databases
+        run: |
+          node --input-type=module <<'NODE'
+          import pg from "pg"
+          const client = new pg.Client({
+            connectionString: "postgresql://poker:poker_dev@localhost:5433/postgres",
+          })
+          await client.connect()
+          for (const name of ["poker_rakeback_i07_test_ci", "poker_rakeback_i08_test_ci"]) {
+            const result = await client.query("SELECT 1 FROM pg_database WHERE datname = $1", [name])
+            if (result.rowCount === 0) await client.query(`CREATE DATABASE "${name}"`)
+          }
+          await client.end()
+          NODE
+
+      - name: Deploy strict migration history
+        run: npm run db:migrate:deploy
+
+      - name: Deploy migrations to isolated PostgreSQL test databases
+        run: |
+          DATABASE_URL="$I07_TEST_DATABASE_URL" DIRECT_DATABASE_URL="$I07_TEST_DATABASE_URL" npm run db:migrate:deploy
+          DATABASE_URL="$I08_TEST_DATABASE_URL" DIRECT_DATABASE_URL="$I08_TEST_DATABASE_URL" npm run db:migrate:deploy
+
+      - name: Check migration SQL invariants
+        run: node scripts/check-migration-sql.mjs
+
+      - name: Verify Prisma schema drift
+        run: npm run db:schema:check
+
+      - name: Run isolated PostgreSQL concurrency tests
+        run: npm test -- src/lib/auth/password-attempt.postgres.test.ts src/lib/actions/sessions.append-only-ledger.postgres.test.ts
+
+      - name: Run QA data safety tests
+        run: npm run test:qa-data-safety
+
+      - name: Install Chromium for isolated smoke journeys
+        run: npx playwright install --with-deps chromium
+
+      - name: Run isolated E2E smoke journeys
+        run: npm run e2e:smoke
+        env:
+          E2E_DATABASE_READY: "1"

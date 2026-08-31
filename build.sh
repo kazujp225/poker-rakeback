@@ -24,4 +24,13 @@ build_next() {
   fi
 }
 
+# M-22: Next はビルドのたびに next-env.d.ts / tsconfig.json を書き戻す。
+# ノイズ差分に紛れて本物の設定変更が見落とされるため、ビルド後に戻す。
+restore_generated_declarations() {
+  if git rev-parse --git-dir >/dev/null 2>&1; then
+    git checkout -- next-env.d.ts tsconfig.json 2>/dev/null || true
+  fi
+}
+
 build_next
+restore_generated_declarations

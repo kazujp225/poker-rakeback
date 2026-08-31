@@ -1,13 +1,16 @@
 import { NextResponse } from "next/server";
 import { requireShopStaff } from "@/lib/auth/require-role";
 import { db } from "@/lib/db";
+import { apiErrorResponse } from "@/lib/api/error-response";
+import { MAX_PAGE_SIZE } from "@/lib/api/pagination";
 
 export async function GET() {
   try {
     const user = await requireShopStaff();
     const rows = await db.pokerTable.findMany({
       where: { roomId: user.scopeId },
-      orderBy: { sortOrder: "asc" },
+      orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
+      take: MAX_PAGE_SIZE,
     });
     return NextResponse.json({
       tables: rows.map((t) => ({
@@ -15,5 +18,7 @@ export async function GET() {
         sortOrder: t.sortOrder, status: t.status,
       })),
     });
-  } catch { return NextResponse.json({ tables: [] }); }
+  } catch (error) {
+    return apiErrorResponse("api/tables/shop-list", error);
+  }
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/input";
 import { DataTable, EmptyRow, TBody, TD, TH, THead, TR } from "@/components/ui/table";
@@ -151,53 +151,65 @@ export function PlayerPlayTimeSummary({
   playerId: string;
   className?: string;
 }) {
-  const [summary, setSummary] = useState<PlayerPlayTimeSummary | null>(null);
+  const [summaryState, setSummaryState] = useState<{
+    ownerId: string;
+    data: PlayerPlayTimeSummary | null;
+    loading: boolean;
+    error: string;
+  }>({ ownerId: playerId, data: null, loading: true, error: "" });
   const [selectedApplicationId, setSelectedApplicationId] = useState("");
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const requestGeneration = useRef(0);
+  const requestController = useRef<AbortController | null>(null);
+  const currentOwner = useRef(playerId);
+  currentOwner.current = playerId;
+
+  const isCurrentOwner = summaryState.ownerId === playerId;
+  const summary = isCurrentOwner ? summaryState.data : null;
+  const loading = isCurrentOwner ? summaryState.loading : true;
+  const error = isCurrentOwner ? summaryState.error : "";
 
   const loadSummary = useCallback(async (showLoading = false) => {
     if (!playerId) return;
-    if (showLoading) setLoading(true);
+    const ownerId = playerId;
+    const generation = ++requestGeneration.current;
+    requestController.current?.abort();
+    const controller = new AbortController();
+    requestController.current = controller;
+    if (showLoading) {
+      setSummaryState((current) => current.ownerId === ownerId
+        ? { ...current, loading: true, error: "" }
+        : { ownerId, data: null, loading: true, error: "" });
+    }
     try {
       const response = await fetch(
         `/api/players/play-time-summary?playerId=${encodeURIComponent(playerId)}`,
-        { cache: "no-store" },
+        { cache: "no-store", signal: controller.signal },
       );
       const data = (await response.json()) as PlayerPlayTimeSummary & { error?: string };
       if (!response.ok) throw new Error(data.error ?? "稼働時間を取得できませんでした");
-      setSummary(data);
-      setError("");
+      if (generation !== requestGeneration.current || currentOwner.current !== ownerId) return;
+      setSummaryState({ ownerId, data, loading: false, error: "" });
       setSelectedApplicationId((current) =>
         data.promotions.some((promotion) => promotion.applicationId === current)
           ? current
           : data.promotions[0]?.applicationId ?? "",
       );
-    } catch (caught) {
-      // エラー時はデフォルトの安全なサマリーを表示（赤枠エラーを排除）
-      setSummary({
-        playerId,
-        scope: "all_target_rooms",
-        scopeRoomName: null,
-        generatedAt: new Date().toISOString(),
-        overall: {
-          totalMinutes: 0,
-          includesActive: false,
-          monthly: [],
-          daily: [],
-        },
-        promotions: [],
-      });
-      setError("");
-    } finally {
-      setLoading(false);
+    } catch {
+      if (controller.signal.aborted || generation !== requestGeneration.current || currentOwner.current !== ownerId) return;
+      setSummaryState((current) => current.ownerId === ownerId
+        ? { ...current, loading: false, error: "稼働時間を取得できませんでした" }
+        : { ownerId, data: null, loading: false, error: "稼働時間を取得できませんでした" });
     }
   }, [playerId]);
 
   useEffect(() => {
     void loadSummary(true);
     const timer = window.setInterval(() => void loadSummary(false), 60_000);
-    return () => window.clearInterval(timer);
+    return () => {
+      requestGeneration.current += 1;
+      requestController.current?.abort();
+      window.clearInterval(timer);
+    };
   }, [loadSummary]);
 
   const selectedPromotion = summary?.promotions.find(
@@ -244,12 +256,14 @@ export function PlayerPlayTimeSummary({
         </Button>
       </div>
 
-      {loading && !summary ? (
-        <p className="py-10 text-center text-[13px] text-[#6B7280]">集計中...</p>
-      ) : error ? (
+      {error && (
         <div className="mt-4 rounded-[4px] border border-[#dc1e32]/40 bg-[#dc1e32]/10 p-4 text-[13px] text-[#FCA5A5]">
           {error}
         </div>
+      )}
+
+      {loading && !summary ? (
+        <p className="py-10 text-center text-[13px] text-[#6B7280]">集計中...</p>
       ) : !summary ? null : (
         <div className="mt-4">
           <h3 className="text-[15px] font-bold text-[#E5E7EB]">全期間の稼働時間</h3>

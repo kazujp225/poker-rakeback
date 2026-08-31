@@ -86,7 +86,7 @@ export default function AdminShopStaffsPage() {
       const selectedRoom = loadState.rooms.find((room) => room.id === roomId);
       const result = await runShopStaffCreation({
         create: () => createShopStaff({ email: submittedEmail, roomId }),
-        refresh: () => loader.load(),
+        refresh: () => loader.load(true),
       });
       if (!mountedRef.current) return;
       if (!result.created) {

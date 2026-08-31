@@ -1,19 +1,18 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { useMockStore } from "@/lib/mock-store/provider";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useSession } from "next-auth/react";
 import { PageContainer, PageHeader } from "@/components/ui/page";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { DataTable, EmptyRow, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { Input } from "@/components/ui/input";
+import { formatJstDate } from "@/lib/mock-store/selectors";
 import {
-  formatJstDate,
-  getPlayerById,
-  getRoomById,
-  getSessionEvents,
-} from "@/lib/mock-store/selectors";
-import type { MockState, Session, SessionEvent } from "@/lib/mock-store/types";
+  getShopBillingSummary,
+  type ShopBillingSummary,
+} from "@/lib/actions/sessions";
+import { LoadErrorBanner } from "@/components/ui/load-error-banner";
 
 type RateBucket = {
   rateLabel: string;
@@ -71,159 +70,62 @@ function getPeriodRange(
 }
 
 // 指定セッションの完了イベントを、期間内だけクリップしてレート別の稼働分数を返す
-function computeRateBuckets(
-  state: MockState,
-  session: Session,
-  rangeFrom: Date,
-  rangeTo: Date
-): RateBucket[] {
-  const events = getSessionEvents(state, session.id);
-  if (events.length === 0) return [];
-
-  // セグメントを作る: 連続する区間を eventType に応じて play/break に分類。
-  // 途中で transfer / seat_change / start があればレート情報を更新。
-  type Seg = { from: Date; to: Date; isPlay: boolean; rateLabel: string; rateAmountMinor: number };
-  const segments: Seg[] = [];
-  let currentRateLabel = session.currentRateLabel ?? "";
-  let currentRateAmount = session.currentRateAmountMinor ?? 0;
-  let isPlay = true;
-  let segStart = new Date(events[0].occurredAt);
-
-  // 初期イベント（start）からレート情報を取得
-  const first = events[0];
-  if (first.rateLabel) currentRateLabel = first.rateLabel;
-  if (first.rateAmountMinor !== undefined) currentRateAmount = first.rateAmountMinor;
-
-  for (let i = 1; i < events.length; i++) {
-    const ev = events[i];
-    const segEnd = new Date(ev.occurredAt);
-    segments.push({
-      from: segStart,
-      to: segEnd,
-      isPlay,
-      rateLabel: currentRateLabel,
-      rateAmountMinor: currentRateAmount,
-    });
-    // 次セグメント
-    if (ev.eventType === "break") isPlay = false;
-    else if (ev.eventType === "resume") isPlay = true;
-    if (ev.rateLabel) currentRateLabel = ev.rateLabel;
-    if (ev.rateAmountMinor !== undefined) currentRateAmount = ev.rateAmountMinor;
-    segStart = segEnd;
-  }
-
-  // completedの場合はendedAtまで必要だが、eventsにend/force_endが入っているはずなので上で終端される
-  // 集計
-  const bucketMap = new Map<string, RateBucket>();
-  for (const seg of segments) {
-    if (!seg.isPlay) continue;
-    const segFrom = seg.from.getTime();
-    const segTo = seg.to.getTime();
-    const clippedFrom = Math.max(segFrom, rangeFrom.getTime());
-    const clippedTo = Math.min(segTo, rangeTo.getTime());
-    if (clippedTo <= clippedFrom) continue;
-    const minutes = (clippedTo - clippedFrom) / 60000;
-    const key = `${seg.rateLabel}__${seg.rateAmountMinor}`;
-    const existing = bucketMap.get(key);
-    if (existing) {
-      bucketMap.set(key, {
-        ...existing,
-        minutes: existing.minutes + minutes,
-      });
-    } else {
-      bucketMap.set(key, {
-        rateLabel: seg.rateLabel,
-        rateAmountMinor: seg.rateAmountMinor,
-        minutes,
-      });
-    }
-  }
-  return Array.from(bucketMap.values());
-}
-
-function sumBuckets(buckets: RateBucket[]): number {
-  return buckets.reduce(
-    (sum, b) => sum + Math.round((b.rateAmountMinor * b.minutes) / 60),
-    0
-  );
-}
-
 // 最小単位(minor)を表示用にカンマ区切り整数表示。
 function formatMinor(n: number, currencyCode: string | undefined): string {
   return `${n.toLocaleString()} ${currencyCode ?? ""}`.trim();
 }
 
 export default function ShopBillingPage() {
-  const { state } = useMockStore();
+  const { data: sessionData, status } = useSession();
+  const isShopStaff = sessionData?.user?.role === "shop_staff";
+  const roomId = sessionData?.user?.scopeId ?? "";
   const [period, setPeriod] = useState<Period>("this_month");
   const [customFrom, setCustomFrom] = useState(() => dateInputValue(startOfMonth(new Date())));
   const [customTo, setCustomTo] = useState(() => dateInputValue(new Date()));
-
-  if (state.auth.role !== "shop_staff") return null;
-  const roomId = state.auth.roomId;
-
-  const room = getRoomById(state, roomId);
-  const country = room ? state.countries.find((c) => c.id === room.countryId) : undefined;
-  const currencyCode = country?.currencyCode;
+  const [summary, setSummary] = useState<ShopBillingSummary | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
 
   const range = useMemo(
     () => getPeriodRange(period, customFrom, customTo),
     [period, customFrom, customTo]
   );
 
-  const billingRows: PlayerBilling[] = useMemo(() => {
-    // 完了済みセッション（completed / force_closed）を対象
-    const targets = state.sessions.filter(
-      (s) => s.roomId === roomId && (s.status === "completed" || s.status === "force_closed")
-    );
+  // seed ではなくサーバー集計を使う（mock store だと常に0円になる）。
+  const fetchSummary = useCallback(() => {
+    if (!roomId) return;
+    setLoading(true);
+    setLoadError(null);
+    getShopBillingSummary(roomId, range.from.toISOString(), range.to.toISOString())
+      .then((result) => setSummary(result))
+      .catch((error: unknown) => {
+        setLoadError(error instanceof Error ? error.message : "読み込みに失敗しました");
+      })
+      .finally(() => setLoading(false));
+  }, [roomId, range]);
 
-    const perPlayer = new Map<string, PlayerBilling>();
-    for (const s of targets) {
-      const buckets = computeRateBuckets(state, s, range.from, range.to);
-      if (buckets.length === 0) continue;
-      const amount = sumBuckets(buckets);
-      if (amount <= 0) continue;
-      const existing = perPlayer.get(s.playerId);
-      if (existing) {
-        const mergedBuckets = buckets.reduce<RateBucket[]>((acc, b) => {
-          const idx = acc.findIndex(
-            (x) => x.rateLabel === b.rateLabel && x.rateAmountMinor === b.rateAmountMinor
-          );
-          if (idx >= 0) {
-            return [
-              ...acc.slice(0, idx),
-              { ...acc[idx], minutes: acc[idx].minutes + b.minutes },
-              ...acc.slice(idx + 1),
-            ];
-          }
-          return [...acc, b];
-        }, existing.buckets);
-        perPlayer.set(s.playerId, {
-          ...existing,
-          totalAmountMinor: existing.totalAmountMinor + amount,
-          buckets: mergedBuckets,
-        });
-      } else {
-        const player = getPlayerById(state, s.playerId);
-        perPlayer.set(s.playerId, {
-          playerId: s.playerId,
-          playerName: player?.screenName ?? s.playerId,
-          totalAmountMinor: amount,
-          buckets,
-        });
-      }
-    }
-    return Array.from(perPlayer.values()).sort((a, b) => b.totalAmountMinor - a.totalAmountMinor);
-  }, [state, roomId, range]);
+  useEffect(() => {
+    if (status === "loading") return;
+    fetchSummary();
+  }, [status, fetchSummary]);
 
-  const grandTotal = billingRows.reduce((sum, r) => sum + r.totalAmountMinor, 0);
+  const currencyCode = summary?.currencyCode ?? undefined;
+  const billingRows: PlayerBilling[] = summary?.rows ?? [];
+
+  const grandTotal = summary?.totalAmountMinor ?? 0;
+
+  if (!isShopStaff) return null;
 
   return (
     <PageContainer>
       <PageHeader
         title="支払金額"
-        description="自店舗が管理側に支払うべき金額（地域通貨）。完了セッションを元に自動計算（モック）"
+        description="自店舗が管理側に支払うべき金額（地域通貨）。完了セッションを元に自動計算"
       />
+
+      {loadError && (
+        <LoadErrorBanner message={loadError} onRetry={fetchSummary} disabled={loading} />
+      )}
 
       <Card className="mb-4 !p-3">
         <div className="flex flex-col gap-3 md:flex-row md:items-end">

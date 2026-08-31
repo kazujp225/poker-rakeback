@@ -297,7 +297,8 @@ test("approval Modal call-sites lock every dismissal path and point rejection re
   expect(corrections.match(/closeDisabled=\{isPending\}/g) ?? []).toHaveLength(2);
 
   expect(modal).toContain('aria-busy={closeDisabled ? "true" : undefined}');
-  expect(modal).toContain("event.target === event.currentTarget && !closeDisabled");
+  expect(modal).toContain("onClick={dismissOnBackdrop && !closeDisabled ? onClose : undefined}");
+  expect(modal).toContain("onClick={(e) => e.stopPropagation()}");
   expect(modal).toContain("disabled={closeDisabled}");
   expect(isDialogDismissKey("Escape", false)).toBe(false);
   expect(isDialogDismissKey("Escape", true)).toBe(true);

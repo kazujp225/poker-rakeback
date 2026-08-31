@@ -53,6 +53,7 @@ export default function PromotionApplyPage({
   const { state } = useMockStore();
   const [promotion, setPromotion] = useState<Promotion | null | undefined>(undefined);
   const [existing, setExisting] = useState<ExistingApplication | null | undefined>(undefined);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [countryId, setCountryId] = useState("");
   const [realName, setRealName] = useState("");
   const [visitStart, setVisitStart] = useState("");
@@ -80,17 +81,21 @@ export default function PromotionApplyPage({
       ),
       fetch(`/api/promo/me?promotionId=${encodeURIComponent(id)}`, {
         cache: "no-store",
-      }).then((response) => response.json()),
+      }).then((response) => {
+        // 非2xx を未申込として扱うと、申込済みユーザーへ再申込フォームを出してしまう。
+        if (!response.ok) throw new Error("申込状況を取得できませんでした");
+        return response.json();
+      }),
     ])
       .then(([promoData, applicationData]: [Promotion | null, { application?: ExistingApplication | null }]) => {
         if (cancelled) return;
         setPromotion(promoData?.kind === "promo" ? promoData : null);
         setExisting(applicationData?.application ?? null);
       })
-      .catch(() => {
+      .catch((error: unknown) => {
         if (cancelled) return;
-        setPromotion(null);
-        setExisting(null);
+        console.error("[player/promotions/apply] load", error);
+        setLoadFailed(true);
       });
 
     return () => {
@@ -186,6 +191,16 @@ export default function PromotionApplyPage({
     setSuccessOpen(false);
     router.push("/player/home?promoApplied=1");
     router.refresh();
+  }
+
+  if (loadFailed) {
+    return (
+      <div className="mx-auto min-h-screen max-w-[640px] px-4 py-12" style={{ color: INK }}>
+        <p role="alert" className="text-center text-[13px] font-bold text-[#FCA5A5]">
+          申込状況を取得できませんでした。時間をおいて再度お試しください。
+        </p>
+      </div>
+    );
   }
 
   if (promotion === undefined || existing === undefined) {

@@ -755,6 +755,20 @@ export default function AdminCampaignsPage() {
         }
       />
 
+      <div
+        role="note"
+        className="mb-4 rounded-[3px] border border-[#F59E0B] bg-[#2A2415] px-4 py-3"
+      >
+        <p className="text-[13px] font-bold text-[#FCD34D]">
+          ここで作成したルールは、ポイント付与には使われません。
+        </p>
+        <p className="mt-1 text-[12px] text-[#D1D5DB]">
+          稼働ポイントの付与は「プロモーション」に紐づいたキャンペーンのルールだけを参照します。
+          付与に反映したい場合はプロモーション側で設定してください。
+        </p>
+      </div>
+
+
       {localMode && (
         <Card className="mb-6">
           <p className="text-[13px] text-[#9CA3AF]">

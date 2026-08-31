@@ -9,6 +9,7 @@ import { useI18n } from "@/lib/i18n";
 import { toast } from "@/components/ui/toaster";
 import { updateMyPromoApplicationSchedule } from "@/lib/actions/promo-applications";
 import { LineContactCta } from "@/components/line-contact-cta";
+import { fetchJson } from "@/lib/api/fetch-json";
 import {
   AVAILABILITY_COPY,
   formatAvailabilityDate,
@@ -52,11 +53,17 @@ export default function AvailabilityPage() {
     const [cs, allocations, promoRes] = await Promise.all([
       getActiveCountries(),
       getMyUnapprovedAllocations().catch(() => []),
-      fetch("/api/promo/me").then((res) => res.json()).catch(() => ({ application: null })),
+      fetchJson<{ application?: unknown }>("/api/promo/me").catch((error: unknown) => {
+        console.error("[player/availability] promo application", error);
+        return null;
+      }),
     ]);
     setCountries(cs);
     setPromoAllocations(allocations.filter((a) => a.status === "active"));
-    setPromoApplication(promoRes?.application ?? null);
+    // 取得に失敗したときは既知の申込を消さない（未申込と誤表示しない）。
+    if (promoRes !== null) {
+      setPromoApplication((promoRes as { application?: never })?.application ?? null);
+    }
   }, [playerId]);
 
   useEffect(() => {

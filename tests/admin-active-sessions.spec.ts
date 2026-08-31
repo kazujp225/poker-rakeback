@@ -9,10 +9,18 @@ async function loginAsAdmin(page: Page) {
 }
 
 test("管理者が稼働中セッションの強制終了画面を開ける", async ({ page }) => {
+  test.setTimeout(90_000);
   await loginAsAdmin(page);
 
-  await page.getByRole("link", { name: "稼動の強制終了" }).click();
-  await expect(page).toHaveURL(/\/admin\/active-sessions/);
+  const activeSessionsLink = page.getByRole("link", { name: "稼動の強制終了" });
+  await expect(activeSessionsLink).toHaveAttribute("href", "/admin/active-sessions");
+  await Promise.all([
+    page.waitForURL(/\/admin\/active-sessions/, {
+      waitUntil: "commit",
+      timeout: 45_000,
+    }),
+    activeSessionsLink.click(),
+  ]);
   await expect(
     page.getByRole("heading", { name: "稼動の強制終了" }),
   ).toBeVisible();

@@ -13,6 +13,7 @@ import { getPlayerBalance } from "./points";
 import { calculatePlayerBalance, lockPlayerBalance } from "@/lib/points/balance";
 import type { ActionResult } from "./types";
 import type { Prisma } from "@/generated/prisma/client";
+import { AppError, userFacingMessage } from "@/lib/errors";
 
 const PAYMENT_CODE_TTL_MS = 3 * 60 * 1000;
 const PAYMENT_TOKEN_PREFIX = "banana-points://pay/";
@@ -349,13 +350,7 @@ export async function createPlayerPaymentCode(): Promise<
               );
             }
 
-            await tx.paymentQrToken.updateMany({
-              where: {
-                activePlayerKey: { not: null },
-                expiresAt: { lte: now },
-              },
-              data: { activePlayerKey: null, activeShortCode: null },
-            });
+            // 全表を触ると無関係なプレイヤー同士が直列化衝突する。自分の行だけを対象にする。
             await tx.paymentQrToken.updateMany({
               where: {
                 playerId: user.id,
@@ -382,8 +377,11 @@ export async function createPlayerPaymentCode(): Promise<
             });
 
             // 決済・付与に使われなかった古い発行履歴は監査価値がないため削除する。
+            // 全表GCはリクエストパスから外し、自分の行だけに限定する
+            // （恒久策は定期ジョブでの LIMIT 付き削除）。
             await tx.paymentQrToken.deleteMany({
               where: {
+                playerId: user.id,
                 expiresAt: {
                   lt: new Date(now.getTime() - 24 * 60 * 60 * 1000),
                 },
@@ -419,7 +417,7 @@ export async function createPlayerPaymentCode(): Promise<
   } catch (error) {
     return {
       success: false,
-      error: error instanceof Error ? error.message : "QRコードの発行に失敗しました",
+      error: userFacingMessage(error, "QRコードの発行に失敗しました", { allowPlainError: true }),
     };
   }
 }
@@ -466,7 +464,7 @@ export async function getMyPaymentCodeStatus(
   } catch (error) {
     return {
       success: false,
-      error: error instanceof Error ? error.message : "QRコードを確認できません",
+      error: userFacingMessage(error, "QRコードを確認できません", { allowPlainError: true }),
     };
   }
 }
@@ -502,7 +500,7 @@ export async function lookupPlayerPaymentCode(
   } catch (error) {
     return {
       success: false,
-      error: error instanceof Error ? error.message : "プレイヤーを確認できませんでした",
+      error: userFacingMessage(error, "プレイヤーを確認できませんでした", { allowPlainError: true }),
     };
   }
 }
@@ -755,7 +753,7 @@ export async function grantPointsFromPaymentCode(
   } catch (error) {
     return {
       success: false,
-      error: error instanceof Error ? error.message : "ポイント付与に失敗しました",
+      error: userFacingMessage(error, "ポイント付与に失敗しました", { allowPlainError: true }),
     };
   }
 }
@@ -1044,7 +1042,7 @@ export async function completePointPurchase(
   } catch (error) {
     return {
       success: false,
-      error: error instanceof Error ? error.message : "決済に失敗しました",
+      error: userFacingMessage(error, "決済に失敗しました", { allowPlainError: true }),
     };
   }
 }
@@ -1053,6 +1051,10 @@ const voidPurchaseSchema = z.object({
   purchaseId: z.string().min(1).max(128),
   reason: z.string().trim().min(1).max(300),
 });
+
+// M-23: 店舗スタッフが単独で取り消せる範囲。これを超える取消は管理者に限定する。
+const VOID_SELF_SERVICE_WINDOW_MS = 24 * 60 * 60 * 1000;
+const VOID_SELF_SERVICE_MAX_POINTS = 50_000;
 
 type VoidReceipt = {
   purchaseId: string;
@@ -1126,6 +1128,7 @@ export async function voidPointPurchase(
                 status: true,
                 stockConsumed: true,
                 voidReason: true,
+                purchasedAt: true,
               },
             });
             if (!purchase) throw new Error("決済が見つかりません");
@@ -1144,6 +1147,21 @@ export async function voidPointPurchase(
               throw new Error("自店舗の決済のみ取り消せます");
             }
 
+            // 経過時間と金額の上限を超える取消は管理者のみ。
+            if (user.role !== "admin") {
+              const elapsedMs = Date.now() - purchase.purchasedAt.getTime();
+              if (elapsedMs > VOID_SELF_SERVICE_WINDOW_MS) {
+                throw new AppError(
+                  "決済から24時間を過ぎた取消は管理者の承認が必要です",
+                );
+              }
+              if (purchase.pointsUsed > VOID_SELF_SERVICE_MAX_POINTS) {
+                throw new AppError(
+                  `${VOID_SELF_SERVICE_MAX_POINTS.toLocaleString()}ptを超える取消は管理者の承認が必要です`,
+                );
+              }
+            }
+
             await lockPlayerBalance(tx, purchase.playerId);
             const now = new Date();
             const updated = await tx.pointPurchase.updateMany({
@@ -1160,14 +1178,16 @@ export async function voidPointPurchase(
             }
 
             const balance = await calculatePlayerBalance(tx, purchase.playerId);
+            // 期限切れ後の取消は残高に戻らない。返却できないのに正の行を残すと
+            // レシートで「返却済み」と偽ることになるため 0 で記録する。
             const refundIsSpendable = purchase.pointsExpireAt > now;
-            const balanceAfter =
-              balance + (refundIsSpendable ? purchase.pointsUsed : 0);
+            const refundable = refundIsSpendable ? purchase.pointsUsed : 0;
+            const balanceAfter = balance + refundable;
             await tx.pointLedgerEntry.create({
               data: {
                 playerId: purchase.playerId,
                 entryType: "purchase_refund",
-                pointsDelta: purchase.pointsUsed,
+                pointsDelta: refundable,
                 balanceAfter,
                 relatedPurchaseId: purchase.id,
                 idempotencyKey: refundKey,
@@ -1180,7 +1200,27 @@ export async function voidPointPurchase(
                 sourceRoomId: purchase.roomId,
                 createdByActorType: user.role,
                 createdByActorId: user.id,
-                note: `決済取消: ${parsed.data.reason}`,
+                note: refundIsSpendable
+                  ? `決済取消: ${parsed.data.reason}`
+                  : `決済取消(期限切れのため返却なし): ${parsed.data.reason}`,
+              },
+            });
+
+            // 追記専用の監査イベント（元決済ID・金額・理由・実行者・時刻）。
+            await tx.paymentVoidAuditEvent.create({
+              data: {
+                purchaseId: purchase.id,
+                playerId: purchase.playerId,
+                roomId: purchase.roomId,
+                pointsUsed: purchase.pointsUsed,
+                reason: parsed.data.reason,
+                requestedBy: user.id,
+                requestedRole: user.role,
+                approvedBy: user.role === "admin" ? user.id : null,
+                approvedRole: user.role === "admin" ? "admin" : null,
+                requestedAt: now,
+                approvedAt: now,
+                outcome: "completed",
               },
             });
 
@@ -1229,7 +1269,7 @@ export async function voidPointPurchase(
   } catch (error) {
     return {
       success: false,
-      error: error instanceof Error ? error.message : "決済取消に失敗しました",
+      error: userFacingMessage(error, "決済取消に失敗しました", { allowPlainError: true }),
     };
   }
 }

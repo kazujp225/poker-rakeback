@@ -1,121 +1,195 @@
 import { NextRequest, NextResponse } from "next/server";
 import { nanoid } from "nanoid";
-import { requirePlayer } from "@/lib/auth/require-role";
+import { AuthError, requirePlayer } from "@/lib/auth/require-role";
 import { db } from "@/lib/db";
-import { getSupabaseAdmin, KYC_BUCKET } from "@/lib/supabase-storage";
+import {
+  readMultipartFormData,
+  UploadRequestError,
+} from "@/lib/api/body-guard";
+import {
+  assertImageUploadLimits,
+  ImageNormalizationError,
+  normalizeImageFile,
+} from "@/lib/storage/image-normalization";
+import {
+  enforceUploadRateLimit,
+  UploadRateLimitError,
+} from "@/lib/security/upload-rate-limit";
+import {
+  getSupabaseAdmin,
+  isSupabaseTimeoutError,
+  KYC_BUCKET,
+  SUPABASE_TIMEOUT_USER_MESSAGE,
+  removeStorageObjects,
+} from "@/lib/supabase-storage";
 
-const MAX_FILE_SIZE = 10 * 1024 * 1024;
-const ALLOWED_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
+const KYC_FILE_FIELDS = new Set(["passport", "selfie"]);
 
-function validateFile(
-  file: File,
-  label: string
-): string | null {
-  if (!ALLOWED_TYPES.has(file.type)) {
-    return `${label}: JPEG / PNG / WebP のみ対応しています`;
+function hasInvalidFileFields(formData: FormData): boolean {
+  const seen = new Set<string>();
+  for (const [field, value] of formData.entries()) {
+    if (!(value instanceof File)) continue;
+    if (!KYC_FILE_FIELDS.has(field) || seen.has(field)) return true;
+    seen.add(field);
   }
-  if (file.size > MAX_FILE_SIZE) {
-    return `${label}: ファイルは10MB以下にしてください`;
-  }
-  return null;
-}
-
-function fileExt(file: File): string {
-  const parts = file.name.split(".");
-  return parts.length > 1 ? parts[parts.length - 1] : "jpg";
+  return false;
 }
 
 export async function POST(req: NextRequest) {
   try {
     const user = await requirePlayer();
     const playerId = user.id;
+    await enforceUploadRateLimit(
+      { role: user.role, id: playerId },
+      req,
+    );
 
-    let formData: FormData;
-    try {
-      formData = await req.formData();
-    } catch {
+    const formData = await readMultipartFormData(req);
+    assertImageUploadLimits(formData, 2);
+    if (hasInvalidFileFields(formData)) {
       return NextResponse.json(
-        { error: "ファイルは10MB以下にしてください" },
-        { status: 400 }
+        { error: "アップロード項目が正しくありません" },
+        { status: 400 },
       );
     }
-    const passportFile = formData.get("passport") as File | null;
-    const selfieFile = formData.get("selfie") as File | null;
+    const passportFile = formData.get("passport");
+    const selfieValue = formData.get("selfie");
+    const selfieFile = selfieValue instanceof File ? selfieValue : null;
 
-    if (!passportFile) {
+    if (!(passportFile instanceof File) || passportFile.size === 0) {
       return NextResponse.json(
         { error: "パスポート画像は必須です" },
         { status: 400 }
       );
     }
 
-    const passportErr = validateFile(passportFile, "パスポート");
-    if (passportErr) {
-      return NextResponse.json({ error: passportErr }, { status: 400 });
-    }
-
-    if (selfieFile) {
-      const selfieErr = validateFile(selfieFile, "セルフィー");
-      if (selfieErr) {
-        return NextResponse.json({ error: selfieErr }, { status: 400 });
-      }
-    }
+    const passport = await normalizeImageFile(passportFile);
+    const selfie = selfieFile ? await normalizeImageFile(selfieFile) : null;
 
     const uid = nanoid(12);
 
     // Upload passport to Supabase Storage
-    const passportKey = `${playerId}/${uid}-passport.${fileExt(passportFile)}`;
-    const passportBuffer = Buffer.from(await passportFile.arrayBuffer());
+    const passportKey = `${playerId}/${uid}-passport.${passport.extension}`;
     const supabase = getSupabaseAdmin();
 
     const { error: passportUploadErr } = await supabase.storage
       .from(KYC_BUCKET)
-      .upload(passportKey, passportBuffer, {
-        contentType: passportFile.type,
+      .upload(passportKey, passport.buffer, {
+        contentType: passport.contentType,
         upsert: false,
       });
 
     if (passportUploadErr) {
+      if (isSupabaseTimeoutError(passportUploadErr)) {
+        return NextResponse.json(
+          { error: SUPABASE_TIMEOUT_USER_MESSAGE },
+          { status: 504 },
+        );
+      }
       return NextResponse.json(
-        { error: `パスポートのアップロードに失敗: ${passportUploadErr.message}` },
+        { error: "パスポートのアップロードに失敗しました" },
         { status: 500 }
       );
     }
 
     // Upload selfie (if provided)
     let selfieKey: string | undefined;
-    if (selfieFile) {
-      selfieKey = `${playerId}/${uid}-selfie.${fileExt(selfieFile)}`;
-      const selfieBuffer = Buffer.from(await selfieFile.arrayBuffer());
+    if (selfie) {
+      selfieKey = `${playerId}/${uid}-selfie.${selfie.extension}`;
       const { error: selfieUploadErr } = await supabase.storage
         .from(KYC_BUCKET)
-        .upload(selfieKey, selfieBuffer, {
-          contentType: selfieFile.type,
+        .upload(selfieKey, selfie.buffer, {
+          contentType: selfie.contentType,
           upsert: false,
         });
 
       if (selfieUploadErr) {
+        await removeStorageObjects([passportKey]);
+        if (isSupabaseTimeoutError(selfieUploadErr)) {
+          return NextResponse.json(
+            { error: SUPABASE_TIMEOUT_USER_MESSAGE },
+            { status: 504 },
+          );
+        }
         return NextResponse.json(
-          { error: `セルフィーのアップロードに失敗: ${selfieUploadErr.message}` },
+          { error: "セルフィーのアップロードに失敗しました" },
           { status: 500 }
         );
       }
     }
 
-    // Create DB record
-    const kyc = await db.kycVerification.create({
-      data: {
-        playerId,
-        passportImageKey: passportKey,
-        selfieImageKey: selfieKey,
-        status: "pending",
-      },
+    // 審査中・承認済みの申請が既にあるなら二重申請を弾く（409）。
+    const existingKyc = await db.kycVerification.findFirst({
+      where: { playerId, status: { in: ["pending", "approved"] } },
+      select: { id: true },
     });
+    if (existingKyc) {
+      // 早期 return でもアップロード済み画像を残さない。
+      await removeStorageObjects([passportKey, selfieKey]);
+      return NextResponse.json(
+        { error: "審査中または承認済みの本人確認申請があります" },
+        { status: 409 },
+      );
+    }
+
+    // Create DB record
+    let kyc;
+    try {
+      kyc = await db.kycVerification.create({
+        data: {
+          playerId,
+          passportImageKey: passportKey,
+          selfieImageKey: selfieKey,
+          status: "pending",
+        },
+      });
+    } catch (error) {
+      await removeStorageObjects([passportKey, selfieKey]);
+      throw error;
+    }
 
     return NextResponse.json({ success: true, id: kyc.id });
   } catch (error) {
-    const message =
-      error instanceof Error ? error.message : "アップロードに失敗しました";
-    return NextResponse.json({ error: message }, { status: 500 });
+    if (
+      error &&
+      typeof error === "object" &&
+      (error as { code?: string }).code === "P2002"
+    ) {
+      return NextResponse.json(
+        { error: "審査中または承認済みの本人確認申請があります" },
+        { status: 409 },
+      );
+    }
+    if (error instanceof AuthError) {
+      const status = error.statusCode === 403 ? 403 : 401;
+      const message =
+        status === 403 ? "この操作の権限がありません" : "認証が必要です";
+      return NextResponse.json({ error: message }, { status });
+    }
+    if (error instanceof UploadRateLimitError) {
+      const headers = error.retryAfterSeconds
+        ? { "Retry-After": String(error.retryAfterSeconds) }
+        : undefined;
+      return NextResponse.json(
+        { error: error.message },
+        { status: error.status, headers },
+      );
+    }
+    if (
+      error instanceof UploadRequestError ||
+      error instanceof ImageNormalizationError
+    ) {
+      return NextResponse.json({ error: error.message }, { status: error.status });
+    }
+    if (isSupabaseTimeoutError(error)) {
+      return NextResponse.json(
+        { error: SUPABASE_TIMEOUT_USER_MESSAGE },
+        { status: 504 },
+      );
+    }
+    return NextResponse.json(
+      { error: "アップロードに失敗しました" },
+      { status: 500 },
+    );
   }
 }

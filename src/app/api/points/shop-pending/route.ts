@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireShopStaff } from "@/lib/auth/require-role";
 import { db } from "@/lib/db";
+import { apiErrorResponse } from "@/lib/api/error-response";
 
 export async function GET() {
   try {
@@ -27,5 +28,7 @@ export async function GET() {
         createdAt: e.createdAt.toISOString(),
       })),
     });
-  } catch { return NextResponse.json({ entries: [] }); }
+  } catch (error) {
+    return apiErrorResponse("api/points/shop-pending", error);
+  }
 }

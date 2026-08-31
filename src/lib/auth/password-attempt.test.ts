@@ -1,0 +1,427 @@
+import { CredentialsSignin } from "@auth/core/errors"
+import { afterEach, describe, expect, test, vi } from "vitest"
+import {
+  LoginRateLimitError,
+  authenticatePasswordAttempt,
+  parseTrustedClientIp,
+} from "./password-attempt"
+
+type PasswordAttemptDatabase = Parameters<
+  typeof authenticatePasswordAttempt
+>[0]["database"]
+type PasswordAttemptTransaction = Parameters<
+  Parameters<PasswordAttemptDatabase["$transaction"]>[0]
+>[0]
+
+type IdentityRow = {
+  id: string
+  email: string
+  name: string
+  role: "admin" | "shop_staff" | "player"
+  scopeId: string | null
+  passwordHash: string
+  status: string
+}
+
+function createDatabase(options?: {
+  emailFailures?: number
+  ipFailures?: number
+  identities?: IdentityRow[]
+  failAt?: "transaction" | "lock" | "count" | "store"
+}) {
+  const queryLog: Array<{ sql: string; values: unknown[] }> = []
+  const create = vi.fn(async () => {
+    if (options?.failAt === "store") throw new Error("attempt store unavailable")
+    return { id: "attempt-1" }
+  })
+  const update = vi.fn(async () => ({ id: "attempt-1" }))
+  const queryRaw = vi.fn(
+    async (strings: TemplateStringsArray, ...values: unknown[]) => {
+      const sql = strings.join("?")
+      queryLog.push({ sql, values })
+      if (sql.includes("pg_advisory_xact_lock")) {
+        if (options?.failAt === "lock") throw new Error("lock unavailable")
+        return []
+      }
+      if (sql.includes("email_failures")) {
+        if (options?.failAt === "count") throw new Error("count unavailable")
+        return [
+          {
+            email_failures: options?.emailFailures ?? 0,
+            ip_failures: options?.ipFailures ?? 0,
+          },
+        ]
+      }
+      if (sql.includes("UNION ALL")) return options?.identities ?? []
+      throw new Error(`Unexpected query: ${sql}`)
+    },
+  )
+  const executeRaw = vi.fn(
+    async (strings: TemplateStringsArray, ...values: unknown[]) => {
+      const sql = strings.join("?")
+      queryLog.push({ sql, values })
+      if (!sql.includes("pg_advisory_xact_lock")) {
+        throw new Error(`Unexpected statement: ${sql}`)
+      }
+      if (options?.failAt === "lock") throw new Error("lock unavailable")
+      return 1
+    },
+  )
+  const transactionClient = {
+    $queryRaw: queryRaw,
+    $executeRaw: executeRaw,
+    loginAttempt: { create, update },
+  }
+  const transaction = vi.fn()
+  const database: PasswordAttemptDatabase = {
+    async $transaction<T>(
+      callback: (transaction: PasswordAttemptTransaction) => Promise<T>,
+    ) {
+      transaction()
+      if (options?.failAt === "transaction") {
+        throw new Error("transaction unavailable")
+      }
+      return callback(transactionClient as unknown as PasswordAttemptTransaction)
+    },
+  }
+
+  return {
+    database,
+    create,
+    update,
+    queryLog,
+    transaction,
+  }
+}
+
+const activeAdmin: IdentityRow = {
+  id: "admin-1",
+  email: "person@example.com",
+  name: "Person Admin",
+  role: "admin",
+  scopeId: null,
+  passwordHash: "$2b$12$stored-admin-hash",
+  status: "active",
+}
+
+function authenticate(
+  database: ReturnType<typeof createDatabase>["database"],
+  comparePassword = vi.fn(async (_password: string, _hash: string) => false),
+  overrides?: { email?: string; ip?: string | null },
+) {
+  return authenticatePasswordAttempt({
+    database,
+    email: overrides?.email ?? "person@example.com",
+    password: "password",
+    ip: overrides?.ip === undefined ? "203.0.113.7" : overrides.ip,
+    comparePassword,
+    rejectIdentity: () => false,
+  })
+}
+
+afterEach(() => {
+  vi.unstubAllEnvs()
+})
+
+describe("trusted login client IP", () => {
+  test("productionはvalid単一CF-Connecting-IPを採用しXFFを無視する", () => {
+    vi.stubEnv("NODE_ENV", "production")
+
+    expect(
+      parseTrustedClientIp(
+        new Request("https://example.com", {
+          headers: {
+            "cf-connecting-ip": "2001:DB8::1",
+            "x-forwarded-for": "198.51.100.20",
+          },
+        }),
+      ),
+    ).toBe("2001:db8::1")
+  })
+
+  test.each([
+    ["欠落", {}],
+    ["空", { "cf-connecting-ip": "" }],
+    ["invalid", { "cf-connecting-ip": "not-an-ip" }],
+    ["複数", { "cf-connecting-ip": "203.0.113.1, 203.0.113.2" }],
+  ])("productionの%s CFはvalid XFFがあってもCredentialsSigninへ閉じる", (_case, headers) => {
+    vi.stubEnv("NODE_ENV", "production")
+
+    expect(() =>
+      parseTrustedClientIp(
+        new Request("https://example.com", {
+          headers: {
+            ...headers,
+            "x-forwarded-for": "198.51.100.20",
+          },
+        }),
+      ),
+    ).toThrow(CredentialsSignin)
+  })
+
+  test.each([
+    [
+      { "cf-connecting-ip": "2001:DB8::1", "x-forwarded-for": "203.0.113.5" },
+      "2001:db8::1",
+    ],
+    [
+      { "cf-connecting-ip": "bad", "x-forwarded-for": "203.0.113.5, 198.51.100.2" },
+      "203.0.113.5",
+    ],
+    [{ "x-forwarded-for": "bad, 203.0.113.5" }, "127.0.0.1"],
+    [{}, "127.0.0.1"],
+  ] as const)("dev/testはCF→XFF first valid→loopbackへ限定fallbackする", (headers, expected) => {
+    vi.stubEnv("NODE_ENV", "test")
+    expect(
+      parseTrustedClientIp(new Request("https://example.com", { headers })),
+    ).toBe(expected)
+  })
+})
+
+describe("password attempt serialization and lockout", () => {
+  test("10回目の失敗は一度だけ比較してfalseで記録する", async () => {
+    const { database, create, update, queryLog } = createDatabase({
+      emailFailures: 9,
+      ipFailures: 9,
+      identities: [activeAdmin],
+    })
+    const comparePassword = vi.fn(async (_password: string, _hash: string) => false)
+
+    await expect(authenticate(database, comparePassword)).resolves.toBeNull()
+
+    expect(comparePassword).toHaveBeenCalledOnce()
+    expect(comparePassword).toHaveBeenCalledWith("password", activeAdmin.passwordHash)
+    expect(create).toHaveBeenCalledWith({
+      data: {
+        email: "person@example.com",
+        ip: "203.0.113.7",
+        success: false,
+      },
+      select: { id: true },
+    })
+    expect(update).not.toHaveBeenCalled()
+    expect(queryLog.filter(({ sql }) => sql.includes("UNION ALL"))).toHaveLength(1)
+  })
+
+  test("emailの11回目はfalse記録後にidentity lookupと比較を行わず専用errorにする", async () => {
+    const { database, create, queryLog } = createDatabase({
+      emailFailures: 10,
+    })
+    const comparePassword = vi.fn(async (_password: string, _hash: string) => false)
+
+    await expect(authenticate(database, comparePassword)).rejects.toBeInstanceOf(
+      LoginRateLimitError,
+    )
+
+    expect(create).toHaveBeenCalledOnce()
+    expect(comparePassword).not.toHaveBeenCalled()
+    expect(queryLog.some(({ sql }) => sql.includes("UNION ALL"))).toBe(false)
+  })
+
+  test("同じIPから異なるemailを使った11回目も比較前にロックする", async () => {
+    const { database, create } = createDatabase({ ipFailures: 10 })
+    const comparePassword = vi.fn(async (_password: string, _hash: string) => false)
+
+    await expect(
+      authenticate(database, comparePassword, {
+        email: "eleventh@example.com",
+      }),
+    ).rejects.toBeInstanceOf(LoginRateLimitError)
+
+    expect(create).toHaveBeenCalledOnce()
+    expect(comparePassword).not.toHaveBeenCalled()
+  })
+
+  test("emailとIPのadvisory lock keyを決定的な辞書順で取得する", async () => {
+    const { database, queryLog } = createDatabase({ identities: [activeAdmin] })
+
+    await authenticate(database)
+
+    const lockKeys = queryLog
+      .filter(({ sql }) => sql.includes("pg_advisory_xact_lock"))
+      .map(({ values }) => values[0])
+    expect(lockKeys).toEqual([
+      "login:email:person@example.com",
+      "login:ip:203.0.113.7",
+    ])
+  })
+
+  test("identityは実テーブル3つのparameterized UNION ALL一回で最大2行に絞る", async () => {
+    const { database, queryLog } = createDatabase({ identities: [activeAdmin] })
+
+    await authenticate(database)
+
+    const identityQueries = queryLog.filter(({ sql }) => sql.includes("UNION ALL"))
+    expect(identityQueries).toHaveLength(1)
+    expect(identityQueries[0]?.sql).toContain('FROM "admins"')
+    expect(identityQueries[0]?.sql).toContain('FROM "shop_staffs"')
+    expect(identityQueries[0]?.sql).toContain('FROM "players"')
+    expect(identityQueries[0]?.sql).toContain("LIMIT 2")
+    expect(identityQueries[0]?.values).toEqual([
+      "person@example.com",
+      "person@example.com",
+      "person@example.com",
+    ])
+  })
+
+  test("IP欠落はtransactionと比較より前にfail-closeする", async () => {
+    const { database, transaction } = createDatabase({ ipFailures: 10 })
+    const comparePassword = vi.fn(async () => false)
+
+    await expect(
+      authenticate(database, comparePassword, {
+        email: "rotated-eleventh@example.com",
+        ip: null,
+      }),
+    ).rejects.toThrow("Trusted login IP is invalid")
+
+    expect(transaction).not.toHaveBeenCalled()
+    expect(comparePassword).not.toHaveBeenCalled()
+  })
+
+  test("failure count queryを対象emailまたはIPと15分以内の失敗へ絞る", async () => {
+    const { database, queryLog } = createDatabase({ identities: [activeAdmin] })
+
+    await authenticate(database)
+
+    const countQuery = queryLog.find(({ sql }) => sql.includes("email_failures"))
+    expect(countQuery).toBeDefined()
+    const whereClause = countQuery?.sql.split('FROM "login_attempts"')[1] ?? ""
+    expect(whereClause).toMatch(
+      /WHERE\s+"success" = false\s+AND\s+"createdAt" > NOW\(\) - INTERVAL '15 minutes'\s+AND\s+\(\s*"email" = \?\s+OR\s+"ip" = \?\s*\)/,
+    )
+    expect(countQuery?.values).toEqual([
+      "person@example.com",
+      "203.0.113.7",
+      "person@example.com",
+      "203.0.113.7",
+    ])
+  })
+})
+
+describe("bounded password verification", () => {
+  test.each([
+    ["unknown", []],
+    ["suspended", [{ ...activeAdmin, status: "suspended" }]],
+    [
+      "cross-role duplicate",
+      [
+        activeAdmin,
+        {
+          ...activeAdmin,
+          id: "player-1",
+          name: "Person Player",
+          role: "player" as const,
+          passwordHash: "$2b$12$stored-player-hash",
+        },
+      ],
+    ],
+  ])("%sは固定dummy hashを一度比較して拒否する", async (_case, identities) => {
+    const { database } = createDatabase({ identities })
+    const comparePassword = vi.fn(async (_password: string, _hash: string) => true)
+
+    await expect(authenticate(database, comparePassword)).resolves.toBeNull()
+
+    expect(comparePassword).toHaveBeenCalledOnce()
+    const comparedHash = comparePassword.mock.calls[0]?.[1]
+    expect(comparedHash).not.toBe(activeAdmin.passwordHash)
+    expect(comparedHash).toMatch(/^\$2[ab]\$12\$.{53}$/)
+  })
+
+  test.each([
+    [
+      activeAdmin,
+      {
+        id: "admin-1",
+        email: "person@example.com",
+        name: "Person Admin",
+        role: "admin",
+      },
+    ],
+    [
+      {
+        ...activeAdmin,
+        id: "staff-1",
+        name: "Person Staff",
+        role: "shop_staff" as const,
+        scopeId: "room-1",
+        passwordHash: "$2b$12$stored-staff-hash",
+      },
+      {
+        id: "staff-1",
+        email: "person@example.com",
+        name: "Person Staff",
+        role: "shop_staff",
+        scopeId: "room-1",
+      },
+    ],
+    [
+      {
+        ...activeAdmin,
+        id: "player-1",
+        name: "Person Player",
+        role: "player" as const,
+        passwordHash: "$2b$12$stored-player-hash",
+      },
+      {
+        id: "player-1",
+        email: "person@example.com",
+        name: "Person Player",
+        role: "player",
+      },
+    ],
+  ])("active $roleはstored hashを一度比較してexact session userを返す", async (row, expected) => {
+    const { passwordHash } = row
+    const { database, update } = createDatabase({ identities: [row] })
+    const comparePassword = vi.fn(async (_password: string, _hash: string) => true)
+
+    await expect(authenticate(database, comparePassword)).resolves.toEqual(expected)
+
+    expect(comparePassword).toHaveBeenCalledOnce()
+    expect(comparePassword).toHaveBeenCalledWith("password", passwordHash)
+    expect(update).toHaveBeenCalledWith({
+      where: { id: "attempt-1" },
+      data: { success: true },
+    })
+  })
+
+  test("固定demo IDはstored hash一致でもdummy比較して拒否する", async () => {
+    const { database } = createDatabase({ identities: [activeAdmin] })
+    const comparePassword = vi.fn(async (_password: string, _hash: string) => true)
+
+    await expect(
+      authenticatePasswordAttempt({
+        database,
+        email: activeAdmin.email,
+        password: "password",
+        ip: "203.0.113.7",
+        comparePassword,
+        rejectIdentity: (identity) => identity.id === activeAdmin.id,
+      }),
+    ).resolves.toBeNull()
+
+    expect(comparePassword).toHaveBeenCalledOnce()
+    expect(comparePassword.mock.calls[0]?.[1]).not.toBe(activeAdmin.passwordHash)
+  })
+
+  test("invalid passwordは事前作成したfalse記録をtrueへ更新しない", async () => {
+    const { database, update } = createDatabase({ identities: [activeAdmin] })
+    const comparePassword = vi.fn(async (_password: string, _hash: string) => false)
+
+    await expect(authenticate(database, comparePassword)).resolves.toBeNull()
+
+    expect(update).not.toHaveBeenCalled()
+  })
+
+  test.each(["transaction", "lock", "count", "store"] as const)(
+    "%s failureはfail-closeし比較を開始しない",
+    async (failAt) => {
+      const { database } = createDatabase({ identities: [activeAdmin], failAt })
+      const comparePassword = vi.fn(async (_password: string, _hash: string) => true)
+
+      await expect(authenticate(database, comparePassword)).rejects.toThrow()
+
+      expect(comparePassword).not.toHaveBeenCalled()
+    },
+  )
+})

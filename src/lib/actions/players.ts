@@ -7,6 +7,7 @@ import {
   zDateOfBirth,
   zScreenName,
 } from "@/lib/validations/common"
+import { toDateOnlyString } from "@/lib/time/zoned-date"
 
 // Google新規登録直後などに、ハンドルネーム(表示名)を設定するためのアクション。
 export async function setPlayerScreenName(formData: FormData): Promise<ActionResult> {
@@ -44,7 +45,7 @@ export async function getMyPlayerProfile() {
   const user = await requireAuth()
   if (user.role !== "player") return null
 
-  return db.player.findUnique({
+  const player = await db.player.findUnique({
     where: { id: user.id },
     select: {
       id: true,
@@ -59,6 +60,9 @@ export async function getMyPlayerProfile() {
       createdAt: true,
     },
   })
+  if (!player) return null
+  // date 型は ISO 文字列で返ると画面表示が壊れるため YYYY-MM-DD に揃える。
+  return { ...player, dateOfBirth: toDateOnlyString(player.dateOfBirth) }
 }
 
 const initialRegistrationSchema = z.object({
@@ -102,7 +106,7 @@ export async function completeInitialRegistration(formData: FormData): Promise<A
   await db.player.update({
     where: { id: user.id },
     data: {
-      dateOfBirth: parsed.data.dateOfBirth,
+      dateOfBirth: new Date(`${parsed.data.dateOfBirth}T00:00:00.000Z`),
       phone: parsed.data.phone?.trim() || null,
     },
   })
@@ -118,16 +122,22 @@ export async function submitPlayerSurvey(data: {
     const user = await requireAuth();
     if (user.role !== "player") return { success: false, error: "権限がありません" };
 
-    // Prismaスキーマに存在する安全なPlayerモデルフィールドのみ更新
+    // 回答を保存せず success を返すと、失敗が画面から見えなくなる。
     await db.player.update({
       where: { id: user.id },
       data: {
         lastActiveAt: new Date(),
+        onboardingAnswers: {
+          favoriteBuyinRanges: data.favoriteBuyinRanges,
+          frequentRegions: data.frequentRegions,
+          answeredAt: new Date().toISOString(),
+        },
       },
-    }).catch(() => {});
+    });
 
     return { success: true };
-  } catch (err: any) {
-    return { success: false, error: err.message || "保存失敗" };
+  } catch (err: unknown) {
+    console.error("[players.submitPlayerSurvey]", err);
+    return { success: false, error: "アンケートの保存に失敗しました" };
   }
 }

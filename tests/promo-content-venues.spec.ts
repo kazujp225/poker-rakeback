@@ -20,11 +20,11 @@ test("管理者がプロモの対象店舗を全店舗または複数店舗か�
   await expect(
     page.getByText(/このプロモに申し込み、承認されたプレイヤーの稼働だけに適用/),
   ).toBeVisible();
-  await expect(page.getByText("付与内容：稼働1時間につき 10pt")).toBeVisible();
+  await expect(page.getByText("付与内容：0時間達成後、60分ごとに10pt")).toBeVisible();
 
   const modal = page.getByRole("dialog", { name: "コンテンツを新規作成" });
   await modal.locator("select").nth(2).selectOption("achievement");
-  await expect(page.getByText("付与内容：累計10時間達成で 500pt")).toBeVisible();
+  await expect(page.getByText("付与内容：累計10時間で500pt")).toBeVisible();
 
   await page.getByLabel("特定の店舗", { exact: true }).check();
   const roomCheckboxes = page.locator('input[type="checkbox"]');
@@ -86,7 +86,7 @@ test("店舗は管理者承認済みの対象プロモ情報を閲覧のみで�
   await page.waitForURL(/\/shop\/dashboard/, { timeout: 15_000 });
   await page.goto("/shop/promo-approvals");
 
-  await expect(page.getByRole("heading", { name: "プロモ来店予定一覧" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "特典来店予定一覧" })).toBeVisible();
   await expect(page.getByRole("button", { name: /^(承認|却下)$/ })).toHaveCount(0);
 
   const detailButtons = page.getByRole("button", { name: "詳細を見る" });
@@ -100,10 +100,11 @@ test("店舗は管理者承認済みの対象プロモ情報を閲覧のみで�
   }
 });
 
-test("Resort World のデモアカウントで店舗画面を開ける", async ({ page }) => {
+test("Resort World の初期パスワード利用時は変更画面を表示する", async ({ page }) => {
   await login(page, "staff@rwm.ph");
   await page.waitForURL(/\/shop\/dashboard/, { timeout: 15_000 });
 
-  await expect(page.getByText("初回パスワード変更", { exact: true })).toHaveCount(0);
-  await expect(page.getByText("Resorts World Manila", { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "初回パスワード変更" })).toBeVisible();
+  await expect(page.getByText(/初期パスワードから新しいパスワードへ変更するまで/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "パスワードを変更する" })).toBeVisible();
 });

@@ -1,8 +1,15 @@
 import { PrismaClient } from "../src/generated/prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
+import { assertNotProduction } from "./qa-db-guard";
 
-const db = new PrismaClient({ adapter: new PrismaPg(process.env.DATABASE_URL!) });
+const databaseUrl = process.env.DATABASE_URL;
+if (!databaseUrl) throw new Error("DATABASE_URL is not set");
+assertNotProduction(databaseUrl);
+const db = new PrismaClient({ adapter: new PrismaPg(databaseUrl) });
 
+// W-39③: countryId を持つ全テーブルを同一の更新対象に含める。
+// poker_rooms / exchange_rates だけ更新すると promo_applications と
+// player_availabilities が孤児になり、FK 追加が失敗する。
 async function main() {
   // 1. フィリピンのID更新
   const oldPhId = "cmp51yxxf0000vh28mneiahgl";
@@ -34,6 +41,16 @@ async function main() {
     });
 
     await db.exchangeRate.updateMany({
+      where: { countryId: oldPhId },
+      data: { countryId: newPhId }
+    });
+
+    await db.promoApplication.updateMany({
+      where: { countryId: oldPhId },
+      data: { countryId: newPhId }
+    });
+
+    await db.playerAvailability.updateMany({
       where: { countryId: oldPhId },
       data: { countryId: newPhId }
     });
@@ -73,6 +90,16 @@ async function main() {
       data: { countryId: newKrId }
     });
 
+    await db.promoApplication.updateMany({
+      where: { countryId: oldKrId },
+      data: { countryId: newKrId }
+    });
+
+    await db.playerAvailability.updateMany({
+      where: { countryId: oldKrId },
+      data: { countryId: newKrId }
+    });
+
     await db.country.delete({ where: { id: oldKrId } });
   }
 
@@ -104,6 +131,16 @@ async function main() {
     });
 
     await db.exchangeRate.updateMany({
+      where: { countryId: oldJpId },
+      data: { countryId: newJpId }
+    });
+
+    await db.promoApplication.updateMany({
+      where: { countryId: oldJpId },
+      data: { countryId: newJpId }
+    });
+
+    await db.playerAvailability.updateMany({
       where: { countryId: oldJpId },
       data: { countryId: newJpId }
     });

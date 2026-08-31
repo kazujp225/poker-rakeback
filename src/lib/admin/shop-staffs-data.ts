@@ -75,11 +75,15 @@ export function createShopStaffDataLoader<Staff, Room>(
     }
   }
 
-  function load(): Promise<void> {
-    if (currentLoad) return currentLoad;
+  // force=true は「作成直後の再取得」用。実行中の古いロードに相乗りすると
+  // 新規スタッフが一覧に出ないまま成功表示になる。
+  function load(force = false): Promise<void> {
+    if (currentLoad && !force) return currentLoad;
 
     publish({ ...snapshot, status: "loading", error: null });
-    currentLoad = sharedLoad(actions)
+    currentLoad = (force
+      ? Promise.all([actions.getStaffs(), actions.getRooms()])
+      : sharedLoad(actions))
       .then(([staffs, rooms]) => {
         publish({ status: "ready", staffs, rooms, error: null });
       })

@@ -1,13 +1,15 @@
 import "dotenv/config"
 import { PrismaClient } from "../src/generated/prisma/client"
 import { PrismaPg } from "@prisma/adapter-pg"
-import bcrypt from "bcryptjs"
+import { assertNotProduction } from "../scripts/qa-db-guard"
+import { hashPassword } from "../src/lib/auth/native-bcrypt"
 
 function createSeedClient(): PrismaClient {
   const connectionString = process.env.DATABASE_URL
   if (!connectionString) {
     throw new Error("DATABASE_URL is not set")
   }
+  assertNotProduction(connectionString)
   const adapter = new PrismaPg(connectionString)
   return new PrismaClient({ adapter })
 }
@@ -15,8 +17,7 @@ function createSeedClient(): PrismaClient {
 const prisma = createSeedClient()
 
 async function main() {
-  const hash = (pw: string) => bcrypt.hashSync(pw, 12)
-  const DEFAULT_PW = hash("password123")
+  const DEFAULT_PW = await hashPassword("password123", 12)
 
   // -----------------------------------------------------------------------
   // Countries
@@ -103,12 +104,16 @@ async function main() {
     { roomId: rwm.id, label: "2/5 NL", amountMinor: 500, currencyCode: "PHP", sortOrder: 2 },
   ]
 
+  // (roomId, label) の一意はアクティブ行だけの部分ユニークになったため、
+  // upsert ではなく存在確認 + create にする。
   for (const r of rateData) {
-    await prisma.rateOption.upsert({
-      where: { roomId_label: { roomId: r.roomId, label: r.label } },
-      update: {},
-      create: r,
+    const existing = await prisma.rateOption.findFirst({
+      where: { roomId: r.roomId, label: r.label },
+      select: { id: true },
     })
+    if (!existing) {
+      await prisma.rateOption.create({ data: r })
+    }
   }
 
   // -----------------------------------------------------------------------
@@ -302,7 +307,7 @@ async function main() {
         email: "taro@example.com",
         passwordHash: DEFAULT_PW,
         realNameAlpha: "TARO YAMADA",
-        dateOfBirth: "1990-05-15",
+        dateOfBirth: new Date("1990-05-15T00:00:00.000Z"),
         screenName: "taro_poker",
         phone: "090-1234-5678",
         registrationStage: "tier3",
@@ -316,7 +321,7 @@ async function main() {
         email: "hanako@example.com",
         passwordHash: DEFAULT_PW,
         realNameAlpha: "HANAKO SATO",
-        dateOfBirth: "1995-11-22",
+        dateOfBirth: new Date("1995-11-22T00:00:00.000Z"),
         screenName: "hanako_aces",
         registrationStage: "tier2_approved",
       },
@@ -329,7 +334,7 @@ async function main() {
         email: "kenta@example.com",
         passwordHash: DEFAULT_PW,
         realNameAlpha: "KENTA SUZUKI",
-        dateOfBirth: "1988-03-08",
+        dateOfBirth: new Date("1988-03-08T00:00:00.000Z"),
         screenName: "kenta_bluff",
         registrationStage: "tier2_applied",
       },
@@ -342,7 +347,7 @@ async function main() {
         email: "newbie@example.com",
         passwordHash: DEFAULT_PW,
         realNameAlpha: "ICHIRO TANAKA",
-        dateOfBirth: "2000-01-30",
+        dateOfBirth: new Date("2000-01-30T00:00:00.000Z"),
         screenName: "new_player",
         registrationStage: "tier1",
       },

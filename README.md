@@ -15,6 +15,8 @@
 - nanoid (ID generation)
 - qrcode + ZXing (決済QRの生成・カメラ読取)
 
+NextAuth v5は安定版が利用可能になるまで、検証済みのbeta版を完全固定します。安定版への移行は、認証回帰テストと同時に行ってください。
+
 ## アーキテクチャ
 
 - **3ロール**: Player / Admin / Shop Staff
@@ -72,33 +74,34 @@ src/
 npm install
 
 # .env を作成し、以下の環境変数を設定
-# DATABASE_URL, AUTH_SECRET, AUTH_URL
+# DATABASE_URL, DIRECT_DATABASE_URL, AUTH_SECRET, AUTH_URL
 
 npm run db:generate
 
 # 新規の空DBを初期化する場合（初回のみ）
-npm run db:bootstrap
+npm run db:bootstrap:local
 
 # 既存DBを更新する場合は、上のbootstrapではなく次を実行
-# npx prisma migrate deploy
+# npm run db:migrate:deploy
 
 npm run dev
 ```
 
-`db:bootstrap` は現在のPrismaスキーマと、部分ユニーク制約・RLS・権限取消など
-Prismaで表現できないPostgreSQL設定を空DBに作成し、既存のマイグレーションを
-適用済みとして記録します。誤って運用DBを初期化しないよう、`public` スキーマに
-既存テーブルが1つでもある場合は中止します。以降のスキーマ更新や既存DBへの反映は必ず
-`npx prisma migrate deploy` を使用してください。
+`db:bootstrap:local` は空のローカルDBだけを許可し、Prisma migration履歴を先頭から
+`migrate deploy` で適用します。誤って既存DBを初期化しないよう、`public` スキーマに
+既存テーブルが1つでもある場合は中止します。以降のスキーマ更新や既存DBへの反映には
+`npm run db:migrate:deploy` を使用してください。本番migration履歴をbaselineへ移行する
+手順と停止条件は `docs/adr/0001-rebuild-prisma-migration-history.md` を参照してください。
 
 ## 環境変数
 
 | 変数名 | 説明 |
 |--------|------|
-| `DATABASE_URL` | PostgreSQL 接続文字列 |
+| `DATABASE_URL` | アプリ実行用PostgreSQL接続文字列（pooler可） |
+| `DIRECT_DATABASE_URL` | migration専用のSupabase direct接続文字列（本番は明示credential付き `db.<project-ref>.supabase.co:5432` と `sslmode=require&sslaccept=strict` が必須） |
 | `AUTH_SECRET` | Auth.js シークレットキー（`NEXTAUTH_SECRET` も利用可） |
 | `AUTH_URL` | アプリURL (`http://localhost:3000`)。メール認証リンクの戻り先にも使用（`NEXTAUTH_URL` も利用可） |
-| `ALLOW_DEMO_AUTH` | 本番で固定デモアカウントを明示的に許可する場合のみ `true` |
+| `ALLOW_DEMO_AUTH` | 非本番環境でのみ有効。`true` のときだけ固定デモアカウント（パスワード検証なし）でログインできる。本番（`NODE_ENV=production`）では値に関わらず常に無効 |
 | `NEXT_PUBLIC_SUPABASE_URL` | Supabase プロジェクトURL |
 | `SUPABASE_SERVICE_ROLE_KEY` | Supabase Service Role キー（メール認証・画像ストレージ用） |
 

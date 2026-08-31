@@ -1,16 +1,30 @@
 "use server"
 
 import { db } from "@/lib/db"
-import { requireAuth } from "@/lib/auth/require-role"
+import { AuthError, requireAuth, requireRole } from "@/lib/auth/require-role"
 import type { ActionResult } from "./types"
+import { z } from "zod"
+import { userFacingMessage } from "@/lib/errors"
+
+const cardNumberSchema = z
+  .string()
+  .trim()
+  .min(4)
+  .max(32)
+  .regex(/^[A-Za-z0-9-]+$/)
 
 export async function registerPlayerCard(
   playerId: string,
   roomId: string,
   cardNumber: string
 ): Promise<ActionResult<{ cardId: string }>> {
+  const parsedCardNumber = cardNumberSchema.safeParse(cardNumber)
+  if (!parsedCardNumber.success) {
+    return { success: false, error: "カード番号を確認してください" }
+  }
+
   try {
-    const user = await requireAuth()
+    const user = await requireRole("admin", "shop_staff", "player")
 
     // 権限チェック
     if (user.role === "player" && user.id !== playerId) {
@@ -18,6 +32,18 @@ export async function registerPlayerCard(
     }
     if (user.role === "shop_staff" && user.scopeId !== roomId) {
       return { success: false, error: "自店舗以外のデータは編集できません" }
+    }
+    if (user.role !== "player" && user.role !== "admin" && user.role !== "shop_staff") {
+      return { success: false, error: "この操作の権限がありません" }
+    }
+
+    const scopedRoomId = user.role === "shop_staff" ? user.scopeId : roomId
+    const room = await db.pokerRoom.findFirst({
+      where: { id: scopedRoomId, status: "active" },
+      select: { id: true },
+    })
+    if (!room || room.id !== roomId) {
+      return { success: false, error: "店舗が見つかりません" }
     }
 
     const card = await db.$transaction(async (tx) => {
@@ -29,31 +55,44 @@ export async function registerPlayerCard(
           },
         },
         update: {
-          cardNumber,
-          registeredByActorType: user.role as any,
+          cardNumber: parsedCardNumber.data,
+          registeredByActorType: user.role,
           registeredByActorId: user.id,
         },
         create: {
           playerId,
           roomId,
-          cardNumber,
-          registeredByActorType: user.role as any,
+          cardNumber: parsedCardNumber.data,
+          registeredByActorType: user.role,
           registeredByActorId: user.id,
         },
       })
 
-      await tx.player.update({
-        where: { id: playerId },
-        data: { registrationStage: "tier3" },
-      })
+      if (user.role !== "player") {
+        await tx.player.updateMany({
+          where: { id: playerId, registrationStage: "tier2_approved" },
+          data: { registrationStage: "tier3" },
+        })
+      }
 
       return savedCard
     })
 
     return { success: true, data: { cardId: card.id } }
   } catch (e) {
-    const message = e instanceof Error ? e.message : "カード番号の登録に失敗しました"
-    return { success: false, error: message }
+    if (e instanceof AuthError) {
+      return { success: false, error: e.message }
+    }
+    console.error("[player-cards.registerPlayerCard]", {
+      roomId,
+      playerId,
+      code: (e as { code?: string })?.code,
+      message: e instanceof Error ? e.message : String(e),
+    })
+    return {
+      success: false,
+      error: userFacingMessage(e, "カード番号の登録に失敗しました"),
+    }
   }
 }
 

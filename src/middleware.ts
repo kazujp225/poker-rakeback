@@ -1,13 +1,18 @@
 import NextAuth from "next-auth"
 import { NextResponse } from "next/server"
 import { authConfig } from "@/lib/auth.config"
+import { isTrustedAuthRequest, resolveAuthOrigin } from "@/lib/auth-origin"
 
-const PUBLIC_PATHS = ["/", "/login", "/signup", "/forgot-password", "/auth", "/promotions", "/estimate", "/api/auth", "/api/content", "/api/diagnose", "/design-selector", "/system-map"]
+// ニュースサイトとして公開する画面。ログイン不要で閲覧できる。
+// /benefits は会員限定特典の一覧なので、ここには含めずページ側でログインを求める。
+const PUBLIC_PATHS = ["/", "/login", "/signup", "/forgot-password", "/auth", "/promotions", "/estimate", "/api/auth", "/api/content", "/api/diagnose", "/api/health", "/reference", "/news", "/events", "/features", "/terms", "/privacy"]
+
+function isExactOrChild(pathname: string, prefix: string): boolean {
+  return pathname === prefix || pathname.startsWith(prefix + "/")
+}
 
 function isPublic(pathname: string): boolean {
-  return PUBLIC_PATHS.some(
-    (p) => pathname === p || pathname.startsWith(p + "/"),
-  )
+  return PUBLIC_PATHS.some((path) => isExactOrChild(pathname, path))
 }
 
 import type { Role } from "@/lib/types/role"
@@ -20,53 +25,82 @@ const ROLE_PREFIX_MAP: Record<string, Role> = {
 
 const { auth } = NextAuth(authConfig)
 
-function currentOrigin(req: Parameters<Parameters<typeof auth>[0]>[0]) {
-  const host = req.headers.get("host") ?? req.nextUrl.host
-  const proto = req.headers.get("x-forwarded-proto") ?? req.nextUrl.protocol.replace(":", "") ?? "http"
-  return `${proto}://${host}`
+function trustedRedirectUrl(origin: string, pathname: string): URL {
+  const target = new URL(origin)
+  target.pathname = pathname
+  target.search = ""
+  target.hash = ""
+  return target
 }
 
 export default auth((req) => {
+  const requestUrl = req.nextUrl.clone()
+  const pathname = requestUrl.pathname
+  let authOrigin: string
   try {
-    const { pathname } = req.nextUrl
+    authOrigin = resolveAuthOrigin()
+    if (!isTrustedAuthRequest(req.headers)) {
+      return NextResponse.json({ error: "不正なリクエストです" }, { status: 421 })
+    }
+  } catch {
+    return NextResponse.json({ error: "認証設定に問題があります" }, { status: 500 })
+  }
 
-    if (isPublic(pathname) || pathname.startsWith("/api") || pathname.startsWith("/_next") || pathname.startsWith("/favicon")) {
+  try {
+    if (
+      isPublic(pathname) ||
+      isExactOrChild(pathname, "/_next") ||
+      isExactOrChild(pathname, "/favicon")
+    ) {
       return NextResponse.next()
     }
 
     const session = req.auth
     if (!session?.user) {
-      // 認証なしでもプレイヤーホーム等は閲覧を許可し安全にフォールバック
-      if (pathname.startsWith("/player") || process.env.NODE_ENV !== "production") {
-        return NextResponse.next()
+      if (pathname === "/api" || pathname.startsWith("/api/")) {
+        return NextResponse.json({ error: "認証が必要です" }, { status: 401 })
       }
-      const loginUrl = new URL("/login", currentOrigin(req))
+      const loginUrl = trustedRedirectUrl(authOrigin, "/login")
       loginUrl.searchParams.set("callbackUrl", pathname)
-      return NextResponse.redirect(loginUrl)
+      return NextResponse.redirect(loginUrl, { status: 302 })
     }
 
     const userRole = (session.user as { role?: string }).role as Role | undefined
     for (const [prefix, requiredRole] of Object.entries(ROLE_PREFIX_MAP)) {
-      if (pathname.startsWith(prefix)) {
+      if (pathname === prefix || pathname.startsWith(prefix + "/")) {
         if (userRole !== requiredRole && userRole !== "admin") {
-          const loginUrl = new URL("/login", currentOrigin(req))
-          return NextResponse.redirect(loginUrl)
+          return NextResponse.redirect(
+            trustedRedirectUrl(authOrigin, "/login"),
+            { status: 302 },
+          )
         }
       }
     }
 
     // 店舗ポイント設定はコンテンツ管理(プロモ単位)へ一本化済み。
     // キャンペーン/ポイントルールは店舗・レート単位の設計に必要なため復活させている。
+    // リダイレクト先は監査対応の trustedRedirectUrl を通す。
     if (userRole === "admin" && pathname === "/admin/room-point-settings") {
-      return NextResponse.redirect(new URL("/admin/content", currentOrigin(req)))
+      return NextResponse.redirect(
+        trustedRedirectUrl(authOrigin, "/admin/content"),
+        { status: 302 },
+      )
     }
 
     return NextResponse.next()
   } catch {
-    return NextResponse.next()
+    if (pathname === "/api" || pathname.startsWith("/api/")) {
+      return NextResponse.json({ error: "認証処理に失敗しました" }, { status: 500 })
+    }
+    return NextResponse.redirect(
+      trustedRedirectUrl(authOrigin, "/login"),
+      { status: 302 },
+    )
   }
 })
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)"],
+  matcher: [
+    "/((?!api/(?:content/upload|kyc/upload|promo/submit)$|_next/(?:static|image)(?:/|$)|favicon\\.ico$|icon\\.png$|reference(?:/|$)|(?:images|promo|antscr|monkey)/.*\\.(?:svg|png|jpg|jpeg|gif|webp)$|download\\.jpg$).*)",
+  ],
 }

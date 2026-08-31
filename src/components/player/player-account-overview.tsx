@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { PlayerActivePromotions } from "@/components/player/player-active-promotions";
 import { getPlayerPointsSummary } from "@/lib/actions/points";
 import { useI18n } from "@/lib/i18n";
@@ -11,27 +11,56 @@ import {
   formatJst,
   getActiveSessionOfPlayer,
   getApprovedRoomsForPlayer,
-  getPendingPointsOfPlayer,
-  getPlayerBalance,
   getRoomById,
 } from "@/lib/mock-store/selectors";
 import { BORDER, DARK, INK, PINK, SURFACE_MUTED, headingEn } from "@/lib/theme";
+
+type PlayerPointsSummary = Awaited<ReturnType<typeof getPlayerPointsSummary>>;
 
 export function PlayerAccountOverview() {
   const { state } = useMockStore();
   const { t, locale } = useI18n();
   const playerId = state.auth.role === "player" ? state.auth.playerId : "";
   const player = state.players.find((item) => item.id === playerId);
-  const [dbSummary, setDbSummary] = useState<any>(null);
+  const [pointsState, setPointsState] = useState<{
+    ownerId: string;
+    data: PlayerPointsSummary | null;
+    loading: boolean;
+    error: string;
+  }>({ ownerId: playerId, data: null, loading: Boolean(playerId), error: "" });
+  const requestGeneration = useRef(0);
+  const currentOwner = useRef(playerId);
+  currentOwner.current = playerId;
+
+  const loadPoints = useCallback(async () => {
+    if (!playerId) return;
+    const ownerId = playerId;
+    const generation = ++requestGeneration.current;
+    setPointsState((current) => current.ownerId === ownerId
+      ? { ...current, loading: true, error: "" }
+      : { ownerId, data: null, loading: true, error: "" });
+    try {
+      const data = await getPlayerPointsSummary(ownerId);
+      if (generation !== requestGeneration.current || currentOwner.current !== ownerId) return;
+      setPointsState({ ownerId, data, loading: false, error: "" });
+    } catch {
+      if (generation !== requestGeneration.current || currentOwner.current !== ownerId) return;
+      setPointsState((current) => current.ownerId === ownerId
+        ? { ...current, loading: false, error: "取得できませんでした" }
+        : { ownerId, data: null, loading: false, error: "取得できませんでした" });
+    }
+  }, [playerId]);
 
   useEffect(() => {
-    if (!playerId) return;
-    getPlayerPointsSummary(playerId)
-      .then(setDbSummary)
-      .catch((error) => {
-        console.error("Failed to fetch points summary from DB:", error);
-      });
-  }, [playerId]);
+    if (!playerId) {
+      requestGeneration.current += 1;
+      return;
+    }
+    void loadPoints();
+    return () => {
+      requestGeneration.current += 1;
+    };
+  }, [loadPoints, playerId]);
 
   if (!playerId || !player) return null;
 
@@ -41,12 +70,10 @@ export function PlayerAccountOverview() {
     (application) =>
       application.playerId === playerId && application.adminStatus === "pending",
   );
-  const balance =
-    dbSummary !== null ? dbSummary.currentBalance : getPlayerBalance(state, playerId);
-  const pendingPoints =
-    dbSummary !== null
-      ? dbSummary.pendingPoints
-      : getPendingPointsOfPlayer(state, playerId);
+  const isCurrentOwner = pointsState.ownerId === playerId;
+  const dbSummary = isCurrentOwner ? pointsState.data : null;
+  const pointsLoading = isCurrentOwner ? pointsState.loading : true;
+  const pointsError = isCurrentOwner ? pointsState.error : "";
 
   let nextTitle = "";
   let nextBody = "";
@@ -250,22 +277,36 @@ export function PlayerAccountOverview() {
           <div className="text-[10px] font-black tracking-[0.14em]" style={{ color: PINK }}>
             {t("balance").toUpperCase()}
           </div>
-          <p className="mt-2 text-[28px] font-black tabular-nums">
-            {balance.toLocaleString()}
-            <span className="text-[13px] font-bold" style={{ opacity: 0.5 }}>pt</span>
-          </p>
-          {pendingPoints > 0 && (
+          {dbSummary ? (
+            <p className="mt-2 text-[28px] font-black tabular-nums">
+              {dbSummary.currentBalance.toLocaleString()}
+              <span className="text-[13px] font-bold" style={{ opacity: 0.5 }}>pt</span>
+            </p>
+          ) : (
+            <p className="mt-2 text-[13px] font-bold">
+              {pointsLoading ? "取得中" : "取得できませんでした"}
+            </p>
+          )}
+          {dbSummary && dbSummary.pendingPoints > 0 && (
             <p className="mt-1 text-[12px] font-bold" style={{ color: PINK }}>
               {locale === "en"
-                ? `Pending +${pendingPoints.toLocaleString()}pt`
+                ? `Pending +${dbSummary.pendingPoints.toLocaleString()}pt`
                 : locale === "zh"
-                  ? `待审核 +${pendingPoints.toLocaleString()}pt`
+                  ? `待审核 +${dbSummary.pendingPoints.toLocaleString()}pt`
                   : locale === "hk"
-                    ? `待審核 +${pendingPoints.toLocaleString()}pt`
+                    ? `待審核 +${dbSummary.pendingPoints.toLocaleString()}pt`
                     : locale === "ko"
-                      ? `대기 +${pendingPoints.toLocaleString()}pt`
-                      : `承認待ち +${pendingPoints.toLocaleString()}pt`}
+                      ? `대기 +${dbSummary.pendingPoints.toLocaleString()}pt`
+                      : `承認待ち +${dbSummary.pendingPoints.toLocaleString()}pt`}
             </p>
+          )}
+          {pointsError && (
+            <div className="mt-2 text-[11px] font-bold" style={{ color: PINK }}>
+              {dbSummary && <p>{pointsError}</p>}
+              <button type="button" className="mt-1 underline" onClick={() => void loadPoints()}>
+                再読み込み
+              </button>
+            </div>
           )}
         </div>
 

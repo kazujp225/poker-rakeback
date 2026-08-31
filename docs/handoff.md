@@ -116,12 +116,12 @@ npm install
 # DATABASE_URL, NEXTAUTH_SECRET, NEXTAUTH_URL
 # NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY
 
-# Prisma セットアップ
-npx prisma generate
-npx prisma db push
+# Prisma セットアップ（空のローカルDBへmigration履歴を適用）
+npm run db:generate
+npm run db:bootstrap:local
 
 # seed データ投入
-npx prisma db seed
+npm run db:seed:local
 
 # 開発サーバー起動
 npm run dev

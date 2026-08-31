@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/auth/require-role";
-import { db } from "@/lib/db";
+import { apiErrorResponse } from "@/lib/api/error-response";
+import { reviewKyc, KycAlreadyReviewedError } from "@/lib/kyc/review";
 
 export async function POST(req: NextRequest) {
   try {
@@ -10,19 +11,13 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "kycId is required" }, { status: 400 });
     }
 
-    await db.kycVerification.update({
-      where: { id: kycId },
-      data: {
-        status: "rejected",
-        reviewedAt: new Date(),
-        reviewedByAdminId: user.id,
-        rejectReason: reason || null,
-      },
-    });
+    await reviewKyc({ kycId, status: "rejected", reviewerId: user.id, reason });
 
     return NextResponse.json({ success: true });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "却下処理に失敗しました";
-    return NextResponse.json({ error: message }, { status: 500 });
+    if (error instanceof KycAlreadyReviewedError) {
+      return NextResponse.json({ error: error.message }, { status: 409 });
+    }
+    return apiErrorResponse("api/kyc/reject", error);
   }
 }

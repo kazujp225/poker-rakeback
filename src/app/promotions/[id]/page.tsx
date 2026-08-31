@@ -298,20 +298,23 @@ export default function PromotionDetailPage({
             signal: controller.signal,
           }),
         ]);
-        const data = applicationResponse.ok
-          ? await applicationResponse.json() as { application?: PromotionApplication | null }
-          : null;
-        const nextApplication = data?.application ?? null;
-        setApplication(nextApplication);
-        setApplicationStatus(nextApplication?.adminStatus ?? null);
+        // 取得に失敗したら既知の申込状態を消さない（未申込と誤表示しない）。
+        if (applicationResponse.ok) {
+          const data = await applicationResponse.json() as {
+            application?: PromotionApplication | null;
+          };
+          const nextApplication = data?.application ?? null;
+          setApplication(nextApplication);
+          setApplicationStatus(nextApplication?.adminStatus ?? null);
+        } else {
+          console.error("[promotions] promo/me", applicationResponse.status);
+        }
         if (summaryResponse.ok) {
           setPlayTimeSummary(await summaryResponse.json() as PlayerPlayTimeSummary);
         }
       } catch (error: unknown) {
         if (error instanceof DOMException && error.name === "AbortError") return;
-        setApplication(null);
-        setApplicationStatus(null);
-        setPlayTimeSummary(null);
+        console.error("[promotions] load", error);
       }
     };
 

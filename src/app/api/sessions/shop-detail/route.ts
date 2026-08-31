@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireShopStaff } from "@/lib/auth/require-role";
 import { db } from "@/lib/db";
+import { toDateOnlyString } from "@/lib/time/zoned-date";
 
 export async function GET(req: NextRequest) {
   try {
@@ -99,10 +100,15 @@ export async function GET(req: NextRequest) {
     });
 
     // プレイヤーの過去のポイント付与履歴
+    // 他店舗由来の付与履歴（金額・note）を店舗へ返さない。
     const playerPointHistory = await db.pointLedgerEntry.findMany({
       where: {
         playerId: session.playerId,
         entryType: { in: ["grant", "grant_bonus", "point2_activate"] },
+        OR: [
+          { relatedSession: { is: { roomId: user.scopeId } } },
+          { sourceRoomId: user.scopeId },
+        ],
       },
       orderBy: { createdAt: "desc" },
       take: 10,
@@ -112,7 +118,10 @@ export async function GET(req: NextRequest) {
       session: {
         id: session.id,
         playerId: session.playerId,
-        player: session.player,
+        player: {
+          ...session.player,
+          dateOfBirth: toDateOnlyString(session.player.dateOfBirth),
+        },
         roomName: session.room.name,
         status: session.status,
         startedAt: session.startedAt.toISOString(),

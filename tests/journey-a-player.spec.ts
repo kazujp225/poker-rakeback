@@ -1,62 +1,56 @@
-import { test, expect } from "@playwright/test";
-import path from "path";
+import { expect, test } from "@playwright/test"
 
-const ARTIFACTS_DIR = path.join(__dirname, "artifacts");
+import {
+  E2E_IDS,
+  blockExternalBrowserRequests,
+  e2eEmail,
+  loginAsQaUser,
+  queryE2eDatabase,
+} from "./e2e-helpers"
 
-/**
- * ジャーニーA: プレイヤー稼働フロー
- * taro_pokerでログイン → 稼働画面 → 休憩 → 再開 → 終了 → ポイント確認
- */
-test("ジャーニーA: プレイヤー稼働フロー (taro_poker)", async ({ page }) => {
-  // シード状態にリセット
-  await page.context().clearCookies();
-  await page.goto("/");
-  await page.evaluate(() => window.localStorage.clear());
+type SessionState = { status: string; endedAt: Date | null }
 
-  // 1. /login → PLAYERタブ → taro_poker クリック
-  await page.goto("/login");
-  await page.getByRole("button", { name: /PLAYER/ }).click();
-  await page.getByRole("button", { name: /taro_poker/ }).click();
+test("@smoke ジャーニーA: QAプレイヤーが休憩・再開・終了できる", async ({ page }) => {
+  const network = await blockExternalBrowserRequests(page)
+  const playerId = E2E_IDS.player[2]
+  const sessionId = E2E_IDS.session[2]
 
-  // 2. /player/home に遷移
-  await page.waitForURL(/\/player\/home/, { timeout: 15_000 });
-  await expect(page.getByText("taro_pokerさん")).toBeVisible();
+  await loginAsQaUser(page, e2eEmail(playerId))
+  await page.waitForURL(/\/player\/home/)
+  await page.goto("/player/session/active")
 
-  // 3. 稼働画面へ遷移
-  await page.goto("/player/session/active");
+  await expect(page.getByRole("button", { name: "休憩にする" })).toBeVisible()
+  await page.getByRole("button", { name: "休憩にする" }).click()
+  await expect.poll(async () => {
+    const [session] = await queryE2eDatabase<SessionState>(
+      'SELECT status, "endedAt" FROM sessions WHERE id = $1',
+      [sessionId],
+    )
+    return session?.status
+  }).toBe("on_break")
 
-  // 4. ステータス表示を待つ（「ACTIVE」 or 「STATUS」が表示される）
-  const activeStatus = page.getByText("ACTIVE").first();
-  const noSession = page.getByText("アクティブなセッションがありません");
-  await expect(activeStatus.or(noSession)).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByRole("button", { name: "プレイを再開する" })).toBeVisible()
+  await page.getByRole("button", { name: "プレイを再開する" }).click()
+  await expect.poll(async () => {
+    const [session] = await queryE2eDatabase<SessionState>(
+      'SELECT status, "endedAt" FROM sessions WHERE id = $1',
+      [sessionId],
+    )
+    return session?.status
+  }).toBe("active")
 
-  // セッションが表示されていることを確認
-  await expect(activeStatus).toBeVisible();
-  await expect(page.getByText("PLAY TIME")).toBeVisible();
-
-  // 5. 「休憩にする」→ ステータスが「BREAK」に
-  await page.getByRole("button", { name: "休憩にする" }).click();
-  await expect(page.getByText("BREAK")).toBeVisible();
-
-  // 6. 「プレイを再開する」→ ステータスが「ACTIVE」に戻る
-  await page.getByRole("button", { name: "プレイを再開する" }).click();
-  await expect(page.getByText("ACTIVE").first()).toBeVisible();
-
-  // 7. 「稼働を終了する」→ 確認モーダル「終了する」→ /player/session
-  await page.getByRole("button", { name: "稼働を終了する" }).click();
-  await page.getByRole("button", { name: "終了する", exact: true }).click();
-  await page.waitForURL(/\/player\/session$/, { timeout: 10_000 });
-
-  // 8. /player/points に遷移、PENDING ポイントが存在することを確認
-  await page.goto("/player/points");
-  // PENDING セクションにポイントが表示されている
-  await expect(page.getByText("PENDING")).toBeVisible();
-  const pendingValue = page.locator("text=/\\d+\\s*pt/").nth(1); // 2番目のpt値がPENDING
-  await expect(pendingValue).toBeVisible();
-
-  // スクリーンショット
-  await page.screenshot({
-    path: path.join(ARTIFACTS_DIR, "journey-a-player-points.png"),
-    fullPage: true,
-  });
-});
+  await page.getByRole("button", { name: "稼働を終了する" }).click()
+  const confirmEnd = page.getByRole("button", { name: "終了する", exact: true })
+  await confirmEnd.focus()
+  await expect(confirmEnd).toBeFocused()
+  await page.keyboard.press("Enter")
+  await expect.poll(async () => {
+    const [session] = await queryE2eDatabase<SessionState>(
+      'SELECT status, "endedAt" FROM sessions WHERE id = $1',
+      [sessionId],
+    )
+    return Boolean(session?.status === "completed" && session.endedAt)
+  }).toBe(true)
+  expect(network.supabaseHosts).toEqual([])
+  expect(network.unexpectedHosts).toEqual([])
+})

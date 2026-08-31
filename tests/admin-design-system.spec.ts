@@ -19,7 +19,14 @@ function source(relativePath: string) {
 
 async function openCssFixture(page: Page, width: number) {
   await page.setViewportSize({ width, height: 900 });
+  const sessionReady = page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname === "/api/auth/session" &&
+      response.status() === 200,
+    { timeout: 60_000 },
+  );
   await page.goto("/login", { waitUntil: "domcontentloaded" });
+  await sessionReady;
 }
 
 test("TC-ADM-DESIGN-01-A: 1440px admin shellはsidebarと560pxを超えるmainを持つ", async ({ page }) => {

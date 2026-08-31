@@ -5,6 +5,7 @@ import { INK, PINK, SURFACE_MUTED, SURFACE_TRANSPARENT, BORDER } from "@/lib/the
 import { toast } from "@/components/ui/toaster";
 import { validateImageFile } from "@/lib/utils/file-validation";
 import type { KycVerification } from "@/lib/mock-store/types";
+import { fetchJson } from "@/lib/api/fetch-json";
 type KycStatus = {
   status: "pending" | "approved" | "rejected";
   rejectReason?: string;
@@ -26,8 +27,8 @@ export function KycCard({
 
   // Fetch DB KYC status on mount via API route
   useEffect(() => {
-    fetch("/api/kyc/me")
-      .then((res) => res.json())
+    // 非2xx を res.json() でそのまま扱うと、取得障害が「未提出」に見えて再提出を許してしまう。
+    fetchJson<{ kyc?: KycStatus }>("/api/kyc/me")
       .then((data) => {
         if (data?.kyc) {
           setDbKyc({
@@ -36,7 +37,9 @@ export function KycCard({
           });
         }
       })
-      .catch(() => {});
+      .catch((error: unknown) => {
+        console.error("[player/profile] kyc", error);
+      });
   }, []);
 
   const effectiveStatus: KycStatus | null = dbKyc ?? (kyc ? { status: kyc.status, rejectReason: kyc.rejectReason } : null);

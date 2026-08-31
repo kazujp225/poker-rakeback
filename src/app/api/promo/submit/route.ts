@@ -1,31 +1,47 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requirePlayer } from "@/lib/auth/require-role";
+import { AuthError, requirePlayer } from "@/lib/auth/require-role";
 import { db } from "@/lib/db";
-import { getSupabaseAdmin, KYC_BUCKET } from "@/lib/supabase-storage";
+import {
+  getSupabaseAdmin,
+  isSupabaseTimeoutError,
+  KYC_BUCKET,
+  SUPABASE_TIMEOUT_USER_MESSAGE,
+  removeStorageObjects,
+} from "@/lib/supabase-storage";
 import { nanoid } from "nanoid";
 import { zAlphaUpper } from "@/lib/validations/common";
-
-const MAX_FILE_SIZE = 10 * 1024 * 1024;
-const ALLOWED_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
-
-function fileExt(file: File): string {
-  const parts = file.name.split(".");
-  return parts.length > 1 ? parts[parts.length - 1] : "jpg";
-}
+import {
+  readMultipartFormData,
+  UploadRequestError,
+} from "@/lib/api/body-guard";
+import {
+  assertImageUploadLimits,
+  ImageNormalizationError,
+  normalizeImageFile,
+} from "@/lib/storage/image-normalization";
+import {
+  enforceUploadRateLimit,
+  UploadRateLimitError,
+} from "@/lib/security/upload-rate-limit";
 
 export async function POST(req: NextRequest) {
   try {
     const user = await requirePlayer();
     const playerId = user.id;
+    await enforceUploadRateLimit(
+      { role: user.role, id: playerId },
+      req,
+    );
 
-    const formData = await req.formData();
+    const formData = await readMultipartFormData(req);
+    assertImageUploadLimits(formData, 2);
     const realName = formData.get("realName") as string;
     const promotionId = formData.get("promotionId") as string;
     const countryId = formData.get("countryId") as string;
     const visitStartDate = formData.get("visitStartDate") as string;
     const visitEndDate = formData.get("visitEndDate") as string;
-    const passportFile = formData.get("passport") as File | null;
-    const flightFile = formData.get("flight") as File | null;
+    const passportFile = formData.get("passport");
+    const flightFile = formData.get("flight");
 
     const parsedRealName = zAlphaUpper.safeParse(realName);
     if (!parsedRealName.success) {
@@ -55,17 +71,13 @@ export async function POST(req: NextRequest) {
         { status: 400 },
       );
     }
-    if (!passportFile || !flightFile) {
+    if (
+      !(passportFile instanceof File) ||
+      passportFile.size === 0 ||
+      !(flightFile instanceof File) ||
+      flightFile.size === 0
+    ) {
       return NextResponse.json({ error: "パスポートとフライトチケットの画像は必須です" }, { status: 400 });
-    }
-
-    for (const [label, file] of [["パスポート", passportFile], ["フライトチケット", flightFile]] as const) {
-      if (!ALLOWED_TYPES.has(file.type)) {
-        return NextResponse.json({ error: `${label}: JPEG/PNG/WebPのみ対応` }, { status: 400 });
-      }
-      if (file.size > MAX_FILE_SIZE) {
-        return NextResponse.json({ error: `${label}: 10MB以下にしてください` }, { status: 400 });
-      }
     }
 
     const today = new Date();
@@ -128,32 +140,50 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const passport = await normalizeImageFile(passportFile);
+    const flight = await normalizeImageFile(flightFile);
     const uid = nanoid(12);
     const supabase = getSupabaseAdmin();
 
     // Upload passport
-    const passportKey = `promo/${playerId}/${uid}-passport.${fileExt(passportFile)}`;
+    const passportKey = `promo/${playerId}/${uid}-passport.${passport.extension}`;
     const { error: pErr } = await supabase.storage
       .from(KYC_BUCKET)
-      .upload(passportKey, Buffer.from(await passportFile.arrayBuffer()), {
-        contentType: passportFile.type,
+      .upload(passportKey, passport.buffer, {
+        contentType: passport.contentType,
       });
     if (pErr) {
-      return NextResponse.json({ error: `パスポートアップロード失敗: ${pErr.message}` }, { status: 500 });
+      if (isSupabaseTimeoutError(pErr)) {
+        return NextResponse.json(
+          { error: SUPABASE_TIMEOUT_USER_MESSAGE },
+          { status: 504 },
+        );
+      }
+      return NextResponse.json({ error: "パスポートアップロードに失敗しました" }, { status: 500 });
     }
 
     // Upload flight ticket
-    const flightKey = `promo/${playerId}/${uid}-flight.${fileExt(flightFile)}`;
+    const flightKey = `promo/${playerId}/${uid}-flight.${flight.extension}`;
     const { error: fErr } = await supabase.storage
       .from(KYC_BUCKET)
-      .upload(flightKey, Buffer.from(await flightFile.arrayBuffer()), {
-        contentType: flightFile.type,
+      .upload(flightKey, flight.buffer, {
+        contentType: flight.contentType,
       });
     if (fErr) {
-      return NextResponse.json({ error: `フライトチケットアップロード失敗: ${fErr.message}` }, { status: 500 });
+      await removeStorageObjects([passportKey]);
+      if (isSupabaseTimeoutError(fErr)) {
+        return NextResponse.json(
+          { error: SUPABASE_TIMEOUT_USER_MESSAGE },
+          { status: 504 },
+        );
+      }
+      return NextResponse.json({ error: "フライトチケットアップロードに失敗しました" }, { status: 500 });
     }
 
-    const app = await db.$transaction(async (tx) => {
+    // DB 書き込みに失敗したら、アップロード済み画像を必ず消す（孤児PIIの防止）。
+    let app;
+    try {
+      app = await db.$transaction(async (tx) => {
       const created = await tx.promoApplication.create({
         data: {
           playerId,
@@ -167,6 +197,35 @@ export async function POST(req: NextRequest) {
         },
       });
 
+      // W-41: 店舗承認の行を同一トランザクションで作る。
+      // 書き込み経路が無いと店舗承認UIも I-18 の自店スコープも常に空振りする。
+      const promotion = await tx.contentItem.findUnique({
+        where: { id: promotionId },
+        select: { targetAllRooms: true, targetRoomIds: true },
+      });
+      // 指定店舗でも「active かつ申込国」で必ず再絞り込みする。
+      // アーカイブ済み・別国の店舗に pending 行を作らない。
+      const targetRooms = await tx.pokerRoom.findMany({
+        where: {
+          status: "active",
+          countryId,
+          ...(promotion?.targetAllRooms
+            ? {}
+            : { id: { in: promotion?.targetRoomIds ?? [] } }),
+        },
+        select: { id: true },
+      });
+      if (targetRooms.length > 0) {
+        await tx.shopApproval.createMany({
+          data: targetRooms.map((room: { id: string }) => ({
+            promoApplicationId: created.id,
+            roomId: room.id,
+            shopStatus: "pending",
+          })),
+          skipDuplicates: true,
+        });
+      }
+
       await tx.player.update({
         where: { id: playerId },
         data: {
@@ -176,11 +235,52 @@ export async function POST(req: NextRequest) {
       });
 
       return created;
-    });
+      });
+    } catch (error) {
+      await removeStorageObjects([passportKey, flightKey]);
+      throw error;
+    }
 
     return NextResponse.json({ success: true, id: app.id });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "申込に失敗しました";
-    return NextResponse.json({ error: message }, { status: 500 });
+    if (error instanceof AuthError) {
+      const status = error.statusCode === 403 ? 403 : 401;
+      const message =
+        status === 403 ? "この操作の権限がありません" : "認証が必要です";
+      return NextResponse.json({ error: message }, { status });
+    }
+    if (error instanceof UploadRateLimitError) {
+      const headers = error.retryAfterSeconds
+        ? { "Retry-After": String(error.retryAfterSeconds) }
+        : undefined;
+      return NextResponse.json(
+        { error: error.message },
+        { status: error.status, headers },
+      );
+    }
+    if (
+      error instanceof UploadRequestError ||
+      error instanceof ImageNormalizationError
+    ) {
+      return NextResponse.json({ error: error.message }, { status: error.status });
+    }
+    if (isSupabaseTimeoutError(error)) {
+      return NextResponse.json(
+        { error: SUPABASE_TIMEOUT_USER_MESSAGE },
+        { status: 504 },
+      );
+    }
+    if (
+      error &&
+      typeof error === "object" &&
+      (error as { code?: string }).code === "P2002"
+    ) {
+      return NextResponse.json(
+        { error: "このプロモーションにはすでに申し込み済みです" },
+        { status: 409 },
+      );
+    }
+    console.error("[api/promo/submit]", error);
+    return NextResponse.json({ error: "申込に失敗しました" }, { status: 500 });
   }
 }

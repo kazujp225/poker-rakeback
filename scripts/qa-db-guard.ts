@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process"
 import { constants as fsConstants } from "node:fs"
 import { access, chmod, link, lstat, open, readFile, realpath, unlink } from "node:fs/promises"
 import path from "node:path"
+import { domainToASCII } from "node:url"
 
 export const QA_MANIFEST_VERSION = 1 as const
 export const QA_EMAIL_DOMAIN = "qa.poker-banana.test"
@@ -92,7 +93,19 @@ export function parseDatabaseIdentity(databaseUrl: string): DatabaseIdentity {
   if (parsed.protocol !== "postgresql:" && parsed.protocol !== "postgres:") {
     throw new QaSafetyError("DATABASE_URL must use the PostgreSQL protocol")
   }
-  if (!parsed.hostname) throw new QaSafetyError("DATABASE_URL must include a hostname")
+  if (parsed.searchParams.has("host") || parsed.searchParams.has("hostaddr") || parsed.searchParams.has("port")) {
+    throw new QaSafetyError("DATABASE_URL endpoint query overrides are not allowed")
+  }
+
+  let hostname: string
+  try {
+    hostname = domainToASCII(decodeURIComponent(parsed.hostname)).toLowerCase().replace(/\.+$/, "")
+  } catch {
+    throw new QaSafetyError("DATABASE_URL contains an invalid hostname")
+  }
+  if (!hostname) throw new QaSafetyError("DATABASE_URL must include a hostname")
+
+  const port = parsed.port || "5432"
 
   let databaseName: string
   try {
@@ -102,8 +115,6 @@ export function parseDatabaseIdentity(databaseUrl: string): DatabaseIdentity {
   }
   if (!databaseName) throw new QaSafetyError("DATABASE_URL must include a database name")
 
-  const hostname = parsed.hostname.toLowerCase()
-  const port = parsed.port || "5432"
   const normalized = `${hostname}:${port}/${databaseName}`
   const fingerprint = createHash("sha256").update(normalized).digest("hex")
   return { hostname, port, databaseName, normalized, fingerprint }
@@ -111,6 +122,36 @@ export function parseDatabaseIdentity(databaseUrl: string): DatabaseIdentity {
 
 export function computeDatabaseFingerprint(databaseUrl: string): string {
   return parseDatabaseIdentity(databaseUrl).fingerprint
+}
+
+export function assertNotProduction(
+  databaseUrl: string,
+  productionDbFingerprints = process.env.PRODUCTION_DB_FINGERPRINTS,
+  runtimePgPort = process.env.PGPORT,
+  runtimePgHost = process.env.PGHOST,
+  runtimePgHostAddr = process.env.PGHOSTADDR,
+): void {
+  const database = parseDatabaseIdentity(databaseUrl)
+  if (runtimePgHost !== undefined || runtimePgHostAddr !== undefined) {
+    throw new QaSafetyError("ambient PostgreSQL host overrides are not allowed")
+  }
+  if (!new URL(databaseUrl).port && runtimePgPort?.trim()) {
+    throw new QaSafetyError("ambient PostgreSQL port overrides are not allowed")
+  }
+  if (database.hostname.includes("pooler.supabase.com") || database.hostname.includes("supabase.co")) {
+    throw new QaSafetyError("production database access is denied")
+  }
+
+  const fingerprints = productionDbFingerprints?.trim()
+  if (!fingerprints) return
+
+  const entries = fingerprints.split(/[\s,]+/).filter(Boolean)
+  if (entries.length === 0 || entries.some((entry) => !/^[a-f0-9]{64}$/.test(entry))) {
+    throw new QaSafetyError("PRODUCTION_DB_FINGERPRINTS must contain lowercase SHA-256 fingerprints")
+  }
+  if (entries.includes(database.fingerprint)) {
+    throw new QaSafetyError("production database access is denied")
+  }
 }
 
 export function formatConnectionSummary(databaseUrl: string): string {
@@ -159,6 +200,7 @@ export function validateQaEnvironment(
   options: { requireRoomId?: boolean } = {},
 ): ValidatedQaEnvironment {
   const databaseUrl = requireEnvironmentValue(env, "DATABASE_URL")
+  assertNotProduction(databaseUrl, env.PRODUCTION_DB_FINGERPRINTS, env.PGPORT, env.PGHOST, env.PGHOSTADDR)
   const runId = requireEnvironmentValue(env, "QA_RUN_ID")
   const expectedFingerprint = requireEnvironmentValue(env, "QA_DB_FINGERPRINT").toLowerCase()
   const manifestPath = validateManifestPath(requireEnvironmentValue(env, "QA_MANIFEST_PATH"), repositoryRoot)
@@ -181,6 +223,7 @@ export function validateQaEnvironment(
 
 export function validateQaIdentityEnvironment(env: NodeJS.ProcessEnv): ValidatedQaIdentityEnvironment {
   const databaseUrl = requireEnvironmentValue(env, "DATABASE_URL")
+  assertNotProduction(databaseUrl, env.PRODUCTION_DB_FINGERPRINTS, env.PGPORT, env.PGHOST, env.PGHOSTADDR)
   const runId = requireEnvironmentValue(env, "QA_RUN_ID")
   const expectedFingerprint = requireEnvironmentValue(env, "QA_DB_FINGERPRINT").toLowerCase()
 

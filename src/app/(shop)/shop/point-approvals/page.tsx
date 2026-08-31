@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useMockStore } from "@/lib/mock-store/provider";
 import { PageContainer, PageHeader } from "@/components/ui/page";
 import { Card } from "@/components/ui/card";
@@ -11,6 +11,7 @@ import { ConfirmModal } from "@/components/ui/modal";
 import { toast } from "@/components/ui/toaster";
 import { cn } from "@/lib/cn";
 import { formatJst } from "@/lib/mock-store/selectors";
+import { MAX_BULK_APPROVAL } from "@/lib/points/approval-limits";
 import {
   getPendingPoints,
   getApprovedPointHistory,
@@ -35,6 +36,9 @@ const entryTypeLabel: Record<string, string> = {
 
 export default function ShopPointApprovalsPage() {
   const { state } = useMockStore();
+  const auth = state.auth;
+  const isShopStaff = auth.role === "shop_staff";
+  const roomId = isShopStaff ? auth.roomId : "";
   const [activeTab, setActiveTab] = useState<"pending" | "history">("pending");
   const [pendingEntries, setPendingEntries] = useState<PendingEntry[]>([]);
   const [historyEntries, setHistoryEntries] = useState<HistoryEntry[]>([]);
@@ -43,10 +47,7 @@ export default function ShopPointApprovalsPage() {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [bulkAction, setBulkAction] = useState<null | "approve" | "reject">(null);
 
-  if (state.auth.role !== "shop_staff") return null;
-  const roomId = state.auth.roomId;
-
-  async function loadAllData() {
+  const loadAllData = useCallback(async () => {
     setIsLoading(true);
     try {
       const [pData, hData] = await Promise.all([
@@ -60,13 +61,12 @@ export default function ShopPointApprovalsPage() {
     } finally {
       setIsLoading(false);
     }
-  }
+  }, [roomId]);
 
   useEffect(() => {
-    if (roomId) {
-      loadAllData();
-    }
-  }, [roomId]);
+    if (!isShopStaff || !roomId) return;
+    loadAllData();
+  }, [isShopStaff, loadAllData, roomId]);
 
   const sortedEntries = useMemo(() => {
     return [...pendingEntries].sort((a, b) => (new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()));
@@ -87,7 +87,8 @@ export default function ShopPointApprovalsPage() {
     if (allSelected) {
       setSelectedIds(new Set());
     } else {
-      setSelectedIds(new Set(sortedEntries.map((e) => e.id)));
+      // サーバ側の一括承認上限に合わせてクリップする。
+      setSelectedIds(new Set(sortedEntries.map((e) => e.id).slice(0, MAX_BULK_APPROVAL)));
     }
   }
 
@@ -96,11 +97,13 @@ export default function ShopPointApprovalsPage() {
     setIsProcessing(true);
     try {
       const res = await approvePoints(Array.from(ids));
-      if (res.success) {
-        toast(`${ids.size}件を承認しました`, "success");
+      if (res.success && res.data.approvedCount > 0) {
+        toast(`${res.data.approvedCount}件を承認しました`, "success");
         setSelectedIds(new Set());
         setBulkAction(null);
         await loadAllData();
+      } else if (res.success) {
+        toast("すでに処理済みです", "danger");
       } else {
         toast(res.error || "承認に失敗しました", "danger");
       }
@@ -116,11 +119,13 @@ export default function ShopPointApprovalsPage() {
     setIsProcessing(true);
     try {
       const res = await rejectPoints(Array.from(ids));
-      if (res.success) {
-        toast(`${ids.size}件を却下しました`, "info");
+      if (res.success && res.data.rejectedCount > 0) {
+        toast(`${res.data.rejectedCount}件を却下しました`, "info");
         setSelectedIds(new Set());
         setBulkAction(null);
         await loadAllData();
+      } else if (res.success) {
+        toast("すでに処理済みです", "danger");
       } else {
         toast(res.error || "却下に失敗しました", "danger");
       }
@@ -130,6 +135,8 @@ export default function ShopPointApprovalsPage() {
       setIsProcessing(false);
     }
   }
+
+  if (!isShopStaff) return null;
 
   return (
     <PageContainer className="mx-auto w-full max-w-[1200px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">

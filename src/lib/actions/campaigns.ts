@@ -7,14 +7,103 @@ import { z } from "zod"
 import type { ActionResult } from "./types"
 import { getPointRuleTargetRoomIds } from "@/lib/points/rule-targets"
 import { getPointRuleTargetRateLabels } from "@/lib/points/rule-rates"
+import { validateDateRange, zIsoDate } from "@/lib/validations/date-range"
 
-const campaignSchema = z.object({
+const campaignFields = z.object({
   name: z.string().min(1).max(200),
   description: z.string().max(1000).optional(),
-  startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  startDate: zIsoDate,
+  endDate: zIsoDate,
   status: z.enum(["draft", "active", "ended"]),
 })
+
+const campaignSchema = campaignFields.refine(
+  (value) => validateDateRange(value.startDate, value.endDate) === null,
+  { message: "期間の指定が正しくありません" },
+)
+
+const pointValueSchema = z.number().int().min(1).max(100_000_000)
+const positiveDurationSchema = z.number().positive().max(1_000_000)
+
+const continuousPointParamsSchema = z
+  .object({
+    minutesPerPoint: positiveDurationSchema.optional(),
+    pointsPerUnit: pointValueSchema.optional(),
+    tiers: z
+      .array(
+        z
+          .object({
+            minHours: z.number().nonnegative().max(100_000),
+            intervalMinutes: positiveDurationSchema,
+            points: pointValueSchema,
+            specialReward: z.string().trim().max(200).optional(),
+          })
+          .passthrough(),
+      )
+      .min(1)
+      .max(100)
+      .optional(),
+  })
+  .passthrough()
+  .refine(
+    (value) =>
+      Boolean(value.tiers?.length) ||
+      (value.minutesPerPoint !== undefined && value.pointsPerUnit !== undefined),
+    { message: "継続ポイント設定を確認してください" },
+  )
+
+const achievementLoopSchema = z
+  .object({
+    enabled: z.boolean(),
+    startHours: z.number().nonnegative().max(100_000),
+    intervalHours: z.number().nonnegative().max(1_000_000),
+    points: z.number().int().nonnegative().max(100_000_000),
+  })
+  .passthrough()
+  .superRefine((value, context) => {
+    if (value.enabled && (value.intervalHours <= 0 || value.points <= 0)) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "ループ報酬設定を確認してください",
+      })
+    }
+  })
+
+const achievementPointParamsSchema = z
+  .object({
+    thresholdMinutes: positiveDurationSchema.optional(),
+    bonusPoints: pointValueSchema.optional(),
+    milestones: z
+      .array(
+        z
+          .object({
+            thresholdHours: positiveDurationSchema,
+            points: pointValueSchema,
+          })
+          .passthrough(),
+      )
+      .min(1)
+      .max(100)
+      .optional(),
+    loop: achievementLoopSchema.optional(),
+  })
+  .passthrough()
+  .refine(
+    (value) =>
+      Boolean(value.milestones?.length) ||
+      (value.thresholdMinutes !== undefined && value.bonusPoints !== undefined),
+    { message: "達成ポイント設定を確認してください" },
+  )
+
+function validPointRuleParams(type: string, params: unknown) {
+  if (type === "continuous") {
+    return continuousPointParamsSchema.safeParse(params).success
+  }
+  if (type === "achievement") {
+    return achievementPointParamsSchema.safeParse(params).success
+  }
+  return false
+}
 
 const pointRuleSchema = z.object({
   campaignId: z.string().min(1),
@@ -23,14 +112,18 @@ const pointRuleSchema = z.object({
   targetRoomIds: z.array(z.string().min(1)).max(100).optional(),
   targetRateLabel: z.string().optional().nullable(),
   targetRateLabels: z.array(z.string().min(1).max(30)).max(100).optional(),
-  params: z.any(),
+  params: z.record(z.unknown()),
   status: z.enum(["active", "inactive"]),
 })
 
-const duplicateCampaignSchema = z.object({
-  startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-})
+const duplicateCampaignSchema = z
+  .object({
+    startDate: zIsoDate,
+    endDate: zIsoDate,
+  })
+  .refine((value) => validateDateRange(value.startDate, value.endDate) === null, {
+    message: "期間の指定が正しくありません",
+  })
 
 function uniqueRoomIds(roomIds: string[]) {
   return [...new Set(roomIds.filter(Boolean))]
@@ -146,7 +239,9 @@ export async function duplicateCampaign(
           description: source.description,
           startDate: parsed.data.startDate,
           endDate: parsed.data.endDate,
-          status: "active",
+          // 複製で勝手に有効化しない。付与はプロモ経由のみなので、
+          // active にすると「設定したのに効かない」状態を増やすだけになる。
+          status: "draft",
         },
       })
 
@@ -175,8 +270,22 @@ export async function duplicateCampaign(
 
 export async function updateCampaign(id: string, input: Partial<z.infer<typeof campaignSchema>>): Promise<ActionResult> {
   await requireAdmin()
-  const parsed = campaignSchema.partial().safeParse(input)
+  const parsed = campaignFields.partial().safeParse(input)
   if (!parsed.success) return { success: false, error: "入力内容を確認してください" }
+
+  // 部分更新でも期間の逆転・上限超過を通さない。
+  if (parsed.data.startDate || parsed.data.endDate) {
+    const current = await db.campaign.findUnique({
+      where: { id },
+      select: { startDate: true, endDate: true },
+    })
+    if (!current) return { success: false, error: "キャンペーンが見つかりません" }
+    const rangeError = validateDateRange(
+      parsed.data.startDate ?? current.startDate,
+      parsed.data.endDate ?? current.endDate,
+    )
+    if (rangeError) return { success: false, error: rangeError }
+  }
 
   try {
     await db.campaign.update({
@@ -193,6 +302,9 @@ export async function createPointRule(input: z.infer<typeof pointRuleSchema>): P
   await requireAdmin()
   const parsed = pointRuleSchema.safeParse(input)
   if (!parsed.success) return { success: false, error: "入力内容を確認してください" }
+  if (!validPointRuleParams(parsed.data.type, parsed.data.params)) {
+    return { success: false, error: "ポイントルール設定を確認してください" }
+  }
 
   try {
     const targetRoomIds = uniqueRoomIds(
@@ -238,6 +350,14 @@ export async function updatePointRule(id: string, input: Partial<z.infer<typeof 
     const existing = await db.pointRule.findUnique({ where: { id } })
     if (!existing) {
       return { success: false, error: "ルールが見つかりません" }
+    }
+    if (
+      !validPointRuleParams(
+        parsed.data.type ?? existing.type,
+        parsed.data.params ?? existing.params,
+      )
+    ) {
+      return { success: false, error: "ポイントルール設定を確認してください" }
     }
 
     const targetSelectionChanged =

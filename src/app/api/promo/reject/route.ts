@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireAdmin } from "@/lib/auth/require-role";
+import { AuthError, requireAdmin } from "@/lib/auth/require-role";
 import { db } from "@/lib/db";
 
 export async function POST(req: NextRequest) {
@@ -10,8 +10,8 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "applicationId is required" }, { status: 400 });
     }
 
-    await db.promoApplication.update({
-      where: { id: applicationId },
+    const rejected = await db.promoApplication.updateMany({
+      where: { id: applicationId, adminStatus: "pending" },
       data: {
         adminStatus: "rejected",
         adminReviewedAt: new Date(),
@@ -19,10 +19,18 @@ export async function POST(req: NextRequest) {
         adminRejectReason: reason || null,
       },
     });
+    if (rejected.count !== 1) {
+      return NextResponse.json(
+        { error: "この申込はすでに処理されています" },
+        { status: 409 },
+      );
+    }
 
     return NextResponse.json({ success: true });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "却下処理に失敗しました";
-    return NextResponse.json({ error: message }, { status: 500 });
+    if (error instanceof AuthError) {
+      return NextResponse.json({ error: error.message }, { status: error.statusCode });
+    }
+    return NextResponse.json({ error: "却下処理に失敗しました" }, { status: 500 });
   }
 }

@@ -90,7 +90,9 @@ export default function AdminPromoApplicationsPage() {
   useEffect(() => {
     getCountries()
       .then((data) => setCountries(data))
-      .catch(() => {});
+      .catch((error: unknown) => {
+        console.error("[admin/promo-applications] countries", error);
+      });
   }, []);
 
   const filtered = rows.filter((a) => filter === "all" ? true : a.adminStatus === filter);

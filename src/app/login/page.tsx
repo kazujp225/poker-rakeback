@@ -11,6 +11,7 @@ import { INK, PINK, SURFACE_MUTED, headingEn, BORDER, SURFACE_SECONDARY } from "
 import type { Role } from "@/lib/types/role";
 import { useI18n } from "@/lib/i18n";
 import { LanguageMenu } from "@/components/language-menu";
+import { sanitizeSameOriginPath } from "@/lib/auth/safe-callback-url";
 
 const ROLE_OPTIONS: { value: Role; label: string; labelEn: string }[] = [
   { value: "player", label: "プレイヤー", labelEn: "PLAYER" },
@@ -110,7 +111,7 @@ function LoginPageInner() {
       signInAs({ role: "admin", adminId: sUser.id });
     }
 
-    const redirectTo = callbackUrl || ROLE_REDIRECT[sUser.role];
+    const redirectTo = sanitizeSameOriginPath(callbackUrl) ?? ROLE_REDIRECT[sUser.role];
     toast(locale === "en" ? "Logged in successfully" : "ログインしました", "success");
     window.location.href = redirectTo;
   }

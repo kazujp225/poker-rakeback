@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { PlayerPlayTimeSummary, PlayTimePromoSummary } from "@/lib/sessions/play-time-summary";
 import { BORDER, PINK, SURFACE_MUTED } from "@/lib/theme";
 
@@ -25,34 +25,90 @@ export function ActivePromotionProgress({
   playerId: string;
   currentPlayMinutes: number;
 }) {
-  const [promotions, setPromotions] = useState<PlayTimePromoSummary[] | null>(null);
+  const [promotionState, setPromotionState] = useState<{
+    ownerId: string;
+    data: PlayTimePromoSummary[] | null;
+    error: string;
+    loading: boolean;
+  }>({ ownerId: playerId, data: null, error: "", loading: true });
+  const requestGeneration = useRef(0);
+  const inFlightRequest = useRef<{
+    ownerId: string;
+    generation: number;
+    controller: AbortController;
+  } | null>(null);
+  const currentOwner = useRef(playerId);
+  currentOwner.current = playerId;
+
+  const isCurrentOwner = promotionState.ownerId === playerId;
+  const promotions = isCurrentOwner ? promotionState.data : null;
+  const error = isCurrentOwner ? promotionState.error : "";
+  const loading = isCurrentOwner ? promotionState.loading : true;
+
+  const load = useCallback(async () => {
+    const ownerId = playerId;
+    if (inFlightRequest.current?.ownerId === ownerId) return;
+    const generation = ++requestGeneration.current;
+    inFlightRequest.current?.controller.abort();
+    const controller = new AbortController();
+    const token = { ownerId, generation, controller };
+    inFlightRequest.current = token;
+    setPromotionState((current) => current.ownerId === ownerId
+      ? { ...current, loading: true }
+      : { ownerId, data: null, error: "", loading: true });
+    try {
+      const response = await fetch(
+        `/api/players/play-time-summary?playerId=${encodeURIComponent(ownerId)}`,
+        { cache: "no-store", signal: controller.signal },
+      );
+      if (!response.ok) throw new Error("Failed to load promotion progress");
+      const data = (await response.json()) as PlayerPlayTimeSummary;
+      if (inFlightRequest.current !== token || generation !== requestGeneration.current || currentOwner.current !== ownerId) return;
+      setPromotionState({
+        ownerId,
+        data: data.promotions.filter((promotion) => promotion.includesActive),
+        error: "",
+        loading: false,
+      });
+    } catch {
+      if (controller.signal.aborted || inFlightRequest.current !== token || generation !== requestGeneration.current || currentOwner.current !== ownerId) return;
+      setPromotionState((current) => current.ownerId === ownerId
+        ? { ...current, error: "プロモーション情報を取得できませんでした", loading: false }
+        : { ownerId, data: null, error: "プロモーション情報を取得できませんでした", loading: false });
+    } finally {
+      if (inFlightRequest.current === token) inFlightRequest.current = null;
+    }
+  }, [playerId]);
 
   useEffect(() => {
-    let mounted = true;
-
-    const load = async () => {
-      try {
-        const response = await fetch(
-          `/api/players/play-time-summary?playerId=${encodeURIComponent(playerId)}`,
-          { cache: "no-store" },
-        );
-        if (!response.ok) throw new Error("Failed to load promotion progress");
-        const data = (await response.json()) as PlayerPlayTimeSummary;
-        if (mounted) {
-          setPromotions(data.promotions.filter((promotion) => promotion.includesActive));
-        }
-      } catch {
-        if (mounted) setPromotions([]);
-      }
+    // 着席中の全端末が10秒ごとに重い集計を叩いていた。
+    // 60秒間隔かつ前面表示のときだけに落とす。
+    const tick = () => {
+      if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
+      void load();
     };
-
-    void load();
-    const timer = window.setInterval(() => void load(), 10_000);
+    tick();
+    const timer = window.setInterval(tick, 60_000);
     return () => {
-      mounted = false;
+      requestGeneration.current += 1;
+      if (inFlightRequest.current?.ownerId === playerId) {
+        inFlightRequest.current.controller.abort();
+        inFlightRequest.current = null;
+      }
       window.clearInterval(timer);
     };
-  }, [playerId]);
+  }, [load, playerId]);
+
+  if (error && (!promotions || promotions.length === 0)) {
+    return (
+      <section className="mb-6 rounded-[6px] border p-4 text-[12px]" style={{ borderColor: `${PINK}88`, background: SURFACE_MUTED }}>
+        <p>{error}</p>
+        <button type="button" className="mt-2 font-black" style={{ color: PINK }} onClick={() => void load()} disabled={loading}>
+          {loading ? "再試行中..." : "再試行"}
+        </button>
+      </section>
+    );
+  }
 
   if (!promotions || promotions.length === 0) return null;
 
@@ -75,6 +131,14 @@ export function ActivePromotionProgress({
         <p className="mt-1 text-[11px] leading-5 opacity-65">
           対象店舗・利用期間内の実プレイ時間だけを自動集計します。休憩時間は含まれません。
         </p>
+        {error && (
+          <div className="mt-3 rounded border p-2 text-[11px]" style={{ borderColor: `${PINK}66` }}>
+            <span>{error}</span>
+            <button type="button" className="ml-2 font-black" style={{ color: PINK }} onClick={() => void load()} disabled={loading}>
+              {loading ? "再試行中..." : "再試行"}
+            </button>
+          </div>
+        )}
       </div>
 
       <div className="divide-y" style={{ borderColor: BORDER }}>

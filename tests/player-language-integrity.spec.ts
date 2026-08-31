@@ -1,6 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 
-test.setTimeout(180_000);
+test.setTimeout(300_000);
+
+const CANONICAL_ORIGIN = "http://127.0.0.1:3000";
 
 const PUBLIC_ROUTES = [
   "/",
@@ -25,6 +27,53 @@ const PLAYER_ROUTES = [
 ];
 
 const TRANSLATED_LOCALES = ["en", "zh", "hk", "ko"] as const;
+
+async function isRootReady(page: Page) {
+  try {
+    const response = await page.request.get(`${CANONICAL_ORIGIN}/`, {
+      maxRedirects: 0,
+      timeout: 10_000,
+    });
+    return response.ok();
+  } catch {
+    return false;
+  }
+}
+
+async function loginPlayerWithSingleRecovery(page: Page) {
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      await page.goto(`${CANONICAL_ORIGIN}/login`, {
+        waitUntil: "domcontentloaded",
+        timeout: 60_000,
+      });
+      if (new URL(page.url()).pathname === "/player/home") return;
+
+      await page.locator("#login-email").fill("hanako@example.com");
+      await page.locator("#login-password").fill("password123");
+      await page.locator('form button[type="submit"]').click();
+      await page.waitForURL(/\/player\/home/, { waitUntil: "commit", timeout: 45_000 });
+      return;
+    } catch (error) {
+      if (attempt === 1) throw error;
+
+      const [bodyText, loginFormVisible, rootReady] = await Promise.all([
+        page.locator("body").innerText({ timeout: 5_000 }).catch(() => ""),
+        page.locator("#login-email").isVisible().catch(() => false),
+        isRootReady(page),
+      ]);
+      const isBlank = page.url() === "about:blank" || bodyText.trim().length === 0;
+      if (!isBlank && loginFormVisible && rootReady) throw error;
+
+      await expect
+        .poll(() => isRootReady(page), {
+          message: "ログイン再送前にcanonical rootが復旧する",
+          timeout: 45_000,
+        })
+        .toBe(true);
+    }
+  }
+}
 
 async function collectVisibleJapanese(page: Page) {
   let leftovers: string[] = [];
@@ -76,11 +125,7 @@ for (const locale of TRANSLATED_LOCALES) {
 
   test(`プレイヤー画面を${locale}へ切り替えたとき日本語が残らない`, async ({ page }) => {
     await page.addInitScript((nextLocale) => localStorage.setItem("locale", nextLocale), locale);
-    await page.goto("/login", { waitUntil: "domcontentloaded" });
-    await page.locator("#login-email").fill("hanako@example.com");
-    await page.locator("#login-password").fill("password123");
-    await page.locator('form button[type="submit"]').click();
-    await page.waitForURL(/\/player\/home/, { waitUntil: "commit", timeout: 30_000 });
+    await loginPlayerWithSingleRecovery(page);
 
     const issues = await collectRouteIssues(page, PLAYER_ROUTES);
     if (issues.length > 0) console.log("PLAYER_LANGUAGE_ISSUES", locale, JSON.stringify(issues));

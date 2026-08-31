@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/auth/require-role";
-import { getSupabaseAdmin, KYC_BUCKET } from "@/lib/supabase-storage";
+import {
+  getSupabaseAdmin,
+  isSupabaseTimeoutError,
+  KYC_BUCKET,
+  SUPABASE_TIMEOUT_USER_MESSAGE,
+} from "@/lib/supabase-storage";
 
 export async function GET(req: NextRequest) {
   try {
@@ -21,15 +26,27 @@ export async function GET(req: NextRequest) {
       .from(KYC_BUCKET)
       .createSignedUrl(key, 300);
 
+    if (isSupabaseTimeoutError(error)) {
+      return NextResponse.json(
+        { error: SUPABASE_TIMEOUT_USER_MESSAGE },
+        { status: 504 },
+      );
+    }
     if (error || !data?.signedUrl) {
       return NextResponse.json(
-        { error: error?.message ?? "署名付きURLの生成に失敗しました" },
+        { error: "署名付きURLの生成に失敗しました" },
         { status: 500 }
       );
     }
 
     return NextResponse.json({ url: data.signedUrl });
   } catch (error) {
+    if (isSupabaseTimeoutError(error)) {
+      return NextResponse.json(
+        { error: SUPABASE_TIMEOUT_USER_MESSAGE },
+        { status: 504 },
+      );
+    }
     const message =
       error instanceof Error ? error.message : "画像URLの取得に失敗しました";
     return NextResponse.json({ error: message }, { status: 500 });

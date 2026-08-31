@@ -1,6 +1,12 @@
 import { db } from "@/lib/db";
 import type { Prisma } from "@/generated/prisma/client";
-import { calculateAvailableBalance } from "./balance-calculation";
+import {
+  calculateAvailableBalance,
+  calculateBalanceDetail,
+  type BalanceDetail,
+  type BalanceEntry,
+} from "./balance-calculation";
+import { CONFIRMED_LEDGER_STATUSES } from "./ledger-status";
 
 type BalanceClient = {
   pointLedgerEntry: typeof db.pointLedgerEntry;
@@ -13,12 +19,13 @@ type BalanceClient = {
 export async function calculatePlayerBalance(
   client: BalanceClient,
   playerId: string,
+  now: Date = new Date(),
+  additionalConfirmedEntries: BalanceEntry[] = [],
 ): Promise<number> {
-  const now = new Date();
   const entries = await client.pointLedgerEntry.findMany({
     where: {
       playerId,
-      status: { in: ["approved", "applied"] },
+      status: { in: [...CONFIRMED_LEDGER_STATUSES] },
       effectiveAt: { lte: now },
     },
     orderBy: [
@@ -36,7 +43,7 @@ export async function calculatePlayerBalance(
     },
   });
 
-  return calculateAvailableBalance(entries, now);
+  return calculateAvailableBalance([...entries, ...additionalConfirmedEntries], now);
 }
 
 /**
@@ -53,4 +60,33 @@ export async function lockPlayerBalance(
     WHERE "id" = ${playerId}
     FOR UPDATE
   `;
+}
+
+/**
+ * 由来（プロモ／通常）の内訳つきで残高を返す。
+ * 内訳の合計は available と必ず一致する。
+ */
+export async function calculatePlayerBalanceDetail(
+  client: BalanceClient,
+  playerId: string,
+  now: Date = new Date(),
+): Promise<BalanceDetail> {
+  const entries = await client.pointLedgerEntry.findMany({
+    where: {
+      playerId,
+      status: { in: [...CONFIRMED_LEDGER_STATUSES] },
+      effectiveAt: { lte: now },
+    },
+    orderBy: [{ effectiveAt: "asc" }, { createdAt: "asc" }, { id: "asc" }],
+    select: {
+      id: true,
+      entryType: true,
+      pointsDelta: true,
+      effectiveAt: true,
+      expiresAt: true,
+      createdAt: true,
+    },
+  });
+
+  return calculateBalanceDetail(entries, now);
 }

@@ -1,20 +1,16 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
-import { signOut } from "next-auth/react";
-import { useMockStore } from "@/lib/mock-store/provider";
+import { useAuth } from "@/lib/hooks/use-auth";
 import { Button } from "./ui/button";
 import { ConfirmModal } from "./ui/modal";
-import { toast } from "./ui/toaster";
 
 /**
  * ローカルキャッシュ（localStorage）をクリアしてログアウトする。
  * DB上のデータには影響しない。
  */
 export function MockResetButton() {
-  const router = useRouter();
-  const { resetAll } = useMockStore();
+  const { signOut } = useAuth();
   const [open, setOpen] = useState(false);
 
   return (
@@ -29,12 +25,7 @@ export function MockResetButton() {
         onClose={() => setOpen(false)}
         onConfirm={async () => {
           setOpen(false);
-          // localStorageのクリア（モックのリセット）
-          if (typeof window !== "undefined") {
-            window.localStorage.removeItem("poker-rakeback-mock-store");
-          }
-          // NextAuthのログアウトを行い、未ログイン用ホームへフルリダイレクト（リロード）
-          await signOut({ callbackUrl: "/" });
+          await signOut();
         }}
         title="ログアウトしますか？"
         description="ブラウザのローカルキャッシュがクリアされ、ホーム画面に戻ります。"

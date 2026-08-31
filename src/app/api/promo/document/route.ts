@@ -1,13 +1,19 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireAuth } from "@/lib/auth/require-role";
+import { AuthError, requireRole } from "@/lib/auth/require-role";
 import { db } from "@/lib/db";
-import { getSupabaseAdmin, KYC_BUCKET } from "@/lib/supabase-storage";
+import { promoApplicationScopeWhere } from "@/lib/promo/shop-scope";
+import {
+  getSupabaseAdmin,
+  isSupabaseTimeoutError,
+  KYC_BUCKET,
+  SUPABASE_TIMEOUT_USER_MESSAGE,
+} from "@/lib/supabase-storage";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
   try {
-    const user = await requireAuth();
+    const user = await requireRole("admin", "shop_staff");
     const applicationId = req.nextUrl.searchParams.get("applicationId");
     const type = req.nextUrl.searchParams.get("type");
 
@@ -15,62 +21,74 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: "リクエストが不正です" }, { status: 400 });
     }
 
-    const application = await db.promoApplication.findUnique({
-      where: { id: applicationId },
-      select: {
-        adminStatus: true,
-        countryId: true,
-        passportImageKey: true,
-        flightTicketImageKey: true,
-        promotion: {
-          select: { targetAllRooms: true, targetRoomIds: true },
-        },
-      },
-    });
-    if (!application) {
-      return NextResponse.json({ error: "申込が見つかりません" }, { status: 404 });
-    }
-
-    let allowed = user.role === "admin";
-    if (user.role === "shop_staff" && user.scopeId && application.adminStatus === "approved") {
-      if (application.promotion) {
-        if (
-          !application.promotion.targetAllRooms &&
-          application.promotion.targetRoomIds.length === 0
-        ) {
-          const room = await db.pokerRoom.findUnique({
-            where: { id: user.scopeId },
-            select: { countryId: true },
-          });
-          allowed = room?.countryId === application.countryId;
-        } else {
-          allowed =
-            application.promotion.targetAllRooms ||
-            application.promotion.targetRoomIds.includes(user.scopeId);
-        }
-      } else {
-        const room = await db.pokerRoom.findUnique({
-          where: { id: user.scopeId },
-          select: { countryId: true },
-        });
-        allowed = room?.countryId === application.countryId;
-      }
-    }
-    if (!allowed) {
+    const room = user.role === "shop_staff" && user.scopeId
+      ? await db.pokerRoom.findFirst({
+          where: { id: user.scopeId, status: "active" },
+          select: { id: true, countryId: true },
+        })
+      : undefined;
+    if (user.role === "shop_staff" && (!user.scopeId || !room)) {
       return NextResponse.json({ error: "この書類を閲覧する権限がありません" }, { status: 403 });
     }
 
-    const key = type === "passport"
-      ? application.passportImageKey
-      : application.flightTicketImageKey;
+    const shopWhere = user.role === "shop_staff" && user.scopeId && room
+      ? {
+          id: applicationId,
+          adminStatus: "approved",
+          ...promoApplicationScopeWhere(user.scopeId, room.countryId),
+        }
+      : undefined;
+
+    let key: string;
+    if (type === "passport") {
+      const document = shopWhere
+        ? await db.promoApplication.findFirst({
+            where: shopWhere,
+            select: { passportImageKey: true },
+          })
+        : await db.promoApplication.findUnique({
+            where: { id: applicationId },
+            select: { passportImageKey: true },
+          });
+      if (!document) {
+        return NextResponse.json(
+          { error: shopWhere ? "この書類を閲覧する権限がありません" : "申込が見つかりません" },
+          { status: shopWhere ? 403 : 404 },
+        );
+      }
+      key = document.passportImageKey;
+    } else {
+      const document = shopWhere
+        ? await db.promoApplication.findFirst({
+            where: shopWhere,
+            select: { flightTicketImageKey: true },
+          })
+        : await db.promoApplication.findUnique({
+            where: { id: applicationId },
+            select: { flightTicketImageKey: true },
+          });
+      if (!document) {
+        return NextResponse.json(
+          { error: shopWhere ? "この書類を閲覧する権限がありません" : "申込が見つかりません" },
+          { status: shopWhere ? 403 : 404 },
+        );
+      }
+      key = document.flightTicketImageKey;
+    }
     const { data, error } = await getSupabaseAdmin()
       .storage
       .from(KYC_BUCKET)
       .createSignedUrl(key, 300);
 
+    if (isSupabaseTimeoutError(error)) {
+      return NextResponse.json(
+        { error: SUPABASE_TIMEOUT_USER_MESSAGE },
+        { status: 504 },
+      );
+    }
     if (error || !data?.signedUrl) {
       return NextResponse.json(
-        { error: error?.message ?? "書類画像の取得に失敗しました" },
+        { error: "書類画像の取得に失敗しました" },
         { status: 500 },
       );
     }
@@ -80,9 +98,17 @@ export async function GET(req: NextRequest) {
       headers: { "Cache-Control": "private, no-store" },
     });
   } catch (error) {
-    const status = error instanceof Error && error.name === "AuthError" ? 403 : 500;
+    const isAuthError = error instanceof AuthError;
+    const isTimeout = !isAuthError && isSupabaseTimeoutError(error);
+    const status = isAuthError ? error.statusCode : isTimeout ? 504 : 500;
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "書類画像の取得に失敗しました" },
+      {
+        error: isAuthError
+          ? error.message
+          : isTimeout
+            ? SUPABASE_TIMEOUT_USER_MESSAGE
+          : "書類画像の取得に失敗しました",
+      },
       { status },
     );
   }

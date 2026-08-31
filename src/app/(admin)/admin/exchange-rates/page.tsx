@@ -15,7 +15,11 @@ import type { Country, ExchangeRate } from "@/generated/prisma/client";
 import { getExchangeRates, createExchangeRate } from "@/lib/actions/exchange-rates";
 import { getCountries } from "@/lib/actions/master";
 
-type RateWithCountry = ExchangeRate & { country?: Country };
+// Server Action 境界で Decimal は number へ変換して返る（W-17）。
+type RateWithCountry = Omit<ExchangeRate, "pointsPerCurrencyUnit"> & {
+  pointsPerCurrencyUnit: number;
+  country?: Country;
+};
 
 export default function AdminExchangeRatesPage() {
   const { state } = useMockStore();

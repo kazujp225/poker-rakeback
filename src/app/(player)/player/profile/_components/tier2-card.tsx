@@ -51,7 +51,9 @@ export function Tier2Card({
     fetch("/api/promo/me")
       .then((res) => res.json())
       .then((data) => { if (data?.application) setDbApp(data.application); })
-      .catch(() => {});
+      .catch((error: unknown) => {
+        console.error("[player/profile] promo application", error);
+      });
   }, []);
 
   const effectiveApp = dbApp ?? (application ? {

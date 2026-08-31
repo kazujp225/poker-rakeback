@@ -6,6 +6,7 @@ import { PageContainer, PageHeader } from "@/components/ui/page";
 import { Card } from "@/components/ui/card";
 import { MockResetButton } from "@/components/mock-reset-button";
 import { useMockStore } from "@/lib/mock-store/provider";
+import { fetchJson } from "@/lib/api/fetch-json";
 
 const items = [
   { href: "/shop/players", label: "プレイヤー", description: "自店舗のプレイヤー検索・詳細" },
@@ -19,19 +20,28 @@ const items = [
 export default function ShopMorePage() {
   const { state } = useMockStore();
   const [pendingPoints, setPendingPoints] = useState(0);
+  const [pendingPointsError, setPendingPointsError] = useState(false);
 
   useEffect(() => {
-    fetch("/api/points/shop-pending")
-      .then((res) => res.json())
+    fetchJson<{ entries?: unknown[] }>("/api/points/shop-pending")
       .then((data) => {
         if (data?.entries) setPendingPoints(data.entries.length);
       })
-      .catch(() => {});
+      .catch((error: unknown) => {
+        // 承認待ち件数の取得失敗を0件と誤認させない。
+        console.error("[shop/more] pending points", error);
+        setPendingPointsError(true);
+      });
   }, []);
 
   return (
     <PageContainer className="mx-auto w-full max-w-[1200px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
       <PageHeader title="その他" description="各種管理機能" />
+      {pendingPointsError && (
+        <p role="alert" className="mb-4 text-[12px] font-bold text-[#FCA5A5]">
+          承認待ち件数を取得できませんでした。0件と判断せず、承認画面で直接ご確認ください。
+        </p>
+      )}
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
         {items.map((it) => {
           const badge =

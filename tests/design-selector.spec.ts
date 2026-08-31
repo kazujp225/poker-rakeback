@@ -1,26 +1,37 @@
 import { expect, test } from "@playwright/test";
 
-test("ライトメインの15案を8画面で比較できる", async ({ page }) => {
+test("黒×黄色の10案を6画面で比較できる", async ({ page }) => {
   await page.goto("/design-selector");
 
   await expect(
     page.getByRole("heading", { name: "Poker Banana UIデザイン比較" }),
   ).toBeVisible();
-  await expect(page.getByText("ライトテーマ中心・15案")).toBeVisible();
-  await expect(page.getByRole("button", { name: /Banana Pure White/ })).toBeVisible();
-  await expect(page.getByRole("button", { name: /Metro Transit Light/ })).toBeVisible();
-  await expect(page.getByText("LINE風")).toHaveCount(0);
-  await expect(page.getByText("X \(Twitter\) 風")).toHaveCount(0);
+  await expect(page.getByText("♠ 黒×黄色・10案")).toBeVisible();
 
-  await page.getByRole("button", { name: /Light Coral Pop/ }).click();
-  await expect(page.getByRole("heading", { name: "Light Coral Pop", level: 2 })).toBeVisible();
-  await expect(page.getByText("ソーシャルフィード・プロモ発見")).toBeVisible();
+  const designOptions = page.locator("aside").getByRole("button");
+  await expect(designOptions).toHaveCount(10);
+  await expect(page.getByRole("button", { name: /Hyper Gold/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Acid Lime/ })).toBeVisible();
 
-  await page.getByRole("button", { name: "管理ダッシュボード" }).click();
-  await expect(page.getByText("ADMIN CONTROL")).toBeVisible();
+  await page.getByRole("button", { name: /Acid Lime/ }).click();
+  await expect(page.getByRole("heading", { name: "Acid Lime", level: 2 })).toBeVisible();
+  await expect(page.getByText("最適用途：新規獲得・SNS・キャンペーン")).toBeVisible();
 
-  await page.getByRole("button", { name: "8画面を一覧" }).click();
-  await expect(page.getByRole("button", { name: "1画面で比較" })).toBeVisible();
-  await expect(page.getByText("プレイヤーホーム", { exact: true }).last()).toBeVisible();
-  await expect(page.getByText("管理メニュー", { exact: true }).last()).toBeVisible();
+  for (const screenName of [
+    "プレイヤーホーム",
+    "ホーム",
+    "ツール",
+    "ログイン",
+    "管理者画面",
+    "店舗画面",
+  ]) {
+    await expect(page.getByRole("button", { name: screenName, exact: true })).toBeVisible();
+  }
+
+  await page.getByRole("button", { name: "管理者画面", exact: true }).click();
+  await expect(page.getByText("OPERATIONS CONSOLE")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "ダッシュボード" })).toBeVisible();
+
+  await page.getByRole("button", { name: "店舗画面", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "フロア管理" })).toBeVisible();
 });

@@ -1,4 +1,5 @@
 import { auth, type SessionUser } from "@/lib/auth"
+import { db } from "@/lib/db"
 
 export class AuthError extends Error {
   constructor(
@@ -11,6 +12,8 @@ export class AuthError extends Error {
 }
 
 type Role = SessionUser["role"]
+type ShopStaffUser = SessionUser & { scopeId: string }
+type PasswordChangeShopStaff = ShopStaffUser & { mustChangePassword: boolean }
 
 export async function requireAuth(): Promise<SessionUser> {
   const session = await auth()
@@ -25,19 +28,51 @@ export async function requireRole(...roles: Role[]): Promise<SessionUser> {
   if (!roles.includes(user.role)) {
     throw new AuthError("この操作の権限がありません", 403)
   }
-  return user
+
+  if (user.role === "admin") {
+    const admin = await db.admin.findFirst({
+      where: { id: user.id, status: "active" },
+      select: { id: true },
+    })
+    if (!admin) throw new AuthError("管理者アカウントが無効です", 403)
+    return user
+  }
+
+  if (user.role === "player") {
+    const player = await db.player.findFirst({
+      where: { id: user.id, status: "active" },
+      select: { id: true },
+    })
+    if (!player) throw new AuthError("プレイヤーアカウントが無効です", 403)
+    return user
+  }
+
+  if (user.role === "shop_staff") {
+    const staff = await requireLiveShopStaff(user)
+    if (staff.mustChangePassword) {
+      throw new AuthError("初回パスワード変更が必要です", 403)
+    }
+    const { mustChangePassword: _mustChangePassword, ...validatedUser } = staff
+    return validatedUser
+  }
+
+  throw new AuthError("この操作の権限がありません", 403)
 }
 
 export async function requireAdmin(): Promise<SessionUser> {
   return requireRole("admin")
 }
 
-export async function requireShopStaff(): Promise<SessionUser & { scopeId: string }> {
-  const user = await requireRole("shop_staff")
-  if (!user.scopeId) {
-    throw new AuthError("店舗スコープが設定されていません", 403)
+export async function requireShopStaff(): Promise<ShopStaffUser> {
+  return requireRole("shop_staff") as Promise<ShopStaffUser>
+}
+
+export async function requireShopStaffForPasswordChange(): Promise<PasswordChangeShopStaff> {
+  const user = await requireAuth()
+  if (user.role !== "shop_staff") {
+    throw new AuthError("この操作の権限がありません", 403)
   }
-  return user as SessionUser & { scopeId: string }
+  return requireLiveShopStaff(user)
 }
 
 export async function requirePlayer(): Promise<SessionUser> {
@@ -55,8 +90,31 @@ export async function requirePlayerOwnership(
 }
 
 export async function requireShopContext(roomId: string): Promise<SessionUser> {
-  const user = await requireAuth()
+  const user = await requireRole("admin", "shop_staff")
   if (user.role === "admin") return user
   if (user.role === "shop_staff" && user.scopeId === roomId) return user
   throw new AuthError("この店舗へのアクセス権がありません", 403)
+}
+
+async function requireLiveShopStaff(user: SessionUser): Promise<PasswordChangeShopStaff> {
+  if (!user.scopeId) {
+    throw new AuthError("店舗スコープが設定されていません", 403)
+  }
+
+  const staff = await db.shopStaff.findFirst({
+    where: {
+      id: user.id,
+      roomId: user.scopeId,
+      status: "active",
+      room: { is: { status: "active" } },
+    },
+    select: { roomId: true, mustChangePassword: true },
+  })
+  if (!staff) throw new AuthError("店舗アカウントが無効です", 403)
+
+  return {
+    ...user,
+    scopeId: staff.roomId,
+    mustChangePassword: staff.mustChangePassword,
+  }
 }

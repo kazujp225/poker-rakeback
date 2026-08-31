@@ -1,7 +1,11 @@
 import { PrismaClient } from "../src/generated/prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
+import { assertNotProduction } from "./qa-db-guard";
 
-const db = new PrismaClient({ adapter: new PrismaPg(process.env.DATABASE_URL!) });
+const databaseUrl = process.env.DATABASE_URL;
+if (!databaseUrl) throw new Error("DATABASE_URL is not set");
+assertNotProduction(databaseUrl);
+const db = new PrismaClient({ adapter: new PrismaPg(databaseUrl) });
 
 const missing = [
   { id: "c-tw", code: "TW", name: "台湾",   timezone: "Asia/Taipei",       currencyCode: "TWD" },

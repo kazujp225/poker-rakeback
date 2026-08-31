@@ -47,14 +47,18 @@ function formatMinutes(m: number) {
   return h > 0 ? `${h}時間${min}分` : `${min}分`;
 }
 
+// 表示は formatJst（JST固定）なので、入力欄も端末TZではなくJSTで扱う。
+// 端末ローカルのままだと海外滞在中の修正申請が時差ぶんずれて送信される。
+const JST_OFFSET_MS = 9 * 60 * 60 * 1000;
+
 function isoToLocalInput(iso: string | Date) {
-  const d = new Date(iso);
+  const jst = new Date(new Date(iso).getTime() + JST_OFFSET_MS);
   const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  return `${jst.getUTCFullYear()}-${pad(jst.getUTCMonth() + 1)}-${pad(jst.getUTCDate())}T${pad(jst.getUTCHours())}:${pad(jst.getUTCMinutes())}`;
 }
 
 function localInputToIso(value: string) {
-  return new Date(value).toISOString();
+  return new Date(`${value}:00+09:00`).toISOString();
 }
 
 function labelOf(t: string) {
@@ -451,7 +455,7 @@ export default function ActiveSessionPage() {
         <div className="space-y-4">
           <div>
             <label className="text-[10px] font-black tracking-[0.18em] mb-2 block" style={{ color: PINK }}>
-              実際の開始時刻
+              実際の開始時刻（日本時間）
             </label>
             <input
               type="datetime-local"
@@ -478,7 +482,7 @@ export default function ActiveSessionPage() {
           </div>
           <div>
             <label className="text-[10px] font-black tracking-[0.18em] mb-2 block" style={{ color: PINK }}>
-              実際の終了時刻
+              実際の終了時刻（日本時間）
             </label>
             <input
               type="datetime-local"

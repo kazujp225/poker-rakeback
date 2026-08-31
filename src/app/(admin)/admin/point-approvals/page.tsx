@@ -22,6 +22,7 @@ import { Modal } from "@/components/ui/modal";
 import { FieldLabel, FormRow, Textarea } from "@/components/ui/input";
 import { toast } from "@/components/ui/toaster";
 import { DataTable, EmptyRow, TBody, TD, TH, THead, TR } from "@/components/ui/table";
+import { MAX_BULK_APPROVAL } from "@/lib/points/approval-limits";
 
 type FilterKey = AdminPointFilter;
 
@@ -171,10 +172,12 @@ export default function AdminPointApprovalsPage() {
     setIsPending(true);
     try {
       const result = await approvePoints(ids);
-      if (result.success) {
+      if (result.success && result.data.approvedCount > 0) {
         toast(`${result.data.approvedCount}件を承認しました`, "success");
         setSelected(new Set());
         await controllerRef.current?.refreshAfterMutation();
+      } else if (result.success) {
+        toast("すでに処理済みです", "danger");
       } else {
         toast(result.error ?? "承認に失敗しました", "danger");
       }
@@ -190,9 +193,11 @@ export default function AdminPointApprovalsPage() {
     setIsPending(true);
     try {
       const result = await approvePoints([entry.id]);
-      if (result.success) {
+      if (result.success && result.data.approvedCount > 0) {
         toast(`+${entry.pointsDelta.toLocaleString()}pt を付与しました`, "success");
         await controllerRef.current?.refreshAfterMutation();
+      } else if (result.success) {
+        toast("すでに処理済みです", "danger");
       } else {
         toast(result.error ?? "承認に失敗しました", "danger");
       }
@@ -211,11 +216,13 @@ export default function AdminPointApprovalsPage() {
     setIsPending(true);
     try {
       const result = await rejectPoints([rejectTarget.id], rejectReason || undefined);
-      if (result.success) {
+      if (result.success && result.data.rejectedCount > 0) {
         toast("付与を却下しました", "info");
         setRejectTarget(null);
         setRejectReason("");
         await controllerRef.current?.refreshAfterMutation();
+      } else if (result.success) {
+        toast("すでに処理済みです", "danger");
       } else {
         toast(result.error ?? "却下に失敗しました", "danger");
       }
@@ -236,7 +243,8 @@ export default function AdminPointApprovalsPage() {
     if (allChecked) {
       setSelected(new Set());
     } else {
-      setSelected(new Set(pendingEntries.map((e) => e.id)));
+      // サーバ側の一括承認上限に合わせてクリップする。
+      setSelected(new Set(pendingEntries.map((e) => e.id).slice(0, MAX_BULK_APPROVAL)));
     }
   }
 

@@ -3,18 +3,11 @@ import { expect, test, type Page } from "@playwright/test";
 test.setTimeout(90_000);
 
 async function login(page: Page, email: string, landingPath: string) {
-  const csrfResponse = await page.request.get("/api/auth/csrf");
-  const { csrfToken } = (await csrfResponse.json()) as { csrfToken: string };
-  const response = await page.request.post("/api/auth/callback/credentials", {
-    form: {
-      csrfToken,
-      email,
-      password: "password123",
-      callbackUrl: landingPath,
-    },
-  });
-  expect(response.ok()).toBeTruthy();
-  await page.goto(landingPath, { waitUntil: "domcontentloaded", timeout: 60_000 });
+  await page.goto(`/login?callbackUrl=${encodeURIComponent(landingPath)}`);
+  await page.getByLabel(/メールアドレス|email/i).fill(email);
+  await page.getByLabel(/パスワード|password/i).fill("password123");
+  await page.getByRole("button", { name: /^(ログイン|log in)$/i }).click();
+  await page.waitForURL((url) => url.pathname === landingPath, { timeout: 60_000 });
 }
 
 test("店舗の稼働履歴詳細をDBデータから表示し、日付の前後関係を保つ", async ({ page }) => {
@@ -51,7 +44,7 @@ test("店舗の稼働履歴詳細をDBデータから表示し、日付の前後
             realNameAlpha: "TEST PLAYER",
             email: "test@example.com",
             phone: null,
-            dateOfBirth: "1990-01-01",
+            dateOfBirth: new Date("1990-01-01T00:00:00.000Z"),
             registrationStage: "tier3",
             status: "active",
           },
@@ -131,7 +124,11 @@ test("店舗画面にPC・スマホ共通の戻るボタンを表示する", asy
     { width: 1280, height: 900 },
   ]) {
     await page.setViewportSize(viewport);
-    await page.locator('nav a[href="/shop/more"]').click();
+    const moreLink = page.getByRole("link", { name: "その他" });
+    await expect(moreLink).toBeVisible();
+    await expect(moreLink).toHaveAttribute("href", "/shop/more");
+    await moreLink.focus();
+    await moreLink.press("Enter");
     await expect(page).toHaveURL(/\/shop\/more$/);
     await expect(backButton).toBeVisible();
     await expect(backButton).toContainText("戻る");

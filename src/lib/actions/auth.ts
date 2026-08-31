@@ -1,10 +1,13 @@
 "use server"
 
 import { z } from "zod"
-import bcrypt from "bcryptjs"
-import { headers } from "next/headers"
 import { signIn } from "@/lib/auth"
-import { requireAuth } from "@/lib/auth/require-role"
+import { comparePassword, hashPassword } from "@/lib/auth/native-bcrypt"
+import { resolveAuthOrigin } from "@/lib/auth-origin"
+import {
+  requireAuth,
+  requireShopStaffForPasswordChange,
+} from "@/lib/auth/require-role"
 import { db } from "@/lib/db"
 import { getSupabaseAdmin } from "@/lib/supabase-storage"
 import {
@@ -38,28 +41,8 @@ function fieldErrorsFromZod(error: z.ZodError) {
   return fieldErrors
 }
 
-async function getAuthRedirectUrl(path: string) {
-  const requestHeaders = await headers()
-  const host = requestHeaders.get("x-forwarded-host") ?? requestHeaders.get("host")
-  const proto = requestHeaders.get("x-forwarded-proto") ?? "https"
-
-  // リクエストが本番ドメインから来ている場合はそれを優先してURLを作成
-  if (host && !host.includes("localhost") && !host.includes("127.0.0.1")) {
-    return new URL(path, `${proto}://${host}`).toString()
-  }
-
-  const configuredUrl =
-    process.env.AUTH_URL ??
-    process.env.NEXTAUTH_URL ??
-    process.env.NEXT_PUBLIC_APP_URL ??
-    (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : undefined)
-
-  if (configuredUrl) {
-    return new URL(path, configuredUrl).toString()
-  }
-
-  const fallbackHost = host ?? "localhost:3000"
-  return new URL(path, `${proto}://${fallbackHost}`).toString()
+function getAuthRedirectUrl(path: string, origin: string) {
+  return new URL(path, origin).toString()
 }
 
 async function assertEmailAttemptRateLimit(email: string, purpose: string) {
@@ -79,9 +62,11 @@ async function sendAuthEmail(
   email: string,
   purpose: "signup" | "password_reset",
   attemptId: string,
+  origin: string,
 ) {
-  const redirectUrl = await getAuthRedirectUrl(
+  const redirectUrl = getAuthRedirectUrl(
     `/auth/email-verified?purpose=${purpose}&attempt=${encodeURIComponent(attemptId)}`,
+    origin,
   )
   const { error } = await getSupabaseAdmin().auth.signInWithOtp({
     email,
@@ -138,17 +123,43 @@ export async function requestPlayerSignupVerification(
   const screenName = parsed.data.screenName.trim()
 
   try {
+    const authOrigin = resolveAuthOrigin()
+
+    // アカウント列挙を防ぐため、レート制限を先に通してから既存判定を行い、
+    // 既存アドレスでも未登録と同じレスポンスを返す（実在アドレスには
+    // 「既に登録済み」メールを送る）。
+    await assertEmailAttemptRateLimit(email, "signup")
+    const passwordHash = await hashPassword(parsed.data.password, 12)
     const existing = await db.player.findUnique({ where: { email } })
     if (existing) {
-      return {
-        success: false,
-        error: "このメールアドレスは既に登録されています",
-        fieldErrors: { email: "このメールアドレスは既に登録されています" },
+      // 実在アドレスにはパスワード再設定リンクを送り、レスポンスは未登録時と同一にする。
+      // signup 目的の試行行も必ず作る。作らないと既存アドレスだけレート制限に
+      // 到達せず、回数差でアカウントの実在が判別できてしまう。
+      await db.authEmailAttempt.create({
+        data: {
+          email,
+          purpose: "signup",
+          screenName,
+          passwordHash,
+          expiresAt: new Date(Date.now() + EMAIL_ATTEMPT_TTL_MS),
+        },
+      })
+      try {
+        const recovery = await db.authEmailAttempt.create({
+          data: {
+            email,
+            purpose: "password_reset",
+            passwordHash,
+            expiresAt: new Date(Date.now() + EMAIL_ATTEMPT_TTL_MS),
+          },
+        })
+        await sendAuthEmail(email, "password_reset", recovery.id, authOrigin)
+      } catch (error) {
+        console.error("[signup-email] existing account notice", error)
       }
+      return { success: true, data: { email } }
     }
 
-    await assertEmailAttemptRateLimit(email, "signup")
-    const passwordHash = await bcrypt.hash(parsed.data.password, 12)
     const attempt = await db.authEmailAttempt.create({
       data: {
         email,
@@ -160,7 +171,7 @@ export async function requestPlayerSignupVerification(
     })
 
     try {
-      await sendAuthEmail(email, "signup", attempt.id)
+      await sendAuthEmail(email, "signup", attempt.id, authOrigin)
     } catch (error) {
       await db.authEmailAttempt.delete({ where: { id: attempt.id } }).catch(() => undefined)
       throw error
@@ -219,7 +230,7 @@ export async function completePlayerSignup(
           email,
           passwordHash: attempt.passwordHash,
           realNameAlpha: "",
-          dateOfBirth: "",
+          dateOfBirth: null,
           screenName: attempt.screenName,
           status: "active",
           registrationStage: "tier1",
@@ -249,6 +260,7 @@ export async function requestPlayerPasswordReset(
   const email = parsed.data.trim().toLowerCase()
 
   try {
+    const authOrigin = resolveAuthOrigin()
     const player = await db.player.findFirst({
       where: { email, status: "active" },
       select: { id: true },
@@ -265,7 +277,7 @@ export async function requestPlayerPasswordReset(
       },
     })
     try {
-      await sendAuthEmail(email, "password_reset", attempt.id)
+      await sendAuthEmail(email, "password_reset", attempt.id, authOrigin)
     } catch (error) {
       await db.authEmailAttempt.delete({ where: { id: attempt.id } }).catch(() => undefined)
       throw error
@@ -308,7 +320,7 @@ export async function resetPlayerPasswordWithEmail(
 
   try {
     const email = await verifiedEmailFromAccessToken(parsed.data.accessToken)
-    const passwordHash = await bcrypt.hash(parsed.data.newPassword, 12)
+    const passwordHash = await hashPassword(parsed.data.newPassword, 12)
     await db.$transaction(async (tx) => {
       const attempt = await tx.authEmailAttempt.findFirst({
         where: {
@@ -394,14 +406,19 @@ const changePasswordSchema = z.object({
   newPassword: zPassword,
 })
 
+export async function getShopStaffPasswordState(): Promise<{
+  mustChangePassword: boolean
+}> {
+  const user = await requireShopStaffForPasswordChange()
+  return { mustChangePassword: user.mustChangePassword }
+}
+
 export async function changeShopStaffPassword(
   staffId: string,
   formData: FormData,
 ): Promise<ActionResult> {
-  const user = await requireAuth()
-  const isAdmin = user.role === "admin"
-  const isOwnStaff = user.role === "shop_staff" && user.id === staffId
-  if (!isAdmin && !isOwnStaff) {
+  const user = await requireShopStaffForPasswordChange()
+  if (user.id !== staffId) {
     return { success: false, error: "この操作の権限がありません" }
   }
 
@@ -415,25 +432,42 @@ export async function changeShopStaffPassword(
     return { success: false, error: "入力内容を確認してください" }
   }
 
-  const staff = await db.shopStaff.findUnique({ where: { id: staffId } })
+  const staff = await db.shopStaff.findFirst({
+    where: {
+      id: user.id,
+      roomId: user.scopeId,
+      status: "active",
+      room: { is: { status: "active" } },
+    },
+    select: { passwordHash: true },
+  })
   if (!staff) {
     return { success: false, error: "スタッフが見つかりません" }
   }
 
-  const valid = await bcrypt.compare(parsed.data.currentPassword, staff.passwordHash)
+  const valid = await comparePassword(parsed.data.currentPassword, staff.passwordHash)
   if (!valid) {
     return { success: false, error: "現在のパスワードが正しくありません" }
   }
 
-  const newHash = await bcrypt.hash(parsed.data.newPassword, 12)
+  const newHash = await hashPassword(parsed.data.newPassword, 12)
 
-  await db.shopStaff.update({
-    where: { id: staffId },
+  const updated = await db.shopStaff.updateMany({
+    where: {
+      id: user.id,
+      roomId: user.scopeId,
+      status: "active",
+      room: { is: { status: "active" } },
+      passwordHash: staff.passwordHash,
+    },
     data: {
       passwordHash: newHash,
       mustChangePassword: false,
     },
   })
+  if (updated.count !== 1) {
+    return { success: false, error: "スタッフが見つかりません" }
+  }
 
   return { success: true }
 }
@@ -481,7 +515,7 @@ export async function changePlayerPassword(formData: FormData): Promise<ActionRe
     return { success: false, error: "プレイヤーが見つかりません" }
   }
 
-  const currentPasswordValid = await bcrypt.compare(
+  const currentPasswordValid = await comparePassword(
     parsed.data.currentPassword,
     player.passwordHash,
   )
@@ -493,7 +527,7 @@ export async function changePlayerPassword(formData: FormData): Promise<ActionRe
     }
   }
 
-  const reusingCurrentPassword = await bcrypt.compare(
+  const reusingCurrentPassword = await comparePassword(
     parsed.data.newPassword,
     player.passwordHash,
   )
@@ -505,7 +539,7 @@ export async function changePlayerPassword(formData: FormData): Promise<ActionRe
     }
   }
 
-  const passwordHash = await bcrypt.hash(parsed.data.newPassword, 12)
+  const passwordHash = await hashPassword(parsed.data.newPassword, 12)
   await db.player.update({
     where: { id: user.id },
     data: { passwordHash },

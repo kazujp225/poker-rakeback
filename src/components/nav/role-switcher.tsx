@@ -2,10 +2,12 @@
 
 import Link from "next/link";
 import { useMockStore } from "@/lib/mock-store/provider";
+import { useAuth } from "@/lib/hooks/use-auth";
 import { Button } from "../ui/button";
 
 export function RoleSwitcher() {
-  const { state, signOut } = useMockStore();
+  const { state } = useMockStore();
+  const { signOut } = useAuth();
   const { auth } = state;
 
   if (auth.role === null) {
@@ -39,7 +41,7 @@ export function RoleSwitcher() {
         <div className="text-[11px] text-[#6B7280] leading-none">{roleLabel}</div>
         <div className="text-[13px] font-bold text-[#E5E7EB] leading-tight mt-0.5">{name}</div>
       </div>
-      <Link href="/"><Button variant="ghost" size="sm" onClick={signOut}>ログアウト</Button></Link>
+      <Button variant="ghost" size="sm" onClick={() => { void signOut(); }}>ログアウト</Button>
     </div>
   );
 }

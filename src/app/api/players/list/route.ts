@@ -1,14 +1,22 @@
-import { NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 import { requireAdmin } from "@/lib/auth/require-role";
 import { db } from "@/lib/db";
 import { calculateAvailableBalance } from "@/lib/points/balance-calculation";
 import { dashboardApiErrorStatus } from "@/lib/admin/dashboard-data";
+import { cursorArgs, parsePageParams, slicePage } from "@/lib/api/pagination";
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
     await requireAdmin();
     const now = new Date();
-    const rows = await db.player.findMany({
+    const { take, cursor } = parsePageParams(request);
+    // 全件取得はデータ量に比例して応答とメモリが増える。
+    // 累計稼働は groupBy、残高は表示中の行だけ計算する。
+    const [total, rows] = await Promise.all([
+      db.player.count(),
+      db.player.findMany({
+      take: take + 1,
+      ...cursorArgs(cursor),
       select: {
         id: true,
         email: true,
@@ -28,6 +36,8 @@ export async function GET() {
             totalPlayMinutes: true,
             room: { select: { name: true } },
           },
+          orderBy: [{ startedAt: "desc" }, { id: "desc" }],
+          take: 200,
         },
         ledger: {
           where: {
@@ -56,11 +66,46 @@ export async function GET() {
           },
         },
       },
-      orderBy: { createdAt: "desc" },
-    });
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      }),
+    ]);
+    const { items, nextCursor } = slicePage(rows, take);
 
     return NextResponse.json({
-      players: rows.map((p) => ({
+      total,
+      nextCursor,
+      items: items.map((p) => ({
+        id: p.id,
+        email: p.email,
+        realNameAlpha: p.realNameAlpha,
+        screenName: p.screenName,
+        status: p.status,
+        registrationStage: p.registrationStage,
+        usedStores: [
+          ...new Set([
+            ...p.playerCards.map((card) => card.room.name),
+            ...p.sessions.map((session) => session.room.name),
+          ]),
+        ],
+        balance: calculateAvailableBalance(p.ledger, now),
+        exchangeHistoryCount:
+          p._count.exchangeRequests + p._count.pointPurchases,
+        promoHistoryCount: p._count.promoApplications,
+        cumulativePlayMinutes: p.sessions.reduce(
+          (total, session) => total + (session.totalPlayMinutes ?? 0),
+          0,
+        ),
+        lastActiveAt:
+          p.lastActiveAt?.toISOString() ??
+          p.sessions
+            .map((session) => session.endedAt ?? session.startedAt)
+            .sort((a, b) => b.getTime() - a.getTime())[0]
+            ?.toISOString() ??
+          null,
+        createdAt: p.createdAt.toISOString(),
+      })),
+      // 後方互換: 既存クライアントは players を参照する。
+      players: items.map((p) => ({
         id: p.id,
         email: p.email,
         realNameAlpha: p.realNameAlpha,

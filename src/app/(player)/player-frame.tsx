@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { useAuth } from "@/lib/hooks/use-auth";
-import { useState, useEffect } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { INK, PINK, BORDER } from "@/lib/theme";
-import { AppFrame } from "@/components/app-frame";
+import { AppFrame, UnauthenticatedMessage } from "@/components/app-frame";
 import { useI18n } from "@/lib/i18n";
 import { getActiveSession } from "@/lib/actions/sessions";
 
@@ -19,11 +19,26 @@ function formatElapsed(startedAt: Date | string, now: number) {
 }
 
 export function PlayerFrame({ children }: { children: React.ReactNode }) {
-  const { user, isLoading, signOut } = useAuth();
+  const { user, isAuthenticated, isLoading, signOut } = useAuth();
   const { locale, t } = useI18n();
   const [mounted, setMounted] = useState(false);
-  const [activeSession, setActiveSession] = useState<ActiveSession>(null);
+  const activeOwnerId = !isLoading && isAuthenticated && user?.role === "player" ? user.id : "";
+  const [activeSessionState, setActiveSessionState] = useState<{
+    ownerId: string;
+    data: ActiveSession;
+    error: string;
+    loading: boolean;
+  }>({ ownerId: activeOwnerId, data: null, error: "", loading: Boolean(activeOwnerId) });
   const [now, setNow] = useState(Date.now());
+  const requestGeneration = useRef(0);
+  const inFlightRequest = useRef<{ ownerId: string; generation: number } | null>(null);
+  const currentOwner = useRef(activeOwnerId);
+  currentOwner.current = activeOwnerId;
+
+  const isCurrentOwner = activeSessionState.ownerId === activeOwnerId;
+  const activeSession = isCurrentOwner ? activeSessionState.data : null;
+  const activeSessionError = isCurrentOwner ? activeSessionState.error : "";
+  const activeSessionLoading = isCurrentOwner ? activeSessionState.loading : Boolean(activeOwnerId);
 
   const tabs = [
     { href: "/player/home", label: t("home"), labelEn: locale === "en" ? "HOME" : t("home") },
@@ -38,23 +53,45 @@ export function PlayerFrame({ children }: { children: React.ReactNode }) {
     setMounted(true);
   }, []);
 
+  const loadActiveSession = useCallback(async () => {
+    if (!activeOwnerId) return;
+    const ownerId = activeOwnerId;
+    if (inFlightRequest.current?.ownerId === ownerId) return;
+    const generation = ++requestGeneration.current;
+    const token = { ownerId, generation };
+    inFlightRequest.current = token;
+    setActiveSessionState((current) => current.ownerId === ownerId
+      ? { ...current, loading: true }
+      : { ownerId, data: null, error: "", loading: true });
+    try {
+      const data = await getActiveSession(ownerId);
+      if (inFlightRequest.current !== token || generation !== requestGeneration.current || currentOwner.current !== ownerId) return;
+      setActiveSessionState({ ownerId, data, error: "", loading: false });
+    } catch {
+      if (inFlightRequest.current !== token || generation !== requestGeneration.current || currentOwner.current !== ownerId) return;
+      setActiveSessionState((current) => current.ownerId === ownerId
+        ? { ...current, error: "稼働状況を取得できませんでした", loading: false }
+        : { ownerId, data: null, error: "稼働状況を取得できませんでした", loading: false });
+    } finally {
+      if (inFlightRequest.current === token) inFlightRequest.current = null;
+    }
+  }, [activeOwnerId]);
+
   useEffect(() => {
-    if (!user || user.role !== "player") {
-      setActiveSession(null);
+    if (!activeOwnerId) {
+      requestGeneration.current += 1;
+      inFlightRequest.current = null;
+      setActiveSessionState({ ownerId: "", data: null, error: "", loading: false });
       return;
     }
-    let cancelled = false;
-    const load = async () => {
-      const next = await getActiveSession(user.id).catch(() => null);
-      if (!cancelled) setActiveSession(next);
-    };
-    void load();
-    const refreshTimer = window.setInterval(load, 30_000);
+    void loadActiveSession();
+    const refreshTimer = window.setInterval(() => void loadActiveSession(), 30_000);
     return () => {
-      cancelled = true;
+      requestGeneration.current += 1;
+      if (inFlightRequest.current?.ownerId === activeOwnerId) inFlightRequest.current = null;
       window.clearInterval(refreshTimer);
     };
-  }, [user?.id, user?.role]);
+  }, [activeOwnerId, loadActiveSession]);
 
   useEffect(() => {
     if (!activeSession) return;
@@ -62,7 +99,7 @@ export function PlayerFrame({ children }: { children: React.ReactNode }) {
     return () => window.clearInterval(timer);
   }, [activeSession]);
 
-  if (!mounted) {
+  if (!mounted || isLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center" style={{ background: "#0B0E11", color: INK }}>
         <div className="h-6 w-6 animate-spin rounded-full border-2 border-yellow-400/20 border-t-yellow-400" />
@@ -70,26 +107,41 @@ export function PlayerFrame({ children }: { children: React.ReactNode }) {
     );
   }
 
+  if (!isAuthenticated || user?.role !== "player") {
+    return <UnauthenticatedMessage message="プレイヤーとしてログインしてください。" />;
+  }
+
   return (
     <AppFrame
       tabs={tabs}
       logoText={t("player")}
       logoHref="/player/home"
-      navStatus={activeSession && (
-        <Link
-          href="/player/session/active"
-          className="relative z-40 flex min-h-10 shrink-0 items-center justify-center gap-2 border-t px-4 text-[11px] font-black tabular-nums"
-          style={{ borderColor: `${PINK}66`, background: "#1A1D24", color: INK }}
-          aria-label={`${activeSession.status === "on_break" ? "休憩中" : "稼働中"} ${formatElapsed(activeSession.startedAt, now)}。稼働画面を開く`}
-        >
-          <span className="rounded-full px-2 py-0.5 text-[9px] tracking-[0.12em]" style={{ background: PINK, color: "#fff" }}>
-            {activeSession.status === "on_break" ? "BREAK" : "ACTIVE"}
-          </span>
-          <span>{formatElapsed(activeSession.startedAt, now)}</span>
-          <span className="max-w-[45%] truncate opacity-60">
-            {activeSession.room?.name} / 席#{activeSession.currentSeatNo ?? "-"}
-          </span>
-        </Link>
+      navStatus={(activeSession || activeSessionError) && (
+        <div className="relative z-40 border-t" style={{ borderColor: `${PINK}66`, background: "#1A1D24", color: INK }}>
+          {activeSession && (
+            <Link
+              href="/player/session/active"
+              className="flex min-h-10 shrink-0 items-center justify-center gap-2 px-4 text-[11px] font-black tabular-nums"
+              aria-label={`${activeSession.status === "on_break" ? "休憩中" : "稼働中"} ${formatElapsed(activeSession.startedAt, now)}。稼働画面を開く`}
+            >
+              <span className="rounded-full px-2 py-0.5 text-[9px] tracking-[0.12em]" style={{ background: PINK, color: "#fff" }}>
+                {activeSession.status === "on_break" ? "BREAK" : "ACTIVE"}
+              </span>
+              <span>{formatElapsed(activeSession.startedAt, now)}</span>
+              <span className="max-w-[45%] truncate opacity-60">
+                {activeSession.room?.name} / 席#{activeSession.currentSeatNo ?? "-"}
+              </span>
+            </Link>
+          )}
+          {activeSessionError && (
+            <div className="flex min-h-9 items-center justify-center gap-2 px-4 text-[10px] font-bold" style={{ color: PINK }}>
+              <span>{activeSessionError}</span>
+              <button type="button" className="underline" onClick={() => void loadActiveSession()} disabled={activeSessionLoading}>
+                {activeSessionLoading ? "再試行中..." : "再試行"}
+              </button>
+            </div>
+          )}
+        </div>
       )}
       headerRight={
         <>

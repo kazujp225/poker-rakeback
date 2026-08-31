@@ -2,11 +2,12 @@
 
 import { db } from "@/lib/db";
 import { requireAdmin, requirePlayer } from "@/lib/auth/require-role";
+import { reviewKyc, KycAlreadyReviewedError } from "@/lib/kyc/review";
 
 export type KycRecord = {
   id: string;
   playerId: string;
-  passportImageKey: string;
+  passportImageKey: string | null;
   selfieImageKey: string | null;
   status: string;
   reviewedAt: string | null;
@@ -17,14 +18,14 @@ export type KycRecord = {
     screenName: string;
     realNameAlpha: string;
     email: string;
-    dateOfBirth: string;
+    dateOfBirth: Date | string | null;
   };
 };
 
 function toRecord(row: {
   id: string;
   playerId: string;
-  passportImageKey: string;
+  passportImageKey: string | null;
   selfieImageKey: string | null;
   status: string;
   reviewedAt: Date | null;
@@ -35,7 +36,7 @@ function toRecord(row: {
     screenName: string;
     realNameAlpha: string;
     email: string;
-    dateOfBirth: string;
+    dateOfBirth: Date | string | null;
   };
 }): KycRecord {
   return {
@@ -75,16 +76,13 @@ export async function approveKyc(
 ): Promise<{ success: boolean; error?: string }> {
   const user = await requireAdmin();
   try {
-    await db.kycVerification.update({
-      where: { id: kycId },
-      data: {
-        status: "approved",
-        reviewedAt: new Date(),
-        reviewedByAdminId: user.id,
-      },
-    });
+    await reviewKyc({ kycId, status: "approved", reviewerId: user.id });
     return { success: true };
-  } catch {
+  } catch (error) {
+    if (error instanceof KycAlreadyReviewedError) {
+      return { success: false, error: error.message };
+    }
+    console.error("[kyc.approveKyc]", { actorId: user.id, kycId, error });
     return { success: false, error: "承認処理に失敗しました" };
   }
 }
@@ -95,17 +93,13 @@ export async function rejectKyc(
 ): Promise<{ success: boolean; error?: string }> {
   const user = await requireAdmin();
   try {
-    await db.kycVerification.update({
-      where: { id: kycId },
-      data: {
-        status: "rejected",
-        reviewedAt: new Date(),
-        reviewedByAdminId: user.id,
-        rejectReason: reason || null,
-      },
-    });
+    await reviewKyc({ kycId, status: "rejected", reviewerId: user.id, reason });
     return { success: true };
-  } catch {
+  } catch (error) {
+    if (error instanceof KycAlreadyReviewedError) {
+      return { success: false, error: error.message };
+    }
+    console.error("[kyc.rejectKyc]", { actorId: user.id, kycId, error });
     return { success: false, error: "却下処理に失敗しました" };
   }
 }

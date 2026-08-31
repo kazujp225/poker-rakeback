@@ -1,4 +1,4 @@
-import { db } from "../src/lib/db";
+import { assertNotProduction } from "./qa-db-guard";
 
 const menus = [
   { id: "em-1", name: "ホテル・デラックスルーム 1泊", description: "Solaire系列のデラックスルーム 1泊", pricePoints: 30000, category: "lodging", status: "active", sortOrder: 1 },
@@ -9,17 +9,27 @@ const menus = [
 ];
 
 async function main() {
-  console.log("Seeding exchange menus...");
-  for (const m of menus) {
-    await db.exchangeMenu.upsert({
-      where: { id: m.id },
-      update: m,
-      create: m,
-    });
+  const databaseUrl = process.env.DATABASE_URL;
+  if (!databaseUrl) throw new Error("DATABASE_URL is not set");
+  assertNotProduction(databaseUrl);
+  const { db } = await import("../src/lib/db");
+
+  try {
+    console.log("Seeding exchange menus...");
+    for (const m of menus) {
+      await db.exchangeMenu.upsert({
+        where: { id: m.id },
+        update: m,
+        create: m,
+      });
+    }
+    console.log("Exchange menus seeded successfully!");
+  } finally {
+    await db.$disconnect();
   }
-  console.log("Exchange menus seeded successfully!");
 }
 
-main()
-  .catch(console.error)
-  .finally(() => db.$disconnect());
+main().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});

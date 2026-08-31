@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requirePlayer } from "@/lib/auth/require-role";
 import { db } from "@/lib/db";
+import { apiErrorResponse } from "@/lib/api/error-response";
 
 export async function GET() {
   try {
@@ -20,7 +21,7 @@ export async function GET() {
         rejectReason: row.rejectReason,
       },
     });
-  } catch {
-    return NextResponse.json({ kyc: null });
+  } catch (error) {
+    return apiErrorResponse("api/kyc/me", error);
   }
 }

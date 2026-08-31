@@ -80,17 +80,3 @@ BEGIN
   END IF;
 END
 $$;
-
--- ヘッダーの「海外ポーカーガイド」は特集記事をこのカテゴリーで絞って表示する
-INSERT INTO "news_categories" ("id", "key", "label", "sortOrder", "status", "updatedAt")
-VALUES ('ncat_guide', 'guide', '海外ポーカーガイド', 8, 'active', CURRENT_TIMESTAMP)
-ON CONFLICT ("key") DO NOTHING;
-
--- 新トップページのセクションを表示枠マスタに追加する。
--- 「注目ニュース」に割り当てた記事をトップの大きい枠へ固定できるようにする。
-INSERT INTO "content_sections" ("id", "key", "label", "eyebrow", "sortOrder", "isSystem", "status", "updatedAt")
-VALUES
-  ('csec_featured_news',  'featured_news',  '注目ニュース',        'FEATURED NEWS',    -3, true, 'active', CURRENT_TIMESTAMP),
-  ('csec_latest_news',    'latest_news',    '最新ニュース',        'LATEST NEWS',      -2, true, 'active', CURRENT_TIMESTAMP),
-  ('csec_features_guides','features_guides','特集・ガイド',        'FEATURES & GUIDES', -1, true, 'active', CURRENT_TIMESTAMP)
-ON CONFLICT ("key") DO NOTHING;

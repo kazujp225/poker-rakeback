@@ -16,6 +16,9 @@ const contactSchema = z.object({
 
 export type ContactInput = z.infer<typeof contactSchema>
 
+const CONTACT_WINDOW_MS = 15 * 60 * 1000
+const CONTACT_LIMIT = 10
+
 export async function submitContact(
   input: ContactInput,
 ): Promise<ActionResult<{ id: string }>> {
@@ -26,6 +29,20 @@ export async function submitContact(
   }
 
   const d = parsed.data
+
+  // 完全公開のため、メール単位でレート制限をかけて無制限書き込みを防ぐ。
+  const recent = await db.contactInquiry.count({
+    where: {
+      email: d.email,
+      createdAt: { gt: new Date(Date.now() - CONTACT_WINDOW_MS) },
+    },
+  })
+  if (recent >= CONTACT_LIMIT) {
+    return {
+      success: false,
+      error: "お問い合わせの送信回数が多すぎます。15分後にもう一度お試しください",
+    }
+  }
 
   try {
     const inquiry = await db.contactInquiry.create({

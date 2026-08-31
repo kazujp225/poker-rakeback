@@ -1,16 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseAdmin, KYC_BUCKET } from "@/lib/supabase-storage";
+import {
+  getSupabaseAdmin,
+  isSupabaseTimeoutError,
+  KYC_BUCKET,
+  SUPABASE_TIMEOUT_USER_MESSAGE,
+} from "@/lib/supabase-storage";
+import { db } from "@/lib/db";
 
 export const runtime = "nodejs";
 
 const CONTENT_IMAGE_KEY =
   /^content\/[A-Za-z0-9_-]+\/[A-Za-z0-9_-]+\.(?:jpg|png|webp)$/;
 
-const CONTENT_TYPES: Record<string, string> = {
-  jpg: "image/jpeg",
-  png: "image/png",
-  webp: "image/webp",
-};
+const SIGNED_URL_TTL_SECONDS = 3600;
 
 export async function GET(request: NextRequest) {
   const key = request.nextUrl.searchParams.get("key") ?? "";
@@ -18,28 +20,51 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "画像が見つかりません" }, { status: 404 });
   }
 
+  // DB に登録済みの画像キーだけを署名対象にする（任意キーの露出を防ぐ）。
+  // 保存形は upload ルートが作る `/api/content/image?key=<encodeURIComponent(key)>` で、
+  // contains 検索だと別URLの部分一致を通してしまうため完全一致で照合する。
+  const registeredUrls = [
+    `/api/content/image?key=${encodeURIComponent(key)}`,
+    `/api/content/image?key=${key}`,
+  ];
+  const [registeredContent, registeredRoom, registeredTournament] = await Promise.all([
+    db.contentItem.findFirst({
+      where: { imageUrl: { in: registeredUrls } },
+      select: { id: true },
+    }),
+    db.pokerRoom.findFirst({
+      where: { imageUrl: { in: registeredUrls } },
+      select: { id: true },
+    }),
+    db.tournament.findFirst({
+      where: { imageUrl: { in: registeredUrls } },
+      select: { id: true },
+    }),
+  ]);
+  if (!registeredContent && !registeredRoom && !registeredTournament) {
+    return NextResponse.json({ error: "画像が見つかりません" }, { status: 404 });
+  }
+
   try {
     const supabase = getSupabaseAdmin();
+    // 全バイトを Node のメモリへ展開せず、署名URLへ 307 で逃がす。
     const { data, error } = await supabase.storage
       .from(KYC_BUCKET)
-      .download(key);
+      .createSignedUrl(key, SIGNED_URL_TTL_SECONDS);
 
-    if (error || !data) {
+    if (isSupabaseTimeoutError(error)) {
+      return NextResponse.json(
+        { error: SUPABASE_TIMEOUT_USER_MESSAGE },
+        { status: 504 },
+      );
+    }
+    if (error || !data?.signedUrl) {
       return NextResponse.json({ error: "画像が見つかりません" }, { status: 404 });
     }
 
-    const extension = key.split(".").at(-1) ?? "";
-    return new NextResponse(await data.arrayBuffer(), {
-      headers: {
-        "Content-Type": CONTENT_TYPES[extension] ?? "application/octet-stream",
-        "Cache-Control": "public, max-age=31536000, immutable",
-        "X-Content-Type-Options": "nosniff",
-      },
-    });
-  } catch {
-    return NextResponse.json(
-      { error: "画像の読み込みに失敗しました" },
-      { status: 500 },
-    );
+    return NextResponse.redirect(data.signedUrl, 307);
+  } catch (error) {
+    console.error("[api/content/image]", error);
+    return NextResponse.json({ error: "画像が見つかりません" }, { status: 404 });
   }
 }

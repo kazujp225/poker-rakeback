@@ -1,7 +1,16 @@
 import { NextResponse } from "next/server";
-import { requireShopStaff } from "@/lib/auth/require-role";
+import { AuthError, requireShopStaff } from "@/lib/auth/require-role";
 import { db } from "@/lib/db";
-import { createPromoDocumentUrlMap } from "@/lib/promo/document-urls";
+import { assertPromoScope } from "@/lib/promo/scope";
+import { promoApplicationScopeWhere } from "@/lib/promo/shop-scope";
+import { apiErrorResponse } from "@/lib/api/error-response";
+import { MAX_PAGE_SIZE } from "@/lib/api/pagination";
+
+const PRIVATE_HEADERS = { "Cache-Control": "private, no-store" } as const;
+
+function emptyResponse() {
+  return NextResponse.json({ records: [] }, { headers: PRIVATE_HEADERS });
+}
 
 export async function GET() {
   try {
@@ -13,33 +22,26 @@ export async function GET() {
       select: { countryId: true },
     });
     if (!room) {
-      return NextResponse.json({ records: [] });
+      // 店舗が無効化されているのに0件として見せない。
+      return NextResponse.json(
+        { error: "所属店舗が無効です" },
+        { status: 403, headers: PRIVATE_HEADERS },
+      );
     }
 
     const rows = await db.promoApplication.findMany({
+      take: MAX_PAGE_SIZE,
       where: {
         adminStatus: "approved",
-        OR: [
-          { promotion: { is: { targetAllRooms: true } } },
-          { promotion: { is: { targetRoomIds: { has: roomId } } } },
-          {
-            countryId: room.countryId,
-            promotion: {
-              is: { targetAllRooms: false, targetRoomIds: { isEmpty: true } },
-            },
-          },
-          { promotionId: null, countryId: room.countryId },
-        ],
+        ...promoApplicationScopeWhere(roomId, room.countryId),
       },
       include: {
+        shopApprovals: { where: { roomId }, select: { id: true }, take: 1 },
         player: {
           select: {
             id: true,
             screenName: true,
             realNameAlpha: true,
-            email: true,
-            phone: true,
-            dateOfBirth: true,
             registrationStage: true,
             status: true,
             lastActiveAt: true,
@@ -57,11 +59,48 @@ export async function GET() {
       orderBy: { adminReviewedAt: "desc" },
     });
 
+    // 来店実績は player 経由でしか辿れないため、対象プレイヤーだけをまとめて引く。
+    const allRoomPlayerIds = Array.from(
+      new Set(
+        rows
+          .filter((app) => app.promotion?.targetAllRooms && app.shopApprovals.length === 0)
+          .map((app) => app.playerId),
+      ),
+    );
+    const visitedPlayerIds = new Set(
+      allRoomPlayerIds.length
+        ? (
+            await db.session.findMany({
+              where: { roomId, playerId: { in: allRoomPlayerIds } },
+              select: { playerId: true },
+              distinct: ["playerId"],
+            })
+          ).map((session) => session.playerId)
+        : [],
+    );
+
+    for (const application of rows) {
+      if (application.adminStatus !== "approved") {
+        throw new AuthError("このプロモ申込を処理する権限がありません", 403);
+      }
+      assertPromoScope(
+        user,
+        {
+          ...application,
+          ownRoomRelated:
+            application.shopApprovals.length > 0 ||
+            visitedPlayerIds.has(application.playerId),
+        },
+        { roomId, countryId: room.countryId },
+        { requireOwnRoomRelation: true },
+      );
+    }
+
     const targetRoomIds = Array.from(
       new Set(rows.flatMap((app) => app.promotion?.targetRoomIds ?? [])),
     );
     const countryIds = Array.from(new Set(rows.map((app) => app.countryId)));
-    const [targetRooms, countries, documentUrls] = await Promise.all([
+    const [targetRooms, countries] = await Promise.all([
       targetRoomIds.length
         ? db.pokerRoom.findMany({
           where: { id: { in: targetRoomIds } },
@@ -74,9 +113,6 @@ export async function GET() {
             select: { id: true, name: true },
           })
         : Promise.resolve([]),
-      createPromoDocumentUrlMap(
-        rows.flatMap((app) => [app.passportImageKey, app.flightTicketImageKey]),
-      ),
     ]);
     const roomNames = new Map(
       targetRooms.map((targetRoom) => [
@@ -104,18 +140,28 @@ export async function GET() {
         visitStartDate: app.visitStartDate,
         visitEndDate: app.visitEndDate,
         createdAt: app.createdAt.toISOString(),
+        // 署名URLの一括先出しはせず、都度認可する書類エンドポイントだけを返す。
         passportImageUrl:
-          documentUrls.get(app.passportImageKey) ??
           `/api/promo/document?applicationId=${encodeURIComponent(app.id)}&type=passport`,
         flightTicketImageUrl:
-          documentUrls.get(app.flightTicketImageKey) ??
           `/api/promo/document?applicationId=${encodeURIComponent(app.id)}&type=flight`,
-        player: app.player,
+        player: {
+          id: app.player.id,
+          screenName: app.player.screenName,
+          realNameAlpha: app.player.realNameAlpha,
+          // 生年月日・メール・電話は店舗へ返さない。本人確認の可否だけを渡す。
+          identityVerified: app.player.registrationStage === "tier2_approved",
+          status: app.player.status,
+          lastActiveAt: app.player.lastActiveAt,
+          createdAt: app.player.createdAt,
+        },
       },
     }));
 
-    return NextResponse.json({ records });
-  } catch {
-    return NextResponse.json({ records: [] });
+    return NextResponse.json({ records }, { headers: PRIVATE_HEADERS });
+  } catch (error) {
+    const response = apiErrorResponse("api/promo/shop-list", error);
+    response.headers.set("Cache-Control", "private, no-store");
+    return response;
   }
 }

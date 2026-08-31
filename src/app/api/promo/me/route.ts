@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requirePlayer } from "@/lib/auth/require-role";
 import { db } from "@/lib/db";
+import { apiErrorResponse } from "@/lib/api/error-response";
 
 export const dynamic = "force-dynamic";
 
@@ -123,7 +124,7 @@ export async function GET(req: NextRequest) {
       application: applications[0] ?? null,
       applications,
     });
-  } catch {
-    return NextResponse.json({ application: null, applications: [] });
+  } catch (error) {
+    return apiErrorResponse("api/promo/me", error);
   }
 }

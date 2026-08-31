@@ -117,7 +117,7 @@ const FILTERS: AdminPointFilter[] = [
   "all",
 ];
 const PAGE_SIZES: AdminPointPageSize[] = [10, 25, 50, 100];
-const GRANT_ENTRY_TYPES = ["grant", "grant_bonus"];
+const GRANT_ENTRY_TYPES = ["grant", "grant_bonus", "point2_activate"];
 
 export function adminPointStatuses(filter: AdminPointFilter): string[] {
   if (filter === "pending") return ["pending"];
@@ -209,13 +209,19 @@ export async function loadAdminPointPage(
       entriesByPlayer.set(entry.playerId, rows);
     }
 
+    // 残高はプレイヤー単位で1回だけ計算する（行数ぶん再計算しない）。
+    const balanceByPlayer = new Map<string, number>();
+    for (const playerId of playerIds) {
+      balanceByPlayer.set(
+        playerId,
+        calculateAvailableBalance(entriesByPlayer.get(playerId) ?? [], now),
+      );
+    }
+
     return {
       items: entries.map((entry) => ({
         ...entry,
-        currentBalance: calculateAvailableBalance(
-          entriesByPlayer.get(entry.playerId) ?? [],
-          now,
-        ),
+        currentBalance: balanceByPlayer.get(entry.playerId) ?? 0,
       })),
       page,
       pageSize: params.pageSize,

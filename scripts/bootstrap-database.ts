@@ -1,10 +1,12 @@
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
-import { readFile, readdir } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { config } from "dotenv";
 import pg from "pg";
+import { loadVerifiedMigrationHistory } from "./migration-manifest";
+import { resolveMigrationDatabaseUrl } from "./prisma-migration-url";
+import { assertNotProduction } from "./qa-db-guard";
 
 const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const migrationsPath = join(projectRoot, "prisma", "migrations");
@@ -15,33 +17,7 @@ const prismaExecutable = join(
   process.platform === "win32" ? "prisma.cmd" : "prisma",
 );
 
-// `prisma db push` reproduces tables, relations, indexes, and constraints from
-// schema.prisma, but not raw PostgreSQL security settings. Keep this list in
-// sync when a future migration adds required DDL Prisma cannot represent.
-const requiredRawMigrationNames = [
-  "20260718070000_lock_down_all_public_tables",
-  "20260718090000_enforce_active_session_uniqueness",
-] as const;
-
 config({ path: join(projectRoot, ".env"), quiet: true });
-
-function getSslConfig(databaseUrl: string) {
-  try {
-    const parsed = new URL(databaseUrl);
-    const sslMode = parsed.searchParams.get("sslmode");
-    const isLocal = ["localhost", "127.0.0.1", "::1"].includes(
-      parsed.hostname,
-    );
-
-    if (sslMode === "disable" || (isLocal && !sslMode)) {
-      return false;
-    }
-  } catch {
-    // PostgreSQL will return the actionable connection-string error.
-  }
-
-  return { rejectUnauthorized: false };
-}
 
 function runPrisma(args: string[]) {
   const result = spawnSync(prismaExecutable, args, {
@@ -59,34 +35,10 @@ function runPrisma(args: string[]) {
   }
 }
 
-async function getMigrationNames() {
-  const entries = await readdir(migrationsPath, { withFileTypes: true });
-  const names = entries
-    .filter(
-      (entry) =>
-        entry.isDirectory() &&
-        existsSync(join(migrationsPath, entry.name, "migration.sql")),
-    )
-    .map((entry) => entry.name)
-    .sort();
-
-  if (names.length === 0) {
-    throw new Error("No Prisma migration directories were found.");
-  }
-
-  for (const requiredName of requiredRawMigrationNames) {
-    if (!names.includes(requiredName)) {
-      throw new Error(`Required raw migration is missing: ${requiredName}`);
-    }
-  }
-
-  return names;
-}
-
 function createDatabaseClient(databaseUrl: string) {
   return new pg.Client({
     connectionString: databaseUrl,
-    ssl: getSslConfig(databaseUrl),
+    ssl: false,
   });
 }
 
@@ -95,28 +47,40 @@ async function assertDatabaseIsEmpty(databaseUrl: string) {
 
   try {
     await client.connect();
-    const result = await client.query<{ table_name: string }>(
+    const result = await client.query<{ object_name: string }>(
       `
-        SELECT table_name
-        FROM information_schema.tables
-        WHERE table_schema = 'public'
-          AND table_type = 'BASE TABLE'
-        ORDER BY table_name
+        SELECT c.relname AS object_name
+        FROM pg_catalog.pg_class AS c
+        JOIN pg_catalog.pg_namespace AS n ON n.oid = c.relnamespace
+        WHERE n.nspname = 'public'
+          AND c.relkind IN ('r', 'p', 'v', 'm', 'f', 'S')
+        UNION ALL
+        SELECT t.typname AS object_name
+        FROM pg_catalog.pg_type AS t
+        JOIN pg_catalog.pg_namespace AS n ON n.oid = t.typnamespace
+        WHERE n.nspname = 'public'
+          AND t.typtype IN ('d', 'e')
+        UNION ALL
+        SELECT p.proname AS object_name
+        FROM pg_catalog.pg_proc AS p
+        JOIN pg_catalog.pg_namespace AS n ON n.oid = p.pronamespace
+        WHERE n.nspname = 'public'
+        ORDER BY object_name
       `,
     );
 
     if (result.rows.length > 0) {
       const preview = result.rows
         .slice(0, 10)
-        .map(({ table_name }) => table_name)
+        .map(({ object_name }) => object_name)
         .join(", ");
       const suffix = result.rows.length > 10 ? ", ..." : "";
 
       throw new Error(
         [
           "Bootstrap aborted: the public schema is not empty.",
-          `Existing tables: ${preview}${suffix}`,
-          "Use `npx prisma migrate deploy` for an existing database.",
+          `Existing objects: ${preview}${suffix}`,
+          "Use `npm run db:migrate:deploy` for an existing database.",
         ].join("\n"),
       );
     }
@@ -125,29 +89,24 @@ async function assertDatabaseIsEmpty(databaseUrl: string) {
   }
 }
 
-async function applyRequiredRawMigrations(databaseUrl: string) {
-  const client = createDatabaseClient(databaseUrl);
-
-  try {
-    await client.connect();
-
-    for (const migrationName of requiredRawMigrationNames) {
-      const sql = await readFile(
-        join(migrationsPath, migrationName, "migration.sql"),
-        "utf8",
-      );
-      await client.query(sql);
-    }
-  } finally {
-    await client.end().catch(() => undefined);
-  }
-}
-
 async function main() {
-  const databaseUrl = process.env.DATABASE_URL;
-  if (!databaseUrl) {
+  if (!process.env.DATABASE_URL) {
     throw new Error("DATABASE_URL is not set.");
   }
+  assertNotProduction(process.env.DATABASE_URL);
+  const databaseUrl = resolveMigrationDatabaseUrl({
+    DATABASE_URL: process.env.DATABASE_URL,
+    NODE_ENV: process.env.NODE_ENV,
+    RENDER: process.env.RENDER,
+  });
+  if (!databaseUrl) throw new Error("DATABASE_URL is not set.");
+  assertNotProduction(databaseUrl);
+
+  // The CLI configuration always reads DIRECT_DATABASE_URL in production.
+  // Pin both variables to the same already-validated local target here so the
+  // safety check and migrate deploy cannot address different databases.
+  process.env.DATABASE_URL = databaseUrl;
+  process.env.DIRECT_DATABASE_URL = databaseUrl;
 
   if (!existsSync(prismaExecutable)) {
     throw new Error(
@@ -155,28 +114,12 @@ async function main() {
     );
   }
 
-  const migrationNames = await getMigrationNames();
+  loadVerifiedMigrationHistory(migrationsPath);
   await assertDatabaseIsEmpty(databaseUrl);
 
-  console.log("Creating the current schema in the empty database...");
-  runPrisma(["db", "push", "--skip-generate"]);
-
-  // Protect application tables before migration bookkeeping begins. The same
-  // idempotent SQL runs once more afterward so `_prisma_migrations`, which is
-  // created by `migrate resolve`, receives the same lockdown.
-  console.log("Applying PostgreSQL security settings...");
-  await applyRequiredRawMigrations(databaseUrl);
-
-  console.log("Recording existing migrations as applied...");
-  for (const migrationName of migrationNames) {
-    runPrisma(["migrate", "resolve", "--applied", migrationName]);
-  }
-
-  await applyRequiredRawMigrations(databaseUrl);
-
-  console.log(
-    `Database bootstrap complete (${migrationNames.length} migrations recorded).`,
-  );
+  console.log("Applying the complete Prisma migration history...");
+  runPrisma(["migrate", "deploy"]);
+  console.log("Database bootstrap complete.");
 }
 
 main().catch((error: unknown) => {

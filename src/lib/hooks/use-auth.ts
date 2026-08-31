@@ -3,6 +3,8 @@
 import { useSession, signOut as nextAuthSignOut } from "next-auth/react"
 import { useRouter } from "next/navigation"
 import { useCallback } from "react"
+import { toast } from "@/components/ui/toaster"
+import { useMockStore } from "@/lib/mock-store/provider"
 import type { Role } from "@/lib/types/role"
 
 type AuthUser = {
@@ -17,6 +19,7 @@ type AuthUser = {
 export function useAuth() {
   const { data: session, status } = useSession()
   const router = useRouter()
+  const { resetAll } = useMockStore()
 
   const user: AuthUser | null = session?.user
     ? {
@@ -30,10 +33,17 @@ export function useAuth() {
     : null
 
   const signOut = useCallback(async () => {
-    await nextAuthSignOut({ redirect: false })
+    resetAll()
+    try {
+      await nextAuthSignOut({ redirect: false })
+    } catch {
+      toast("サーバー側のログアウトを確認できませんでした。再試行するか、ブラウザを閉じてください。", "danger")
+      return false
+    }
     router.replace("/")
     router.refresh()
-  }, [router])
+    return true
+  }, [resetAll, router])
 
   return {
     user,

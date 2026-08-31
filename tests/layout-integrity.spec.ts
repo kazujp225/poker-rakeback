@@ -17,7 +17,6 @@ const ROLE_FIXTURES: Record<string, RoleFixture> = {
       "/admin/content",
       "/admin/players",
       "/admin/players/p-taro",
-      "/admin/campaigns",
       "/admin/promotions",
       "/admin/session-corrections",
       "/admin/rooms",
@@ -26,7 +25,6 @@ const ROLE_FIXTURES: Record<string, RoleFixture> = {
       "/admin/admins",
       "/admin/movements",
       "/admin/point-purchases",
-      "/admin/room-point-settings",
       "/admin/exchange-rates",
       "/admin/store-products",
     ],
@@ -65,13 +63,26 @@ const ROLE_FIXTURES: Record<string, RoleFixture> = {
 };
 
 async function login(page: Page, fixture: RoleFixture) {
+  const sessionReady = page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname === "/api/auth/session" &&
+      response.status() === 200,
+    { timeout: 60_000 },
+  );
   await page.goto("/login", { waitUntil: "domcontentloaded" });
+  await sessionReady;
   await page.locator('input[type="email"]').fill(fixture.email);
   await page.locator('input[type="password"]').fill("password123");
-  await page.getByRole("button", { name: /^ログイン$/ }).click();
-  await page.waitForURL(fixture.landing, {
-    waitUntil: "commit",
-    timeout: 45_000,
+  await Promise.all([
+    page.waitForURL(fixture.landing, {
+      waitUntil: "commit",
+      timeout: 45_000,
+    }),
+    page.getByRole("button", { name: /^ログイン$/ }).click(),
+  ]);
+  const landingPath = new URL(page.url()).pathname;
+  await page.goto(new URL(landingPath, "http://127.0.0.1:3000").href, {
+    waitUntil: "domcontentloaded",
   });
 }
 
@@ -96,11 +107,42 @@ async function collectLayoutIssues(page: Page, route?: string) {
 
     const appMain = document.querySelector<HTMLElement>("main");
     const bottomNav = document.querySelector<HTMLElement>("body nav");
-    if (appMain && bottomNav && visible(appMain) && visible(bottomNav)) {
-      const mainRect = appMain.getBoundingClientRect();
-      const navRect = bottomNav.getBoundingClientRect();
-      if (mainRect.bottom > navRect.top + 1) {
-        issues.push(`bottom navigation overlaps content by ${Math.round(mainRect.bottom - navRect.top)}px`);
+    if (
+      appMain &&
+      bottomNav &&
+      visible(appMain) &&
+      visible(bottomNav) &&
+      getComputedStyle(bottomNav).position === "fixed"
+    ) {
+      const contentCandidates = Array.from(appMain.querySelectorAll<HTMLElement>("*")).filter((element) => {
+        const position = getComputedStyle(element).position;
+        const hasOwnText = Array.from(element.childNodes).some(
+          (node) => node.nodeType === Node.TEXT_NODE && Boolean(node.textContent?.trim()),
+        );
+        const isReplacedContent = element.matches(
+          "img, svg, canvas, video, iframe, input, select, textarea",
+        );
+        return (
+          visible(element) &&
+          position !== "fixed" &&
+          position !== "sticky" &&
+          (hasOwnText || isReplacedContent)
+        );
+      });
+      const lastContent = contentCandidates.reduce<HTMLElement | null>((last, element) => {
+        if (!last) return element;
+        const lastBottom = last.getBoundingClientRect().bottom + window.scrollY;
+        const elementBottom = element.getBoundingClientRect().bottom + window.scrollY;
+        return elementBottom > lastBottom ? element : last;
+      }, null);
+
+      if (lastContent) {
+        window.scrollTo(0, document.documentElement.scrollHeight);
+        const contentRect = lastContent.getBoundingClientRect();
+        const navRect = bottomNav.getBoundingClientRect();
+        if (contentRect.bottom > navRect.top + 1) {
+          issues.push(`bottom navigation overlaps visible content by ${Math.round(contentRect.bottom - navRect.top)}px`);
+        }
       }
     }
 
@@ -199,40 +241,33 @@ for (const [role, fixture] of Object.entries(ROLE_FIXTURES)) {
 
       await promotionSummaryCard.locator('[data-testid="promotion-metric-current"]').click();
       const currentParticipantDialog = page.getByRole("dialog", { name: /参加者一覧$/ });
-      await expect(currentParticipantDialog.getByRole("button", { name: /^現在利用中 \d+$/ })).toHaveAttribute(
-        "class",
-        /bg-\[#E8192C\]/,
-      );
+      const currentFilter = currentParticipantDialog.getByRole("button", { name: /^現在利用中 \d+$/ });
+      const allFilter = currentParticipantDialog.getByRole("button", { name: /^全申込 \d+$/ });
+      await expect(currentFilter).toBeVisible();
+      await expect(currentFilter).toBeEnabled();
+      await expect(currentFilter).toHaveAccessibleName(/^現在利用中 \d+$/);
+      await expect(currentFilter).toHaveClass(/bg-\[#FACC15\]/);
+      await expect(allFilter).toHaveClass(/bg-yellow-500\/10/);
       await currentParticipantDialog.getByRole("button", { name: "閉じる" }).last().click();
 
-      await page.goto("/admin/campaigns", { waitUntil: "domcontentloaded" });
-      await page.getByRole("button", { name: /ルール追加/ }).click();
-      const ruleDialog = page.getByRole("dialog", { name: "ポイントルールを追加" });
-      const targetRateGroup = ruleDialog.getByRole("group", { name: "対象レート（任意）" });
-      await expect(targetRateGroup).toBeVisible();
-      const targetRateCheckboxes = targetRateGroup.locator('input[type="checkbox"]');
-      expect(await targetRateCheckboxes.count()).toBeGreaterThan(2);
-      await targetRateCheckboxes.nth(1).check();
-      await targetRateCheckboxes.nth(2).check();
-      await expect(targetRateCheckboxes.nth(1)).toBeChecked();
-      await expect(targetRateCheckboxes.nth(2)).toBeChecked();
-      await expect(targetRateCheckboxes.first()).not.toBeChecked();
-      await expect(ruleDialog.locator('input[placeholder*="2/5"]')).toHaveCount(0);
-      await ruleDialog.getByRole("button", { name: "キャンセル" }).click();
+      for (const legacyPath of ["/admin/campaigns", "/admin/room-point-settings"]) {
+        const response = await page.request.get(legacyPath, { maxRedirects: 0 });
+        expect(response.status()).toBe(302);
+        const location = response.headers().location;
+        expect(location).toBeDefined();
+        expect(new URL(location!).pathname).toBe("/admin/content");
+      }
 
-      const emptyCampaign = page.locator('button[data-allow-wrap="true"]', { hasText: "テストキャンペーン" }).first();
-      await expect(emptyCampaign).toBeVisible();
-      await emptyCampaign.click();
-      const emptyRuleText = page.getByText("ルールがありません", { exact: true });
-      await emptyRuleText.scrollIntoViewIfNeeded();
-      await expect(emptyRuleText).toBeVisible();
-      const [emptyTextBox, navBox] = await Promise.all([
-        emptyRuleText.boundingBox(),
-        page.locator("body nav").boundingBox(),
-      ]);
-      expect(emptyTextBox).not.toBeNull();
-      expect(navBox).not.toBeNull();
-      expect(emptyTextBox!.y + emptyTextBox!.height).toBeLessThanOrEqual(navBox!.y + 1);
+      await page.goto("http://127.0.0.1:3000/admin/content", { waitUntil: "domcontentloaded" });
+      await page.getByRole("button", { name: "+ 新規作成" }).click();
+      const contentDialog = page.getByRole("dialog", { name: "コンテンツを新規作成" });
+      await expect(contentDialog).toBeVisible();
+      const contentDialogIssues = await collectLayoutIssues(page);
+      expect(
+        contentDialogIssues,
+        `コンテンツ新規作成のレイアウト問題:\n${contentDialogIssues.join("\n")}`,
+      ).toEqual([]);
+      await contentDialog.getByRole("button", { name: "キャンセル" }).click();
     }
 
     if (role === "shop") {

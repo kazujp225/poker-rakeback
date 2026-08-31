@@ -16,6 +16,7 @@ import { INK, PINK, headingEn, BORDER, inputCls } from "@/lib/theme";
 import { SeatMap } from "@/components/ui/seat-map";
 import { toast } from "@/components/ui/toaster";
 import { Modal } from "@/components/ui/modal";
+import { fetchJson } from "@/lib/api/fetch-json";
 
 type Room = Awaited<ReturnType<typeof getApprovedRoomsForPlayer>>[number];
 type Table = Awaited<ReturnType<typeof getTablesForRoom>>[number];
@@ -72,7 +73,11 @@ export default function SessionStartPage() {
     Promise.all([
       getActiveSession(playerId),
       getApprovedRoomsForPlayer(playerId),
-      fetch("/api/promo/me").then((r) => r.json()).catch(() => ({ applications: [] })),
+      fetchJson<{ applications?: MyPromoApp[] }>("/api/promo/me").catch((error: unknown) => {
+        // 取得障害で承認済みプロモの選択肢を消さない。
+        console.error("[player/session/start] promo applications", error);
+        return null;
+      }),
     ]).then(([activeSession, r, promoRes]) => {
       if (activeSession) {
         router.replace("/player/session/active");
@@ -81,6 +86,7 @@ export default function SessionStartPage() {
       setRooms(r);
       // 特典が紐づいていない申込（promotionId=null / 特典削除済み・旧データ）は
       // 実質「通常稼働」なので、適用する特典の選択肢から除外する。
+      // 取得失敗（null）のときは選択肢を空にせず、そのまま維持する。
       const apps = (promoRes?.applications ?? []).filter(
         (a: any) => a.adminStatus === "approved" && a.promotionId
       );
