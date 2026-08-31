@@ -148,7 +148,10 @@ export default function ShopPlayersPage() {
               const avails = availabilities
                 .filter((a) => a.playerId === p.id && (!shopCountryId || a.countryId === shopCountryId))
                 .sort((a, b) => (a.startDate > b.startDate ? -1 : 1));
-              const upcoming = avails.filter((a) => a.endDate >= new Date().toISOString().slice(0, 10));
+              // JST基準の「今日」で判定する（他の日付表示(formatJstDate)と揃える）。
+              // UTC日付のままだとJST 00:00-08:59に1日ずれて既に終了した予定が残ってしまう。
+              const todayJstDate = new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
+              const upcoming = avails.filter((a) => a.endDate >= todayJstDate);
               const stage = p.registrationStage as RegistrationStage;
               const card = playerCards.find((c) => c.playerId === p.id);
               return (

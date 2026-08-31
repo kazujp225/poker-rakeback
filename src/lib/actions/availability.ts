@@ -117,6 +117,16 @@ export async function updateAvailabilityEndDate(
     return { success: false, error: "日付の形式が正しくありません" }
   }
   try {
+    const existing = await db.playerAvailability.findFirst({
+      where: { id, playerId: user.id },
+      select: { startDate: true },
+    })
+    if (!existing) {
+      return { success: false, error: "対象の稼働可能日が見つかりません" }
+    }
+    if (new Date(newEndDate) <= existing.startDate) {
+      return { success: false, error: "終了日は開始日より後にしてください" }
+    }
     await db.playerAvailability.updateMany({
       where: { id, playerId: user.id },
       data: { endDate: new Date(newEndDate) },

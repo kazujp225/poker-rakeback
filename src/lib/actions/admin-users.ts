@@ -2,6 +2,7 @@
 
 import { z } from "zod";
 import { nanoid } from "nanoid";
+import { Prisma } from "@/generated/prisma/client";
 import { hashPassword } from "@/lib/auth/native-bcrypt";
 import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth/require-role";
@@ -28,15 +29,24 @@ export async function createAdmin(
   const initialPassword = nanoid(12);
   const passwordHash = await hashPassword(initialPassword, 12);
 
-  const admin = await db.admin.create({
-    data: {
-      email: parsed.data.email,
-      passwordHash,
-      name: parsed.data.name,
-    },
-  });
-
-  return { success: true, data: { id: admin.id, initialPassword } };
+  try {
+    const admin = await db.admin.create({
+      data: {
+        email: parsed.data.email,
+        passwordHash,
+        name: parsed.data.name,
+      },
+    });
+    return { success: true, data: { id: admin.id, initialPassword } };
+  } catch (error) {
+    // 事前のfindUniqueチェックはTOCTOU(同時作成)を防げないため、
+    // create自体のunique制約違反もここで拾う。
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+      return { success: false, error: "このメールアドレスは既に使用されています" };
+    }
+    console.error("[admin-users.createAdmin]", error);
+    return { success: false, error: "管理者の作成に失敗しました" };
+  }
 }
 
 export async function getAdmins() {

@@ -19,7 +19,7 @@ const UNIQUE_VIOLATION_MESSAGES: Array<{ match: RegExp; message: string }> = [
     match: /one_player_per_seat/,
     message: "この席は別のプレイヤーが使用中です。席をタップして押し忘れ報告を送ってください",
   },
-  { match: /player_cards_room_card/, message: "このカード番号は既に登録済みです" },
+  { match: /player_cards_roomId_cardNumber/, message: "このカード番号は既に登録済みです" },
   {
     match: /one_open_application_per_promotion/,
     message: "このプロモーションにはすでに申し込み済みです",

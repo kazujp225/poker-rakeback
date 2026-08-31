@@ -157,6 +157,11 @@ export default function ShopTablesPage() {
     setCreateOpen(true);
   }
 
+  function openCreateRate() {
+    setRateForm({ label: "", amountMinor: 200, currencyCode: defaultRateCurrency });
+    setCreateRateOpen(true);
+  }
+
   function addRateLabel() {
     const label = form.rateInput.trim();
     if (!label) return;
@@ -353,15 +358,34 @@ export default function ShopTablesPage() {
         title="テーブル・レートマスタ"
         description={isAdmin ? "店舗を選択してテーブルとレート情報を管理します" : "自店舗のテーブルとレート情報を管理します"}
         actions={
-          <Button
-            size="sm"
-            onClick={openCreate}
-            disabled={!roomId}
-          >
-            ＋ テーブル追加
-          </Button>
+          activeTab === "tables" ? (
+            <Button size="sm" onClick={openCreate} disabled={!roomId}>
+              ＋ テーブル追加
+            </Button>
+          ) : (
+            <Button size="sm" onClick={openCreateRate} disabled={!roomId}>
+              ＋ レート追加
+            </Button>
+          )
         }
       />
+
+      <div className="mb-4 flex gap-2">
+        <Button
+          size="sm"
+          variant={activeTab === "tables" ? "primary" : "secondary"}
+          onClick={() => setActiveTab("tables")}
+        >
+          テーブル
+        </Button>
+        <Button
+          size="sm"
+          variant={activeTab === "rates" ? "primary" : "secondary"}
+          onClick={() => setActiveTab("rates")}
+        >
+          レート
+        </Button>
+      </div>
 
       {isAdmin && (
         <Card className="mb-4 !p-4">
@@ -376,6 +400,7 @@ export default function ShopTablesPage() {
                 setArchiveTarget(null);
                 setRestoreTarget(null);
                 setCreateRateOpen(false);
+                setEditRateTarget(null);
                 setArchiveRateTarget(null);
               }}
               disabled={rooms.length === 0}
@@ -394,69 +419,121 @@ export default function ShopTablesPage() {
         </Card>
       )}
 
-      {isLoading ? (
+      {activeTab === "tables" ? (
+        isLoading ? (
+          <Card>
+            <p className="text-[14px] text-[#6B7280]">読み込み中...</p>
+          </Card>
+        ) : sortedTables.length === 0 ? (
+          <Card>
+            <p className="text-[14px] text-[#6B7280]">テーブルがまだありません。右上から追加してください。</p>
+          </Card>
+        ) : (
+          <DataTable paginated stickyActions>
+            <THead>
+              <TR>
+                <TH>表示順</TH>
+                <TH>名称</TH>
+                <TH>席数</TH>
+                <TH>レート</TH>
+                <TH>状態</TH>
+                <TH className="text-right">操作</TH>
+              </TR>
+            </THead>
+            <TBody>
+              {sortedTables.map((t) => {
+                const ratesList = (t as any).rateOptions?.length > 0
+                  ? (t as any).rateOptions.map((r: any) => r.label).join(", ")
+                  : t.rateOption ? `${t.rateOption.label}` : "未設定";
+
+                return (
+                  <TR key={t.id}>
+                    <TD className="tabular-nums">{t.sortOrder}</TD>
+                    <TD className="font-bold text-[#E5E7EB]">{t.name}</TD>
+                    <TD className="tabular-nums">{t.seatCount}</TD>
+                    <TD className="font-semibold text-[#93B5FF]">{ratesList}</TD>
+                    <TD>
+                      {t.status === "active" ? (
+                        <StatusTag tone="success">稼働中</StatusTag>
+                      ) : (
+                        <StatusTag tone="neutral">アーカイブ</StatusTag>
+                      )}
+                    </TD>
+                    <TD className="text-right">
+                      <div className="flex justify-end gap-2">
+                        <Button size="sm" variant="ghost" onClick={() => openEdit(t)}>
+                          編集
+                        </Button>
+                        {t.status === "active" ? (
+                          <Button size="sm" variant="secondary" onClick={() => setArchiveTarget(t)} title="無効化">
+                            無効化
+                          </Button>
+                        ) : (
+                          <>
+                            <Button size="sm" variant="secondary" onClick={() => setRestoreTarget(t)}>
+                              復帰
+                            </Button>
+                            <Button size="sm" variant="danger" onClick={() => setDeleteTarget(t)}>
+                              削除
+                            </Button>
+                          </>
+                        )}
+                      </div>
+                    </TD>
+                  </TR>
+                );
+              })}
+            </TBody>
+          </DataTable>
+        )
+      ) : isLoading ? (
         <Card>
           <p className="text-[14px] text-[#6B7280]">読み込み中...</p>
         </Card>
-      ) : sortedTables.length === 0 ? (
+      ) : sortedRates.length === 0 ? (
         <Card>
-          <p className="text-[14px] text-[#6B7280]">テーブルがまだありません。右上から追加してください。</p>
+          <p className="text-[14px] text-[#6B7280]">レートがまだありません。右上から追加してください。</p>
         </Card>
       ) : (
         <DataTable paginated stickyActions>
           <THead>
             <TR>
               <TH>表示順</TH>
-              <TH>名称</TH>
-              <TH>席数</TH>
-              <TH>レート</TH>
+              <TH>レート名</TH>
+              <TH>金額</TH>
+              <TH>通貨</TH>
               <TH>状態</TH>
               <TH className="text-right">操作</TH>
             </TR>
           </THead>
           <TBody>
-            {sortedTables.map((t) => {
-              const ratesList = (t as any).rateOptions?.length > 0
-                ? (t as any).rateOptions.map((r: any) => r.label).join(", ")
-                : t.rateOption ? `${t.rateOption.label}` : "未設定";
-
-              return (
-                <TR key={t.id}>
-                  <TD className="tabular-nums">{t.sortOrder}</TD>
-                  <TD className="font-bold text-[#E5E7EB]">{t.name}</TD>
-                  <TD className="tabular-nums">{t.seatCount}</TD>
-                  <TD className="font-semibold text-[#93B5FF]">{ratesList}</TD>
-                  <TD>
-                    {t.status === "active" ? (
-                      <StatusTag tone="success">稼働中</StatusTag>
-                    ) : (
-                      <StatusTag tone="neutral">アーカイブ</StatusTag>
-                    )}
-                  </TD>
-                  <TD className="text-right">
-                    <div className="flex justify-end gap-2">
-                      <Button size="sm" variant="ghost" onClick={() => openEdit(t)}>
-                        編集
+            {sortedRates.map((r) => (
+              <TR key={r.id}>
+                <TD className="tabular-nums">{r.sortOrder}</TD>
+                <TD className="font-bold text-[#E5E7EB]">{r.label}</TD>
+                <TD className="tabular-nums">{r.amountMinor}</TD>
+                <TD>{r.currencyCode}</TD>
+                <TD>
+                  {r.status === "active" ? (
+                    <StatusTag tone="success">有効</StatusTag>
+                  ) : (
+                    <StatusTag tone="neutral">アーカイブ</StatusTag>
+                  )}
+                </TD>
+                <TD className="text-right">
+                  <div className="flex justify-end gap-2">
+                    <Button size="sm" variant="ghost" onClick={() => openEditRate(r)}>
+                      編集
+                    </Button>
+                    {r.status === "active" && (
+                      <Button size="sm" variant="secondary" onClick={() => setArchiveRateTarget(r)} title="無効化">
+                        無効化
                       </Button>
-                      {t.status === "active" ? (
-                        <Button size="sm" variant="secondary" onClick={() => setArchiveTarget(t)} title="無効化">
-                          無効化
-                        </Button>
-                      ) : (
-                        <>
-                          <Button size="sm" variant="secondary" onClick={() => setRestoreTarget(t)}>
-                            復帰
-                          </Button>
-                          <Button size="sm" variant="danger" onClick={() => setDeleteTarget(t)}>
-                            削除
-                          </Button>
-                        </>
-                      )}
-                    </div>
-                  </TD>
-                </TR>
-              );
-            })}
+                    )}
+                  </div>
+                </TD>
+              </TR>
+            ))}
           </TBody>
         </DataTable>
       )}
@@ -578,6 +655,55 @@ export default function ShopTablesPage() {
           <>
             <Button variant="ghost" onClick={() => setCreateRateOpen(false)}>キャンセル</Button>
             <Button onClick={submitCreateRate}>追加</Button>
+          </>
+        }
+      >
+        <FormRow>
+          <FieldLabel required>レート表示名</FieldLabel>
+          <Input
+            value={rateForm.label}
+            onChange={(e) => setRateForm((rf) => ({ ...rf, label: e.target.value }))}
+            placeholder="例: 1/2 PHP, 2/5 PHP"
+          />
+        </FormRow>
+        <FormRow>
+          <FieldLabel required>最小通貨単位（金額）</FieldLabel>
+          <Input
+            type="number"
+            value={rateForm.amountMinor}
+            onChange={(e) => setRateForm((rf) => ({ ...rf, amountMinor: Number(e.target.value) }))}
+          />
+        </FormRow>
+        <FormRow>
+          <FieldLabel required>通貨コード</FieldLabel>
+          <Select
+            aria-label="通貨コード"
+            value={rateForm.currencyCode}
+            onChange={(e) => {
+              const currencyCode = e.target.value;
+              if (isRateCurrencyCode(currencyCode)) {
+                setRateForm((current) => ({ ...current, currencyCode }));
+              }
+            }}
+          >
+            {RATE_CURRENCIES.map((currency) => (
+              <option key={currency.code} value={currency.code}>
+                {currency.countryName}（{currency.code}）
+              </option>
+            ))}
+          </Select>
+        </FormRow>
+      </Modal>
+
+      {/* レート編集モーダル */}
+      <Modal
+        open={editRateTarget !== null}
+        onClose={() => setEditRateTarget(null)}
+        title="レート編集"
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setEditRateTarget(null)}>キャンセル</Button>
+            <Button onClick={submitEditRate}>保存</Button>
           </>
         }
       >

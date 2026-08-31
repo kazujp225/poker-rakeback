@@ -322,18 +322,28 @@ export async function getTables(roomId: string) {
   })
 }
 
+const updateTableSchema = z.object({
+  name: z.string().min(1).max(100).optional(),
+  seatCount: z.number().int().min(2).max(20).optional(),
+  sortOrder: z.number().int().min(0).max(9999).optional(),
+  status: z.enum(["active", "archived"]).optional(),
+  rateOptionId: z.string().min(1).optional(),
+})
+
 export async function updateTable(
   id: string,
   roomId: string,
   input: { name?: string; seatCount?: number; sortOrder?: number; status?: string; rateOptionId?: string },
 ): Promise<ActionResult> {
   await requireShopContext(roomId)
+  const parsed = updateTableSchema.safeParse(input)
+  if (!parsed.success) return { success: false, error: "入力内容を確認してください" }
   try {
-    if (input.rateOptionId) {
-      const rate = await db.rateOption.findFirst({ where: { id: input.rateOptionId, roomId, status: "active" }, select: { id: true } })
+    if (parsed.data.rateOptionId) {
+      const rate = await db.rateOption.findFirst({ where: { id: parsed.data.rateOptionId, roomId, status: "active" }, select: { id: true } })
       if (!rate) return { success: false, error: "この店舗で利用できるレートを選択してください" }
     }
-    await db.pokerTable.updateMany({ where: { id, roomId }, data: input })
+    await db.pokerTable.updateMany({ where: { id, roomId }, data: parsed.data })
     return { success: true, data: undefined }
   } catch {
     return { success: false, error: "テーブルの更新に失敗しました" }
@@ -357,6 +367,11 @@ export async function archiveTable(id: string, roomId: string): Promise<ActionRe
 export async function deleteTable(id: string, roomId: string): Promise<ActionResult> {
   await requireShopContext(roomId)
   try {
+    // 他店舗のテーブルを操作できないよう、削除前に自店舗所属であることを確認する
+    // (archiveTable/updateTableと同じ{ id, roomId }スコープ)。
+    const table = await db.pokerTable.findFirst({ where: { id, roomId }, select: { id: true } })
+    if (!table) return { success: false, error: "テーブルが見つかりません" }
+
     // アクティブセッションがあるテーブルは削除不可
     const activeSessions = await db.session.count({
       where: { currentTableId: id, status: "active" },

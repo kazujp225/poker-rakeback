@@ -1135,9 +1135,13 @@ function PlayerCardEditRow({
   const [inputVal, setInputVal] = useState(card?.cardNumber ?? "");
   const [isPending, setIsPending] = useState(false);
 
+  // card自体ではなくcardNumberの値で見る: fetchData()はページ内の無関係な操作
+  // (ポイント付与・プロモ承認等)のたびに新しいオブジェクト参照を返すため、
+  // 参照比較だと値が変わっていなくても発火し、入力中のテキストを消してしまう。
   useEffect(() => {
     setInputVal(card?.cardNumber ?? "");
-  }, [card]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [card?.cardNumber]);
 
   const hasChanged = inputVal !== (card?.cardNumber ?? "");
 

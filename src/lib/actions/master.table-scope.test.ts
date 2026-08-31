@@ -7,11 +7,15 @@ const dbMock = vi.hoisted(() => ({
     findFirst: vi.fn(),
     update: vi.fn(),
     updateMany: vi.fn(),
+    delete: vi.fn(),
   },
   rateOption: {
     findFirst: vi.fn(),
     count: vi.fn(),
     create: vi.fn(),
+  },
+  session: {
+    count: vi.fn(),
   },
 }))
 
@@ -24,6 +28,7 @@ vi.mock("@/lib/db", () => ({ db: dbMock }))
 import {
   archiveTable,
   createTableWithRateLabel,
+  deleteTable,
   updateTableWithRateLabel,
 } from "@/lib/actions/master"
 
@@ -60,9 +65,11 @@ beforeEach(() => {
   dbMock.pokerTable.findFirst.mockResolvedValue({ id: "table-own" })
   dbMock.pokerTable.update.mockResolvedValue({ id: "table-own" })
   dbMock.pokerTable.updateMany.mockResolvedValue({ count: 1 })
+  dbMock.pokerTable.delete.mockResolvedValue({ id: "table-own" })
   dbMock.rateOption.findFirst.mockResolvedValue({ id: "rate-existing" })
   dbMock.rateOption.count.mockResolvedValue(1)
   dbMock.rateOption.create.mockResolvedValue({ id: "rate-created" })
+  dbMock.session.count.mockResolvedValue(0)
 })
 
 describe("table mutation live shop boundary", () => {
@@ -405,5 +412,43 @@ describe("archiveTable room scope", () => {
       where: { id: "table-own", roomId: "room-a" },
       data: { status: "archived" },
     })
+  })
+})
+
+describe("deleteTable room scope", () => {
+  test("別roomのテーブルはactiveSessionsチェックより先にnot-foundを返す", async () => {
+    dbMock.pokerTable.findFirst.mockResolvedValue(null)
+
+    await expect(deleteTable("table-victim", "room-a")).resolves.toEqual({
+      success: false,
+      error: "テーブルが見つかりません",
+    })
+    expect(dbMock.pokerTable.findFirst).toHaveBeenCalledWith({
+      where: { id: "table-victim", roomId: "room-a" },
+      select: { id: true },
+    })
+    expect(dbMock.session.count).not.toHaveBeenCalled()
+    expect(dbMock.pokerTable.delete).not.toHaveBeenCalled()
+  })
+
+  test("own-roomのテーブルはアクティブセッションが無ければ削除する", async () => {
+    await expect(deleteTable("table-own", "room-a")).resolves.toEqual({
+      success: true,
+      data: undefined,
+    })
+    expect(dbMock.session.count).toHaveBeenCalledWith({
+      where: { currentTableId: "table-own", status: "active" },
+    })
+    expect(dbMock.pokerTable.delete).toHaveBeenCalledWith({ where: { id: "table-own" } })
+  })
+
+  test("own-roomでもアクティブセッションがあれば削除しない", async () => {
+    dbMock.session.count.mockResolvedValue(1)
+
+    await expect(deleteTable("table-own", "room-a")).resolves.toEqual({
+      success: false,
+      error: "稼働中のセッションがあるため削除できません。先にセッションを終了してください。",
+    })
+    expect(dbMock.pokerTable.delete).not.toHaveBeenCalled()
   })
 })

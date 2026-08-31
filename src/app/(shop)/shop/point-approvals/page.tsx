@@ -99,7 +99,12 @@ export default function ShopPointApprovalsPage() {
       const res = await approvePoints(Array.from(ids));
       if (res.success && res.data.approvedCount > 0) {
         toast(`${res.data.approvedCount}件を承認しました`, "success");
-        setSelectedIds(new Set());
+        // 処理した分だけ選択解除する。個別行の操作が、既に選んでいた他の一括選択を巻き添えで消さないように。
+        setSelectedIds((prev) => {
+          const next = new Set(prev);
+          for (const id of ids) next.delete(id);
+          return next;
+        });
         setBulkAction(null);
         await loadAllData();
       } else if (res.success) {
@@ -121,7 +126,12 @@ export default function ShopPointApprovalsPage() {
       const res = await rejectPoints(Array.from(ids));
       if (res.success && res.data.rejectedCount > 0) {
         toast(`${res.data.rejectedCount}件を却下しました`, "info");
-        setSelectedIds(new Set());
+        // 処理した分だけ選択解除する。個別行の操作が、既に選んでいた他の一括選択を巻き添えで消さないように。
+        setSelectedIds((prev) => {
+          const next = new Set(prev);
+          for (const id of ids) next.delete(id);
+          return next;
+        });
         setBulkAction(null);
         await loadAllData();
       } else if (res.success) {

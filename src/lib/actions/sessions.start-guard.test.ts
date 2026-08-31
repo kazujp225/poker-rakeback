@@ -59,7 +59,9 @@ beforeEach(() => {
       currencyCode: "JPY",
     },
   })
-  txMock.promoApplication.findMany.mockResolvedValue([{ id: "app-1" }])
+  txMock.promoApplication.findMany.mockResolvedValue([
+    { id: "app-1", promotion: { targetAllRooms: true, targetRoomIds: [] } },
+  ])
   dbMock.$transaction.mockImplementation(
     async (operation: (tx: typeof txMock) => Promise<unknown>) => operation(txMock),
   )
@@ -169,6 +171,29 @@ describe("startSession backdate guards", () => {
       error: "既存の稼働時間と重複する開始時刻です",
     })
     expect(txMock.session.create).not.toHaveBeenCalled()
+  })
+
+  test("承認済みプロモが別店舗向けの場合はこの店舗でのセッション開始を拒否する", async () => {
+    txMock.promoApplication.findMany.mockResolvedValue([
+      { id: "app-1", promotion: { targetAllRooms: false, targetRoomIds: ["room-other"] } },
+    ])
+
+    await expect(startSession(baseInput)).resolves.toEqual({
+      success: false,
+      error: "この店舗で管理者承認済みの特典申込がありません。特典申込を送信し承認を受けてください。",
+    })
+    expect(txMock.session.create).not.toHaveBeenCalled()
+  })
+
+  test("承認済みプロモがこの店舗を対象に含む場合はセッション開始できる", async () => {
+    txMock.promoApplication.findMany.mockResolvedValue([
+      { id: "app-1", promotion: { targetAllRooms: false, targetRoomIds: ["room-1"] } },
+    ])
+
+    await expect(startSession(baseInput)).resolves.toEqual({
+      success: true,
+      data: { sessionId: "session-1" },
+    })
   })
 
   test("重複検査は開始時刻より後に終了した同一playerのセッションを見る", async () => {

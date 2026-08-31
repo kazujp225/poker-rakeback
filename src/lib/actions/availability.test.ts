@@ -5,6 +5,7 @@ const requirePlayerMock = vi.hoisted(() => vi.fn())
 const dbMock = vi.hoisted(() => ({
   playerAvailability: {
     findMany: vi.fn(),
+    findFirst: vi.fn(),
     create: vi.fn(),
     deleteMany: vi.fn(),
     updateMany: vi.fn(),
@@ -45,6 +46,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   requirePlayerMock.mockResolvedValue(player)
   dbMock.playerAvailability.findMany.mockResolvedValue([])
+  dbMock.playerAvailability.findFirst.mockResolvedValue({ startDate: new Date("2026-09-01") })
   dbMock.playerAvailability.create.mockResolvedValue({ id: "availability-1" })
   dbMock.playerAvailability.deleteMany.mockResolvedValue({ count: 1 })
   dbMock.playerAvailability.updateMany.mockResolvedValue({ count: 1 })
@@ -127,10 +129,24 @@ describe("availability owner writes", () => {
   test("updateはrow idとuser.idの複合owner predicateを維持する", async () => {
     await updateAvailabilityEndDate("availability-victim", "2026-09-04")
 
+    expect(dbMock.playerAvailability.findFirst).toHaveBeenCalledWith({
+      where: { id: "availability-victim", playerId: "player-own" },
+      select: { startDate: true },
+    })
     expect(dbMock.playerAvailability.updateMany).toHaveBeenCalledWith({
       where: { id: "availability-victim", playerId: "player-own" },
       data: { endDate: new Date("2026-09-04") },
     })
+  })
+
+  test("updateは新しい終了日が開始日以前だと拒否する", async () => {
+    dbMock.playerAvailability.findFirst.mockResolvedValue({ startDate: new Date("2026-09-10") })
+
+    await expect(updateAvailabilityEndDate("availability-1", "2026-09-01")).resolves.toEqual({
+      success: false,
+      error: "終了日は開始日より後にしてください",
+    })
+    expect(dbMock.playerAvailability.updateMany).not.toHaveBeenCalled()
   })
 
   test("invalid add inputはwriteしない", async () => {

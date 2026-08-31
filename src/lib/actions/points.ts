@@ -390,6 +390,18 @@ export async function rejectPoints(
   reason?: string,
 ): Promise<ActionResult<{ rejectedCount: number }>> {
   const user = await requireRole("admin", "shop_staff")
+
+  // 無制限のループはトランザクション上限を確実に超えて全件ロールバックする（approvePointsと同じ制限）。
+  if (entryIds.length === 0) {
+    return { success: false, error: "却下対象を選択してください" }
+  }
+  if (entryIds.length > MAX_BULK_APPROVAL) {
+    return {
+      success: false,
+      error: `一度に却下できるのは${MAX_BULK_APPROVAL}件までです`,
+    }
+  }
+
   const rejectionReason = reason?.trim().slice(0, 500) || "理由なし"
   const outcome = await db.$transaction(async (tx) => {
     const entries = await tx.pointLedgerEntry.findMany({

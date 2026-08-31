@@ -23,7 +23,7 @@ import { getShopBillingSummary } from "@/lib/actions/sessions"
 beforeEach(() => {
   vi.clearAllMocks()
   requireShopContextMock.mockResolvedValue(undefined)
-  roomFindFirstMock.mockResolvedValue({ country: { currencyCode: "USD" } })
+  roomFindFirstMock.mockResolvedValue({ country: { currencyCode: "USD", timezone: "Asia/Manila" } })
 })
 
 describe("getShopBillingSummary result limit", () => {
@@ -33,8 +33,8 @@ describe("getShopBillingSummary result limit", () => {
     await expect(
       getShopBillingSummary(
         "room-1",
-        "2026-08-01T00:00:00.000Z",
-        "2026-08-31T23:59:59.999Z",
+        "2026-08-01",
+        "2026-09-01",
       ),
     ).rejects.toThrow("指定期間のセッション件数が上限を超えています")
 

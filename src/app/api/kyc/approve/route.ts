@@ -6,8 +6,17 @@ import { reviewKyc, KycAlreadyReviewedError } from "@/lib/kyc/review";
 export async function POST(req: NextRequest) {
   try {
     const user = await requireAdmin();
-    const { kycId } = await req.json();
-    if (!kycId) {
+    let body: unknown;
+    try {
+      body = await req.json();
+    } catch {
+      return NextResponse.json({ error: "kycId is required" }, { status: 400 });
+    }
+    if (typeof body !== "object" || body === null || Array.isArray(body)) {
+      return NextResponse.json({ error: "kycId is required" }, { status: 400 });
+    }
+    const { kycId } = body as Record<string, unknown>;
+    if (typeof kycId !== "string" || kycId.trim().length === 0) {
       return NextResponse.json({ error: "kycId is required" }, { status: 400 });
     }
 

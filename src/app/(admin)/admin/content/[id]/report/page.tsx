@@ -147,6 +147,10 @@ export default function PromoReportPage({ params }: { params: Promise<{ id: stri
     ...stats,
   })).sort((a, b) => b.totalPlayTime - a.totalPlayTime);
 
+  // プレイヤー別集計サブヘッダーの日付欄: レポート対象データの最終日を表示する（固定値は使わない）。
+  // filteredRecordsはsortBy(room/name/playTime)で並ぶため、配列の末尾ではなく実際の最大日付を求める。
+  const latestRecordDate = filteredRecords.reduce((max, r) => (r.date > max ? r.date : max), "");
+
   // ─── スプレッドシート：プロモ別レポートのセル内容生成 ───
   const getPromoCellContent = (rowNum: number, colChar: string) => {
     if (["A", "B", "C", "D", "E", "F", "G"].includes(colChar)) {
@@ -179,7 +183,7 @@ export default function PromoReportPage({ params }: { params: Promise<{ id: stri
     if (["I", "J", "K", "L"].includes(colChar)) {
       if (rowNum === 1) return { text: "", isHeader: false };
       if (rowNum === 2) {
-        if (colChar === "I") return { text: "07/31", isHeader: false, isSubHeaderDate: true };
+        if (colChar === "I") return { text: latestRecordDate, isHeader: false, isSubHeaderDate: true };
         return { text: "", isHeader: false };
       }
       if (rowNum === 3) {
@@ -194,7 +198,7 @@ export default function PromoReportPage({ params }: { params: Promise<{ id: stri
       if (!stat) return { text: "", isHeader: false };
 
       switch (colChar) {
-        case "I": return { text: "07-31", isHeader: false, align: "left", isMono: true };
+        case "I": return { text: latestRecordDate.replace("/", "-"), isHeader: false, align: "left", isMono: true };
         case "J": return { text: stat.name, isHeader: false, align: "left", isBold: true };
         case "K": return { text: stat.totalPlayTime.toFixed(0), isHeader: false, align: "right", isMono: true };
         case "L": return { text: stat.totalReward > 0 ? stat.totalReward.toLocaleString() : "", isHeader: false, align: "right", isMono: true, isPink: true };

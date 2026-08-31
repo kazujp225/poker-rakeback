@@ -18,6 +18,10 @@ describe("userFacingMessage", () => {
     expect(userFacingMessage(uniqueViolation(["one_player_per_seat"]), "x")).toContain(
       "この席は別のプレイヤーが使用中です",
     )
+    // 実際のインデックス名(prisma/migrations/20260828110000_missing_unique_constraints)と一致すること
+    expect(userFacingMessage(uniqueViolation(["player_cards_roomId_cardNumber_key"]), "x")).toBe(
+      "このカード番号は既に登録済みです",
+    )
   })
 
   test("未知のユニーク違反でも制約名を漏らさない", () => {

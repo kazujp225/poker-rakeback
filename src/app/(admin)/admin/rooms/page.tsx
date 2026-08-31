@@ -41,10 +41,12 @@ export default function AdminRoomsPage() {
     const [cs, rs] = await Promise.all([getCountries(), getRooms()]);
     setCountries(cs);
     setRooms(rs);
-    if (!selectedCountry && cs.length > 0) {
-      setSelectedCountry(cs[0].id);
-    }
-  }, [selectedCountry]);
+    // アーカイブ等でselectedCountryの候補が消えている場合は先頭の国へフォールバックする。
+    // setStateの関数形を使い、直前のsetSelectedCountry呼び出しに対するstale closureを避ける。
+    setSelectedCountry((current) =>
+      current && cs.some((c) => c.id === current) ? current : (cs[0]?.id ?? "")
+    );
+  }, []);
 
   useEffect(() => { loadAll(); }, []);  // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -76,7 +78,6 @@ export default function AdminRoomsPage() {
     if (!result.success) { toast(result.error || "国のアーカイブに失敗しました", "warning"); return; }
     toast(`${country.name} をアーカイブしました`, "info");
     setArchiveCountryTarget(null);
-    setSelectedCountry("");
     await loadAll();
   }
 

@@ -3,10 +3,10 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useAuth } from "@/lib/hooks/use-auth";
 import { LanguageMenu } from "@/components/language-menu";
 import { SITE_NAV } from "@/components/top/site-nav";
 import { BrandLogo } from "@/components/brand-logo";
+import { useAuth } from "@/lib/hooks/use-auth";
 
 // 公開サイトの共通ヘッダー。
 // スマートフォンではロゴ・ログイン・新規登録だけを出し、

@@ -500,8 +500,12 @@ export async function startSession(
             },
           },
         })
-        if (approvals.length === 0) {
-          throw new Error("管理者承認済みの特典申込がありません。特典申込を送信し承認を受けてください。")
+        const approvedForThisRoom = approvals.some(
+          (approval) =>
+            approval.promotion?.targetAllRooms || approval.promotion?.targetRoomIds.includes(roomId),
+        )
+        if (!approvedForThisRoom) {
+          throw new Error("この店舗で管理者承認済みの特典申込がありません。特典申込を送信し承認を受けてください。")
         }
       }
       if (seatNo > table.seatCount) {
@@ -2385,11 +2389,15 @@ export async function updateSessionLog(
       // 残高を変更するQR決済・付与・承認と直列化する。
       // 確定済みポイントを物理削除して、既に使われた残高を巻き戻すことはしない。
       await lockPlayerBalance(tx, sessionSnapshot.playerId)
-      const session = await tx.session.findUnique({ where: { id: sessionId } })
+      const session = await tx.session.findUnique({
+        where: { id: sessionId },
+        include: { room: { include: { country: { select: { timezone: true } } } } },
+      })
       if (!session || session.playerId !== sessionSnapshot.playerId) {
         throw new Error("セッションの最新状態を確認できません")
       }
       await assertSessionAccess(tx, user, session)
+      const sessionRoomTimezone = session.room?.country?.timezone ?? FALLBACK_TIMEZONE
 
       const recalculationAsOf = new Date()
       const closingActiveSession =
@@ -2452,8 +2460,10 @@ export async function updateSessionLog(
           )
         }
 
-        const originalSessionDate = session.startedAt.toISOString().slice(0, 10)
-        const proposedSessionDate = new Date(startedAt).toISOString().slice(0, 10)
+        // ポイント付与判定(applySessionPoints)と同じ店舗ローカル日付基準で比較する。
+        // UTC日付のままだと店舗ローカルの日付境界を跨ぐ時間帯で対象プロモ申込を取りこぼす。
+        const originalSessionDate = dateKey(session.startedAt.getTime(), sessionRoomTimezone)
+        const proposedSessionDate = dateKey(new Date(startedAt).getTime(), sessionRoomTimezone)
         const playerApplications = await tx.promoApplication.findMany({
           where: { playerId: session.playerId },
           select: {
@@ -2787,6 +2797,9 @@ export type ShopBillingSummary = {
  *
  * 画面側が seed（mock store）で集計していたため、本番では常に0円だった。
  * 稼働区間はイベント列から組み立て、指定期間でクリップして按分する。
+ *
+ * from/to は店舗のローカル暦日を表す YYYY-MM-DD（to は排他的な翌日境界）。
+ * ブラウザのタイムゾーンではなく店舗の国タイムゾーンで境界を確定する。
  */
 export async function getShopBillingSummary(
   roomId: string,
@@ -2795,16 +2808,21 @@ export async function getShopBillingSummary(
 ): Promise<ShopBillingSummary> {
   await requireShopContext(roomId)
 
-  const rangeFrom = new Date(from)
-  const rangeTo = new Date(to)
-  if (Number.isNaN(rangeFrom.getTime()) || Number.isNaN(rangeTo.getTime())) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to)) {
     throw new Error("期間の指定が正しくありません")
   }
 
   const room = await db.pokerRoom.findFirst({
     where: { id: roomId, status: "active" },
-    select: { country: { select: { currencyCode: true } } },
+    select: { country: { select: { currencyCode: true, timezone: true } } },
   })
+  const roomTimezone = room?.country?.timezone ?? FALLBACK_TIMEZONE
+
+  const rangeFrom = new Date(zonedMidnightUtc(from, roomTimezone))
+  const rangeTo = new Date(zonedMidnightUtc(to, roomTimezone))
+  if (Number.isNaN(rangeFrom.getTime()) || Number.isNaN(rangeTo.getTime())) {
+    throw new Error("期間の指定が正しくありません")
+  }
 
   const sessions = await db.session.findMany({
     where: {

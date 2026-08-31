@@ -236,6 +236,17 @@ export default function AdminPromotionsPage() {
         }
       />
 
+      <div
+        className="mb-4 rounded-[3px] border border-[#F59E0B] bg-[#2A2415] px-4 py-3"
+      >
+        <p className="text-[13px] font-bold text-[#FCD34D]">
+          ここでの追加・編集・アーカイブは、あなたのブラウザにのみ保存され、サイトには公開されません。
+        </p>
+        <p className="mt-1 text-[12px] text-[#D1D5DB]">
+          実際にプレイヤー画面へ公開するプロモ・広告は「コンテンツ管理」（/admin/content）で作成・編集してください。
+        </p>
+      </div>
+
       <DataTable paginated stickyActions>
         <THead>
           <TR>

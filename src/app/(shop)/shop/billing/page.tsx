@@ -96,7 +96,9 @@ export default function ShopBillingPage() {
     if (!roomId) return;
     setLoading(true);
     setLoadError(null);
-    getShopBillingSummary(roomId, range.from.toISOString(), range.to.toISOString())
+    // 店舗の暦日境界はサーバー側で店舗の国タイムゾーンから確定するため、
+    // ブラウザのタイムゾーンに依存しない日付文字列（Y-M-D）だけを渡す。
+    getShopBillingSummary(roomId, dateInputValue(range.from), dateInputValue(range.to))
       .then((result) => setSummary(result))
       .catch((error: unknown) => {
         setLoadError(error instanceof Error ? error.message : "読み込みに失敗しました");

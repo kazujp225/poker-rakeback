@@ -7,6 +7,7 @@ import { z } from "zod"
 import { Prisma } from "@/generated/prisma/client"
 import type { ActionResult } from "./types"
 import { FALLBACK_SECTION_KEY } from "@/lib/content-sections"
+import { dateKey, FALLBACK_TIMEZONE } from "@/lib/time/zoned-date"
 
 // ---------------------------------------------------------------------------
 // Types
@@ -678,13 +679,20 @@ export async function getPromoReportData(
     return { records: [], playerSummaries: [] }
   }
 
-  // プロモ条件の時給ポイント（pointsPerHour）を抽出（デフォルト1000pt/時間）
+  // プロモ条件の時給ポイントを継続型ルールの実パラメータ（minutesPerPoint / pointsPerUnit）から算出（デフォルト1000pt/時間）
   let hourlyRate = 1000
   for (const rule of rules) {
-    if (rule.params && typeof rule.params === "object") {
+    if (rule.type === "continuous" && rule.params && typeof rule.params === "object") {
       const paramsObj = rule.params as Record<string, unknown>
-      if (typeof paramsObj.pointsPerHour === "number" && paramsObj.pointsPerHour > 0) {
-        hourlyRate = paramsObj.pointsPerHour
+      const minutesPerPoint = paramsObj.minutesPerPoint
+      const pointsPerUnit = paramsObj.pointsPerUnit
+      if (
+        typeof minutesPerPoint === "number" &&
+        minutesPerPoint > 0 &&
+        typeof pointsPerUnit === "number" &&
+        pointsPerUnit > 0
+      ) {
+        hourlyRate = (pointsPerUnit * 60) / minutesPerPoint
         break
       }
     }
@@ -736,7 +744,7 @@ export async function getPromoReportData(
           screenName: true,
         },
       },
-      room: { select: { name: true } },
+      room: { select: { name: true, country: { select: { timezone: true } } } },
       ledger: {
         where: {
           ...(ruleIds.length ? { relatedRuleId: { in: ruleIds } } : {}),
@@ -749,9 +757,10 @@ export async function getPromoReportData(
     orderBy: { startedAt: "asc" },
   })
 
-  // 申込ごとの訪問期間に収まるセッションだけを採用する。
+  // 申込ごとの訪問期間に収まるセッションだけを採用する（店舗ローカルの暦日で判定。ポイント付与エンジンと同じ基準）。
   const sessions = candidateSessions.filter((session) => {
-    const sessionDate = session.startedAt.toISOString().slice(0, 10)
+    const roomTimezone = session.room?.country?.timezone ?? FALLBACK_TIMEZONE
+    const sessionDate = dateKey(session.startedAt.getTime(), roomTimezone)
     return applicationsByPlayer.get(session.playerId)?.some(
       (application) =>
         application.visitStartDate <= sessionDate && application.visitEndDate >= sessionDate,
