@@ -216,3 +216,28 @@ export async function grantPointsToPlayer(
     };
   }
 }
+
+/**
+ * 管理者用: プレイヤーをメールまたはスクリーンネームで検索
+ */
+export async function searchPlayersForGrant(query: string): Promise<
+  { id: string; email: string; screenName: string }[]
+> {
+  await requireAdmin();
+  const q = query.trim();
+  if (!q || q.length < 2) return [];
+
+  const players = await db.player.findMany({
+    where: {
+      status: "active",
+      OR: [
+        { email: { contains: q, mode: "insensitive" } },
+        { screenName: { contains: q, mode: "insensitive" } },
+      ],
+    },
+    select: { id: true, email: true, screenName: true },
+    take: 10,
+    orderBy: { createdAt: "desc" },
+  });
+  return players;
+}

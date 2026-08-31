@@ -38,9 +38,11 @@ function getApplicationName(): string {
   return `poker-rakeback-${safeInstanceId || process.pid}`.slice(0, 63);
 }
 
+type SslConfig = boolean | { rejectUnauthorized: boolean };
+
 function getConnectionConfig(connectionString: string): {
   connectionString: string;
-  ssl: boolean;
+  ssl: SslConfig;
 } {
   let url: URL;
   try {
@@ -78,9 +80,21 @@ function getConnectionConfig(connectionString: string): {
   }
 
   url.searchParams.delete("sslmode");
+
+  if (isLocal && (!sslMode || sslMode === "disable")) {
+    return { connectionString: url.toString(), ssl: false };
+  }
+
+  // 既定は証明書チェーンを厳密に検証する。
+  // ただし Supabase の直接接続(db.*.supabase.co)は自己署名のルートを返すため、
+  // 厳密検証のままではローカル開発から接続できない（TLSエラーで全画面が空になる）。
+  // ローカルの .env.local で DATABASE_ALLOW_SELF_SIGNED=true を明示したときだけ緩める。
+  // 本番(RENDER)では無視するので、誤って設定しても検証は外れない。
+  const allowSelfSignedChain =
+    process.env.DATABASE_ALLOW_SELF_SIGNED === "true" && !process.env.RENDER;
   return {
     connectionString: url.toString(),
-    ssl: isLocal && (!sslMode || sslMode === "disable") ? false : true,
+    ssl: allowSelfSignedChain ? { rejectUnauthorized: false } : true,
   };
 }
 

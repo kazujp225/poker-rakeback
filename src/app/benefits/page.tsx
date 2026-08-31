@@ -1,6 +1,5 @@
 import Link from "next/link";
 import Image from "next/image";
-import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { SiteHeader } from "@/components/top/site-header";
 import { SiteFooter } from "@/components/top/site-footer";
@@ -16,10 +15,11 @@ export const metadata = {
 };
 
 // 会員限定特典の一覧。
-// ログインしていない場合はログイン画面へ送る（仕様: 未ログインならログイン画面）。
+// 一覧は未ログインでも閲覧できる。ログインが要るのは申込のときだけなので、
+// 未ログインの場合は申込導線をログイン/会員登録へ向ける。
 export default async function BenefitsPage() {
   const session = await auth();
-  if (!session?.user) redirect("/login?next=/benefits");
+  const isLoggedIn = Boolean(session?.user);
 
   const items = (await getPublishedContent()).filter((item) => item.kind === "promo");
 
@@ -32,6 +32,33 @@ export default async function BenefitsPage() {
         <p className="mt-2 max-w-3xl text-[13px] leading-6 text-gray-400">
           特典を受けるには、プレイ前に本サイトからのお申込みが必要です。
         </p>
+
+        {!isLoggedIn && (
+          <div
+            className="mt-6 flex flex-col gap-3 rounded-[6px] border p-4 sm:flex-row sm:items-center sm:justify-between"
+            style={{ borderColor: "rgba(250,204,21,0.35)", background: "rgba(250,204,21,0.06)" }}
+          >
+            <p className="text-[13px] leading-6 text-gray-200">
+              特典の内容はどなたでもご覧いただけます。お申し込みには会員登録とログインが必要です。
+            </p>
+            <div className="flex shrink-0 gap-2">
+              <Link
+                href="/signup"
+                className="inline-flex min-h-11 items-center justify-center rounded-full px-5 text-[13px] font-black text-black"
+                style={{ background: "#FACC15" }}
+              >
+                会員登録
+              </Link>
+              <Link
+                href="/login?next=/benefits"
+                className="inline-flex min-h-11 items-center justify-center rounded-full border px-5 text-[13px] font-black text-white"
+                style={{ borderColor: "rgba(255,255,255,0.18)" }}
+              >
+                ログイン
+              </Link>
+            </div>
+          </div>
+        )}
 
         <div
           className="mt-6 rounded-[6px] border-2 p-4"
@@ -78,10 +105,10 @@ export default async function BenefitsPage() {
                       会場：{item.targetAllRooms ? "全店舗" : item.targetRoomNames.join("、") || "会場未設定"}
                     </p>
                     <Link
-                      href={`/promotions/${item.id}`}
+                      href={isLoggedIn ? `/promotions/${item.id}` : `/signup?next=/promotions/${item.id}`}
                       className="mt-auto pt-3 text-[12px] font-black text-[#FACC15]"
                     >
-                      特典の詳細を見る →
+                      {isLoggedIn ? "特典の詳細を見る →" : "会員登録して申し込む →"}
                     </Link>
                   </div>
                 </article>

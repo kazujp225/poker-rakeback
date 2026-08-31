@@ -25,6 +25,7 @@ import {
   duplicateCampaign,
   updateCampaign,
   createPointRule,
+  deleteCampaign,
 } from "@/lib/actions/campaigns";
 import { getAdminRateOptions, getRooms } from "@/lib/actions/master";
 import { getPointRuleTargetRoomIds } from "@/lib/points/rule-targets";
@@ -157,6 +158,7 @@ export default function AdminCampaignsPage() {
   const [ruleOpen, setRuleOpen] = useState(false);
   const [selectedCampaignId, setSelectedCampaignId] = useState<string>("");
   const [archiveTarget, setArchiveTarget] = useState<Campaign | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<Campaign | null>(null);
   const [duplicateSource, setDuplicateSource] = useState<CampaignWithRules | null>(null);
 
   const [cName, setCName] = useState("");
@@ -848,6 +850,15 @@ export default function AdminCampaignsPage() {
                       終了にする
                     </Button>
                   )}
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="!h-7.5 !px-2.5 text-[11px] text-red-400 hover:text-red-300"
+                    onClick={() => setDeleteTarget(c)}
+                    disabled={isProcessing}
+                  >
+                    削除
+                  </Button>
                 </div>
               </Card>
             );
@@ -1530,6 +1541,25 @@ export default function AdminCampaignsPage() {
         title="キャンペーンを終了しますか？"
         description={`${archiveTarget?.name ?? ""} を終了状態にします。新規の付与計算には使用されなくなります。`}
         confirmLabel="終了にする"
+        confirmVariant="danger"
+      />
+      <ConfirmModal
+        open={deleteTarget !== null}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={async () => {
+          if (!deleteTarget) return;
+          const result = await deleteCampaign(deleteTarget.id);
+          if (result.success) {
+            toast("キャンペーンを削除しました", "info");
+            setDeleteTarget(null);
+            await loadData();
+          } else {
+            toast(result.error || "削除に失敗しました", "danger");
+          }
+        }}
+        title="キャンペーンを完全に削除しますか？"
+        description={`「${deleteTarget?.name ?? ""}」とそのルールを完全に削除します。この操作は取り消せません。`}
+        confirmLabel="完全に削除"
         confirmVariant="danger"
       />
     </PageContainer>

@@ -359,7 +359,7 @@ export async function deleteTable(id: string, roomId: string): Promise<ActionRes
   try {
     // アクティブセッションがあるテーブルは削除不可
     const activeSessions = await db.session.count({
-      where: { tableId: id, status: "active" },
+      where: { currentTableId: id, status: "active" },
     })
     if (activeSessions > 0) {
       return { success: false, error: "稼働中のセッションがあるため削除できません。先にセッションを終了してください。" }

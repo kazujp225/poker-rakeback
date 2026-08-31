@@ -24,6 +24,7 @@ export default function AdminPromotionsPage() {
   const [editing, setEditing] = useState<Promotion | null>(null);
   const [addOpen, setAddOpen] = useState(false);
   const [archiveTarget, setArchiveTarget] = useState<Promotion | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<Promotion | null>(null);
   const [filter, setFilter] = useState<"all" | Kind>("all");
 
   const [kind, setKind] = useState<Kind>("promo");
@@ -166,6 +167,27 @@ export default function AdminPromotionsPage() {
     resetForm();
   }
 
+  // アーカイブから戻す
+  function activate(p: Promotion) {
+    setState((prev) => ({
+      ...prev,
+      promotions: prev.promotions.map((x) =>
+        x.id === p.id ? { ...x, status: "active" } : x
+      ),
+    }));
+    toast(`${p.title} を公開しました`, "success");
+  }
+
+  // 一覧から完全に取り除く（アーカイブと違い復帰できない）
+  function remove(p: Promotion) {
+    setState((prev) => ({
+      ...prev,
+      promotions: prev.promotions.filter((x) => x.id !== p.id),
+    }));
+    toast(`${p.title} を削除しました`, "success");
+    setDeleteTarget(null);
+  }
+
   function archive(p: Promotion) {
     setState((prev) => ({
       ...prev,
@@ -259,11 +281,22 @@ export default function AdminPromotionsPage() {
                   <Button size="sm" variant="ghost" onClick={() => openEdit(p)}>
                     編集
                   </Button>
-                  {p.status !== "archived" && (
+                  {p.status !== "archived" ? (
                     <Button size="sm" variant="secondary" onClick={() => setArchiveTarget(p)} title="無効化">
                       無効化
                     </Button>
+                  ) : (
+                    <Button size="sm" variant="secondary" onClick={() => activate(p)} title="有効化">
+                      有効化
+                    </Button>
                   )}
+                  <button
+                    type="button"
+                    className="rounded px-2 py-1 text-[11px] font-bold text-[#EF4444] transition-colors hover:bg-[#7f1d1d]"
+                    onClick={() => setDeleteTarget(p)}
+                  >
+                    削除
+                  </button>
                 </div>
               </TD>
             </TR>
@@ -426,6 +459,16 @@ export default function AdminPromotionsPage() {
         title="アーカイブしますか？"
         description={`${archiveTarget?.title ?? ""} を非公開にします。`}
         confirmLabel="アーカイブ"
+        confirmVariant="danger"
+      />
+
+      <ConfirmModal
+        open={deleteTarget !== null}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={() => deleteTarget && remove(deleteTarget)}
+        title="完全に削除しますか？"
+        description={`${deleteTarget?.title ?? ""} を一覧から削除します。この操作は取り消せません。`}
+        confirmLabel="削除する"
         confirmVariant="danger"
       />
     </PageContainer>

@@ -1,5 +1,6 @@
 "use server"
 
+import { revalidatePath } from "next/cache"
 import { db } from "@/lib/db"
 import { requireAdmin, requireAuth } from "@/lib/auth/require-role"
 import { Prisma } from "@/generated/prisma/client"
@@ -439,5 +440,36 @@ export async function deletePointRule(id: string): Promise<ActionResult> {
     return { success: true, data: undefined }
   } catch (e) {
     return { success: false, error: "ルールの削除に失敗しました" }
+  }
+}
+
+export async function deleteCampaign(id: string): Promise<ActionResult> {
+  await requireAdmin()
+  try {
+    await db.$transaction(async (tx) => {
+      const ruleIds = (
+        await tx.pointRule.findMany({
+          where: { campaignId: id },
+          select: { id: true },
+        })
+      ).map((rule) => rule.id)
+
+      // 付与履歴はキャンペーンを消しても残す。
+      // 参照だけ外して外部キー制約に引っかからないようにする。
+      if (ruleIds.length > 0) {
+        await tx.pointLedgerEntry.updateMany({
+          where: { relatedRuleId: { in: ruleIds } },
+          data: { relatedRuleId: null },
+        })
+        await tx.pointRule.deleteMany({ where: { campaignId: id } })
+      }
+
+      await tx.campaign.delete({ where: { id } })
+    })
+    revalidatePath("/admin/campaigns")
+    return { success: true, data: undefined }
+  } catch (e) {
+    console.error("[deleteCampaign]", e)
+    return { success: false, error: "キャンペーンの削除に失敗しました" }
   }
 }

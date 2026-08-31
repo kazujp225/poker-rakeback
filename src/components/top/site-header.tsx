@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useSession, signOut } from "next-auth/react";
+import { useAuth } from "@/lib/hooks/use-auth";
 import { LanguageMenu } from "@/components/language-menu";
 import { SITE_NAV } from "@/components/top/site-nav";
 import { BrandLogo } from "@/components/brand-logo";
@@ -24,9 +24,9 @@ function getDashboardPath(role?: string): string {
 export function SiteHeader() {
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
-  const { data: session, status } = useSession();
-  const isLoggedIn = status === "authenticated" && !!session?.user;
-  const userRole = (session?.user as { role?: string } | undefined)?.role;
+  const { user, isAuthenticated, signOut } = useAuth();
+  const isLoggedIn = isAuthenticated && !!user;
+  const userRole = user?.role;
 
   const isCurrent = (href: string) => {
     const path = href.split("?")[0];
@@ -79,7 +79,7 @@ export function SiteHeader() {
               </Link>
               <button
                 type="button"
-                onClick={() => signOut({ callbackUrl: "/" })}
+                onClick={() => void signOut()}
                 className="whitespace-nowrap rounded-full px-4 py-2 text-[13px] font-bold text-[#9CA3AF] transition-colors hover:bg-white/5 hover:text-white"
               >
                 ログアウト
