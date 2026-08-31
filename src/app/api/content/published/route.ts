@@ -18,8 +18,8 @@ export async function GET() {
     const rows = await db.contentItem.findMany({
       where: {
         status: "active",
-        // ニュース/特集は公開サイト側で別途扱うため、ここでは対象外にする
-        kind: { in: ["promo", "ad"] },
+        // 公開中のコンテンツをすべて取得（promo, ad, news, feature）
+        kind: { in: ["promo", "ad", "news", "feature"] },
         AND: [
           { OR: [{ displayStart: null }, { displayStart: { lte: endOfToday } }] },
           { OR: [{ displayEnd: null }, { displayEnd: { gte: startOfToday } }] },
@@ -54,7 +54,7 @@ export async function GET() {
         }));
       return {
         id: row.id,
-        kind: row.kind as "promo" | "ad",
+        kind: row.kind as "promo" | "ad" | "news" | "feature",
         title: row.title,
         summary: row.summary ?? null,
         body: row.body ?? null,

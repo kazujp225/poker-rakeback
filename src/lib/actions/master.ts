@@ -354,6 +354,23 @@ export async function archiveTable(id: string, roomId: string): Promise<ActionRe
   }
 }
 
+export async function deleteTable(id: string, roomId: string): Promise<ActionResult> {
+  await requireShopContext(roomId)
+  try {
+    // アクティブセッションがあるテーブルは削除不可
+    const activeSessions = await db.session.count({
+      where: { tableId: id, status: "active" },
+    })
+    if (activeSessions > 0) {
+      return { success: false, error: "稼働中のセッションがあるため削除できません。先にセッションを終了してください。" }
+    }
+    await db.pokerTable.delete({ where: { id } })
+    return { success: true, data: undefined }
+  } catch {
+    return { success: false, error: "テーブルの削除に失敗しました。関連するセッションデータが存在する場合はアーカイブを使用してください。" }
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Rate Options
 // ---------------------------------------------------------------------------

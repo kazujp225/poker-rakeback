@@ -19,6 +19,7 @@ import {
   createTableWithRateLabel,
   updateTableWithRateLabel,
   archiveTable,
+  deleteTable,
   getRateOptions,
   createRateOption,
   updateRateOption,
@@ -46,6 +47,7 @@ export default function ShopTablesPage() {
   const [createOpen, setCreateOpen] = useState(false);
   const [editTarget, setEditTarget] = useState<PokerTable | null>(null);
   const [archiveTarget, setArchiveTarget] = useState<PokerTable | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<PokerTable | null>(null);
   const [restoreTarget, setRestoreTarget] = useState<PokerTable | null>(null);
   const [form, setForm] = useState({ name: "", seatCount: 9, rateLabels: [] as string[], rateInput: "" });
 
@@ -129,7 +131,18 @@ export default function ShopTablesPage() {
   }, [roomId]);
 
   const sortedTables = useMemo(() => {
-    return [...tables].sort((a, b) => a.sortOrder - b.sortOrder);
+    // 自然順ソート: 名前から数字を抽出して番号順、同じなら名前順
+    const extractNum = (name: string) => {
+      const m = name.match(/(\d+)/);
+      return m ? parseInt(m[1], 10) : Infinity;
+    };
+    return [...tables].sort((a, b) => {
+      const diff = a.sortOrder - b.sortOrder;
+      if (diff !== 0) return diff;
+      const numDiff = extractNum(a.name) - extractNum(b.name);
+      if (numDiff !== 0) return numDiff;
+      return a.name.localeCompare(b.name, "ja");
+    });
   }, [tables]);
 
   const sortedRates = useMemo(() => {
@@ -235,6 +248,18 @@ export default function ShopTablesPage() {
       await loadData();
     } else {
       toast(result.error || "アーカイブに失敗しました", "danger");
+    }
+  }
+
+  async function submitDelete() {
+    if (!deleteTarget) return;
+    const result = await deleteTable(deleteTarget.id, roomId);
+    if (result.success) {
+      toast("テーブルを完全に削除しました", "info");
+      setDeleteTarget(null);
+      await loadData();
+    } else {
+      toast(result.error || "削除に失敗しました", "danger");
     }
   }
 
@@ -418,9 +443,14 @@ export default function ShopTablesPage() {
                           無効化
                         </Button>
                       ) : (
-                        <Button size="sm" variant="secondary" onClick={() => setRestoreTarget(t)}>
-                          復帰
-                        </Button>
+                        <>
+                          <Button size="sm" variant="secondary" onClick={() => setRestoreTarget(t)}>
+                            復帰
+                          </Button>
+                          <Button size="sm" variant="danger" onClick={() => setDeleteTarget(t)}>
+                            削除
+                          </Button>
+                        </>
                       )}
                     </div>
                   </TD>
@@ -606,6 +636,15 @@ export default function ShopTablesPage() {
         description={`「${restoreTarget?.name ?? ""}」を再び稼働中にします。`}
         confirmLabel="復帰"
         confirmVariant="primary"
+      />
+      <ConfirmModal
+        open={deleteTarget !== null}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={submitDelete}
+        title="テーブルを完全に削除しますか？"
+        description={`「${deleteTarget?.name ?? ""}」を完全に削除します。この操作は取り消せません。関連するセッションデータがある場合は削除できません。`}
+        confirmLabel="完全に削除"
+        confirmVariant="danger"
       />
 
       {/* レートアーカイブ確認モーダル */}

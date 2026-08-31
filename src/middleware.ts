@@ -4,8 +4,8 @@ import { authConfig } from "@/lib/auth.config"
 import { isTrustedAuthRequest, resolveAuthOrigin } from "@/lib/auth-origin"
 
 // ニュースサイトとして公開する画面。ログイン不要で閲覧できる。
-// /benefits は会員限定特典の一覧なので、ここには含めずページ側でログインを求める。
-const PUBLIC_PATHS = ["/", "/login", "/signup", "/forgot-password", "/auth", "/promotions", "/estimate", "/api/auth", "/api/content", "/api/diagnose", "/api/health", "/reference", "/news", "/events", "/features", "/terms", "/privacy"]
+// /benefits は会員限定特典の一覧で、閲覧は誰でも可能。申し込み時にログインを求める。
+const PUBLIC_PATHS = ["/", "/login", "/signup", "/forgot-password", "/auth", "/promotions", "/estimate", "/api/auth", "/api/content", "/api/diagnose", "/api/health", "/reference", "/news", "/events", "/features", "/benefits", "/onboarding", "/design-selector", "/system-map", "/terms", "/privacy"]
 
 function isExactOrChild(pathname: string, prefix: string): boolean {
   return pathname === prefix || pathname.startsWith(prefix + "/")

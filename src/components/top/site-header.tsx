@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useSession, signOut } from "next-auth/react";
 import { LanguageMenu } from "@/components/language-menu";
 import { SITE_NAV } from "@/components/top/site-nav";
 import { BrandLogo } from "@/components/brand-logo";
@@ -14,9 +15,18 @@ import { BrandLogo } from "@/components/brand-logo";
 const YELLOW = "#FACC15";
 const BORDER = "rgba(255,255,255,0.10)";
 
+function getDashboardPath(role?: string): string {
+  if (role === "admin") return "/admin/dashboard";
+  if (role === "shop_staff") return "/shop/dashboard";
+  return "/player/home";
+}
+
 export function SiteHeader() {
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
+  const { data: session, status } = useSession();
+  const isLoggedIn = status === "authenticated" && !!session?.user;
+  const userRole = (session?.user as { role?: string } | undefined)?.role;
 
   const isCurrent = (href: string) => {
     const path = href.split("?")[0];
@@ -37,8 +47,6 @@ export function SiteHeader() {
         </Link>
 
         {/* 中央メニュー（PCのみ） */}
-        {/* 中央メニュー。狭い画面ではメニューボタンに収納する（スマホ向け）。
-            中間幅では文字を詰め、はみ出す場合だけ横スクロールさせて全項目に届くようにする。 */}
         <nav
           className="ml-3 hidden min-w-0 flex-1 items-center gap-0.5 overflow-x-auto md:flex lg:ml-4 lg:gap-1"
           aria-label="サイトメニュー"
@@ -60,20 +68,41 @@ export function SiteHeader() {
           <div className="hidden sm:block">
             <LanguageMenu />
           </div>
-          <Link
-            href="/login"
-            className="whitespace-nowrap rounded-full border px-4 py-2 text-[13px] font-bold text-white transition-colors hover:bg-white/5"
-            style={{ borderColor: BORDER }}
-          >
-            ログイン
-          </Link>
-          <Link
-            href="/signup"
-            className="whitespace-nowrap rounded-full px-4 py-2 text-[13px] font-black text-black transition-transform hover:-translate-y-0.5"
-            style={{ background: YELLOW }}
-          >
-            新規登録
-          </Link>
+          {isLoggedIn ? (
+            <>
+              <Link
+                href={getDashboardPath(userRole)}
+                className="whitespace-nowrap rounded-full border px-4 py-2 text-[13px] font-bold text-white transition-colors hover:bg-white/5"
+                style={{ borderColor: BORDER }}
+              >
+                マイページ
+              </Link>
+              <button
+                type="button"
+                onClick={() => signOut({ callbackUrl: "/" })}
+                className="whitespace-nowrap rounded-full px-4 py-2 text-[13px] font-bold text-[#9CA3AF] transition-colors hover:bg-white/5 hover:text-white"
+              >
+                ログアウト
+              </button>
+            </>
+          ) : (
+            <>
+              <Link
+                href="/login"
+                className="whitespace-nowrap rounded-full border px-4 py-2 text-[13px] font-bold text-white transition-colors hover:bg-white/5"
+                style={{ borderColor: BORDER }}
+              >
+                ログイン
+              </Link>
+              <Link
+                href="/signup"
+                className="whitespace-nowrap rounded-full px-4 py-2 text-[13px] font-black text-black transition-transform hover:-translate-y-0.5"
+                style={{ background: YELLOW }}
+              >
+                新規登録
+              </Link>
+            </>
+          )}
           <button
             type="button"
             onClick={() => setMenuOpen((v) => !v)}

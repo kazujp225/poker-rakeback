@@ -132,14 +132,24 @@ export default function AdminShopStaffsPage() {
             <div className="text-[14px] text-[#E5E7EB] mt-1">
               メール: <span className="font-mono font-bold">{generated.email}</span>
             </div>
-            <div className="text-[14px] text-[#E5E7EB] mt-1">
+            <div className="text-[14px] text-[#E5E7EB] mt-1 flex items-center gap-2 flex-wrap">
               初期パスワード:
               <span className="font-mono font-bold ml-2 px-2 py-0.5 bg-transparent rounded border border-[#374151]">
                 {generated.password}
               </span>
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => {
+                  navigator.clipboard.writeText(generated.password);
+                  toast("パスワードをコピーしました", "success");
+                }}
+              >
+                コピー
+              </Button>
             </div>
             <p className="text-[12px] text-[#9CA3AF] mt-2">
-              この画面を閉じると再表示できません。店舗に安全に共有してください。
+              この画面を閉じると再表示できません。紛失した場合は一覧の「リセット」ボタンでパスワードを再発行できます。
             </p>
             <div className="mt-2">
               <Button size="sm" variant="secondary" onClick={() => setGenerated(null)}>
