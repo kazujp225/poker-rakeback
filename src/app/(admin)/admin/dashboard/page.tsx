@@ -11,7 +11,7 @@ import { StatusTag } from "@/components/ui/status-tag";
 import { toast } from "@/components/ui/toaster";
 import { formatJst, formatJstDate } from "@/lib/mock-store/selectors";
 import type { RegistrationStage } from "@/lib/mock-store/types";
-import { getAdminPurchaseHistory } from "@/lib/actions/point-payments";
+import { getAdminTodayPurchases } from "@/lib/actions/point-payments";
 import {
   approvePoints,
   getAdminPointEntries,
@@ -105,7 +105,7 @@ type PromotionSummary = {
 };
 
 type ActiveSessionRow = Awaited<ReturnType<typeof getAdminActiveSessions>>[number];
-type PurchaseRow = Awaited<ReturnType<typeof getAdminPurchaseHistory>>[number];
+type PurchaseRow = Awaited<ReturnType<typeof getAdminTodayPurchases>>[number];
 type SessionCorrectionRow = AdminSessionCorrectionRequest;
 type DashboardSources = DashboardSourceValues<{
   players: PlayerRow[];
@@ -343,7 +343,7 @@ export default function AdminDashboardPage() {
               ]);
               return { entries: page.items, summary };
             },
-            purchases: () => getAdminPurchaseHistory(),
+            purchases: () => getAdminTodayPurchases(),
             sessions: () => getAdminActiveSessions(),
             "session-corrections": () => getPendingSessionCorrectionRequests(),
           },
@@ -403,11 +403,8 @@ export default function AdminDashboardPage() {
     (entry) => formatJstDate(entry.createdAt) === todayJst,
   );
   const todayPendingPointTotal = pointSummary.todayPendingPoints;
-  const todayPurchases = purchases.filter(
-    (purchase) =>
-      purchase.status === "completed" &&
-      formatJstDate(toIso(purchase.purchasedAt)) === todayJst,
-  );
+  // サーバー側で本日(JST)の完了分だけを取得している。
+  const todayPurchases = purchases;
   const todayPurchasePoints = todayPurchases.reduce(
     (sum, purchase) => sum + purchase.pointsUsed,
     0,

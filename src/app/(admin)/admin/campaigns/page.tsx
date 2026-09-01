@@ -11,6 +11,7 @@ import { Modal, ConfirmModal } from "@/components/ui/modal";
 import { FieldLabel, FormRow, Input, Select, Textarea } from "@/components/ui/input";
 import { toast } from "@/components/ui/toaster";
 import { DataTable, EmptyRow, TBody, TD, TH, THead, TR } from "@/components/ui/table";
+import { LoadErrorBanner } from "@/components/ui/load-error-banner";
 import { formatJstDate } from "@/lib/mock-store/selectors";
 import type {
   Campaign,
@@ -142,6 +143,9 @@ function pointRuleSummary(type: PointRuleType, params: unknown): string[] {
   return milestones;
 }
 
+// DBに繋がらないときのモックフォールバックは開発環境限定。
+const ALLOW_LOCAL_MOCK_FALLBACK = process.env.NODE_ENV !== "production";
+
 export default function AdminCampaignsPage() {
   const { state, setState } = useMockStore();
   const isAdmin = state.auth.role === "admin";
@@ -152,6 +156,7 @@ export default function AdminCampaignsPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [isProcessing, setIsProcessing] = useState(false);
   const [localMode, setLocalMode] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const [campaignOpen, setCampaignOpen] = useState(false);
   const [duplicateOpen, setDuplicateOpen] = useState(false);
@@ -211,6 +216,7 @@ export default function AdminCampaignsPage() {
 
   async function loadData() {
     setIsLoading(true);
+    setLoadError(null);
     try {
       const [campaignData, roomData, rateData] = await Promise.all([
         getCampaigns(),
@@ -263,10 +269,20 @@ export default function AdminCampaignsPage() {
         setSelectedCampaignId((prev) => prev || normalizedCampaigns[0].id);
         setRuleCampaignId((prev) => prev || normalizedCampaigns[0].id);
       }
-    } catch {
-      setLocalMode(true);
-      syncFromMockStore();
-      toast("DATABASE_URL がないため、ローカルモックデータで表示しています", "info");
+    } catch (error) {
+      // 本番でモックモードに落ちると、管理者が作成したキャンペーンが
+      // ブラウザ内だけに保存されて黙って消える。本番では必ずエラーを出す。
+      if (ALLOW_LOCAL_MOCK_FALLBACK) {
+        setLocalMode(true);
+        syncFromMockStore();
+        toast("DATABASE_URL がないため、ローカルモックデータで表示しています", "info");
+      } else {
+        setLocalMode(false);
+        setLoadError(
+          error instanceof Error ? error.message : "キャンペーンの読み込みに失敗しました",
+        );
+        toast("キャンペーンの読み込みに失敗しました", "danger");
+      }
     } finally {
       setIsLoading(false);
     }
@@ -770,6 +786,10 @@ export default function AdminCampaignsPage() {
         </p>
       </div>
 
+
+      {loadError && (
+        <LoadErrorBanner message={loadError} onRetry={loadData} disabled={isLoading} />
+      )}
 
       {localMode && (
         <Card className="mb-6">

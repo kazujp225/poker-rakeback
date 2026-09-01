@@ -46,6 +46,8 @@ export default function AdminPromoApplicationsPage() {
   const [reason, setReason] = useState("");
   const [rows, setRows] = useState<PromoRow[]>([]);
   const [loading, setLoading] = useState(true);
+  const [total, setTotal] = useState(0);
+  const [hasMore, setHasMore] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [documentPreview, setDocumentPreview] = useState<PromoDocumentPreview | null>(null);
   const [countries, setCountries] = useState<Array<{ id: string; name: string }>>([]);
@@ -55,7 +57,11 @@ export default function AdminPromoApplicationsPage() {
   const fetchData = useCallback(async (propagateError = true) => {
     setLoading(true);
     try {
-      const res = await fetch("/api/promo/list");
+      // 絞り込みはサーバー側で行う。全件から最新100件だけを取ってクライアントで
+      // 絞ると、承認済み/却下済みが100件を超えた時点で古い「承認待ち」が
+      // キューから消え、永久に承認できなくなる。
+      const query = filter === "all" ? "" : `?status=${encodeURIComponent(filter)}`;
+      const res = await fetch(`/api/promo/list${query}`);
       if (!res.ok) throw new Error("promo list request failed");
       const data = await res.json();
       if (!Array.isArray(data?.records)) throw new Error("invalid promo list response");
@@ -76,6 +82,8 @@ export default function AdminPromoApplicationsPage() {
         passportImageUrl: (r.passportImageUrl as string) ?? "",
         flightTicketImageUrl: (r.flightTicketImageUrl as string) ?? "",
       } as PromoRow)));
+      setTotal(typeof data?.total === "number" ? data.total : data.records.length);
+      setHasMore(Boolean(data?.hasMore));
       setLoadError(null);
     } catch (error) {
       setLoadError("プロモ申込の読み込みに失敗しました。表示内容は最後に取得できた状態です。");
@@ -83,7 +91,7 @@ export default function AdminPromoApplicationsPage() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [filter]);
 
   useEffect(() => { void fetchData(false); }, [fetchData]);
 
@@ -95,7 +103,8 @@ export default function AdminPromoApplicationsPage() {
       });
   }, []);
 
-  const filtered = rows.filter((a) => filter === "all" ? true : a.adminStatus === filter);
+  // サーバー側で status を絞って取得しているのでここでは再フィルタしない。
+  const filtered = rows;
   const initialLoading = loading && rows.length === 0 && loadError === null;
 
   const approvalController = useMemo(() => createPromoApprovalSingleFlight({
@@ -168,7 +177,11 @@ export default function AdminPromoApplicationsPage() {
 
       <SectionHeader
         title="申込審査キュー"
-        description={`${filtered.length.toLocaleString()}件を表示中`}
+        description={
+          hasMore
+            ? `全${total.toLocaleString()}件中 ${filtered.length.toLocaleString()}件を表示中（絞り込んでください）`
+            : `${filtered.length.toLocaleString()}件を表示中`
+        }
       />
       <div
         data-ui="operations-toolbar"

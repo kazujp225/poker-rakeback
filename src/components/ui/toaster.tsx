@@ -26,8 +26,10 @@ export function Toaster() {
     return () => window.removeEventListener("toast", onShow as EventListener);
   }, []);
 
+  // レイヤー順: トースト(70) > モーダル(60) > 固定ナビ(50)。
+  // 同値だと DOM 順で勝敗が決まり、モーダル上の通知が見えなくなる。
   return (
-    <div className="fixed z-50 bottom-4 right-4 flex flex-col gap-2 max-w-[90vw]" aria-label="通知">
+    <div className="fixed z-[70] bottom-4 right-4 flex flex-col gap-2 max-w-[90vw]" aria-label="通知">
       {toasts.map((t) => (
         <div
           key={t.id}

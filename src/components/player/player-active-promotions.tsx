@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import type { PlayerPlayTimeSummary, PlayTimePromoSummary } from "@/lib/sessions/play-time-summary";
-import { BORDER, INK, PINK, SURFACE_MUTED } from "@/lib/theme";
+import { BORDER, INK, PINK, SURFACE_MUTED, DARK } from "@/lib/theme";
 
 type PromotionMission = {
   totalPoints: number;
@@ -125,7 +125,7 @@ export function PlayerActivePromotions() {
         </div>
         <span
           className="rounded-full px-3 py-1 text-[10px] font-black"
-          style={{ background: PINK, color: "#fff" }}
+          style={{ background: PINK, color: DARK }}
         >
           {applications.length}件
         </span>

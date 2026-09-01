@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { LanguageMenu } from "@/components/language-menu";
 import { requestPlayerPasswordReset } from "@/lib/actions/auth";
-import { BORDER, INK, PINK, SURFACE_MUTED, headingEn } from "@/lib/theme";
+import { BORDER, INK, PINK, SURFACE_MUTED, headingEn, DARK } from "@/lib/theme";
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
@@ -92,7 +92,7 @@ export default function ForgotPasswordPage() {
               type="submit"
               disabled={loading}
               className="mt-5 min-h-12 w-full rounded-full px-6 text-[13px] font-black focus-visible:outline-none focus-visible:ring-2 disabled:opacity-50"
-              style={{ background: PINK, color: "#fff" }}
+              style={{ background: PINK, color: DARK }}
             >
               {loading ? "送信中..." : "再設定メールを送信"}
             </button>

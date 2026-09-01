@@ -10,11 +10,10 @@ import {
   resumeSession,
   changeSeat,
   endSession,
-  requestSessionEndCorrection,
   getTablesForRoom,
   getRateOptionsForRoom,
 } from "@/lib/actions/sessions";
-import { DARK, INK, PINK, SURFACE_MUTED, headingEn, BORDER, inputCls } from "@/lib/theme";
+import { DARK, INK, PINK, SURFACE_MUTED, headingEn, BORDER, inputCls, TEXT_SECONDARY } from "@/lib/theme";
 import { toast } from "@/components/ui/toaster";
 import { ConfirmModal, Modal } from "@/components/ui/modal";
 import { ActivePromotionProgress } from "@/components/player/active-promotion-progress";
@@ -118,11 +117,6 @@ export default function ActiveSessionPage() {
   const [transferOpen, setTransferOpen] = useState(false);
   const [seatMoveOpen, setSeatMoveOpen] = useState(false);
   const [endOpen, setEndOpen] = useState(false);
-  const [endRequestOpen, setEndRequestOpen] = useState(false);
-  const [requestedStartAt, setRequestedStartAt] = useState("");
-  const [requestedEndAt, setRequestedEndAt] = useState("");
-  const [requestedBreakMinutes, setRequestedBreakMinutes] = useState(0);
-  const [endRequestReason, setEndRequestReason] = useState("");
 
   const playerId = sessionData?.user?.id ?? "";
 
@@ -249,38 +243,6 @@ export default function ActiveSessionPage() {
     setEndOpen(false);
   }
 
-  function openEndRequest() {
-    if (!session) return;
-    setRequestedStartAt(isoToLocalInput(session.startedAt));
-    setRequestedEndAt(isoToLocalInput(new Date(now)));
-    setRequestedBreakMinutes(Math.floor(breakMs / 60_000));
-    setEndRequestReason("");
-    setEndRequestOpen(true);
-  }
-
-  async function onEndRequest() {
-    if (!session || !requestedStartAt || !requestedEndAt) {
-      toast("開始・終了時刻を入力してください", "warning");
-      return;
-    }
-    setIsActing(true);
-    const r = await requestSessionEndCorrection({
-      sessionId: session.id,
-      startedAt: localInputToIso(requestedStartAt),
-      endedAt: localInputToIso(requestedEndAt),
-      totalBreakMinutes: requestedBreakMinutes,
-      reason: endRequestReason,
-    });
-    if (r.success) {
-      toast("開始・休憩・終了時刻の修正を申請し、席を解放しました", "success");
-      setEndRequestOpen(false);
-      router.push("/player/session");
-    } else {
-      toast(r.error, "danger");
-    }
-    setIsActing(false);
-  }
-
   return (
     <div
       className="min-h-screen px-4 py-10"
@@ -303,7 +265,7 @@ export default function ActiveSessionPage() {
                 className="inline-block rounded-full px-3 py-1 text-[11px] font-black tracking-[0.18em]"
                 style={
                   isBreak
-                    ? { background: DARK, color: SURFACE_MUTED }
+                    ? { background: DARK, color: TEXT_SECONDARY }
                     : { background: PINK, color: DARK }
                 }
               >
@@ -428,91 +390,6 @@ export default function ActiveSessionPage() {
         confirmLabel="終了する"
         confirmVariant="danger"
       />
-      <Modal
-        open={endRequestOpen}
-        onClose={() => setEndRequestOpen(false)}
-        title="開始・休憩・終了時刻の修正を申請"
-        footer={
-          <>
-            <button
-              className="rounded-full border px-5 py-2 text-[13px] font-bold"
-              style={{ borderColor: BORDER, background: "transparent", color: INK }}
-              onClick={() => setEndRequestOpen(false)}
-            >
-              キャンセル
-            </button>
-            <button
-              className="rounded-full border px-5 py-2 text-[13px] font-bold disabled:opacity-50"
-              style={{ borderColor: BORDER, background: PINK, color: DARK }}
-              onClick={onEndRequest}
-              disabled={isActing || !requestedStartAt || !requestedEndAt}
-            >
-              {isActing ? "申請中..." : "申請する"}
-            </button>
-          </>
-        }
-      >
-        <div className="space-y-4">
-          <div>
-            <label className="text-[10px] font-black tracking-[0.18em] mb-2 block" style={{ color: PINK }}>
-              実際の開始時刻（日本時間）
-            </label>
-            <input
-              type="datetime-local"
-              value={requestedStartAt}
-              max={requestedEndAt || isoToLocalInput(new Date(now))}
-              onChange={(e) => setRequestedStartAt(e.target.value)}
-              className={inputCls}
-              style={{ borderColor: BORDER, background: "transparent", color: INK }}
-            />
-          </div>
-          <div>
-            <label className="text-[10px] font-black tracking-[0.18em] mb-2 block" style={{ color: PINK }}>
-              実際の休憩時間（合計・分）
-            </label>
-            <input
-              type="number"
-              min={0}
-              step={1}
-              value={requestedBreakMinutes}
-              onChange={(e) => setRequestedBreakMinutes(Math.max(0, Number(e.target.value) || 0))}
-              className={inputCls}
-              style={{ borderColor: BORDER, background: "transparent", color: INK }}
-            />
-          </div>
-          <div>
-            <label className="text-[10px] font-black tracking-[0.18em] mb-2 block" style={{ color: PINK }}>
-              実際の終了時刻（日本時間）
-            </label>
-            <input
-              type="datetime-local"
-              value={requestedEndAt}
-              min={requestedStartAt}
-              max={isoToLocalInput(new Date(now))}
-              onChange={(e) => setRequestedEndAt(e.target.value)}
-              className={inputCls}
-              style={{ borderColor: BORDER, background: "transparent", color: INK }}
-            />
-          </div>
-          <div>
-            <label className="text-[10px] font-black tracking-[0.18em] mb-2 block" style={{ color: PINK }}>
-              申請理由（任意）
-            </label>
-            <textarea
-              value={endRequestReason}
-              onChange={(e) => setEndRequestReason(e.target.value)}
-              maxLength={500}
-              rows={3}
-              placeholder="時刻を修正する理由や、終了ボタンを押し忘れた理由など"
-              className={inputCls}
-              style={{ borderColor: BORDER, background: "transparent", color: INK }}
-            />
-          </div>
-          <p className="text-[11px] opacity-55">
-            申請するとこの稼働は仮終了し、席がすぐに解放されます。開始・休憩・終了時刻とポイントは管理者の確認後に確定します。
-          </p>
-        </div>
-      </Modal>
     </div>
   );
 }

@@ -1116,14 +1116,6 @@ export async function endSession(sessionId: string): Promise<ActionResult> {
 // Player session-time correction request
 // ---------------------------------------------------------------------------
 
-const endCorrectionRequestSchema = z.object({
-  sessionId: z.string().min(1),
-  startedAt: z.string().datetime().optional(),
-  endedAt: z.string().datetime(),
-  totalBreakMinutes: z.number().int().nonnegative().optional(),
-  reason: z.string().trim().max(500).optional(),
-})
-
 const SESSION_CORRECTION_NOTE_PREFIX = "session_correction_v1:"
 
 const sessionCorrectionNoteSchema = z.object({
@@ -1136,10 +1128,6 @@ const sessionCorrectionNoteSchema = z.object({
   originalBreakMinutes: z.number().int().nonnegative().optional(),
 })
 
-function encodeSessionCorrectionNote(input: z.infer<typeof sessionCorrectionNoteSchema>) {
-  return `${SESSION_CORRECTION_NOTE_PREFIX}${JSON.stringify(input)}`
-}
-
 function decodeSessionCorrectionNote(note: string | null | undefined) {
   if (!note?.startsWith(SESSION_CORRECTION_NOTE_PREFIX)) return null
   try {
@@ -1149,16 +1137,6 @@ function decodeSessionCorrectionNote(note: string | null | undefined) {
   } catch {
     return null
   }
-}
-
-export async function requestSessionEndCorrection(
-  _input: z.infer<typeof endCorrectionRequestSchema>,
-): Promise<ActionResult> {
-  const user = await requireAuth()
-  if (user.role === "player") {
-    return { success: false, error: "稼働履歴の修正は店舗スタッフまたは管理者へ依頼してください" }
-  }
-  return { success: false, error: "この申請経路は廃止されました。管理画面から稼働履歴を修正してください" }
 }
 
 // ---------------------------------------------------------------------------
@@ -2174,6 +2152,14 @@ export type FloorSession = {
   currentRateAmountMinor: number | null
   currentCurrencyCode: string | null
   seatConflictReportedAt: string | null
+  /** 初期アンケートの回答（未回答なら空配列） */
+  favoriteBuyinRanges: string[]
+  frequentRegions: string[]
+}
+
+function stringArrayFromJson(value: unknown): string[] {
+  if (!Array.isArray(value)) return []
+  return value.filter((item): item is string => typeof item === "string")
 }
 
 export async function getRoomFloorStatus(roomId: string): Promise<FloorTable[]> {
@@ -2195,7 +2181,14 @@ export async function getRoomFloorStatus(roomId: string): Promise<FloorTable[]> 
     db.session.findMany({
       where: { roomId, status: { in: ["active", "on_break"] } },
       include: {
-        player: { select: { id: true, screenName: true, realNameAlpha: true } },
+        player: {
+          select: {
+            id: true,
+            screenName: true,
+            realNameAlpha: true,
+            onboardingAnswers: true,
+          },
+        },
         events: {
           where: { eventType: "seat_conflict_report" },
           orderBy: { createdAt: "desc" },
@@ -2215,7 +2208,9 @@ export async function getRoomFloorStatus(roomId: string): Promise<FloorTable[]> 
     rateCurrencyCode: table.rateOption?.status === "active" ? table.rateOption.currencyCode : null,
     sessions: activeSessions
       .filter((s) => s.currentTableId === table.id)
-      .map((s) => ({
+      .map((s) => {
+        const survey = (s.player.onboardingAnswers ?? null) as Record<string, unknown> | null
+        return {
         id: s.id,
         playerId: s.playerId,
         playerName: s.player.screenName,
@@ -2228,7 +2223,10 @@ export async function getRoomFloorStatus(roomId: string): Promise<FloorTable[]> 
         currentRateAmountMinor: s.currentRateAmountMinor,
         currentCurrencyCode: s.currentCurrencyCode,
         seatConflictReportedAt: s.events[0]?.createdAt.toISOString() ?? null,
-      })),
+        favoriteBuyinRanges: stringArrayFromJson(survey?.favoriteBuyinRanges),
+        frequentRegions: stringArrayFromJson(survey?.frequentRegions),
+        }
+      }),
   }))
 }
 

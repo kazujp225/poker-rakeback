@@ -27,32 +27,41 @@ type PlayerRow = {
 
 export default function AdminPlayersPage() {
   const [q, setQ] = useState("");
-  const [allPlayers, setAllPlayers] = useState<PlayerRow[]>([]);
+  // 入力そのままで叩くと1文字ごとにリクエストが飛ぶため、確定値を別に持つ。
+  const [appliedKeyword, setAppliedKeyword] = useState("");
+  const [players, setPlayers] = useState<PlayerRow[]>([]);
+  const [total, setTotal] = useState(0);
+  const [hasMore, setHasMore] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
 
+  // 検索はサーバー側で行う。APIは既定50件しか返さないため、
+  // 受け取った1ページ目だけをクライアントで絞り込むと
+  // 51人目以降が検索しても永久にヒットしない（静かな欠落）。
   const fetchData = useCallback(() => {
     setLoading(true);
     setLoadError(null);
-    fetchJson<{ players?: PlayerRow[] }>("/api/players/list")
-      .then((data) => { if (data?.players) setAllPlayers(data.players); })
+    const query = appliedKeyword ? `?q=${encodeURIComponent(appliedKeyword)}` : "";
+    fetchJson<{ players?: PlayerRow[]; total?: number; nextCursor?: string | null }>(
+      `/api/players/list${query}`,
+    )
+      .then((data) => {
+        setPlayers(data?.players ?? []);
+        setTotal(data?.total ?? 0);
+        setHasMore(Boolean(data?.nextCursor));
+      })
       .catch((error: unknown) => {
         setLoadError(error instanceof Error ? error.message : "読み込みに失敗しました");
       })
       .finally(() => setLoading(false));
-  }, []);
+  }, [appliedKeyword]);
 
   useEffect(() => { fetchData(); }, [fetchData]);
 
-  const keyword = q.trim().toLowerCase();
-  const players = allPlayers.filter((p) => {
-    if (!keyword) return true;
-    return (
-      p.screenName.toLowerCase().includes(keyword) ||
-      p.realNameAlpha.toLowerCase().includes(keyword) ||
-      p.email.toLowerCase().includes(keyword)
-    );
-  });
+  useEffect(() => {
+    const timer = window.setTimeout(() => setAppliedKeyword(q.trim()), 350);
+    return () => window.clearTimeout(timer);
+  }, [q]);
 
   return (
     <PageContainer>
@@ -72,6 +81,19 @@ export default function AdminPlayersPage() {
 
       {loadError && (
         <LoadErrorBanner message={loadError} onRetry={fetchData} disabled={loading} />
+      )}
+
+      {!loading && !loadError && (
+        <p className="mb-3 text-[12px] text-[#6B7280]">
+          {appliedKeyword
+            ? `「${appliedKeyword}」に一致: ${total}件`
+            : `全${total}件`}
+          {hasMore && (
+            <span className="ml-2 text-[#FCD34D]">
+              （表示は先頭{players.length}件。絞り込んで検索してください）
+            </span>
+          )}
+        </p>
       )}
 
       {loading ? (

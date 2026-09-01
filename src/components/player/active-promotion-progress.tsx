@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { PlayerPlayTimeSummary, PlayTimePromoSummary } from "@/lib/sessions/play-time-summary";
-import { BORDER, PINK, SURFACE_MUTED } from "@/lib/theme";
+import { BORDER, DARK, PINK, SURFACE_MUTED } from "@/lib/theme";
 
 function formatDuration(value: number) {
   const totalMinutes = Math.max(0, Math.floor(value));
@@ -155,7 +155,7 @@ export function ActivePromotionProgress({
                   <p className="mt-0.5 text-[20px] font-black tabular-nums" style={{ color: PINK }}>
                     {formatDuration(currentPlayMinutes)}
                   </p>
-                  <div className="mt-1 inline-flex items-center gap-1 rounded px-2 py-0.5 text-[11px] font-black text-[#FFF8F6]" style={{ background: PINK }}>
+                  <div className="mt-1 inline-flex items-center gap-1 rounded px-2 py-0.5 text-[11px] font-black" style={{ background: PINK, color: DARK }}>
                     <span>獲得見込み:</span>
                     <span>+{currentPoints.toLocaleString()} pt</span>
                   </div>

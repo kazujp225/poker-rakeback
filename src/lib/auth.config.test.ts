@@ -99,13 +99,28 @@ describe("deployment configuration contract", () => {
     ])
   })
 
+  // 正規表現で複数行ブロックを走査すると、envVars が増えたときに
+  // 破滅的バックトラッキングでテストが返ってこなくなる。行単位で切り出す。
+  function envVarBlock(renderYaml: string, key: string): string[] {
+    const lines = renderYaml.split("\n")
+    const start = lines.findIndex((line) => line.trim() === `- key: ${key}`)
+    if (start === -1) return []
+    const block: string[] = []
+    for (let index = start + 1; index < lines.length; index += 1) {
+      if (/^\s*- /.test(lines[index])) break
+      block.push(lines[index].trim())
+    }
+    return block
+  }
+
   test("RenderはAUTH_SECRETとAUTH_URLを値なしのdashboard変数として宣言する", () => {
     const renderYaml = readFileSync(join(process.cwd(), "render.yaml"), "utf8")
 
-    expect(renderYaml).toMatch(/- key: AUTH_SECRET\n\s+sync: false/)
-    expect(renderYaml).toMatch(/- key: AUTH_URL\n\s+sync: false/)
-    expect(renderYaml).not.toMatch(
-      /- key: (?:AUTH_SECRET|AUTH_URL)\n(?:\s+[^\n]+\n)*?\s+value:/,
-    )
+    for (const key of ["AUTH_SECRET", "AUTH_URL"]) {
+      const block = envVarBlock(renderYaml, key)
+      expect(block, `${key} が render.yaml に宣言されていません`).not.toEqual([])
+      expect(block).toContain("sync: false")
+      expect(block.some((line) => line.startsWith("value:"))).toBe(false)
+    }
   })
 })

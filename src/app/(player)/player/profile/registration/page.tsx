@@ -415,7 +415,7 @@ export default function RegistrationInfoPage() {
               type="submit"
               disabled={passwordSaving}
               className="min-h-11 rounded-full border px-6 py-3 text-[13px] font-black disabled:opacity-50"
-              style={{ borderColor: BORDER, background: PINK, color: "#fff" }}
+              style={{ borderColor: BORDER, background: PINK, color: DARK }}
             >
               {passwordSaving ? "変更中..." : "本人確認して変更する"}
             </button>

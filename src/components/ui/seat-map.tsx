@@ -1,6 +1,6 @@
 "use client";
 
-import { PINK, SURFACE_MUTED } from "@/lib/theme";
+import { PINK, SURFACE_MUTED, TEXT_SECONDARY } from "@/lib/theme";
 
 type SeatInfo = {
   seatNo: number;
@@ -119,7 +119,7 @@ export function SeatMap({
           height: 32,
           borderColor: SURFACE_MUTED,
           background: "rgba(255,200,0,0.15)",
-          color: SURFACE_MUTED,
+          color: TEXT_SECONDARY,
         }}
       >
         <span className="text-[10px] font-black">D</span>

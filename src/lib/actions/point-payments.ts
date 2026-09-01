@@ -14,6 +14,7 @@ import { calculatePlayerBalance, lockPlayerBalance } from "@/lib/points/balance"
 import type { ActionResult } from "./types";
 import type { Prisma } from "@/generated/prisma/client";
 import { AppError, userFacingMessage } from "@/lib/errors";
+import { dateKey, zonedMidnightUtc } from "@/lib/time/zoned-date";
 
 const PAYMENT_CODE_TTL_MS = 3 * 60 * 1000;
 const PAYMENT_TOKEN_PREFIX = "banana-points://pay/";
@@ -1303,6 +1304,43 @@ export async function getShopRecentPurchases() {
           : "会計履歴を読み込めませんでした",
     };
   }
+}
+
+const JST_TIMEZONE = "Asia/Tokyo";
+// 本日分の明細は取り切る前提の上限。実運用の日次件数を大きく超える値。
+const TODAY_PURCHASE_LIMIT = 2000;
+
+/**
+ * 管理ダッシュボードの「本日ポイント利用」向け。
+ * 直近N件から画面側で本日分を絞ると、1日の利用がN件を超えた瞬間に
+ * KPIが黙って過少計上されるため、日付範囲でサーバー側から取得する。
+ */
+export async function getAdminTodayPurchases() {
+  await requireAdmin();
+  const today = dateKey(Date.now(), JST_TIMEZONE);
+  const from = new Date(zonedMidnightUtc(today, JST_TIMEZONE));
+  const to = new Date(zonedMidnightUtc(today, JST_TIMEZONE) + 24 * 60 * 60 * 1000);
+
+  return db.pointPurchase.findMany({
+    where: {
+      status: "completed",
+      purchasedAt: { gte: from, lt: to },
+    },
+    orderBy: [{ purchasedAt: "desc" }, { id: "desc" }],
+    take: TODAY_PURCHASE_LIMIT,
+    select: {
+      id: true,
+      productName: true,
+      productCategory: true,
+      pointsUsed: true,
+      status: true,
+      purchasedAt: true,
+      voidedAt: true,
+      voidReason: true,
+      player: { select: { id: true, screenName: true, email: true } },
+      room: { select: { id: true, name: true } },
+    },
+  });
 }
 
 export async function getAdminPurchaseHistory() {

@@ -87,3 +87,43 @@ describe("getPromoReportData bounded fetch", () => {
     expect(sessionFindManyMock).not.toHaveBeenCalled()
   })
 })
+
+describe("getPromoReportData 達成ボーナスの二重加算防止", () => {
+  // grant_bonus は relatedSessionId 付きで作られるため、レポートに載っている
+  // セッションの reward には既に含まれている。プレイヤー別集計で無条件に
+  // 足し直すと二重加算になる。
+  test("レポートに載っているセッションの達成ボーナスは集計クエリから除外する", async () => {
+    contentFindUniqueMock.mockResolvedValue({
+      id: "promo-1",
+      targetAllRooms: true,
+      targetRoomIds: [],
+      pointCampaign: { rules: [{ id: "rule-1", type: "continuous", params: {} }] },
+      promoApplications: [
+        { playerId: "player-1", visitStartDate: "2026-09-01", visitEndDate: "2026-09-30" },
+      ],
+    })
+    sessionFindManyMock.mockResolvedValue([
+      {
+        id: "session-1",
+        playerId: "player-1",
+        startedAt: new Date("2026-09-02T03:00:00.000Z"),
+        endedAt: new Date("2026-09-02T07:00:00.000Z"),
+        totalPlayMinutes: 240,
+        player: { id: "player-1", realNameAlpha: "TARO", screenName: "taro" },
+        room: { name: "Solaire", country: { timezone: "Asia/Manila" } },
+        ledger: [{ pointsDelta: 4000, note: null, status: "applied" }],
+      },
+    ])
+
+    await getPromoReportData("promo-1")
+
+    expect(ledgerGroupByMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          entryType: "grant_bonus",
+          NOT: { relatedSessionId: { in: ["session-1"] } },
+        }),
+      }),
+    )
+  })
+})

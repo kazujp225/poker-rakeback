@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { BORDER, INK, PINK, SURFACE_MUTED } from "@/lib/theme";
+import { BORDER, INK, PINK, SURFACE_MUTED, TEXT_SECONDARY } from "@/lib/theme";
 
 type FavoritePromotion = {
   promotionId: string;
@@ -66,7 +66,7 @@ export function PlayerFavoritePromotions() {
       {!favorites ? (
         <p className="py-6 text-center text-[13px] opacity-55">読み込み中...</p>
       ) : favorites.length === 0 ? (
-        <div className="mt-4 rounded-[4px] border px-4 py-6 text-center text-[13px]" style={{ borderColor: BORDER, color: SURFACE_MUTED }}>
+        <div className="mt-4 rounded-[4px] border px-4 py-6 text-center text-[13px]" style={{ borderColor: BORDER, color: TEXT_SECONDARY }}>
           お気に入りの特典はまだありません
         </div>
       ) : (
@@ -82,7 +82,7 @@ export function PlayerFavoritePromotions() {
                   会場：{favorite.venue}
                 </p>
                 {favorite.status !== "active" && (
-                  <p className="mt-1 text-[10px] font-bold" style={{ color: SURFACE_MUTED }}>公開終了</p>
+                  <p className="mt-1 text-[10px] font-bold" style={{ color: TEXT_SECONDARY }}>公開終了</p>
                 )}
               </Link>
               <button

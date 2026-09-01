@@ -208,7 +208,10 @@ export function Modal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-0 sm:items-center sm:p-4"
+      // 固定ボトムナビも z-50 のため、同値だと DOM 順で後に来るナビが上に乗り、
+      // モバイルでモーダルのフッターボタン（キャンセル等）がタップできなくなる。
+      // モーダルはナビより必ず上に置く。
+      className="fixed inset-0 z-[60] flex items-end justify-center bg-black/70 p-0 sm:items-center sm:p-4"
       onClick={dismissOnBackdrop && !closeDisabled ? onClose : undefined}
     >
       <div

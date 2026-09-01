@@ -6,7 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { signIn } from "next-auth/react";
 import { LanguageMenu } from "@/components/language-menu";
 import { completePlayerSignup, resetPlayerPasswordWithEmail } from "@/lib/actions/auth";
-import { BORDER, INK, PINK, SURFACE_MUTED, headingEn } from "@/lib/theme";
+import { BORDER, INK, PINK, SURFACE_MUTED, headingEn, DARK } from "@/lib/theme";
 
 type VerifyState = "verifying" | "signup_done" | "reset_ready" | "reset_done" | "error";
 
@@ -129,7 +129,7 @@ function EmailVerifiedContent() {
             <PasswordField id="new-password" label="新しいパスワード" value={newPassword} onChange={setNewPassword} />
             <PasswordField id="new-password-confirmation" label="新しいパスワード（確認）" value={confirmation} onChange={setConfirmation} />
             {error && <p className="mt-3 text-[12px] font-bold text-[#ff7180]" role="alert">{error}</p>}
-            <button type="submit" disabled={saving} className="mt-5 min-h-12 w-full rounded-full px-6 text-[13px] font-black focus-visible:outline-none focus-visible:ring-2 disabled:opacity-50" style={{ background: PINK, color: "#fff" }}>
+            <button type="submit" disabled={saving} className="mt-5 min-h-12 w-full rounded-full px-6 text-[13px] font-black focus-visible:outline-none focus-visible:ring-2 disabled:opacity-50" style={{ background: PINK, color: DARK }}>
               {saving ? "変更中..." : "パスワードを変更"}
             </button>
           </form>
@@ -142,7 +142,7 @@ function EmailVerifiedContent() {
             <p className="mt-3 text-[13px] leading-6 opacity-70">{error}</p>
             <div className="mt-6 grid gap-3 sm:grid-cols-2">
               <Link href="/signup" className="inline-flex min-h-12 items-center justify-center rounded-full border px-5 text-[12px] font-black" style={{ borderColor: BORDER }}>新規登録へ</Link>
-              <Link href="/forgot-password" className="inline-flex min-h-12 items-center justify-center rounded-full px-5 text-[12px] font-black" style={{ background: PINK, color: "#fff" }}>再設定メールを送る</Link>
+              <Link href="/forgot-password" className="inline-flex min-h-12 items-center justify-center rounded-full px-5 text-[12px] font-black" style={{ background: PINK, color: DARK }}>再設定メールを送る</Link>
             </div>
           </div>
         )}
@@ -187,7 +187,7 @@ function SuccessResult({ title, description }: { title: string; description: str
       <div className="mx-auto grid h-14 w-14 place-items-center rounded-full text-[26px] font-black" style={{ background: `${PINK}22`, color: PINK }}>✓</div>
       <h1 className="mt-4 text-[24px] font-black">{title}</h1>
       <p className="mt-3 text-[13px] leading-6 opacity-70">{description}</p>
-      <Link href="/login" className="mt-6 inline-flex min-h-12 w-full items-center justify-center rounded-full px-6 text-[13px] font-black" style={{ background: PINK, color: "#fff" }}>ログインへ</Link>
+      <Link href="/login" className="mt-6 inline-flex min-h-12 w-full items-center justify-center rounded-full px-6 text-[13px] font-black" style={{ background: PINK, color: DARK }}>ログインへ</Link>
     </div>
   );
 }

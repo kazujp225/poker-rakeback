@@ -302,7 +302,7 @@ export default function AvailabilityPage() {
                 type="submit"
                 disabled={isSavingSchedule || !editStartDate || !editEndDate}
                 className="mt-4 min-h-11 rounded-full px-6 text-[13px] font-black disabled:opacity-50"
-                style={{ background: PINK, color: "#fff" }}
+                style={{ background: PINK, color: DARK }}
               >
                 {isSavingSchedule ? copy.submitting : copy.save}
               </button>

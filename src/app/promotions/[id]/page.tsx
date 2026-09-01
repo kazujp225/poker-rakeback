@@ -42,7 +42,8 @@ function getKindConfig(kind: Promotion["kind"]) {
       enTitle: "MEMBER BENEFIT.",
       ctaLabel: "ENTRY / 特典に申し込む",
       ctaBg: PINK,
-      ctaFg: "#fff",
+      // 黄色(#FACC15)背景に白文字はコントラスト1.53で読めない。黒系にする。
+      ctaFg: DARK,
     } as const;
   }
   return {
@@ -362,7 +363,7 @@ export default function PromotionDetailPage({
             className="inline-flex h-12 items-center justify-between px-4 font-franklin italic font-black"
             style={{
               background: DARK,
-              color: SURFACE_MUTED,
+              color: TEXT_SECONDARY,
               fontSize: 14,
               letterSpacing: "0.04em",
               minWidth: 240,

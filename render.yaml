@@ -28,3 +28,10 @@ services:
         sync: false
       - key: DIRECT_DATABASE_URL
         sync: false
+      # Supabase: 認証メール（新規登録・パスワード再設定）と
+      # 本人確認書類・プロモ書類・コンテンツ画像のアップロードに必須。
+      # 未設定だと登録メールが送れず、アップロードも全て失敗する。
+      - key: NEXT_PUBLIC_SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false

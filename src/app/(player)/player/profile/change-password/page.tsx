@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { useSession } from "next-auth/react";
 import { requestPlayerPasswordReset } from "@/lib/actions/auth";
-import { BORDER, INK, PINK, headingEn, inputCls } from "@/lib/theme";
+import { BORDER, INK, PINK, headingEn, inputCls, DARK } from "@/lib/theme";
 import { toast } from "@/components/ui/toaster";
 import { useI18n } from "@/lib/i18n";
 
@@ -128,7 +128,7 @@ export default function PlayerChangePasswordPage() {
               type="submit"
               disabled={loading}
               className="w-full min-h-12 rounded-full font-black text-[13px] transition-all disabled:opacity-50"
-              style={{ background: PINK, color: "#fff" }}
+              style={{ background: PINK, color: DARK }}
             >
               {loading ? "送信中..." : "認証メールを送信してパスワードを変更"}
             </button>

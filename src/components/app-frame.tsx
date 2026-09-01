@@ -130,6 +130,11 @@ export function AppFrame({
           <div className="admin-console-bottom-nav-grid" style={{ gridTemplateColumns: `repeat(${tabs.length}, 1fr)` }}>
             {tabs.map((tab) => {
               const active = isRouteActive(pathname, tab.href);
+              // labelEn は英語ロケール以外では label と同じ値になる。
+              // そのまま2段で描くと同じ文字が上下に重複して表示されるため、
+              // 値が異なるときだけ英語ラベルを出す（PC側サイドバーと同じ判定）。
+              const hasSecondaryLabel =
+                tab.labelEn.trim().toLocaleLowerCase() !== tab.label.trim().toLocaleLowerCase();
               return (
                 <Link
                   key={tab.href}
@@ -138,7 +143,11 @@ export function AppFrame({
                   className="admin-console-bottom-nav-link"
                   data-current={active ? "true" : undefined}
                 >
-                  <span className="admin-console-bottom-nav-en">{tab.labelEn}</span>
+                  {hasSecondaryLabel && (
+                    <span className="admin-console-bottom-nav-en" aria-hidden="true">
+                      {tab.labelEn}
+                    </span>
+                  )}
                   <span className="admin-console-bottom-nav-label">{tab.label}</span>
                 </Link>
               );

@@ -815,6 +815,11 @@ export async function getPromoReportData(
     })
   })
 
+  // 達成ボーナス(grant_bonus)は relatedSessionId 付きで作られる(sessions.ts)ため、
+  // レポートに載っているセッションの分は既に record.reward に入っている。
+  // ここで無条件に足すと二重加算になるので、載っているセッション分は除外し、
+  // レポート外のセッションに紐づく分だけを補完する。
+  const listedSessionIds = sessions.map((session) => session.id)
   const achievementRewards = ruleIds.length
     ? await db.pointLedgerEntry.groupBy({
         by: ["playerId"],
@@ -823,6 +828,9 @@ export async function getPromoReportData(
           relatedRuleId: { in: ruleIds },
           entryType: "grant_bonus",
           status: "applied",
+          ...(listedSessionIds.length
+            ? { NOT: { relatedSessionId: { in: listedSessionIds } } }
+            : {}),
         },
         _sum: { pointsDelta: true },
       })

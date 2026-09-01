@@ -587,13 +587,25 @@ export default function ShopDashboardPage() {
                 <span>📋 プレイヤー回答の傾向・お好み</span>
               </div>
               <div className="space-y-1.5 text-[11px]">
-                <div className="flex justify-between items-center">
-                  <span className="text-[#9CA3AF]">よく参加するバイイン:</span>
-                  <span className="font-bold text-yellow-300 bg-yellow-500/10 px-2 py-0.5 rounded">3,400 - 11,000</span>
+                <div className="flex justify-between items-center gap-2">
+                  <span className="text-[#9CA3AF] shrink-0">よく参加するバイイン:</span>
+                  {picked.session.favoriteBuyinRanges.length > 0 ? (
+                    <span className="font-bold text-yellow-300 bg-yellow-500/10 px-2 py-0.5 rounded text-right">
+                      {picked.session.favoriteBuyinRanges.join(", ")}
+                    </span>
+                  ) : (
+                    <span className="text-[#6B7280]">未回答</span>
+                  )}
                 </div>
-                <div className="flex justify-between items-center">
-                  <span className="text-[#9CA3AF]">よく行く地域:</span>
-                  <span className="font-bold text-emerald-300 bg-emerald-500/10 px-2 py-0.5 rounded">台北, マニラ</span>
+                <div className="flex justify-between items-center gap-2">
+                  <span className="text-[#9CA3AF] shrink-0">よく行く地域:</span>
+                  {picked.session.frequentRegions.length > 0 ? (
+                    <span className="font-bold text-emerald-300 bg-emerald-500/10 px-2 py-0.5 rounded text-right">
+                      {picked.session.frequentRegions.join(", ")}
+                    </span>
+                  ) : (
+                    <span className="text-[#6B7280]">未回答</span>
+                  )}
                 </div>
               </div>
             </div>

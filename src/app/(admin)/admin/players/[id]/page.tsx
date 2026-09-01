@@ -10,7 +10,7 @@ import { DataTable, EmptyRow, TBody, TD, TH, THead, TR } from "@/components/ui/t
 import { StageTag } from "@/components/ui/stage-tag";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
-import { FieldLabel, FormRow, Textarea, Input } from "@/components/ui/input";
+import { FieldLabel, FormRow, Textarea, Input, Select } from "@/components/ui/input";
 import { formatJst, formatJstDate, getCountryById } from "@/lib/mock-store/selectors";
 import type { RegistrationStage } from "@/lib/mock-store/types";
 import { approvePromoApplication, rejectPromoApplication } from "@/lib/actions/promo-applications";
@@ -18,6 +18,7 @@ import { createUnapprovedPointAllocation } from "@/lib/actions/points";
 import { grantPointsToPlayer } from "@/lib/actions/grant-points";
 import { updateSessionLog } from "@/lib/actions/sessions";
 import { registerPlayerCard } from "@/lib/actions/player-cards";
+import { getAdminContent } from "@/lib/actions/content";
 import { nanoid } from "nanoid";
 import { buildSessionEndUpdates } from "@/lib/points/calculate";
 import { PlayerPlayTimeSummary } from "@/components/player/player-play-time-summary";
@@ -31,7 +32,14 @@ type PlayerDetail = {
   registrationStage: string;
   lastActiveAt: string | null;
   createdAt: string;
+  onboardingAnswers?: {
+    favoriteBuyinRanges?: string[];
+    frequentRegions?: string[];
+    answeredAt?: string;
+  } | null;
 };
+
+type RoomOption = { id: string; name: string };
 
 type PromoRow = {
   id: string;
@@ -155,6 +163,7 @@ export default function AdminPlayerDetailPage({
 
   const [player, setPlayer] = useState<PlayerDetail | null>(null);
   const [playerCards, setPlayerCards] = useState<any[]>([]);
+  const [rooms, setRooms] = useState<RoomOption[]>([]);
   const [promos, setPromos] = useState<PromoRow[]>([]);
   const [sessions, setSessions] = useState<SessionRow[]>([]);
   const [ledger, setLedger] = useState<LedgerRow[]>([]);
@@ -172,7 +181,8 @@ export default function AdminPlayerDetailPage({
   const [allocations, setAllocations] = useState<any[]>([]);
 
   // 新規未承認ポイントフォームの状態
-  const [promoIdInput, setPromoIdInput] = useState("PROMO-40H");
+  const [promoOptions, setPromoOptions] = useState<{ id: string; title: string }[]>([]);
+  const [promoIdInput, setPromoIdInput] = useState("");
   const [totalPointsInput, setTotalPointsInput] = useState("4000");
   const [requiredHoursInput, setRequiredHoursInput] = useState("40");
   const [pointsPerHourInput, setPointsPerHourInput] = useState("100");
@@ -322,6 +332,45 @@ export default function AdminPlayerDetailPage({
 
   useEffect(() => { fetchData(); }, [fetchData]);
 
+  // 未承認ポイントの対象プロモは実在するIDしか受け付けないため、
+  // 自由入力ではなくDBのプロモ一覧から選ばせる。
+  useEffect(() => {
+    let aborted = false;
+    getAdminContent("all")
+      .then((items) => {
+        if (aborted) return;
+        setPromoOptions(
+          items
+            .filter((item) => item.kind === "promo" && item.status !== "archived")
+            .map((item) => ({ id: item.id, title: item.title })),
+        );
+      })
+      .catch(() => {
+        if (!aborted) setPromoOptions([]);
+      });
+    return () => {
+      aborted = true;
+    };
+  }, []);
+
+  // 店舗一覧はモックストアではなくDBから引く。モックだと本番に存在しない店舗が
+  // 並び、カード番号を保存しても外部キーで必ず失敗する。
+  useEffect(() => {
+    let aborted = false;
+    fetch("/api/rooms/list")
+      .then((res) => (res.ok ? res.json() : { rooms: [] }))
+      .then((data) => {
+        if (aborted) return;
+        setRooms(Array.isArray(data.rooms) ? data.rooms : []);
+      })
+      .catch(() => {
+        if (!aborted) setRooms([]);
+      });
+    return () => {
+      aborted = true;
+    };
+  }, []);
+
   // totalPoints と requiredHours が変わったら pointsPerHour を自動計算
   useEffect(() => {
     const total = parseInt(totalPointsInput, 10);
@@ -341,7 +390,7 @@ export default function AdminPlayerDetailPage({
     const pointsPerHour = parseInt(pointsPerHourInput, 10);
 
     if (!promoIdInput.trim()) {
-      setFormError("プロモーションIDを入力してください");
+      setFormError("対象のプロモーションを選択してください");
       return;
     }
     if (isNaN(totalPoints) || totalPoints <= 0) {
@@ -438,6 +487,13 @@ export default function AdminPlayerDetailPage({
   }
 
   const balance = availableBalance;
+  const surveyAnswers = player.onboardingAnswers ?? null;
+  const surveyBuyinRanges = Array.isArray(surveyAnswers?.favoriteBuyinRanges)
+    ? surveyAnswers.favoriteBuyinRanges
+    : [];
+  const surveyRegions = Array.isArray(surveyAnswers?.frequentRegions)
+    ? surveyAnswers.frequentRegions
+    : [];
   const pendingPts = ledger
     .filter((e) => e.status === "pending" && e.entryType === "grant")
     .reduce((sum, e) => sum + e.pointsDelta, 0);
@@ -445,7 +501,7 @@ export default function AdminPlayerDetailPage({
     ...new Set([
       ...playerCards
         .filter((card) => card.cardNumber)
-        .map((card) => state.rooms.find((room) => room.id === card.roomId)?.name)
+        .map((card) => rooms.find((room) => room.id === card.roomId)?.name)
         .filter((name): name is string => Boolean(name)),
       ...sessions.map((session) => session.roomName),
       ...promos.flatMap((promo) =>
@@ -453,7 +509,7 @@ export default function AdminPlayerDetailPage({
           .filter((approval) => approval.shopStatus === "approved")
           .map(
             (approval) =>
-              state.rooms.find((room) => room.id === approval.roomId)?.name,
+              rooms.find((room) => room.id === approval.roomId)?.name,
           )
           .filter((name): name is string => Boolean(name)),
       ),
@@ -554,21 +610,29 @@ export default function AdminPlayerDetailPage({
               <div className="bg-white/5 p-3 rounded-xl border border-white/10">
                 <span className="text-gray-400 block font-bold mb-1.5">よく参加するバイイン帯</span>
                 <div className="flex flex-wrap gap-1.5">
-                  {((player as any).favoriteBuyinRanges ?? ["3,400 - 11,000"]).map((b: string) => (
-                    <span key={b} className="rounded-full bg-yellow-400/20 text-yellow-300 border border-yellow-400/40 px-3 py-1 text-[11px] font-extrabold">
-                      {b}
-                    </span>
-                  ))}
+                  {surveyBuyinRanges.length === 0 ? (
+                    <span className="text-[11px] text-gray-500">未回答</span>
+                  ) : (
+                    surveyBuyinRanges.map((b) => (
+                      <span key={b} className="rounded-full bg-yellow-400/20 text-yellow-300 border border-yellow-400/40 px-3 py-1 text-[11px] font-extrabold">
+                        {b}
+                      </span>
+                    ))
+                  )}
                 </div>
               </div>
               <div className="bg-white/5 p-3 rounded-xl border border-white/10">
                 <span className="text-gray-400 block font-bold mb-1.5">よく行く地域</span>
                 <div className="flex flex-wrap gap-1.5">
-                  {((player as any).frequentRegions ?? ["台北", "マニラ"]).map((r: string) => (
-                    <span key={r} className="rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 px-3 py-1 text-[11px] font-extrabold">
-                      {r}
-                    </span>
-                  ))}
+                  {surveyRegions.length === 0 ? (
+                    <span className="text-[11px] text-gray-500">未回答</span>
+                  ) : (
+                    surveyRegions.map((r) => (
+                      <span key={r} className="rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 px-3 py-1 text-[11px] font-extrabold">
+                        {r}
+                      </span>
+                    ))
+                  )}
                 </div>
               </div>
             </dd>
@@ -675,7 +739,8 @@ export default function AdminPlayerDetailPage({
             </TR>
           </THead>
           <TBody>
-            {state.rooms.map((room) => {
+            {rooms.length === 0 && <EmptyRow colSpan={5}>登録されている店舗がありません</EmptyRow>}
+            {rooms.map((room) => {
               const card = playerCards.find((c) => c.roomId === room.id);
               return (
                 <PlayerCardEditRow
@@ -858,7 +923,7 @@ export default function AdminPlayerDetailPage({
           <DataTable>
             <THead>
               <TR>
-                <TH>プロモID</TH>
+                <TH>プロモーション</TH>
                 <TH className="text-right">付与pt</TH>
                 <TH className="text-right hidden sm:table-cell">必要時間</TH>
                 <TH className="text-right hidden sm:table-cell">消化時間</TH>
@@ -871,7 +936,11 @@ export default function AdminPlayerDetailPage({
               {allocations.length === 0 && <EmptyRow colSpan={7}>付与済みの未承認ポイントはありません</EmptyRow>}
               {allocations.map((a) => (
                 <TR key={a.id}>
-                  <TD className="font-mono">{a.promotionId}</TD>
+                  <TD>
+                    {promoOptions.find((option) => option.id === a.promotionId)?.title ?? (
+                      <span className="font-mono text-[11px] text-[#9CA3AF]">{a.promotionId}</span>
+                    )}
+                  </TD>
                   <TD className="text-right tabular-nums">{a.totalPoints.toLocaleString()}</TD>
                   <TD className="text-right tabular-nums hidden sm:table-cell">{a.requiredHours}h</TD>
                   <TD className="text-right tabular-nums hidden sm:table-cell">{a.completedHours}h</TD>
@@ -904,13 +973,21 @@ export default function AdminPlayerDetailPage({
             )}
             <form onSubmit={handleGrantUnapprovedPoints}>
               <FormRow>
-                <FieldLabel required>プロモーションID</FieldLabel>
-                <Input
+                <FieldLabel required>対象プロモーション</FieldLabel>
+                <Select
                   value={promoIdInput}
                   onChange={(e) => setPromoIdInput(e.target.value)}
-                  placeholder="例: PROMO-40H"
                   required
-                />
+                >
+                  <option value="">
+                    {promoOptions.length === 0 ? "選択できるプロモーションがありません" : "選択してください"}
+                  </option>
+                  {promoOptions.map((option) => (
+                    <option key={option.id} value={option.id}>
+                      {option.title}
+                    </option>
+                  ))}
+                </Select>
               </FormRow>
               <FormRow>
                 <FieldLabel required>付与ポイント (pt)</FieldLabel>

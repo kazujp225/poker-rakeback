@@ -286,7 +286,35 @@ describe("Credentials authorize database users", () => {
     ["空", { "cf-connecting-ip": "" }],
     ["invalid", { "cf-connecting-ip": "not-an-ip" }],
     ["複数", { "cf-connecting-ip": "203.0.113.1, 203.0.113.2" }],
-  ])("productionの%s CFはvalid XFFがあってもpassword transaction前に閉じる", async (_case, headers) => {
+  ])(
+    "productionの%s CFはXFF末尾のIPで認証を続行する（Cloudflare非経由の本番でログイン不能にしない）",
+    async (_case, headers) => {
+      const authorize = await loadAuthorize("production", "false")
+      const actual = await vi.importActual<
+        typeof import("@/lib/auth/password-attempt")
+      >("@/lib/auth/password-attempt")
+      parseTrustedClientIpMock.mockImplementation(actual.parseTrustedClientIp)
+      authenticatePasswordAttemptMock.mockResolvedValue(null)
+
+      await expect(
+        authorize(
+          { email: "normal@example.com", password: "password" },
+          new Request("https://example.com/api/auth/callback/credentials", {
+            headers: {
+              ...headers,
+              "x-forwarded-for": "198.51.100.20",
+            },
+          }),
+        ),
+      ).resolves.toBeNull()
+
+      expect(authenticatePasswordAttemptMock).toHaveBeenCalledWith(
+        expect.objectContaining({ ip: "198.51.100.20" }),
+      )
+    },
+  )
+
+  test("productionでプロキシ由来ヘッダが皆無ならpassword transaction前に閉じる", async () => {
     const authorize = await loadAuthorize("production", "false")
     const actual = await vi.importActual<
       typeof import("@/lib/auth/password-attempt")
@@ -296,16 +324,33 @@ describe("Credentials authorize database users", () => {
     await expect(
       authorize(
         { email: "normal@example.com", password: "password" },
-        new Request("https://example.com/api/auth/callback/credentials", {
-          headers: {
-            ...headers,
-            "x-forwarded-for": "198.51.100.20",
-          },
-        }),
+        new Request("https://example.com/api/auth/callback/credentials"),
       ),
     ).resolves.toBeNull()
 
     expect(authenticatePasswordAttemptMock).not.toHaveBeenCalled()
+  })
+
+  test("productionでクライアントが偽装したXFF先頭ではなく末尾のIPを使う", async () => {
+    const authorize = await loadAuthorize("production", "false")
+    const actual = await vi.importActual<
+      typeof import("@/lib/auth/password-attempt")
+    >("@/lib/auth/password-attempt")
+    parseTrustedClientIpMock.mockImplementation(actual.parseTrustedClientIp)
+    authenticatePasswordAttemptMock.mockResolvedValue(null)
+
+    await expect(
+      authorize(
+        { email: "normal@example.com", password: "password" },
+        new Request("https://example.com/api/auth/callback/credentials", {
+          headers: { "x-forwarded-for": "1.1.1.1, 203.0.113.9" },
+        }),
+      ),
+    ).resolves.toBeNull()
+
+    expect(authenticatePasswordAttemptMock).toHaveBeenCalledWith(
+      expect.objectContaining({ ip: "203.0.113.9" }),
+    )
   })
 
   test.each(databaseUsers)(

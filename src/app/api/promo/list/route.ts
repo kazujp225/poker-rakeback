@@ -1,15 +1,27 @@
-import { NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 import { requireAdmin } from "@/lib/auth/require-role";
 import { db } from "@/lib/db";
 import { createPromoDocumentUrlMap } from "@/lib/promo/document-urls";
 import { dashboardApiErrorStatus } from "@/lib/admin/dashboard-data";
 import { MAX_PAGE_SIZE } from "@/lib/api/pagination";
 
-export async function GET() {
+const ADMIN_STATUSES = ["pending", "approved", "rejected"] as const;
+
+export async function GET(request: NextRequest) {
   try {
     await requireAdmin();
-    const [rows, promotions] = await Promise.all([
+    // ステータスの絞り込みはサーバー側で行う。全件から最新100件だけを返して
+    // クライアントで絞り込むと、承認済み/却下済みが100件を超えた時点で
+    // 古い「承認待ち」がキューから消え、永久に承認できなくなる。
+    const statusParam = request.nextUrl.searchParams.get("status");
+    const adminStatus = (ADMIN_STATUSES as readonly string[]).includes(statusParam ?? "")
+      ? (statusParam as (typeof ADMIN_STATUSES)[number])
+      : null;
+    const where = adminStatus ? { adminStatus } : undefined;
+    const [total, rows, promotions] = await Promise.all([
+      db.promoApplication.count({ where }),
       db.promoApplication.findMany({
+        where,
         take: MAX_PAGE_SIZE,
         include: {
           player: { select: { screenName: true, realNameAlpha: true, email: true } },
@@ -111,7 +123,13 @@ export async function GET() {
       createdAt: promotion.createdAt.toISOString(),
     }));
 
-    return NextResponse.json({ records, promotions: promotionRecords });
+    return NextResponse.json({
+      records,
+      promotions: promotionRecords,
+      total,
+      // take で切られた分があるかどうか。UI側で「先頭N件のみ表示」を出すために返す。
+      hasMore: total > records.length,
+    });
   } catch (error) {
     return NextResponse.json(
       { error: "特典申込一覧の取得に失敗しました" },

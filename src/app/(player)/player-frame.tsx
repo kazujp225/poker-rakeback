@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useAuth } from "@/lib/hooks/use-auth";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { INK, PINK, BORDER } from "@/lib/theme";
+import { INK, PINK, BORDER, DARK } from "@/lib/theme";
 import { AppFrame, UnauthenticatedMessage } from "@/components/app-frame";
 import { useI18n } from "@/lib/i18n";
 import { getActiveSession } from "@/lib/actions/sessions";
@@ -124,7 +124,7 @@ export function PlayerFrame({ children }: { children: React.ReactNode }) {
               className="flex min-h-10 shrink-0 items-center justify-center gap-2 px-4 text-[11px] font-black tabular-nums"
               aria-label={`${activeSession.status === "on_break" ? "休憩中" : "稼働中"} ${formatElapsed(activeSession.startedAt, now)}。稼働画面を開く`}
             >
-              <span className="rounded-full px-2 py-0.5 text-[9px] tracking-[0.12em]" style={{ background: PINK, color: "#fff" }}>
+              <span className="rounded-full px-2 py-0.5 text-[9px] tracking-[0.12em]" style={{ background: PINK, color: DARK }}>
                 {activeSession.status === "on_break" ? "BREAK" : "ACTIVE"}
               </span>
               <span>{formatElapsed(activeSession.startedAt, now)}</span>

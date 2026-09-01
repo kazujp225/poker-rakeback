@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { PageContainer, PageHeader } from "@/components/ui/page";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -32,12 +32,10 @@ const statusLabel: Record<string, string> = {
   active: "稼働中", on_break: "休憩中", completed: "完了", force_closed: "強制終了",
 };
 
-function jstDateBoundary(value: string, endOfDay = false): number {
-  return new Date(`${value}T${endOfDay ? "23:59:59.999" : "00:00:00.000"}+09:00`).getTime();
-}
-
 export default function ShopSessionsPage() {
-  const [allSessions, setAllSessions] = useState<SessionRow[]>([]);
+  const [sessions, setSessions] = useState<SessionRow[]>([]);
+  const [total, setTotal] = useState(0);
+  const [hasMore, setHasMore] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState("all");
@@ -54,29 +52,31 @@ export default function ShopSessionsPage() {
     if (value && dateFrom && value < dateFrom) setDateFrom(value);
   }
 
+  // 絞り込みはサーバー側で行う。直近100件だけを取って画面で絞ると、
+  // 過去の期間を指定したときに常に0件になってしまう。
   const fetchSessions = useCallback(() => {
     setLoading(true);
     setLoadError(null);
-    fetchJson<{ sessions?: SessionRow[] }>("/api/sessions/shop-list")
-      .then((data) => { if (data?.sessions) setAllSessions(data.sessions); })
+    const params = new URLSearchParams();
+    if (statusFilter !== "all") params.set("status", statusFilter);
+    if (dateFrom) params.set("from", dateFrom);
+    if (dateTo) params.set("to", dateTo);
+    const query = params.toString();
+    fetchJson<{ sessions?: SessionRow[]; total?: number; hasMore?: boolean }>(
+      `/api/sessions/shop-list${query ? `?${query}` : ""}`,
+    )
+      .then((data) => {
+        setSessions(data?.sessions ?? []);
+        setTotal(data?.total ?? data?.sessions?.length ?? 0);
+        setHasMore(Boolean(data?.hasMore));
+      })
       .catch((error: unknown) => {
         setLoadError(error instanceof Error ? error.message : "読み込みに失敗しました");
       })
       .finally(() => setLoading(false));
-  }, []);
+  }, [statusFilter, dateFrom, dateTo]);
 
   useEffect(() => { fetchSessions(); }, [fetchSessions]);
-
-  const filtered = useMemo(() => {
-    return allSessions
-      .filter((s) => statusFilter === "all" || s.status === statusFilter)
-      .filter((s) => {
-        const startedAt = new Date(s.startedAt).getTime();
-        if (dateFrom && startedAt < jstDateBoundary(dateFrom)) return false;
-        if (dateTo && startedAt > jstDateBoundary(dateTo, true)) return false;
-        return true;
-      });
-  }, [allSessions, statusFilter, dateFrom, dateTo]);
 
   return (
     <PageContainer className="mx-auto w-full max-w-[1200px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
@@ -126,6 +126,13 @@ export default function ShopSessionsPage() {
         <LoadErrorBanner message={loadError} onRetry={fetchSessions} disabled={loading} />
       )}
 
+      {!loading && !loadError && (
+        <p className="mb-3 text-[12px] text-[#9CA3AF]">
+          該当 {total.toLocaleString()} 件
+          {hasMore && `（新しい順に ${sessions.length} 件を表示しています。期間を絞り込んでください）`}
+        </p>
+      )}
+
       {loading ? (
         <p className="text-[13px] text-[#6B7280] py-8 text-center">読み込み中...</p>
       ) : (
@@ -141,8 +148,8 @@ export default function ShopSessionsPage() {
             </TR>
           </THead>
           <TBody>
-            {filtered.length === 0 && <EmptyRow colSpan={6}>該当するセッションがありません</EmptyRow>}
-            {filtered.map((s) => (
+            {sessions.length === 0 && <EmptyRow colSpan={6}>該当するセッションがありません</EmptyRow>}
+            {sessions.map((s) => (
               <TR key={s.id}>
                 <TD>
                   <div className="font-bold">{s.playerName}</div>

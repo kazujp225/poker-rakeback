@@ -72,6 +72,10 @@ const DEMO_ACCOUNTS: Record<DemoRole, { name: string; email: string }[]> = {
   ],
 };
 
+// デモアカウントは本番DBに存在せず、あってもログインを拒否される。
+// 開発環境でのみ表示する。
+const SHOW_DEMO_ACCOUNTS = process.env.NODE_ENV !== "production";
+
 export default function SignupPage() {
   const { locale, t } = useI18n();
   const [demoRole, setDemoRole] = useState<DemoRole>("player");
@@ -223,24 +227,6 @@ export default function SignupPage() {
             <div className="mt-5 grid gap-3 sm:grid-cols-2">
               <button
                 type="button"
-                onClick={async () => {
-                  setLoading(true);
-                  try {
-                    await signIn("credentials", {
-                      email: values.email,
-                      password: values.password,
-                      redirect: false,
-                    });
-                  } catch {}
-                  router.push("/onboarding");
-                }}
-                className="min-h-12 rounded-full px-5 text-[13px] font-black focus-visible:outline-none focus-visible:ring-2 sm:col-span-2 shadow-xl transition-all hover:scale-102"
-                style={{ background: "#FACC15", color: "#000" }}
-              >
-                メール認証を完了してそのままログイン（初期設定・アンケートへ） →
-              </button>
-              <button
-                type="button"
                 disabled={loading}
                 onClick={() => void requestVerification()}
                 className="min-h-12 rounded-full border px-5 text-[12px] font-black focus-visible:outline-none focus-visible:ring-2 disabled:opacity-50"
@@ -365,77 +351,87 @@ export default function SignupPage() {
           </div>
         </form>
 
-        {/* ─── テスト用アカウントワンタップ選択UI (スクショ完全同一UI) ─── */}
-        <div className="mt-8 mb-6 border-t pt-6 border-white/10">
-          <div className="mb-3 text-[11px] font-bold text-yellow-400">
-            タップで即自動入力・テストアカウント（パスワード: password123）
-          </div>
-          <div className="mb-3 flex gap-2">
-            {ROLE_OPTIONS.map((opt) => (
-              <button
-                key={opt.value}
-                type="button"
-                onClick={() => setDemoRole(opt.value)}
-                className="flex-1 rounded-full border py-2.5 text-center transition-all shadow"
-                style={{
-                  borderColor: demoRole === opt.value ? "#FACC15" : "rgba(255,255,255,0.1)",
-                  background: demoRole === opt.value ? SURFACE_SECONDARY : "rgba(20,23,28,0.6)",
-                  color: demoRole === opt.value ? "#fff" : INK,
-                }}
-              >
-                <div className="text-[12px] font-black">{opt.labelEn}</div>
-                <div className="mt-0.5 text-[10px] opacity-60">{opt.labelEn}</div>
-              </button>
-            ))}
-          </div>
+        {SHOW_DEMO_ACCOUNTS && (
+          <>
+          {/* ─── テスト用アカウントワンタップ選択UI (スクショ完全同一UI) ─── */}
+          <div className="mt-8 mb-6 border-t pt-6 border-white/10">
+            <div className="mb-3 text-[11px] font-bold text-yellow-400">
+              タップで即自動入力・テストアカウント（パスワード: password123）
+            </div>
+            <div className="mb-3 flex gap-2">
+              {ROLE_OPTIONS.map((opt) => (
+                <button
+                  key={opt.value}
+                  type="button"
+                  onClick={() => setDemoRole(opt.value)}
+                  className="flex-1 rounded-full border py-2.5 text-center transition-all shadow"
+                  style={{
+                    borderColor: demoRole === opt.value ? "#FACC15" : "rgba(255,255,255,0.1)",
+                    background: demoRole === opt.value ? SURFACE_SECONDARY : "rgba(20,23,28,0.6)",
+                    color: demoRole === opt.value ? "#fff" : INK,
+                  }}
+                >
+                  <div className="text-[12px] font-black">{opt.labelEn}</div>
+                  <div className="mt-0.5 text-[10px] opacity-60">{opt.labelEn}</div>
+                </button>
+              ))}
+            </div>
 
-          <div className="space-y-2">
-            {DEMO_ACCOUNTS[demoRole].map((account) => (
-              <button
-                key={account.email}
-                type="button"
-                onClick={async () => {
-                  updateField("screenName", account.name);
-                  updateField("email", account.email);
-                  updateField("password", "password123");
-                  updateField("passwordConfirmation", "password123");
+            <div className="space-y-2">
+              {DEMO_ACCOUNTS[demoRole].map((account) => (
+                <button
+                  key={account.email}
+                  type="button"
+                  onClick={async () => {
+                    updateField("screenName", account.name);
+                    updateField("email", account.email);
+                    updateField("password", "password123");
+                    updateField("passwordConfirmation", "password123");
 
-                  try {
-                    await signIn("credentials", {
+                    const signInResult = await signIn("credentials", {
                       email: account.email,
                       password: "password123",
                       redirect: false,
-                    });
-                  } catch {}
+                    }).catch(() => null);
 
-                  // プレイヤーのみチュートリアルへ、それ以外は直接ダッシュボードへ
-                  if (demoRole === "player") {
-                    toast(`認証完了済みアカウント「${account.name}」でログイン・チュートリアルへ移動します`, "success");
-                    router.push("/onboarding");
-                  } else if (demoRole === "shop_staff") {
-                    toast(`「${account.name}」でログインしました`, "success");
-                    router.push("/shop/dashboard");
-                  } else {
-                    toast(`「${account.name}」でログインしました`, "success");
-                    router.push("/admin/dashboard");
-                  }
-                }}
-                className="w-full rounded-[6px] border p-3.5 text-left transition-all hover:border-yellow-400/60 hover:bg-white/5 active:scale-99 flex items-center justify-between"
-                style={{ borderColor: "rgba(255,255,255,0.12)", background: "rgba(26,29,36,0.6)" }}
-              >
-                <div>
-                  <div className="truncate text-[13px] font-black text-white">{account.name}</div>
-                  <div className="mt-0.5 truncate text-[11px] font-mono text-gray-400">
-                    {account.email}
+                    if (!signInResult || signInResult.error) {
+                      toast(
+                        `「${account.name}」でログインできませんでした。開発用のシードデータを投入してください`,
+                        "danger",
+                      );
+                      return;
+                    }
+
+                    // プレイヤーのみチュートリアルへ、それ以外は直接ダッシュボードへ
+                    if (demoRole === "player") {
+                      toast(`「${account.name}」でログイン・チュートリアルへ移動します`, "success");
+                      router.push("/onboarding");
+                    } else if (demoRole === "shop_staff") {
+                      toast(`「${account.name}」でログインしました`, "success");
+                      router.push("/shop/dashboard");
+                    } else {
+                      toast(`「${account.name}」でログインしました`, "success");
+                      router.push("/admin/dashboard");
+                    }
+                  }}
+                  className="w-full rounded-[6px] border p-3.5 text-left transition-all hover:border-yellow-400/60 hover:bg-white/5 active:scale-99 flex items-center justify-between"
+                  style={{ borderColor: "rgba(255,255,255,0.12)", background: "rgba(26,29,36,0.6)" }}
+                >
+                  <div>
+                    <div className="truncate text-[13px] font-black text-white">{account.name}</div>
+                    <div className="mt-0.5 truncate text-[11px] font-mono text-gray-400">
+                      {account.email}
+                    </div>
                   </div>
-                </div>
-                <div className="text-[10px] font-extrabold text-yellow-400 border border-yellow-400/40 bg-yellow-400/10 px-2.5 py-1 rounded-full shrink-0">
-                  {demoRole === "player" ? "即チュートリアルへ ›" : "ログインしてダッシュボードへ ›"}
-                </div>
-              </button>
-            ))}
+                  <div className="text-[10px] font-extrabold text-yellow-400 border border-yellow-400/40 bg-yellow-400/10 px-2.5 py-1 rounded-full shrink-0">
+                    {demoRole === "player" ? "即チュートリアルへ ›" : "ログインしてダッシュボードへ ›"}
+                  </div>
+                </button>
+              ))}
+            </div>
           </div>
-        </div>
+          </>
+        )}
 
         {/* Login CTA */}
         <div

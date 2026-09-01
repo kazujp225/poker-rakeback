@@ -1,4 +1,5 @@
 import {
+  DARK,
   INK,
   PINK,
   SEMANTIC_TONE_STYLES,
@@ -12,7 +13,8 @@ const DEFAULT_STYLE = { bg: "rgba(255,255,255,0.05)", fg: INK } as const;
 const LEGACY_STATUS_STYLES: Readonly<Record<string, { bg: string; fg: string }>> = {
   applied: { bg: "#00963c", fg: "#fff" },
   pending: { bg: SURFACE_MUTED, fg: INK },
-  approved: { bg: PINK, fg: "#fff" },
+  // 黄色(#FACC15)に白文字はコントラスト1.53で読めないため黒系にする
+  approved: { bg: PINK, fg: DARK },
   rejected: { bg: "#c4233b", fg: "#fff" },
   requested: { bg: SURFACE_MUTED, fg: INK },
   completed: { bg: "#00963c", fg: "#fff" },

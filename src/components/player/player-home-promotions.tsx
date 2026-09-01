@@ -7,7 +7,7 @@ import { PlayerRoomScroller } from "@/components/player/player-room-scroller";
 import { useI18n } from "@/lib/i18n";
 import { useMockStore } from "@/lib/mock-store/provider";
 import type { Promotion } from "@/lib/mock-store/types";
-import { BORDER, INK, PINK, SURFACE_MUTED, headingEn, DARK } from "@/lib/theme";
+import { BORDER, INK, PINK, SURFACE_MUTED, headingEn, DARK, TEXT_SECONDARY } from "@/lib/theme";
 
 // プレイヤーホームの表示枠は管理者が編集・追加できるマスタ（/api/content/sections）。
 // hero(最上部)は別枠として上部に出すため、名前付きセクションからは除外する。
@@ -90,7 +90,7 @@ function ContentImage({
     return (
       <div
         className="flex h-full items-center justify-center px-6 text-center"
-        style={{ background: "#181C22", color: SURFACE_MUTED }}
+        style={{ background: "#181C22", color: TEXT_SECONDARY }}
       >
         <span className="max-w-full break-words text-[18px] font-black leading-7">{fallback}</span>
       </div>
@@ -226,7 +226,7 @@ function AdvertisementCard({
         >
           <span
             className="max-w-full break-words text-center text-[22px]"
-            style={{ ...headingEn, color: SURFACE_MUTED }}
+            style={{ ...headingEn, color: TEXT_SECONDARY }}
           >
             {advertisement.sponsorName || "ADVERTISEMENT"}
           </span>
@@ -338,21 +338,16 @@ export function PlayerHomePromotions() {
     return () => controller.abort();
   }, [playerId]);
 
+  // 表示するのは公開済みの実データ(DB)だけにする。
+  // モックストアのシード特典を混ぜると、本番で「マニラ春キャンペーン 2026」等の
+  // 架空の特典が実コンテンツとして並び、開いても申し込めない行き止まりになる。
+  // 取得失敗時も同様で、ダミーを出すと障害が「特典が出ている」ように見えてしまう。
   const activeContent = useMemo(() => {
     const fetched = publishedItems ?? [];
-    if (fetched.length === 0) {
-      // DBにデータがない場合はモックの会員限定特典アイテムを全て表示
-      return state.promotions;
-    }
-    const publishedIds = new Set(fetched.map((item) => item.id));
-    const fallback = state.promotions.filter(
-      (item) => item.status === "active" && !publishedIds.has(item.id),
-    );
-
-    return [...fetched, ...fallback].sort(
+    return [...fetched].sort(
       (a, b) => (a.sortOrder ?? Number.MAX_SAFE_INTEGER) - (b.sortOrder ?? Number.MAX_SAFE_INTEGER),
     );
-  }, [publishedItems, state.promotions]);
+  }, [publishedItems]);
 
   const favoriteIdSet = useMemo(() => new Set(favoritePromotionIds), [favoritePromotionIds]);
   const appliedIdSet = useMemo(() => new Set(appliedPromotionIds), [appliedPromotionIds]);

@@ -8,7 +8,7 @@ import { toast } from "@/components/ui/toaster";
 import { Modal } from "@/components/ui/modal";
 import { useMockStore } from "@/lib/mock-store/provider";
 import type { Promotion } from "@/lib/mock-store/types";
-import { BORDER, INK, PINK, SURFACE_MUTED, headingEn, inputCls } from "@/lib/theme";
+import { BORDER, INK, PINK, SURFACE_MUTED, headingEn, inputCls, DARK } from "@/lib/theme";
 import { validateImageFile } from "@/lib/utils/file-validation";
 import { zAlphaUpper, zIsoDate } from "@/lib/validations/common";
 
@@ -55,6 +55,13 @@ export default function PromotionApplyPage({
   const [existing, setExisting] = useState<ExistingApplication | null | undefined>(undefined);
   const [loadFailed, setLoadFailed] = useState(false);
   const [countryId, setCountryId] = useState("");
+  // 訪問予定国はDBの実データから引く。モックストアのシード定数を使うと、
+  // DBに存在しない国(台湾・中国など)が選択肢に並び、送信時にサーバー側の
+  // 実在チェックで 400「訪問予定国が見つかりません」になる。逆に管理画面から
+  // 追加した国(cuid採番)は選択肢に出てこない。
+  const [countries, setCountries] = useState<
+    Array<{ id: string; name: string; status: string }>
+  >([]);
   const [realName, setRealName] = useState("");
   const [visitStart, setVisitStart] = useState("");
   const [visitEnd, setVisitEnd] = useState("");
@@ -71,6 +78,23 @@ export default function PromotionApplyPage({
   useEffect(() => {
     if (player?.realNameAlpha) setRealName(player.realNameAlpha);
   }, [player?.realNameAlpha]);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/countries/list", { cache: "no-store" })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data) => {
+        if (cancelled || !data?.countries) return;
+        setCountries(data.countries);
+      })
+      .catch(() => {
+        // 取得できないときは選択肢を空のままにする。
+        // 実在しない国を並べて送信時に必ず失敗させるより、原因が分かる方が良い。
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -111,9 +135,9 @@ export default function PromotionApplyPage({
     }
     const firstTargetCountryId = promotion.targetRooms?.[0]?.countryId;
     const inferredCountryId = findPromotionCountryId(promotion, state.rooms);
-    const firstCountryId = state.countries.find((country) => country.status === "active")?.id;
+    const firstCountryId = countries.find((country) => country.status === "active")?.id;
     setCountryId(firstTargetCountryId ?? inferredCountryId ?? firstCountryId ?? "");
-  }, [countryId, promotion, state.countries, state.rooms]);
+  }, [countries, countryId, promotion, state.rooms]);
 
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
@@ -260,7 +284,7 @@ export default function PromotionApplyPage({
           <Link
             href="/player/home"
             className="mt-5 inline-flex h-11 items-center rounded-full px-5 text-[12px] font-black"
-            style={{ background: PINK, color: "#fff" }}
+            style={{ background: PINK, color: DARK }}
           >
             ホームで適用状況を見る
           </Link>
@@ -331,7 +355,7 @@ export default function PromotionApplyPage({
             value={countryId}
             onChange={(event) => setCountryId(event.target.value)}
           >
-            {state.countries
+            {countries
               .filter(
                 (country) =>
                   country.status === "active" &&
@@ -409,7 +433,7 @@ export default function PromotionApplyPage({
           type="submit"
           disabled={submitting}
           className="flex h-13 w-full items-center justify-center rounded-full text-[14px] font-black tracking-[0.08em] disabled:opacity-50"
-          style={{ background: PINK, color: "#fff" }}
+          style={{ background: PINK, color: DARK }}
         >
           {submitting ? "送信中..." : "この特典に申し込む"}
         </button>
@@ -424,7 +448,7 @@ export default function PromotionApplyPage({
             type="button"
             onClick={closeSuccessDialog}
             className="flex min-h-11 w-full items-center justify-center rounded-full px-6 text-[13px] font-black sm:w-auto"
-            style={{ background: PINK, color: "#fff" }}
+            style={{ background: PINK, color: DARK }}
           >
             ホームで申込状況を見る
           </button>

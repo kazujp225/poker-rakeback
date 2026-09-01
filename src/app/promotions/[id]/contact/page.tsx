@@ -4,7 +4,7 @@ import Link from "next/link";
 import { use, useEffect, useState, useTransition } from "react";
 import { useSession } from "next-auth/react";
 import { submitContact } from "@/lib/actions/contact";
-import { BORDER, INK, PINK, inputCls } from "@/lib/theme";
+import { BORDER, INK, PINK, inputCls, DARK } from "@/lib/theme";
 
 export default function PromotionContactPage({
   params,
@@ -79,7 +79,7 @@ export default function PromotionContactPage({
             </div>
             <h2 className="mt-4 text-[20px] font-black">お問い合わせを受け付けました</h2>
             <p className="mt-2 text-[13px] opacity-65">担当者からの連絡をお待ちください。</p>
-            <Link href={`/promotions/${id}`} className="mt-6 inline-flex min-h-11 items-center rounded-full px-6 text-[13px] font-black" style={{ background: PINK, color: "#fff" }}>
+            <Link href={`/promotions/${id}`} className="mt-6 inline-flex min-h-11 items-center rounded-full px-6 text-[13px] font-black" style={{ background: PINK, color: DARK }}>
               広告詳細へ戻る
             </Link>
           </section>
@@ -95,7 +95,7 @@ export default function PromotionContactPage({
               <textarea id="contact-message" value={message} onChange={(event) => setMessage(event.target.value)} rows={7} minLength={10} maxLength={2000} className={inputCls} style={{ borderColor: error ? "#dc1e32" : BORDER, background: "transparent", color: INK, resize: "vertical" }} required aria-describedby={error ? "contact-error" : undefined} />
             </ContactField>
             {error && <p id="contact-error" className="text-[12px] font-bold text-[#ff7180]" role="alert">{error}</p>}
-            <button type="submit" disabled={isPending} className="min-h-12 w-full rounded-full px-6 text-[14px] font-black disabled:opacity-50" style={{ background: PINK, color: "#fff" }}>
+            <button type="submit" disabled={isPending} className="min-h-12 w-full rounded-full px-6 text-[14px] font-black disabled:opacity-50" style={{ background: PINK, color: DARK }}>
               {isPending ? "送信中..." : "送信する"}
             </button>
           </form>

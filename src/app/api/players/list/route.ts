@@ -10,11 +10,24 @@ export async function GET(request: NextRequest) {
     await requireAdmin();
     const now = new Date();
     const { take, cursor } = parsePageParams(request);
+    // 検索はサーバー側で行う。1ページ目(既定50件)だけをクライアントで絞り込むと、
+    // 51人目以降のプレイヤーが検索しても永久にヒットしない（静かな欠落）。
+    const keyword = (request.nextUrl.searchParams.get("q") ?? "").trim();
+    const where = keyword
+      ? {
+          OR: [
+            { screenName: { contains: keyword, mode: "insensitive" as const } },
+            { realNameAlpha: { contains: keyword, mode: "insensitive" as const } },
+            { email: { contains: keyword, mode: "insensitive" as const } },
+          ],
+        }
+      : undefined;
     // 全件取得はデータ量に比例して応答とメモリが増える。
     // 累計稼働は groupBy、残高は表示中の行だけ計算する。
     const [total, rows] = await Promise.all([
-      db.player.count(),
+      db.player.count({ where }),
       db.player.findMany({
+      where,
       take: take + 1,
       ...cursorArgs(cursor),
       select: {

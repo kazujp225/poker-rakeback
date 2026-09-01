@@ -9,7 +9,13 @@ import { FieldLabel, FormRow, Input, Select } from "@/components/ui/input";
 import { toast } from "@/components/ui/toaster";
 import { Alert } from "@/components/ui/alert";
 import { DataTable, EmptyRow, TBody, TD, TH, THead, TR } from "@/components/ui/table";
-import { createShopStaff, getShopStaffs } from "@/lib/actions/staff";
+import {
+  createShopStaff,
+  getShopStaffs,
+  reactivateStaff,
+  resetStaffPassword,
+  suspendStaff,
+} from "@/lib/actions/staff";
 import { getRooms } from "@/lib/actions/master";
 import {
   createShopStaffDataLoader,
@@ -53,6 +59,8 @@ export default function AdminShopStaffsPage() {
     password: string;
     roomName: string;
   } | null>(null);
+  const [busyStaffId, setBusyStaffId] = useState<string | null>(null);
+  const [resetTarget, setResetTarget] = useState<StaffRow | null>(null);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -108,6 +116,47 @@ export default function AdminShopStaffsPage() {
     } finally {
       creatingRef.current = false;
       if (mountedRef.current) setCreating(false);
+    }
+  }
+
+  async function handleResetPassword(staff: StaffRow) {
+    setBusyStaffId(staff.id);
+    try {
+      const result = await resetStaffPassword(staff.id);
+      if (!mountedRef.current) return;
+      if (!result.success) {
+        toast(result.error, "danger");
+        return;
+      }
+      setResetTarget(null);
+      setGenerated({
+        email: staff.email,
+        password: result.data.newPassword,
+        roomName: staff.room?.name ?? "",
+      });
+      toast("パスワードを再発行しました", "success");
+      await loader.load(true).catch(() => undefined);
+    } finally {
+      if (mountedRef.current) setBusyStaffId(null);
+    }
+  }
+
+  async function handleToggleStatus(staff: StaffRow) {
+    setBusyStaffId(staff.id);
+    try {
+      const result =
+        staff.status === "active"
+          ? await suspendStaff(staff.id)
+          : await reactivateStaff(staff.id);
+      if (!mountedRef.current) return;
+      if (!result.success) {
+        toast(result.error, "danger");
+        return;
+      }
+      toast(staff.status === "active" ? "アカウントを停止しました" : "アカウントを再開しました", "success");
+      await loader.load(true).catch(() => undefined);
+    } finally {
+      if (mountedRef.current) setBusyStaffId(null);
     }
   }
 
@@ -185,14 +234,15 @@ export default function AdminShopStaffsPage() {
             <TH>初回PW</TH>
             <TH>ステータス</TH>
             <TH>登録日</TH>
+            <TH className="text-right">操作</TH>
           </TR>
         </THead>
         <TBody>
           {loadState.status === "loading" && staffs.length === 0 && (
-            <EmptyRow colSpan={6}>読み込み中...</EmptyRow>
+            <EmptyRow colSpan={7}>読み込み中...</EmptyRow>
           )}
           {loadState.status === "ready" && staffs.length === 0 && (
-            <EmptyRow colSpan={6} />
+            <EmptyRow colSpan={7} />
           )}
           {staffs.map((s) => (
             <TR key={s.id}>
@@ -214,10 +264,55 @@ export default function AdminShopStaffsPage() {
                 )}
               </TD>
               <TD className="text-[12px]">{formatDate(s.createdAt)}</TD>
+              <TD className="text-right">
+                <div className="flex justify-end gap-2">
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    disabled={busyStaffId === s.id}
+                    onClick={() => setResetTarget(s)}
+                  >
+                    リセット
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    disabled={busyStaffId === s.id}
+                    onClick={() => void handleToggleStatus(s)}
+                  >
+                    {s.status === "active" ? "停止" : "再開"}
+                  </Button>
+                </div>
+              </TD>
             </TR>
           ))}
         </TBody>
       </DataTable>
+
+      <Modal
+        open={resetTarget !== null}
+        onClose={() => setResetTarget(null)}
+        title="パスワードを再発行しますか？"
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setResetTarget(null)}>
+              キャンセル
+            </Button>
+            <Button
+              variant="danger"
+              disabled={busyStaffId !== null}
+              onClick={() => resetTarget && void handleResetPassword(resetTarget)}
+            >
+              {busyStaffId ? "再発行中..." : "再発行する"}
+            </Button>
+          </>
+        }
+      >
+        <p className="text-[13px] text-[#D1D5DB]">
+          {resetTarget?.name}（{resetTarget?.email}）の現在のパスワードは無効になります。
+          新しいパスワードはこの直後に一度だけ表示されます。
+        </p>
+      </Modal>
 
       <Modal
         open={addOpen}

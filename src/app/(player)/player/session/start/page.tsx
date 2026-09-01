@@ -55,7 +55,6 @@ export default function SessionStartPage() {
 
   // 稼働開始ダイアログ & 時間調整
   const [confirmOpen, setConfirmOpen] = useState(false);
-  const [minutesOffset, setMinutesOffset] = useState<number>(0);
 
   // 選択状態
   const [countryId, setCountryId] = useState("");
@@ -232,20 +231,18 @@ export default function SessionStartPage() {
       toast("選択したテーブルに固定レートが設定されていません", "danger");
       return;
     }
-    setMinutesOffset(0);
     setConfirmOpen(true);
   }
 
   async function executeStartSession() {
     if (!roomId || !tableId || seatNo === null) return;
     setIsSubmitting(true);
-    const targetDate = new Date(Date.now() + minutesOffset * 60 * 1000);
-
+    // 開始時刻はサーバー側の現在時刻で確定される（申告値は信用しない）。
     const result = await startSession({
       roomId,
       tableId,
       seatNo,
-      startedAt: targetDate.toISOString(),
+      startedAt: new Date().toISOString(),
     });
     setIsSubmitting(false);
 
@@ -520,56 +517,14 @@ export default function SessionStartPage() {
           </div>
 
           <div className="border-t pt-3" style={{ borderColor: `${BORDER}44` }}>
-            <div className="flex items-center justify-between mb-1">
-              <label className="text-[11px] font-black" style={{ color: PINK }}>
-                ⏰ 稼働開始時刻の調整 (1分単位)
-              </label>
-              <span className="text-[12px] font-black text-[#93B5FF] tabular-nums">
-                {minutesOffset === 0
-                  ? "現在時刻"
-                  : minutesOffset < 0
-                    ? `${Math.abs(minutesOffset)}分前`
-                    : `${minutesOffset}分後`}
-              </span>
-            </div>
-            <p className="text-[11px] opacity-60 mb-3">
-              スライダーを左右にスクロール（ドラッグ）して自由な時間（-60分〜+60分）を指定できます。
-            </p>
-
-            {/* スクロール・スライダーUI (1分刻み) */}
-            <div className="px-2 py-3 rounded border" style={{ borderColor: `${BORDER}66`, background: "rgba(0,0,0,0.2)" }}>
-              <input
-                type="range"
-                min={-60}
-                max={60}
-                step={1}
-                value={minutesOffset}
-                onChange={(e) => setMinutesOffset(Number(e.target.value))}
-                className="w-full h-3 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-pink-500"
-              />
-              <div className="flex justify-between text-[10px] opacity-50 mt-2 font-bold">
-                <span>1時間前 (-60分)</span>
-                <button
-                  type="button"
-                  onClick={() => setMinutesOffset(0)}
-                  className="text-pink-400 font-bold underline cursor-pointer hover:text-pink-300"
-                >
-                  [現在時刻に戻す]
-                </button>
-                <span>1時間後 (+60分)</span>
-              </div>
-            </div>
-
-            <div className="mt-3 rounded border p-3 text-center" style={{ borderColor: `${BORDER}66`, background: "rgba(0,0,0,0.3)" }}>
-              <div className="text-[10px] font-bold opacity-50">設定される開始時刻</div>
+            <div className="rounded border p-3 text-center" style={{ borderColor: `${BORDER}66`, background: "rgba(0,0,0,0.3)" }}>
+              <div className="text-[10px] font-bold opacity-50">稼働開始時刻</div>
               <div className="text-[22px] font-black text-[#93B5FF] tabular-nums mt-0.5">
-                {new Intl.DateTimeFormat("ja-JP", {
-                  hour: "2-digit",
-                  minute: "2-digit",
-                  second: "2-digit",
-                  timeZone: "Asia/Tokyo",
-                }).format(new Date(Date.now() + minutesOffset * 60 * 1000))}
+                開始ボタンを押した時刻
               </div>
+              <p className="mt-2 text-[11px] opacity-60">
+                開始時刻はサーバー側で記録されます。ずれがある場合は店舗スタッフへお申し出ください。
+              </p>
             </div>
           </div>
         </div>

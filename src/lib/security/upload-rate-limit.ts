@@ -68,24 +68,29 @@ function validSingleIp(value: string | null): string | null {
 }
 
 export function resolveTrustedUploadIp(request: Request): string {
-  const cloudflareIp = validSingleIp(
-    request.headers.get("cf-connecting-ip"),
-  )
-  if (process.env.NODE_ENV === "production") {
-    if (!cloudflareIp) {
-      throw new UploadRateLimitError(400, INVALID_UPLOAD_IP_MESSAGE)
-    }
-    return cloudflareIp
+  // Cloudflare 配下ならこのヘッダが最も確実。
+  const cloudflareIp = validSingleIp(request.headers.get("cf-connecting-ip"))
+  if (cloudflareIp) return cloudflareIp
+
+  // Cloudflare を経由しない構成（本番の Render など）では x-forwarded-for を使う。
+  // クライアントが偽装した値は必ず前方に積まれ、直前の信頼できるプロキシが
+  // 実際に観測したアドレスを末尾へ追記するため、末尾のエントリだけを採用する。
+  // src/lib/auth/password-attempt.ts の parseTrustedClientIp と同じ判定にそろえる。
+  const forwardedChain = request.headers.get("x-forwarded-for")
+  if (forwardedChain) {
+    const parts = forwardedChain.split(",")
+    const lastForwarded = validSingleIp(parts[parts.length - 1]?.trim())
+    if (lastForwarded) return lastForwarded
   }
 
-  if (cloudflareIp) return cloudflareIp
-  const firstForwarded = request.headers
-    .get("x-forwarded-for")
-    ?.split(",", 1)[0]
-    ?.trim()
-  return firstForwarded && isIP(firstForwarded)
-    ? firstForwarded
-    : "127.0.0.1"
+  const realIp = validSingleIp(request.headers.get("x-real-ip"))
+  if (realIp) return realIp
+
+  // プロキシ由来のヘッダが1つも無い＝想定外の構成。本番では fail closed のままにする。
+  if (process.env.NODE_ENV === "production") {
+    throw new UploadRateLimitError(400, INVALID_UPLOAD_IP_MESSAGE)
+  }
+  return "127.0.0.1"
 }
 
 function retryAfterSeconds(expiresAt: Date, now: Date): number {

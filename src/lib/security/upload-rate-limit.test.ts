@@ -88,28 +88,50 @@ describe("trusted upload client IP", () => {
     { "cf-connecting-ip": "" },
     { "cf-connecting-ip": "not-an-ip" },
     { "cf-connecting-ip": "203.0.113.1, 203.0.113.2" },
-  ])("productionの欠落・invalid・複数CF headerを固定400へ閉じる", (headers) => {
+  ])(
+    "productionの欠落・invalid・複数CF headerはXFF末尾へフォールバックする（Cloudflare非経由の本番でアップロード不能にしない）",
+    (headers) => {
+      vi.stubEnv("NODE_ENV", "production")
+
+      expect(
+        resolveTrustedUploadIp(
+          request({ ...(headers as Record<string, string>), "x-forwarded-for": "203.0.113.10" }),
+        ),
+      ).toBe("203.0.113.10")
+    },
+  )
+
+  test("productionはvalid XFFだけでもアップロードを継続できる", () => {
     vi.stubEnv("NODE_ENV", "production")
 
-    expect(() => resolveTrustedUploadIp(request(headers as HeadersInit))).toThrow(
+    expect(
+      resolveTrustedUploadIp(request({ "x-forwarded-for": "203.0.113.10" })),
+    ).toBe("203.0.113.10")
+  })
+
+  test("productionのXFFはクライアント偽装分を捨て末尾のIPを採用する", () => {
+    vi.stubEnv("NODE_ENV", "production")
+
+    expect(
+      resolveTrustedUploadIp(request({ "x-forwarded-for": "1.1.1.1, 203.0.113.9" })),
+    ).toBe("203.0.113.9")
+  })
+
+  test("productionでプロキシ由来ヘッダが皆無なら400へ閉じる", () => {
+    vi.stubEnv("NODE_ENV", "production")
+
+    expect(() => resolveTrustedUploadIp(request({}))).toThrow(
       expect.objectContaining({ status: 400, message: INVALID_UPLOAD_IP_MESSAGE }),
     )
   })
 
-  test("productionはvalid XFFだけでもfail-closeする", () => {
-    vi.stubEnv("NODE_ENV", "production")
-
-    expect(() =>
-      resolveTrustedUploadIp(request({ "x-forwarded-for": "203.0.113.10" })),
-    ).toThrow(expect.objectContaining({ status: 400 }))
-  })
-
   test.each([
     [{ "cf-connecting-ip": "2001:db8::1", "x-forwarded-for": "203.0.113.5" }, "2001:db8::1"],
-    [{ "cf-connecting-ip": "bad", "x-forwarded-for": "203.0.113.5, 198.51.100.2" }, "203.0.113.5"],
-    [{ "x-forwarded-for": "bad, 203.0.113.5" }, "127.0.0.1"],
+    [{ "cf-connecting-ip": "bad", "x-forwarded-for": "203.0.113.5, 198.51.100.2" }, "198.51.100.2"],
+    [{ "x-forwarded-for": "bad, 203.0.113.5" }, "203.0.113.5"],
+    [{ "x-real-ip": "198.51.100.7" }, "198.51.100.7"],
     [{}, "127.0.0.1"],
-  ] as const)("dev/testはCF→XFF first→loopbackへ限定fallbackする", (headers, expected) => {
+  ] as const)("dev/testはCF→XFF末尾→x-real-ip→loopbackへfallbackする", (headers, expected) => {
     expect(resolveTrustedUploadIp(request(headers))).toBe(expected)
   })
 })
