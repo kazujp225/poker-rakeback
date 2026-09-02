@@ -11,10 +11,11 @@ import { useSession } from "next-auth/react";
 import { use, useEffect, useState, useTransition } from "react";
 import { useMockStore } from "@/lib/mock-store/provider";
 import { formatJstDate } from "@/lib/mock-store/selectors";
-import { DARK, INK, PINK, SURFACE_MUTED, TEXT_SECONDARY, headingEn, BORDER, SURFACE_SECONDARY } from "@/lib/theme";
+import { DARK, INK, PINK, SURFACE_MUTED, TEXT_SECONDARY, headingEn, BORDER, SURFACE_SECONDARY, ACCENT } from "@/lib/theme";
 import type { Promotion } from "@/lib/mock-store/types";
 import { submitContact } from "@/lib/actions/contact";
 import { LanguageMenu } from "@/components/language-menu";
+import { ThemeMenu } from "@/components/theme-menu";
 import type { PlayerPlayTimeSummary, PlayTimePromoSummary } from "@/lib/sessions/play-time-summary";
 import { LineContactCta } from "@/components/line-contact-cta";
 
@@ -41,8 +42,8 @@ function getKindConfig(kind: Promotion["kind"]) {
       indexLabel: "#01",
       enTitle: "MEMBER BENEFIT.",
       ctaLabel: "ENTRY / 特典に申し込む",
-      ctaBg: PINK,
-      // 黄色(#FACC15)背景に白文字はコントラスト1.53で読めない。黒系にする。
+      ctaBg: ACCENT,
+      // 黄色(var(--accent))背景に白文字はコントラスト1.53で読めない。黒系にする。
       ctaFg: DARK,
     } as const;
   }
@@ -132,8 +133,8 @@ function ContactForm({
   const [isPending, startTransition] = useTransition();
 
   const inputStyle = {
-    background: "rgba(255,248,246,0.06)",
-    border: "1px solid rgba(255,248,246,0.15)",
+    background: "rgba(var(--overlay-rgb),0.06)",
+    border: "1px solid rgba(var(--overlay-rgb),0.15)",
     color: INK,
     borderRadius: 2,
     fontSize: 14,
@@ -164,7 +165,7 @@ function ContactForm({
 
   if (done) {
     return (
-      <div className="mt-5 rounded-[3px] border p-5 text-center" style={{ borderColor: "rgba(255,248,246,0.15)", background: "rgba(255,248,246,0.04)" }}>
+      <div className="mt-5 rounded-[3px] border p-5 text-center" style={{ borderColor: "rgba(var(--overlay-rgb),0.15)", background: "rgba(var(--overlay-rgb),0.04)" }}>
         <div className="text-[11px] font-black tracking-[0.18em] mb-2" style={{ color: accent }}>SENT</div>
         <p className="text-[14px] font-bold" style={{ color: INK }}>お問い合わせを受け付けました。</p>
         <p className="text-[12px] mt-1" style={{ color: INK, opacity: 0.82 }}>担当者よりご連絡いたします。</p>
@@ -229,7 +230,7 @@ function ContactForm({
           type="submit"
           disabled={isPending}
           className="flex-1 h-11 font-black tracking-[0.08em] text-[12px] transition-opacity disabled:opacity-50"
-          style={{ background: accent, color: "#0B0E11", borderRadius: 2 }}
+          style={{ background: ACCENT, color: DARK, borderRadius: 2 }}
         >
           {isPending ? "送信中..." : "SEND / 送信する"}
         </button>
@@ -362,7 +363,7 @@ export default function PromotionDetailPage({
             href="/"
             className="inline-flex h-12 items-center justify-between px-4 font-franklin italic font-black"
             style={{
-              background: DARK,
+              background: "var(--surface-1)",
               color: TEXT_SECONDARY,
               fontSize: 14,
               letterSpacing: "0.04em",
@@ -388,7 +389,7 @@ export default function PromotionDetailPage({
     : undefined;
   const bg = "transparent";
   const fg = INK;
-  const accent = item.kind === "promo" ? PINK : SURFACE_MUTED;
+  const accent = item.kind === "promo" ? PINK : TEXT_SECONDARY;
   const returnHref = isPlayerLoggedIn ? "/player/home" : "/";
   const returnLabel = isPlayerLoggedIn ? "← PLAYER HOME" : "← BACK TO TOP";
 
@@ -428,7 +429,7 @@ export default function PromotionDetailPage({
           {item.kind === "promo" && (
             <p
               className="mt-3 rounded-[3px] border px-3 py-2 text-[13px] font-black leading-6"
-              style={{ borderColor: `${PINK}66`, color: PINK }}
+              style={{ borderColor: `color-mix(in srgb, var(--accent) 40%, transparent)`, color: PINK }}
             >
               会場：{promotionVenue(item)}
             </p>
@@ -460,14 +461,14 @@ export default function PromotionDetailPage({
         <section className="mx-auto max-w-[640px] px-4">
           <div
             className="border-y py-4"
-            style={{ borderColor: "rgba(255,248,246,0.08)" }}
+            style={{ borderColor: "rgba(var(--overlay-rgb),0.08)" }}
           >
-          <dl className="divide-y" style={{ borderColor: "rgba(255,248,246,0.08)" }}>
+          <dl className="divide-y" style={{ borderColor: "rgba(var(--overlay-rgb),0.08)" }}>
             {metaRows.map((row, idx) => (
               <div
                 key={row.label}
                 className="grid grid-cols-[88px_1fr] gap-3 py-3"
-                style={{ borderTop: idx === 0 ? undefined : "1px dashed rgba(255,248,246,0.08)" }}
+                style={{ borderTop: idx === 0 ? undefined : "1px dashed rgba(var(--overlay-rgb),0.08)" }}
               >
                 <dt
                   className="font-franklin tabular-nums text-[12px] font-black tracking-widest"
@@ -492,9 +493,9 @@ export default function PromotionDetailPage({
         <section className="mx-auto max-w-[640px] px-4 pt-7" aria-labelledby="applied-promotion-status">
           <div
             className="overflow-hidden rounded-[4px] border"
-            style={{ borderColor: `${PINK}88`, background: `linear-gradient(135deg, ${PINK}18, rgba(255,248,246,0.03))` }}
+            style={{ borderColor: `color-mix(in srgb, var(--accent) 53%, transparent)`, background: `linear-gradient(135deg, color-mix(in srgb, var(--accent) 9%, transparent), rgba(var(--overlay-rgb),0.03))` }}
           >
-            <div className="border-b px-4 py-3" style={{ borderColor: `${PINK}55` }}>
+            <div className="border-b px-4 py-3" style={{ borderColor: `color-mix(in srgb, var(--accent) 33%, transparent)` }}>
               <p className="font-franklin text-[10px] font-black tracking-[0.16em]" style={{ color: PINK }}>
                 ACTIVE MEMBER BENEFIT
               </p>
@@ -503,7 +504,7 @@ export default function PromotionDetailPage({
               </h3>
             </div>
 
-            <div className="grid grid-cols-2 divide-x divide-y" style={{ borderColor: `${PINK}33` }}>
+            <div className="grid grid-cols-2 divide-x divide-y" style={{ borderColor: `color-mix(in srgb, var(--accent) 20%, transparent)` }}>
               <div className="p-4">
                 <p className="text-[9px] font-black tracking-[0.12em] opacity-50">適用状況</p>
                 <p className="mt-1 text-[14px] font-black" style={{ color: application.adminStatus === "approved" ? "#31C48D" : PINK }}>
@@ -530,7 +531,7 @@ export default function PromotionDetailPage({
               </div>
             </div>
 
-            <div className="border-t px-4 py-4" style={{ borderColor: `${PINK}55` }}>
+            <div className="border-t px-4 py-4" style={{ borderColor: `color-mix(in srgb, var(--accent) 33%, transparent)` }}>
               <p className="text-[9px] font-black tracking-[0.12em] opacity-50">特典の詳細</p>
               <p className="mt-1 text-[13px] font-black" style={{ color: fg }}>会場：{promotionVenue(item)}</p>
               <p className="mt-1 text-[12px] tabular-nums opacity-65" style={{ color: fg }}>
@@ -545,12 +546,12 @@ export default function PromotionDetailPage({
                     ミッション進捗：{formatHours(application.mission.completedHours)} / {formatHours(application.mission.requiredHours)}時間
                     ・達成時 {application.mission.totalPoints.toLocaleString()}pt
                   </p>
-                  <div className="mt-2 h-2 overflow-hidden rounded-full" style={{ background: "rgba(255,248,246,0.12)" }}>
+                  <div className="mt-2 h-2 overflow-hidden rounded-full" style={{ background: "rgba(var(--overlay-rgb),0.12)" }}>
                     <div
                       className="h-full rounded-full"
                       style={{
                         width: `${Math.min(100, (application.mission.completedHours / application.mission.requiredHours) * 100)}%`,
-                        background: PINK,
+                        background: ACCENT,
                       }}
                     />
                   </div>
@@ -641,9 +642,9 @@ export default function PromotionDetailPage({
       <div
         className="fixed bottom-0 left-0 right-0 z-30"
         style={{
-          background: "rgba(11,14,17,0.97)",
+          background: "color-mix(in srgb, var(--canvas) 97%, transparent)",
           backdropFilter: "blur(12px)",
-          borderTop: "1px solid rgba(255,248,246,0.08)",
+          borderTop: "1px solid rgba(var(--overlay-rgb),0.08)",
         }}
       >
         <div className="mx-auto max-w-[640px] px-4 py-3 flex flex-col gap-2">
@@ -657,7 +658,7 @@ export default function PromotionDetailPage({
                 color: config.ctaFg,
                 fontSize: 14,
                 letterSpacing: "0.04em",
-                border: "1px solid rgba(255,248,246,0.1)",
+                border: "1px solid rgba(var(--overlay-rgb),0.1)",
                 borderRadius: 2,
               }}
             >
@@ -701,7 +702,7 @@ function HeaderBar({ invert = false, backHref = "/" }: { invert?: boolean; backH
     <header
       className="sticky top-0 z-40"
       style={{
-        background: "rgba(11,14,17,0.95)",
+        background: "color-mix(in srgb, var(--canvas) 95%, transparent)",
       }}
     >
       <div className="mx-auto max-w-[640px] px-4 h-14 flex items-center justify-between">
@@ -716,6 +717,7 @@ function HeaderBar({ invert = false, backHref = "/" }: { invert?: boolean; backH
           banana
         </Link>
         <div className="flex items-center gap-3">
+          <ThemeMenu />
           <LanguageMenu />
           <Link
             href={backHref}

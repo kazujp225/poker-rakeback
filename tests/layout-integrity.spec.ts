@@ -246,7 +246,7 @@ for (const [role, fixture] of Object.entries(ROLE_FIXTURES)) {
       await expect(currentFilter).toBeVisible();
       await expect(currentFilter).toBeEnabled();
       await expect(currentFilter).toHaveAccessibleName(/^現在利用中 \d+$/);
-      await expect(currentFilter).toHaveClass(/bg-\[#FACC15\]/);
+      await expect(currentFilter).toHaveClass(/bg-\[color:var\(--accent\)\]/);
       await expect(allFilter).toHaveClass(/bg-yellow-500\/10/);
       await currentParticipantDialog.getByRole("button", { name: "閉じる" }).last().click();
 

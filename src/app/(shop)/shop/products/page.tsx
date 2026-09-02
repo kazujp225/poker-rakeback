@@ -231,7 +231,7 @@ export default function ShopProductsPage() {
       />
 
       <div
-        className="mb-4 grid grid-cols-3 overflow-hidden rounded-[3px] border border-[#2A2E36]"
+        className="mb-4 grid grid-cols-3 overflow-hidden rounded-[3px] border border-[color:var(--line)]"
         aria-label="公開状態で絞り込み"
       >
         {(
@@ -250,8 +250,8 @@ export default function ShopProductsPage() {
               onClick={() => setFilter(value)}
               className="min-w-0 px-2 py-3 text-[12px] font-bold transition-colors"
               style={{
-                background: selected ? "#FACC15" : "#14171C",
-                color: selected ? "#000000" : "#9CA3AF",
+                background: selected ? "var(--accent)" : "var(--surface-2)",
+                color: selected ? "#000000" : "var(--ink-3)",
               }}
             >
               <span className="block truncate">{label}</span>
@@ -264,15 +264,15 @@ export default function ShopProductsPage() {
       </div>
 
       {isLoading ? (
-        <Card className="border-[#2A2E36] py-10 text-center">
-          <p className="text-[13px] text-[#9CA3AF]">商品を読み込んでいます...</p>
+        <Card className="border-[color:var(--line)] py-10 text-center">
+          <p className="text-[13px] text-[color:var(--ink-3)]">商品を読み込んでいます...</p>
         </Card>
       ) : visibleProducts.length === 0 ? (
-        <Card className="border-[#2A2E36] py-10 text-center">
-          <p className="text-[15px] font-bold text-[#E5E7EB]">
+        <Card className="border-[color:var(--line)] py-10 text-center">
+          <p className="text-[15px] font-bold text-[color:var(--ink-1)]">
             {products.length === 0 ? "商品がまだありません" : "該当する商品はありません"}
           </p>
-          <p className="mt-1 text-[12px] text-[#9CA3AF]">
+          <p className="mt-1 text-[12px] text-[color:var(--ink-3)]">
             {products.length === 0
               ? "最初の商品を登録すると、QR会計で選択できるようになります。"
               : "上の公開状態を切り替えて確認してください。"}
@@ -293,7 +293,7 @@ export default function ShopProductsPage() {
             return (
               <Card
                 key={product.id}
-                className={`border-[#2A2E36] !p-0 overflow-hidden ${
+                className={`border-[color:var(--line)] !p-0 overflow-hidden ${
                   active ? "" : "opacity-75"
                 }`}
               >
@@ -311,31 +311,31 @@ export default function ShopProductsPage() {
                           <StatusTag tone="danger">在庫切れ</StatusTag>
                         )}
                       </div>
-                      <h2 className="break-words text-[17px] font-bold text-[#E5E7EB]">
+                      <h2 className="break-words text-[17px] font-bold text-[color:var(--ink-1)]">
                         {product.name}
                       </h2>
                       {product.description && (
-                        <p className="mt-1 whitespace-pre-wrap break-words text-[12px] leading-5 text-[#9CA3AF]">
+                        <p className="mt-1 whitespace-pre-wrap break-words text-[12px] leading-5 text-[color:var(--ink-3)]">
                           {product.description}
                         </p>
                       )}
                     </div>
                     <div className="shrink-0 text-right">
-                      <div className="text-[22px] font-black tabular-nums text-white">
+                      <div className="text-[22px] font-black tabular-nums text-[color:var(--ink)]">
                         {product.pricePoints.toLocaleString()}
                       </div>
-                      <div className="text-[11px] font-bold text-[#9CA3AF]">pt</div>
+                      <div className="text-[11px] font-bold text-[color:var(--ink-3)]">pt</div>
                     </div>
                   </div>
 
-                  <div className="mt-4 flex items-center justify-between border-t border-[#2A2E36] pt-3 text-[12px]">
-                    <span className="text-[#9CA3AF]">
+                  <div className="mt-4 flex items-center justify-between border-t border-[color:var(--line)] pt-3 text-[12px]">
+                    <span className="text-[color:var(--ink-3)]">
                       在庫:{" "}
                       <strong
                         className={
                           product.stockQuantity === 0
-                            ? "text-[#F87171]"
-                            : "text-[#E5E7EB]"
+                            ? "text-[color:var(--danger-ink)]"
+                            : "text-[color:var(--ink-1)]"
                         }
                       >
                         {product.stockQuantity === null
@@ -343,17 +343,17 @@ export default function ShopProductsPage() {
                           : `${product.stockQuantity.toLocaleString()}件`}
                       </strong>
                     </span>
-                    <span className="text-[#6B7280]">
+                    <span className="text-[color:var(--ink-4)]">
                       表示順 {product.sortOrder}
                     </span>
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 border-t border-[#2A2E36]">
+                <div className="grid grid-cols-2 border-t border-[color:var(--line)]">
                   <Button
                     type="button"
                     variant="ghost"
-                    className="rounded-none border-r border-[#2A2E36]"
+                    className="rounded-none border-r border-[color:var(--line)]"
                     onClick={() => openEdit(product)}
                   >
                     編集

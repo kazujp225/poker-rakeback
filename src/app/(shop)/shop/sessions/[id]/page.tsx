@@ -141,9 +141,9 @@ function formatMinutes(minutes: number): string {
 
 function DetailItem({ label, value }: { label: string; value: React.ReactNode }) {
   return (
-    <div className="min-w-0 rounded-[3px] border border-[#2A2E36] px-3 py-2.5">
-      <dt className="text-[11px] font-bold text-[#6B7280]">{label}</dt>
-      <dd className="mt-1 break-words text-[13px] font-bold text-[#E5E7EB]">{value}</dd>
+    <div className="min-w-0 rounded-[3px] border border-[color:var(--line)] px-3 py-2.5">
+      <dt className="text-[11px] font-bold text-[color:var(--ink-4)]">{label}</dt>
+      <dd className="mt-1 break-words text-[13px] font-bold text-[color:var(--ink-1)]">{value}</dd>
     </div>
   );
 }
@@ -206,7 +206,7 @@ export default function ShopSessionDetailPage({
     return (
       <PageContainer>
         <PageHeader title="セッション詳細" />
-        <p className="py-10 text-center text-[13px] text-[#9CA3AF]" role="status">
+        <p className="py-10 text-center text-[13px] text-[color:var(--ink-3)]" role="status">
           読み込み中...
         </p>
       </PageContainer>
@@ -255,33 +255,33 @@ export default function ShopSessionDetailPage({
       />
 
       <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        <Card className="border-[#2A2E36] !p-4">
-          <p className="text-[11px] font-bold text-[#6B7280]">ステータス</p>
+        <Card className="border-[color:var(--line)] !p-4">
+          <p className="text-[11px] font-bold text-[color:var(--ink-4)]">ステータス</p>
           <div className="mt-2">
             <StatusTag tone={statusTone[session.status] ?? "neutral"}>
               {statusLabel[session.status] ?? session.status}
             </StatusTag>
           </div>
-          <p className="mt-3 text-[12px] text-[#9CA3AF]">
+          <p className="mt-3 text-[12px] text-[color:var(--ink-3)]">
             最終更新: {formatDateTime(session.updatedAt)}
           </p>
         </Card>
-        <Card className="border-[#2A2E36] !p-4">
-          <p className="text-[11px] font-bold text-[#6B7280]">稼働時間</p>
-          <p className="mt-1 text-[18px] font-black tabular-nums text-[#E5E7EB]">
+        <Card className="border-[color:var(--line)] !p-4">
+          <p className="text-[11px] font-bold text-[color:var(--ink-4)]">稼働時間</p>
+          <p className="mt-1 text-[18px] font-black tabular-nums text-[color:var(--ink-1)]">
             {formatMinutes(session.totalPlayMinutes)}
           </p>
-          <p className="mt-1 text-[12px] text-[#9CA3AF]">
+          <p className="mt-1 text-[12px] text-[color:var(--ink-3)]">
             休憩 {formatMinutes(session.totalBreakMinutes)}
           </p>
         </Card>
-        <Card className="border-[#2A2E36] !p-4 sm:col-span-2 lg:col-span-1">
-          <p className="text-[11px] font-bold text-[#6B7280]">現在／終了時の座席</p>
-          <p className="mt-1 text-[16px] font-black text-[#E5E7EB]">
+        <Card className="border-[color:var(--line)] !p-4 sm:col-span-2 lg:col-span-1">
+          <p className="text-[11px] font-bold text-[color:var(--ink-4)]">現在／終了時の座席</p>
+          <p className="mt-1 text-[16px] font-black text-[color:var(--ink-1)]">
             {session.currentTableName ?? "テーブル未設定"}
             {session.currentSeatNo !== null ? `・席 #${session.currentSeatNo}` : ""}
           </p>
-          <p className="mt-1 text-[12px] text-[#93B5FF]">
+          <p className="mt-1 text-[12px] text-[color:var(--info-ink)]">
             {session.currentRateLabel ?? "レート未設定"}
             {session.currentRateAmountMinor !== null
               ? ` ／ ${session.currentRateAmountMinor.toLocaleString()} ${session.currentCurrencyCode ?? ""}`
@@ -290,8 +290,8 @@ export default function ShopSessionDetailPage({
         </Card>
       </div>
 
-      <Card className="mb-4 border-[#2A2E36]">
-        <h2 className="mb-3 text-[16px] font-bold text-[#E5E7EB]">稼働情報</h2>
+      <Card className="mb-4 border-[color:var(--line)]">
+        <h2 className="mb-3 text-[16px] font-bold text-[color:var(--ink-1)]">稼働情報</h2>
         <dl className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           <DetailItem label="店舗" value={session.roomName} />
           <DetailItem label="開始日時" value={formatDateTime(session.startedAt)} />
@@ -303,8 +303,8 @@ export default function ShopSessionDetailPage({
         </dl>
       </Card>
 
-      <Card className="mb-4 border-[#2A2E36]">
-        <h2 className="mb-3 text-[16px] font-bold text-[#E5E7EB]">プレイヤー情報</h2>
+      <Card className="mb-4 border-[color:var(--line)]">
+        <h2 className="mb-3 text-[16px] font-bold text-[color:var(--ink-1)]">プレイヤー情報</h2>
         <dl className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           <DetailItem label="スクリーンネーム" value={session.player.screenName} />
           <DetailItem label="本名（英字）" value={session.player.realNameAlpha} />
@@ -323,30 +323,30 @@ export default function ShopSessionDetailPage({
         </dl>
       </Card>
 
-      <Card className="mb-4 border-[#2A2E36]">
+      <Card className="mb-4 border-[color:var(--line)]">
         <div className="mb-4 flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-          <h2 className="text-[16px] font-bold text-[#E5E7EB]">タイムライン</h2>
-          <p className="text-[11px] text-[#6B7280]">セッションログは閲覧専用です</p>
+          <h2 className="text-[16px] font-bold text-[color:var(--ink-1)]">タイムライン</h2>
+          <p className="text-[11px] text-[color:var(--ink-4)]">セッションログは閲覧専用です</p>
         </div>
-        <ol className="relative ml-1 space-y-4 border-l-2 border-[#2A2E36] pl-5">
+        <ol className="relative ml-1 space-y-4 border-l-2 border-[color:var(--line)] pl-5">
           {events.length === 0 && (
-            <li className="text-[13px] text-[#6B7280]">イベントはありません</li>
+            <li className="text-[13px] text-[color:var(--ink-4)]">イベントはありません</li>
           )}
           {events.map((event) => (
             <li key={event.id} className="relative min-w-0">
               <span
-                className="absolute -left-[27px] top-1 h-3 w-3 rounded-full border-2 border-[#0B0E11] bg-[#3B72E8]"
+                className="absolute -left-[27px] top-1 h-3 w-3 rounded-full border-2 border-[color:var(--canvas)] bg-[#3B72E8]"
                 aria-hidden="true"
               />
               <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:gap-3">
-                <span className="font-bold text-[#E5E7EB]">
+                <span className="font-bold text-[color:var(--ink-1)]">
                   {eventLabel[event.eventType] ?? event.eventType}
                 </span>
-                <time className="text-[12px] tabular-nums text-[#9CA3AF]">
+                <time className="text-[12px] tabular-nums text-[color:var(--ink-3)]">
                   {formatDateTime(event.occurredAt)}
                 </time>
               </div>
-              <p className="mt-1 break-words text-[12px] leading-5 text-[#9CA3AF]">
+              <p className="mt-1 break-words text-[12px] leading-5 text-[color:var(--ink-3)]">
                 {event.tableName ? `テーブル: ${event.tableName}` : ""}
                 {event.seatNo !== null ? ` ／ 席 #${event.seatNo}` : ""}
                 {event.rateLabel ? ` ／ ${event.rateLabel}` : ""}
@@ -355,7 +355,7 @@ export default function ShopSessionDetailPage({
                   : ""}
                 {event.note ? ` ／ 備考: ${event.note}` : ""}
               </p>
-              <p className="mt-0.5 text-[11px] text-[#6B7280]">
+              <p className="mt-0.5 text-[11px] text-[color:var(--ink-4)]">
                 操作者: {actorLabel[event.performedByActorType] ?? event.performedByActorType}
                 {event.editedAt ? ` ／ 編集済み ${formatDateTime(event.editedAt)}` : ""}
               </p>
@@ -365,22 +365,22 @@ export default function ShopSessionDetailPage({
       </Card>
 
       {/* このセッションでの獲得ポイント */}
-      <Card className="mb-4 border-[#2A2E36]">
-        <h2 className="mb-3 text-[16px] font-bold text-[#E5E7EB]">このセッションのポイント付与情報</h2>
+      <Card className="mb-4 border-[color:var(--line)]">
+        <h2 className="mb-3 text-[16px] font-bold text-[color:var(--ink-1)]">このセッションのポイント付与情報</h2>
         {!data?.sessionLedger || data.sessionLedger.length === 0 ? (
-          <p className="text-[13px] text-[#6B7280]">このセッションに紐づくポイント付与データはありません。</p>
+          <p className="text-[13px] text-[color:var(--ink-4)]">このセッションに紐づくポイント付与データはありません。</p>
         ) : (
           <div className="space-y-2">
             {data.sessionLedger.map((item) => (
-              <div key={item.id} className="flex items-center justify-between rounded-[4px] border border-[#2A2E36] px-3.5 py-2.5">
+              <div key={item.id} className="flex items-center justify-between rounded-[4px] border border-[color:var(--line)] px-3.5 py-2.5">
                 <div>
-                  <div className="text-[13px] font-bold text-[#E5E7EB]">
+                  <div className="text-[13px] font-bold text-[color:var(--ink-1)]">
                     {item.entryType === "grant" ? "通常プレイ稼働付与" : item.entryType === "grant_bonus" ? "達成ボーナス" : item.entryType}
                   </div>
-                  <div className="text-[11px] text-[#6B7280]">{formatDateTime(item.createdAt)} {item.note ? `／ ${item.note}` : ""}</div>
+                  <div className="text-[11px] text-[color:var(--ink-4)]">{formatDateTime(item.createdAt)} {item.note ? `／ ${item.note}` : ""}</div>
                 </div>
                 <div className="flex items-center gap-3">
-                  <span className="text-[15px] font-black text-[#93B5FF]">+{item.pointsDelta.toLocaleString()} pt</span>
+                  <span className="text-[15px] font-black text-[color:var(--info-ink)]">+{item.pointsDelta.toLocaleString()} pt</span>
                   <StatusTag tone={item.status === "applied" ? "success" : item.status === "pending" ? "warning" : "neutral"}>
                     {item.status === "applied" ? "反映済み" : item.status === "pending" ? "承認待ち" : "却下"}
                   </StatusTag>
@@ -392,22 +392,22 @@ export default function ShopSessionDetailPage({
       </Card>
 
       {/* プレイヤーの過去のポイント付与履歴 */}
-      <Card className="border-[#2A2E36]">
-        <h2 className="mb-3 text-[16px] font-bold text-[#E5E7EB]">このプレイヤーの過去のポイント付与履歴</h2>
+      <Card className="border-[color:var(--line)]">
+        <h2 className="mb-3 text-[16px] font-bold text-[color:var(--ink-1)]">このプレイヤーの過去のポイント付与履歴</h2>
         {!data?.playerPointHistory || data.playerPointHistory.length === 0 ? (
-          <p className="text-[13px] text-[#6B7280]">過去のポイント付与履歴はありません。</p>
+          <p className="text-[13px] text-[color:var(--ink-4)]">過去のポイント付与履歴はありません。</p>
         ) : (
           <div className="space-y-2">
             {data.playerPointHistory.map((item) => (
-              <div key={item.id} className="flex items-center justify-between rounded-[4px] border border-[#2A2E36] px-3.5 py-2.5">
+              <div key={item.id} className="flex items-center justify-between rounded-[4px] border border-[color:var(--line)] px-3.5 py-2.5">
                 <div>
-                  <div className="text-[13px] font-bold text-[#E5E7EB]">
+                  <div className="text-[13px] font-bold text-[color:var(--ink-1)]">
                     {item.entryType === "grant" ? "稼働付与" : item.entryType === "grant_bonus" ? "達成ボーナス" : item.entryType === "point2_activate" ? "P2ポイント確定" : item.entryType}
                   </div>
-                  <div className="text-[11px] text-[#6B7280]">{formatDateTime(item.createdAt)} {item.note ? `／ ${item.note}` : ""}</div>
+                  <div className="text-[11px] text-[color:var(--ink-4)]">{formatDateTime(item.createdAt)} {item.note ? `／ ${item.note}` : ""}</div>
                 </div>
                 <div className="flex items-center gap-3">
-                  <span className="text-[14px] font-bold text-[#93B5FF]">+{item.pointsDelta.toLocaleString()} pt</span>
+                  <span className="text-[14px] font-bold text-[color:var(--info-ink)]">+{item.pointsDelta.toLocaleString()} pt</span>
                   <StatusTag tone={item.status === "applied" ? "success" : item.status === "pending" ? "warning" : "neutral"}>
                     {item.status === "applied" ? "反映済み" : item.status === "pending" ? "承認待ち" : "却下"}
                   </StatusTag>

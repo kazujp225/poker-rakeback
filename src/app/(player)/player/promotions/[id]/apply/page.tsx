@@ -8,7 +8,7 @@ import { toast } from "@/components/ui/toaster";
 import { Modal } from "@/components/ui/modal";
 import { useMockStore } from "@/lib/mock-store/provider";
 import type { Promotion } from "@/lib/mock-store/types";
-import { BORDER, INK, PINK, SURFACE_MUTED, headingEn, inputCls, DARK } from "@/lib/theme";
+import { BORDER, INK, PINK, SURFACE_MUTED, headingEn, inputCls, DARK, ACCENT } from "@/lib/theme";
 import { validateImageFile } from "@/lib/utils/file-validation";
 import { zAlphaUpper, zIsoDate } from "@/lib/validations/common";
 
@@ -220,7 +220,7 @@ export default function PromotionApplyPage({
   if (loadFailed) {
     return (
       <div className="mx-auto min-h-screen max-w-[640px] px-4 py-12" style={{ color: INK }}>
-        <p role="alert" className="text-center text-[13px] font-bold text-[#FCA5A5]">
+        <p role="alert" className="text-center text-[13px] font-bold text-[color:var(--tone-danger-ink)]">
           申込状況を取得できませんでした。時間をおいて再度お試しください。
         </p>
       </div>
@@ -258,7 +258,7 @@ export default function PromotionApplyPage({
         <h1 className="mt-2 text-[28px] font-black">{promotion.title}</h1>
         <div
           className="mt-6 rounded-[6px] border p-5"
-          style={{ borderColor: BORDER, background: "rgba(255,255,255,0.02)" }}
+          style={{ borderColor: BORDER, background: "rgba(var(--overlay-rgb),0.02)" }}
         >
           <span
             className="inline-flex rounded-full px-3 py-1 text-[10px] font-black"
@@ -284,7 +284,7 @@ export default function PromotionApplyPage({
           <Link
             href="/player/home"
             className="mt-5 inline-flex h-11 items-center rounded-full px-5 text-[12px] font-black"
-            style={{ background: PINK, color: DARK }}
+            style={{ background: ACCENT, color: DARK }}
           >
             ホームで適用状況を見る
           </Link>
@@ -330,7 +330,7 @@ export default function PromotionApplyPage({
       <form
         onSubmit={handleSubmit}
         className="mt-6 space-y-5 rounded-[6px] border p-5"
-        style={{ borderColor: BORDER, background: "rgba(255,255,255,0.02)" }}
+        style={{ borderColor: BORDER, background: "rgba(var(--overlay-rgb),0.02)" }}
       >
         <div>
           <label className="mb-2 block text-[10px] font-black tracking-[0.16em]" style={{ color: PINK }}>
@@ -351,7 +351,7 @@ export default function PromotionApplyPage({
           </label>
           <select
             className={`${inputCls} appearance-none`}
-            style={{ borderColor: BORDER, background: "#0B0E11", color: INK }}
+            style={{ borderColor: BORDER, background: "var(--canvas)", color: INK }}
             value={countryId}
             onChange={(event) => setCountryId(event.target.value)}
           >
@@ -433,7 +433,7 @@ export default function PromotionApplyPage({
           type="submit"
           disabled={submitting}
           className="flex h-13 w-full items-center justify-center rounded-full text-[14px] font-black tracking-[0.08em] disabled:opacity-50"
-          style={{ background: PINK, color: DARK }}
+          style={{ background: ACCENT, color: DARK }}
         >
           {submitting ? "送信中..." : "この特典に申し込む"}
         </button>
@@ -448,7 +448,7 @@ export default function PromotionApplyPage({
             type="button"
             onClick={closeSuccessDialog}
             className="flex min-h-11 w-full items-center justify-center rounded-full px-6 text-[13px] font-black sm:w-auto"
-            style={{ background: PINK, color: DARK }}
+            style={{ background: ACCENT, color: DARK }}
           >
             ホームで申込状況を見る
           </button>
@@ -457,7 +457,7 @@ export default function PromotionApplyPage({
         <div className="py-2 text-center">
           <div
             className="mx-auto flex h-16 w-16 items-center justify-center rounded-full text-[30px] font-black"
-            style={{ background: `${PINK}1F`, color: PINK }}
+            style={{ background: `color-mix(in srgb, var(--accent) 12%, transparent)`, color: PINK }}
             aria-hidden="true"
           >
             ✓

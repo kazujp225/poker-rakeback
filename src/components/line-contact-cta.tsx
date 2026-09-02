@@ -13,10 +13,10 @@ export function LineContactCta() {
       href={OFFICIAL_LINE_URL}
       target="_blank"
       rel="noopener noreferrer"
-      className="flex items-center gap-3 rounded-xl border p-4 transition-colors hover:bg-white/[0.04]"
+      className="flex items-center gap-3 rounded-xl border p-4 transition-colors hover:bg-[color:rgba(var(--overlay-rgb),0.04)]"
       style={{
-        borderColor: "rgba(255,255,255,0.10)",
-        background: "rgba(20,23,28,0.7)",
+        borderColor: "rgba(var(--overlay-rgb),0.10)",
+        background: "color-mix(in srgb, var(--surface-2) 70%, transparent)",
       }}
     >
       <div
@@ -28,12 +28,12 @@ export function LineContactCta() {
         </svg>
       </div>
       <div className="flex-1 min-w-0">
-        <p className="text-[14px] font-black text-white">公式LINEで問い合わせ</p>
-        <p className="text-[11px] text-gray-400 mt-0.5">
+        <p className="text-[14px] font-black text-[color:var(--ink)]">公式LINEで問い合わせ</p>
+        <p className="text-[11px] text-[color:var(--ink-3)] mt-0.5">
           タップして友だち追加 → トークで質問OK
         </p>
       </div>
-      <span className="shrink-0 text-[18px] text-gray-500">→</span>
+      <span className="shrink-0 text-[18px] text-[color:var(--ink-4)]">→</span>
     </a>
   );
 }

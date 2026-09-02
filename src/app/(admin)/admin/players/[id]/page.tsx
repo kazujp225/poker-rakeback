@@ -472,7 +472,7 @@ export default function AdminPlayerDetailPage({
   };
 
   if (loading) {
-    return <PageContainer><p className="text-[13px] text-[#6B7280] py-8 text-center">読み込み中...</p></PageContainer>;
+    return <PageContainer><p className="text-[13px] text-[color:var(--ink-4)] py-8 text-center">読み込み中...</p></PageContainer>;
   }
 
   if (!player) {
@@ -480,7 +480,7 @@ export default function AdminPlayerDetailPage({
       <PageContainer>
         <Card>
           <p className="mb-2">該当するプレイヤーが見つかりません。</p>
-          <Link href="/admin/players" className="text-[#2864f0] underline">一覧へ戻る</Link>
+          <Link href="/admin/players" className="text-[color:var(--info-ink)] underline">一覧へ戻る</Link>
         </Card>
       </PageContainer>
     );
@@ -538,14 +538,14 @@ export default function AdminPlayerDetailPage({
         title={player.screenName}
         description={`${player.realNameAlpha} / ${player.email}`}
         actions={
-          <Link href="/admin/players" className="text-[#2864f0] text-[13px] font-bold hover:underline">
+          <Link href="/admin/players" className="text-[color:var(--info-ink)] text-[13px] font-bold hover:underline">
             ← 一覧へ戻る
           </Link>
         }
       />
 
       {loadError && (
-        <p role="alert" className="mb-4 text-[13px] font-bold text-[#FCA5A5]">
+        <p role="alert" className="mb-4 text-[13px] font-bold text-[color:var(--tone-danger-ink)]">
           {loadError}
         </p>
       )}
@@ -557,16 +557,16 @@ export default function AdminPlayerDetailPage({
         />
         <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <div>
-            <dt className="text-[11px] font-bold text-[#6B7280]">名前</dt>
-            <dd className="mt-1 font-bold text-[#E5E7EB]">{player.realNameAlpha}</dd>
-            <dd className="text-[11px] text-[#6B7280]">{player.screenName}</dd>
+            <dt className="text-[11px] font-bold text-[color:var(--ink-4)]">名前</dt>
+            <dd className="mt-1 font-bold text-[color:var(--ink-1)]">{player.realNameAlpha}</dd>
+            <dd className="text-[11px] text-[color:var(--ink-4)]">{player.screenName}</dd>
           </div>
           <div>
-            <dt className="text-[11px] font-bold text-[#6B7280]">メールアドレス</dt>
-            <dd className="mt-1 break-all text-[13px] text-[#E5E7EB]">{player.email}</dd>
+            <dt className="text-[11px] font-bold text-[color:var(--ink-4)]">メールアドレス</dt>
+            <dd className="mt-1 break-all text-[13px] text-[color:var(--ink-1)]">{player.email}</dd>
           </div>
           <div>
-            <dt className="text-[11px] font-bold text-[#6B7280]">利用店舗</dt>
+            <dt className="text-[11px] font-bold text-[color:var(--ink-4)]">利用店舗</dt>
             <dd className="mt-1">
               {usedStores.length > 0 ? (
                 <div className="flex flex-wrap gap-1">
@@ -575,57 +575,57 @@ export default function AdminPlayerDetailPage({
                   ))}
                 </div>
               ) : (
-                <span className="text-[13px] text-[#6B7280]">-</span>
+                <span className="text-[13px] text-[color:var(--ink-4)]">-</span>
               )}
             </dd>
           </div>
           <div>
-            <dt className="text-[11px] font-bold text-[#6B7280]">保有ポイント</dt>
-            <dd className="mt-1 text-[20px] font-bold tabular-nums text-[#E5E7EB]">
+            <dt className="text-[11px] font-bold text-[color:var(--ink-4)]">保有ポイント</dt>
+            <dd className="mt-1 text-[20px] font-bold tabular-nums text-[color:var(--ink-1)]">
               {balance.toLocaleString()}pt
             </dd>
           </div>
           <div>
-            <dt className="text-[11px] font-bold text-[#6B7280]">交換履歴</dt>
-            <dd className="mt-1 font-bold tabular-nums text-[#E5E7EB]">
+            <dt className="text-[11px] font-bold text-[color:var(--ink-4)]">交換履歴</dt>
+            <dd className="mt-1 font-bold tabular-nums text-[color:var(--ink-1)]">
               {exchangeRequests.length + pointPurchases.length}件
             </dd>
           </div>
           <div>
-            <dt className="text-[11px] font-bold text-[#6B7280]">プロモ参加履歴</dt>
-            <dd className="mt-1 font-bold tabular-nums text-[#E5E7EB]">
+            <dt className="text-[11px] font-bold text-[color:var(--ink-4)]">プロモ参加履歴</dt>
+            <dd className="mt-1 font-bold tabular-nums text-[color:var(--ink-1)]">
               {promos.length}件
             </dd>
           </div>
           <div>
-            <dt className="text-[11px] font-bold text-[#6B7280]">最終利用日</dt>
-            <dd className="mt-1 font-bold text-[#E5E7EB]">
+            <dt className="text-[11px] font-bold text-[color:var(--ink-4)]">最終利用日</dt>
+            <dd className="mt-1 font-bold text-[color:var(--ink-1)]">
               {formatJst(player.lastActiveAt ?? undefined)}
             </dd>
           </div>
           {/* アンケート回答（好み・プレイ傾向） */}
-          <div className="col-span-full border-t pt-4 mt-2 border-white/10">
-            <dt className="text-[11px] font-black text-[#FACC15] mb-2">📋 初期アンケート結果（プレイ傾向・好み）</dt>
+          <div className="col-span-full border-t pt-4 mt-2 border-[color:rgba(var(--overlay-rgb),0.1)]">
+            <dt className="text-[11px] font-black text-[color:var(--accent-ink)] mb-2">📋 初期アンケート結果（プレイ傾向・好み）</dt>
             <dd className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-              <div className="bg-white/5 p-3 rounded-xl border border-white/10">
-                <span className="text-gray-400 block font-bold mb-1.5">よく参加するバイイン帯</span>
+              <div className="bg-[color:rgba(var(--overlay-rgb),0.05)] p-3 rounded-xl border border-[color:rgba(var(--overlay-rgb),0.1)]">
+                <span className="text-[color:var(--ink-3)] block font-bold mb-1.5">よく参加するバイイン帯</span>
                 <div className="flex flex-wrap gap-1.5">
                   {surveyBuyinRanges.length === 0 ? (
-                    <span className="text-[11px] text-gray-500">未回答</span>
+                    <span className="text-[11px] text-[color:var(--ink-4)]">未回答</span>
                   ) : (
                     surveyBuyinRanges.map((b) => (
-                      <span key={b} className="rounded-full bg-yellow-400/20 text-yellow-300 border border-yellow-400/40 px-3 py-1 text-[11px] font-extrabold">
+                      <span key={b} className="rounded-full bg-yellow-400/20 text-[color:var(--accent-ink)] border border-yellow-400/40 px-3 py-1 text-[11px] font-extrabold">
                         {b}
                       </span>
                     ))
                   )}
                 </div>
               </div>
-              <div className="bg-white/5 p-3 rounded-xl border border-white/10">
-                <span className="text-gray-400 block font-bold mb-1.5">よく行く地域</span>
+              <div className="bg-[color:rgba(var(--overlay-rgb),0.05)] p-3 rounded-xl border border-[color:rgba(var(--overlay-rgb),0.1)]">
+                <span className="text-[color:var(--ink-3)] block font-bold mb-1.5">よく行く地域</span>
                 <div className="flex flex-wrap gap-1.5">
                   {surveyRegions.length === 0 ? (
-                    <span className="text-[11px] text-gray-500">未回答</span>
+                    <span className="text-[11px] text-[color:var(--ink-4)]">未回答</span>
                   ) : (
                     surveyRegions.map((r) => (
                       <span key={r} className="rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 px-3 py-1 text-[11px] font-extrabold">
@@ -642,22 +642,22 @@ export default function AdminPlayerDetailPage({
 
       <div className="grid gap-4 md:grid-cols-4 mb-6">
         <Card>
-          <p className="text-[12px] text-[#6B7280] mb-1">登録ステータス</p>
+          <p className="text-[12px] text-[color:var(--ink-4)] mb-1">登録ステータス</p>
           <StageTag stage={player.registrationStage as RegistrationStage} />
         </Card>
         <Card>
-          <p className="text-[12px] text-[#6B7280] mb-1">保有ポイント</p>
+          <p className="text-[12px] text-[color:var(--ink-4)] mb-1">保有ポイント</p>
           <p className="text-[24px] font-bold tabular-nums">{balance.toLocaleString()}pt</p>
           {pendingPts > 0 && (
             <p className="text-[12px] text-[#555555] mt-1">承認待ち +{pendingPts.toLocaleString()}pt</p>
           )}
         </Card>
         <Card>
-          <p className="text-[12px] text-[#6B7280] mb-1">セッション件数</p>
+          <p className="text-[12px] text-[color:var(--ink-4)] mb-1">セッション件数</p>
           <p className="text-[24px] font-bold tabular-nums">{sessions.length}</p>
         </Card>
         <Card>
-          <p className="text-[12px] text-[#6B7280] mb-1">最終利用日</p>
+          <p className="text-[12px] text-[color:var(--ink-4)] mb-1">最終利用日</p>
           <p className="text-[14px] font-bold">{formatJst(player.lastActiveAt ?? undefined)}</p>
         </Card>
       </div>
@@ -683,7 +683,7 @@ export default function AdminPlayerDetailPage({
               const country = getCountryById(state, a.countryId);
               return (
                 <TR key={a.id}>
-                  <TD className="font-bold text-[#E5E7EB]">
+                  <TD className="font-bold text-[color:var(--ink-1)]">
                     {a.promotionTitle}
                   </TD>
                   <TD>{country?.name ?? a.countryId}</TD>
@@ -873,8 +873,8 @@ export default function AdminPlayerDetailPage({
             <div
               className={`rounded border p-3 text-[13px] ${
                 directGrantMessage.tone === "success"
-                  ? "border-[#00772f]/30 bg-[#00772f]/10 text-[#4ade80]"
-                  : "border-[#dc1e32]/30 bg-[#dc1e32]/10 text-[#fca5a5]"
+                  ? "border-[#00772f]/30 bg-[#00772f]/10 text-[color:var(--success-ink)]"
+                  : "border-[#dc1e32]/30 bg-[#dc1e32]/10 text-[color:var(--tone-danger-ink)]"
               }`}
             >
               {directGrantMessage.text}
@@ -938,13 +938,13 @@ export default function AdminPlayerDetailPage({
                 <TR key={a.id}>
                   <TD>
                     {promoOptions.find((option) => option.id === a.promotionId)?.title ?? (
-                      <span className="font-mono text-[11px] text-[#9CA3AF]">{a.promotionId}</span>
+                      <span className="font-mono text-[11px] text-[color:var(--ink-3)]">{a.promotionId}</span>
                     )}
                   </TD>
                   <TD className="text-right tabular-nums">{a.totalPoints.toLocaleString()}</TD>
                   <TD className="text-right tabular-nums hidden sm:table-cell">{a.requiredHours}h</TD>
                   <TD className="text-right tabular-nums hidden sm:table-cell">{a.completedHours}h</TD>
-                  <TD className="text-right tabular-nums font-bold text-[#E5E7EB]">{a.remainingPoints.toLocaleString()}</TD>
+                  <TD className="text-right tabular-nums font-bold text-[color:var(--ink-1)]">{a.remainingPoints.toLocaleString()}</TD>
                   <TD>
                     {a.status === "active" && <StatusTag tone="info">稼働</StatusTag>}
                     {a.status === "completed" && <StatusTag tone="success">完了</StatusTag>}
@@ -960,7 +960,7 @@ export default function AdminPlayerDetailPage({
         {/* 付与フォーム (右側 1カラム) */}
         <div>
           <Card>
-            <h3 className="text-[15px] font-bold text-white mb-4">新規ポイント付与</h3>
+            <h3 className="text-[15px] font-bold text-[color:var(--ink)] mb-4">新規ポイント付与</h3>
             {formError && (
               <div className="p-3 mb-4 text-[13px] text-[#dc1e32] bg-[#dc1e32]/10 border border-[#dc1e32]/20 rounded">
                 {formError}
@@ -1018,7 +1018,7 @@ export default function AdminPlayerDetailPage({
                   placeholder="例: 100"
                   required
                 />
-                <span className="text-[11px] text-[#6B7280] mt-1 block">※ 1時間稼働するごとに付与されるポイント数</span>
+                <span className="text-[11px] text-[color:var(--ink-4)] mt-1 block">※ 1時間稼働するごとに付与されるポイント数</span>
               </FormRow>
               <Button type="submit" className="w-full mt-2" disabled={isPending}>
                 {isPending ? "処理中..." : "ポイントを付与する"}
@@ -1051,7 +1051,7 @@ export default function AdminPlayerDetailPage({
             {pointPurchases.map((purchase) => (
               <TR key={purchase.id}>
                 <TD className="text-[12px] whitespace-nowrap">{formatJst(purchase.purchasedAt)}</TD>
-                <TD className="font-bold text-[#E5E7EB]">{purchase.roomName}</TD>
+                <TD className="font-bold text-[color:var(--ink-1)]">{purchase.roomName}</TD>
                 <TD>{purchase.productName}</TD>
                 <TD className="text-right tabular-nums font-bold">
                   {purchase.pointsUsed.toLocaleString()}
@@ -1084,7 +1084,7 @@ export default function AdminPlayerDetailPage({
             {exchangeRequests.map((request) => (
               <TR key={request.id}>
                 <TD className="text-[12px] whitespace-nowrap">{formatJst(request.requestedAt)}</TD>
-                <TD className="font-bold text-[#E5E7EB]">{request.menuName}</TD>
+                <TD className="font-bold text-[color:var(--ink-1)]">{request.menuName}</TD>
                 <TD className="text-right tabular-nums font-bold">{request.pointsUsed.toLocaleString()}</TD>
                 <TD>
                   {request.status === "requested" && <StatusTag tone="warning">申請中</StatusTag>}
@@ -1094,7 +1094,7 @@ export default function AdminPlayerDetailPage({
                   {request.status === "cancelled" && <StatusTag tone="neutral">キャンセル</StatusTag>}
                 </TD>
                 <TD className="text-[12px] whitespace-nowrap">{request.processedAt ? formatJst(request.processedAt) : "-"}</TD>
-                <TD className="font-mono font-bold text-[#E5E7EB]">{request.verificationCode ?? "-"}</TD>
+                <TD className="font-mono font-bold text-[color:var(--ink-1)]">{request.verificationCode ?? "-"}</TD>
               </TR>
             ))}
           </TBody>
@@ -1240,7 +1240,7 @@ function PlayerCardEditRow({
 
   return (
     <TR>
-      <TD className="font-bold text-[#E5E7EB]">{room.name}</TD>
+      <TD className="font-bold text-[color:var(--ink-1)]">{room.name}</TD>
       <TD>
         <Input
           value={inputVal}

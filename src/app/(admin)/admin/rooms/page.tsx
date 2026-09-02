@@ -137,21 +137,21 @@ export default function AdminRoomsPage() {
             return (
               <div key={c.id} className={cn(
                 "flex items-center gap-1 rounded-[2px] border p-1",
-                active ? "bg-[#1E2A4A] border-[#3B72E8]" : "bg-transparent border-[#2A2E36]"
+                active ? "bg-[color:var(--tone-info-bg)] border-[#3B72E8]" : "bg-transparent border-[color:var(--line)]"
               )}>
                 <button
                   onClick={() => setSelectedCountry(c.id)}
                   className={cn(
                     "px-3 h-8 text-[13px] font-bold flex items-center gap-2",
-                    active ? "text-[#93B5FF]" : "text-[#E5E7EB] hover:text-[#93B5FF]"
+                    active ? "text-[color:var(--info-ink)]" : "text-[color:var(--ink-1)] hover:text-[color:var(--info-ink)]"
                   )}
                 >
                   <span>{c.name}</span>
-                  <span className="text-[11px] text-[#6B7280]">({count})</span>
+                  <span className="text-[11px] text-[color:var(--ink-4)]">({count})</span>
                 </button>
                 <button
                   onClick={() => setArchiveCountryTarget(c)}
-                  className="p-1 text-[#6B7280] hover:text-[#dc1e32] transition-colors"
+                  className="p-1 text-[color:var(--ink-4)] hover:text-[#dc1e32] transition-colors"
                   title="国をアーカイブ"
                 >
                   <span className="text-[14px]">&#x1F5D1;&#xFE0E;</span>
@@ -176,7 +176,7 @@ export default function AdminRoomsPage() {
           {filteredRooms.length === 0 && <EmptyRow colSpan={4}>登録されているルームがありません</EmptyRow>}
           {filteredRooms.map((r) => (
             <TR key={r.id}>
-              <TD className="font-bold text-[#E5E7EB]">{r.name}</TD>
+              <TD className="font-bold text-[color:var(--ink-1)]">{r.name}</TD>
               <TD className="text-[12px]">{r.address ?? "-"}</TD>
               <TD>
                 <StatusTag tone="success">有効</StatusTag>

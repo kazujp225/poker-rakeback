@@ -269,7 +269,7 @@ function ContentForm({
             <FieldLabel required>表示枠（掲載する位置）</FieldLabel>
             <button
               type="button"
-              className="text-[11px] font-bold text-[#9CA3AF] underline underline-offset-2 hover:text-[#E5E7EB]"
+              className="text-[11px] font-bold text-[color:var(--ink-3)] underline underline-offset-2 hover:text-[color:var(--ink-1)]"
               onClick={onManageSections}
             >
               枠を編集・追加
@@ -313,7 +313,7 @@ function ContentForm({
             )}
           </Select>
           {values.placement === FEATURED_NEWS_KEY && (
-            <p className="mt-1 text-[11px] text-[#9CA3AF]">
+            <p className="mt-1 text-[11px] text-[color:var(--ink-3)]">
               トップページ上部の大きい枠に固定表示されます。複数ある場合は公開日が新しいものが使われます。
             </p>
           )}
@@ -368,9 +368,9 @@ function ContentForm({
         <div className="space-y-4">
           <FormRow>
             <FieldLabel required>対象店舗（開催会場）</FieldLabel>
-            <div className="overflow-hidden rounded-[3px] border border-[#374151] bg-[#111418]">
-            <div className="grid gap-2 border-b border-[#2A2E36] p-3 sm:grid-cols-2">
-              <label className="flex cursor-pointer items-center gap-3 rounded-[3px] bg-[#22262E] px-3 py-3">
+            <div className="overflow-hidden rounded-[3px] border border-[color:var(--surface-5)] bg-[color:var(--surface-1)]">
+            <div className="grid gap-2 border-b border-[color:var(--line)] p-3 sm:grid-cols-2">
+              <label className="flex cursor-pointer items-center gap-3 rounded-[3px] bg-[color:var(--surface-4)] px-3 py-3">
                 <input
                   type="radio"
                   name="content-room-scope"
@@ -379,45 +379,45 @@ function ContentForm({
                     onChange({ ...values, targetAllRooms: true, targetRoomIds: [] })
                   }
                   disabled={disabled}
-                  className="h-4 w-4 accent-[#FACC15]"
+                  className="h-4 w-4 accent-[color:var(--accent)]"
                 />
-                <span className="text-[13px] font-bold text-[#E5E7EB]">全店舗</span>
+                <span className="text-[13px] font-bold text-[color:var(--ink-1)]">全店舗</span>
               </label>
-              <label className="flex cursor-pointer items-center gap-3 rounded-[3px] bg-[#22262E] px-3 py-3">
+              <label className="flex cursor-pointer items-center gap-3 rounded-[3px] bg-[color:var(--surface-4)] px-3 py-3">
                 <input
                   type="radio"
                   name="content-room-scope"
                   checked={!values.targetAllRooms}
                   onChange={() => set("targetAllRooms", false)}
                   disabled={disabled}
-                  className="h-4 w-4 accent-[#FACC15]"
+                  className="h-4 w-4 accent-[color:var(--accent)]"
                 />
-                <span className="text-[13px] font-bold text-[#E5E7EB]">特定の店舗</span>
+                <span className="text-[13px] font-bold text-[color:var(--ink-1)]">特定の店舗</span>
               </label>
             </div>
 
             {!values.targetAllRooms && (
               <div className="max-h-56 overflow-y-auto p-2">
                 {rooms.length === 0 ? (
-                  <p className="px-2 py-3 text-[12px] text-[#6B7280]">
+                  <p className="px-2 py-3 text-[12px] text-[color:var(--ink-4)]">
                     選択できる店舗がありません
                   </p>
                 ) : (
                   rooms.map((room) => (
                     <label
                       key={room.id}
-                      className="flex cursor-pointer items-center gap-3 rounded-[2px] px-2 py-2.5 hover:bg-[#22262E]"
+                      className="flex cursor-pointer items-center gap-3 rounded-[2px] px-2 py-2.5 hover:bg-[color:var(--surface-4)]"
                     >
                       <input
                         type="checkbox"
                         checked={values.targetRoomIds.includes(room.id)}
                         onChange={() => toggleRoom(room.id)}
                         disabled={disabled}
-                        className="h-4 w-4 accent-[#FACC15]"
+                        className="h-4 w-4 accent-[color:var(--accent)]"
                       />
-                      <span className="text-[13px] text-[#E5E7EB]">
+                      <span className="text-[13px] text-[color:var(--ink-1)]">
                         {room.name}
-                        <span className="ml-2 text-[11px] text-[#6B7280]">
+                        <span className="ml-2 text-[11px] text-[color:var(--ink-4)]">
                           {room.country.name}
                         </span>
                       </span>
@@ -432,18 +432,18 @@ function ContentForm({
                   .map((id) => (
                     <label
                       key={id}
-                      className="flex cursor-pointer items-center gap-3 rounded-[2px] px-2 py-2.5 hover:bg-[#22262E]"
+                      className="flex cursor-pointer items-center gap-3 rounded-[2px] px-2 py-2.5 hover:bg-[color:var(--surface-4)]"
                     >
                       <input
                         type="checkbox"
                         checked
                         onChange={() => toggleRoom(id)}
                         disabled={disabled}
-                        className="h-4 w-4 accent-[#FACC15]"
+                        className="h-4 w-4 accent-[color:var(--accent)]"
                       />
-                      <span className="text-[13px] text-[#9CA3AF]">
+                      <span className="text-[13px] text-[color:var(--ink-3)]">
                         {values.targetRoomNames[id] ?? id}
-                        <span className="ml-2 rounded-[2px] bg-[#7f1d1d] px-1.5 py-0.5 text-[10px] font-bold text-[#FCA5A5]">
+                        <span className="ml-2 rounded-[2px] bg-[color:var(--tone-danger-bg)] px-1.5 py-0.5 text-[10px] font-bold text-[color:var(--tone-danger-ink)]">
                           アーカイブ済み
                         </span>
                       </span>
@@ -452,7 +452,7 @@ function ContentForm({
               </div>
             )}
             </div>
-            <p className="mt-1 text-[11px] text-[#6B7280]">
+            <p className="mt-1 text-[11px] text-[color:var(--ink-4)]">
               {values.targetAllRooms
                 ? "会場：全店舗"
                 : values.targetRoomIds.length === 0
@@ -468,7 +468,7 @@ function ContentForm({
               <div className="text-[13px] font-black text-[#ff4fa7]">
                 このプロモーションのポイント付与
               </div>
-              <p className="mt-1 text-[11px] leading-5 text-[#9CA3AF]">
+              <p className="mt-1 text-[11px] leading-5 text-[color:var(--ink-3)]">
                 店舗共通ではなく、このプロモに申し込み、承認されたプレイヤーの稼働だけに適用します。
               </p>
             </div>
@@ -520,7 +520,7 @@ function ContentForm({
                       <Button type="button" size="sm" variant="ghost" disabled={tiers.length === 1} onClick={() => set("pointGrant", { type: "continuous", pointsPerHour: (values.pointGrant as Extract<PromotionPointGrant, { type: "continuous" }>).pointsPerHour, tiers: tiers.filter((_, i) => i !== index) })}>×</Button>
                     </div>
                   ))}
-                  <div className="grid grid-cols-3 text-[10px] text-[#9CA3AF]"><span>時間到達後</span><span>分ごとに</span><span>pt付与</span></div>
+                  <div className="grid grid-cols-3 text-[10px] text-[color:var(--ink-3)]"><span>時間到達後</span><span>分ごとに</span><span>pt付与</span></div>
                 </div>
               ) : (
                 (() => {
@@ -574,7 +574,7 @@ function ContentForm({
                           </Button>
                         </div>
                       ))}
-                      <div className="grid grid-cols-[1fr_1fr_auto] text-[10px] text-[#9CA3AF]">
+                      <div className="grid grid-cols-[1fr_1fr_auto] text-[10px] text-[color:var(--ink-3)]">
                         <span>達成に必要な稼働時間</span>
                         <span>達成時の付与ポイント</span>
                         <span />
@@ -644,7 +644,7 @@ function ContentForm({
               <FieldLabel>カテゴリー</FieldLabel>
               <button
                 type="button"
-                className="text-[11px] font-bold text-[#9CA3AF] underline underline-offset-2 hover:text-[#E5E7EB]"
+                className="text-[11px] font-bold text-[color:var(--ink-3)] underline underline-offset-2 hover:text-[color:var(--ink-1)]"
                 onClick={onManageCategories}
               >
                 カテゴリーを編集・追加
@@ -865,7 +865,7 @@ function SectionManagerModal({
       }
     >
       <div className="space-y-4">
-        <p className="text-[12px] text-[#9CA3AF]">
+        <p className="text-[12px] text-[color:var(--ink-3)]">
           プレイヤーホームとトップページに出るセクションです。名称と並び順を変更でき、枠の追加もできます。
           枠を削除すると、その枠のコンテンツは「その他」へ移ります。
         </p>
@@ -875,7 +875,7 @@ function SectionManagerModal({
             <div
               key={draft.id}
               className="rounded-[6px] border p-3"
-              style={{ borderColor: "rgba(255,255,255,0.12)" }}
+              style={{ borderColor: "rgba(var(--overlay-rgb),0.12)" }}
             >
               <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
                 <div className="flex-1">
@@ -899,7 +899,7 @@ function SectionManagerModal({
                 <div className="flex items-center gap-1 pb-1">
                   <button
                     type="button"
-                    className="rounded px-2 py-1 text-[12px] font-bold text-[#9CA3AF] hover:bg-[#1F2937] disabled:opacity-30"
+                    className="rounded px-2 py-1 text-[12px] font-bold text-[color:var(--ink-3)] hover:bg-[color:var(--surface-6)] disabled:opacity-30"
                     disabled={busy || index === 0}
                     onClick={() => move(index, -1)}
                     aria-label="上へ"
@@ -908,7 +908,7 @@ function SectionManagerModal({
                   </button>
                   <button
                     type="button"
-                    className="rounded px-2 py-1 text-[12px] font-bold text-[#9CA3AF] hover:bg-[#1F2937] disabled:opacity-30"
+                    className="rounded px-2 py-1 text-[12px] font-bold text-[color:var(--ink-3)] hover:bg-[color:var(--surface-6)] disabled:opacity-30"
                     disabled={busy || index === drafts.length - 1}
                     onClick={() => move(index, 1)}
                     aria-label="下へ"
@@ -916,12 +916,12 @@ function SectionManagerModal({
                     ▼
                   </button>
                   {draft.isSystem ? (
-                    <span className="px-2 text-[10px] font-bold text-[#6B7280]">固定枠</span>
+                    <span className="px-2 text-[10px] font-bold text-[color:var(--ink-4)]">固定枠</span>
                   ) : confirmDeleteId === draft.id ? (
                     <span className="flex items-center gap-1">
                       <button
                         type="button"
-                        className="rounded px-2 py-1 text-[11px] font-bold text-[#EF4444] hover:bg-[#7f1d1d] disabled:opacity-40"
+                        className="rounded px-2 py-1 text-[11px] font-bold text-[color:var(--danger-ink)] hover:bg-[color:var(--tone-danger-bg)] disabled:opacity-40"
                         disabled={busy}
                         onClick={() => handleDelete(draft.id)}
                       >
@@ -929,7 +929,7 @@ function SectionManagerModal({
                       </button>
                       <button
                         type="button"
-                        className="rounded px-2 py-1 text-[11px] font-bold text-[#9CA3AF] hover:bg-[#1F2937]"
+                        className="rounded px-2 py-1 text-[11px] font-bold text-[color:var(--ink-3)] hover:bg-[color:var(--surface-6)]"
                         disabled={busy}
                         onClick={() => setConfirmDeleteId(null)}
                       >
@@ -939,7 +939,7 @@ function SectionManagerModal({
                   ) : (
                     <button
                       type="button"
-                      className="rounded px-2 py-1 text-[11px] font-bold text-[#EF4444] hover:bg-[#7f1d1d] disabled:opacity-40"
+                      className="rounded px-2 py-1 text-[11px] font-bold text-[color:var(--danger-ink)] hover:bg-[color:var(--tone-danger-bg)] disabled:opacity-40"
                       disabled={busy}
                       onClick={() => setConfirmDeleteId(draft.id)}
                     >
@@ -952,8 +952,8 @@ function SectionManagerModal({
           ))}
         </div>
 
-        <div className="rounded-[6px] border border-dashed p-3" style={{ borderColor: "rgba(255,255,255,0.18)" }}>
-          <p className="mb-2 text-[11px] font-black tracking-[0.14em] text-[#9CA3AF]">枠を追加</p>
+        <div className="rounded-[6px] border border-dashed p-3" style={{ borderColor: "rgba(var(--overlay-rgb),0.18)" }}>
+          <p className="mb-2 text-[11px] font-black tracking-[0.14em] text-[color:var(--ink-3)]">枠を追加</p>
           <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
             <div className="flex-1">
               <FieldLabel>枠の名称</FieldLabel>
@@ -1122,7 +1122,7 @@ function CategoryManagerModal({
       }
     >
       <div className="space-y-4">
-        <p className="text-[12px] text-[#9CA3AF]">
+        <p className="text-[12px] text-[color:var(--ink-3)]">
           トップページと最新ニュース一覧の絞り込みタブに使われます。並び順もそのまま反映されます。
           カテゴリーを削除しても記事は消えず、未分類に戻ります。
         </p>
@@ -1132,7 +1132,7 @@ function CategoryManagerModal({
             <div
               key={draft.id}
               className="flex flex-col gap-2 rounded-[6px] border p-3 sm:flex-row sm:items-end"
-              style={{ borderColor: "rgba(255,255,255,0.12)" }}
+              style={{ borderColor: "rgba(var(--overlay-rgb),0.12)" }}
             >
               <div className="flex-1">
                 <FieldLabel>カテゴリー名</FieldLabel>
@@ -1148,7 +1148,7 @@ function CategoryManagerModal({
               <div className="flex items-center gap-1 pb-1">
                 <button
                   type="button"
-                  className="rounded px-2 py-1 text-[12px] font-bold text-[#9CA3AF] hover:bg-[#1F2937] disabled:opacity-30"
+                  className="rounded px-2 py-1 text-[12px] font-bold text-[color:var(--ink-3)] hover:bg-[color:var(--surface-6)] disabled:opacity-30"
                   disabled={busy || index === 0}
                   onClick={() => move(index, -1)}
                   aria-label="上へ"
@@ -1157,7 +1157,7 @@ function CategoryManagerModal({
                 </button>
                 <button
                   type="button"
-                  className="rounded px-2 py-1 text-[12px] font-bold text-[#9CA3AF] hover:bg-[#1F2937] disabled:opacity-30"
+                  className="rounded px-2 py-1 text-[12px] font-bold text-[color:var(--ink-3)] hover:bg-[color:var(--surface-6)] disabled:opacity-30"
                   disabled={busy || index === drafts.length - 1}
                   onClick={() => move(index, 1)}
                   aria-label="下へ"
@@ -1168,7 +1168,7 @@ function CategoryManagerModal({
                   <span className="flex items-center gap-1">
                     <button
                       type="button"
-                      className="rounded px-2 py-1 text-[11px] font-bold text-[#EF4444] hover:bg-[#7f1d1d] disabled:opacity-40"
+                      className="rounded px-2 py-1 text-[11px] font-bold text-[color:var(--danger-ink)] hover:bg-[color:var(--tone-danger-bg)] disabled:opacity-40"
                       disabled={busy}
                       onClick={() => handleDelete(draft.id)}
                     >
@@ -1176,7 +1176,7 @@ function CategoryManagerModal({
                     </button>
                     <button
                       type="button"
-                      className="rounded px-2 py-1 text-[11px] font-bold text-[#9CA3AF] hover:bg-[#1F2937]"
+                      className="rounded px-2 py-1 text-[11px] font-bold text-[color:var(--ink-3)] hover:bg-[color:var(--surface-6)]"
                       disabled={busy}
                       onClick={() => setConfirmDeleteId(null)}
                     >
@@ -1186,7 +1186,7 @@ function CategoryManagerModal({
                 ) : (
                   <button
                     type="button"
-                    className="rounded px-2 py-1 text-[11px] font-bold text-[#EF4444] hover:bg-[#7f1d1d] disabled:opacity-40"
+                    className="rounded px-2 py-1 text-[11px] font-bold text-[color:var(--danger-ink)] hover:bg-[color:var(--tone-danger-bg)] disabled:opacity-40"
                     disabled={busy}
                     onClick={() => setConfirmDeleteId(draft.id)}
                   >
@@ -1198,8 +1198,8 @@ function CategoryManagerModal({
           ))}
         </div>
 
-        <div className="rounded-[6px] border border-dashed p-3" style={{ borderColor: "rgba(255,255,255,0.18)" }}>
-          <p className="mb-2 text-[11px] font-black tracking-[0.14em] text-[#9CA3AF]">カテゴリーを追加</p>
+        <div className="rounded-[6px] border border-dashed p-3" style={{ borderColor: "rgba(var(--overlay-rgb),0.18)" }}>
+          <p className="mb-2 text-[11px] font-black tracking-[0.14em] text-[color:var(--ink-3)]">カテゴリーを追加</p>
           <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
             <div className="flex-1">
               <FieldLabel>カテゴリー名</FieldLabel>
@@ -1292,7 +1292,7 @@ export default function AdminContentPage() {
   if (status !== "authenticated" || sessionData?.user?.role !== "admin") {
     return (
       <PageContainer>
-        <p className="text-[13px] text-[#6B7280] py-8 text-center">管理者としてログインしてください。</p>
+        <p className="text-[13px] text-[color:var(--ink-4)] py-8 text-center">管理者としてログインしてください。</p>
       </PageContainer>
     );
   }
@@ -1486,7 +1486,7 @@ export default function AdminContentPage() {
       />
 
       {loading ? (
-        <p className="text-[13px] text-[#6B7280] py-8 text-center">読み込み中...</p>
+        <p className="text-[13px] text-[color:var(--ink-4)] py-8 text-center">読み込み中...</p>
       ) : (
         <DataTable paginated stickyActions className="content-list-table">
           <THead>
@@ -1510,11 +1510,11 @@ export default function AdminContentPage() {
             {visibleItems.map((item) => (
               <TR key={item.id}>
                 <TD>
-                  <div className="font-bold text-[#E5E7EB] max-w-[200px] truncate">
+                  <div className="font-bold text-[color:var(--ink-1)] max-w-[200px] truncate">
                     {item.title}
                   </div>
                   {item.summary && (
-                    <div className="text-[11px] text-[#6B7280] max-w-[200px] truncate">
+                    <div className="text-[11px] text-[color:var(--ink-4)] max-w-[200px] truncate">
                       {item.summary}
                     </div>
                   )}
@@ -1524,14 +1524,14 @@ export default function AdminContentPage() {
                     className="inline-block rounded-full px-2 py-0.5 text-[10px] font-black"
                     style={{
                       background: item.kind === "ad" ? "rgba(255,200,0,0.12)" : "rgba(59,130,246,0.12)",
-                      color: item.kind === "ad" ? "#b8860b" : "#93B5FF",
+                      color: item.kind === "ad" ? "#b8860b" : "var(--info-ink)",
                     }}
                   >
                     {KIND_LABELS[item.kind]}
                   </span>
                 </TD>
                 <TD className="hidden max-w-[220px] md:table-cell">
-                  <span className="text-[11px] text-[#9CA3AF]">
+                  <span className="text-[11px] text-[color:var(--ink-3)]">
                     {item.kind === "ad"
                       ? "-"
                       : item.targetAllRooms
@@ -1540,7 +1540,7 @@ export default function AdminContentPage() {
                   </span>
                 </TD>
                 <TD className="hidden lg:table-cell">
-                  <span className="text-[11px] font-bold text-[#F9A8D4]">
+                  <span className="text-[11px] font-bold text-[color:var(--pink-ink)]">
                     {item.kind === "ad" || !item.pointGrant
                       ? "-"
                       : item.pointGrant.type === "continuous"
@@ -1576,7 +1576,7 @@ export default function AdminContentPage() {
                       <Link href={`/admin/content/${item.id}/report`}>
                         <button
                           className="rounded px-2 py-1 text-[11px] font-bold transition-colors hover:bg-[#ff007f]/20 disabled:opacity-40"
-                          style={{ background: "rgba(255, 0, 127, 0.12)", color: "#ff007f" }}
+                          style={{ background: "rgba(255, 0, 127, 0.12)", color: "var(--pink-ink)" }}
                         >
                           レポート
                         </button>
@@ -1585,7 +1585,7 @@ export default function AdminContentPage() {
                     {item.status !== "active" && (
                       <button
                         className="rounded px-2 py-1 text-[11px] font-bold transition-colors hover:bg-[#1e8c4a] disabled:opacity-40"
-                        style={{ background: "#166534", color: "#86efac" }}
+                        style={{ background: "#166534", color: "#86EFAC" }}
                         disabled={isPending}
                         onClick={() => handleStatusChange(item, "active")}
                       >
@@ -1594,8 +1594,8 @@ export default function AdminContentPage() {
                     )}
                     {item.status === "active" && (
                       <button
-                        className="rounded px-2 py-1 text-[11px] font-bold transition-colors hover:bg-[#374151] disabled:opacity-40"
-                        style={{ background: "#1F2937", color: "#9CA3AF" }}
+                        className="rounded px-2 py-1 text-[11px] font-bold transition-colors hover:bg-[color:var(--surface-5)] disabled:opacity-40"
+                        style={{ background: "var(--surface-6)", color: "var(--ink-3)" }}
                         disabled={isPending}
                         onClick={() => setUnpublishTarget(item)}
                       >
@@ -1611,16 +1611,16 @@ export default function AdminContentPage() {
                       複製
                     </button>
                     <button
-                      className="rounded px-2 py-1 text-[11px] font-bold transition-colors hover:bg-[#374151] disabled:opacity-40"
-                      style={{ background: "#1F2937", color: "#D1D5DB" }}
+                      className="rounded px-2 py-1 text-[11px] font-bold transition-colors hover:bg-[color:var(--surface-5)] disabled:opacity-40"
+                      style={{ background: "var(--surface-6)", color: "var(--ink-2)" }}
                       disabled={isPending}
                       onClick={() => openEdit(item)}
                     >
                       編集
                     </button>
                     <button
-                      className="rounded px-2 py-1 text-[11px] font-bold transition-colors hover:bg-[#7f1d1d] disabled:opacity-40"
-                      style={{ background: "transparent", color: "#EF4444" }}
+                      className="rounded px-2 py-1 text-[11px] font-bold transition-colors hover:bg-[color:var(--tone-danger-bg)] disabled:opacity-40"
+                      style={{ background: "transparent", color: "var(--danger-ink)" }}
                       disabled={isPending}
                       onClick={() => setDeleteTarget(item)}
                     >

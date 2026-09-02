@@ -15,7 +15,7 @@ export default function ProfilePage() {
 
   if (state.auth.role !== "player") {
     return (
-      <div className="min-h-screen px-4 py-10" style={{ background: "#0B0E11", color: INK }}>
+      <div className="min-h-screen px-4 py-10" style={{ background: "var(--canvas)", color: INK }}>
         <div className="rounded-[6px] border px-6 py-8" style={{ borderColor: BORDER, background: "transparent" }}>
           <p>{t("login_required")}</p>
         </div>
@@ -36,8 +36,8 @@ export default function ProfilePage() {
 
   return (
     <div
-      className="min-h-screen px-4 py-10 max-w-3xl mx-auto"
-      style={{ background: "#0B0E11", color: INK }}
+      className="min-h-screen w-full min-w-0 px-4 py-10 max-w-3xl mx-auto lg:max-w-none lg:px-6"
+      style={{ background: "var(--canvas)", color: INK }}
     >
       <PlayerAccountOverview />
 
@@ -45,10 +45,12 @@ export default function ProfilePage() {
 
       <PlayerFavoritePromotions />
 
+      {/* lg以上では設定カードを横並びにして、縦に伸びすぎないようにする */}
+      <div className="lg:grid lg:grid-cols-[repeat(auto-fit,minmax(280px,1fr))] lg:items-stretch lg:gap-6">
       <Link
         href="/player/profile/registration"
-        className="mb-6 flex min-h-[84px] w-full items-center justify-between gap-4 rounded-[6px] border px-5 py-4 transition-colors hover:bg-[#22262E]"
-        style={{ borderColor: "rgba(255,255,255,0.1)", background: "transparent", color: INK }}
+        className="mb-6 flex min-h-[84px] w-full items-center justify-between gap-4 rounded-[6px] border px-5 py-4 transition-colors hover:bg-[color:var(--surface-4)] lg:mb-0"
+        style={{ borderColor: "rgba(var(--overlay-rgb),0.1)", background: "transparent", color: INK }}
       >
         <div className="min-w-0">
           <p className="text-[10px] font-black tracking-[0.16em] mb-1" style={{ color: PINK }}>
@@ -69,7 +71,7 @@ export default function ProfilePage() {
         </div>
         <span
           className="grid h-9 w-9 shrink-0 place-items-center rounded-full border text-[16px]"
-          style={{ borderColor: "rgba(255,255,255,0.14)", color: PINK }}
+          style={{ borderColor: "rgba(var(--overlay-rgb),0.14)", color: PINK }}
           aria-hidden="true"
         >
           &rarr;
@@ -79,8 +81,8 @@ export default function ProfilePage() {
       {/* パスワード変更（メール認証）カード */}
       <Link
         href="/player/profile/change-password"
-        className="mb-6 flex min-h-[84px] w-full items-center justify-between gap-4 rounded-[6px] border px-5 py-4 transition-colors hover:bg-[#22262E]"
-        style={{ borderColor: "rgba(255,255,255,0.1)", background: "transparent", color: INK }}
+        className="mb-6 flex min-h-[84px] w-full items-center justify-between gap-4 rounded-[6px] border px-5 py-4 transition-colors hover:bg-[color:var(--surface-4)] lg:mb-0"
+        style={{ borderColor: "rgba(var(--overlay-rgb),0.1)", background: "transparent", color: INK }}
       >
         <div className="min-w-0">
           <p className="text-[10px] font-black tracking-[0.16em] mb-1" style={{ color: PINK }}>
@@ -95,7 +97,7 @@ export default function ProfilePage() {
         </div>
         <span
           className="grid h-9 w-9 shrink-0 place-items-center rounded-full border text-[16px]"
-          style={{ borderColor: "rgba(255,255,255,0.14)", color: PINK }}
+          style={{ borderColor: "rgba(var(--overlay-rgb),0.14)", color: PINK }}
           aria-hidden="true"
         >
           &rarr;
@@ -103,8 +105,8 @@ export default function ProfilePage() {
       </Link>
 
       <div
-        className="rounded-[6px] border px-6 py-6 mb-6"
-        style={{ borderColor: "rgba(255,255,255,0.1)", background: "transparent" }}
+        className="rounded-[6px] border px-6 py-6 mb-6 lg:mb-0"
+        style={{ borderColor: "rgba(var(--overlay-rgb),0.1)", background: "transparent" }}
       >
         <p className="text-[10px] font-black tracking-[0.18em] mb-1" style={{ color: PINK }}>
           AVAILABILITY
@@ -136,6 +138,8 @@ export default function ProfilePage() {
                   ? "일정 관리하기"
                   : "稼働可能日を管理する"}
         </Link>
+      </div>
+
       </div>
 
       <div className="mt-8">

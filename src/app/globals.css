@@ -11,20 +11,20 @@
   --color-danger: #EF4444;
 
   /* Neutral */
-  --color-text-primary: #FFF8F6;
-  --color-text-secondary: #9CA3AF;
-  --color-text-disabled: #6B7280;
+  --color-text-primary: var(--ink);
+  --color-text-secondary: var(--ink-3);
+  --color-text-disabled: var(--ink-4);
   --color-border: transparent;
-  --color-background: #0B0E11;
-  --color-surface: #1A1D24;
-  --color-subtle-surface: #22262E;
+  --color-background: var(--canvas);
+  --color-surface: var(--surface-3);
+  --color-subtle-surface: var(--surface-4);
 
   /* Accent */
   --color-promotion-accent: #FACC15;
 
   /* Seat status */
   --color-seat-active: #FACC15;
-  --color-seat-break: #374151;
+  --color-seat-break: var(--surface-5);
   --color-seat-[#22262E]: #22262E;
 
   /* Typography */
@@ -40,6 +40,184 @@
   --shadow-level-1: 0 1px 3px rgba(0, 0, 0, 0.3);
   --shadow-level-2: 0 2px 8px rgba(0, 0, 0, 0.4);
   --shadow-level-3: 0 8px 24px rgba(0, 0, 0, 0.5);
+}
+
+/* ──────────────────────────────────────────────────────────────
+   テーマトークン
+   既定はダーク。OSがライト設定なら自動でライトに切り替わり、
+   html[data-theme] が付いていればそちらが最優先になる。
+   色はここだけを直せば全画面に反映される（各コンポーネントは var() を参照）。
+   ────────────────────────────────────────────────────────────── */
+:root,
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --canvas: #0B0E11;
+  --surface-1: #111418;
+  --surface-2: #14171C;
+  --surface-3: #1A1D24;
+  --surface-4: #22262E;
+  --surface-5: #374151;
+  --surface-6: #1F2937;
+
+  --line: #2A2E36;
+  --line-strong: #303641;
+
+  --ink: #FFF8F6;
+  --ink-1: #E5E7EB;
+  --ink-2: #D1D5DB;
+  --ink-3: #9CA3AF;
+  --ink-4: #858D9B;
+  --ink-5: #8A94A6;
+
+  /* --accent は「面（ボタン/バッジの背景）」用。--accent-ink は「文字」用。
+     ライトでは黄色文字が白地で読めないため、文字側だけ濃いゴールドに落とす。 */
+  --accent: #FACC15;
+  --accent-ink: #FACC15;
+  --info-ink: #93B5FF;
+  --success-ink: #4ADE80;
+  --danger-ink: #F87171;
+  --pink-ink: #F9A8D4;
+
+  /* rgba(var(--overlay-rgb), a) で「前景色の薄い重ね」を表す。
+     ダークでは白の重ね、ライトでは黒の重ねになる。 */
+  --overlay-rgb: 255, 255, 255;
+
+  --tone-info-bg: #142442;
+  --tone-info-ink: #BFDBFE;
+  --tone-info-line: #3B82F6;
+  --tone-success-bg: #132B20;
+  --tone-success-ink: #86EFAC;
+  --tone-success-line: #22C55E;
+  --tone-warning-bg: #302714;
+  --tone-warning-ink: #FDE68A;
+  --tone-warning-line: #F59E0B;
+  --tone-danger-bg: #35161B;
+  --tone-danger-ink: #FECACA;
+  --tone-danger-line: #EF4444;
+
+  --admin-canvas: #0B0E11;
+  --admin-raised: #111418;
+  --admin-inset: #1A1D24;
+  --admin-border: #303641;
+  --admin-border-strong: #454D5A;
+  --admin-text: #F4F6F8;
+  --admin-text-muted: #B6BEC9;
+  --admin-accent: #E8192C;
+  --admin-accent-text: #FF7A86;
+  --admin-focus: #7DB2FF;
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    color-scheme: light;
+
+    --canvas: #F3F4F6;
+    --surface-1: #FFFFFF;
+    --surface-2: #FFFFFF;
+    --surface-3: #FFFFFF;
+    --surface-4: #EDEFF3;
+    --surface-5: #DCE0E6;
+    --surface-6: #E4E7EC;
+
+    --line: #DEE2E8;
+    --line-strong: #C2C8D1;
+
+    --ink: #14171C;
+    --ink-1: #1F242B;
+    --ink-2: #333A44;
+    --ink-3: #59626F;
+    --ink-4: #626A78;
+    --ink-5: #6E7887;
+
+    --accent: #FACC15;
+    --accent-ink: #7D5800;
+    --info-ink: #2A5BD7;
+    --success-ink: #17803D;
+    --danger-ink: #C2323F;
+    --pink-ink: #A32163;
+
+    --overlay-rgb: 17, 20, 26;
+
+    --tone-info-bg: #E4EDFD;
+    --tone-info-ink: #1E40AF;
+    --tone-info-line: #3B82F6;
+    --tone-success-bg: #E1F6E8;
+    --tone-success-ink: #146B34;
+    --tone-success-line: #22C55E;
+    --tone-warning-bg: #FCF0D8;
+    --tone-warning-ink: #92620B;
+    --tone-warning-line: #F59E0B;
+    --tone-danger-bg: #FCE6E8;
+    --tone-danger-ink: #B42330;
+    --tone-danger-line: #EF4444;
+
+    --admin-canvas: #F3F4F6;
+    --admin-raised: #FFFFFF;
+    --admin-inset: #F0F2F5;
+    --admin-border: #D8DDE4;
+    --admin-border-strong: #B8C0CB;
+    --admin-text: #16191F;
+    --admin-text-muted: #58616E;
+    --admin-accent: #C2132A;
+    --admin-accent-text: #B0111F;
+    --admin-focus: #1D4ED8;
+  }
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  --canvas: #F3F4F6;
+  --surface-1: #FFFFFF;
+  --surface-2: #FFFFFF;
+  --surface-3: #FFFFFF;
+  --surface-4: #EDEFF3;
+  --surface-5: #DCE0E6;
+  --surface-6: #E4E7EC;
+
+  --line: #DEE2E8;
+  --line-strong: #C2C8D1;
+
+  --ink: #14171C;
+  --ink-1: #1F242B;
+  --ink-2: #333A44;
+  --ink-3: #59626F;
+  --ink-4: #626A78;
+  --ink-5: #6E7887;
+
+  --accent: #FACC15;
+  --accent-ink: #7D5800;
+  --info-ink: #2A5BD7;
+  --success-ink: #17803D;
+  --danger-ink: #C2323F;
+  --pink-ink: #A32163;
+
+  --overlay-rgb: 17, 20, 26;
+
+  --tone-info-bg: #E4EDFD;
+  --tone-info-ink: #1E40AF;
+  --tone-info-line: #3B82F6;
+  --tone-success-bg: #E1F6E8;
+  --tone-success-ink: #146B34;
+  --tone-success-line: #22C55E;
+  --tone-warning-bg: #FCF0D8;
+  --tone-warning-ink: #92620B;
+  --tone-warning-line: #F59E0B;
+  --tone-danger-bg: #FCE6E8;
+  --tone-danger-ink: #B42330;
+  --tone-danger-line: #EF4444;
+
+  --admin-canvas: #F3F4F6;
+  --admin-raised: #FFFFFF;
+  --admin-inset: #F0F2F5;
+  --admin-border: #D8DDE4;
+  --admin-border-strong: #B8C0CB;
+  --admin-text: #16191F;
+  --admin-text-muted: #58616E;
+  --admin-accent: #C2132A;
+  --admin-accent-text: #B0111F;
+  --admin-focus: #1D4ED8;
 }
 
 @keyframes marquee {
@@ -164,13 +342,15 @@ svg {
   max-width: 100%;
 }
 
-h1,
-h2,
-h3,
-h4 {
-  color: var(--color-text-primary);
-  letter-spacing: 0.01em;
-  line-height: 1.35;
+@layer base {
+  h1,
+  h2,
+  h3,
+  h4 {
+    color: var(--color-text-primary);
+    letter-spacing: 0.01em;
+    line-height: 1.35;
+  }
 }
 
 /* tabular-nums for timers and numeric tables */
@@ -181,9 +361,9 @@ h4 {
 /* antscr reference: brand tokens & motion */
 :root {
   --ants-pink: #E8192C;
-  --ants-yellow: #374151;
+  --ants-yellow: var(--surface-5);
   --ants-ink: #FFFFFF;
-  --ants-line: #2A2E36;
+  --ants-line: var(--line);
 }
 
 .font-franklin {
@@ -277,9 +457,9 @@ h4 {
 .pop-shimmer {
   background-image: linear-gradient(
     90deg,
-    rgba(255, 255, 255, 0) 0%,
-    rgba(255, 255, 255, 0.04) 50%,
-    rgba(255, 255, 255, 0) 100%
+    rgba(var(--overlay-rgb),0) 0%,
+    rgba(var(--overlay-rgb),0.04) 50%,
+    rgba(var(--overlay-rgb),0) 100%
   );
   background-size: 200% 100%;
   animation: shimmer 2.8s linear infinite;
@@ -310,7 +490,7 @@ h4 {
   height: 8px;
 }
 ::-webkit-scrollbar-thumb {
-  background: #374151;
+  background: var(--surface-5);
   border-radius: 4px;
 }
 ::-webkit-scrollbar-track {
@@ -344,7 +524,7 @@ h4 {
 }
 
 [data-app-variant="admin-console"] .data-table-shell--wide:focus-visible {
-  outline: 2px solid #7DB2FF;
+  outline: 2px solid var(--admin-focus);
   outline-offset: 2px;
 }
 
@@ -610,20 +790,20 @@ h4 {
     position: sticky;
     right: 0;
     z-index: 5;
-    background: #1A1D24;
-    box-shadow: -1px 0 0 #454D5A;
+    background: var(--surface-4);
+    box-shadow: -1px 0 0 var(--admin-border-strong);
   }
 
   [data-app-variant="admin-console"] .data-table-sticky-actions tbody td:last-child {
     position: sticky;
     right: 0;
     z-index: 3;
-    background: #0B0E11;
-    box-shadow: -1px 0 0 #303641;
+    background: var(--canvas);
+    box-shadow: -1px 0 0 var(--line-strong);
   }
 
   [data-app-variant="admin-console"] .data-table-sticky-actions tbody tr:hover td:last-child {
-    background: #2A2E36;
+    background: var(--line);
   }
 }
 
@@ -674,13 +854,13 @@ h4 {
     max-width: 100%;
     overflow: hidden;
     padding: 0.4rem 0.75rem;
-    border: 1px solid #2A2E36;
+    border: 1px solid var(--line);
     border-radius: 3px;
-    background: #0B0E11;
+    background: var(--canvas);
   }
 
   .data-table-responsive tbody tr:hover {
-    background: #11151B;
+    background: var(--surface-1);
   }
 
   .data-table-responsive tbody td {
@@ -698,7 +878,7 @@ h4 {
     text-align: left !important;
     box-shadow: none !important;
     background: transparent !important;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+    border-bottom: 1px solid rgba(var(--overlay-rgb),0.07);
   }
 
   .data-table-responsive tbody td:last-child {
@@ -708,7 +888,7 @@ h4 {
   .data-table-responsive tbody td::before {
     min-width: 0;
     content: attr(data-label);
-    color: #E5E7EB;
+    color: var(--ink-1);
     font-size: 11px;
     font-weight: 700;
     line-height: 1.6;
@@ -795,17 +975,9 @@ h4 {
 
 /* Admin console design system */
 [data-app-variant="admin-console"] {
-  --admin-canvas: #0B0E11;
-  --admin-raised: #111418;
-  --admin-inset: #1A1D24;
-  --admin-border: #303641;
-  --admin-border-strong: #454D5A;
-  --admin-text: #F4F6F8;
-  --admin-text-muted: #B6BEC9;
-  --admin-accent: #E8192C;
-  --admin-accent-text: #FF7A86;
-  --admin-focus: #7DB2FF;
-  color-scheme: dark;
+  /* --admin-* は :root のテーマトークンで定義済み（ダーク/ライト両対応） */
+  background: var(--admin-canvas);
+  color: var(--admin-text);
 }
 
 /* 管理コンソール表示中は外側(html/body)のスクロールを無効化し、
@@ -1082,7 +1254,7 @@ body:has(.admin-console-frame) {
   position: sticky;
   top: 0;
   z-index: 2;
-  background: #22262E;
+  background: var(--surface-4);
   white-space: nowrap;
   overflow-wrap: normal;
   word-break: keep-all;

@@ -12,9 +12,10 @@ import {
   zPassword,
   zScreenName,
 } from "@/lib/validations/common";
-import { DARK, INK, PINK, SURFACE_MUTED, headingEn, BORDER, SURFACE_SECONDARY } from "@/lib/theme";
+import { DARK, INK, PINK, SURFACE_MUTED, headingEn, BORDER, SURFACE_SECONDARY, ACCENT } from "@/lib/theme";
 import { useI18n } from "@/lib/i18n";
 import { LanguageMenu } from "@/components/language-menu";
+import { ThemeMenu } from "@/components/theme-menu";
 import { GoogleButton } from "@/components/auth/google-button";
 
 const signupSchema = z
@@ -145,9 +146,9 @@ export default function SignupPage() {
   }
 
   return (
-    <div className="min-h-screen" style={{ background: "#0B0E11", color: INK }}>
+    <div className="min-h-screen" style={{ background: "var(--canvas)", color: INK }}>
       {/* Header */}
-      <header className="border-b" style={{ borderColor: BORDER, background: "rgba(11,14,17,0.95)" }}>
+      <header className="border-b" style={{ borderColor: BORDER, background: "color-mix(in srgb, var(--canvas) 95%, transparent)" }}>
         <div className="mx-auto flex h-14 max-w-[560px] items-center justify-between px-4">
           <Link href="/" className="flex items-center gap-2.5">
             <span className="flex h-8 w-8 items-center justify-center rounded-full border text-[10px] font-bold tracking-[0.08em]" style={{ borderColor: BORDER, background: SURFACE_MUTED, color: INK }}>
@@ -159,6 +160,7 @@ export default function SignupPage() {
             </div>
           </Link>
           <div className="flex items-center gap-2">
+            <ThemeMenu />
             <LanguageMenu />
             <Link
               href="/login"
@@ -196,11 +198,11 @@ export default function SignupPage() {
               Googleなら、この後ハンドルネームを決めてすぐ始められます。
             </p>
             <div className="mt-5 flex items-center gap-3" aria-hidden="true">
-              <div className="h-px flex-1" style={{ background: "rgba(255,255,255,0.1)" }} />
+              <div className="h-px flex-1" style={{ background: "rgba(var(--overlay-rgb),0.1)" }} />
               <span className="text-[10px] font-black tracking-[0.14em]" style={{ color: INK, opacity: 0.4 }}>
                 または メールで登録
               </span>
-              <div className="h-px flex-1" style={{ background: "rgba(255,255,255,0.1)" }} />
+              <div className="h-px flex-1" style={{ background: "rgba(var(--overlay-rgb),0.1)" }} />
             </div>
           </div>
         )}
@@ -220,7 +222,7 @@ export default function SignupPage() {
               メール内の認証リンクは30分間有効です。リンクを開くと登録が完了します。
             </p>
             {serverError && (
-              <p className="mt-3 text-[12px] font-bold text-[#ff7180]" role="alert">
+              <p className="mt-3 text-[12px] font-bold text-[color:var(--tone-danger-ink)]" role="alert">
                 {serverError}
               </p>
             )}
@@ -241,7 +243,7 @@ export default function SignupPage() {
                   setServerError("");
                 }}
                 className="min-h-12 rounded-full px-5 text-[12px] font-black focus-visible:outline-none focus-visible:ring-2"
-                style={{ background: SURFACE_SECONDARY, color: "#fff" }}
+                style={{ background: SURFACE_SECONDARY, color: INK }}
               >
                 入力内容を修正
               </button>
@@ -253,13 +255,13 @@ export default function SignupPage() {
         <div className={verificationEmail ? "hidden" : "mb-6 flex items-center gap-2"}>
           {[t("step_pre_reg"), t("step_promo"), t("step_card")].map((step, i) => (
             <div key={step} className="flex items-center gap-2">
-              {i > 0 && <div className="h-px w-4" style={{ background: "rgba(255,255,255,0.05)" }} />}
+              {i > 0 && <div className="h-px w-4" style={{ background: "rgba(var(--overlay-rgb),0.05)" }} />}
               <span
                 className="inline-block rounded-full px-2.5 py-1 text-[10px] font-black tracking-[0.06em]"
                 style={{
                   background: i === 0 ? SURFACE_SECONDARY : "transparent",
-                  color: i === 0 ? "#fff" : "rgba(255,255,255,0.3)",
-                  border: `1px solid ${i === 0 ? "rgba(255,255,255,0.15)" : "rgba(255,255,255,0.05)"}`,
+                  color: i === 0 ? "var(--ink)" : "var(--ink-4)",
+                  border: `1px solid ${i === 0 ? "rgba(var(--overlay-rgb),0.15)" : "rgba(var(--overlay-rgb),0.05)"}`,
                 }}
               >
                 {step}
@@ -313,8 +315,8 @@ export default function SignupPage() {
                       aria-describedby={hasError ? `${field.key}-error` : undefined}
                       className="w-full rounded-[3px] border px-4 py-3 text-[15px] font-bold outline-none transition-colors"
                       style={{
-                        borderColor: hasError ? "#dc1e32" : isFocused ? PINK : "rgba(255,255,255,0.05)",
-                        background: hasError ? "rgba(220,30,50,0.08)" : isFocused ? "rgba(232,25,44,0.04)" : "rgba(26,29,36,0.6)",
+                        borderColor: hasError ? "#dc1e32" : isFocused ? ACCENT : "rgba(var(--overlay-rgb),0.05)",
+                        background: hasError ? "rgba(220,30,50,0.08)" : isFocused ? "rgba(232,25,44,0.04)" : "color-mix(in srgb, var(--surface-3) 60%, transparent)",
                         color: INK,
                       }}
                     />
@@ -344,7 +346,7 @@ export default function SignupPage() {
               type="submit"
               disabled={loading}
               className="min-h-12 px-8 inline-flex items-center justify-center rounded-full border text-[11px] font-black tracking-[0.1em] transition-colors focus-visible:outline-none focus-visible:ring-2 disabled:opacity-50"
-              style={{ background: PINK, color: DARK, borderColor: BORDER }}
+              style={{ background: ACCENT, color: DARK, borderColor: BORDER }}
             >
               {loading ? "認証メールを送信中..." : "認証メールを送信"}
             </button>
@@ -354,8 +356,8 @@ export default function SignupPage() {
         {SHOW_DEMO_ACCOUNTS && (
           <>
           {/* ─── テスト用アカウントワンタップ選択UI (スクショ完全同一UI) ─── */}
-          <div className="mt-8 mb-6 border-t pt-6 border-white/10">
-            <div className="mb-3 text-[11px] font-bold text-yellow-400">
+          <div className="mt-8 mb-6 border-t pt-6 border-[color:rgba(var(--overlay-rgb),0.1)]">
+            <div className="mb-3 text-[11px] font-bold text-[color:var(--accent-ink)]">
               タップで即自動入力・テストアカウント（パスワード: password123）
             </div>
             <div className="mb-3 flex gap-2">
@@ -366,13 +368,12 @@ export default function SignupPage() {
                   onClick={() => setDemoRole(opt.value)}
                   className="flex-1 rounded-full border py-2.5 text-center transition-all shadow"
                   style={{
-                    borderColor: demoRole === opt.value ? "#FACC15" : "rgba(255,255,255,0.1)",
-                    background: demoRole === opt.value ? SURFACE_SECONDARY : "rgba(20,23,28,0.6)",
-                    color: demoRole === opt.value ? "#fff" : INK,
+                    borderColor: demoRole === opt.value ? "var(--accent)" : "rgba(var(--overlay-rgb),0.1)",
+                    background: demoRole === opt.value ? SURFACE_SECONDARY : "color-mix(in srgb, var(--surface-2) 60%, transparent)",
+                    color: INK,
                   }}
                 >
                   <div className="text-[12px] font-black">{opt.labelEn}</div>
-                  <div className="mt-0.5 text-[10px] opacity-60">{opt.labelEn}</div>
                 </button>
               ))}
             </div>
@@ -414,16 +415,16 @@ export default function SignupPage() {
                       router.push("/admin/dashboard");
                     }
                   }}
-                  className="w-full rounded-[6px] border p-3.5 text-left transition-all hover:border-yellow-400/60 hover:bg-white/5 active:scale-99 flex items-center justify-between"
-                  style={{ borderColor: "rgba(255,255,255,0.12)", background: "rgba(26,29,36,0.6)" }}
+                  className="w-full rounded-[6px] border p-3.5 text-left transition-all hover:border-yellow-400/60 hover:bg-[color:rgba(var(--overlay-rgb),0.05)] active:scale-99 flex items-center justify-between"
+                  style={{ borderColor: "rgba(var(--overlay-rgb),0.12)", background: "color-mix(in srgb, var(--surface-3) 60%, transparent)" }}
                 >
                   <div>
-                    <div className="truncate text-[13px] font-black text-white">{account.name}</div>
-                    <div className="mt-0.5 truncate text-[11px] font-mono text-gray-400">
+                    <div className="truncate text-[13px] font-black text-[color:var(--ink)]">{account.name}</div>
+                    <div className="mt-0.5 truncate text-[11px] font-mono text-[color:var(--ink-3)]">
                       {account.email}
                     </div>
                   </div>
-                  <div className="text-[10px] font-extrabold text-yellow-400 border border-yellow-400/40 bg-yellow-400/10 px-2.5 py-1 rounded-full shrink-0">
+                  <div className="text-[10px] font-extrabold text-[color:var(--accent-ink)] border border-yellow-400/40 bg-yellow-400/10 px-2.5 py-1 rounded-full shrink-0">
                     {demoRole === "player" ? "即チュートリアルへ ›" : "ログインしてダッシュボードへ ›"}
                   </div>
                 </button>
@@ -445,7 +446,7 @@ export default function SignupPage() {
           <Link
             href="/login"
             className="mt-4 inline-flex h-12 items-center justify-center rounded-full border px-8 text-[13px] font-black tracking-[0.1em] transition-colors"
-            style={{ background: DARK, color: "#FFF8F6", borderColor: BORDER }}
+            style={{ background: "var(--surface-1)", color: "var(--ink)", borderColor: BORDER }}
           >
             {t("login")}
           </Link>

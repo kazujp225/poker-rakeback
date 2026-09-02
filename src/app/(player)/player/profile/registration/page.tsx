@@ -11,7 +11,7 @@ import { registerPlayerCard } from "@/lib/actions/player-cards";
 import { completeInitialRegistration, getMyPlayerProfile } from "@/lib/actions/players";
 import { changePlayerPassword } from "@/lib/actions/auth";
 import { getApprovedRoomsForPlayer } from "@/lib/actions/sessions";
-import { BORDER, INK, PINK, SURFACE_MUTED, inputCls, DARK } from "@/lib/theme";
+import { BORDER, INK, PINK, SURFACE_MUTED, inputCls, DARK, ACCENT } from "@/lib/theme";
 
 export default function RegistrationInfoPage() {
   const { state, setState } = useMockStore();
@@ -76,7 +76,7 @@ export default function RegistrationInfoPage() {
 
   if (auth.role !== "player") {
     return (
-      <div className="min-h-screen px-4 py-10" style={{ background: "#0B0E11", color: INK }}>
+      <div className="min-h-screen px-4 py-10" style={{ background: "var(--canvas)", color: INK }}>
         <div className="rounded-[6px] border px-6 py-8" style={{ borderColor: BORDER, background: "transparent" }}>
           <p>{t("login_required")}</p>
         </div>
@@ -86,8 +86,8 @@ export default function RegistrationInfoPage() {
 
   if (isLoading || !player) {
     return (
-      <div className="min-h-screen px-4 py-10 max-w-3xl mx-auto" style={{ background: "#0B0E11", color: INK }}>
-        <p className="text-center text-[#6B7280]">{t("loading")}</p>
+      <div className="min-h-screen px-4 py-10 max-w-3xl mx-auto" style={{ background: "var(--canvas)", color: INK }}>
+        <p className="text-center text-[color:var(--ink-4)]">{t("loading")}</p>
       </div>
     );
   }
@@ -126,7 +126,7 @@ export default function RegistrationInfoPage() {
             : "登録時に入力した基本情報";
 
   return (
-    <div className="min-h-screen px-4 py-8 max-w-3xl mx-auto" style={{ background: "#0B0E11", color: INK }}>
+    <div className="min-h-screen px-4 py-8 max-w-3xl mx-auto" style={{ background: "var(--canvas)", color: INK }}>
       <Link
         href="/player/profile"
         className="inline-flex min-h-10 items-center text-[12px] font-bold"
@@ -314,7 +314,7 @@ export default function RegistrationInfoPage() {
               type="submit"
               disabled={initialSaving}
               className="rounded-full border px-6 py-3 text-[13px] font-black tracking-[0.08em] disabled:opacity-50"
-              style={{ background: PINK, color: DARK, borderColor: BORDER }}
+              style={{ background: ACCENT, color: DARK, borderColor: BORDER }}
             >
               {initialSaving ? "保存中..." : initialRegistrationComplete ? "更新" : "保存して次へ"}
             </button>
@@ -415,7 +415,7 @@ export default function RegistrationInfoPage() {
               type="submit"
               disabled={passwordSaving}
               className="min-h-11 rounded-full border px-6 py-3 text-[13px] font-black disabled:opacity-50"
-              style={{ borderColor: BORDER, background: PINK, color: DARK }}
+              style={{ borderColor: BORDER, background: ACCENT, color: DARK }}
             >
               {passwordSaving ? "変更中..." : "本人確認して変更する"}
             </button>
@@ -470,8 +470,8 @@ export default function RegistrationInfoPage() {
 }
 
 function StepBadge({ label, active, done }: { label: string; active: boolean; done: boolean }) {
-  const background = done ? PINK : active ? SURFACE_MUTED : "#22262E";
-  const color = done ? "#fff" : active ? INK : "#999";
+  const background = done ? ACCENT : active ? SURFACE_MUTED : "var(--surface-4)";
+  const color = done ? DARK : active ? INK : "#999";
   return (
     <span
       className="inline-flex min-h-7 items-center rounded-full px-3 text-[11px] font-black tracking-[0.06em]"

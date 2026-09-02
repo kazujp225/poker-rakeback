@@ -293,10 +293,13 @@ test("TC-ADM-DESIGN-02-A/B: admin tokens・component variants・semantic mapping
   const adminCss = css.slice(css.indexOf("/* Admin console design system */"));
 
   expect(theme).toContain("ADMIN_THEME");
-  expect(theme).toContain('canvas: "#0B0E11"');
-  expect(theme).toContain('raised: "#111418"');
-  expect(theme).toContain('inset: "#1A1D24"');
+  expect(theme).toContain('canvas: "var(--admin-canvas)"');
+  expect(theme).toContain('raised: "var(--admin-raised)"');
+  expect(theme).toContain('inset: "var(--admin-inset)"');
   expect(theme).toContain("SEMANTIC_TONE_STYLES");
+  // ダーク/ライトの実値はテーマトークン側で定義する
+  expect(css).toContain("--admin-canvas: #0B0E11;");
+  expect(css).toContain('[data-theme="light"]');
   expect(card).toContain('"panel" | "metric" | "form"');
   expect(page).toContain("breadcrumb?: React.ReactNode");
   expect(page).toContain('data-ui="page-header"');

@@ -82,10 +82,10 @@ export default function ShopSessionsPage() {
     <PageContainer className="mx-auto w-full max-w-[1200px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
       <PageHeader title="稼働履歴" description="自店舗で発生したセッションの一覧。詳細から稼働情報とタイムラインを確認できます" />
 
-      <Card className="mb-5 border-[#2A2E36] bg-[#11151A] !p-4 sm:!p-5">
+      <Card className="mb-5 border-[color:var(--line)] bg-[color:var(--surface-1)] !p-4 sm:!p-5">
         <div className="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
           <div>
-            <label className="block text-[12px] font-bold text-[#9CA3AF] mb-1">ステータス</label>
+            <label className="block text-[12px] font-bold text-[color:var(--ink-3)] mb-1">ステータス</label>
             <Select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
               <option value="all">全て</option>
               <option value="active">稼働中</option>
@@ -95,7 +95,7 @@ export default function ShopSessionsPage() {
             </Select>
           </div>
           <div>
-            <label className="block text-[12px] font-bold text-[#9CA3AF] mb-1">開始日（以降）</label>
+            <label className="block text-[12px] font-bold text-[color:var(--ink-3)] mb-1">開始日（以降）</label>
             <Input
               type="date"
               value={dateFrom}
@@ -105,7 +105,7 @@ export default function ShopSessionsPage() {
             />
           </div>
           <div>
-            <label className="block text-[12px] font-bold text-[#9CA3AF] mb-1">開始日（以前）</label>
+            <label className="block text-[12px] font-bold text-[color:var(--ink-3)] mb-1">開始日（以前）</label>
             <Input
               type="date"
               value={dateTo}
@@ -127,14 +127,14 @@ export default function ShopSessionsPage() {
       )}
 
       {!loading && !loadError && (
-        <p className="mb-3 text-[12px] text-[#9CA3AF]">
+        <p className="mb-3 text-[12px] text-[color:var(--ink-3)]">
           該当 {total.toLocaleString()} 件
           {hasMore && `（新しい順に ${sessions.length} 件を表示しています。期間を絞り込んでください）`}
         </p>
       )}
 
       {loading ? (
-        <p className="text-[13px] text-[#6B7280] py-8 text-center">読み込み中...</p>
+        <p className="text-[13px] text-[color:var(--ink-4)] py-8 text-center">読み込み中...</p>
       ) : (
         <DataTable paginated stickyActions>
           <THead>
@@ -153,7 +153,7 @@ export default function ShopSessionsPage() {
               <TR key={s.id}>
                 <TD>
                   <div className="font-bold">{s.playerName}</div>
-                  <div className="text-[11px] text-[#6B7280]">{s.playerRealName}</div>
+                  <div className="text-[11px] text-[color:var(--ink-4)]">{s.playerRealName}</div>
                 </TD>
                 <TD>{s.currentRateLabel ?? "-"}</TD>
                 <TD>{formatJst(s.startedAt)}</TD>

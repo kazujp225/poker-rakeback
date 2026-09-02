@@ -18,8 +18,8 @@ import type { NewsArticle, NewsCategory, TournamentItem } from "@/lib/news";
 // まず海外ポーカーのニュースサイトとして見せ、その後に会員限定特典と
 // マイページ機能を案内する構成にする。
 
-const YELLOW = "#FACC15";
-const BORDER = "rgba(255,255,255,0.10)";
+const YELLOW = "var(--accent)";
+const BORDER = "rgba(var(--overlay-rgb),0.10)";
 
 function SectionHeading({
   eyebrow,
@@ -32,11 +32,11 @@ function SectionHeading({
 }) {
   return (
     <div className="mb-6">
-      <p className="text-[10px] font-black tracking-[0.18em]" style={{ color: YELLOW }}>
+      <p className="text-[10px] font-black tracking-[0.18em]" style={{ color: "var(--accent-ink)" }}>
         {eyebrow}
       </p>
-      <h2 className="mt-1 text-[22px] font-black text-white sm:text-[28px]">{title}</h2>
-      {description && <p className="mt-2 max-w-3xl text-[13px] leading-6 text-gray-400">{description}</p>}
+      <h2 className="mt-1 text-[22px] font-black text-[color:var(--ink)] sm:text-[28px]">{title}</h2>
+      {description && <p className="mt-2 max-w-3xl text-[13px] leading-6 text-[color:var(--ink-3)]">{description}</p>}
     </div>
   );
 }
@@ -111,7 +111,7 @@ export function NewsLanding({
   const [openFaq, setOpenFaq] = useState<number | null>(0);
 
   return (
-    <div className="min-h-screen bg-[#0B0E11] font-sans text-[#E5E7EB]">
+    <div className="min-h-screen bg-[color:var(--canvas)] font-sans text-[color:var(--ink-1)]">
       {/* ─── 1. ヘッダー ─── */}
       <SiteHeader />
 
@@ -129,7 +129,7 @@ export function NewsLanding({
           />
           {/* 文字を読みやすくするための黒い半透明グラデーション */}
           <div className="absolute inset-0 bg-black/70" />
-          <div className="absolute inset-0 bg-gradient-to-t from-[#0B0E11] via-transparent to-black/60" />
+          <div className="absolute inset-0 bg-gradient-to-t from-[color:var(--canvas)] via-transparent to-black/60" />
         </div>
 
         {/* 見出し・説明・ボタンは中央揃え（従来のトップページの見え方を踏襲）。
@@ -141,7 +141,7 @@ export function NewsLanding({
           <h1 className="mx-auto mt-3 max-w-[1320px] text-[30px] font-black leading-[1.25] text-white sm:mt-5 sm:text-[74px] sm:leading-[1.2]">
             海外ポーカーの&ldquo;今&rdquo;が、ここにある。
           </h1>
-          <p className="mx-auto mt-4 max-w-4xl text-[14px] leading-7 text-gray-300 sm:mt-6 sm:text-[24px] sm:leading-10">
+          <p className="mx-auto mt-4 max-w-4xl text-[14px] leading-7 text-white/85 sm:mt-6 sm:text-[24px] sm:leading-10">
             アジアを中心とした海外ポーカーの最新ニュース、大会情報、現地ポーカールーム情報、日本人プレイヤーの活躍をお届けします。
           </p>
 
@@ -155,27 +155,29 @@ export function NewsLanding({
             </Link>
             <Link
               href="/events"
-              className="inline-flex min-h-[3rem] w-full items-center justify-center rounded-full border px-7 text-[15px] font-black text-white transition-colors hover:bg-white/10 sm:min-h-[3.9rem] sm:w-auto sm:px-9 sm:text-[22px]"
+              className="inline-flex min-h-[3rem] w-full items-center justify-center rounded-full border px-7 text-[15px] font-black text-white transition-colors hover:bg-[color:rgba(255,255,255,0.1)] sm:min-h-[3.9rem] sm:w-auto sm:px-9 sm:text-[22px]"
               style={{ borderColor: "rgba(255,255,255,0.35)", background: "rgba(0,0,0,0.35)" }}
             >
               大会情報を見る
             </Link>
           </div>
 
-          <div className="mx-auto mt-7 max-w-5xl sm:mt-10">
-            <p className="text-[12px] leading-6 text-gray-400 sm:text-[19px] sm:leading-9">
-              会員限定特典への申込み、稼働時間・ポイントの確認はマイページからご利用いただけます。
-            </p>
-            <Link
-              href="/login"
-              className="mt-1.5 inline-block text-[13px] font-black underline underline-offset-4 sm:text-[19px]"
-              style={{ color: YELLOW }}
-            >
-              マイページにログイン →
-            </Link>
-          </div>
         </div>
       </section>
+
+      {/* マイページ導線。ヒーローのグラデーション上ではなくページ地色の上に置く */}
+      <div className="px-4 pt-8 text-center sm:px-6 sm:pt-10">
+        <p className="mx-auto max-w-5xl text-[12px] leading-6 text-[color:var(--ink-3)] sm:text-[19px] sm:leading-9">
+          会員限定特典への申込み、稼働時間・ポイントの確認はマイページからご利用いただけます。
+        </p>
+        <Link
+          href="/login"
+          className="mt-1.5 inline-block text-[13px] font-black underline underline-offset-4 sm:text-[19px]"
+          style={{ color: "var(--accent-ink)" }}
+        >
+          マイページにログイン →
+        </Link>
+      </div>
 
       {/* ─── 3. 注目ニュース ─── */}
       <section id="featured" className="scroll-mt-24 px-4 py-14 sm:px-6">
@@ -212,7 +214,7 @@ export function NewsLanding({
             <div className="mt-8 text-center">
               <Link
                 href="/news"
-                className="inline-flex min-h-12 items-center justify-center rounded-full border px-7 text-[13px] font-black text-white transition-colors hover:bg-white/5"
+                className="inline-flex min-h-12 items-center justify-center rounded-full border px-7 text-[13px] font-black text-[color:var(--ink)] transition-colors hover:bg-[color:rgba(var(--overlay-rgb),0.05)]"
                 style={{ borderColor: BORDER }}
               >
                 ニュースをもっと見る
@@ -243,7 +245,7 @@ export function NewsLanding({
             <div className="mt-8 text-center">
               <Link
                 href="/events"
-                className="inline-flex min-h-12 items-center justify-center rounded-full border px-7 text-[13px] font-black text-white transition-colors hover:bg-white/5"
+                className="inline-flex min-h-12 items-center justify-center rounded-full border px-7 text-[13px] font-black text-[color:var(--ink)] transition-colors hover:bg-[color:rgba(var(--overlay-rgb),0.05)]"
                 style={{ borderColor: BORDER }}
               >
                 大会情報をもっと見る
@@ -308,7 +310,7 @@ export function NewsLanding({
                 <h2 className="mt-3 text-[24px] font-black leading-tight text-white sm:text-[32px]">
                   Poker Banana会員限定特典
                 </h2>
-                <p className="mt-4 max-w-2xl text-[14px] leading-8 text-gray-300">
+                <p className="mt-4 max-w-2xl text-[14px] leading-8 text-white/85">
                   Poker Banana会員限定の特典をご用意しています。特典を受けるには、プレイ前にマイページへログインし、本サイトからのお申込みが必要です。
                 </p>
 
@@ -342,7 +344,7 @@ export function NewsLanding({
                     className="mt-0.5 h-6 w-6 shrink-0"
                     viewBox="0 0 24 24"
                     fill="none"
-                    stroke="#FCA5A5"
+                    stroke="#FECACA"
                     strokeWidth="1.8"
                     strokeLinecap="round"
                     strokeLinejoin="round"
@@ -353,10 +355,10 @@ export function NewsLanding({
                     <path d="M12 17h.01" />
                   </svg>
                   <div className="min-w-0">
-                    <p className="text-[10px] font-black tracking-[0.2em]" style={{ color: "#FCA5A5" }}>
+                    <p className="text-[10px] font-black tracking-[0.2em]" style={{ color: "#FECACA" }}>
                       IMPORTANT
                     </p>
-                    <p className="mt-2 text-[13px] font-bold leading-7 text-gray-200">
+                    <p className="mt-2 text-[13px] font-bold leading-7 text-[#E5E7EB]">
                       本サイトから事前に申し込まずに店舗で直接プレイした場合、会員限定特典およびポイント付与の対象外となります。
                     </p>
                   </div>
@@ -376,7 +378,7 @@ export function NewsLanding({
               <li
                 key={step}
                 className="flex items-start gap-3 rounded-[6px] border p-4"
-                style={{ borderColor: BORDER, background: "rgba(20,23,28,0.7)" }}
+                style={{ borderColor: BORDER, background: "color-mix(in srgb, var(--surface-2) 70%, transparent)" }}
               >
                 <span
                   className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[13px] font-black text-black"
@@ -384,7 +386,7 @@ export function NewsLanding({
                 >
                   {index + 1}
                 </span>
-                <span className="pt-1 text-[13px] font-bold leading-6 text-gray-200">{step}</span>
+                <span className="pt-1 text-[13px] font-bold leading-6 text-[color:var(--ink-1)]">{step}</span>
               </li>
             ))}
           </ol>
@@ -400,13 +402,13 @@ export function NewsLanding({
               <div
                 key={item.title}
                 className="rounded-[6px] border p-5"
-                style={{ borderColor: BORDER, background: "rgba(20,23,28,0.7)" }}
+                style={{ borderColor: BORDER, background: "color-mix(in srgb, var(--surface-2) 70%, transparent)" }}
               >
-                <p className="text-[11px] font-black tracking-[0.16em]" style={{ color: YELLOW }}>
+                <p className="text-[11px] font-black tracking-[0.16em]" style={{ color: "var(--accent-ink)" }}>
                   {String(index + 1).padStart(2, "0")}
                 </p>
-                <h3 className="mt-2 text-[16px] font-black text-white">{item.title}</h3>
-                <p className="mt-2 text-[13px] leading-6 text-gray-400">{item.body}</p>
+                <h3 className="mt-2 text-[16px] font-black text-[color:var(--ink)]">{item.title}</h3>
+                <p className="mt-2 text-[13px] leading-6 text-[color:var(--ink-3)]">{item.body}</p>
               </div>
             ))}
           </div>
@@ -424,7 +426,7 @@ export function NewsLanding({
                 <div
                   key={item.q}
                   className="overflow-hidden rounded-[6px] border"
-                  style={{ borderColor: BORDER, background: "rgba(20,23,28,0.7)" }}
+                  style={{ borderColor: BORDER, background: "color-mix(in srgb, var(--surface-2) 70%, transparent)" }}
                 >
                   <button
                     type="button"
@@ -432,17 +434,17 @@ export function NewsLanding({
                     onClick={() => setOpenFaq(open ? null : index)}
                     className="flex w-full items-start justify-between gap-4 p-4 text-left"
                   >
-                    <span className="text-[14px] font-black leading-6 text-white">{item.q}</span>
+                    <span className="text-[14px] font-black leading-6 text-[color:var(--ink)]">{item.q}</span>
                     <span
                       className="shrink-0 text-[18px] font-black leading-6"
-                      style={{ color: YELLOW }}
+                      style={{ color: "var(--accent-ink)" }}
                       aria-hidden="true"
                     >
                       {open ? "−" : "＋"}
                     </span>
                   </button>
                   {open && (
-                    <p className="border-t px-4 py-4 text-[13px] leading-7 text-gray-300" style={{ borderColor: BORDER }}>
+                    <p className="border-t px-4 py-4 text-[13px] leading-7 text-[color:var(--ink-2)]" style={{ borderColor: BORDER }}>
                       {item.a}
                     </p>
                   )}

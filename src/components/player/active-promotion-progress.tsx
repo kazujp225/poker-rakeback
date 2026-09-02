@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { PlayerPlayTimeSummary, PlayTimePromoSummary } from "@/lib/sessions/play-time-summary";
-import { BORDER, DARK, PINK, SURFACE_MUTED } from "@/lib/theme";
+import { BORDER, DARK, PINK, SURFACE_MUTED, ACCENT } from "@/lib/theme";
 
 function formatDuration(value: number) {
   const totalMinutes = Math.max(0, Math.floor(value));
@@ -101,7 +101,7 @@ export function ActivePromotionProgress({
 
   if (error && (!promotions || promotions.length === 0)) {
     return (
-      <section className="mb-6 rounded-[6px] border p-4 text-[12px]" style={{ borderColor: `${PINK}88`, background: SURFACE_MUTED }}>
+      <section className="mb-6 rounded-[6px] border p-4 text-[12px]" style={{ borderColor: `color-mix(in srgb, var(--accent) 53%, transparent)`, background: SURFACE_MUTED }}>
         <p>{error}</p>
         <button type="button" className="mt-2 font-black" style={{ color: PINK }} onClick={() => void load()} disabled={loading}>
           {loading ? "再試行中..." : "再試行"}
@@ -116,7 +116,7 @@ export function ActivePromotionProgress({
     <section
       className="mb-6 overflow-hidden rounded-[6px] border"
       style={{
-        borderColor: `${PINK}88`,
+        borderColor: `color-mix(in srgb, var(--accent) 53%, transparent)`,
         background: SURFACE_MUTED,
       }}
       aria-labelledby="active-promotion-progress-title"
@@ -132,7 +132,7 @@ export function ActivePromotionProgress({
           対象店舗・利用期間内の実プレイ時間だけを自動集計します。休憩時間は含まれません。
         </p>
         {error && (
-          <div className="mt-3 rounded border p-2 text-[11px]" style={{ borderColor: `${PINK}66` }}>
+          <div className="mt-3 rounded border p-2 text-[11px]" style={{ borderColor: `color-mix(in srgb, var(--accent) 40%, transparent)` }}>
             <span>{error}</span>
             <button type="button" className="ml-2 font-black" style={{ color: PINK }} onClick={() => void load()} disabled={loading}>
               {loading ? "再試行中..." : "再試行"}
@@ -150,23 +150,23 @@ export function ActivePromotionProgress({
             <div key={promotion.applicationId} className="px-5 py-4">
               <p className="text-[14px] font-black">{promotion.promotionTitle}</p>
               <div className="mt-3 grid grid-cols-2 gap-3">
-                <div className="rounded border p-2.5" style={{ borderColor: `${PINK}44`, background: "rgba(232, 25, 44, 0.08)" }}>
+                <div className="rounded border p-2.5" style={{ borderColor: `color-mix(in srgb, var(--accent) 27%, transparent)`, background: "rgba(232, 25, 44, 0.08)" }}>
                   <p className="text-[9px] font-black tracking-[0.14em] opacity-60">今回の稼働</p>
                   <p className="mt-0.5 text-[20px] font-black tabular-nums" style={{ color: PINK }}>
                     {formatDuration(currentPlayMinutes)}
                   </p>
-                  <div className="mt-1 inline-flex items-center gap-1 rounded px-2 py-0.5 text-[11px] font-black" style={{ background: PINK, color: DARK }}>
+                  <div className="mt-1 inline-flex items-center gap-1 rounded px-2 py-0.5 text-[11px] font-black" style={{ background: ACCENT, color: DARK }}>
                     <span>獲得見込み:</span>
                     <span>+{currentPoints.toLocaleString()} pt</span>
                   </div>
                 </div>
 
-                <div className="rounded border p-2.5" style={{ borderColor: `${BORDER}66`, background: "rgba(255, 255, 255, 0.02)" }}>
+                <div className="rounded border p-2.5" style={{ borderColor: `${BORDER}66`, background: "rgba(var(--overlay-rgb),0.02)" }}>
                   <p className="text-[9px] font-black tracking-[0.14em] opacity-60">特典期間の累計</p>
                   <p className="mt-0.5 text-[20px] font-black tabular-nums">
                     {formatDuration(promotion.totalMinutes)}
                   </p>
-                  <div className="mt-1 inline-flex items-center gap-1 rounded px-2 py-0.5 text-[11px] font-bold text-[#93B5FF]" style={{ background: "rgba(147, 181, 255, 0.15)" }}>
+                  <div className="mt-1 inline-flex items-center gap-1 rounded px-2 py-0.5 text-[11px] font-bold text-[color:var(--info-ink)]" style={{ background: "rgba(147, 181, 255, 0.15)" }}>
                     <span>累計見込み:</span>
                     <span>+{totalPoints.toLocaleString()} pt</span>
                   </div>

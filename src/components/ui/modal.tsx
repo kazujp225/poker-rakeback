@@ -217,7 +217,7 @@ export function Modal({
       <div
         ref={dialogRef}
         className={`w-full ${maxWidth} flex flex-col rounded-t-[8px] shadow-[0_8px_24px_rgba(0,0,0,0.5)] sm:rounded-[3px]`}
-        style={{ background: "#1a1d21", maxHeight: "92dvh" }}
+        style={{ background: "var(--surface-3)", maxHeight: "92dvh" }}
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
@@ -226,7 +226,7 @@ export function Modal({
         tabIndex={-1}
       >
         <div className="flex flex-shrink-0 items-start justify-between gap-4 px-4 pb-4 pt-5 sm:px-6">
-          <h2 id={titleId} className="min-w-0 overflow-wrap-anywhere text-[18px] font-bold text-[#E5E7EB]">
+          <h2 id={titleId} className="min-w-0 overflow-wrap-anywhere text-[18px] font-bold text-[color:var(--ink-1)]">
             {title}
           </h2>
           <button
@@ -234,18 +234,18 @@ export function Modal({
             onClick={onClose}
             disabled={closeDisabled}
             aria-label="閉じる"
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[2px] text-[#9CA3AF] hover:bg-[#22262E] hover:text-[#E5E7EB] disabled:cursor-not-allowed disabled:opacity-40"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[2px] text-[color:var(--ink-3)] hover:bg-[color:var(--surface-4)] hover:text-[color:var(--ink-1)] disabled:cursor-not-allowed disabled:opacity-40"
           >
             ×
           </button>
         </div>
 
-        <div className="min-w-0 flex-1 overflow-x-hidden overflow-y-auto px-4 pb-2 text-[14px] text-[#B6BEC9] sm:px-6">
+        <div className="min-w-0 flex-1 overflow-x-hidden overflow-y-auto px-4 pb-2 text-[14px] text-[color:var(--admin-text-muted)] sm:px-6">
           {children}
         </div>
 
         {footer && (
-          <div className="flex flex-shrink-0 flex-col-reverse gap-2 border-t border-[#2A2E36] px-4 py-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end sm:px-6">
+          <div className="flex flex-shrink-0 flex-col-reverse gap-2 border-t border-[color:var(--line)] px-4 py-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end sm:px-6">
             {footer}
           </div>
         )}

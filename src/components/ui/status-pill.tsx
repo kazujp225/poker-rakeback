@@ -1,24 +1,24 @@
 import {
+  ACCENT,
   DARK,
   INK,
-  PINK,
   SEMANTIC_TONE_STYLES,
   STATUS_SEMANTICS,
   SURFACE_MUTED,
 } from "@/lib/theme";
 import type { CSSProperties } from "react";
 
-const DEFAULT_STYLE = { bg: "rgba(255,255,255,0.05)", fg: INK } as const;
+const DEFAULT_STYLE = { bg: "rgba(var(--overlay-rgb),0.05)", fg: INK } as const;
 
 const LEGACY_STATUS_STYLES: Readonly<Record<string, { bg: string; fg: string }>> = {
   applied: { bg: "#00963c", fg: "#fff" },
   pending: { bg: SURFACE_MUTED, fg: INK },
-  // 黄色(#FACC15)に白文字はコントラスト1.53で読めないため黒系にする
-  approved: { bg: PINK, fg: DARK },
+  // 黄色(var(--accent))に白文字はコントラスト1.53で読めないため黒系にする
+  approved: { bg: ACCENT, fg: DARK },
   rejected: { bg: "#c4233b", fg: "#fff" },
   requested: { bg: SURFACE_MUTED, fg: INK },
   completed: { bg: "#00963c", fg: "#fff" },
-  cancelled: { bg: "rgba(255,255,255,0.05)", fg: INK },
+  cancelled: { bg: "rgba(var(--overlay-rgb),0.05)", fg: INK },
 };
 
 export function StatusPill({ status, label }: { status: string; label?: string }) {

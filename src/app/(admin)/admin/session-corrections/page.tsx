@@ -30,10 +30,10 @@ function formatDifference(minutes: number) {
 function DifferenceText({ minutes }: { minutes: number }) {
   const color =
     minutes > 0
-      ? "text-[#FBBF24]"
+      ? "text-[color:var(--tone-warning-ink)]"
       : minutes < 0
-        ? "text-[#93B5FF]"
-        : "text-[#9CA3AF]";
+        ? "text-[color:var(--info-ink)]"
+        : "text-[color:var(--ink-3)]";
   return <span className={`font-bold tabular-nums ${color}`}>{formatDifference(minutes)}</span>;
 }
 
@@ -114,9 +114,9 @@ export default function AdminSessionCorrectionsPage() {
       {loadError && (
         <div
           role="alert"
-          className="mb-4 flex flex-col gap-3 rounded-[3px] border border-[#F87171] bg-[#2A1518] px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+          className="mb-4 flex flex-col gap-3 rounded-[3px] border border-[color:var(--danger-ink)] bg-[color:var(--tone-danger-bg)] px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
         >
-          <p className="text-[13px] font-bold text-[#FCA5A5]">{loadError}</p>
+          <p className="text-[13px] font-bold text-[color:var(--tone-danger-ink)]">{loadError}</p>
           <Button
             size="sm"
             className="min-h-11"
@@ -135,7 +135,7 @@ export default function AdminSessionCorrectionsPage() {
       />
       <div
         data-ui="operations-toolbar"
-        className="mb-3 flex flex-wrap items-center justify-between gap-3 border-y border-[#303641] bg-[#111418] px-3 py-2.5"
+        className="mb-3 flex flex-wrap items-center justify-between gap-3 border-y border-[color:var(--line-strong)] bg-[color:var(--surface-1)] px-3 py-2.5"
       >
         <StatusTag tone={requests.length > 0 ? "warning" : "success"}>
           承認待ち {requests.length}件
@@ -171,13 +171,13 @@ export default function AdminSessionCorrectionsPage() {
               {requests.map((request) => (
                 <TR key={request.id}>
                   <TD>
-                    <div className="font-bold text-[#E5E7EB]">{request.player.screenName}</div>
+                    <div className="font-bold text-[color:var(--ink-1)]">{request.player.screenName}</div>
                     <div className="text-[11px] text-[var(--admin-text-muted)]">
                       {request.player.realNameAlpha || "-"} / {request.player.email}
                     </div>
                   </TD>
                   <TD>
-                    <div className="font-bold text-[#E5E7EB]">{request.room.name}</div>
+                    <div className="font-bold text-[color:var(--ink-1)]">{request.room.name}</div>
                     <div className="text-[11px] text-[var(--admin-text-muted)]">
                       {request.table?.name ?? "テーブル未設定"}
                       {request.seatNo ? ` / 席 #${request.seatNo}` : ""}
@@ -189,18 +189,18 @@ export default function AdminSessionCorrectionsPage() {
                     <div className="mt-1 whitespace-nowrap">
                       終了 {request.currentEndedAt ? formatJst(request.currentEndedAt) : "-"}
                     </div>
-                    <div className="mt-1 font-bold tabular-nums text-[#E5E7EB]">
+                    <div className="mt-1 font-bold tabular-nums text-[color:var(--ink-1)]">
                       稼働 {formatDuration(request.currentPlayMinutes)}
                     </div>
                   </TD>
                   <TD>
-                    <div className="whitespace-nowrap font-bold text-[#FBBF24]">
+                    <div className="whitespace-nowrap font-bold text-[color:var(--tone-warning-ink)]">
                       開始 {formatJst(request.requestedStartedAt)}
                     </div>
-                    <div className="mt-1 whitespace-nowrap font-bold text-[#FBBF24]">
+                    <div className="mt-1 whitespace-nowrap font-bold text-[color:var(--tone-warning-ink)]">
                       終了 {formatJst(request.requestedEndedAt)}
                     </div>
-                    <div className="mt-1 font-bold tabular-nums text-[#E5E7EB]">
+                    <div className="mt-1 font-bold tabular-nums text-[color:var(--ink-1)]">
                       稼働 {formatDuration(request.requestedPlayMinutes)}
                     </div>
                   </TD>
@@ -208,7 +208,7 @@ export default function AdminSessionCorrectionsPage() {
                     <DifferenceText minutes={request.playMinutesDifference} />
                   </TD>
                   <TD>
-                    <p className="max-w-[280px] whitespace-pre-wrap text-[#E5E7EB]">
+                    <p className="max-w-[280px] whitespace-pre-wrap text-[color:var(--ink-1)]">
                       {request.reason}
                     </p>
                     <div className="mt-1 whitespace-nowrap text-[11px] text-[var(--admin-text-muted)]">
@@ -253,8 +253,8 @@ export default function AdminSessionCorrectionsPage() {
       >
         {approveTarget && (
           <div className="space-y-5 pb-3">
-            <div className="rounded-[3px] border border-[#374151] p-4">
-              <div className="font-bold text-[#E5E7EB]">
+            <div className="rounded-[3px] border border-[color:var(--surface-5)] p-4">
+              <div className="font-bold text-[color:var(--ink-1)]">
                 {approveTarget.player.screenName}
               </div>
               <div className="mt-1 text-[12px]">
@@ -263,37 +263,37 @@ export default function AdminSessionCorrectionsPage() {
               </div>
               <Link
                 href={`/admin/players/${approveTarget.player.id}`}
-                className="mt-2 inline-block text-[12px] font-bold text-[#93B5FF] hover:underline"
+                className="mt-2 inline-block text-[12px] font-bold text-[color:var(--info-ink)] hover:underline"
               >
                 プレイヤー詳細を見る →
               </Link>
             </div>
 
             <div className="grid gap-3 sm:grid-cols-2">
-              <div className="rounded-[3px] border border-[#374151] p-4">
+              <div className="rounded-[3px] border border-[color:var(--surface-5)] p-4">
                 <div className="text-[11px] font-bold text-[var(--admin-text-muted)]">現在の記録</div>
-                <div className="mt-2 text-[#E5E7EB]">
+                <div className="mt-2 text-[color:var(--ink-1)]">
                   開始 {formatJst(approveTarget.startedAt)}
                 </div>
-                <div className="mt-2 text-[#E5E7EB]">
+                <div className="mt-2 text-[color:var(--ink-1)]">
                   終了 {approveTarget.currentEndedAt ? formatJst(approveTarget.currentEndedAt) : "-"}
                 </div>
-                <div className="mt-2 text-lg font-bold tabular-nums text-[#E5E7EB]">
+                <div className="mt-2 text-lg font-bold tabular-nums text-[color:var(--ink-1)]">
                   稼働 {formatDuration(approveTarget.currentPlayMinutes)}
                 </div>
                 <div className="text-[12px]">
                   休憩 {formatDuration(approveTarget.currentBreakMinutes)}
                 </div>
               </div>
-              <div className="rounded-[8px] border border-[#FACC15] bg-[#FACC150A] p-4">
+              <div className="rounded-[8px] border border-[color:var(--accent)] bg-[color:color-mix(in_srgb,var(--accent)_4%,transparent)] p-4">
                 <div className="text-[11px] font-bold text-[var(--admin-accent-text)]">承認後</div>
-                <div className="mt-2 font-bold text-[#FBBF24]">
+                <div className="mt-2 font-bold text-[color:var(--tone-warning-ink)]">
                   開始 {formatJst(approveTarget.requestedStartedAt)}
                 </div>
-                <div className="mt-2 font-bold text-[#FBBF24]">
+                <div className="mt-2 font-bold text-[color:var(--tone-warning-ink)]">
                   終了 {formatJst(approveTarget.requestedEndedAt)}
                 </div>
-                <div className="mt-2 text-lg font-bold tabular-nums text-[#E5E7EB]">
+                <div className="mt-2 text-lg font-bold tabular-nums text-[color:var(--ink-1)]">
                   稼働 {formatDuration(approveTarget.requestedPlayMinutes)}
                 </div>
                 <div className="text-[12px]">
@@ -302,20 +302,20 @@ export default function AdminSessionCorrectionsPage() {
               </div>
             </div>
 
-            <div className="rounded-[3px] bg-[#22262E] p-4">
+            <div className="rounded-[3px] bg-[color:var(--surface-4)] p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-[12px] font-bold text-[#9CA3AF]">稼働時間の差</span>
+                <span className="text-[12px] font-bold text-[color:var(--ink-3)]">稼働時間の差</span>
                 <DifferenceText minutes={approveTarget.playMinutesDifference} />
               </div>
-              <div className="mt-3 border-t border-[#374151] pt-3">
+              <div className="mt-3 border-t border-[color:var(--surface-5)] pt-3">
                 <div className="text-[11px] font-bold text-[var(--admin-text-muted)]">申請理由</div>
-                <p className="mt-1 whitespace-pre-wrap text-[#E5E7EB]">
+                <p className="mt-1 whitespace-pre-wrap text-[color:var(--ink-1)]">
                   {approveTarget.reason}
                 </p>
               </div>
             </div>
 
-            <p className="text-[12px] leading-5 text-[#9CA3AF]">
+            <p className="text-[12px] leading-5 text-[color:var(--ink-3)]">
               承認するとセッションの開始時刻・休憩時間・終了時刻を更新し、未確定ポイントを再計算します。
             </p>
           </div>
@@ -349,25 +349,25 @@ export default function AdminSessionCorrectionsPage() {
       >
         {manualAdjustmentTarget && (
           <div className="space-y-4 pb-3">
-            <div className="rounded-[3px] border border-[#FBBF24]/40 bg-[#FBBF24]/10 p-4">
-              <p className="font-bold text-[#FCD34D]">プロモミッションの進捗を保護するため、自動再計算を停止しました。</p>
-              <p className="mt-2 text-[12px] leading-5 text-[#D1D5DB]">
+            <div className="rounded-[3px] border border-[color:var(--tone-warning-ink)]/40 bg-[color:var(--tone-warning-ink)]/10 p-4">
+              <p className="font-bold text-[color:var(--tone-warning-ink)]">プロモミッションの進捗を保護するため、自動再計算を停止しました。</p>
+              <p className="mt-2 text-[12px] leading-5 text-[color:var(--ink-2)]">
                 この操作では、セッション時刻・ポイント・プロモ進捗のいずれも変更されていません。
               </p>
             </div>
 
-            <div className="rounded-[3px] border border-[#374151] p-4 text-[13px]">
-              <div className="font-bold text-[#E5E7EB]">
+            <div className="rounded-[3px] border border-[color:var(--surface-5)] p-4 text-[13px]">
+              <div className="font-bold text-[color:var(--ink-1)]">
                 {manualAdjustmentTarget.player.screenName}
               </div>
-              <div className="mt-1 text-[#9CA3AF]">{manualAdjustmentTarget.room.name}</div>
-              <div className="mt-3 flex items-center justify-between gap-3 border-t border-[#2A2E36] pt-3">
-                <span className="text-[#9CA3AF]">申請された稼働時間差</span>
+              <div className="mt-1 text-[color:var(--ink-3)]">{manualAdjustmentTarget.room.name}</div>
+              <div className="mt-3 flex items-center justify-between gap-3 border-t border-[color:var(--line)] pt-3">
+                <span className="text-[color:var(--ink-3)]">申請された稼働時間差</span>
                 <DifferenceText minutes={manualAdjustmentTarget.playMinutesDifference} />
               </div>
             </div>
 
-            <p className="text-[12px] leading-5 text-[#9CA3AF]">
+            <p className="text-[12px] leading-5 text-[color:var(--ink-3)]">
               「時刻のみ承認する」では、セッション時刻は申請内容へ更新しますが、ポイントとプロモ進捗は一切変更しません。必要なポイント調整はプレイヤー詳細から行ってください。
             </p>
           </div>

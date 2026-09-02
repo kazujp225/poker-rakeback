@@ -178,14 +178,14 @@ export default function ShopPointApprovalsPage() {
         }
       />
 
-      <div className="mb-4 flex gap-2 overflow-x-auto border-b border-[#2A2E36] pb-2">
+      <div className="mb-4 flex gap-2 overflow-x-auto border-b border-[color:var(--line)] pb-2">
         <button
           onClick={() => setActiveTab("pending")}
           className={cn(
             "shrink-0 px-4 py-2 font-bold text-[14px] border-b-2 transition-colors",
             activeTab === "pending"
-              ? "border-[#3B72E8] text-[#93B5FF]"
-              : "border-transparent text-[#6B7280] hover:text-[#E5E7EB]"
+              ? "border-[#3B72E8] text-[color:var(--info-ink)]"
+              : "border-transparent text-[color:var(--ink-4)] hover:text-[color:var(--ink-1)]"
           )}
         >
           承認待ち（{pendingEntries.length}件）
@@ -195,8 +195,8 @@ export default function ShopPointApprovalsPage() {
           className={cn(
             "px-4 py-2 font-bold text-[14px] border-b-2 transition-colors",
             activeTab === "history"
-              ? "border-[#3B72E8] text-[#93B5FF]"
-              : "border-transparent text-[#6B7280] hover:text-[#E5E7EB]"
+              ? "border-[#3B72E8] text-[color:var(--info-ink)]"
+              : "border-transparent text-[color:var(--ink-4)] hover:text-[color:var(--ink-1)]"
           )}
         >
           過去の履歴（{historyEntries.length}件）
@@ -204,13 +204,13 @@ export default function ShopPointApprovalsPage() {
       </div>
 
       {isLoading ? (
-        <Card className="border-[#2A2E36] bg-[#11151A] !p-8 text-center">
-          <p className="text-[14px] text-[#9CA3AF]">読み込み中...</p>
+        <Card className="border-[color:var(--line)] bg-[color:var(--surface-1)] !p-8 text-center">
+          <p className="text-[14px] text-[color:var(--ink-3)]">読み込み中...</p>
         </Card>
       ) : activeTab === "pending" ? (
         sortedEntries.length === 0 ? (
-          <Card className="border-[#2A2E36] bg-[#11151A] !p-8 text-center">
-            <p className="text-[14px] text-[#9CA3AF]">保留中のポイント付与はありません。</p>
+          <Card className="border-[color:var(--line)] bg-[color:var(--surface-1)] !p-8 text-center">
+            <p className="text-[14px] text-[color:var(--ink-3)]">保留中のポイント付与はありません。</p>
           </Card>
         ) : (
           <DataTable paginated stickyActions>
@@ -250,13 +250,13 @@ export default function ShopPointApprovalsPage() {
                     </TD>
                     <TD>
                       <div className="font-bold">{player?.screenName ?? "-"}</div>
-                      <div className="text-[11px] text-[#6B7280]">{player?.realNameAlpha ?? ""}</div>
+                      <div className="text-[11px] text-[color:var(--ink-4)]">{player?.realNameAlpha ?? ""}</div>
                     </TD>
                     <TD>{entryTypeLabel[e.entryType] ?? e.entryType}</TD>
-                    <TD className="text-right tabular-nums font-bold text-[#93B5FF]">
+                    <TD className="text-right tabular-nums font-bold text-[color:var(--info-ink)]">
                       +{e.pointsDelta.toLocaleString()}
                     </TD>
-                    <TD className="text-[12px] text-[#6B7280]">{e.relatedSessionId ?? "-"}</TD>
+                    <TD className="text-[12px] text-[color:var(--ink-4)]">{e.relatedSessionId ?? "-"}</TD>
                     <TD>{formatJst(new Date(e.createdAt).toISOString())}</TD>
                     <TD>
                       <StatusTag tone="warning">承認待ち</StatusTag>
@@ -278,8 +278,8 @@ export default function ShopPointApprovalsPage() {
           </DataTable>
         )
       ) : historyEntries.length === 0 ? (
-        <Card className="border-[#2A2E36] bg-[#11151A] !p-8 text-center">
-          <p className="text-[14px] text-[#9CA3AF]">過去のポイント付与・承認履歴はありません。</p>
+        <Card className="border-[color:var(--line)] bg-[color:var(--surface-1)] !p-8 text-center">
+          <p className="text-[14px] text-[color:var(--ink-3)]">過去のポイント付与・承認履歴はありません。</p>
         </Card>
       ) : (
         <DataTable paginated stickyActions>
@@ -300,13 +300,13 @@ export default function ShopPointApprovalsPage() {
                 <TR key={e.id}>
                   <TD>
                     <div className="font-bold">{player?.screenName ?? "-"}</div>
-                    <div className="text-[11px] text-[#6B7280]">{player?.realNameAlpha ?? ""}</div>
+                    <div className="text-[11px] text-[color:var(--ink-4)]">{player?.realNameAlpha ?? ""}</div>
                   </TD>
                   <TD>{entryTypeLabel[e.entryType] ?? e.entryType}</TD>
-                  <TD className="text-right tabular-nums font-bold text-[#93B5FF]">
+                  <TD className="text-right tabular-nums font-bold text-[color:var(--info-ink)]">
                     +{e.pointsDelta.toLocaleString()} pt
                   </TD>
-                  <TD className="text-[12px] text-[#9CA3AF]">{e.note ?? "-"}</TD>
+                  <TD className="text-[12px] text-[color:var(--ink-3)]">{e.note ?? "-"}</TD>
                   <TD className="text-[12px] tabular-nums">{formatJst(new Date(e.createdAt).toISOString())}</TD>
                   <TD>
                     {e.status === "applied" ? (

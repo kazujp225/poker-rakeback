@@ -340,16 +340,16 @@ export default function ShopCheckoutPage() {
               <div
                 className="mx-auto flex h-7 w-7 items-center justify-center rounded-full border text-[11px] font-black"
                 style={{
-                  background: complete || active ? "#FACC15" : "transparent",
-                  borderColor: complete || active ? "#FACC15" : "#374151",
-                  color: complete || active ? "#000000" : "#6B7280",
+                  background: complete || active ? "var(--accent)" : "transparent",
+                  borderColor: complete || active ? "var(--accent)" : "var(--surface-5)",
+                  color: complete || active ? "#000000" : "var(--ink-4)",
                 }}
               >
                 {complete ? "✓" : item.number}
               </div>
               <span
                 className="mt-1 block truncate text-[10px] font-bold"
-                style={{ color: active ? "#E5E7EB" : "#6B7280" }}
+                style={{ color: active ? "var(--ink-1)" : "var(--ink-4)" }}
               >
                 {item.label}
               </span>
@@ -367,19 +367,19 @@ export default function ShopCheckoutPage() {
             />
           </div>
 
-          <div className="min-w-0 space-y-4 rounded-[4px] border border-[#2A2E36] bg-[#11151A] p-4 sm:p-5">
+          <div className="min-w-0 space-y-4 rounded-[4px] border border-[color:var(--line)] bg-[color:var(--surface-1)] p-4 sm:p-5">
             <div className="flex items-center gap-3" aria-hidden="true">
-              <div className="h-px flex-1 bg-[#2A2E36]" />
-              <span className="text-[12px] font-bold text-[#9CA3AF]">
+              <div className="h-px flex-1 bg-[color:var(--line)]" />
+              <span className="text-[12px] font-bold text-[color:var(--ink-3)]">
                 受付コードで確認
               </span>
-              <div className="h-px flex-1 bg-[#2A2E36]" />
+              <div className="h-px flex-1 bg-[color:var(--line)]" />
             </div>
 
             <form onSubmit={submitManualCode} noValidate>
               <label
                 htmlFor="payment-code"
-                className="mb-2 block text-[14px] font-bold text-[#E5E7EB]"
+                className="mb-2 block text-[14px] font-bold text-[color:var(--ink-1)]"
               >
                 8桁の受付コード
               </label>
@@ -413,7 +413,7 @@ export default function ShopCheckoutPage() {
               </div>
               <div
                 id="payment-code-help"
-                className="mt-2 flex items-start justify-between gap-3 text-[12px] leading-5 text-[#9CA3AF]"
+                className="mt-2 flex items-start justify-between gap-3 text-[12px] leading-5 text-[color:var(--ink-3)]"
               >
                 <span>全角数字・貼り付けにも対応しています</span>
                 <span className="shrink-0 tabular-nums" aria-live="polite">
@@ -442,21 +442,21 @@ export default function ShopCheckoutPage() {
 
       {stage === "player" && player && (
         <div className="mx-auto max-w-[760px] space-y-4">
-          <Card className="border-[#2A2E36] !p-5">
-            <p className="text-[11px] font-black tracking-[0.12em] text-[#FACC15]">
+          <Card className="border-[color:var(--line)] !p-5">
+            <p className="text-[11px] font-black tracking-[0.12em] text-[color:var(--accent-ink)]">
               PLAYER
             </p>
-            <h2 className="mt-2 break-words text-[24px] font-black text-white">
+            <h2 className="mt-2 break-words text-[24px] font-black text-[color:var(--ink)]">
               {player.playerName}
             </h2>
-            <div className="mt-5 rounded-[8px] bg-[#22262E] p-4">
-              <p className="text-[11px] font-bold text-[#9CA3AF]">利用可能残高</p>
-              <p className="mt-1 text-[32px] font-black tabular-nums text-white">
+            <div className="mt-5 rounded-[8px] bg-[color:var(--surface-4)] p-4">
+              <p className="text-[11px] font-bold text-[color:var(--ink-3)]">利用可能残高</p>
+              <p className="mt-1 text-[32px] font-black tabular-nums text-[color:var(--ink)]">
                 {player.balance.toLocaleString()}
-                <span className="ml-1 text-[14px] text-[#9CA3AF]">pt</span>
+                <span className="ml-1 text-[14px] text-[color:var(--ink-3)]">pt</span>
               </p>
             </div>
-            <p className="mt-3 text-[11px] text-[#6B7280]">
+            <p className="mt-3 text-[11px] text-[color:var(--ink-4)]">
               QR有効期限: {formatDateTime(player.expiresAt)}
             </p>
           </Card>
@@ -492,26 +492,26 @@ export default function ShopCheckoutPage() {
           <CompactPlayerCard player={player} onGrant={openGrant} />
 
           <div>
-            <h2 className="text-[18px] font-bold text-[#E5E7EB]">
+            <h2 className="text-[18px] font-bold text-[color:var(--ink-1)]">
               商品・サービスを選択
             </h2>
-            <p className="mt-1 text-[12px] text-[#9CA3AF]">
+            <p className="mt-1 text-[12px] text-[color:var(--ink-3)]">
               タップすると決済内容の確認へ進みます
             </p>
           </div>
 
           {isLoadingShopData ? (
-            <Card className="border-[#2A2E36] py-10 text-center">
-              <p className="text-[13px] text-[#9CA3AF]">商品を読み込んでいます...</p>
+            <Card className="border-[color:var(--line)] py-10 text-center">
+              <p className="text-[13px] text-[color:var(--ink-3)]">商品を読み込んでいます...</p>
             </Card>
           ) : activeProducts.length === 0 ? (
-            <Card className="border-[#2A2E36] py-8 text-center">
-              <p className="text-[15px] font-bold text-[#E5E7EB]">
+            <Card className="border-[color:var(--line)] py-8 text-center">
+              <p className="text-[15px] font-bold text-[color:var(--ink-1)]">
                 公開中の商品がありません
               </p>
               <Link
                 href="/shop/products"
-                className="mt-3 inline-flex text-[13px] font-bold text-[#FACC15] underline"
+                className="mt-3 inline-flex text-[13px] font-bold text-[color:var(--accent-ink)] underline"
               >
                 商品管理で登録する
               </Link>
@@ -530,7 +530,7 @@ export default function ShopCheckoutPage() {
                     type="button"
                     onClick={() => chooseProduct(product)}
                     disabled={disabled}
-                    className="w-full rounded-[8px] border border-[#2A2E36] bg-transparent p-4 text-left transition-colors hover:border-[#FACC15] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FACC15] disabled:cursor-not-allowed disabled:opacity-55"
+                    className="w-full rounded-[8px] border border-[color:var(--line)] bg-transparent p-4 text-left transition-colors hover:border-[color:var(--accent)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--accent)] disabled:cursor-not-allowed disabled:opacity-55"
                     aria-label={`${product.name}、${product.pricePoints.toLocaleString()}ポイント${
                       outOfStock
                         ? "、在庫切れ"
@@ -552,31 +552,31 @@ export default function ShopCheckoutPage() {
                             <StatusTag tone="warning">残高不足</StatusTag>
                           )}
                         </div>
-                        <h3 className="mt-2 break-words text-[16px] font-bold text-[#E5E7EB]">
+                        <h3 className="mt-2 break-words text-[16px] font-bold text-[color:var(--ink-1)]">
                           {product.name}
                         </h3>
                         {product.description && (
-                          <p className="mt-1 whitespace-pre-wrap text-[12px] leading-5 text-[#9CA3AF]">
+                          <p className="mt-1 whitespace-pre-wrap text-[12px] leading-5 text-[color:var(--ink-3)]">
                             {product.description}
                           </p>
                         )}
                       </div>
                       <div className="shrink-0 text-right">
-                        <p className="text-[21px] font-black tabular-nums text-white">
+                        <p className="text-[21px] font-black tabular-nums text-[color:var(--ink)]">
                           {product.pricePoints.toLocaleString()}
                         </p>
-                        <p className="text-[11px] font-bold text-[#9CA3AF]">pt</p>
+                        <p className="text-[11px] font-bold text-[color:var(--ink-3)]">pt</p>
                       </div>
                     </div>
-                    <div className="mt-3 flex items-center justify-between border-t border-[#2A2E36] pt-3 text-[11px]">
-                      <span className="text-[#9CA3AF]">
+                    <div className="mt-3 flex items-center justify-between border-t border-[color:var(--line)] pt-3 text-[11px]">
+                      <span className="text-[color:var(--ink-3)]">
                         在庫:{" "}
                         {product.stockQuantity === null
                           ? "無制限"
                           : `${product.stockQuantity.toLocaleString()}件`}
                       </span>
                       {insufficient && (
-                        <span className="font-bold text-[#FCA5A5]">
+                        <span className="font-bold text-[color:var(--tone-danger-ink)]">
                           あと{" "}
                           {(
                             product.pricePoints - player.balance
@@ -604,37 +604,37 @@ export default function ShopCheckoutPage() {
 
       {stage === "confirm" && player && selectedProduct && (
         <div className="mx-auto max-w-[760px] space-y-4">
-          <Card className="border-[#2A2E36] !p-0 overflow-hidden">
-            <div className="border-b border-[#2A2E36] p-4">
-              <p className="text-[11px] font-bold text-[#9CA3AF]">プレイヤー</p>
-              <p className="mt-1 text-[18px] font-black text-white">
+          <Card className="border-[color:var(--line)] !p-0 overflow-hidden">
+            <div className="border-b border-[color:var(--line)] p-4">
+              <p className="text-[11px] font-bold text-[color:var(--ink-3)]">プレイヤー</p>
+              <p className="mt-1 text-[18px] font-black text-[color:var(--ink)]">
                 {player.playerName}
               </p>
             </div>
-            <div className="border-b border-[#2A2E36] p-4">
-              <p className="text-[11px] font-bold text-[#9CA3AF]">商品・サービス</p>
-              <p className="mt-1 text-[16px] font-bold text-[#E5E7EB]">
+            <div className="border-b border-[color:var(--line)] p-4">
+              <p className="text-[11px] font-bold text-[color:var(--ink-3)]">商品・サービス</p>
+              <p className="mt-1 text-[16px] font-bold text-[color:var(--ink-1)]">
                 {selectedProduct.name}
               </p>
             </div>
             <dl className="space-y-3 p-4">
               <div className="flex items-center justify-between gap-3">
-                <dt className="text-[13px] text-[#9CA3AF]">現在の残高</dt>
-                <dd className="font-bold tabular-nums text-[#E5E7EB]">
+                <dt className="text-[13px] text-[color:var(--ink-3)]">現在の残高</dt>
+                <dd className="font-bold tabular-nums text-[color:var(--ink-1)]">
                   {player.balance.toLocaleString()} pt
                 </dd>
               </div>
               <div className="flex items-center justify-between gap-3">
-                <dt className="text-[13px] text-[#9CA3AF]">お支払い</dt>
-                <dd className="text-[20px] font-black tabular-nums text-[#FACC15]">
+                <dt className="text-[13px] text-[color:var(--ink-3)]">お支払い</dt>
+                <dd className="text-[20px] font-black tabular-nums text-[color:var(--accent-ink)]">
                   -{selectedProduct.pricePoints.toLocaleString()} pt
                 </dd>
               </div>
-              <div className="flex items-center justify-between gap-3 border-t border-[#2A2E36] pt-3">
-                <dt className="text-[14px] font-bold text-[#E5E7EB]">
+              <div className="flex items-center justify-between gap-3 border-t border-[color:var(--line)] pt-3">
+                <dt className="text-[14px] font-bold text-[color:var(--ink-1)]">
                   決済後残高
                 </dt>
-                <dd className="text-[24px] font-black tabular-nums text-white">
+                <dd className="text-[24px] font-black tabular-nums text-[color:var(--ink)]">
                   {(balanceAfter ?? 0).toLocaleString()} pt
                 </dd>
               </div>
@@ -701,47 +701,47 @@ export default function ShopCheckoutPage() {
               ✓
             </div>
             <p
-              className="mt-4 text-[12px] font-black tracking-[0.14em] text-[#4ADE80]"
+              className="mt-4 text-[12px] font-black tracking-[0.14em] text-[color:var(--success-ink)]"
               role="status"
               aria-live="polite"
             >
               PAYMENT COMPLETE
             </p>
-            <h2 className="mt-2 text-[24px] font-black text-white">
+            <h2 className="mt-2 text-[24px] font-black text-[color:var(--ink)]">
               決済が完了しました
             </h2>
 
-            <dl className="mt-6 space-y-3 rounded-[3px] bg-[#22262E] p-4 text-left">
+            <dl className="mt-6 space-y-3 rounded-[3px] bg-[color:var(--surface-4)] p-4 text-left">
               <div className="flex items-start justify-between gap-4">
-                <dt className="shrink-0 text-[12px] text-[#9CA3AF]">プレイヤー</dt>
-                <dd className="break-words text-right text-[14px] font-bold text-white">
+                <dt className="shrink-0 text-[12px] text-[color:var(--ink-3)]">プレイヤー</dt>
+                <dd className="break-words text-right text-[14px] font-bold text-[color:var(--ink)]">
                   {receipt.playerName}
                 </dd>
               </div>
               <div className="flex items-start justify-between gap-4">
-                <dt className="shrink-0 text-[12px] text-[#9CA3AF]">商品</dt>
-                <dd className="break-words text-right text-[14px] font-bold text-white">
+                <dt className="shrink-0 text-[12px] text-[color:var(--ink-3)]">商品</dt>
+                <dd className="break-words text-right text-[14px] font-bold text-[color:var(--ink)]">
                   {receipt.productName}
                 </dd>
               </div>
               <div className="flex items-center justify-between gap-4">
-                <dt className="text-[12px] text-[#9CA3AF]">利用ポイント</dt>
-                <dd className="text-[18px] font-black tabular-nums text-[#FACC15]">
+                <dt className="text-[12px] text-[color:var(--ink-3)]">利用ポイント</dt>
+                <dd className="text-[18px] font-black tabular-nums text-[color:var(--accent-ink)]">
                   {receipt.pointsUsed.toLocaleString()} pt
                 </dd>
               </div>
-              <div className="flex items-center justify-between gap-4 border-t border-[#374151] pt-3">
-                <dt className="text-[13px] font-bold text-[#E5E7EB]">残高</dt>
-                <dd className="text-[22px] font-black tabular-nums text-white">
+              <div className="flex items-center justify-between gap-4 border-t border-[color:var(--surface-5)] pt-3">
+                <dt className="text-[13px] font-bold text-[color:var(--ink-1)]">残高</dt>
+                <dd className="text-[22px] font-black tabular-nums text-[color:var(--ink)]">
                   {receipt.balanceAfter.toLocaleString()} pt
                 </dd>
               </div>
             </dl>
 
-            <p className="mt-4 text-[11px] text-[#6B7280]">
+            <p className="mt-4 text-[11px] text-[color:var(--ink-4)]">
               {formatDateTime(receipt.purchasedAt)}
             </p>
-            <p className="mt-1 break-all text-[10px] text-[#4B5563]">
+            <p className="mt-1 break-all text-[10px] text-[color:var(--line-strong)]">
               決済ID: {receipt.purchaseId}
             </p>
           </Card>
@@ -773,17 +773,17 @@ export default function ShopCheckoutPage() {
         }
       >
         <div className="space-y-4">
-          <div className="rounded-[3px] bg-[#22262E] p-3">
-            <p className="text-[11px] text-[#9CA3AF]">対象決済</p>
-            <p className="mt-1 font-bold text-white">
+          <div className="rounded-[3px] bg-[color:var(--surface-4)] p-3">
+            <p className="text-[11px] text-[color:var(--ink-3)]">対象決済</p>
+            <p className="mt-1 font-bold text-[color:var(--ink)]">
               {voidTarget?.player.screenName} / {voidTarget?.productName}
             </p>
-            <p className="mt-1 text-[13px] font-black text-[#FCA5A5]">
+            <p className="mt-1 text-[13px] font-black text-[color:var(--tone-danger-ink)]">
               {voidTarget?.pointsUsed.toLocaleString()}ptを返却
             </p>
           </div>
           <div>
-            <label htmlFor="shop-void-reason" className="mb-1 block text-[14px] font-bold text-[#E5E7EB]">
+            <label htmlFor="shop-void-reason" className="mb-1 block text-[14px] font-bold text-[color:var(--ink-1)]">
               取消理由 <span className="text-[#E8192C]">*</span>
             </label>
             <Textarea
@@ -795,7 +795,7 @@ export default function ShopCheckoutPage() {
               disabled={isVoiding}
             />
           </div>
-          <p className="text-[12px] leading-5 text-[#9CA3AF]">
+          <p className="text-[12px] leading-5 text-[color:var(--ink-3)]">
             ポイントと在庫は即時に戻ります。取消操作は監査履歴に残ります。
           </p>
         </div>
@@ -827,9 +827,9 @@ export default function ShopCheckoutPage() {
           </>
         }
       >
-        <div className="mb-4 rounded-[3px] bg-[#22262E] p-3">
-          <p className="text-[11px] text-[#9CA3AF]">対象プレイヤー</p>
-          <p className="mt-1 text-[16px] font-bold text-white">
+        <div className="mb-4 rounded-[3px] bg-[color:var(--surface-4)] p-3">
+          <p className="text-[11px] text-[color:var(--ink-3)]">対象プレイヤー</p>
+          <p className="mt-1 text-[16px] font-bold text-[color:var(--ink)]">
             {player?.playerName ?? "-"}
           </p>
         </div>
@@ -837,7 +837,7 @@ export default function ShopCheckoutPage() {
         <div className="mb-4">
           <label
             htmlFor="grant-points"
-            className="mb-1 block text-[14px] font-bold text-[#E5E7EB]"
+            className="mb-1 block text-[14px] font-bold text-[color:var(--ink-1)]"
           >
             付与ポイント <span className="text-[#dc1e32]">*</span>
           </label>
@@ -857,7 +857,7 @@ export default function ShopCheckoutPage() {
         <div className="mb-4">
           <label
             htmlFor="grant-reason"
-            className="mb-1 block text-[14px] font-bold text-[#E5E7EB]"
+            className="mb-1 block text-[14px] font-bold text-[color:var(--ink-1)]"
           >
             付与理由 <span className="text-[#dc1e32]">*</span>
           </label>
@@ -869,7 +869,7 @@ export default function ShopCheckoutPage() {
             placeholder="例: 来店キャンペーン特典"
             disabled={isGranting}
           />
-          <p className="mt-1 text-[12px] text-[#6B7280]">
+          <p className="mt-1 text-[12px] text-[color:var(--ink-4)]">
             確定するとプレイヤー残高へ即時反映されます
           </p>
         </div>
@@ -886,15 +886,15 @@ function CompactPlayerCard({
   onGrant: () => void;
 }) {
   return (
-    <Card className="border-[#2A2E36] !p-4">
+    <Card className="border-[color:var(--line)] !p-4">
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
-          <p className="truncate text-[15px] font-bold text-[#E5E7EB]">
+          <p className="truncate text-[15px] font-bold text-[color:var(--ink-1)]">
             {player.playerName}
           </p>
-          <p className="mt-0.5 text-[12px] text-[#9CA3AF]">
+          <p className="mt-0.5 text-[12px] text-[color:var(--ink-3)]">
             残高{" "}
-            <strong className="font-black tabular-nums text-white">
+            <strong className="font-black tabular-nums text-[color:var(--ink)]">
               {player.balance.toLocaleString()} pt
             </strong>
           </p>
@@ -920,32 +920,32 @@ function RecentPurchases({
     <section className="pt-3" aria-labelledby="recent-purchases-title">
       <h2
         id="recent-purchases-title"
-        className="text-[16px] font-bold text-[#E5E7EB]"
+        className="text-[16px] font-bold text-[color:var(--ink-1)]"
       >
         直近の会計
       </h2>
       {isLoading ? (
-        <p className="py-4 text-[12px] text-[#9CA3AF]">読み込み中...</p>
+        <p className="py-4 text-[12px] text-[color:var(--ink-3)]">読み込み中...</p>
       ) : purchases.length === 0 ? (
-        <p className="py-4 text-[12px] text-[#6B7280]">会計履歴はありません</p>
+        <p className="py-4 text-[12px] text-[color:var(--ink-4)]">会計履歴はありません</p>
       ) : (
-        <div className="mt-2 divide-y divide-[#2A2E36] rounded-[3px] border border-[#2A2E36]">
+        <div className="mt-2 divide-y divide-[color:var(--line)] rounded-[3px] border border-[color:var(--line)]">
           {purchases.map((purchase) => (
             <div
               key={purchase.id}
               className="flex items-start justify-between gap-3 p-3"
             >
               <div className="min-w-0">
-                <p className="truncate text-[13px] font-bold text-[#E5E7EB]">
+                <p className="truncate text-[13px] font-bold text-[color:var(--ink-1)]">
                   {purchase.productName}
                 </p>
-                <p className="mt-0.5 truncate text-[11px] text-[#9CA3AF]">
+                <p className="mt-0.5 truncate text-[11px] text-[color:var(--ink-3)]">
                   {purchase.player.screenName} ·{" "}
                   {formatDateTime(purchase.purchasedAt)}
                 </p>
               </div>
               <div className="shrink-0 text-right">
-                <p className="text-[13px] font-black tabular-nums text-white">
+                <p className="text-[13px] font-black tabular-nums text-[color:var(--ink)]">
                   {purchase.pointsUsed.toLocaleString()} pt
                 </p>
                 {purchase.status === "voided" && (

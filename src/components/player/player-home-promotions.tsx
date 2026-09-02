@@ -7,7 +7,7 @@ import { PlayerRoomScroller } from "@/components/player/player-room-scroller";
 import { useI18n } from "@/lib/i18n";
 import { useMockStore } from "@/lib/mock-store/provider";
 import type { Promotion } from "@/lib/mock-store/types";
-import { BORDER, INK, PINK, SURFACE_MUTED, headingEn, DARK, TEXT_SECONDARY } from "@/lib/theme";
+import { BORDER, INK, PINK, SURFACE_MUTED, headingEn, DARK, TEXT_SECONDARY, ACCENT } from "@/lib/theme";
 
 // プレイヤーホームの表示枠は管理者が編集・追加できるマスタ（/api/content/sections）。
 // hero(最上部)は別枠として上部に出すため、名前付きセクションからは除外する。
@@ -90,7 +90,7 @@ function ContentImage({
     return (
       <div
         className="flex h-full items-center justify-center px-6 text-center"
-        style={{ background: "#181C22", color: TEXT_SECONDARY }}
+        style={{ background: "var(--surface-1)", color: TEXT_SECONDARY }}
       >
         <span className="max-w-full break-words text-[18px] font-black leading-7">{fallback}</span>
       </div>
@@ -129,8 +129,8 @@ function PromotionCard({
 }) {
   return (
     <article
-      className="overflow-hidden rounded-[6px] border transition-colors hover:bg-white/[0.03]"
-      style={{ borderColor: "rgba(255,255,255,0.09)", color: INK }}
+      className="overflow-hidden rounded-[6px] border transition-colors hover:bg-[color:rgba(var(--overlay-rgb),0.03)]"
+      style={{ borderColor: "rgba(var(--overlay-rgb),0.09)", color: INK }}
     >
       <Link href={contentHref(promotion)} className="group block">
         {promotion.imageKey && (
@@ -138,7 +138,7 @@ function PromotionCard({
             <ContentImage
               src={promotion.imageKey}
               alt={promotion.title}
-              sizes="(max-width: 640px) 100vw, 560px"
+              sizes="(min-width: 1280px) 360px, (min-width: 768px) 50vw, 100vw"
               fallback={promotion.title}
             />
           </div>
@@ -147,7 +147,7 @@ function PromotionCard({
           <div className="flex items-center justify-between gap-3">
             <span
               className="rounded-full px-2.5 py-1 text-[9px] font-black tracking-[0.12em]"
-              style={{ background: PINK, color: DARK }}
+              style={{ background: ACCENT, color: DARK }}
             >
               {label}
             </span>
@@ -175,8 +175,8 @@ function PromotionCard({
             type="button"
             className="w-full rounded-full border px-4 py-2 text-[11px] font-black transition-opacity hover:opacity-75 disabled:opacity-45"
             style={{
-              borderColor: isFavorite ? PINK : "rgba(255,255,255,0.2)",
-              background: isFavorite ? `${PINK}1C` : "transparent",
+              borderColor: isFavorite ? ACCENT : "rgba(var(--overlay-rgb),0.2)",
+              background: isFavorite ? `color-mix(in srgb, var(--accent) 11%, transparent)` : "transparent",
               color: isFavorite ? PINK : INK,
             }}
             onClick={() => onToggleFavorite(promotion.id)}
@@ -207,22 +207,22 @@ function AdvertisementCard({
   return (
     <Link
       href={contentHref(advertisement)}
-      className="group block overflow-hidden rounded-[6px] border transition-colors hover:bg-white/[0.03]"
-      style={{ borderColor: "rgba(255,255,255,0.1)", color: INK }}
+      className="group block overflow-hidden rounded-[6px] border transition-colors hover:bg-[color:rgba(var(--overlay-rgb),0.03)]"
+      style={{ borderColor: "rgba(var(--overlay-rgb),0.1)", color: INK }}
     >
       {advertisement.imageKey ? (
         <div className={`relative overflow-hidden ${compact ? "aspect-[16/7]" : "aspect-[2/1]"}`}>
           <ContentImage
             src={advertisement.imageKey}
             alt={advertisement.title}
-            sizes="(max-width: 640px) 100vw, 560px"
+            sizes="(min-width: 1280px) 360px, (min-width: 640px) 50vw, 100vw"
             fallback={advertisement.sponsorName || advertisement.title}
           />
         </div>
       ) : (
         <div
           className={`flex items-center justify-center border-b px-5 ${compact ? "h-20" : "h-28"}`}
-          style={{ borderColor: "rgba(255,255,255,0.08)", background: "#181C22" }}
+          style={{ borderColor: "rgba(var(--overlay-rgb),0.08)", background: "var(--surface-1)" }}
         >
           <span
             className="max-w-full break-words text-center text-[22px]"
@@ -236,7 +236,7 @@ function AdvertisementCard({
         <div className="flex items-center justify-between gap-3">
           <span
             className="rounded-full border px-2.5 py-1 text-[9px] font-black tracking-[0.14em]"
-            style={{ borderColor: "rgba(255,255,255,0.16)", color: INK }}
+            style={{ borderColor: "rgba(var(--overlay-rgb),0.16)", color: INK }}
           >
             広告
           </span>
@@ -411,22 +411,22 @@ export function PlayerHomePromotions() {
     <div className="mb-8">
       <section
         className="-mx-4 overflow-hidden border-y"
-        style={{ borderColor: "rgba(255,255,255,0.1)", background: "#101318" }}
+        style={{ borderColor: "rgba(var(--overlay-rgb),0.1)", background: "var(--surface-1)" }}
         aria-labelledby="player-home-key-visual"
       >
         {heroPromotion?.imageKey && (
           <Link href={contentHref(heroPromotion)} className="block">
-            <div className="relative aspect-[16/9] overflow-hidden">
+            <div className="relative aspect-[16/9] overflow-hidden lg:aspect-[24/9]">
               <ContentImage
                 src={heroPromotion.imageKey}
                 alt={heroPromotion.title}
                 priority
-                sizes="(max-width: 640px) 100vw, 640px"
+                sizes="(min-width: 1024px) 1120px, 100vw"
                 fallback={heroPromotion.title}
               />
               <span
                 className="absolute left-4 top-4 rounded-full border px-3 py-1.5 text-[9px] font-black tracking-[0.14em]"
-                style={{ borderColor: "rgba(255,255,255,0.32)", background: "rgba(11,14,17,0.86)", color: INK }}
+                style={{ borderColor: "rgba(var(--overlay-rgb),0.32)", background: "color-mix(in srgb, var(--canvas) 86%, transparent)", color: INK }}
               >
                 キービジュアル
               </span>
@@ -441,7 +441,7 @@ export function PlayerHomePromotions() {
           )}
           <h1
             id="player-home-key-visual"
-            className="text-[38px] sm:text-[44px]"
+            className="text-[38px] sm:text-[44px] lg:text-[56px]"
             style={{ ...headingEn, color: INK }}
           >
             プレイ
@@ -469,11 +469,11 @@ export function PlayerHomePromotions() {
       </section>
 
       {heroPromotion && (
-        <section className="border-y py-7" style={{ borderColor: "rgba(255,255,255,0.08)" }}>
+        <section className="border-y py-7" style={{ borderColor: "rgba(var(--overlay-rgb),0.08)" }}>
           <p className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>
             注目
           </p>
-          <div className="mt-3">
+          <div className="mt-3 lg:max-w-[560px]">
             <PromotionCard
               promotion={heroPromotion}
               label="注目"
@@ -506,7 +506,13 @@ export function PlayerHomePromotions() {
                   <span className="text-[11px] font-bold opacity-40">{items.length} ADS</span>
                 )}
               </div>
-              <div className={isSponsor ? "mt-5 grid gap-4 sm:grid-cols-2" : "mt-5 grid gap-4"}>
+              <div
+                className={
+                  isSponsor
+                    ? "mt-5 grid gap-4 sm:grid-cols-[repeat(auto-fit,minmax(280px,1fr))]"
+                    : "mt-5 grid gap-4 sm:grid-cols-[repeat(auto-fit,minmax(320px,1fr))]"
+                }
+              >
                 {items.map((item) =>
                   item.kind === "ad" ? (
                     <AdvertisementCard

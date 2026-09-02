@@ -38,7 +38,7 @@ export default function ShopMorePage() {
     <PageContainer className="mx-auto w-full max-w-[1200px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
       <PageHeader title="その他" description="各種管理機能" />
       {pendingPointsError && (
-        <p role="alert" className="mb-4 text-[12px] font-bold text-[#FCA5A5]">
+        <p role="alert" className="mb-4 text-[12px] font-bold text-[color:var(--tone-danger-ink)]">
           承認待ち件数を取得できませんでした。0件と判断せず、承認画面で直接ご確認ください。
         </p>
       )}
@@ -50,11 +50,11 @@ export default function ShopMorePage() {
               : null;
           return (
             <Link key={it.href} href={it.href} className="block h-full">
-              <Card className="h-full border-[#2A2E36] bg-[#11151A] !p-5 transition-colors hover:border-[#4B5563] hover:bg-[#171B21]">
+              <Card className="h-full border-[color:var(--line)] bg-[color:var(--surface-1)] !p-5 transition-colors hover:border-[color:var(--line-strong)] hover:bg-[color:var(--surface-1)]">
                 <div className="flex items-center justify-between">
                   <div>
-                    <div className="font-bold text-[15px] text-[#E5E7EB]">{it.label}</div>
-                    <div className="text-[12px] text-[#6B7280] mt-0.5">{it.description}</div>
+                    <div className="font-bold text-[15px] text-[color:var(--ink-1)]">{it.label}</div>
+                    <div className="text-[12px] text-[color:var(--ink-4)] mt-0.5">{it.description}</div>
                   </div>
                   {badge !== null && (
                     <span className="text-[11px] font-bold bg-[#dc1e32] text-white rounded-full h-5 min-w-5 px-1.5 flex items-center justify-center">

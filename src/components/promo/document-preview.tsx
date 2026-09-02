@@ -35,16 +35,16 @@ export function DocumentThumbnail({
       data-allow-wrap="true"
       onClick={() => onPreview({ label, url, playerName })}
       aria-label={`${playerName}の${label}を拡大表示`}
-      className={`group overflow-hidden rounded-[4px] border border-[#374151] bg-[#111418] text-left transition-colors hover:border-[#93B5FF] focus:outline-none focus:ring-2 focus:ring-[#93B5FF] ${
+      className={`group overflow-hidden rounded-[4px] border border-[color:var(--surface-5)] bg-[color:var(--surface-1)] text-left transition-colors hover:border-[color:var(--info-ink)] focus:outline-none focus:ring-2 focus:ring-[color:var(--info-ink)] ${
         isCard ? "w-full" : "w-[112px] shrink-0"
       }`}
     >
-      <div className={`relative flex items-center justify-center bg-[#080A0D] ${isCard ? "aspect-[4/3]" : "h-[76px]"}`}>
+      <div className={`relative flex items-center justify-center bg-[color:var(--canvas)] ${isCard ? "aspect-[4/3]" : "h-[76px]"}`}>
         {!loaded && !failed && (
-          <span className="absolute text-[10px] font-bold text-[#6B7280]">読込中...</span>
+          <span className="absolute text-[10px] font-bold text-[color:var(--ink-4)]">読込中...</span>
         )}
         {failed ? (
-          <span className="px-2 text-center text-[10px] font-bold leading-4 text-[#F87171]">
+          <span className="px-2 text-center text-[10px] font-bold leading-4 text-[color:var(--danger-ink)]">
             画像を表示できません
           </span>
         ) : (
@@ -59,9 +59,9 @@ export function DocumentThumbnail({
           />
         )}
       </div>
-      <div className="flex items-center justify-between gap-2 px-2 py-1.5 text-[10px] font-bold text-[#E5E7EB]">
+      <div className="flex items-center justify-between gap-2 px-2 py-1.5 text-[10px] font-bold text-[color:var(--ink-1)]">
         <span>{label}</span>
-        <span className="text-[#93B5FF]">拡大</span>
+        <span className="text-[color:var(--info-ink)]">拡大</span>
       </div>
     </button>
   );
@@ -95,12 +95,12 @@ export function DocumentPreviewModal({
       }
     >
       {document && (
-        <div className="relative flex min-h-[320px] items-center justify-center overflow-hidden rounded-[4px] border border-[#374151] bg-[#080A0D] sm:min-h-[520px]">
+        <div className="relative flex min-h-[320px] items-center justify-center overflow-hidden rounded-[4px] border border-[color:var(--surface-5)] bg-[color:var(--canvas)] sm:min-h-[520px]">
           {!loaded && !failed && (
-            <span className="absolute text-[13px] font-bold text-[#6B7280]">画像を読み込んでいます...</span>
+            <span className="absolute text-[13px] font-bold text-[color:var(--ink-4)]">画像を読み込んでいます...</span>
           )}
           {failed ? (
-            <p className="px-6 text-center text-[13px] font-bold text-[#F87171]">
+            <p className="px-6 text-center text-[13px] font-bold text-[color:var(--danger-ink)]">
               画像を表示できませんでした。ページを再読み込みしてお試しください。
             </p>
           ) : (

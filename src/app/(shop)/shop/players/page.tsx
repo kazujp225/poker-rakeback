@@ -126,7 +126,7 @@ export default function ShopPlayersPage() {
       )}
 
       {loading ? (
-        <p className="text-[13px] text-[#6B7280] py-8 text-center">読み込み中...</p>
+        <p className="text-[13px] text-[color:var(--ink-4)] py-8 text-center">読み込み中...</p>
       ) : (
         <DataTable paginated>
           <THead>
@@ -157,8 +157,8 @@ export default function ShopPlayersPage() {
               return (
                 <TR key={p.id}>
                   <TD>
-                    <div className="font-bold text-[#E5E7EB]">{p.screenName}</div>
-                    <div className="text-[11px] text-[#6B7280]">{p.realNameAlpha}</div>
+                    <div className="font-bold text-[color:var(--ink-1)]">{p.screenName}</div>
+                    <div className="text-[11px] text-[color:var(--ink-4)]">{p.realNameAlpha}</div>
                   </TD>
                   <TD>{p.email}</TD>
                   <TD>
@@ -171,12 +171,12 @@ export default function ShopPlayersPage() {
                   </TD>
                   <TD>
                     {upcoming.length === 0 ? (
-                      <span className="text-[12px] text-[#6B7280]">-</span>
+                      <span className="text-[12px] text-[color:var(--ink-4)]">-</span>
                     ) : (
                       <div className="space-y-1.5">
                         {upcoming.slice(0, 2).map((a) => (
                           <div key={a.id} className="text-[11px] flex items-center flex-wrap gap-1">
-                            <span className="text-[#E5E7EB] shrink-0">
+                            <span className="text-[color:var(--ink-1)] shrink-0">
                               {formatJstDate(a.startDate)}〜{formatJstDate(a.endDate)}
                             </span>
                             <div className="flex flex-wrap gap-1">
@@ -189,7 +189,7 @@ export default function ShopPlayersPage() {
                           </div>
                         ))}
                         {upcoming.length > 2 && (
-                          <span className="text-[11px] text-[#6B7280] block">他{upcoming.length - 2}件</span>
+                          <span className="text-[11px] text-[color:var(--ink-4)] block">他{upcoming.length - 2}件</span>
                         )}
                       </div>
                     )}
@@ -225,18 +225,18 @@ export default function ShopPlayersPage() {
       >
         {detailPlayer && (
           <div className="space-y-5 pb-3">
-            <dl className="grid gap-3 rounded-[4px] border border-[#374151] bg-[#111418] p-4 sm:grid-cols-3">
+            <dl className="grid gap-3 rounded-[4px] border border-[color:var(--surface-5)] bg-[color:var(--surface-1)] p-4 sm:grid-cols-3">
               <div>
-                <dt className="text-[10px] font-bold text-[#6B7280]">スクリーンネーム</dt>
-                <dd className="mt-1 font-bold text-[#E5E7EB]">{detailPlayer.screenName}</dd>
+                <dt className="text-[10px] font-bold text-[color:var(--ink-4)]">スクリーンネーム</dt>
+                <dd className="mt-1 font-bold text-[color:var(--ink-1)]">{detailPlayer.screenName}</dd>
               </div>
               <div>
-                <dt className="text-[10px] font-bold text-[#6B7280]">本名</dt>
-                <dd className="mt-1 font-bold text-[#E5E7EB]">{detailPlayer.realNameAlpha}</dd>
+                <dt className="text-[10px] font-bold text-[color:var(--ink-4)]">本名</dt>
+                <dd className="mt-1 font-bold text-[color:var(--ink-1)]">{detailPlayer.realNameAlpha}</dd>
               </div>
               <div>
-                <dt className="text-[10px] font-bold text-[#6B7280]">メールアドレス</dt>
-                <dd className="mt-1 break-words text-[#E5E7EB]">{detailPlayer.email}</dd>
+                <dt className="text-[10px] font-bold text-[color:var(--ink-4)]">メールアドレス</dt>
+                <dd className="mt-1 break-words text-[color:var(--ink-1)]">{detailPlayer.email}</dd>
               </div>
             </dl>
             <PlayerPlayTimeSummary playerId={detailPlayer.id} />

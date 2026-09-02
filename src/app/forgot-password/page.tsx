@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { useState } from "react";
 import { LanguageMenu } from "@/components/language-menu";
+import { ThemeMenu } from "@/components/theme-menu";
 import { requestPlayerPasswordReset } from "@/lib/actions/auth";
-import { BORDER, INK, PINK, SURFACE_MUTED, headingEn, DARK } from "@/lib/theme";
+import { BORDER, INK, PINK, SURFACE_MUTED, headingEn, DARK, ACCENT } from "@/lib/theme";
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
@@ -29,7 +30,7 @@ export default function ForgotPasswordPage() {
   }
 
   return (
-    <div className="min-h-[100dvh] bg-[#0B0E11]" style={{ color: INK }}>
+    <div className="min-h-[100dvh] bg-[color:var(--canvas)]" style={{ color: INK }}>
       <header className="border-b" style={{ borderColor: BORDER }}>
         <div className="mx-auto flex h-14 max-w-[560px] items-center justify-between px-4">
           <Link href="/login" className="flex items-center gap-2.5">
@@ -38,6 +39,7 @@ export default function ForgotPasswordPage() {
             </span>
             <span style={{ ...headingEn, fontSize: 18 }}>reset.</span>
           </Link>
+          <ThemeMenu />
           <LanguageMenu />
         </div>
       </header>
@@ -87,12 +89,12 @@ export default function ForgotPasswordPage() {
             <p id="reset-email-help" className="mt-2 text-[12px] opacity-55">
               セキュリティのため、登録有無にかかわらず同じ完了画面を表示します。
             </p>
-            {error && <p id="reset-email-error" className="mt-3 text-[12px] font-bold text-[#ff7180]" role="alert">{error}</p>}
+            {error && <p id="reset-email-error" className="mt-3 text-[12px] font-bold text-[color:var(--tone-danger-ink)]" role="alert">{error}</p>}
             <button
               type="submit"
               disabled={loading}
               className="mt-5 min-h-12 w-full rounded-full px-6 text-[13px] font-black focus-visible:outline-none focus-visible:ring-2 disabled:opacity-50"
-              style={{ background: PINK, color: DARK }}
+              style={{ background: ACCENT, color: DARK }}
             >
               {loading ? "送信中..." : "再設定メールを送信"}
             </button>

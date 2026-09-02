@@ -8,9 +8,9 @@ import {
 type Tone = Exclude<SemanticTone, "neutral">;
 
 const legacyTones: Record<Tone, string> = {
-  info: "bg-[#1E2A4A] border-[#3B72E8] text-[#93B5FF]",
+  info: "bg-[color:var(--tone-info-bg)] border-[#3B72E8] text-[color:var(--info-ink)]",
   success: "bg-[#1A3A2A] border-[#00963c] text-[#4ADE80]",
-  warning: "bg-[#374151] border-[#4B5563] text-[#9CA3AF]",
+  warning: "bg-[color:var(--surface-5)] border-[color:var(--line-strong)] text-[color:var(--ink-3)]",
   danger: "bg-[#3A1A1E] border-[#dc1e32] text-[#FCA5A5]",
 };
 

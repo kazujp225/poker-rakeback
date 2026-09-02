@@ -777,7 +777,7 @@ export default function AdminCampaignsPage() {
         role="note"
         className="mb-4 rounded-[3px] border border-[#F59E0B] bg-[#2A2415] px-4 py-3"
       >
-        <p className="text-[13px] font-bold text-[#FCD34D]">
+        <p className="text-[13px] font-bold text-[#FDE68A]">
           ここで作成したルールは、ポイント付与には使われません。
         </p>
         <p className="mt-1 text-[12px] text-[#D1D5DB]">
@@ -793,7 +793,7 @@ export default function AdminCampaignsPage() {
 
       {localMode && (
         <Card className="mb-6">
-          <p className="text-[13px] text-[#9CA3AF]">
+          <p className="text-[13px] text-[color:var(--ink-3)]">
             `DATABASE_URL` 未設定のため、この画面はローカルモックデータで動作しています。作成・複製・終了・ルール追加はブラウザ内のモックストアに保存されます。
           </p>
         </Card>
@@ -801,12 +801,12 @@ export default function AdminCampaignsPage() {
 
       <SectionHeader title="キャンペーン一覧" />
       {isLoading ? (
-        <p className="text-[13px] text-[#6B7280] py-8 text-center">読み込み中...</p>
+        <p className="text-[13px] text-[color:var(--ink-4)] py-8 text-center">読み込み中...</p>
       ) : (
         <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3 mb-6">
           {campaigns.length === 0 && (
             <Card>
-              <p className="text-[14px] text-[#6B7280]">登録済みのキャンペーンはありません</p>
+              <p className="text-[14px] text-[color:var(--ink-4)]">登録済みのキャンペーンはありません</p>
             </Card>
           )}
           {campaigns.map((c) => {
@@ -817,8 +817,8 @@ export default function AdminCampaignsPage() {
                 key={c.id}
                 className={
                   active
-                    ? "!border-[#3B72E8] bg-[#1E2A4A] cursor-pointer"
-                    : "cursor-pointer hover:bg-[#22262E]"
+                    ? "!border-[#3B72E8] bg-[color:var(--tone-info-bg)] cursor-pointer"
+                    : "cursor-pointer hover:bg-[color:var(--surface-4)]"
                 }
               >
                 <button
@@ -830,17 +830,17 @@ export default function AdminCampaignsPage() {
                   className="block w-full whitespace-normal text-left"
                 >
                   <div className="mb-1 flex items-start justify-between gap-3">
-                    <h3 className="min-w-0 break-words text-[16px] font-bold leading-6 text-[#E5E7EB]">{c.name}</h3>
+                    <h3 className="min-w-0 break-words text-[16px] font-bold leading-6 text-[color:var(--ink-1)]">{c.name}</h3>
                     {c.status === "active" && <StatusTag tone="success">実施中</StatusTag>}
                     {c.status === "ended" && <StatusTag tone="neutral">終了</StatusTag>}
                     {c.status === "draft" && <StatusTag tone="warning">下書き</StatusTag>}
                   </div>
-                  <p className="mb-2 break-words text-[13px] text-[#9CA3AF]">{c.description ?? "-"}</p>
-                  <p className="break-words text-[12px] text-[#6B7280]">
+                  <p className="mb-2 break-words text-[13px] text-[color:var(--ink-3)]">{c.description ?? "-"}</p>
+                  <p className="break-words text-[12px] text-[color:var(--ink-4)]">
                     {formatJstDate(c.startDate)} 〜 {formatJstDate(c.endDate)} / ルール{rulesCount}件
                   </p>
                 </button>
-                <div className="mt-3 pt-3 border-t border-white/5 flex flex-wrap items-center justify-end gap-1.5">
+                <div className="mt-3 pt-3 border-t border-[color:rgba(var(--overlay-rgb),0.05)] flex flex-wrap items-center justify-end gap-1.5">
                   <Button
                     size="sm"
                     variant="secondary"
@@ -863,7 +863,7 @@ export default function AdminCampaignsPage() {
                     <Button
                       size="sm"
                       variant="ghost"
-                      className="!h-7.5 !px-2.5 text-[11px] text-[#9CA3AF] hover:text-white"
+                      className="!h-7.5 !px-2.5 text-[11px] text-[color:var(--ink-3)] hover:text-[color:var(--ink)]"
                       onClick={() => setArchiveTarget(c)}
                       disabled={isProcessing}
                     >
@@ -930,7 +930,7 @@ export default function AdminCampaignsPage() {
                           <div key={room.id}>{room.name}</div>
                         ))}
                         {targetRooms.length < targetRoomIds.length && (
-                          <div className="text-[11px] text-[#6B7280]">
+                          <div className="text-[11px] text-[color:var(--ink-4)]">
                             アーカイブ済み店舗を含む
                           </div>
                         )}
@@ -1084,11 +1084,11 @@ export default function AdminCampaignsPage() {
           <FieldLabel>説明</FieldLabel>
           <Textarea value={duplicateSource?.description ?? ""} disabled />
         </FormRow>
-        <div className="rounded-[6px] border border-[#2A2E36] bg-[#111418] px-4 py-3 mb-3">
-          <p className="text-[12px] text-[#9CA3AF]">
+        <div className="rounded-[6px] border border-[color:var(--line)] bg-[color:var(--surface-1)] px-4 py-3 mb-3">
+          <p className="text-[12px] text-[color:var(--ink-3)]">
             ルール {duplicateSource?.rules.length ?? 0} 件、対象店舗・対象レートを含めて複製します。
           </p>
-          <p className="mt-1 text-[12px] text-[#6B7280]">
+          <p className="mt-1 text-[12px] text-[color:var(--ink-4)]">
             複製後は開始日・終了日のみ変更できます。
           </p>
         </div>
@@ -1151,36 +1151,36 @@ export default function AdminCampaignsPage() {
         </FormRow>
         <FormRow>
           <FieldLabel>対象店舗（任意）</FieldLabel>
-          <div className="overflow-hidden rounded-[3px] border border-[#374151]">
-            <label className="flex cursor-pointer items-center gap-3 border-b border-[#2A2E36] bg-[#22262E] px-3 py-3">
+          <div className="overflow-hidden rounded-[3px] border border-[color:var(--surface-5)]">
+            <label className="flex cursor-pointer items-center gap-3 border-b border-[color:var(--line)] bg-[color:var(--surface-4)] px-3 py-3">
               <input
                 type="checkbox"
                 checked={ruleRoomIds.length === 0}
                 onChange={() => setRuleRoomIds([])}
                 disabled={isProcessing}
-                className="h-4 w-4 accent-[#FACC15]"
+                className="h-4 w-4 accent-[color:var(--accent)]"
               />
-              <span className="font-bold text-[#E5E7EB]">全店舗</span>
+              <span className="font-bold text-[color:var(--ink-1)]">全店舗</span>
             </label>
             <div className="max-h-52 overflow-y-auto p-2">
               {activeRooms.map((room) => (
                 <label
                   key={room.id}
-                  className="flex cursor-pointer items-center gap-3 rounded-[2px] px-2 py-2.5 hover:bg-[#22262E]"
+                  className="flex cursor-pointer items-center gap-3 rounded-[2px] px-2 py-2.5 hover:bg-[color:var(--surface-4)]"
                 >
                   <input
                     type="checkbox"
                     checked={ruleRoomIds.includes(room.id)}
                     onChange={() => toggleRuleRoom(room.id)}
                     disabled={isProcessing}
-                    className="h-4 w-4 accent-[#FACC15]"
+                    className="h-4 w-4 accent-[color:var(--accent)]"
                   />
-                  <span className="text-[13px] text-[#E5E7EB]">{room.name}</span>
+                  <span className="text-[13px] text-[color:var(--ink-1)]">{room.name}</span>
                 </label>
               ))}
             </div>
           </div>
-          <p className="mt-1 text-[11px] text-[#6B7280]">
+          <p className="mt-1 text-[11px] text-[color:var(--ink-4)]">
             {ruleRoomIds.length === 0
               ? "すべての店舗が対象です"
               : `${ruleRoomIds.length}店舗を選択中`}
@@ -1191,36 +1191,36 @@ export default function AdminCampaignsPage() {
           <div
             role="group"
             aria-label="対象レート（任意）"
-            className="overflow-hidden rounded-[3px] border border-[#374151]"
+            className="overflow-hidden rounded-[3px] border border-[color:var(--surface-5)]"
           >
-            <label className="flex cursor-pointer items-center gap-3 border-b border-[#2A2E36] bg-[#22262E] px-3 py-3">
+            <label className="flex cursor-pointer items-center gap-3 border-b border-[color:var(--line)] bg-[color:var(--surface-4)] px-3 py-3">
               <input
                 type="checkbox"
                 checked={ruleRateLabels.length === 0}
                 onChange={() => setRuleRateLabels([])}
                 disabled={isProcessing}
-                className="h-4 w-4 accent-[#FACC15]"
+                className="h-4 w-4 accent-[color:var(--accent)]"
               />
-              <span className="font-bold text-[#E5E7EB]">全レート</span>
+              <span className="font-bold text-[color:var(--ink-1)]">全レート</span>
             </label>
             <div className="max-h-52 overflow-y-auto p-2">
               {availableRuleRates.map((rate) => (
                 <label
                   key={rate.label}
-                  className="flex cursor-pointer items-start gap-3 rounded-[2px] px-2 py-2.5 hover:bg-[#22262E]"
+                  className="flex cursor-pointer items-start gap-3 rounded-[2px] px-2 py-2.5 hover:bg-[color:var(--surface-4)]"
                 >
                   <input
                     type="checkbox"
                     checked={ruleRateLabels.includes(rate.label)}
                     onChange={() => toggleRuleRate(rate.label)}
                     disabled={isProcessing}
-                    className="mt-0.5 h-4 w-4 shrink-0 accent-[#FACC15]"
+                    className="mt-0.5 h-4 w-4 shrink-0 accent-[color:var(--accent)]"
                   />
                   <span className="min-w-0">
-                    <span className="block font-bold text-[#E5E7EB]">
+                    <span className="block font-bold text-[color:var(--ink-1)]">
                       {rate.label}（{rate.details.join("・")}）
                     </span>
-                    <span className="mt-0.5 block break-words text-[11px] text-[#6B7280]">
+                    <span className="mt-0.5 block break-words text-[11px] text-[color:var(--ink-4)]">
                       {rate.roomNames.join("、")}
                     </span>
                   </span>
@@ -1228,7 +1228,7 @@ export default function AdminCampaignsPage() {
               ))}
             </div>
           </div>
-          <p className="mt-1 text-[11px] leading-5 text-[#6B7280]">
+          <p className="mt-1 text-[11px] leading-5 text-[color:var(--ink-4)]">
             {availableRuleRates.length > 0
               ? ruleRateLabels.length > 0
                 ? `${ruleRateLabels.length}レートを選択中`
@@ -1242,8 +1242,8 @@ export default function AdminCampaignsPage() {
           <div className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h4 className="font-bold text-[#E5E7EB]">段階付与条件</h4>
-                <p className="text-[11px] text-[#6B7280]">
+                <h4 className="font-bold text-[color:var(--ink-1)]">段階付与条件</h4>
+                <p className="text-[11px] text-[color:var(--ink-4)]">
                   プレイ時間の段階ごとに付与レートと特別報酬を設定します
                 </p>
               </div>
@@ -1270,10 +1270,10 @@ export default function AdminCampaignsPage() {
             {continuousConditions.map((condition, index) => (
               <div
                 key={condition.id}
-                className="rounded-[4px] border border-[#374151] bg-[#111418] p-3"
+                className="rounded-[4px] border border-[color:var(--surface-5)] bg-[color:var(--surface-1)] p-3"
               >
                 <div className="mb-3 flex items-center justify-between">
-                  <span className="text-[11px] font-bold text-[#93B5FF]">
+                  <span className="text-[11px] font-bold text-[color:var(--info-ink)]">
                     条件 {index + 1}
                   </span>
                   <button
@@ -1286,7 +1286,7 @@ export default function AdminCampaignsPage() {
                         current.filter((item) => item.id !== condition.id),
                       )
                     }
-                    className="flex h-8 w-8 items-center justify-center rounded-[2px] text-lg font-bold text-[#F87171] hover:bg-[#7F1D1D33] disabled:cursor-not-allowed disabled:opacity-25"
+                    className="flex h-8 w-8 items-center justify-center rounded-[2px] text-lg font-bold text-[color:var(--danger-ink)] hover:bg-[color:color-mix(in_srgb,var(--tone-danger-bg)_20%,transparent)] disabled:cursor-not-allowed disabled:opacity-25"
                   >
                     ×
                   </button>
@@ -1372,8 +1372,8 @@ export default function AdminCampaignsPage() {
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h4 className="font-bold text-[#E5E7EB]">マイルストーン設定</h4>
-                <p className="text-[11px] text-[#6B7280]">
+                <h4 className="font-bold text-[color:var(--ink-1)]">マイルストーン設定</h4>
+                <p className="text-[11px] text-[color:var(--ink-4)]">
                   到達時に1回だけ付与するポイントを設定します
                 </p>
               </div>
@@ -1402,10 +1402,10 @@ export default function AdminCampaignsPage() {
             {achievementConditions.map((condition, index) => (
               <div
                 key={condition.id}
-                className="rounded-[4px] border border-[#374151] bg-[#111418] p-3"
+                className="rounded-[4px] border border-[color:var(--surface-5)] bg-[color:var(--surface-1)] p-3"
               >
                 <div className="mb-3 flex items-center justify-between">
-                  <span className="text-[11px] font-bold text-[#4ADE80]">
+                  <span className="text-[11px] font-bold text-[color:var(--success-ink)]">
                     マイルストーン {index + 1}
                   </span>
                   <button
@@ -1418,7 +1418,7 @@ export default function AdminCampaignsPage() {
                         current.filter((item) => item.id !== condition.id),
                       )
                     }
-                    className="flex h-8 w-8 items-center justify-center rounded-[2px] text-lg font-bold text-[#F87171] hover:bg-[#7F1D1D33] disabled:cursor-not-allowed disabled:opacity-25"
+                    className="flex h-8 w-8 items-center justify-center rounded-[2px] text-lg font-bold text-[color:var(--danger-ink)] hover:bg-[color:color-mix(in_srgb,var(--tone-danger-bg)_20%,transparent)] disabled:cursor-not-allowed disabled:opacity-25"
                   >
                     ×
                   </button>
@@ -1465,16 +1465,16 @@ export default function AdminCampaignsPage() {
               </div>
             ))}
 
-            <div className="rounded-[4px] border border-[#374151] bg-[#16191F] p-4">
+            <div className="rounded-[4px] border border-[color:var(--surface-5)] bg-[color:var(--admin-text)] p-4">
               <label className="flex cursor-pointer items-center gap-3">
                 <input
                   type="checkbox"
                   checked={loopEnabled}
                   disabled={isProcessing}
                   onChange={(event) => setLoopEnabled(event.target.checked)}
-                  className="h-4 w-4 accent-[#FACC15]"
+                  className="h-4 w-4 accent-[color:var(--accent)]"
                 />
-                <span className="font-bold text-[#E5E7EB]">
+                <span className="font-bold text-[color:var(--ink-1)]">
                   上記以降の継続ループルールを設定する
                 </span>
               </label>
@@ -1544,7 +1544,7 @@ export default function AdminCampaignsPage() {
                   <div>・このプレイ時間で到達するポイント条件はありません</div>
                 )}
                 {simulation.specialRewards.map((reward) => (
-                  <div key={reward} className="font-bold text-[#FBBF24]">
+                  <div key={reward} className="font-bold text-[#FDE68A]">
                     ・特別報酬: {reward}
                   </div>
                 ))}

@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { LanguageMenu } from "@/components/language-menu";
+import { ThemeMenu } from "@/components/theme-menu";
 import { SITE_NAV } from "@/components/top/site-nav";
 import { BrandLogo } from "@/components/brand-logo";
 import { useAuth } from "@/lib/hooks/use-auth";
@@ -12,8 +13,8 @@ import { useAuth } from "@/lib/hooks/use-auth";
 // スマートフォンではロゴ・ログイン・新規登録だけを出し、
 // その他のメニューはメニューボタン内に収納する。
 
-const YELLOW = "#FACC15";
-const BORDER = "rgba(255,255,255,0.10)";
+const YELLOW = "var(--accent)";
+const BORDER = "rgba(var(--overlay-rgb),0.10)";
 
 function getDashboardPath(role?: string): string {
   if (role === "admin") return "/admin/dashboard";
@@ -37,13 +38,13 @@ export function SiteHeader() {
   return (
     <header
       className="sticky top-0 z-40 border-b backdrop-blur"
-      style={{ borderColor: BORDER, background: "rgba(11,14,17,0.92)" }}
+      style={{ borderColor: BORDER, background: "color-mix(in srgb, var(--canvas) 92%, transparent)" }}
     >
       <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-3 sm:px-6">
         {/* ロゴ */}
         <Link href="/" className="flex shrink-0 items-center gap-2" aria-label="Poker Banana ホーム">
           <BrandLogo size={36} priority />
-          <span className="text-[15px] font-black tracking-[0.04em] text-white">POKER BANANA</span>
+          <span className="text-[15px] font-black tracking-[0.04em] text-[color:var(--ink)]">POKER BANANA</span>
         </Link>
 
         {/* 中央メニュー（PCのみ） */}
@@ -56,8 +57,8 @@ export function SiteHeader() {
               key={item.label}
               href={item.href}
               aria-current={isCurrent(item.href) ? "page" : undefined}
-              className="whitespace-nowrap rounded-full px-2 py-2 text-[12px] font-bold transition-colors hover:bg-white/5 hover:text-white lg:px-3 lg:text-[13px]"
-              style={{ color: isCurrent(item.href) ? "#FFFFFF" : "#9CA3AF" }}
+              className="whitespace-nowrap rounded-full px-2 py-2 text-[12px] font-bold transition-colors hover:bg-[color:rgba(var(--overlay-rgb),0.05)] hover:text-[color:var(--ink)] lg:px-3 lg:text-[13px]"
+              style={{ color: isCurrent(item.href) ? "var(--ink)" : "var(--ink-3)" }}
             >
               {item.label}
             </Link>
@@ -65,14 +66,15 @@ export function SiteHeader() {
         </nav>
 
         <div className="ml-auto flex items-center gap-2">
-          <div className="hidden sm:block">
+          <div className="hidden items-center gap-2 sm:flex">
+            <ThemeMenu />
             <LanguageMenu />
           </div>
           {isLoggedIn ? (
             <>
               <Link
                 href={getDashboardPath(userRole)}
-                className="whitespace-nowrap rounded-full border px-4 py-2 text-[13px] font-bold text-white transition-colors hover:bg-white/5"
+                className="hidden whitespace-nowrap rounded-full border px-4 py-2 text-[13px] font-bold text-[color:var(--ink)] transition-colors hover:bg-[color:rgba(var(--overlay-rgb),0.05)] sm:inline-flex"
                 style={{ borderColor: BORDER }}
               >
                 マイページ
@@ -80,7 +82,7 @@ export function SiteHeader() {
               <button
                 type="button"
                 onClick={() => void signOut()}
-                className="whitespace-nowrap rounded-full px-4 py-2 text-[13px] font-bold text-[#9CA3AF] transition-colors hover:bg-white/5 hover:text-white"
+                className="hidden whitespace-nowrap rounded-full px-4 py-2 text-[13px] font-bold text-[color:var(--ink-3)] transition-colors hover:bg-[color:rgba(var(--overlay-rgb),0.05)] hover:text-[color:var(--ink)] sm:inline-flex"
               >
                 ログアウト
               </button>
@@ -89,14 +91,14 @@ export function SiteHeader() {
             <>
               <Link
                 href="/login"
-                className="whitespace-nowrap rounded-full border px-4 py-2 text-[13px] font-bold text-white transition-colors hover:bg-white/5"
+                className="hidden whitespace-nowrap rounded-full border px-4 py-2 text-[13px] font-bold text-[color:var(--ink)] transition-colors hover:bg-[color:rgba(var(--overlay-rgb),0.05)] sm:inline-flex"
                 style={{ borderColor: BORDER }}
               >
                 ログイン
               </Link>
               <Link
                 href="/signup"
-                className="whitespace-nowrap rounded-full px-4 py-2 text-[13px] font-black text-black transition-transform hover:-translate-y-0.5"
+                className="hidden whitespace-nowrap rounded-full px-4 py-2 text-[13px] font-black text-black transition-transform hover:-translate-y-0.5 sm:inline-flex"
                 style={{ background: YELLOW }}
               >
                 新規登録
@@ -108,7 +110,7 @@ export function SiteHeader() {
             onClick={() => setMenuOpen((v) => !v)}
             aria-expanded={menuOpen}
             aria-label="メニュー"
-            className="flex h-10 w-10 items-center justify-center rounded-[6px] border text-white md:hidden"
+            className="flex h-10 w-10 items-center justify-center rounded-[6px] border text-[color:var(--ink)] md:hidden"
             style={{ borderColor: BORDER }}
           >
             <span className="text-[16px]" aria-hidden="true">
@@ -130,14 +132,58 @@ export function SiteHeader() {
               key={item.label}
               href={item.href}
               onClick={() => setMenuOpen(false)}
-              className="block rounded-[6px] px-3 py-3 text-[14px] font-bold transition-colors hover:bg-white/5"
-              style={{ color: isCurrent(item.href) ? "#FFFFFF" : "#9CA3AF" }}
+              className="block rounded-[6px] px-3 py-3 text-[14px] font-bold transition-colors hover:bg-[color:rgba(var(--overlay-rgb),0.05)]"
+              style={{ color: isCurrent(item.href) ? "var(--ink)" : "var(--ink-3)" }}
             >
               {item.label}
             </Link>
           ))}
-          <div className="mt-2 border-t pt-3 sm:hidden" style={{ borderColor: BORDER }}>
-            <LanguageMenu />
+          {/* 狭い画面ではログイン導線と各メニューをここにまとめる（ヘッダー行に収まらないため） */}
+          <div className="mt-2 space-y-2 border-t pt-3 sm:hidden" style={{ borderColor: BORDER }}>
+            {isLoggedIn ? (
+              <>
+                <Link
+                  href={getDashboardPath(userRole)}
+                  onClick={() => setMenuOpen(false)}
+                  className="block rounded-[6px] px-3 py-3 text-[14px] font-bold text-[color:var(--ink)]"
+                >
+                  マイページ
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    void signOut();
+                  }}
+                  className="block w-full rounded-[6px] px-3 py-3 text-left text-[14px] font-bold text-[color:var(--ink-3)]"
+                >
+                  ログアウト
+                </button>
+              </>
+            ) : (
+              <>
+                <Link
+                  href="/login"
+                  onClick={() => setMenuOpen(false)}
+                  className="block rounded-[6px] border px-3 py-3 text-center text-[14px] font-bold text-[color:var(--ink)]"
+                  style={{ borderColor: BORDER }}
+                >
+                  ログイン
+                </Link>
+                <Link
+                  href="/signup"
+                  onClick={() => setMenuOpen(false)}
+                  className="block rounded-[6px] px-3 py-3 text-center text-[14px] font-black text-black"
+                  style={{ background: YELLOW }}
+                >
+                  新規登録
+                </Link>
+              </>
+            )}
+            <div className="flex items-center gap-2 pt-1">
+              <ThemeMenu />
+              <LanguageMenu />
+            </div>
           </div>
         </nav>
       )}

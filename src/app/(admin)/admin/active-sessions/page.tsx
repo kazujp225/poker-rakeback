@@ -145,7 +145,7 @@ export default function AdminActiveSessionsPage() {
       </div>
 
       {loading ? (
-        <p className="py-10 text-center text-[13px] text-[#6B7280]">読み込み中...</p>
+        <p className="py-10 text-center text-[13px] text-[color:var(--ink-4)]">読み込み中...</p>
       ) : (
         <DataTable paginated stickyActions>
           <THead>
@@ -171,13 +171,13 @@ export default function AdminActiveSessionsPage() {
             {filteredSessions.map((session) => (
               <TR key={session.id}>
                 <TD>
-                  <div className="font-bold text-[#E5E7EB]">{session.player.screenName}</div>
+                  <div className="font-bold text-[color:var(--ink-1)]">{session.player.screenName}</div>
                   <div>{session.player.realNameAlpha || "-"}</div>
-                  <div className="text-[11px] text-[#6B7280]">{session.player.email}</div>
+                  <div className="text-[11px] text-[color:var(--ink-4)]">{session.player.email}</div>
                 </TD>
                 <TD>
-                  <div className="font-bold text-[#E5E7EB]">{session.room.name}</div>
-                  <div className="text-[11px] text-[#6B7280]">
+                  <div className="font-bold text-[color:var(--ink-1)]">{session.room.name}</div>
+                  <div className="text-[11px] text-[color:var(--ink-4)]">
                     {session.table?.name ?? "テーブル未設定"}
                   </div>
                 </TD>
@@ -185,8 +185,8 @@ export default function AdminActiveSessionsPage() {
                   {session.seatNo ? `#${session.seatNo}` : "-"}
                 </TD>
                 <TD>
-                  <div className="font-bold text-[#E5E7EB]">{session.rateLabel ?? "-"}</div>
-                  <div className="text-[11px] text-[#6B7280]">
+                  <div className="font-bold text-[color:var(--ink-1)]">{session.rateLabel ?? "-"}</div>
+                  <div className="text-[11px] text-[color:var(--ink-4)]">
                     {session.rateAmountMinor?.toLocaleString() ?? "-"} {session.currencyCode ?? ""}
                   </div>
                 </TD>
@@ -196,7 +196,7 @@ export default function AdminActiveSessionsPage() {
                   </StatusTag>
                 </TD>
                 <TD className="whitespace-nowrap">{formatJst(session.startedAt)}</TD>
-                <TD className="whitespace-nowrap font-bold tabular-nums text-[#E5E7EB]">
+                <TD className="whitespace-nowrap font-bold tabular-nums text-[color:var(--ink-1)]">
                   {formatElapsed(session.startedAt, now)}
                 </TD>
                 <TD className="text-right">
@@ -232,10 +232,10 @@ export default function AdminActiveSessionsPage() {
       >
         {target && (
           <div className="space-y-4 pb-3">
-            <div className="rounded-[3px] border border-[#374151] p-4">
-              <div className="font-bold text-[#E5E7EB]">{target.player.screenName}</div>
+            <div className="rounded-[3px] border border-[color:var(--surface-5)] p-4">
+              <div className="font-bold text-[color:var(--ink-1)]">{target.player.screenName}</div>
               <div className="mt-1 text-[12px]">{target.player.realNameAlpha || "-"} / {target.player.email}</div>
-              <div className="mt-3 border-t border-[#2A2E36] pt-3 font-bold text-[#E5E7EB]">
+              <div className="mt-3 border-t border-[color:var(--line)] pt-3 font-bold text-[color:var(--ink-1)]">
                 {target.room.name} / {target.table?.name ?? "テーブル未設定"}
                 {target.seatNo ? ` / 席 #${target.seatNo}` : ""}
               </div>

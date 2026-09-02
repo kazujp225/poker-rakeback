@@ -247,7 +247,7 @@ test("TC-ADM-DASH-04-A: dense point detail headers retain one-line semantic sizi
   for (const label of ["付与予定", "現在残高", "プロモ参加期限", "作成日時", "反映予定", "操作"]) {
     expect(dashboard).toContain(`<TH${label === "付与予定" || label === "現在残高" || label === "操作" ? ' className="text-right"' : ""}>${label}</TH>`);
   }
-  expect(table).toContain('"text-left px-3 h-11 font-bold text-[#E5E7EB] whitespace-nowrap');
+  expect(table).toContain('"text-left px-3 h-11 font-bold text-[color:var(--ink-1)] whitespace-nowrap');
   expect(styles).toContain("word-break: keep-all");
   expect(styles).toContain('[data-column-kind="datetime"]');
   expect(styles).toContain('[data-column-kind="amount"]');

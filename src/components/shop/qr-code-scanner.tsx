@@ -197,7 +197,7 @@ export function QrCodeScanner({
   if (!active) return null;
 
   return (
-    <div className="overflow-hidden rounded-[4px] border border-[#2A2E36] bg-[#0B0E11]">
+    <div className="overflow-hidden rounded-[4px] border border-[color:var(--line)] bg-[color:var(--canvas)]">
       <div className="relative aspect-square w-full overflow-hidden bg-black">
         <video
           ref={videoRef}
@@ -241,17 +241,17 @@ export function QrCodeScanner({
 
         {error && (
           <div
-            className="absolute inset-0 flex items-center justify-center bg-[#14171C] p-5 text-center"
+            className="absolute inset-0 flex items-center justify-center bg-[color:var(--surface-2)] p-5 text-center"
             role="alert"
           >
             <div>
               <div
-                className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border border-[#4B5563] text-[24px]"
+                className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border border-[color:var(--line-strong)] text-[24px]"
                 aria-hidden="true"
               >
                 !
               </div>
-              <p className="mt-3 text-[13px] leading-6 text-[#D1D5DB]">
+              <p className="mt-3 text-[13px] leading-6 text-[color:var(--ink-2)]">
                 {error}
               </p>
               <Button
@@ -268,7 +268,7 @@ export function QrCodeScanner({
       </div>
 
       <div className="space-y-2 px-4 py-3 text-center">
-        <p className="text-[12px] text-[#9CA3AF]">
+        <p className="text-[12px] text-[color:var(--ink-3)]">
           プレイヤー画面のQRコードを枠内に合わせてください
         </p>
         <input
@@ -299,7 +299,7 @@ export function QrCodeScanner({
         >
           {isDecodingImage ? "QR画像を確認中..." : "QR画像から読み取る"}
         </Button>
-        <p className="text-[11px] leading-5 text-[#6B7280]">
+        <p className="text-[11px] leading-5 text-[color:var(--ink-4)]">
           カメラで読めない場合は、QRを撮影した画像も選択できます
         </p>
       </div>

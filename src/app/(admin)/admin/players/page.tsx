@@ -84,12 +84,12 @@ export default function AdminPlayersPage() {
       )}
 
       {!loading && !loadError && (
-        <p className="mb-3 text-[12px] text-[#6B7280]">
+        <p className="mb-3 text-[12px] text-[color:var(--ink-4)]">
           {appliedKeyword
             ? `「${appliedKeyword}」に一致: ${total}件`
             : `全${total}件`}
           {hasMore && (
-            <span className="ml-2 text-[#FCD34D]">
+            <span className="ml-2 text-[color:var(--tone-warning-ink)]">
               （表示は先頭{players.length}件。絞り込んで検索してください）
             </span>
           )}
@@ -97,7 +97,7 @@ export default function AdminPlayersPage() {
       )}
 
       {loading ? (
-        <p className="text-[13px] text-[#6B7280] py-8 text-center">読み込み中...</p>
+        <p className="text-[13px] text-[color:var(--ink-4)] py-8 text-center">読み込み中...</p>
       ) : (
         <DataTable paginated stickyActions>
           <THead>
@@ -117,8 +117,8 @@ export default function AdminPlayersPage() {
             {players.map((p) => (
               <TR key={p.id}>
                 <TD>
-                  <div className="font-bold text-[#E5E7EB]">{p.realNameAlpha}</div>
-                  <div className="text-[11px] text-[#6B7280]">{p.screenName}</div>
+                  <div className="font-bold text-[color:var(--ink-1)]">{p.realNameAlpha}</div>
+                  <div className="text-[11px] text-[color:var(--ink-4)]">{p.screenName}</div>
                 </TD>
                 <TD className="text-[12px]">{p.email}</TD>
                 <TD>
@@ -129,10 +129,10 @@ export default function AdminPlayersPage() {
                       ))}
                     </div>
                   ) : (
-                    <span className="text-[#6B7280]">-</span>
+                    <span className="text-[color:var(--ink-4)]">-</span>
                   )}
                 </TD>
-                <TD className="text-right font-bold tabular-nums text-[#E5E7EB]">
+                <TD className="text-right font-bold tabular-nums text-[color:var(--ink-1)]">
                   {p.balance.toLocaleString()}pt
                 </TD>
                 <TD className="tabular-nums">{p.exchangeHistoryCount}件</TD>
@@ -141,7 +141,7 @@ export default function AdminPlayersPage() {
                 <TD className="text-right">
                   <Link
                     href={`/admin/players/${p.id}`}
-                    className="text-[#2864f0] text-[13px] font-bold hover:underline"
+                    className="text-[color:var(--info-ink)] text-[13px] font-bold hover:underline"
                   >
                     詳細 →
                   </Link>

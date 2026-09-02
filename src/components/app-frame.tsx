@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { BrandLogo } from "@/components/brand-logo";
 import { usePathname } from "next/navigation";
-import { ADMIN_THEME, INK, PINK, SURFACE_MUTED, headingEn, BORDER } from "@/lib/theme";
+import { ADMIN_THEME, INK, PINK, SURFACE_MUTED, headingEn, BORDER, ACCENT } from "@/lib/theme";
 import { LanguageMenu } from "@/components/language-menu";
+import { ThemeMenu } from "@/components/theme-menu";
 import { useI18n } from "@/lib/i18n";
 
 type Tab = {
@@ -33,6 +34,11 @@ type AppFrameProps = {
   readonly adminNavigation?: readonly AdminNavGroup[];
   readonly navStatus?: React.ReactNode;
   readonly contentWidth?: "default" | "wide";
+  /**
+   * lg(1024px)以上でタブをヘッダーに移し、コンテンツ幅をデスクトップまで広げる。
+   * 既定は false（従来どおりモバイル1カラム＋下部タブバー）。
+   */
+  readonly desktopNav?: boolean;
 };
 
 function isRouteActive(pathname: string | null, href: string) {
@@ -49,10 +55,18 @@ export function AppFrame({
   adminNavigation = [],
   navStatus,
   contentWidth = "default",
+  desktopNav = false,
 }: AppFrameProps) {
   const pathname = usePathname();
   const { t } = useI18n();
-  const contentWidthClass = contentWidth === "wide" ? "max-w-[1200px]" : "max-w-[560px]";
+  // desktopNav のときだけ、モバイルの560px1カラムから lg 以上でデスクトップ幅へ広げる。
+  const contentWidthClass =
+    contentWidth === "wide"
+      ? "max-w-[1200px]"
+      : desktopNav
+        ? "max-w-[560px] lg:max-w-none"
+        : "max-w-[560px]";
+  // 下部タブバーは desktopNav のとき lg 未満だけで使う（lg 以上はヘッダー内のナビ）。
   const navWidthClass = contentWidth === "wide" ? "max-w-[900px]" : "max-w-[560px]";
 
   if (variant === "admin-console") {
@@ -117,6 +131,7 @@ export function AppFrame({
             OPERATIONS CONSOLE
           </div>
           <div className="admin-console-header-actions">
+            <ThemeMenu />
             <LanguageMenu />
             {headerRight}
           </div>
@@ -159,29 +174,52 @@ export function AppFrame({
   }
 
   return (
-    <div className="flex min-h-screen flex-col" style={{ background: "#0B0E11", color: INK }}>
+    <div className="flex min-h-screen w-full max-w-full flex-col overflow-x-clip" style={{ background: "var(--canvas)", color: INK }}>
       <header
         className="sticky top-0 z-30 shrink-0 border-b"
-        style={{ borderColor: BORDER, background: "rgba(11,14,17,0.95)", backdropFilter: "blur(8px)" }}
+        style={{ borderColor: BORDER, background: "color-mix(in srgb, var(--canvas) 95%, transparent)", backdropFilter: "blur(8px)" }}
       >
-        <div className={`mx-auto flex h-14 w-full ${contentWidthClass} items-center justify-between px-4 sm:px-6`}>
-          <Link href={logoHref} className="flex items-center gap-2.5">
+        <div className={`mx-auto flex h-14 w-full min-w-0 max-w-full items-center justify-between px-4 sm:px-6 ${contentWidthClass} ${desktopNav ? "lg:h-[68px] lg:gap-6" : ""}`}>
+          <Link href={logoHref} className="flex items-center gap-2.5 lg:shrink-0">
             <BrandLogo size={30} />
             <div>
               <div className="text-[8px] font-black tracking-[0.18em]" style={{ color: PINK }}>
                 POKER BANANA
               </div>
-              <div style={{ ...headingEn, color: INK, fontSize: 15 }}>{logoText}</div>
+              <div className="whitespace-nowrap" style={{ ...headingEn, color: INK, fontSize: 15 }}>{logoText}</div>
             </div>
           </Link>
-          <div className="flex items-center gap-3">
+          {/* デスクトップ用ナビ。lg未満では画面下のタブバー側を使う。 */}
+          {desktopNav && (
+          <nav className="hidden min-w-0 flex-1 items-center justify-center gap-1 lg:flex" aria-label="メインメニュー">
+            {tabs.map((tab) => {
+              const active = isRouteActive(pathname, tab.href);
+              return (
+                <Link
+                  key={tab.href}
+                  href={tab.href}
+                  aria-current={active ? "page" : undefined}
+                  className="relative flex h-[68px] shrink-0 items-center px-3 text-[13px] font-bold transition-colors hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset"
+                  style={{
+                    color: active ? INK : "var(--ink-3)",
+                    boxShadow: active ? `inset 0 -2px 0 0 ${ACCENT}` : undefined,
+                  }}
+                >
+                  {tab.label}
+                </Link>
+              );
+            })}
+          </nav>
+          )}
+          <div className="flex min-w-0 items-center gap-3 lg:shrink-0">
+            <ThemeMenu />
             <LanguageMenu />
             {headerRight}
           </div>
         </div>
       </header>
 
-      <main className={`mx-auto w-full ${contentWidthClass} flex-1 pb-28`}>
+      <main className={`mx-auto w-full min-w-0 max-w-full flex-1 pb-28 ${contentWidthClass} ${desktopNav ? "lg:pb-16" : ""}`}>
         {children}
 
         {/* デザイン選びリンク（フッター） */}
@@ -190,9 +228,9 @@ export function AppFrame({
             href="/design-selector"
             className="flex items-center gap-2 px-5 py-2.5 rounded-full text-[12px] font-bold transition-all hover:scale-105 active:scale-95"
             style={{
-              background: "rgba(255,255,255,0.06)",
-              border: `1px solid rgba(255,255,255,0.1)`,
-              color: "rgba(255,255,255,0.5)",
+              background: "rgba(var(--overlay-rgb),0.06)",
+              border: `1px solid rgba(var(--overlay-rgb),0.1)`,
+              color: "var(--ink-3)",
             }}
           >
             <span className="text-[15px]">🎨</span>
@@ -206,10 +244,10 @@ export function AppFrame({
           {navStatus}
         </div>
         <nav
-          className="pointer-events-auto shrink-0 touch-manipulation border-t"
+          className={`pointer-events-auto shrink-0 touch-manipulation border-t ${desktopNav ? "lg:hidden" : ""}`}
           style={{
-            borderColor: "rgba(255,255,255,0.12)",
-            background: "#14171C",
+            borderColor: "rgba(var(--overlay-rgb),0.12)",
+            background: "var(--surface-2)",
             paddingBottom: "env(safe-area-inset-bottom)",
           }}
         >
@@ -226,12 +264,12 @@ export function AppFrame({
                 href={t.href}
                 aria-label={t.label}
                 className="relative flex min-h-14 min-w-11 touch-manipulation select-none flex-col items-center justify-center px-0.5 py-2 text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset"
-                style={{ borderTop: active ? `2px solid ${PINK}` : "2px solid transparent" }}
+                style={{ borderTop: active ? `2px solid ${ACCENT}` : "2px solid transparent" }}
               >
                 {hasSecondaryLabel && (
                   <span
                     className="w-full truncate text-[8px] font-black uppercase tracking-[0.05em] max-[399px]:hidden sm:text-[9px] sm:tracking-[0.12em]"
-                    style={{ color: active ? PINK : "rgba(255,255,255,0.55)" }}
+                    style={{ color: active ? PINK : "var(--ink-4)" }}
                     aria-hidden="true"
                   >
                     {t.labelEn}
@@ -239,7 +277,7 @@ export function AppFrame({
                 )}
                 <span
                   className={`${hasSecondaryLabel ? "mt-0.5 max-[399px]:mt-0" : ""} w-full truncate text-[10px] font-bold min-[360px]:text-[11px]`}
-                  style={{ color: active ? INK : "rgba(255,255,255,0.4)" }}
+                  style={{ color: active ? INK : "var(--ink-3)" }}
                 >
                   {t.label}
                 </span>
@@ -255,7 +293,7 @@ export function AppFrame({
 
 export function UnauthenticatedMessage({ message }: { readonly message: string }) {
   return (
-    <div className="min-h-screen" style={{ background: "#0B0E11", color: INK }}>
+    <div className="min-h-screen" style={{ background: "var(--canvas)", color: INK }}>
       <div className="mx-auto max-w-[560px] p-6">
         <p className="text-[14px]">{message}</p>
         <Link href="/login" className="mt-2 inline-block font-bold" style={{ color: PINK }}>

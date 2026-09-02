@@ -61,7 +61,7 @@ const DESIGNS: DesignSystem[] = [
     description: "レモンイエローを通知・進行・稼働中のシグナルに使う高視認性案。黒との明度差が最も大きい。",
     bestFor: "リアルタイム監視・店舗フロア", tags: ["レモン", "高視認性", "ライブ"],
     bg: "#060606", surface: "#101010", surfaceRaised: "#1B1B1B",
-    text: "#FFFFF0", muted: "#A3A38E", accent: "#FDE047", accent2: "#FEF08A",
+    text: "#FFFFF0", muted: "#A3A38E", accent: "var(--tone-warning-ink)", accent2: "#FEF08A",
     border: "#3D3A18", radius: 3, shadow: "0 8px 28px rgba(253,224,71,.1)",
     chrome: "utility", treatment: "terminal", density: "compact", pattern: "scan",
     table: "signal", buttonShape: "sharp", navPosition: "top-bar", layoutStructure: "compact-metrics",
@@ -71,7 +71,7 @@ const DESIGNS: DesignSystem[] = [
     description: "トランプのチップとテーブル照明を思わせる標準イエロー。カード、残高、ポイントの視線誘導に強い案。",
     bestFor: "ポイント・決済・残高確認", tags: ["チップ色", "決済", "見やすい"],
     bg: "#080808", surface: "#121212", surfaceRaised: "#202020",
-    text: "#FFFCE8", muted: "#AAA58D", accent: "#FACC15", accent2: "#FDE68A",
+    text: "#FFFCE8", muted: "#AAA58D", accent: "var(--accent)", accent2: "var(--tone-warning-ink)",
     border: "#403817", radius: 8, shadow: "0 10px 30px rgba(250,204,21,.11)",
     chrome: "floating", treatment: "cards", density: "balanced", pattern: "glow",
     table: "heritage", buttonShape: "soft", navPosition: "floating-pill", layoutStructure: "grid-dashboard",
@@ -81,7 +81,7 @@ const DESIGNS: DesignSystem[] = [
     description: "琥珀色の照明を落とした会場のような落ち着き。長時間使っても刺激が強すぎない大人向けの案。",
     bestFor: "VIP・ホテル・長時間閲覧", tags: ["琥珀", "落ち着き", "VIP"],
     bg: "#080604", surface: "#14100A", surfaceRaised: "#211A0E",
-    text: "#FFF8E1", muted: "#B8A987", accent: "#F59E0B", accent2: "#FCD34D",
+    text: "#FFF8E1", muted: "#B8A987", accent: "#F59E0B", accent2: "var(--tone-warning-ink)",
     border: "#493313", radius: 12, shadow: "0 14px 40px rgba(245,158,11,.12)",
     chrome: "minimal", treatment: "editorial", density: "comfortable", pattern: "stripe",
     table: "lounge", buttonShape: "soft", navPosition: "split-header", layoutStructure: "editorial-stream",
@@ -91,7 +91,7 @@ const DESIGNS: DesignSystem[] = [
     description: "金属的なカジノゴールドと太い罫線。大会・ランキング・キャンペーンをイベントらしく見せる案。",
     bestFor: "大会・ランキング・キャンペーン", tags: ["カジノ", "大会", "高級感"],
     bg: "#040404", surface: "#0F0F0F", surfaceRaised: "#1A1A1A",
-    text: "#FFFBEA", muted: "#A59B7D", accent: "#EAB308", accent2: "#FDE047",
+    text: "#FFFBEA", muted: "#A59B7D", accent: "#EAB308", accent2: "var(--tone-warning-ink)",
     border: "#4A3D11", radius: 4, shadow: "0 10px 30px rgba(234,179,8,.13)",
     chrome: "bar", treatment: "outline", density: "compact", pattern: "grid",
     table: "precision", buttonShape: "sharp", navPosition: "top-bar", layoutStructure: "grid-dashboard",
@@ -694,14 +694,14 @@ function PlayerHomeScreen({ d }: { d: DesignSystem }) {
           className="pointer-events-none absolute inset-0 z-0"
           style={{
             backgroundImage:
-              "linear-gradient(180deg, rgba(8,10,13,0.72) 0%, rgba(8,10,13,0.45) 50%, rgba(8,10,13,0.78) 100%), url('/download.jpg')",
+              "linear-gradient(180deg, color-mix(in srgb, var(--canvas) 72%, transparent) 0%, color-mix(in srgb, var(--canvas) 45%, transparent) 50%, color-mix(in srgb, var(--canvas) 78%, transparent) 100%), url('/download.jpg')",
             backgroundSize: "cover",
             backgroundPosition: "center",
             backgroundRepeat: "no-repeat",
             opacity: 0.38,
           }}
         />
-        <div className="relative z-10 text-[32px] font-black tracking-[0.3em] text-white/85 leading-none">POKER</div>
+        <div className="relative z-10 text-[32px] font-black tracking-[0.3em] text-[color:rgba(var(--overlay-rgb),0.85)] leading-none">POKER</div>
         <div className="relative z-10 mt-1 text-[48px] font-black leading-none" style={{ color: d.accent }}>BANANA</div>
         <div className="relative z-10 mt-3 text-[12px] leading-6" style={{ color: d.text }}>
           海外ポーカールームでのプレイ時間を、円建てポイントへ。
@@ -775,7 +775,7 @@ function PlayerHomeScreen({ d }: { d: DesignSystem }) {
                   <div style={{ position: "absolute", inset: 0, backgroundImage: `url(${topic.image})`, backgroundSize: "cover", backgroundPosition: "center" }} />
                   <div style={{ position: "absolute", inset: 0, background: "linear-gradient(180deg, transparent 30%, rgba(0,0,0,0.75) 100%)" }} />
                   <div className="absolute bottom-2 left-2 right-2">
-                    <div className="text-[8px] font-black" style={{ color: "rgba(255,255,255,0.6)" }}>{topic.date}</div>
+                    <div className="text-[8px] font-black" style={{ color: "rgba(var(--overlay-rgb),0.6)" }}>{topic.date}</div>
                     <div className="text-[12px] font-black leading-tight" style={{ color: "#fff" }}>{topic.title}</div>
                   </div>
                 </div>
@@ -829,7 +829,7 @@ function PlayerHomeScreen({ d }: { d: DesignSystem }) {
                     <span className="px-1.5 py-0.5 text-[7px] font-black" style={{ background: d.accent, color: "#000", borderRadius: 4 }}>広告</span>
                   </div>
                   <div className="absolute bottom-2 left-2 right-2">
-                    <div className="text-[9px] font-black" style={{ color: "rgba(255,255,255,0.6)" }}>{item.brand}</div>
+                    <div className="text-[9px] font-black" style={{ color: "rgba(var(--overlay-rgb),0.6)" }}>{item.brand}</div>
                     <div className="text-[12px] font-black leading-tight" style={{ color: "#fff" }}>{item.title}</div>
                   </div>
                 </div>
@@ -924,13 +924,13 @@ function AdminScreen({ d }: { d: DesignSystem }) {
         </div>
         {sidebarItems.map((group) => (
           <div key={group.group} className="px-2 pt-3 pb-1">
-            <div className="text-[7px] font-black tracking-wider px-2 pb-1.5" style={{ color: "rgba(255,255,255,0.3)" }}>{group.group}</div>
+            <div className="text-[7px] font-black tracking-wider px-2 pb-1.5" style={{ color: "rgba(var(--overlay-rgb),0.3)" }}>{group.group}</div>
             {group.items.map((item) => (
               <div
                 key={item.label}
                 className="px-2 py-1.5 text-[9px] font-bold"
                 style={{
-                  color: "active" in item ? "#FFFFFF" : "rgba(255,255,255,0.5)",
+                  color: "active" in item ? "#FFFFFF" : "rgba(var(--overlay-rgb),0.5)",
                   background: "active" in item ? alpha(d.accent, 0.08) : "transparent",
                   borderLeft: "active" in item ? `2px solid ${d.accent}` : "2px solid transparent",
                   borderRadius: 3,
@@ -945,7 +945,7 @@ function AdminScreen({ d }: { d: DesignSystem }) {
       <main className="flex-1 overflow-y-auto p-4">
         {/* Header */}
         <div className="flex items-center justify-between mb-4">
-          <div className="text-[8px] font-bold tracking-wider" style={{ color: "rgba(255,255,255,0.4)" }}>OPERATIONS CONSOLE</div>
+          <div className="text-[8px] font-bold tracking-wider" style={{ color: "rgba(var(--overlay-rgb),0.4)" }}>OPERATIONS CONSOLE</div>
           <div className="flex items-center gap-2">
             <span className="text-[8px] font-bold px-2 py-1 border" style={{ borderColor: d.border, borderRadius: 3, color: "#FFFFFF" }}>JA</span>
             <span className="text-[8px] font-bold px-2 py-1" style={{ color: "#FFFFFF" }}>HOME ↗</span>
@@ -957,7 +957,7 @@ function AdminScreen({ d }: { d: DesignSystem }) {
         <div className="flex items-center justify-between mb-4">
           <div>
             <h1 className="text-[18px] font-black" style={{ color: "#FFFFFF" }}>ダッシュボード</h1>
-            <p className="text-[9px] mt-0.5" style={{ color: "rgba(255,255,255,0.4)" }}>全体サマリーと直近の動き</p>
+            <p className="text-[9px] mt-0.5" style={{ color: "rgba(var(--overlay-rgb),0.4)" }}>全体サマリーと直近の動き</p>
           </div>
           <button className="text-[9px] font-bold px-3 py-1.5" style={{ background: "#E53E3E", color: "#FFFFFF", borderRadius: btnR(d) }}>稼働の強制終了</button>
         </div>
@@ -965,17 +965,17 @@ function AdminScreen({ d }: { d: DesignSystem }) {
         {/* Approval Queue */}
         <div className="p-3 mb-4" style={card(d, true)}>
           <h2 className="text-[12px] font-black mb-1" style={{ color: "#FFFFFF" }}>承認キュー</h2>
-          <p className="text-[8px] mb-3" style={{ color: "rgba(255,255,255,0.4)" }}>未処理の申請を優先度順に確認します</p>
+          <p className="text-[8px] mb-3" style={{ color: "rgba(var(--overlay-rgb),0.4)" }}>未処理の申請を優先度順に確認します</p>
           <div className="grid grid-cols-3 gap-2">
             {[
               { label: "プロモ 承認待ち", value: "1人（1件）", color: d.accent },
-              { label: "ポイント承認待ち", value: "1 件", color: "#93B5FF" },
+              { label: "ポイント承認待ち", value: "1 件", color: "var(--info-ink)" },
               { label: "稼働時間修正待ち", value: "1 件", color: d.accent },
             ].map((item) => (
               <div key={item.label} className="p-2.5" style={card(d)}>
-                <div className="text-[8px] font-bold" style={{ color: "rgba(255,255,255,0.5)" }}>{item.label}</div>
+                <div className="text-[8px] font-bold" style={{ color: "rgba(var(--overlay-rgb),0.5)" }}>{item.label}</div>
                 <div className="text-[16px] font-black mt-1" style={{ color: item.color }}>{item.value}</div>
-                <div className="text-[7px] font-bold mt-1.5" style={{ color: "rgba(255,255,255,0.4)" }}>一覧を見る →</div>
+                <div className="text-[7px] font-bold mt-1.5" style={{ color: "rgba(var(--overlay-rgb),0.4)" }}>一覧を見る →</div>
               </div>
             ))}
           </div>
@@ -984,7 +984,7 @@ function AdminScreen({ d }: { d: DesignSystem }) {
         {/* Today's operations */}
         <div className="p-3 mb-4" style={card(d, true)}>
           <h2 className="text-[12px] font-black mb-1" style={{ color: "#FFFFFF" }}>本日の稼働</h2>
-          <p className="text-[8px] mb-3" style={{ color: "rgba(255,255,255,0.4)" }}>現在の稼働と、本日発生したポイントの動き</p>
+          <p className="text-[8px] mb-3" style={{ color: "rgba(var(--overlay-rgb),0.4)" }}>現在の稼働と、本日発生したポイントの動き</p>
           <div className="grid grid-cols-4 gap-2">
             {[
               { label: "稼働中", value: "2", unit: "人" },
@@ -993,10 +993,10 @@ function AdminScreen({ d }: { d: DesignSystem }) {
               { label: "登録プレイヤー", value: "33", unit: "人" },
             ].map((item) => (
               <div key={item.label} className="p-2.5" style={card(d)}>
-                <div className="text-[8px] font-bold" style={{ color: "rgba(255,255,255,0.5)" }}>{item.label}</div>
+                <div className="text-[8px] font-bold" style={{ color: "rgba(var(--overlay-rgb),0.5)" }}>{item.label}</div>
                 <div className="mt-1">
                   <span className="text-[20px] font-black tabular-nums" style={{ color: "#FFFFFF" }}>{item.value}</span>
-                  <span className="text-[9px] ml-0.5" style={{ color: "rgba(255,255,255,0.4)" }}>{item.unit}</span>
+                  <span className="text-[9px] ml-0.5" style={{ color: "rgba(var(--overlay-rgb),0.4)" }}>{item.unit}</span>
                 </div>
               </div>
             ))}
@@ -1006,7 +1006,7 @@ function AdminScreen({ d }: { d: DesignSystem }) {
         {/* Promo section */}
         <div className="p-3" style={card(d, true)}>
           <h2 className="text-[12px] font-black mb-1" style={{ color: "#FFFFFF" }}>プロモごとの申込状況</h2>
-          <p className="text-[8px] mb-3" style={{ color: "rgba(255,255,255,0.4)" }}>申込者・承認状況・現在利用中をプロモ単位で確認</p>
+          <p className="text-[8px] mb-3" style={{ color: "rgba(var(--overlay-rgb),0.4)" }}>申込者・承認状況・現在利用中をプロモ単位で確認</p>
           <div className="p-2.5 border-t" style={{ borderColor: d.border }}>
             <div className="flex items-center justify-between">
               <span className="text-[10px] font-black" style={{ color: "#FFFFFF" }}>マニラ春キャンペーン 2026</span>
@@ -1016,8 +1016,8 @@ function AdminScreen({ d }: { d: DesignSystem }) {
             <div className="grid grid-cols-3 gap-2 mt-2">
               {[{ label: "申込者", value: "0" }, { label: "承認待ち", value: "0" }, { label: "累計承認", value: "0" }].map((s) => (
                 <div key={s.label} className="text-center">
-                  <div className="text-[7px]" style={{ color: "rgba(255,255,255,0.4)" }}>{s.label}</div>
-                  <div className="text-[14px] font-black mt-0.5" style={{ color: d.accent }}>{s.value}<span className="text-[8px] ml-0.5" style={{ color: "rgba(255,255,255,0.4)" }}>人</span></div>
+                  <div className="text-[7px]" style={{ color: "rgba(var(--overlay-rgb),0.4)" }}>{s.label}</div>
+                  <div className="text-[14px] font-black mt-0.5" style={{ color: d.accent }}>{s.value}<span className="text-[8px] ml-0.5" style={{ color: "rgba(var(--overlay-rgb),0.4)" }}>人</span></div>
                 </div>
               ))}
             </div>
@@ -1058,8 +1058,8 @@ function ShopScreen({ d }: { d: DesignSystem }) {
           {/* Seats */}
           {seats.map((s) => (
             <g key={s.n}>
-              <circle cx={s.x} cy={s.y} r="12" fill={s.occupied ? alpha(d.accent, 0.25) : alpha("#FFFFFF", 0.06)} stroke={s.occupied ? d.accent : "rgba(255,255,255,0.15)"} strokeWidth="1.5" />
-              <text x={s.x} y={s.y + 3.5} textAnchor="middle" fontSize="8" fontWeight="bold" fill={s.occupied ? d.accent : "rgba(255,255,255,0.5)"}>{s.n}</text>
+              <circle cx={s.x} cy={s.y} r="12" fill={s.occupied ? alpha(d.accent, 0.25) : alpha("#FFFFFF", 0.06)} stroke={s.occupied ? d.accent : "rgba(var(--overlay-rgb),0.15)"} strokeWidth="1.5" />
+              <text x={s.x} y={s.y + 3.5} textAnchor="middle" fontSize="8" fontWeight="bold" fill={s.occupied ? d.accent : "rgba(var(--overlay-rgb),0.5)"}>{s.n}</text>
             </g>
           ))}
         </svg>
@@ -1088,7 +1088,7 @@ function ShopScreen({ d }: { d: DesignSystem }) {
       <div className="flex items-center justify-between px-4 pt-4 pb-2">
         <div>
           <h1 className="text-[18px] font-black" style={{ color: "#FFFFFF" }}>フロア管理</h1>
-          <p className="text-[9px] mt-0.5" style={{ color: "rgba(255,255,255,0.4)" }}>席をタップして操作します</p>
+          <p className="text-[9px] mt-0.5" style={{ color: "rgba(var(--overlay-rgb),0.4)" }}>席をタップして操作します</p>
         </div>
         <button className="text-[9px] font-bold px-3 py-1.5 border flex items-center gap-1" style={{ borderColor: d.border, borderRadius: btnR(d), color: "#FFFFFF" }}>↻ 更新</button>
       </div>
@@ -1096,12 +1096,12 @@ function ShopScreen({ d }: { d: DesignSystem }) {
       {/* Stats */}
       <div className="grid grid-cols-3 gap-3 px-4 mb-4">
         {[
-          { label: "稼働中", value: "4", color: "#93B5FF" },
+          { label: "稼働中", value: "4", color: "var(--info-ink)" },
           { label: "休憩中", value: "1", color: d.accent },
-          { label: "空席", value: "52", color: "rgba(255,255,255,0.5)" },
+          { label: "空席", value: "52", color: "rgba(var(--overlay-rgb),0.5)" },
         ].map((s) => (
           <div key={s.label} className="p-3" style={card(d, true)}>
-            <div className="text-[9px] font-bold" style={{ color: "rgba(255,255,255,0.5)" }}>{s.label}</div>
+            <div className="text-[9px] font-bold" style={{ color: "rgba(var(--overlay-rgb),0.5)" }}>{s.label}</div>
             <div className="text-[24px] font-black mt-1 tabular-nums" style={{ color: s.color }}>{s.value}</div>
           </div>
         ))}
@@ -1114,7 +1114,7 @@ function ShopScreen({ d }: { d: DesignSystem }) {
             borderColor: i === 0 ? d.accent : d.border,
             background: i === 0 ? alpha(d.accent, 0.1) : "transparent",
             borderRadius: btnR(d),
-            color: i === 0 ? "#FFFFFF" : "rgba(255,255,255,0.5)",
+            color: i === 0 ? "#FFFFFF" : "rgba(var(--overlay-rgb),0.5)",
           }}>
             {t.name} <span style={{ color: d.accent }}>{t.used}/{t.seats}</span>
           </button>
@@ -1129,7 +1129,7 @@ function ShopScreen({ d }: { d: DesignSystem }) {
               <div>
                 <h2 className="text-[14px] font-black" style={{ color: "#FFFFFF" }}>{tables[0].name}</h2>
                 <span className="text-[10px] font-bold" style={{ color: d.accent }}>{tables[0].rate}</span>
-                <p className="text-[8px] mt-0.5" style={{ color: "rgba(255,255,255,0.4)" }}>{tables[0].used}/{tables[0].seats} 着席 · 席を選択して操作</p>
+                <p className="text-[8px] mt-0.5" style={{ color: "rgba(var(--overlay-rgb),0.4)" }}>{tables[0].used}/{tables[0].seats} 着席 · 席を選択して操作</p>
               </div>
               <div className="flex gap-1.5">
                 <button className="text-[8px] font-bold px-2 py-1 border" style={{ borderColor: d.accent, color: d.accent, borderRadius: 3 }}>＋ 席を追加</button>
@@ -1140,8 +1140,8 @@ function ShopScreen({ d }: { d: DesignSystem }) {
           </div>
           <div className="w-[140px] p-3" style={card(d, true)}>
             <h3 className="text-[10px] font-black" style={{ color: "#FFFFFF" }}>着席中プレイヤー</h3>
-            <p className="text-[8px] mt-1" style={{ color: "rgba(255,255,255,0.4)" }}>プレイヤーを選択して席操作を開きます</p>
-            <div className="mt-4 text-center text-[8px]" style={{ color: "rgba(255,255,255,0.3)" }}>
+            <p className="text-[8px] mt-1" style={{ color: "rgba(var(--overlay-rgb),0.4)" }}>プレイヤーを選択して席操作を開きます</p>
+            <div className="mt-4 text-center text-[8px]" style={{ color: "rgba(var(--overlay-rgb),0.3)" }}>
               このテーブルに着席中の<br />プレイヤーはいません。
             </div>
           </div>
@@ -1152,7 +1152,7 @@ function ShopScreen({ d }: { d: DesignSystem }) {
       <nav className="flex items-center justify-around border-t px-1 mt-auto" style={{ background: d.surface, borderColor: d.border, paddingTop: 6, paddingBottom: 8 }}>
         {shopTabs.map((tab, i) => (
           <div key={tab} className="flex flex-col items-center gap-0.5 px-2">
-            <span className="text-[9px] font-bold" style={{ color: i === 1 ? d.accent : "rgba(255,255,255,0.4)" }}>{tab}</span>
+            <span className="text-[9px] font-bold" style={{ color: i === 1 ? d.accent : "rgba(var(--overlay-rgb),0.4)" }}>{tab}</span>
             {i === 1 && <div className="h-0.5 w-6 rounded-full" style={{ background: d.accent }} />}
           </div>
         ))}
@@ -1206,11 +1206,11 @@ export default function DesignSelectorContent() {
 
   const activeDesign = useMemo(() => DESIGNS.find((d) => d.id === activeId) ?? DESIGNS[0], [activeId]);
   const isSaffronEditorial = activeDesign.id === "saffron-editorial";
-  const detailPanelBg = isSaffronEditorial ? "#F8F3E7" : "#11151B";
-  const detailPanelBorder = isSaffronEditorial ? "#E4DCC6" : "rgba(255,255,255,.1)";
+  const detailPanelBg = isSaffronEditorial ? "#F8F3E7" : "var(--surface-1)";
+  const detailPanelBorder = isSaffronEditorial ? "#E4DCC6" : "rgba(var(--overlay-rgb),.1)";
   const detailPanelText = isSaffronEditorial ? "#4B3A1F" : "#FFFFFF";
-  const detailPanelMuted = isSaffronEditorial ? "rgba(75,58,31,0.65)" : "rgba(255,255,255,.4)";
-  const detailTokenBorder = isSaffronEditorial ? "rgba(75,58,31,0.16)" : "rgba(255,255,255,.1)";
+  const detailPanelMuted = isSaffronEditorial ? "rgba(75,58,31,0.65)" : "rgba(var(--overlay-rgb),.4)";
+  const detailTokenBorder = isSaffronEditorial ? "rgba(75,58,31,0.16)" : "rgba(var(--overlay-rgb),.1)";
 
   function saveDesign() {
     window.localStorage.setItem(STORAGE_KEY, activeDesign.id);
@@ -1220,8 +1220,8 @@ export default function DesignSelectorContent() {
   const isPc = IS_PC_SCREEN(activeScreen);
 
   return (
-    <div data-no-translate className="min-h-screen bg-[#080A0D] text-[#F4F5F7]">
-      <header className="border-b border-white/10 bg-[#0B0E11] px-4 py-4 sm:px-6">
+    <div data-no-translate className="min-h-screen bg-[color:var(--canvas)] text-[#F4F5F7]">
+      <header className="border-b border-[color:rgba(var(--overlay-rgb),0.1)] bg-[color:var(--canvas)] px-4 py-4 sm:px-6">
         <div className="mx-auto flex max-w-[1680px] flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <Link href="/" className="flex h-10 w-10 items-center justify-center rounded-[4px] bg-[#F5C542] text-[11px] font-black text-[#090909]">PB</Link>
@@ -1231,15 +1231,15 @@ export default function DesignSelectorContent() {
             </div>
           </div>
           <div className="flex items-center gap-2">
-            <span className="rounded-full border border-white/10 px-3 py-1.5 text-[11px] font-bold text-white">♠ 黒×黄色・10案</span>
-            <Link href="/" className="rounded-full border border-white/10 px-3 py-1.5 text-[11px] font-bold text-white">← ホームへ</Link>
+            <span className="rounded-full border border-[color:rgba(var(--overlay-rgb),0.1)] px-3 py-1.5 text-[11px] font-bold text-white">♠ 黒×黄色・10案</span>
+            <Link href="/" className="rounded-full border border-[color:rgba(var(--overlay-rgb),0.1)] px-3 py-1.5 text-[11px] font-bold text-white">← ホームへ</Link>
           </div>
         </div>
       </header>
 
       <div className="mx-auto grid max-w-[1680px] lg:grid-cols-[340px_minmax(0,1fr)]">
-        <aside className="border-b border-white/10 bg-[#0E1116] p-4 lg:sticky lg:top-0 lg:h-[calc(100vh-73px)] lg:overflow-y-auto lg:border-b-0 lg:border-r sm:p-5">
-          <div className="rounded-[5px] border border-white/10 bg-[#141820] p-4">
+        <aside className="border-b border-[color:rgba(var(--overlay-rgb),0.1)] bg-[#0E1116] p-4 lg:sticky lg:top-0 lg:h-[calc(100vh-73px)] lg:overflow-y-auto lg:border-b-0 lg:border-r sm:p-5">
+          <div className="rounded-[5px] border border-[color:rgba(var(--overlay-rgb),0.1)] bg-[#141820] p-4">
             <div className="text-[11px] font-black tracking-[0.16em] text-[#F5C542]">01 / DESIGN DIRECTION</div>
             <h2 className="mt-2 text-[18px] font-black text-white">POKER BANANAを参考にした黒×黄色の10案</h2>
             <p className="mt-2 text-[12px] leading-5 text-[#CCCCCC]">モバイル3画面 + PC管理画面2画面でプレビューできます。</p>
@@ -1252,7 +1252,7 @@ export default function DesignSelectorContent() {
               return (
                 <button key={design.id} type="button" data-allow-wrap="true" onClick={() => setActiveId(design.id)}
                   className="w-full border p-3 text-left transition"
-                  style={{ background: selected ? alpha(design.accent, 0.09) : "#11151B", borderColor: selected ? design.accent : "rgba(255,255,255,.08)", borderRadius: 5, boxShadow: selected ? `inset 3px 0 0 ${design.accent}` : "none" }}>
+                  style={{ background: selected ? alpha(design.accent, 0.09) : "var(--surface-1)", borderColor: selected ? design.accent : "rgba(var(--overlay-rgb),.08)", borderRadius: 5, boxShadow: selected ? `inset 3px 0 0 ${design.accent}` : "none" }}>
                   <div className="flex items-start gap-3">
                     <span className="mt-0.5 text-[11px] font-black tabular-nums" style={{ color: selected ? design.accent : "#888" }}>{design.number}</span>
                     <div className="min-w-0 flex-1">
@@ -1262,7 +1262,7 @@ export default function DesignSelectorContent() {
                       </div>
                       <p className="mt-1 text-[10px] leading-4 text-[#AAAAAA]">{design.description}</p>
                       <div className="mt-2 flex flex-wrap gap-1">
-                        {design.tags.map((tag) => (<span key={tag} className="rounded-full border border-white/15 px-2.5 py-0.5 text-[8px] font-bold text-white/70">{tag}</span>))}
+                        {design.tags.map((tag) => (<span key={tag} className="rounded-full border border-[color:rgba(var(--overlay-rgb),0.15)] px-2.5 py-0.5 text-[8px] font-bold text-[color:rgba(var(--overlay-rgb),0.7)]">{tag}</span>))}
                       </div>
                     </div>
                     <div className="flex shrink-0 gap-1 pt-0.5">
@@ -1293,11 +1293,11 @@ export default function DesignSelectorContent() {
             </div>
 
             {/* Screen tabs - split into Mobile and PC */}
-            <div className="mt-6 rounded-[5px] border border-white/10 bg-[#0E1116] p-3">
+            <div className="mt-6 rounded-[5px] border border-[color:rgba(var(--overlay-rgb),0.1)] bg-[#0E1116] p-3">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex flex-wrap items-center gap-3">
                   {/* Mobile label */}
-                  <span className="text-[9px] font-black tracking-wider text-white/30">📱 MOBILE</span>
+                  <span className="text-[9px] font-black tracking-wider text-[color:rgba(var(--overlay-rgb),0.3)]">📱 MOBILE</span>
                   <div className="flex gap-1.5">
                     {MOBILE_SCREENS.map((screen) => (
                       <button key={screen.id} type="button"
@@ -1305,15 +1305,15 @@ export default function DesignSelectorContent() {
                         className="rounded-[3px] border px-3 py-2 text-[10px] font-black transition"
                         style={{
                           background: !showAllScreens && activeScreen === screen.id ? activeDesign.accent : "transparent",
-                          borderColor: !showAllScreens && activeScreen === screen.id ? activeDesign.accent : "rgba(255,255,255,.1)",
+                          borderColor: !showAllScreens && activeScreen === screen.id ? activeDesign.accent : "rgba(var(--overlay-rgb),.1)",
                           color: !showAllScreens && activeScreen === screen.id ? "#000" : "#CCCCCC",
                         }}>{screen.label}</button>
                     ))}
                   </div>
                   {/* Divider */}
-                  <div className="w-px h-6 bg-white/10" />
+                  <div className="w-px h-6 bg-[color:rgba(var(--overlay-rgb),0.1)]" />
                   {/* PC label */}
-                  <span className="text-[9px] font-black tracking-wider text-white/30">🖥 PC</span>
+                  <span className="text-[9px] font-black tracking-wider text-[color:rgba(var(--overlay-rgb),0.3)]">🖥 PC</span>
                   <div className="flex gap-1.5">
                     {PC_SCREENS.map((screen) => (
                       <button key={screen.id} type="button"
@@ -1321,7 +1321,7 @@ export default function DesignSelectorContent() {
                         className="rounded-[3px] border px-3 py-2 text-[10px] font-black transition"
                         style={{
                           background: !showAllScreens && activeScreen === screen.id ? activeDesign.accent : "transparent",
-                          borderColor: !showAllScreens && activeScreen === screen.id ? activeDesign.accent : "rgba(255,255,255,.1)",
+                          borderColor: !showAllScreens && activeScreen === screen.id ? activeDesign.accent : "rgba(var(--overlay-rgb),.1)",
                           color: !showAllScreens && activeScreen === screen.id ? "#000" : "#CCCCCC",
                         }}>{screen.label}</button>
                     ))}

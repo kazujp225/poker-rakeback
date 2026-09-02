@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { useMockStore } from "@/lib/mock-store/provider";
-import { INK, PINK, BORDER, inputCls, DARK } from "@/lib/theme";
+import { INK, PINK, BORDER, inputCls, DARK, ACCENT } from "@/lib/theme";
 import { toast } from "@/components/ui/toaster";
 import { zCardNumber } from "@/lib/validations/common";
 import { getPlayerCardForRoom } from "@/lib/mock-store/selectors";
@@ -27,7 +27,7 @@ export function PlayerCardsCard({
         <p className="text-[10px] font-black tracking-[0.16em]" style={{ color: PINK }}>STEP 2</p>
         <span
           className="inline-block rounded-full border px-2.5 py-0.5 text-[10px] font-bold"
-          style={{ borderColor: `${BORDER}99`, color: `${INK}99` }}
+          style={{ borderColor: `${BORDER}99`, color: `color-mix(in srgb, var(--ink) 60%, transparent)` }}
         >
           特典利用時
         </span>
@@ -103,7 +103,7 @@ function PlayerCardRow({
         />
         <button
           className="shrink-0 rounded-full border px-4 py-2.5 text-[12px] font-bold transition-opacity hover:opacity-80 disabled:opacity-40"
-          style={{ borderColor: BORDER, background: PINK, color: DARK }}
+          style={{ borderColor: BORDER, background: ACCENT, color: DARK }}
           onClick={() => {
             const parsed = zCardNumber.safeParse(cardNumber);
             if (!parsed.success) {

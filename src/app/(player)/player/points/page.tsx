@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
 import { getPlayerPointsSummary, getPointHistory } from "@/lib/actions/points";
-import { INK, PINK, SURFACE_MUTED, headingEn, BORDER, DARK } from "@/lib/theme";
+import { INK, PINK, SURFACE_MUTED, headingEn, BORDER, DARK, ACCENT } from "@/lib/theme";
 import { StatusPill } from "@/components/ui/status-pill";
 import { LineContactCta } from "@/components/line-contact-cta";
 
@@ -149,10 +149,10 @@ export default function PointsPage() {
 
   if (status === "loading" || isLoading) {
     return (
-      <div className="min-h-screen flex justify-center items-center py-10" style={{ background: "#0B0E11", color: INK }}>
+      <div className="min-h-screen flex justify-center items-center py-10" style={{ background: "var(--canvas)", color: INK }}>
         <div
           className="animate-spin h-8 w-8 rounded-full border-4 border-t-transparent"
-          style={{ borderColor: `${PINK} transparent transparent transparent` }}
+          style={{ borderColor: `${ACCENT} transparent transparent transparent` }}
         />
       </div>
     );
@@ -160,7 +160,7 @@ export default function PointsPage() {
 
   if (status !== "authenticated" || sessionData?.user?.role !== "player") {
     return (
-      <div className="min-h-screen" style={{ background: "#0B0E11", color: INK }}>
+      <div className="min-h-screen" style={{ background: "var(--canvas)", color: INK }}>
         <div className="mx-auto max-w-[640px] px-4 pt-16 text-center">
           <div className="rounded-[6px] border p-8" style={{ borderColor: BORDER, background: "transparent" }}>
             <p className="text-[14px] font-bold">プレイヤーとしてログインしてください。</p>
@@ -171,15 +171,15 @@ export default function PointsPage() {
   }
 
   return (
-    <div className="min-h-screen" style={{ background: "#0B0E11", color: INK }}>
-      <div className="mx-auto max-w-[640px] px-4 pt-8 pb-16">
+    <div className="min-h-screen" style={{ background: "var(--canvas)", color: INK }}>
+      <div className="mx-auto w-full min-w-0 max-w-[640px] px-4 pt-8 pb-16 lg:max-w-none lg:px-6 lg:pt-10">
 
         {/* Header */}
         <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
           <div>
             <span
               className="inline-block rounded-full px-3 py-1 text-[10px] font-black tracking-[0.18em]"
-              style={{ background: PINK, color: DARK }}
+              style={{ background: ACCENT, color: DARK }}
             >
               POINTS
             </span>
@@ -193,12 +193,15 @@ export default function PointsPage() {
           <Link
             href="/player/pay"
             className="inline-flex h-11 items-center justify-center rounded-full border px-6 text-[12px] font-black tracking-[0.08em]"
-            style={{ background: PINK, color: DARK, borderColor: BORDER }}
+            style={{ background: ACCENT, color: DARK, borderColor: BORDER }}
           >
             QRでポイントを使う
           </Link>
         </div>
 
+        {/* lg以上は「左＝残高サマリー / 右＝履歴」の2カラム */}
+        <div className="lg:grid lg:grid-cols-[minmax(0,400px)_minmax(0,1fr)] lg:items-start lg:gap-10">
+          <div>
         {/* 合計残高 */}
         <div
           className="rounded-[6px] border p-5 mb-4"
@@ -238,12 +241,14 @@ export default function PointsPage() {
             promoActiveCount={summary?.promoActiveCount ?? 0}
           />
         </div>
+          </div>
 
+          <div>
         {/* 履歴 */}
-        <div className="mb-4">
+        <div className="mb-4 lg:mb-4">
           <span
             className="inline-block rounded-full px-3 py-1 text-[10px] font-black tracking-[0.18em]"
-            style={{ background: PINK, color: DARK }}
+            style={{ background: ACCENT, color: DARK }}
           >
             HISTORY
           </span>
@@ -263,7 +268,7 @@ export default function PointsPage() {
               </p>
             </div>
           ) : (
-            <div className="divide-y" style={{ borderColor: "rgba(255,255,255,0.06)" }}>
+            <div className="divide-y" style={{ borderColor: "rgba(var(--overlay-rgb),0.06)" }}>
               {history.map((e) => (
                 <div key={e.id} className="px-4 py-3.5">
                   <div className="flex items-start justify-between gap-3">
@@ -282,7 +287,7 @@ export default function PointsPage() {
                         {e.entryType === "grant" && (
                           <span
                             className="inline-block rounded-full px-2 py-0.5 text-[9px] font-black tracking-[0.1em]"
-                            style={{ background: PINK, color: DARK }}
+                            style={{ background: ACCENT, color: DARK }}
                           >
                             PLAY
                           </span>
@@ -310,6 +315,8 @@ export default function PointsPage() {
               ))}
             </div>
           )}
+        </div>
+          </div>
         </div>
       </div>
 
