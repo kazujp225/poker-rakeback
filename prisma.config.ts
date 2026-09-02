@@ -4,12 +4,18 @@ import "dotenv/config";
 import { defineConfig } from "prisma/config";
 import { resolvePrismaMigrationDatabaseUrl } from "./scripts/prisma-migration-url";
 
+// datasource はマイグレーション/イントロスペクション系コマンドのみ必要。
+// `prisma generate`（ビルド時の postinstall）で DIRECT_DATABASE_URL を要求しない。
+const needsDatasource = process.argv
+  .slice(2)
+  .some((arg) => arg === "migrate" || arg === "db");
+
 export default defineConfig({
   schema: "prisma/schema.prisma",
   migrations: {
     path: "prisma/migrations",
   },
-  datasource: {
-    url: resolvePrismaMigrationDatabaseUrl(),
-  },
+  ...(needsDatasource
+    ? { datasource: { url: resolvePrismaMigrationDatabaseUrl() } }
+    : {}),
 });
