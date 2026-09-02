@@ -74,8 +74,8 @@ export function AdminFrame({ children }: { children: React.ReactNode }) {
 
   if (!mounted || isLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center" style={{ background: "#0B0E11", color: INK }}>
-        <div className="h-6 w-6 animate-spin rounded-full border-2 border-white/10 border-t-white/60" />
+      <div className="min-h-screen flex items-center justify-center" style={{ background: "var(--canvas)", color: INK }}>
+        <div className="h-6 w-6 animate-spin rounded-full border-2 border-[color:rgba(var(--overlay-rgb),0.1)] border-t-white/60" />
       </div>
     );
   }
@@ -99,7 +99,7 @@ export function AdminFrame({ children }: { children: React.ReactNode }) {
             rel="noopener noreferrer"
             title="公開ホームを別タブで開く"
             className="inline-flex min-h-11 items-center whitespace-nowrap rounded-[2px] border px-3 text-[10px] font-bold tracking-[0.08em]"
-            style={{ borderColor: "rgba(255,255,255,0.12)", color: INK }}
+            style={{ borderColor: "rgba(var(--overlay-rgb),0.12)", color: INK }}
           >
             HOME ↗
           </Link>
@@ -108,7 +108,7 @@ export function AdminFrame({ children }: { children: React.ReactNode }) {
             type="button"
             onClick={signOut}
             className="min-h-11 whitespace-nowrap rounded-[2px] border px-3 text-[10px] font-bold tracking-[0.08em]"
-            style={{ borderColor: "rgba(255,255,255,0.05)", color: INK }}
+            style={{ borderColor: "rgba(var(--overlay-rgb),0.05)", color: INK }}
           >
             {t("logout")}
           </button>

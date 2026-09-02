@@ -96,7 +96,7 @@ export default function PromoReportPage({ params }: { params: Promise<{ id: stri
     return (
       <PageContainer>
         <div className="flex items-center justify-center h-64">
-          <div className="h-6 w-6 animate-spin rounded-full border-2 border-white/10 border-t-white/60" />
+          <div className="h-6 w-6 animate-spin rounded-full border-2 border-[color:rgba(var(--overlay-rgb),0.1)] border-t-white/60" />
         </div>
       </PageContainer>
     );
@@ -173,7 +173,7 @@ export default function PromoReportPage({ params }: { params: Promise<{ id: stri
         case "D": return { text: record.endTime, isHeader: false, align: "center", isMono: true };
         case "E": return { text: record.playTime.toFixed(2), isHeader: false, align: "right", isMono: true };
         case "F": return { text: rewardValue.toLocaleString(), isHeader: false, align: "right", isMono: true, isGreen: rewardValue > 0 };
-        case "G": return { text: record.roomName, isHeader: false, align: "left", color: "text-[#8A94A6]" };
+        case "G": return { text: record.roomName, isHeader: false, align: "left", color: "text-[color:var(--ink-5)]" };
         default: return { text: "", isHeader: false };
       }
     }
@@ -236,7 +236,7 @@ export default function PromoReportPage({ params }: { params: Promise<{ id: stri
           case "D": return { text: record.endTime, isHeader: false, align: "center", isMono: true };
           case "E": return { text: record.playTime.toFixed(2), isHeader: false, align: "right", isMono: true };
           case "F": return { text: rewardValue.toLocaleString(), isHeader: false, align: "right", isMono: true, isGreen: rewardValue > 0 };
-          case "G": return { text: record.note || record.roomName, isHeader: false, align: "left", color: "text-[#8A94A6]" };
+          case "G": return { text: record.note || record.roomName, isHeader: false, align: "left", color: "text-[color:var(--ink-5)]" };
           default: return { text: "", isHeader: false };
         }
       }
@@ -277,7 +277,7 @@ export default function PromoReportPage({ params }: { params: Promise<{ id: stri
           align: "left",
           isBold: pSummary.name !== "",
           isClickable: pSummary.name !== "",
-          color: pSummary.name !== "" ? "text-[#60A5FA]" : "text-[#E2E8F0]"
+          color: pSummary.name !== "" ? "text-[#60A5FA]" : "text-[color:var(--ink-1)]"
         };
         case "B": return { text: pSummary.hours.toFixed(2), isHeader: false, align: "right", isMono: true };
         case "C": return { text: pSummary.reward.toLocaleString(), isHeader: false, align: "right", isMono: true, isGreen: pSummary.reward > 0 };
@@ -297,13 +297,13 @@ export default function PromoReportPage({ params }: { params: Promise<{ id: stri
         />
         <div className="flex flex-wrap items-center gap-2">
           {/* 表示モード切り替えトグル（ダーク背景テーマ調） */}
-          <div className="flex bg-[#0F141D] rounded-md p-1 border border-white/10 shadow-inner">
+          <div className="flex bg-[color:var(--surface-1)] rounded-md p-1 border border-[color:rgba(var(--overlay-rgb),0.1)] shadow-inner">
             <button
               onClick={() => handleViewModeChange("standard")}
               className={`px-3 py-1.5 text-[11px] font-bold rounded transition-all ${
                 viewMode === "standard"
                   ? "bg-[#ff007f] text-white shadow-md"
-                  : "text-[#8A94A6] hover:text-[#E2E8F0]"
+                  : "text-[color:var(--ink-5)] hover:text-[color:var(--ink-1)]"
               }`}
             >
               標準テーブル
@@ -313,7 +313,7 @@ export default function PromoReportPage({ params }: { params: Promise<{ id: stri
               className={`px-3 py-1.5 text-[11px] font-bold rounded transition-all ${
                 viewMode === "spreadsheet-promo"
                   ? "bg-[#ff007f] text-white shadow-md"
-                  : "text-[#8A94A6] hover:text-[#E2E8F0]"
+                  : "text-[color:var(--ink-5)] hover:text-[color:var(--ink-1)]"
               }`}
             >
               プロモ別シート
@@ -323,7 +323,7 @@ export default function PromoReportPage({ params }: { params: Promise<{ id: stri
               className={`px-3 py-1.5 text-[11px] font-bold rounded transition-all ${
                 viewMode === "spreadsheet-players"
                   ? "bg-[#ff007f] text-white shadow-md"
-                  : "text-[#8A94A6] hover:text-[#E2E8F0]"
+                  : "text-[color:var(--ink-5)] hover:text-[color:var(--ink-1)]"
               }`}
             >
               プレイヤー別シート
@@ -337,7 +337,7 @@ export default function PromoReportPage({ params }: { params: Promise<{ id: stri
 
       <div className="mb-6 flex flex-wrap items-center gap-4">
         <div className="w-full sm:w-64">
-          <label className="block text-[11px] font-bold text-[#8A94A6] mb-1 uppercase tracking-wider">
+          <label className="block text-[11px] font-bold text-[color:var(--ink-5)] mb-1 uppercase tracking-wider">
             店舗（外地）選択
           </label>
           <Select
@@ -352,7 +352,7 @@ export default function PromoReportPage({ params }: { params: Promise<{ id: stri
         </div>
 
         <div className="w-full sm:w-64">
-          <label className="block text-[11px] font-bold text-[#8A94A6] mb-1 uppercase tracking-wider">
+          <label className="block text-[11px] font-bold text-[color:var(--ink-5)] mb-1 uppercase tracking-wider">
             並べ替え（ソート順）
           </label>
           <Select
@@ -372,9 +372,9 @@ export default function PromoReportPage({ params }: { params: Promise<{ id: stri
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* 稼働詳細テーブル (左側 2/3) */}
           <div className="lg:col-span-2 space-y-3">
-            <h3 className="text-[13px] font-bold text-[#E5E7EB] border-l-2 border-[#ff007f] pl-2 flex items-center justify-between">
+            <h3 className="text-[13px] font-bold text-[color:var(--ink-1)] border-l-2 border-[#ff007f] pl-2 flex items-center justify-between">
               <span>稼働詳細一覧</span>
-              <span className="text-[10px] text-[#8A94A6] font-normal font-mono">
+              <span className="text-[10px] text-[color:var(--ink-5)] font-normal font-mono">
                 件数: {filteredRecords.length} 件
               </span>
             </h3>
@@ -405,7 +405,7 @@ export default function PromoReportPage({ params }: { params: Promise<{ id: stri
                         <TD className="text-right font-bold text-[13px] text-[#ff007f]">
                           ¥{r.reward.toLocaleString()}
                         </TD>
-                        <TD className="text-[11px] text-[#8A94A6]">
+                        <TD className="text-[11px] text-[color:var(--ink-5)]">
                           <div className="flex items-center gap-1.5">
                             {r.note === "注目" && (
                               <span className="inline-block bg-[#ff007f] text-white text-[9px] font-black px-1 py-0.2 rounded-sm leading-tight">
@@ -425,7 +425,7 @@ export default function PromoReportPage({ params }: { params: Promise<{ id: stri
 
           {/* プレイヤー別集計テーブル (右側 1/3) */}
           <div className="space-y-3">
-            <h3 className="text-[13px] font-bold text-[#E5E7EB] border-l-2 border-[#ff007f] pl-2">
+            <h3 className="text-[13px] font-bold text-[color:var(--ink-1)] border-l-2 border-[#ff007f] pl-2">
               プレイヤー別集計
             </h3>
             <DataTable>
@@ -456,9 +456,9 @@ export default function PromoReportPage({ params }: { params: Promise<{ id: stri
         </div>
       ) : viewMode === "spreadsheet-promo" ? (
         /* 1. Googleスプレッドシート風（ダークテーマ）：プロモ別表示 */
-        <div className="w-full bg-[#0B0E14] border border-[#232B3B] rounded-lg p-2 overflow-auto max-h-[750px] shadow-2xl">
+        <div className="w-full bg-[#0B0E14] border border-[color:var(--line-strong)] rounded-lg p-2 overflow-auto max-h-[750px] shadow-2xl">
           <div className="inline-block min-w-full">
-            <table className="border-collapse bg-[#0F141D] text-[#E2E8F0] font-sans text-[12px] table-fixed w-full min-w-[1200px]">
+            <table className="border-collapse bg-[color:var(--surface-1)] text-[color:var(--ink-1)] font-sans text-[12px] table-fixed w-full min-w-[1200px]">
               <colgroup>
                 <col className="w-10" />
                 <col className="w-24" />
@@ -475,10 +475,10 @@ export default function PromoReportPage({ params }: { params: Promise<{ id: stri
                 <col className="w-28" />
               </colgroup>
               <thead>
-                <tr className="bg-[#181E2A] h-6 text-center select-none text-[#8A94A6] font-normal">
-                  <th className="border border-[#2B3548] bg-[#181E2A]"></th>
+                <tr className="bg-[color:var(--tone-info-bg)] h-6 text-center select-none text-[color:var(--ink-5)] font-normal">
+                  <th className="border border-[color:var(--line-strong)] bg-[color:var(--tone-info-bg)]"></th>
                   {spreadsheetCols.slice(1).map((col, idx) => (
-                    <th key={idx} className="border border-[#2B3548] font-normal text-[11px]">{col}</th>
+                    <th key={idx} className="border border-[color:var(--line-strong)] font-normal text-[11px]">{col}</th>
                   ))}
                 </tr>
               </thead>
@@ -487,19 +487,19 @@ export default function PromoReportPage({ params }: { params: Promise<{ id: stri
                   const rowNum = rIdx + 1;
                   return (
                     <tr key={rIdx} className="h-7 hover:bg-[#182130]/60 transition-colors">
-                      <td className="border border-[#2B3548] bg-[#181E2A] text-center select-none text-[#8A94A6] text-[11px] font-normal font-mono">{rowNum}</td>
+                      <td className="border border-[color:var(--line-strong)] bg-[color:var(--tone-info-bg)] text-center select-none text-[color:var(--ink-5)] text-[11px] font-normal font-mono">{rowNum}</td>
                       {spreadsheetCols.slice(1).map((colChar, cIdx) => {
                         const cellColIndex = cIdx + 1;
                         const cell = getPromoCellContent(rowNum, colChar);
                         const isActive = activeCell?.row === rowNum && activeCell?.col === cellColIndex;
 
-                        let cellClasses = "border border-[#232B3B] px-2 py-1 relative select-none cursor-cell transition-all";
+                        let cellClasses = "border border-[color:var(--line-strong)] px-2 py-1 relative select-none cursor-cell transition-all";
                         if (cell.isHeader) {
                           cellClasses += " bg-[#1B2A4A] text-[#F3F4F6] font-bold text-center border-[#334155]";
                         } else if (cell.isSubHeaderDate) {
                           cellClasses += " bg-[#151D2A] text-[#38BDF8] font-bold text-center border-b-[#334155]";
                         } else {
-                          cellClasses += " text-[#E2E8F0] bg-[#0F141D]";
+                          cellClasses += " text-[color:var(--ink-1)] bg-[color:var(--surface-1)]";
                         }
 
                         if (cell.align === "center") cellClasses += " text-center";
@@ -536,16 +536,16 @@ export default function PromoReportPage({ params }: { params: Promise<{ id: stri
               <span className="text-[13px] font-bold text-[#ff007f]">{selectedPlayerForDetail} の詳細稼働履歴を表示中</span>
               <button
                 onClick={handlePlayerDetailClose}
-                className="text-[12px] bg-[#1F2937] hover:bg-[#374151] text-[#E5E7EB] font-bold px-3 py-1 rounded border border-white/10 transition-colors"
+                className="text-[12px] bg-[color:var(--surface-6)] hover:bg-[color:var(--surface-5)] text-[color:var(--ink-1)] font-bold px-3 py-1 rounded border border-[color:rgba(var(--overlay-rgb),0.1)] transition-colors"
               >
                 ← プレイヤー一覧に戻る
               </button>
             </div>
           )}
 
-          <div className="w-full bg-[#0B0E14] border border-[#232B3B] rounded-lg p-2 overflow-auto max-h-[700px] shadow-2xl">
+          <div className="w-full bg-[#0B0E14] border border-[color:var(--line-strong)] rounded-lg p-2 overflow-auto max-h-[700px] shadow-2xl">
             <div className="inline-block min-w-full">
-              <table className="border-collapse bg-[#0F141D] text-[#E2E8F0] font-sans text-[12px] table-fixed w-full min-w-[900px]">
+              <table className="border-collapse bg-[color:var(--surface-1)] text-[color:var(--ink-1)] font-sans text-[12px] table-fixed w-full min-w-[900px]">
                 <colgroup>
                   <col className="w-10" />
                   <col className="w-32" />
@@ -557,10 +557,10 @@ export default function PromoReportPage({ params }: { params: Promise<{ id: stri
                   <col className="w-64" />
                 </colgroup>
                 <thead>
-                  <tr className="bg-[#181E2A] h-6 text-center select-none text-[#8A94A6] font-normal">
-                    <th className="border border-[#2B3548] bg-[#181E2A]"></th>
+                  <tr className="bg-[color:var(--tone-info-bg)] h-6 text-center select-none text-[color:var(--ink-5)] font-normal">
+                    <th className="border border-[color:var(--line-strong)] bg-[color:var(--tone-info-bg)]"></th>
                     {spreadsheetCols.slice(1, selectedPlayerForDetail ? 8 : 4).map((col, idx) => (
-                      <th key={idx} className="border border-[#2B3548] font-normal text-[11px]">{col}</th>
+                      <th key={idx} className="border border-[color:var(--line-strong)] font-normal text-[11px]">{col}</th>
                     ))}
                   </tr>
                 </thead>
@@ -573,20 +573,20 @@ export default function PromoReportPage({ params }: { params: Promise<{ id: stri
                     const rowNum = rIdx + 1;
                     return (
                       <tr key={rIdx} className="h-7 hover:bg-[#182130]/60 transition-colors">
-                        <td className="border border-[#2B3548] bg-[#181E2A] text-center select-none text-[#8A94A6] text-[11px] font-normal font-mono">{rowNum}</td>
+                        <td className="border border-[color:var(--line-strong)] bg-[color:var(--tone-info-bg)] text-center select-none text-[color:var(--ink-5)] text-[11px] font-normal font-mono">{rowNum}</td>
                         {spreadsheetCols.slice(1, selectedPlayerForDetail ? 8 : 4).map((colChar, cIdx) => {
                           const cellColIndex = cIdx + 1;
                           const cell = getPlayerCellContent(rowNum, colChar);
                           const isActive = activeCell?.row === rowNum && activeCell?.col === cellColIndex;
 
-                          let cellClasses = "border border-[#232B3B] px-2 py-1 relative select-none transition-all";
+                          let cellClasses = "border border-[color:var(--line-strong)] px-2 py-1 relative select-none transition-all";
 
                           if (cell.isHeader) {
                             cellClasses += " bg-[#1B2A4A] text-[#F3F4F6] font-bold text-center border-[#334155]";
                           } else if (cell.isTotal) {
                             cellClasses += " bg-[#1E293B] text-white font-bold border-t-2 border-t-[#ff007f]";
                           } else {
-                            cellClasses += ` bg-[#0F141D] ${cell.isClickable ? "" : "text-[#E2E8F0]"}`;
+                            cellClasses += ` bg-[color:var(--surface-1)] ${cell.isClickable ? "" : "text-[color:var(--ink-1)]"}`;
                           }
 
                           if (cell.isClickable) cellClasses += " text-[#60A5FA] hover:underline cursor-pointer font-bold";

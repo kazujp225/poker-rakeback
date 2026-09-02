@@ -129,9 +129,9 @@ export default function AdminMovementsPage() {
       {loadError && (
         <div
           role="alert"
-          className="mb-4 flex flex-col gap-3 rounded-[3px] border border-[#F87171] bg-[#2A1518] px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+          className="mb-4 flex flex-col gap-3 rounded-[3px] border border-[color:var(--danger-ink)] bg-[color:var(--tone-danger-bg)] px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
         >
-          <p className="text-[13px] font-bold text-[#FCA5A5]">{loadError}</p>
+          <p className="text-[13px] font-bold text-[color:var(--tone-danger-ink)]">{loadError}</p>
           <Button
             size="sm"
             variant="secondary"
@@ -144,7 +144,7 @@ export default function AdminMovementsPage() {
       )}
 
       {initialLoading ? (
-        <p className="py-8 text-center text-[13px] text-[#6B7280]">読み込み中...</p>
+        <p className="py-8 text-center text-[13px] text-[color:var(--ink-4)]">読み込み中...</p>
       ) : pageData ? (
         <>
           <DataTable>
@@ -167,23 +167,23 @@ export default function AdminMovementsPage() {
                   <TD className="text-[12px]">
                     {formatJst(movement.event.occurredAt)}
                   </TD>
-                  <TD className="font-bold text-[#E5E7EB]">
+                  <TD className="font-bold text-[color:var(--ink-1)]">
                     {movement.player.screenName} ({movement.player.realNameAlpha})
                   </TD>
                   <TD>{movement.room.name}</TD>
                   <TD className="text-[13px] text-[#A3A3A3]">
                     {movement.from?.tableName ?? "不明"} /{" "}
-                    <span className="rounded bg-[#22262E] px-1.5 py-0.5 text-[11px] text-[#E5E7EB]">
+                    <span className="rounded bg-[color:var(--surface-4)] px-1.5 py-0.5 text-[11px] text-[color:var(--ink-1)]">
                       {rateLabel(movement.from)}
                     </span>
                   </TD>
-                  <TD className="text-[13px] font-semibold text-[#2864f0]">
+                  <TD className="text-[13px] font-semibold text-[color:var(--info-ink)]">
                     {movement.to.tableName ?? "不明"} /{" "}
                     <span className="rounded bg-[#1e293b] px-1.5 py-0.5 text-[11px] text-[#93B5FF]">
                       {rateLabel(movement.to)}
                     </span>
                   </TD>
-                  <TD className="text-[12px] text-[#6B7280]">
+                  <TD className="text-[12px] text-[color:var(--ink-4)]">
                     {actorLabel(movement.actor.type)}
                   </TD>
                 </TR>
@@ -191,7 +191,7 @@ export default function AdminMovementsPage() {
             </TBody>
           </DataTable>
 
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-3 text-[12px] text-[#9CA3AF]">
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-3 text-[12px] text-[color:var(--ink-3)]">
             <span className="tabular-nums">{start}〜{end} / {pageData.total}件</span>
             <div className="flex flex-wrap items-center justify-end gap-2">
               <label className="flex items-center gap-2 whitespace-nowrap">
@@ -204,7 +204,7 @@ export default function AdminMovementsPage() {
                     setPage(1);
                     setPageSize(Number(event.target.value) as MovementPageSize);
                   }}
-                  className="h-8 rounded-[2px] border border-[#374151] bg-[#1A1D24] px-2 text-[12px] text-[#E5E7EB] disabled:cursor-not-allowed disabled:opacity-50"
+                  className="h-8 rounded-[2px] border border-[color:var(--surface-5)] bg-[color:var(--surface-3)] px-2 text-[12px] text-[color:var(--ink-1)] disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {([25, 50, 100] as MovementPageSize[]).map((size) => (
                     <option key={size} value={size}>{size}件</option>

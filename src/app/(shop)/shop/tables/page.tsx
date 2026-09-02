@@ -422,11 +422,11 @@ export default function ShopTablesPage() {
       {activeTab === "tables" ? (
         isLoading ? (
           <Card>
-            <p className="text-[14px] text-[#6B7280]">読み込み中...</p>
+            <p className="text-[14px] text-[color:var(--ink-4)]">読み込み中...</p>
           </Card>
         ) : sortedTables.length === 0 ? (
           <Card>
-            <p className="text-[14px] text-[#6B7280]">テーブルがまだありません。右上から追加してください。</p>
+            <p className="text-[14px] text-[color:var(--ink-4)]">テーブルがまだありません。右上から追加してください。</p>
           </Card>
         ) : (
           <DataTable paginated stickyActions>
@@ -449,9 +449,9 @@ export default function ShopTablesPage() {
                 return (
                   <TR key={t.id}>
                     <TD className="tabular-nums">{t.sortOrder}</TD>
-                    <TD className="font-bold text-[#E5E7EB]">{t.name}</TD>
+                    <TD className="font-bold text-[color:var(--ink-1)]">{t.name}</TD>
                     <TD className="tabular-nums">{t.seatCount}</TD>
-                    <TD className="font-semibold text-[#93B5FF]">{ratesList}</TD>
+                    <TD className="font-semibold text-[color:var(--info-ink)]">{ratesList}</TD>
                     <TD>
                       {t.status === "active" ? (
                         <StatusTag tone="success">稼働中</StatusTag>
@@ -488,11 +488,11 @@ export default function ShopTablesPage() {
         )
       ) : isLoading ? (
         <Card>
-          <p className="text-[14px] text-[#6B7280]">読み込み中...</p>
+          <p className="text-[14px] text-[color:var(--ink-4)]">読み込み中...</p>
         </Card>
       ) : sortedRates.length === 0 ? (
         <Card>
-          <p className="text-[14px] text-[#6B7280]">レートがまだありません。右上から追加してください。</p>
+          <p className="text-[14px] text-[color:var(--ink-4)]">レートがまだありません。右上から追加してください。</p>
         </Card>
       ) : (
         <DataTable paginated stickyActions>
@@ -510,7 +510,7 @@ export default function ShopTablesPage() {
             {sortedRates.map((r) => (
               <TR key={r.id}>
                 <TD className="tabular-nums">{r.sortOrder}</TD>
-                <TD className="font-bold text-[#E5E7EB]">{r.label}</TD>
+                <TD className="font-bold text-[color:var(--ink-1)]">{r.label}</TD>
                 <TD className="tabular-nums">{r.amountMinor}</TD>
                 <TD>{r.currencyCode}</TD>
                 <TD>
@@ -582,7 +582,7 @@ export default function ShopTablesPage() {
           {form.rateLabels.length > 0 && (
             <div className="flex flex-wrap gap-1.5 mt-2">
               {form.rateLabels.map((label, i) => (
-                <span key={label} className="inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[12px] font-bold" style={{ borderColor: "rgba(255,255,255,0.15)", background: "rgba(255,255,255,0.06)" }}>
+                <span key={label} className="inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[12px] font-bold" style={{ borderColor: "rgba(var(--overlay-rgb),0.15)", background: "rgba(var(--overlay-rgb),0.06)" }}>
                   {label}
                   <button type="button" onClick={() => removeRateLabel(i)} className="ml-0.5 text-[14px] opacity-50 hover:opacity-100">×</button>
                 </span>
@@ -636,7 +636,7 @@ export default function ShopTablesPage() {
           {form.rateLabels.length > 0 && (
             <div className="flex flex-wrap gap-1.5 mt-2">
               {form.rateLabels.map((label, i) => (
-                <span key={label} className="inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[12px] font-bold" style={{ borderColor: "rgba(255,255,255,0.15)", background: "rgba(255,255,255,0.06)" }}>
+                <span key={label} className="inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[12px] font-bold" style={{ borderColor: "rgba(var(--overlay-rgb),0.15)", background: "rgba(var(--overlay-rgb),0.06)" }}>
                   {label}
                   <button type="button" onClick={() => removeRateLabel(i)} className="ml-0.5 text-[14px] opacity-50 hover:opacity-100">×</button>
                 </span>

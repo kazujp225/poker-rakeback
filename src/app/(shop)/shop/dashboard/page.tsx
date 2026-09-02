@@ -53,13 +53,13 @@ function StatCard({
 }) {
   const color =
     tone === "info"
-      ? "text-[#93B5FF]"
+      ? "text-[color:var(--info-ink)]"
       : tone === "warning"
-      ? "text-[#FBBF24]"
-      : "text-[#9CA3AF]";
+      ? "text-[color:var(--tone-warning-ink)]"
+      : "text-[color:var(--ink-3)]";
   return (
-    <Card className="border-[#2A2E36] bg-[#11151A] !p-4 sm:!p-5">
-      <div className="text-[13px] font-medium text-[#9CA3AF]">{label}</div>
+    <Card className="border-[color:var(--line)] bg-[color:var(--surface-1)] !p-4 sm:!p-5">
+      <div className="text-[13px] font-medium text-[color:var(--ink-3)]">{label}</div>
       <div className={`mt-1 text-[28px] font-bold tabular-nums lg:text-[32px] ${color}`}>{value}</div>
     </Card>
   );
@@ -273,7 +273,7 @@ export default function ShopDashboardPage() {
   if (status === "loading" || loading) {
     return (
       <PageContainer>
-        <p className="text-[13px] text-[#6B7280] py-8 text-center">{t("loading")}</p>
+        <p className="text-[13px] text-[color:var(--ink-4)] py-8 text-center">{t("loading")}</p>
       </PageContainer>
     );
   }
@@ -281,7 +281,7 @@ export default function ShopDashboardPage() {
   if (!roomId || sessionData?.user?.role !== "shop_staff") {
     return (
       <PageContainer>
-        <p className="text-[13px] text-[#6B7280] py-8 text-center">
+        <p className="text-[13px] text-[color:var(--ink-4)] py-8 text-center">
           {t("shop_login_required")}
         </p>
       </PageContainer>
@@ -301,7 +301,7 @@ export default function ShopDashboardPage() {
           onClick={() => void refreshFloor()}
           disabled={refreshing || isPending}
           aria-busy={refreshing}
-          className="min-h-11 w-full shrink-0 rounded-[3px] border border-[#3A404A] px-4 text-[14px] font-bold text-[#D1D5DB] transition-colors hover:border-[#6B7280] hover:bg-[#171B21] hover:text-white active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
+          className="min-h-11 w-full shrink-0 rounded-[3px] border border-[#3A404A] px-4 text-[14px] font-bold text-[color:var(--ink-2)] transition-colors hover:border-[color:var(--ink-4)] hover:bg-[color:var(--surface-1)] hover:text-[color:var(--ink)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
           aria-live="polite"
         >
           ↻ {refreshing ? "更新中..." : t("refresh")}
@@ -331,12 +331,12 @@ export default function ShopDashboardPage() {
                 className={
                   "h-11 flex-shrink-0 whitespace-nowrap rounded-[3px] border px-4 text-[14px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B72E8] " +
                   (active
-                    ? "bg-[#1E2A4A] border-[#3B72E8] text-[#93B5FF] font-bold"
-                    : "bg-transparent border-[#2A2E36] text-[#E5E7EB]")
+                    ? "bg-[color:var(--tone-info-bg)] border-[#3B72E8] text-[color:var(--info-ink)] font-bold"
+                    : "bg-transparent border-[color:var(--line)] text-[color:var(--ink-1)]")
                 }
               >
                 {t.name}
-                <span className="ml-1.5 text-[11px] text-[#6B7280]">
+                <span className="ml-1.5 text-[11px] text-[color:var(--ink-4)]">
                   {count}/{t.seatCount}
                 </span>
               </button>
@@ -347,14 +347,14 @@ export default function ShopDashboardPage() {
         {selectedTable ? (
           <div className="grid gap-5 lg:grid-cols-[minmax(0,1.35fr)_minmax(300px,0.65fr)] lg:items-start">
             {/* 座席マップ */}
-            <Card className="border-[#2A2E36] bg-[#11151A] !p-4 sm:!p-6">
+            <Card className="border-[color:var(--line)] bg-[color:var(--surface-1)] !p-4 sm:!p-6">
               <div className="mb-5 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                 <div className="min-w-0">
-                  <h2 className="text-[20px] font-bold text-[#F3F4F6]">{selectedTable.name}</h2>
-                  <p className="mt-1 text-[12px] font-bold text-[#93B5FF]">
+                  <h2 className="text-[20px] font-bold text-[color:var(--ink-1)]">{selectedTable.name}</h2>
+                  <p className="mt-1 text-[12px] font-bold text-[color:var(--info-ink)]">
                     {selectedTable.rateLabel ?? "レート未設定"}
                   </p>
-                  <p className="mt-1 text-[13px] text-[#9CA3AF]">
+                  <p className="mt-1 text-[13px] text-[color:var(--ink-3)]">
                     {selectedTable.sessions.length}/{selectedTable.seatCount} {t("seated")}・席を選択して操作
                   </p>
                 </div>
@@ -398,10 +398,10 @@ export default function ShopDashboardPage() {
             </Card>
 
             {/* アクティブセッション一覧（テキスト） */}
-            <Card className="border-[#2A2E36] bg-[#11151A] !p-4 sm:!p-5">
+            <Card className="border-[color:var(--line)] bg-[color:var(--surface-1)] !p-4 sm:!p-5">
               <div className="mb-4">
-                <h2 className="text-[16px] font-bold text-[#E5E7EB]">{t("seated_players")}</h2>
-                <p className="mt-1 text-[12px] text-[#9CA3AF]">プレイヤーを選択して席操作を開きます</p>
+                <h2 className="text-[16px] font-bold text-[color:var(--ink-1)]">{t("seated_players")}</h2>
+                <p className="mt-1 text-[12px] text-[color:var(--ink-3)]">プレイヤーを選択して席操作を開きます</p>
               </div>
               {selectedTable.sessions.length > 0 ? (
                 <div className="space-y-2">
@@ -414,20 +414,20 @@ export default function ShopDashboardPage() {
                       key={s.id}
                       type="button"
                       onClick={() => setPicked({ tableId: selectedTableId, seatNo: s.currentSeatNo ?? 0, session: s })}
-                      className="flex min-h-14 w-full items-center gap-3 rounded-[3px] border border-[#2A2E36] p-3 text-left transition-colors hover:border-[#3B72E8] hover:bg-[#171B21] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B72E8]"
+                      className="flex min-h-14 w-full items-center gap-3 rounded-[3px] border border-[color:var(--line)] p-3 text-left transition-colors hover:border-[#3B72E8] hover:bg-[color:var(--surface-1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B72E8]"
                     >
                       <div
                         className="flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center text-[12px] font-bold"
                         style={{
-                          background: s.status === "active" ? "rgba(59,130,246,0.2)" : "rgba(255,255,255,0.05)",
-                          color: s.status === "active" ? "#93B5FF" : "#6B7280",
+                          background: s.status === "active" ? "rgba(59,130,246,0.2)" : "rgba(var(--overlay-rgb),0.05)",
+                          color: s.status === "active" ? "var(--info-ink)" : "var(--ink-4)",
                         }}
                       >
                         {s.currentSeatNo}
                       </div>
                       <div className="flex-1 min-w-0">
-                        <div className="truncate text-[14px] font-bold text-[#F3F4F6]">{s.playerName}</div>
-                        <div className="mt-0.5 text-[12px] text-[#9CA3AF]">
+                        <div className="truncate text-[14px] font-bold text-[color:var(--ink-1)]">{s.playerName}</div>
+                        <div className="mt-0.5 text-[12px] text-[color:var(--ink-3)]">
                           {s.currentRateLabel} · {formatDuration(elapsed, t("hours"), t("minutes"))}
                         </div>
                       </div>
@@ -437,11 +437,11 @@ export default function ShopDashboardPage() {
                             重複報告
                           </span>
                         ) : s.status === "active" ? (
-                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#1E2A4A] text-[#93B5FF]">
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[color:var(--tone-info-bg)] text-[color:var(--info-ink)]">
                             {t("active_status")}
                           </span>
                         ) : (
-                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#2A2010] text-[#FBBF24]">
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#2A2010] text-[#FDE68A]">
                             {t("break_status")}
                           </span>
                         )}
@@ -452,14 +452,14 @@ export default function ShopDashboardPage() {
                 </div>
               ) : (
                 <div className="flex min-h-40 items-center justify-center rounded-[3px] border border-dashed border-[#343A43] px-6 text-center">
-                  <p className="text-[14px] leading-6 text-[#9CA3AF]">このテーブルに着席中のプレイヤーはいません。</p>
+                  <p className="text-[14px] leading-6 text-[color:var(--ink-3)]">このテーブルに着席中のプレイヤーはいません。</p>
                 </div>
               )}
             </Card>
           </div>
         ) : (
-          <Card className="border-[#2A2E36] bg-[#11151A] !p-8 text-center">
-            <p className="text-[14px] text-[#9CA3AF]">表示できるテーブルがありません。</p>
+          <Card className="border-[color:var(--line)] bg-[color:var(--surface-1)] !p-8 text-center">
+            <p className="text-[14px] text-[color:var(--ink-3)]">表示できるテーブルがありません。</p>
           </Card>
         )}
       </div>
@@ -494,14 +494,14 @@ export default function ShopDashboardPage() {
         }
       >
         <div className="space-y-3">
-          <p className="font-bold text-[#E5E7EB]">
+          <p className="font-bold text-[color:var(--ink-1)]">
             {selectedTable?.name ?? "選択中のテーブル"}
           </p>
           <p>
             現在の{selectedTable?.seatCount ?? 0}席に、新しい席
             #{(selectedTable?.seatCount ?? 0) + 1}を追加します。
           </p>
-          <p className="text-[11px] text-[#6B7280]">
+          <p className="text-[11px] text-[color:var(--ink-4)]">
             座席マップとプレイヤーの稼働開始画面にすぐ反映されます。最大20席まで追加できます。
           </p>
         </div>
@@ -538,14 +538,14 @@ export default function ShopDashboardPage() {
         }
       >
         <div className="space-y-3">
-          <p className="font-bold text-[#E5E7EB]">
+          <p className="font-bold text-[color:var(--ink-1)]">
             {selectedTable?.name ?? "選択中のテーブル"}
           </p>
           <p>
             最後の席 #{selectedTable?.seatCount ?? 0} を削除し、
             席数を{Math.max(0, (selectedTable?.seatCount ?? 0) - 1)}席に変更します。
           </p>
-          <p className="text-[11px] text-[#6B7280]">
+          <p className="text-[11px] text-[color:var(--ink-4)]">
             最後の席にプレイヤーがいる場合は削減できません。必要な場合は先に席移動または退出処理を行ってください。
           </p>
         </div>
@@ -560,21 +560,21 @@ export default function ShopDashboardPage() {
         {picked?.session ? (
           <div className="space-y-3">
             {/* プレイヤー情報カード */}
-            <div className="p-3 rounded-[2px] bg-[#22262E]">
-              <div className="text-[12px] text-[#6B7280]">{t("player")}</div>
+            <div className="p-3 rounded-[2px] bg-[color:var(--surface-4)]">
+              <div className="text-[12px] text-[color:var(--ink-4)]">{t("player")}</div>
               <div className="font-bold">{picked.session.playerName}</div>
-              <div className="text-[11px] text-[#9CA3AF] mt-0.5">{picked.session.playerRealName}</div>
-              <div className="text-[12px] text-[#9CA3AF] mt-2">
+              <div className="text-[11px] text-[color:var(--ink-3)] mt-0.5">{picked.session.playerRealName}</div>
+              <div className="text-[12px] text-[color:var(--ink-3)] mt-2">
                 {picked.session.currentRateLabel} ／ {t("elapsed")}: {" "}
                 {formatDuration(now - new Date(picked.session.startedAt).getTime(), t("hours"), t("minutes"))}
               </div>
               <div className="mt-1">
                 {picked.session.status === "active" ? (
-                  <span className="inline-block text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#1E2A4A] text-[#93B5FF]">
+                  <span className="inline-block text-[10px] font-bold px-2 py-0.5 rounded-full bg-[color:var(--tone-info-bg)] text-[color:var(--info-ink)]">
                     {t("active_status")}
                   </span>
                 ) : (
-                  <span className="inline-block text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#2A2010] text-[#FBBF24]">
+                  <span className="inline-block text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#2A2010] text-[#FDE68A]">
                     {t("break_status")}
                   </span>
                 )}
@@ -582,29 +582,29 @@ export default function ShopDashboardPage() {
             </div>
 
             {/* アンケート結果（好み・プレイ傾向） */}
-            <div className="p-3 rounded-[4px] bg-[#161B22] border border-[#2A2E36] text-xs space-y-2">
-              <div className="font-bold text-[#FACC15] flex items-center gap-1">
+            <div className="p-3 rounded-[4px] bg-[#161B22] border border-[color:var(--line)] text-xs space-y-2">
+              <div className="font-bold text-[color:var(--accent-ink)] flex items-center gap-1">
                 <span>📋 プレイヤー回答の傾向・お好み</span>
               </div>
               <div className="space-y-1.5 text-[11px]">
                 <div className="flex justify-between items-center gap-2">
-                  <span className="text-[#9CA3AF] shrink-0">よく参加するバイイン:</span>
+                  <span className="text-[color:var(--ink-3)] shrink-0">よく参加するバイイン:</span>
                   {picked.session.favoriteBuyinRanges.length > 0 ? (
-                    <span className="font-bold text-yellow-300 bg-yellow-500/10 px-2 py-0.5 rounded text-right">
+                    <span className="font-bold text-[color:var(--accent-ink)] bg-yellow-500/10 px-2 py-0.5 rounded text-right">
                       {picked.session.favoriteBuyinRanges.join(", ")}
                     </span>
                   ) : (
-                    <span className="text-[#6B7280]">未回答</span>
+                    <span className="text-[color:var(--ink-4)]">未回答</span>
                   )}
                 </div>
                 <div className="flex justify-between items-center gap-2">
-                  <span className="text-[#9CA3AF] shrink-0">よく行く地域:</span>
+                  <span className="text-[color:var(--ink-3)] shrink-0">よく行く地域:</span>
                   {picked.session.frequentRegions.length > 0 ? (
                     <span className="font-bold text-emerald-300 bg-emerald-500/10 px-2 py-0.5 rounded text-right">
                       {picked.session.frequentRegions.join(", ")}
                     </span>
                   ) : (
-                    <span className="text-[#6B7280]">未回答</span>
+                    <span className="text-[color:var(--ink-4)]">未回答</span>
                   )}
                 </div>
               </div>
@@ -616,7 +616,7 @@ export default function ShopDashboardPage() {
                 <p className="text-[12px] font-bold text-[#FDBA74]">
                   終了押し忘れ・席重複の報告があります
                 </p>
-                <p className="mt-1 text-[11px] text-[#D1D5DB]">
+                <p className="mt-1 text-[11px] text-[color:var(--ink-2)]">
                   次のプレイヤーがこの席で開始できません。本人の退席を確認し、押し忘れの場合は「強制退出」で席を解放してください。
                 </p>
               </div>
@@ -660,7 +660,7 @@ export default function ShopDashboardPage() {
             </Button>
           </div>
         ) : (
-          <p className="text-[14px] text-[#9CA3AF]">
+          <p className="text-[14px] text-[color:var(--ink-3)]">
             {t("empty_seat_description")}
           </p>
         )}

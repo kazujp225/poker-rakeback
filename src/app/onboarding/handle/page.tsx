@@ -44,7 +44,7 @@ export default function OnboardingHandlePage() {
   }
 
   return (
-    <div className="min-h-[100dvh]" style={{ background: "#0B0E11", color: INK }}>
+    <div className="min-h-[100dvh]" style={{ background: "var(--canvas)", color: INK }}>
       <div className="mx-auto max-w-[560px] px-4 pt-12 pb-16">
         <span
           className="inline-block rounded-full px-3 py-1 text-[10px] font-black tracking-[0.18em]"
@@ -78,8 +78,8 @@ export default function OnboardingHandlePage() {
             maxLength={30}
             className="w-full rounded-[3px] border px-4 py-3 text-[16px] font-bold outline-none transition-colors"
             style={{
-              borderColor: error ? "#dc1e32" : "rgba(255,255,255,0.12)",
-              background: "rgba(26,29,36,0.6)",
+              borderColor: error ? "#dc1e32" : "rgba(var(--overlay-rgb),0.12)",
+              background: "color-mix(in srgb, var(--surface-3) 60%, transparent)",
               color: INK,
             }}
             aria-invalid={!!error}
@@ -99,7 +99,7 @@ export default function OnboardingHandlePage() {
             type="submit"
             disabled={loading}
             className="mt-6 min-h-12 w-full rounded-full px-6 text-[13px] font-black tracking-[0.06em] transition-all hover:scale-[1.01] focus-visible:outline-none focus-visible:ring-2 disabled:opacity-50"
-            style={{ background: "#FACC15", color: "#000" }}
+            style={{ background: "var(--accent-ink)", color: "#000" }}
           >
             {loading ? "設定中..." : "決定してチュートリアルへ →"}
           </button>

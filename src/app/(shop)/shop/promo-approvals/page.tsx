@@ -101,7 +101,7 @@ export default function ShopPromoApprovalsPage() {
       )}
 
       {loading ? (
-        <p className="text-[13px] text-[#6B7280] py-8 text-center">読み込み中...</p>
+        <p className="text-[13px] text-[color:var(--ink-4)] py-8 text-center">読み込み中...</p>
       ) : (
         <DataTable paginated>
           <THead>
@@ -120,15 +120,15 @@ export default function ShopPromoApprovalsPage() {
             {rows.map((row) => (
               <TR key={row.id}>
                 <TD>
-                  <div className="font-bold text-[#E5E7EB]">{row.playerName}</div>
-                  <div className="text-[12px] text-[#6B7280]">{row.playerRealName}</div>
-                  <div className="text-[11px] text-[#6B7280]">
+                  <div className="font-bold text-[color:var(--ink-1)]">{row.playerName}</div>
+                  <div className="text-[12px] text-[color:var(--ink-4)]">{row.playerRealName}</div>
+                  <div className="text-[11px] text-[color:var(--ink-4)]">
                     {row.playerIdentityVerified ? "本人確認済み" : "本人確認未完了"}
                   </div>
                 </TD>
                 <TD className="max-w-[240px] text-[12px]">
-                  <div className="font-bold text-[#E5E7EB]">{row.promotionTitle}</div>
-                  <div className="mt-1 text-[11px] text-[#93B5FF]">会場：{row.venue}</div>
+                  <div className="font-bold text-[color:var(--ink-1)]">{row.promotionTitle}</div>
+                  <div className="mt-1 text-[11px] text-[color:var(--info-ink)]">会場：{row.venue}</div>
                 </TD>
                 <TD className="text-[12px]">
                   <div>{row.countryName}</div>
@@ -140,7 +140,7 @@ export default function ShopPromoApprovalsPage() {
                       href={row.passportImageUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-[#93B5FF] hover:underline"
+                      className="text-[color:var(--info-ink)] hover:underline"
                     >
                       パスポート ↗
                     </a>
@@ -148,7 +148,7 @@ export default function ShopPromoApprovalsPage() {
                       href={row.flightTicketImageUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-[#93B5FF] hover:underline"
+                      className="text-[color:var(--info-ink)] hover:underline"
                     >
                       航空券 ↗
                     </a>
@@ -182,22 +182,22 @@ export default function ShopPromoApprovalsPage() {
       >
         {detailTarget && (
           <div className="space-y-5 pb-3">
-            <section className="rounded-[4px] border border-[#374151] bg-[#111418] p-4">
-              <div className="text-[11px] font-bold text-[#93B5FF]">プロモーション</div>
-              <h4 className="mt-1 text-[17px] font-bold text-[#E5E7EB]">
+            <section className="rounded-[4px] border border-[color:var(--surface-5)] bg-[color:var(--surface-1)] p-4">
+              <div className="text-[11px] font-bold text-[color:var(--info-ink)]">プロモーション</div>
+              <h4 className="mt-1 text-[17px] font-bold text-[color:var(--ink-1)]">
                 {detailTarget.promotionTitle}
               </h4>
-              <p className="mt-2 text-[13px] font-bold text-[#93B5FF]">
+              <p className="mt-2 text-[13px] font-bold text-[color:var(--info-ink)]">
                 会場：{detailTarget.venue}
               </p>
-              <p className="mt-1 text-[12px] text-[#9CA3AF]">
+              <p className="mt-1 text-[12px] text-[color:var(--ink-3)]">
                 訪問予定：{detailTarget.countryName}・{formatJstDate(detailTarget.visitStartDate)} 〜 {formatJstDate(detailTarget.visitEndDate)}
               </p>
             </section>
 
             <section>
-              <h4 className="mb-3 text-[13px] font-bold text-[#E5E7EB]">プレイヤー情報</h4>
-              <dl className="grid gap-3 rounded-[4px] border border-[#374151] p-4 sm:grid-cols-2">
+              <h4 className="mb-3 text-[13px] font-bold text-[color:var(--ink-1)]">プレイヤー情報</h4>
+              <dl className="grid gap-3 rounded-[4px] border border-[color:var(--surface-5)] p-4 sm:grid-cols-2">
                 {[
                   ["表示名", detailTarget.playerName],
                   ["本名（パスポート表記）", detailTarget.playerRealName],
@@ -213,15 +213,15 @@ export default function ShopPromoApprovalsPage() {
                   ["管理者承認日時", formatJst(detailTarget.approvedAt)],
                 ].map(([label, value]) => (
                   <div key={label}>
-                    <dt className="text-[10px] font-bold text-[#6B7280]">{label}</dt>
-                    <dd className="mt-1 break-words text-[13px] text-[#E5E7EB]">{value}</dd>
+                    <dt className="text-[10px] font-bold text-[color:var(--ink-4)]">{label}</dt>
+                    <dd className="mt-1 break-words text-[13px] text-[color:var(--ink-1)]">{value}</dd>
                   </div>
                 ))}
               </dl>
             </section>
 
             <section>
-              <h4 className="mb-3 text-[13px] font-bold text-[#E5E7EB]">提出書類</h4>
+              <h4 className="mb-3 text-[13px] font-bold text-[color:var(--ink-1)]">提出書類</h4>
               <div className="grid gap-4 sm:grid-cols-2">
                 {[
                   ["パスポート写真", detailTarget.passportImageUrl],
@@ -239,7 +239,7 @@ export default function ShopPromoApprovalsPage() {
               </div>
             </section>
 
-            <p className="text-[11px] text-[#6B7280]">
+            <p className="text-[11px] text-[color:var(--ink-4)]">
               この画面は閲覧専用です。プロモーションの承認・却下は管理者のみが行えます。
             </p>
           </div>

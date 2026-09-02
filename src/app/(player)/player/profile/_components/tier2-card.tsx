@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useMockStore } from "@/lib/mock-store/provider";
-import { INK, PINK, SURFACE_MUTED, BORDER, inputCls, DARK } from "@/lib/theme";
+import { INK, PINK, SURFACE_MUTED, BORDER, inputCls, DARK, ACCENT } from "@/lib/theme";
 import { toast } from "@/components/ui/toaster";
 import { validateImageFile } from "@/lib/utils/file-validation";
 import { zAlphaUpper, zIsoDate } from "@/lib/validations/common";
@@ -148,7 +148,7 @@ export function Tier2Card({
     ? effectiveApp?.adminStatus === "approved"
       ? { text: "管理者承認済", bg: "#e6f9ec", fg: "#00772f" }
       : { text: "管理者承認待ち", bg: SURFACE_MUTED, fg: INK }
-    : { text: "未申込", bg: "#22262E", fg: "#999" };
+    : { text: "未申込", bg: "var(--surface-4)", fg: "#999" };
 
   return (
     <div
@@ -176,7 +176,7 @@ export function Tier2Card({
             const isApproved = effectiveApp.adminStatus === "approved";
             const boxBg = isApproved ? "rgba(0,119,47,0.15)" : "rgba(250,180,0,0.10)";
             const boxBorder = isApproved ? "#00772f" : "#b8860b";
-            const boxFg = isApproved ? "#4ade80" : "#fbbf24";
+            const boxFg = isApproved ? "var(--success-ink)" : "var(--tone-warning-ink)";
             return (
               <div
                 className="rounded-[3px] border px-4 py-3 flex items-center justify-between gap-4"
@@ -194,7 +194,7 @@ export function Tier2Card({
                 </div>
                 <span
                   className="shrink-0 rounded-full px-3 py-1 text-[10px] font-black tracking-[0.12em]"
-                  style={{ background: boxBorder, color: isApproved ? "#0B0E11" : "#0B0E11" }}
+                  style={{ background: boxBorder, color: isApproved ? "#FFFFFF" : "#1A1A1A" }}
                 >
                   {isApproved ? "承認済み" : "承認待ち"}
                 </span>
@@ -286,7 +286,7 @@ export function Tier2Card({
             type="submit"
             disabled={submitting}
             className="w-full rounded-full border-2 px-6 py-4 text-[15px] font-bold transition-opacity hover:opacity-80 disabled:opacity-40"
-            style={{ borderColor: BORDER, background: PINK, color: DARK }}
+            style={{ borderColor: BORDER, background: ACCENT, color: DARK }}
           >
             {submitting ? "送信中..." : "特典申込を送信する"}
           </button>

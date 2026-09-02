@@ -266,9 +266,9 @@ export default function AdminPointApprovalsPage() {
       {loadError && (
         <div
           role="alert"
-          className="mb-4 flex flex-col gap-3 rounded-[3px] border border-[#F87171] bg-[#2A1518] px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+          className="mb-4 flex flex-col gap-3 rounded-[3px] border border-[color:var(--danger-ink)] bg-[color:var(--tone-danger-bg)] px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
         >
-          <p className="text-[13px] font-bold text-[#FCA5A5]">{loadError}</p>
+          <p className="text-[13px] font-bold text-[color:var(--tone-danger-ink)]">{loadError}</p>
           <Button
             size="sm"
             className="min-h-11"
@@ -287,7 +287,7 @@ export default function AdminPointApprovalsPage() {
       />
       <div
         data-ui="operations-toolbar"
-        className="mb-3 flex flex-wrap items-center justify-between gap-3 border-y border-[#303641] bg-[#111418] px-3 py-2.5"
+        className="mb-3 flex flex-wrap items-center justify-between gap-3 border-y border-[color:var(--line-strong)] bg-[color:var(--surface-1)] px-3 py-2.5"
       >
         <div
           className="flex flex-wrap gap-2"
@@ -314,7 +314,7 @@ export default function AdminPointApprovalsPage() {
         <div className="flex min-h-11 flex-wrap items-center justify-end gap-2">
           {filter === "pending" && selected.size > 0 ? (
             <>
-              <span className="text-[13px] font-bold text-[#93B5FF]">
+              <span className="text-[13px] font-bold text-[color:var(--info-ink)]">
                 {selected.size}件を選択中
               </span>
               <Button className="min-h-11" size="sm" disabled={isPending} onClick={handleBulkApprove}>
@@ -406,7 +406,7 @@ export default function AdminPointApprovalsPage() {
                     {formatJst(e.createdAt)}
                   </TD>
                   <TD className="min-w-[220px] w-[26%]">
-                    <div className="font-bold text-[#E5E7EB]">{e.playerName}</div>
+                    <div className="font-bold text-[color:var(--ink-1)]">{e.playerName}</div>
                     <div className="text-[11px] text-[var(--admin-text-muted)]">{e.playerEmail}</div>
                   </TD>
                   <TD className="min-w-[160px] w-[18%]">{e.roomName ?? "-"}</TD>
@@ -428,7 +428,7 @@ export default function AdminPointApprovalsPage() {
                       {entryTypeLabel(e.entryType)}
                     </StatusTag>
                   </TD>
-                  <TD className="min-w-[110px] whitespace-nowrap text-right tabular-nums font-bold text-[#4ADE80]">
+                  <TD className="min-w-[110px] whitespace-nowrap text-right tabular-nums font-bold text-[color:var(--success-ink)]">
                     +{e.pointsDelta.toLocaleString()} pt
                   </TD>
                   <TD className="min-w-[110px] whitespace-nowrap">
@@ -473,7 +473,7 @@ export default function AdminPointApprovalsPage() {
             </TBody>
           </DataTable>
           {pageData.total > 0 && (
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-3 text-[12px] text-[#9CA3AF]">
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-3 text-[12px] text-[color:var(--ink-3)]">
             <span
               className="tabular-nums"
               role="status"
@@ -494,7 +494,7 @@ export default function AdminPointApprovalsPage() {
                     setPage(1);
                     setPageSize(Number(event.target.value) as AdminPointPageSize);
                   }}
-                  className="h-11 rounded-[2px] border border-[#374151] bg-[#1A1D24] px-2 text-[12px] text-[#E5E7EB]"
+                  className="h-11 rounded-[2px] border border-[color:var(--surface-5)] bg-[color:var(--surface-3)] px-2 text-[12px] text-[color:var(--ink-1)]"
                 >
                   {([10, 25, 50, 100] as AdminPointPageSize[]).map((size) => (
                     <option key={size} value={size}>{size}件</option>
@@ -535,7 +535,7 @@ export default function AdminPointApprovalsPage() {
             <section
               data-ui="playtime-summary"
               aria-label="承認済み稼働・付与ポイント集計"
-              className="mt-6 border-t border-[#303641] pt-5"
+              className="mt-6 border-t border-[color:var(--line-strong)] pt-5"
             >
               <SectionHeader
                 title="承認済み稼働・付与ポイント集計"
@@ -626,7 +626,7 @@ export default function AdminPointApprovalsPage() {
         }
       >
         {rejectTarget && (
-          <div className="mb-3 rounded-[3px] bg-[#22262E] p-3 text-[13px]">
+          <div className="mb-3 rounded-[3px] bg-[color:var(--surface-4)] p-3 text-[13px]">
             <span className="font-bold">{rejectTarget.playerName}</span>
             {" "} / {entryTypeLabel(rejectTarget.entryType)}
             {" "} / +{rejectTarget.pointsDelta.toLocaleString()}pt

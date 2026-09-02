@@ -13,7 +13,7 @@ import {
   getApprovedRoomsForPlayer,
   getRoomById,
 } from "@/lib/mock-store/selectors";
-import { BORDER, DARK, INK, PINK, SURFACE_MUTED, headingEn } from "@/lib/theme";
+import { BORDER, DARK, INK, PINK, SURFACE_MUTED, headingEn, ACCENT } from "@/lib/theme";
 
 type PlayerPointsSummary = Awaited<ReturnType<typeof getPlayerPointsSummary>>;
 
@@ -220,7 +220,7 @@ export function PlayerAccountOverview() {
       <div className="mb-8">
         <span
           className="inline-block rounded-full px-3 py-1 text-[10px] font-black tracking-[0.16em]"
-          style={{ background: PINK, color: DARK }}
+          style={{ background: ACCENT, color: DARK }}
         >
           MY PAGE
         </span>
@@ -238,7 +238,7 @@ export function PlayerAccountOverview() {
           target="_blank"
           rel="noopener noreferrer"
           className="mt-5 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full border-2 px-6 text-[14px] font-black tracking-[0.04em] shadow-[0_10px_30px_rgba(232,25,44,0.28)] transition-all hover:-translate-y-0.5 hover:brightness-110 sm:w-auto"
-          style={{ borderColor: PINK, background: PINK, color: DARK }}
+          style={{ borderColor: ACCENT, background: ACCENT, color: DARK }}
         >
           <span aria-hidden="true" className="text-[17px]">✉</span>
           LINEでお問い合わせ
@@ -249,7 +249,7 @@ export function PlayerAccountOverview() {
 
       <section
         className="mb-6 rounded-[6px] border p-5"
-        style={{ borderColor: "rgba(255,255,255,0.1)", background: SURFACE_MUTED }}
+        style={{ borderColor: "rgba(var(--overlay-rgb),0.1)", background: SURFACE_MUTED }}
       >
         <div className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>
           NEXT ACTION
@@ -262,7 +262,7 @@ export function PlayerAccountOverview() {
           <Link
             href={nextCta.href}
             className="mt-4 inline-flex min-h-11 items-center justify-center rounded-full border px-6 text-[12px] font-black tracking-[0.08em] transition-colors"
-            style={{ background: DARK, color: "#FFF8F6", borderColor: BORDER }}
+            style={{ background: "var(--surface-1)", color: "var(--ink)", borderColor: BORDER }}
           >
             {nextCta.label}
           </Link>
@@ -272,7 +272,7 @@ export function PlayerAccountOverview() {
       <section className="grid gap-3 md:grid-cols-3 mb-6" aria-label="アカウントサマリー">
         <div
           className="rounded-[6px] border p-5"
-          style={{ borderColor: "rgba(255,255,255,0.1)", background: "transparent" }}
+          style={{ borderColor: "rgba(var(--overlay-rgb),0.1)", background: "transparent" }}
         >
           <div className="text-[10px] font-black tracking-[0.14em]" style={{ color: PINK }}>
             {t("balance").toUpperCase()}
@@ -312,7 +312,7 @@ export function PlayerAccountOverview() {
 
         <div
           className="rounded-[6px] border p-5"
-          style={{ borderColor: "rgba(255,255,255,0.1)", background: "transparent" }}
+          style={{ borderColor: "rgba(var(--overlay-rgb),0.1)", background: "transparent" }}
         >
           <div className="text-[10px] font-black tracking-[0.14em]" style={{ color: PINK }}>
             {locale === "en"
@@ -343,7 +343,7 @@ export function PlayerAccountOverview() {
 
         <div
           className="rounded-[6px] border p-5"
-          style={{ borderColor: "rgba(255,255,255,0.1)", background: "transparent" }}
+          style={{ borderColor: "rgba(var(--overlay-rgb),0.1)", background: "transparent" }}
         >
           <div className="text-[10px] font-black tracking-[0.14em]" style={{ color: PINK }}>
             {t("last_active").toUpperCase()}
@@ -354,8 +354,8 @@ export function PlayerAccountOverview() {
 
       <Link
         href="/player/session"
-        className="mb-6 flex min-h-[64px] items-center justify-between rounded-[6px] border px-5 py-3 text-[13px] font-bold transition-colors hover:bg-[#22262E]"
-        style={{ borderColor: "rgba(255,255,255,0.1)", color: INK }}
+        className="mb-6 flex min-h-[64px] items-center justify-between rounded-[6px] border px-5 py-3 text-[13px] font-bold transition-colors hover:bg-[color:var(--surface-4)]"
+        style={{ borderColor: "rgba(var(--overlay-rgb),0.1)", color: INK }}
       >
         <span>
           <span className="block text-[9px] font-black tracking-[0.16em] mb-1" style={{ color: PINK }}>

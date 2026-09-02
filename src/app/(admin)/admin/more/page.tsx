@@ -51,18 +51,18 @@ export default function AdminMorePage() {
       <div className="space-y-6">
         {sections.map((s) => (
           <div key={s.title}>
-            <div className="text-[11px] font-bold text-[#6B7280] uppercase tracking-wider px-1 mb-2">
+            <div className="text-[11px] font-bold text-[color:var(--ink-4)] uppercase tracking-wider px-1 mb-2">
               {s.title}
             </div>
             <div className="space-y-2">
               {s.items.map((it) => {
                 return (
                   <Link key={it.href} href={it.href}>
-                    <Card className="!p-4 hover:bg-[#22262E] transition-colors">
+                    <Card className="!p-4 hover:bg-[color:var(--surface-4)] transition-colors">
                       <div className="flex items-center justify-between">
                         <div>
-                          <div className="font-bold text-[15px] text-[#E5E7EB]">{it.label}</div>
-                          <div className="text-[12px] text-[#6B7280] mt-0.5">{it.description}</div>
+                          <div className="font-bold text-[15px] text-[color:var(--ink-1)]">{it.label}</div>
+                          <div className="text-[12px] text-[color:var(--ink-4)] mt-0.5">{it.description}</div>
                         </div>
                       </div>
                     </Card>

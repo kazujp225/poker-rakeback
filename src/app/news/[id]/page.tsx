@@ -28,10 +28,10 @@ export default async function ArticleDetailPage({
   const backLabel = article.kind === "feature" ? "特集一覧へ戻る" : "ニュース一覧へ戻る";
 
   return (
-    <div className="min-h-screen bg-[#0B0E11] font-sans text-[#E5E7EB]">
+    <div className="min-h-screen bg-[color:var(--canvas)] font-sans text-[color:var(--ink-1)]">
       <SiteHeader />
       <main className="mx-auto max-w-3xl px-4 py-10 sm:px-6">
-        <Link href={backHref} className="text-[12px] font-bold text-gray-400 hover:text-white">
+        <Link href={backHref} className="text-[12px] font-bold text-[color:var(--ink-3)] hover:text-[color:var(--ink)]">
           ← {backLabel}
         </Link>
 
@@ -40,22 +40,22 @@ export default async function ArticleDetailPage({
             {article.categoryLabel && (
               <span
                 className="rounded-full px-3 py-1 text-[11px] font-black"
-                style={{ background: "rgba(250,204,21,0.14)", color: "#FACC15" }}
+                style={{ background: "rgba(250,204,21,0.14)", color: "var(--accent-ink)" }}
               >
                 {article.categoryLabel}
               </span>
             )}
-            <time className="text-[12px] font-bold text-gray-500" dateTime={article.publishedAt}>
+            <time className="text-[12px] font-bold text-[color:var(--ink-4)]" dateTime={article.publishedAt}>
               {formatPublishedDate(article.publishedAt)}
             </time>
           </div>
 
-          <h1 className="mt-3 text-[26px] font-black leading-snug text-white sm:text-[34px]">
+          <h1 className="mt-3 text-[26px] font-black leading-snug text-[color:var(--ink)] sm:text-[34px]">
             {article.title}
           </h1>
 
           {article.summary && (
-            <p className="mt-4 text-[14px] leading-7 text-gray-300">{article.summary}</p>
+            <p className="mt-4 text-[14px] leading-7 text-[color:var(--ink-2)]">{article.summary}</p>
           )}
 
           <div className="relative mt-6 aspect-[16/9] overflow-hidden rounded-[6px]">
@@ -70,15 +70,15 @@ export default async function ArticleDetailPage({
           </div>
 
           {article.body && (
-            <div className="mt-8 whitespace-pre-wrap text-[14px] leading-8 text-gray-200">
+            <div className="mt-8 whitespace-pre-wrap text-[14px] leading-8 text-[color:var(--ink-1)]">
               {article.body}
             </div>
           )}
         </article>
 
         {related.length > 0 && (
-          <section className="mt-14 border-t pt-10" style={{ borderColor: "rgba(255,255,255,0.10)" }}>
-            <h2 className="mb-5 text-[16px] font-black text-white">関連記事</h2>
+          <section className="mt-14 border-t pt-10" style={{ borderColor: "rgba(var(--overlay-rgb),0.10)" }}>
+            <h2 className="mb-5 text-[16px] font-black text-[color:var(--ink)]">関連記事</h2>
             <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
               {related.map((item) => (
                 <ArticleCard key={item.id} article={item} />

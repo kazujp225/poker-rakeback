@@ -1,6 +1,6 @@
 "use client";
 
-import { PINK, SURFACE_MUTED, TEXT_SECONDARY } from "@/lib/theme";
+import { ACCENT, DARK, SURFACE_MUTED, TEXT_SECONDARY } from "@/lib/theme";
 
 type SeatInfo = {
   seatNo: number;
@@ -133,7 +133,7 @@ export function SeatMap({
           left: "18%",
           width: "64%",
           height: "60%",
-          borderColor: "rgba(255,255,255,0.10)",
+          borderColor: "rgba(var(--overlay-rgb),0.10)",
           background: "rgba(22,101,52,0.22)",
         }}
       />
@@ -147,21 +147,21 @@ export function SeatMap({
         const isOccupied = status !== "empty";
 
         let bg = "transparent";
-        let border = "rgba(255,255,255,0.1)";
-        let fg = "rgba(255,255,255,0.5)";
+        let border = "rgba(var(--overlay-rgb),0.1)";
+        let fg = "var(--ink-4)";
 
         if (isSelected) {
-          bg = PINK;
-          border = PINK;
-          fg = "#FFF8F6";
+          bg = ACCENT;
+          border = ACCENT;
+          fg = DARK;
         } else if (status === "active") {
           bg = "rgba(59,130,246,0.2)";
           border = "rgba(59,130,246,0.6)";
-          fg = "#93c5fd";
+          fg = "var(--tone-info-ink)";
         } else if (status === "on_break") {
           bg = "rgba(239,68,68,0.2)";
           border = "rgba(239,68,68,0.6)";
-          fg = "#f87171";
+          fg = "var(--danger-ink)";
         }
 
         const clickable = onSelect && (!isOccupied || isSelected || allowOccupied);

@@ -13,7 +13,7 @@ import {
   getTablesForRoom,
   getRateOptionsForRoom,
 } from "@/lib/actions/sessions";
-import { DARK, INK, PINK, SURFACE_MUTED, headingEn, BORDER, inputCls, TEXT_SECONDARY } from "@/lib/theme";
+import { DARK, INK, PINK, SURFACE_MUTED, headingEn, BORDER, inputCls, TEXT_SECONDARY, ACCENT } from "@/lib/theme";
 import { toast } from "@/components/ui/toaster";
 import { ConfirmModal, Modal } from "@/components/ui/modal";
 import { ActivePromotionProgress } from "@/components/player/active-promotion-progress";
@@ -139,15 +139,15 @@ export default function ActiveSessionPage() {
 
   if (status === "loading" || isLoading) {
     return (
-      <div className="min-h-screen px-4 py-10 flex justify-center items-center" style={{ background: "#0B0E11", color: INK }}>
-        <div className="animate-spin h-8 w-8 rounded-full border-4 border-t-transparent" style={{ borderColor: `${PINK} transparent transparent transparent` }} />
+      <div className="min-h-screen px-4 py-10 flex justify-center items-center" style={{ background: "var(--canvas)", color: INK }}>
+        <div className="animate-spin h-8 w-8 rounded-full border-4 border-t-transparent" style={{ borderColor: `${ACCENT} transparent transparent transparent` }} />
       </div>
     );
   }
 
   if (status !== "authenticated" || sessionData?.user?.role !== "player") {
     return (
-      <div className="min-h-screen px-4 py-10" style={{ background: "#0B0E11", color: INK }}>
+      <div className="min-h-screen px-4 py-10" style={{ background: "var(--canvas)", color: INK }}>
         <div className="rounded-[6px] border px-6 py-8" style={{ borderColor: BORDER, background: "transparent" }}>
           プレイヤーとしてログインしてください。
         </div>
@@ -157,13 +157,13 @@ export default function ActiveSessionPage() {
 
   if (!session) {
     return (
-      <div className="min-h-screen px-4 py-10 max-w-3xl mx-auto" style={{ background: "#0B0E11", color: INK }}>
+      <div className="min-h-screen px-4 py-10 max-w-3xl mx-auto" style={{ background: "var(--canvas)", color: INK }}>
         <div className="rounded-[6px] border px-6 py-8" style={{ borderColor: BORDER, background: "transparent" }}>
           <p className="mb-4">アクティブなセッションがありません。</p>
           <Link href="/player/session/start">
             <button
               className="rounded-full border-2 px-6 py-3 text-[14px] font-bold transition-opacity hover:opacity-80"
-              style={{ borderColor: BORDER, background: PINK, color: DARK }}
+              style={{ borderColor: BORDER, background: ACCENT, color: DARK }}
             >
               稼働を開始する
             </button>
@@ -245,8 +245,8 @@ export default function ActiveSessionPage() {
 
   return (
     <div
-      className="min-h-screen px-4 py-10"
-      style={{ background: isBreak ? "#1a1d24" : "#0B0E11", color: INK }}
+      className="mx-auto min-h-screen max-w-3xl px-4 py-10"
+      style={{ background: isBreak ? "var(--surface-3)" : "var(--canvas)", color: INK }}
     >
       <div className="max-w-3xl mx-auto">
         {/* Status + timer card */}
@@ -254,7 +254,7 @@ export default function ActiveSessionPage() {
           className="rounded-[6px] border-2 px-6 py-8 mb-6"
           style={{
             borderColor: isBreak ? SURFACE_MUTED : INK,
-            background: isBreak ? SURFACE_MUTED : "#1A1D24",
+            background: isBreak ? SURFACE_MUTED : "var(--surface-3)",
           }}
         >
           {/* Status + seat */}
@@ -265,8 +265,8 @@ export default function ActiveSessionPage() {
                 className="inline-block rounded-full px-3 py-1 text-[11px] font-black tracking-[0.18em]"
                 style={
                   isBreak
-                    ? { background: DARK, color: TEXT_SECONDARY }
-                    : { background: PINK, color: DARK }
+                    ? { background: "var(--surface-1)", color: TEXT_SECONDARY }
+                    : { background: ACCENT, color: DARK }
                 }
               >
                 {isBreak ? "BREAK" : "ACTIVE"}
@@ -310,7 +310,7 @@ export default function ActiveSessionPage() {
           {isBreak ? (
             <button
               className="w-full rounded-full border-2 px-6 py-4 text-[15px] font-bold transition-opacity hover:opacity-80 disabled:opacity-50"
-              style={{ borderColor: BORDER, background: PINK, color: DARK }}
+              style={{ borderColor: BORDER, background: ACCENT, color: DARK }}
               onClick={onResume}
               disabled={isActing}
             >
@@ -345,7 +345,7 @@ export default function ActiveSessionPage() {
         {pendingEndRequest && (
           <div
             className="rounded-[6px] border px-5 py-4 mb-6"
-            style={{ borderColor: `${PINK}66`, background: `${PINK}12` }}
+            style={{ borderColor: `color-mix(in srgb, var(--accent) 40%, transparent)`, background: `color-mix(in srgb, var(--accent) 7%, transparent)` }}
           >
             <p className="text-[12px] font-bold" style={{ color: PINK }}>開始・休憩・終了時刻の修正を申請中</p>
             <p className="text-[12px] mt-1 opacity-70">
@@ -423,7 +423,7 @@ function SeatMoveModal({
           </button>
           <button
             className="rounded-full border px-5 py-2 text-[13px] font-bold transition-opacity hover:opacity-80"
-            style={{ borderColor: BORDER, background: PINK, color: DARK }}
+            style={{ borderColor: BORDER, background: ACCENT, color: DARK }}
             onClick={() => onSubmit(seat)}
           >
             確定
@@ -520,7 +520,7 @@ function TransferModal({
           </button>
           <button
             className="rounded-full border px-5 py-2 text-[13px] font-bold transition-opacity hover:opacity-80"
-            style={{ borderColor: BORDER, background: PINK, color: DARK }}
+            style={{ borderColor: BORDER, background: ACCENT, color: DARK }}
             disabled={!tableId || !selectedRate || seat < 1}
             onClick={() => {
               if (!selectedRate) return;

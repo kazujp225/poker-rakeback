@@ -239,7 +239,7 @@ export default function AdminPromotionsPage() {
       <div
         className="mb-4 rounded-[3px] border border-[#F59E0B] bg-[#2A2415] px-4 py-3"
       >
-        <p className="text-[13px] font-bold text-[#FCD34D]">
+        <p className="text-[13px] font-bold text-[#FDE68A]">
           ここでの追加・編集・アーカイブは、あなたのブラウザにのみ保存され、サイトには公開されません。
         </p>
         <p className="mt-1 text-[12px] text-[#D1D5DB]">
@@ -264,7 +264,7 @@ export default function AdminPromotionsPage() {
           {items.length === 0 && <EmptyRow colSpan={8} />}
           {items.map((p) => (
             <TR key={p.id}>
-              <TD className="text-right text-[12px] text-[#6B7280]">{p.sortOrder}</TD>
+              <TD className="text-right text-[12px] text-[color:var(--ink-3)]">{p.sortOrder}</TD>
               <TD>
                 {p.kind === "promo" ? (
                   <StatusTag tone="success">PROMO</StatusTag>
@@ -273,8 +273,8 @@ export default function AdminPromotionsPage() {
                 )}
               </TD>
               <TD>
-                <div className="font-bold text-[#E5E7EB]">{p.title}</div>
-                <div className="text-[12px] text-[#6B7280]">{p.body ?? ""}</div>
+                <div className="font-bold text-[color:var(--ink-1)]">{p.title}</div>
+                <div className="text-[12px] text-[color:var(--ink-3)]">{p.body ?? ""}</div>
               </TD>
               <TD className="text-[12px]">{p.placement}</TD>
               <TD className="text-[12px]">{p.sponsorName ?? "-"}</TD>
@@ -303,7 +303,7 @@ export default function AdminPromotionsPage() {
                   )}
                   <button
                     type="button"
-                    className="rounded px-2 py-1 text-[11px] font-bold text-[#EF4444] transition-colors hover:bg-[#7f1d1d]"
+                    className="rounded px-2 py-1 text-[11px] font-bold text-[color:var(--danger-ink)] transition-colors hover:bg-[color:var(--tone-danger-bg)]"
                     onClick={() => setDeleteTarget(p)}
                   >
                     削除
@@ -438,7 +438,7 @@ export default function AdminPromotionsPage() {
           </FormRow>
           <FormRow>
             <FieldLabel>-</FieldLabel>
-            <div className="text-[11px] text-[#6B7280] h-11 flex items-center">
+            <div className="text-[11px] text-[color:var(--ink-4)] h-11 flex items-center">
               kind={kind}
             </div>
           </FormRow>

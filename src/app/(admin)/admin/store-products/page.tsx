@@ -66,11 +66,11 @@ export default function AdminStoreProductsPage() {
       />
 
       {loading ? (
-        <Card className="py-10 text-center text-[13px] text-[#9CA3AF]">
+        <Card className="py-10 text-center text-[13px] text-[color:var(--ink-3)]">
           読み込み中...
         </Card>
       ) : grouped.length === 0 ? (
-        <Card className="py-10 text-center text-[13px] text-[#9CA3AF]">
+        <Card className="py-10 text-center text-[13px] text-[color:var(--ink-3)]">
           登録商品はありません
         </Card>
       ) : (
@@ -78,10 +78,10 @@ export default function AdminStoreProductsPage() {
           {grouped.map(([roomId, group]) => (
             <section key={roomId}>
               <div className="mb-2 flex items-center justify-between">
-                <h2 className="text-[16px] font-bold text-[#E5E7EB]">
+                <h2 className="text-[16px] font-bold text-[color:var(--ink-1)]">
                   {group.roomName}
                 </h2>
-                <span className="text-[11px] text-[#6B7280]">
+                <span className="text-[11px] text-[color:var(--ink-4)]">
                   {group.products.length}商品
                 </span>
               </div>
@@ -99,19 +99,19 @@ export default function AdminStoreProductsPage() {
                         <StatusTag tone="danger">在庫切れ</StatusTag>
                       )}
                     </div>
-                    <h3 className="font-bold text-[#E5E7EB]">{product.name}</h3>
+                    <h3 className="font-bold text-[color:var(--ink-1)]">{product.name}</h3>
                     {product.description && (
-                      <p className="mt-1 line-clamp-2 text-[12px] text-[#9CA3AF]">
+                      <p className="mt-1 line-clamp-2 text-[12px] text-[color:var(--ink-3)]">
                         {product.description}
                       </p>
                     )}
                     <div className="mt-3 flex items-end justify-between">
-                      <span className="text-[11px] text-[#6B7280]">
+                      <span className="text-[11px] text-[color:var(--ink-4)]">
                         在庫 {product.stockQuantity === null ? "無制限" : product.stockQuantity}
                       </span>
-                      <span className="text-[18px] font-bold tabular-nums text-[#E5E7EB]">
+                      <span className="text-[18px] font-bold tabular-nums text-[color:var(--ink-1)]">
                         {product.pricePoints.toLocaleString()}
-                        <span className="ml-1 text-[10px] text-[#6B7280]">pt</span>
+                        <span className="ml-1 text-[10px] text-[color:var(--ink-4)]">pt</span>
                       </span>
                     </div>
                   </Card>

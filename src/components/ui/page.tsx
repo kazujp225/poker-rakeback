@@ -25,12 +25,12 @@ export function PageHeader({
     <div data-ui="page-header" className="ui-page-header mb-5">
       <div className="ui-page-header-copy min-w-0">
         {breadcrumb && (
-          <nav className="ui-page-breadcrumb mb-2 text-[11px] text-[#9CA3AF]" aria-label="パンくず">
+          <nav className="ui-page-breadcrumb mb-2 text-[11px] text-[color:var(--ink-3)]" aria-label="パンくず">
             {breadcrumb}
           </nav>
         )}
-        <h1 className="text-[22px] font-bold text-[#E5E7EB]">{title}</h1>
-        {description && <p className="text-[13px] text-[#9CA3AF] mt-1">{description}</p>}
+        <h1 className="text-[22px] font-bold text-[color:var(--ink-1)]">{title}</h1>
+        {description && <p className="text-[13px] text-[color:var(--ink-3)] mt-1">{description}</p>}
       </div>
       {actions && (
         <div className="ui-page-header-actions flex items-center gap-2 mt-3 flex-wrap">{actions}</div>
@@ -42,8 +42,8 @@ export function PageHeader({
 export function SectionHeader({ title, description }: { title: string; description?: string }) {
   return (
     <div className="mb-3">
-      <h2 className="text-[16px] font-bold text-[#E5E7EB]">{title}</h2>
-      {description && <p className="text-[12px] text-[#9CA3AF] mt-0.5">{description}</p>}
+      <h2 className="text-[16px] font-bold text-[color:var(--ink-1)]">{title}</h2>
+      {description && <p className="text-[12px] text-[color:var(--ink-3)] mt-0.5">{description}</p>}
     </div>
   );
 }

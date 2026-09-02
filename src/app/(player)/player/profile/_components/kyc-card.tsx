@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { INK, PINK, SURFACE_MUTED, SURFACE_TRANSPARENT, BORDER, DARK } from "@/lib/theme";
+import { INK, PINK, SURFACE_MUTED, SURFACE_TRANSPARENT, BORDER, DARK, ACCENT } from "@/lib/theme";
 import { toast } from "@/components/ui/toaster";
 import { validateImageFile } from "@/lib/utils/file-validation";
 import type { KycVerification } from "@/lib/mock-store/types";
@@ -107,7 +107,7 @@ export function KycCard({
       : effectiveStatus.status === "rejected"
       ? { text: "却下 — 再提出可", bg: "#fce4ec", fg: "#c62828" }
       : { text: "審査中", bg: SURFACE_MUTED, fg: INK }
-    : { text: "未提出", bg: "#22262E", fg: "#999" };
+    : { text: "未提出", bg: "var(--surface-4)", fg: "#999" };
 
   const canSubmit = !effectiveStatus || effectiveStatus.status !== "pending";
 
@@ -198,7 +198,7 @@ export function KycCard({
             type="submit"
             disabled={uploading}
             className="w-full rounded-full border-2 px-6 py-4 text-[15px] font-bold transition-opacity hover:opacity-80 disabled:opacity-40"
-            style={{ borderColor: BORDER, background: PINK, color: DARK }}
+            style={{ borderColor: BORDER, background: ACCENT, color: DARK }}
           >
             {uploading ? "アップロード中..." : "本人確認書類を提出する"}
           </button>

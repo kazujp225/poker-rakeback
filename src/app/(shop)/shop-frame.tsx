@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef, useTransition } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@/lib/hooks/use-auth";
-import { INK, PINK, BORDER, inputCls, DARK } from "@/lib/theme";
+import { INK, PINK, BORDER, inputCls, DARK, ACCENT } from "@/lib/theme";
 import { AppFrame, UnauthenticatedMessage } from "@/components/app-frame";
 import {
   changeShopStaffPassword,
@@ -88,8 +88,8 @@ export function ShopFrame({ children }: { children: React.ReactNode }) {
 
   if (!mounted || isLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center" style={{ background: "#0B0E11", color: INK }}>
-        <div className="h-6 w-6 animate-spin rounded-full border-2 border-white/10 border-t-white/60" />
+      <div className="min-h-screen flex items-center justify-center" style={{ background: "var(--canvas)", color: INK }}>
+        <div className="h-6 w-6 animate-spin rounded-full border-2 border-[color:rgba(var(--overlay-rgb),0.1)] border-t-white/60" />
       </div>
     );
   }
@@ -110,8 +110,8 @@ export function ShopFrame({ children }: { children: React.ReactNode }) {
 
   if (passwordGateView === "loading") {
     return (
-      <div className="min-h-screen flex items-center justify-center" style={{ background: "#0B0E11", color: INK }}>
-        <div className="h-6 w-6 animate-spin rounded-full border-2 border-white/10 border-t-white/60" />
+      <div className="min-h-screen flex items-center justify-center" style={{ background: "var(--canvas)", color: INK }}>
+        <div className="h-6 w-6 animate-spin rounded-full border-2 border-[color:rgba(var(--overlay-rgb),0.1)] border-t-white/60" />
       </div>
     );
   }
@@ -150,13 +150,13 @@ export function ShopFrame({ children }: { children: React.ReactNode }) {
       headerRight={
         <>
           <div className="hidden text-right lg:block">
-            <div className="text-[10px] font-black" style={{ color: PINK }}>{user.name}</div>
+            <div className="hidden text-[10px] font-black sm:block" style={{ color: PINK }}>{user.name}</div>
           </div>
           <button
             type="button"
             onClick={signOut}
             className="rounded-full border px-3 py-1 text-[10px] font-black tracking-[0.08em]"
-            style={{ borderColor: "rgba(255,255,255,0.05)", color: INK }}
+            style={{ borderColor: "rgba(var(--overlay-rgb),0.05)", color: INK }}
           >
             {t("logout")}
           </button>
@@ -173,7 +173,7 @@ export function ShopFrame({ children }: { children: React.ReactNode }) {
                 type="button"
                 onClick={handleBack}
                 aria-label="前の画面に戻る"
-                className="inline-flex min-h-11 items-center gap-2 rounded-full border px-4 py-2 text-[13px] font-bold transition-[background-color,transform] hover:bg-white/[0.06] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF4F87] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0B0E11] motion-reduce:transition-none"
+                className="inline-flex min-h-11 items-center gap-2 rounded-full border px-4 py-2 text-[13px] font-bold transition-[background-color,transform] hover:bg-[color:rgba(var(--overlay-rgb),0.06)] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF4F87] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--canvas)] motion-reduce:transition-none"
                 style={{ borderColor: BORDER, color: INK }}
               >
                 <span aria-hidden="true" className="text-[16px] leading-none">←</span>
@@ -275,7 +275,7 @@ function ForceChangePasswordForm({
           <button
             type="submit"
             className="w-full rounded-full border-2 py-3 text-[14px] font-bold transition-opacity hover:opacity-80 disabled:opacity-40"
-            style={{ borderColor: BORDER, background: PINK, color: DARK }}
+            style={{ borderColor: BORDER, background: ACCENT, color: DARK }}
             disabled={isPending}
           >
             {isPending ? "変更中..." : "パスワードを変更する"}

@@ -160,9 +160,9 @@ export default function AdminPromoApplicationsPage() {
       {loadError && (
         <div
           role="alert"
-          className="mb-4 flex flex-col gap-3 rounded-[3px] border border-[#F87171] bg-[#2A1518] px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+          className="mb-4 flex flex-col gap-3 rounded-[3px] border border-[color:var(--danger-ink)] bg-[color:var(--tone-danger-bg)] px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
         >
-          <p className="text-[13px] font-bold text-[#FCA5A5]">{loadError}</p>
+          <p className="text-[13px] font-bold text-[color:var(--tone-danger-ink)]">{loadError}</p>
           <Button
             size="sm"
             className="min-h-11"
@@ -185,7 +185,7 @@ export default function AdminPromoApplicationsPage() {
       />
       <div
         data-ui="operations-toolbar"
-        className="mb-3 flex flex-wrap items-center justify-between gap-3 border-y border-[#303641] bg-[#111418] px-3 py-2.5"
+        className="mb-3 flex flex-wrap items-center justify-between gap-3 border-y border-[color:var(--line-strong)] bg-[color:var(--surface-1)] px-3 py-2.5"
       >
         <div
           className="flex flex-wrap gap-2"
@@ -241,16 +241,16 @@ export default function AdminPromoApplicationsPage() {
               return (
                 <TR key={row.id}>
                   <TD>
-                    <div className="font-bold text-[#E5E7EB]">{row.playerName}</div>
+                    <div className="font-bold text-[color:var(--ink-1)]">{row.playerName}</div>
                     <div className="text-[12px] text-[var(--admin-text-muted)]">{row.playerRealName}</div>
                   </TD>
                   <TD>
-                    <div className="max-w-[220px] text-[12px] font-bold text-[#E5E7EB]">
+                    <div className="max-w-[220px] text-[12px] font-bold text-[color:var(--ink-1)]">
                       {row.promotionTitle}
                     </div>
                   </TD>
                   <TD>
-                    <div className="max-w-[260px] text-[12px] font-bold text-[#E5E7EB]">
+                    <div className="max-w-[260px] text-[12px] font-bold text-[color:var(--ink-1)]">
                       {row.promotionVenue}
                     </div>
                   </TD>

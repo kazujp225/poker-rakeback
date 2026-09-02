@@ -11,16 +11,16 @@ import {
 
 // 記事・大会のカード。トップページと一覧ページで共有する。
 
-const YELLOW = "#FACC15";
-const BORDER = "rgba(255,255,255,0.10)";
-const SURFACE = "rgba(20,23,28,0.9)";
+const YELLOW = "var(--accent)";
+const BORDER = "rgba(var(--overlay-rgb),0.10)";
+const SURFACE = "color-mix(in srgb, var(--surface-2) 90%, transparent)";
 
 function CategoryTag({ label }: { label: string | null }) {
   if (!label) return null;
   return (
     <span
       className="inline-block rounded-full px-2.5 py-1 text-[10px] font-black"
-      style={{ background: "rgba(250,204,21,0.14)", color: YELLOW }}
+      style={{ background: "rgba(250,204,21,0.14)", color: "var(--accent-ink)" }}
     >
       {label}
     </span>
@@ -50,17 +50,17 @@ export function FeaturedArticleCard({ article }: { article: NewsArticle }) {
       <div className="p-5">
         <div className="flex flex-wrap items-center gap-2">
           <CategoryTag label={article.categoryLabel} />
-          <span className="text-[11px] font-bold text-gray-500">
+          <span className="text-[11px] font-bold text-[color:var(--ink-4)]">
             {formatPublishedDate(article.publishedAt)}
           </span>
         </div>
-        <h3 className="mt-3 text-[20px] font-black leading-snug text-white sm:text-[24px]">
+        <h3 className="mt-3 text-[20px] font-black leading-snug text-[color:var(--ink)] sm:text-[24px]">
           <Link href={`/news/${article.id}`} className="hover:underline">
             {article.title}
           </Link>
         </h3>
         {article.summary && (
-          <p className="mt-2 line-clamp-3 text-[13px] leading-6 text-gray-400">{article.summary}</p>
+          <p className="mt-2 line-clamp-3 text-[13px] leading-6 text-[color:var(--ink-3)]">{article.summary}</p>
         )}
         <Link
           href={`/news/${article.id}`}
@@ -91,11 +91,11 @@ export function CompactArticleRow({ article }: { article: NewsArticle }) {
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <CategoryTag label={article.categoryLabel} />
-            <span className="text-[10px] font-bold text-gray-500">
+            <span className="text-[10px] font-bold text-[color:var(--ink-4)]">
               {formatPublishedDate(article.publishedAt)}
             </span>
           </div>
-          <h3 className="mt-1.5 line-clamp-2 text-[13px] font-black leading-snug text-white">
+          <h3 className="mt-1.5 line-clamp-2 text-[13px] font-black leading-snug text-[color:var(--ink)]">
             {article.title}
           </h3>
         </div>
@@ -125,22 +125,22 @@ export function ArticleCard({ article }: { article: NewsArticle }) {
       <div className="flex flex-1 flex-col p-4">
         <div className="flex flex-wrap items-center gap-2">
           <CategoryTag label={article.categoryLabel} />
-          <span className="text-[11px] font-bold text-gray-500">
+          <span className="text-[11px] font-bold text-[color:var(--ink-4)]">
             {formatPublishedDate(article.publishedAt)}
           </span>
         </div>
-        <h3 className="mt-2 line-clamp-2 text-[15px] font-black leading-snug text-white">
+        <h3 className="mt-2 line-clamp-2 text-[15px] font-black leading-snug text-[color:var(--ink)]">
           <Link href={`/news/${article.id}`} className="hover:underline">
             {article.title}
           </Link>
         </h3>
         {article.summary && (
-          <p className="mt-2 line-clamp-2 text-[12px] leading-6 text-gray-400">{article.summary}</p>
+          <p className="mt-2 line-clamp-2 text-[12px] leading-6 text-[color:var(--ink-3)]">{article.summary}</p>
         )}
         <Link
           href={`/news/${article.id}`}
           className="mt-auto pt-3 text-[12px] font-black"
-          style={{ color: YELLOW }}
+          style={{ color: "var(--accent-ink)" }}
         >
           続きを読む →
         </Link>
@@ -181,19 +181,19 @@ export function TournamentCard({ item }: { item: TournamentItem }) {
         <dl className="space-y-1.5">
           {rows.map((row) => (
             <div key={row.label} className="flex gap-3 text-[12px]">
-              <dt className="w-[80px] shrink-0 font-bold text-gray-500">{row.label}</dt>
-              <dd className="min-w-0 flex-1 text-gray-200">{row.value}</dd>
+              <dt className="w-[80px] shrink-0 font-bold text-[color:var(--ink-4)]">{row.label}</dt>
+              <dd className="min-w-0 flex-1 text-[color:var(--ink-1)]">{row.value}</dd>
             </div>
           ))}
         </dl>
         {item.summary && (
-          <p className="mt-3 mb-4 line-clamp-2 text-[12px] leading-6 text-gray-400">{item.summary}</p>
+          <p className="mt-3 mb-4 line-clamp-2 text-[12px] leading-6 text-[color:var(--ink-3)]">{item.summary}</p>
         )}
         {/* 概要の行数が違ってもボタンの高さが揃うよう、mt-auto で下端に寄せる。
             インラインの marginTop を書くと mt-auto が上書きされるので指定しない。 */}
         <Link
           href={`/events/${item.id}`}
-          className="mt-auto inline-flex min-h-11 items-center justify-center rounded-full border px-5 text-[13px] font-black text-white transition-colors hover:bg-white/5"
+          className="mt-auto inline-flex min-h-11 items-center justify-center rounded-full border px-5 text-[13px] font-black text-[color:var(--ink)] transition-colors hover:bg-[color:rgba(var(--overlay-rgb),0.05)]"
           style={{ borderColor: "rgba(250,204,21,0.45)" }}
         >
           大会情報を見る
@@ -208,9 +208,9 @@ export function EmptyNotice({ message }: { message: string }) {
   return (
     <div
       className="rounded-[6px] border border-dashed px-6 py-12 text-center"
-      style={{ borderColor: "rgba(255,255,255,0.16)" }}
+      style={{ borderColor: "rgba(var(--overlay-rgb),0.16)" }}
     >
-      <p className="text-[13px] font-bold text-gray-500">{message}</p>
+      <p className="text-[13px] font-bold text-[color:var(--ink-4)]">{message}</p>
     </div>
   );
 }

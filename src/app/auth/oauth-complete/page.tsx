@@ -80,10 +80,10 @@ export default function OAuthCompletePage() {
   return (
     <div
       className="flex min-h-[100dvh] items-center justify-center"
-      style={{ background: "#0B0E11", color: INK }}
+      style={{ background: "var(--canvas)", color: INK }}
     >
       <div className="flex flex-col items-center gap-4">
-        <div className="h-8 w-8 animate-spin rounded-full border-2 border-white/20 border-t-yellow-400" />
+        <div className="h-8 w-8 animate-spin rounded-full border-2 border-[color:rgba(var(--overlay-rgb),0.2)] border-t-yellow-400" />
         <p className="text-[13px] font-bold opacity-70">{message}</p>
       </div>
     </div>

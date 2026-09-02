@@ -471,15 +471,15 @@ export default function AdminDashboardPage() {
       {dashboardErrors.length > 0 && (
         <div
           role="alert"
-          className="mb-6 flex flex-col gap-3 rounded-[4px] border border-[#F87171] bg-[#2A1518] px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+          className="mb-6 flex flex-col gap-3 rounded-[4px] border border-[color:var(--danger-ink)] bg-[color:var(--tone-danger-bg)] px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
         >
           <div>
-            <p className="text-[13px] font-bold text-[#FCA5A5]">
+            <p className="text-[13px] font-bold text-[color:var(--tone-danger-ink)]">
               {dashboardErrors.length === DASHBOARD_SOURCE_KEYS.length
                 ? "ダッシュボードのデータを取得できませんでした"
                 : "一部のデータを取得できませんでした"}
             </p>
-            <p className="mt-1 text-[12px] text-[#D1D5DB]">
+            <p className="mt-1 text-[12px] text-[color:var(--ink-2)]">
               取得失敗：
               {dashboardErrors.map((key) => DASHBOARD_SOURCE_LABELS[key]).join("、")}
             </p>
@@ -497,15 +497,15 @@ export default function AdminDashboardPage() {
 
       <section
         data-dashboard-region="actionable-queue"
-        className="mb-6 border border-[#303641] bg-[#111418]"
+        className="mb-6 border border-[color:var(--line-strong)] bg-[color:var(--surface-1)]"
       >
-        <div className="border-b border-[#303641] px-4 py-3">
+        <div className="border-b border-[color:var(--line-strong)] px-4 py-3">
           <SectionHeader
             title="承認キュー"
             description="未処理の申請を優先度順に確認します"
           />
         </div>
-        <div className="grid sm:grid-cols-3 sm:divide-x sm:divide-[#303641]">
+        <div className="grid sm:grid-cols-3 sm:divide-x sm:divide-[color:var(--line-strong)]">
         <StatCard
           label="プロモ 承認待ち"
           value={pendingPromoSummary.label}
@@ -543,7 +543,7 @@ export default function AdminDashboardPage() {
           title="本日の稼働"
           description="現在の稼働と、本日発生したポイントの動き"
         />
-        <div className="grid border-y border-[#303641] sm:grid-cols-2 lg:grid-cols-4 lg:divide-x lg:divide-[#303641]">
+        <div className="grid border-y border-[color:var(--line-strong)] sm:grid-cols-2 lg:grid-cols-4 lg:divide-x lg:divide-[color:var(--line-strong)]">
           <LiveMetric
             label="稼働中"
             value={runningSessions.length}
@@ -586,19 +586,19 @@ export default function AdminDashboardPage() {
         description="申込者・承認状況・現在利用中・利用予定をプロモ単位で確認できます"
       />
       {initialLoading ? (
-        <div className="mb-8 rounded-[4px] border border-[#374151] px-4 py-10 text-center text-[13px] text-[var(--admin-text-muted)]">
+        <div className="mb-8 rounded-[4px] border border-[color:var(--surface-5)] px-4 py-10 text-center text-[13px] text-[var(--admin-text-muted)]">
           プロモ申込状況を集計中...
         </div>
       ) : sourceFailed("promos") ? (
         <UnavailablePanel label="プロモ申込状況" />
       ) : promotionSummaries.length === 0 ? (
-        <div className="mb-8 rounded-[4px] border border-[#374151] px-4 py-10 text-center text-[13px] text-[var(--admin-text-muted)]">
+        <div className="mb-8 rounded-[4px] border border-[color:var(--surface-5)] px-4 py-10 text-center text-[13px] text-[var(--admin-text-muted)]">
           登録済みのプロモーションはありません
         </div>
       ) : (
         <div
           data-ui="promotion-summary-surface"
-          className="mb-8 border border-[#303641] bg-[#111418] px-4"
+          className="mb-8 border border-[color:var(--line-strong)] bg-[color:var(--surface-1)] px-4"
         >
           {promotionSummaries.map((promotion) => (
             <PromotionSummaryCard
@@ -615,7 +615,7 @@ export default function AdminDashboardPage() {
 
       <SectionHeader title="最近の登録プレイヤー" description="直近5件" />
       {initialLoading ? (
-        <div className="mb-8 rounded-[4px] border border-[#374151] px-4 py-10 text-center text-[13px] text-[var(--admin-text-muted)]">
+        <div className="mb-8 rounded-[4px] border border-[color:var(--surface-5)] px-4 py-10 text-center text-[13px] text-[var(--admin-text-muted)]">
           登録プレイヤーを読み込み中...
         </div>
       ) : sourceFailed("players") ? (
@@ -635,7 +635,7 @@ export default function AdminDashboardPage() {
             {recentPlayers.length === 0 && <EmptyRow colSpan={5} />}
             {recentPlayers.map((player) => (
               <TR key={player.id}>
-                <TD className="font-bold text-[#E5E7EB]">{player.screenName}</TD>
+                <TD className="font-bold text-[color:var(--ink-1)]">{player.screenName}</TD>
                 <TD>{player.realNameAlpha}</TD>
                 <TD>
                   <StageTag stage={player.registrationStage as RegistrationStage} />
@@ -711,7 +711,7 @@ export default function AdminDashboardPage() {
         }
       >
         {approvalTarget?.kind === "promo" ? (
-          <div className="space-y-3 rounded-[3px] border border-[#374151] p-4">
+          <div className="space-y-3 rounded-[3px] border border-[color:var(--surface-5)] p-4">
             <ConfirmRow label="プレイヤー" value={`${approvalTarget.row.player.screenName} / ${approvalTarget.row.player.realNameAlpha || "-"}`} />
             <ConfirmRow label="プロモーション" value={approvalTarget.row.promotionTitle} />
             <ConfirmRow label="開催会場" value={approvalTarget.row.promotionVenue ?? "会場未設定"} />
@@ -721,7 +721,7 @@ export default function AdminDashboardPage() {
             />
           </div>
         ) : approvalTarget?.kind === "point" ? (
-          <div className="space-y-3 rounded-[3px] border border-[#374151] p-4">
+          <div className="space-y-3 rounded-[3px] border border-[color:var(--surface-5)] p-4">
             <ConfirmRow label="プレイヤー" value={approvalTarget.row.playerName} />
             <ConfirmRow label="店舗" value={approvalTarget.row.roomName ?? "-"} />
             <ConfirmRow label="種別" value={pointTypeLabel(approvalTarget.row.entryType)} />
@@ -732,7 +732,7 @@ export default function AdminDashboardPage() {
             />
           </div>
         ) : null}
-        <p className="mt-4 text-[12px] leading-5 text-[#FBBF24]">
+        <p className="mt-4 text-[12px] leading-5 text-[color:var(--tone-warning-ink)]">
           承認すると即時反映されます。内容を確認してから実行してください。
         </p>
       </Modal>
@@ -746,7 +746,7 @@ export default function AdminDashboardPage() {
           <>
             <Link
               href="/admin/promo-applications"
-              className="whitespace-nowrap text-[13px] font-bold text-[#93B5FF] hover:underline"
+              className="whitespace-nowrap text-[13px] font-bold text-[color:var(--info-ink)] hover:underline"
             >
               プロモ申込承認画面へ →
             </Link>
@@ -790,12 +790,12 @@ function PromotionSummaryCard({
   onOpen: (filter: PromoParticipantFilter) => void;
 }) {
   const metrics = [
-    { filter: "all", label: "申込者", value: promotion.totalCount, color: "text-[#E5E7EB]" },
-    { filter: "pending", label: "承認待ち", value: promotion.pendingCount, color: "text-[#FBBF24]" },
-    { filter: "approved", label: "累計承認", value: promotion.approvedCount, color: "text-[#93B5FF]" },
-    { filter: "current", label: "現在利用中", value: promotion.currentCount, color: "text-[#4ADE80]" },
+    { filter: "all", label: "申込者", value: promotion.totalCount, color: "text-[color:var(--ink-1)]" },
+    { filter: "pending", label: "承認待ち", value: promotion.pendingCount, color: "text-[color:var(--tone-warning-ink)]" },
+    { filter: "approved", label: "累計承認", value: promotion.approvedCount, color: "text-[color:var(--info-ink)]" },
+    { filter: "current", label: "現在利用中", value: promotion.currentCount, color: "text-[color:var(--success-ink)]" },
     { filter: "upcoming", label: "利用予定", value: promotion.upcomingCount, color: "text-[#60A5FA]" },
-    { filter: "completed", label: "終了済み", value: promotion.completedCount, color: "text-[#9CA3AF]" },
+    { filter: "completed", label: "終了済み", value: promotion.completedCount, color: "text-[color:var(--ink-3)]" },
   ] satisfies Array<{
     filter: PromoParticipantFilter;
     label: string;
@@ -806,21 +806,21 @@ function PromotionSummaryCard({
   return (
     <section
       data-testid="promotion-summary-card"
-      className="w-full border-b border-[#303641] py-5 last:border-b-0"
+      className="w-full border-b border-[color:var(--line-strong)] py-5 last:border-b-0"
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
-          <h3 className="break-words text-[16px] font-bold leading-6 text-[#E5E7EB]">
+          <h3 className="break-words text-[16px] font-bold leading-6 text-[color:var(--ink-1)]">
             {promotion.title}
           </h3>
-          <p className="mt-1 break-words text-[11px] font-bold leading-5 text-[#93B5FF]">
+          <p className="mt-1 break-words text-[11px] font-bold leading-5 text-[color:var(--info-ink)]">
             会場：{promotion.venue}
           </p>
         </div>
         {promotionContentStatusTag(promotion.contentStatus)}
       </div>
       {promotion.summary && (
-        <p className="mt-2 break-words text-[12px] leading-5 text-[#9CA3AF]">
+        <p className="mt-2 break-words text-[12px] leading-5 text-[color:var(--ink-3)]">
           {promotion.summary}
         </p>
       )}
@@ -830,7 +830,7 @@ function PromotionSummaryCard({
           〜{promotion.displayEnd ? formatJstDate(promotion.displayEnd) : "-"}
         </p>
       )}
-      <div className="mt-4 grid grid-cols-2 border-y border-[#303641] sm:grid-cols-3">
+      <div className="mt-4 grid grid-cols-2 border-y border-[color:var(--line-strong)] sm:grid-cols-3">
         {metrics.map((metric) => (
           <button
             key={metric.label}
@@ -840,7 +840,7 @@ function PromotionSummaryCard({
             aria-haspopup="dialog"
             aria-label={`${promotion.title}の${metric.label}${metric.value}人を表示`}
             onClick={() => onOpen(metric.filter)}
-            className="min-h-11 whitespace-normal border-b border-r border-[#303641] px-3 py-2.5 text-left transition-colors hover:bg-[#1A1D24] focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[#FACC15]"
+            className="min-h-11 whitespace-normal border-b border-r border-[color:var(--line-strong)] px-3 py-2.5 text-left transition-colors hover:bg-[color:var(--surface-3)] focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[color:var(--accent)]"
           >
             <div className="text-[10px] font-bold text-[var(--admin-text-muted)]">{metric.label}</div>
             <div className={`mt-0.5 text-[20px] font-bold tabular-nums ${metric.color}`}>
@@ -856,16 +856,16 @@ function PromotionSummaryCard({
           type="button"
           aria-haspopup="dialog"
           onClick={() => onOpen("all")}
-          className="whitespace-nowrap text-[11px] font-bold text-[var(--admin-text-muted)] transition-colors hover:text-[#E5E7EB]"
+          className="whitespace-nowrap text-[11px] font-bold text-[var(--admin-text-muted)] transition-colors hover:text-[color:var(--ink-1)]"
         >
           全参加者一覧を見る →
         </button>
         {promotion.promotionId && (
           <>
-            <span className="text-[#374151]">|</span>
+            <span className="text-[color:var(--surface-5)]">|</span>
             <Link
               href={`/admin/content/${promotion.promotionId}/report`}
-              className="whitespace-nowrap text-[11px] font-bold text-[#ff007f] transition-colors hover:text-[#ff3399]"
+              className="whitespace-nowrap text-[11px] font-bold text-[color:var(--pink-ink)] transition-colors hover:text-[#ff3399]"
             >
               稼働レポートを見る →
             </Link>
@@ -929,28 +929,28 @@ function PromotionParticipantList({
 
   return (
     <div className="space-y-5">
-      <section className="border border-[#303641] bg-[#111418] p-4">
+      <section className="border border-[color:var(--line-strong)] bg-[color:var(--surface-1)] p-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <div className="text-[11px] font-bold text-[#93B5FF]">会場：{promotion.venue}</div>
+            <div className="text-[11px] font-bold text-[color:var(--info-ink)]">会場：{promotion.venue}</div>
             {promotion.summary && (
-              <p className="mt-2 max-w-3xl break-words text-[12px] leading-5 text-[#9CA3AF]">
+              <p className="mt-2 max-w-3xl break-words text-[12px] leading-5 text-[color:var(--ink-3)]">
                 {promotion.summary}
               </p>
             )}
           </div>
           {promotionContentStatusTag(promotion.contentStatus)}
         </div>
-        <div className="mt-4 grid grid-cols-2 border-y border-[#303641] sm:grid-cols-3 lg:grid-cols-6">
+        <div className="mt-4 grid grid-cols-2 border-y border-[color:var(--line-strong)] sm:grid-cols-3 lg:grid-cols-6">
           {[
-            ["申込者", promotion.totalCount, "text-[#E5E7EB]"],
-            ["承認待ち", promotion.pendingCount, "text-[#FBBF24]"],
-            ["累計承認", promotion.approvedCount, "text-[#93B5FF]"],
-            ["現在利用中", promotion.currentCount, "text-[#4ADE80]"],
+            ["申込者", promotion.totalCount, "text-[color:var(--ink-1)]"],
+            ["承認待ち", promotion.pendingCount, "text-[color:var(--tone-warning-ink)]"],
+            ["累計承認", promotion.approvedCount, "text-[color:var(--info-ink)]"],
+            ["現在利用中", promotion.currentCount, "text-[color:var(--success-ink)]"],
             ["利用予定", promotion.upcomingCount, "text-[#60A5FA]"],
-            ["終了済み", promotion.completedCount, "text-[#9CA3AF]"],
+            ["終了済み", promotion.completedCount, "text-[color:var(--ink-3)]"],
           ].map(([label, value, color]) => (
-            <div key={String(label)} className="border-b border-r border-[#303641] px-3 py-2">
+            <div key={String(label)} className="border-b border-r border-[color:var(--line-strong)] px-3 py-2">
               <div className="text-[10px] font-bold text-[var(--admin-text-muted)]">{label}</div>
               <div className={`mt-1 text-[18px] font-bold tabular-nums ${color}`}>
                 {Number(value).toLocaleString()}人
@@ -995,7 +995,7 @@ function PromotionParticipantList({
           {filteredApplications.map((application) => (
             <TR key={application.id}>
               <TD>
-                <div className="font-bold text-[#E5E7EB]">
+                <div className="font-bold text-[color:var(--ink-1)]">
                   {application.player.screenName}
                 </div>
                 <div>{application.player.realNameAlpha || "-"}</div>
@@ -1005,7 +1005,7 @@ function PromotionParticipantList({
               </TD>
               <TD>{promoStatusTag(application.adminStatus)}</TD>
               <TD>{promoVisitPhaseTag(application, todayKey)}</TD>
-              <TD className="max-w-[240px] font-bold text-[#E5E7EB]">
+              <TD className="max-w-[240px] font-bold text-[color:var(--ink-1)]">
                 {application.promotionVenue ?? promotion.venue}
               </TD>
               <TD className="whitespace-nowrap">
@@ -1079,7 +1079,7 @@ function DashboardDetail({
             return (
               <TR key={player.id}>
                 <TD>
-                  <div className="font-bold text-[#E5E7EB]">{player.screenName}</div>
+                  <div className="font-bold text-[color:var(--ink-1)]">{player.screenName}</div>
                   <div>{player.realNameAlpha || "-"}</div>
                   <div className="text-[11px] text-[var(--admin-text-muted)]">{player.email}</div>
                 </TD>
@@ -1095,7 +1095,7 @@ function DashboardDetail({
                     </div>
                   )}
                 </TD>
-                <TD className="whitespace-nowrap font-bold tabular-nums text-[#E5E7EB]">
+                <TD className="whitespace-nowrap font-bold tabular-nums text-[color:var(--ink-1)]">
                   {player.balance.toLocaleString()}pt
                 </TD>
                 <TD className="tabular-nums">{player.exchangeHistoryCount}件</TD>
@@ -1132,12 +1132,12 @@ function DashboardDetail({
           {runningSessions.map((session) => (
             <TR key={session.id}>
               <TD>
-                <div className="font-bold text-[#E5E7EB]">{session.player.screenName}</div>
+                <div className="font-bold text-[color:var(--ink-1)]">{session.player.screenName}</div>
                 <div>{session.player.realNameAlpha || "-"}</div>
                 <div className="text-[11px] text-[var(--admin-text-muted)]">{session.player.email}</div>
               </TD>
               <TD>
-                <div className="font-bold text-[#E5E7EB]">{session.room.name}</div>
+                <div className="font-bold text-[color:var(--ink-1)]">{session.room.name}</div>
                 <div className="text-[11px] text-[var(--admin-text-muted)]">
                   {session.table?.name ?? "テーブル未設定"}
                 </div>
@@ -1146,7 +1146,7 @@ function DashboardDetail({
                 {session.seatNo ? `#${session.seatNo}` : "-"}
               </TD>
               <TD>
-                <div className="font-bold text-[#E5E7EB]">{session.rateLabel ?? "-"}</div>
+                <div className="font-bold text-[color:var(--ink-1)]">{session.rateLabel ?? "-"}</div>
                 <div className="text-[11px] text-[var(--admin-text-muted)]">
                   {session.rateAmountMinor?.toLocaleString() ?? "-"} {session.currencyCode ?? ""}
                 </div>
@@ -1157,7 +1157,7 @@ function DashboardDetail({
                 </StatusTag>
               </TD>
               <TD className="whitespace-nowrap">{formatJst(session.startedAt)}</TD>
-              <TD className="whitespace-nowrap font-bold text-[#E5E7EB]">
+              <TD className="whitespace-nowrap font-bold text-[color:var(--ink-1)]">
                 {formatElapsed(session.startedAt, now)}
               </TD>
               <TD className="text-right">
@@ -1193,7 +1193,7 @@ function DashboardDetail({
           {sessionCorrections.map((request) => (
             <TR key={request.id}>
               <TD>
-                <div className="font-bold text-[#E5E7EB]">
+                <div className="font-bold text-[color:var(--ink-1)]">
                   {request.player.screenName}
                 </div>
                 <div>{request.player.realNameAlpha || "-"}</div>
@@ -1202,7 +1202,7 @@ function DashboardDetail({
                 </div>
               </TD>
               <TD>
-                <div className="font-bold text-[#E5E7EB]">{request.room.name}</div>
+                <div className="font-bold text-[color:var(--ink-1)]">{request.room.name}</div>
                 <div className="text-[11px] text-[var(--admin-text-muted)]">
                   {request.table?.name ?? "テーブル未設定"}
                   {request.seatNo ? ` / 席 #${request.seatNo}` : ""}
@@ -1213,18 +1213,18 @@ function DashboardDetail({
                 <div className="whitespace-nowrap">
                   終了 {request.currentEndedAt ? formatJst(request.currentEndedAt) : "-"}
                 </div>
-                <div className="mt-1 font-bold tabular-nums text-[#E5E7EB]">
+                <div className="mt-1 font-bold tabular-nums text-[color:var(--ink-1)]">
                   稼働 {formatPlayMinutes(request.currentPlayMinutes)}
                 </div>
               </TD>
               <TD>
-                <div className="whitespace-nowrap font-bold text-[#FBBF24]">
+                <div className="whitespace-nowrap font-bold text-[color:var(--tone-warning-ink)]">
                   終了 {formatJst(request.requestedEndedAt)}
                 </div>
-                <div className="mt-1 font-bold tabular-nums text-[#E5E7EB]">
+                <div className="mt-1 font-bold tabular-nums text-[color:var(--ink-1)]">
                   稼働 {formatPlayMinutes(request.requestedPlayMinutes)}
                 </div>
-                <div className="text-[11px] font-bold text-[#FBBF24]">
+                <div className="text-[11px] font-bold text-[color:var(--tone-warning-ink)]">
                   {formatPlayDifference(request.playMinutesDifference)}
                 </div>
               </TD>
@@ -1277,15 +1277,15 @@ function DashboardDetail({
             <TR key={purchase.id}>
               <TD className="whitespace-nowrap">{formatJst(toIso(purchase.purchasedAt))}</TD>
               <TD>
-                <div className="font-bold text-[#E5E7EB]">{purchase.player.screenName}</div>
+                <div className="font-bold text-[color:var(--ink-1)]">{purchase.player.screenName}</div>
                 <div className="text-[11px] text-[var(--admin-text-muted)]">{purchase.player.email}</div>
               </TD>
               <TD>{purchase.room.name}</TD>
               <TD>
-                <div className="font-bold text-[#E5E7EB]">{purchase.productName}</div>
+                <div className="font-bold text-[color:var(--ink-1)]">{purchase.productName}</div>
                 <div className="text-[11px] text-[var(--admin-text-muted)]">{purchase.productCategory}</div>
               </TD>
-              <TD className="text-right font-bold tabular-nums text-[#E5E7EB]">
+              <TD className="text-right font-bold tabular-nums text-[color:var(--ink-1)]">
                 {purchase.pointsUsed.toLocaleString()}pt
               </TD>
               <TD className="text-right">
@@ -1342,12 +1342,12 @@ function PromoDetailTable({
         {promos.map((promo) => (
           <TR key={promo.id}>
             <TD>
-              <div className="font-bold text-[#E5E7EB]">{promo.player.screenName}</div>
+              <div className="font-bold text-[color:var(--ink-1)]">{promo.player.screenName}</div>
               <div>{promo.player.realNameAlpha || "-"}</div>
               <div className="text-[11px] text-[var(--admin-text-muted)]">{promo.player.email}</div>
             </TD>
-            <TD className="font-bold text-[#E5E7EB]">{promo.promotionTitle}</TD>
-            <TD className="max-w-[240px] font-bold text-[#E5E7EB]">
+            <TD className="font-bold text-[color:var(--ink-1)]">{promo.promotionTitle}</TD>
+            <TD className="max-w-[240px] font-bold text-[color:var(--ink-1)]">
               {promo.promotionVenue ?? "会場未設定"}
             </TD>
             <TD className="whitespace-nowrap">
@@ -1410,16 +1410,16 @@ function PointDetailTable({
           return (
           <TR key={entry.id}>
             <TD>
-              <div className="font-bold text-[#E5E7EB]">{entry.playerName}</div>
+              <div className="font-bold text-[color:var(--ink-1)]">{entry.playerName}</div>
               <div className="text-[11px] text-[var(--admin-text-muted)]">{entry.playerEmail}</div>
             </TD>
             <TD>{entry.roomName ?? "-"}</TD>
             <TD>{pointTypeLabel(entry.entryType)}</TD>
-            <TD className="text-right font-bold tabular-nums text-[#E5E7EB]">
+            <TD className="text-right font-bold tabular-nums text-[color:var(--ink-1)]">
               {entry.pointsDelta.toLocaleString()}pt
             </TD>
             {showPromotionDetails && (
-              <TD className="text-right font-bold tabular-nums text-[#4ADE80]">
+              <TD className="text-right font-bold tabular-nums text-[color:var(--success-ink)]">
                 {entry.currentBalance.toLocaleString()}pt
               </TD>
             )}
@@ -1427,8 +1427,8 @@ function PointDetailTable({
               <TD>
                 {promotion ? (
                   <>
-                    <div className="font-bold text-[#E5E7EB]">{promotion.promotionTitle}</div>
-                    <div className="mt-1 whitespace-nowrap text-[11px] text-[#FBBF24]">
+                    <div className="font-bold text-[color:var(--ink-1)]">{promotion.promotionTitle}</div>
+                    <div className="mt-1 whitespace-nowrap text-[11px] text-[color:var(--tone-warning-ink)]">
                       〜 {formatJstDate(promotion.visitEndDate)}
                     </div>
                   </>
@@ -1470,7 +1470,7 @@ function ConfirmRow({
   return (
     <div className="grid grid-cols-[112px_minmax(0,1fr)] gap-3">
       <div className="text-[12px] font-bold text-[var(--admin-text-muted)]">{label}</div>
-      <div className={`break-words font-bold ${accent ? "text-[#4ADE80]" : "text-[#E5E7EB]"}`}>
+      <div className={`break-words font-bold ${accent ? "text-[color:var(--success-ink)]" : "text-[color:var(--ink-1)]"}`}>
         {value}
       </div>
     </div>
@@ -1481,7 +1481,7 @@ function PlayerDetailLink({ playerId }: { playerId: string }) {
   return (
     <Link
       href={`/admin/players/${playerId}`}
-      className="whitespace-nowrap text-[13px] font-bold text-[#93B5FF] hover:underline"
+      className="whitespace-nowrap text-[13px] font-bold text-[color:var(--info-ink)] hover:underline"
     >
       詳細 →
     </Link>
@@ -1490,7 +1490,7 @@ function PlayerDetailLink({ playerId }: { playerId: string }) {
 
 function UnavailablePanel({ label }: { label: string }) {
   return (
-    <div className="mb-8 rounded-[4px] border border-[#F87171] px-4 py-10 text-center text-[13px] text-[#FCA5A5]">
+    <div className="mb-8 rounded-[4px] border border-[color:var(--danger-ink)] px-4 py-10 text-center text-[13px] text-[color:var(--tone-danger-ink)]">
       {label}を取得できませんでした。上部の「再試行」から再取得してください。
     </div>
   );
@@ -1517,14 +1517,14 @@ function StatCard({
 }) {
   const color =
     tone === "info"
-      ? "text-[#93B5FF]"
+      ? "text-[color:var(--info-ink)]"
       : tone === "warning"
-        ? "text-[#FBBF24]"
+        ? "text-[color:var(--tone-warning-ink)]"
         : tone === "danger"
           ? "text-[var(--admin-accent-text)]"
           : tone === "success"
-            ? "text-[#4ADE80]"
-            : "text-[#9CA3AF]";
+            ? "text-[color:var(--success-ink)]"
+            : "text-[color:var(--ink-3)]";
 
   return (
     <button
@@ -1532,15 +1532,15 @@ function StatCard({
       onClick={onClick}
       aria-haspopup="dialog"
       data-primary-metric={primaryMetric}
-      className="group min-h-[104px] border-b border-[#303641] bg-transparent p-4 text-left transition-colors last:border-b-0 hover:bg-[#1A1D24] focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[#FACC15] sm:border-b-0"
+      className="group min-h-[104px] border-b border-[color:var(--line-strong)] bg-transparent p-4 text-left transition-colors last:border-b-0 hover:bg-[color:var(--surface-3)] focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[color:var(--accent)] sm:border-b-0"
     >
-      <div className="text-[11px] font-bold text-[#9CA3AF]">{label}</div>
+      <div className="text-[11px] font-bold text-[color:var(--ink-3)]">{label}</div>
       <div
         className={`mt-1 font-bold tabular-nums ${
           pending
-            ? "text-[16px] text-[#9CA3AF]"
+            ? "text-[16px] text-[color:var(--ink-3)]"
             : unavailable
-              ? "text-[16px] text-[#FCA5A5]"
+              ? "text-[16px] text-[color:var(--tone-danger-ink)]"
               : `text-[28px] ${color}`
         }`}
       >
@@ -1555,7 +1555,7 @@ function StatCard({
           <span className="ml-1 text-[11px] text-[var(--admin-text-muted)]">{suffix}</span>
         )}
       </div>
-      <div className="mt-2 text-[10px] font-bold text-[var(--admin-text-muted)] transition-colors group-hover:text-[#E5E7EB]">
+      <div className="mt-2 text-[10px] font-bold text-[var(--admin-text-muted)] transition-colors group-hover:text-[color:var(--ink-1)]">
         {pending
           ? "データ取得中"
           : unavailable
@@ -1586,10 +1586,10 @@ function LiveMetric({
       type="button"
       aria-haspopup="dialog"
       onClick={onClick}
-      className="flex min-h-[72px] items-center justify-between gap-3 border-b border-[#303641] px-4 py-3 text-left transition-colors last:border-b-0 hover:bg-[#111418] focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[#FACC15] lg:border-b-0"
+      className="flex min-h-[72px] items-center justify-between gap-3 border-b border-[color:var(--line-strong)] px-4 py-3 text-left transition-colors last:border-b-0 hover:bg-[color:var(--surface-1)] focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[color:var(--accent)] lg:border-b-0"
     >
       <span className="text-[12px] font-bold text-[var(--admin-text-muted)]">{label}</span>
-      <span className="whitespace-nowrap text-[20px] font-bold tabular-nums text-[#E5E7EB]">
+      <span className="whitespace-nowrap text-[20px] font-bold tabular-nums text-[color:var(--ink-1)]">
         {pending ? "読込中" : unavailable ? "取得失敗" : value.toLocaleString()}
         {!pending && !unavailable && (
           <span className="ml-1 text-[11px] text-[var(--admin-text-muted)]">{suffix}</span>

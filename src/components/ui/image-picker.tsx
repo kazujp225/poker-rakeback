@@ -131,8 +131,8 @@ export function ImagePicker({
         onDrop={handleDrop}
         className={`block cursor-pointer overflow-hidden rounded-[3px] border-2 border-dashed transition-colors ${
           dragActive
-            ? "border-[#FACC15] bg-[#FACC1512]"
-            : "border-[#374151] hover:border-[#6B7280]"
+            ? "border-[color:var(--accent)] bg-[color:color-mix(in_srgb,var(--accent)_7%,transparent)]"
+            : "border-[color:var(--surface-5)] hover:border-[color:var(--ink-4)]"
         } ${busy ? "pointer-events-none opacity-50" : ""}`}
       >
         <input
@@ -149,29 +149,29 @@ export function ImagePicker({
           <div>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={previewUrl} alt={label} className={`${height} w-full object-cover`} />
-            <div className="flex items-center justify-between gap-3 bg-[#16191F] px-4 py-3">
+            <div className="flex items-center justify-between gap-3 bg-[color:var(--surface-4)] px-4 py-3">
               <div className="min-w-0">
-                <div className="text-[13px] font-bold text-[#E5E7EB]">
+                <div className="text-[13px] font-bold text-[color:var(--ink-1)]">
                   {uploading ? "アップロード中..." : "画像を差し替える"}
                 </div>
-                <div className="truncate text-[11px] text-[#6B7280]">
+                <div className="truncate text-[11px] text-[color:var(--ink-4)]">
                   {file
                     ? `${file.name} / ${(file.size / 1024 / 1024).toFixed(1)}MB`
                     : "保存済みの画像"}
                 </div>
               </div>
-              <span className="whitespace-nowrap text-[11px] font-bold text-[#93B5FF]">
+              <span className="whitespace-nowrap text-[11px] font-bold text-[color:var(--info-ink)]">
                 選択 →
               </span>
             </div>
           </div>
         ) : (
           <div className="px-4 py-8 text-center">
-            <div className="text-3xl text-[#6B7280]">＋</div>
-            <div className="mt-2 text-[14px] font-bold text-[#E5E7EB]">
+            <div className="text-3xl text-[color:var(--ink-4)]">＋</div>
+            <div className="mt-2 text-[14px] font-bold text-[color:var(--ink-1)]">
               {uploading ? "アップロード中..." : "画像をドロップまたはクリックして選択"}
             </div>
-            <div className="mt-1 text-[11px] text-[#6B7280]">
+            <div className="mt-1 text-[11px] text-[color:var(--ink-4)]">
               {hint ?? "JPEG・PNG・WebP / 最大10MB"}
             </div>
           </div>
@@ -183,7 +183,7 @@ export function ImagePicker({
             type="button"
             disabled={busy}
             onClick={onRemove}
-            className="text-[12px] font-bold text-[#F87171] hover:underline disabled:opacity-40"
+            className="text-[12px] font-bold text-[color:var(--danger-ink)] hover:underline disabled:opacity-40"
           >
             画像を削除
           </button>

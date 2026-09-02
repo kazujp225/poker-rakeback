@@ -110,13 +110,13 @@ export default function AdminExchangeRatesPage() {
 
       <SectionHeader title="現行レート" />
       {isLoading ? (
-        <p className="text-[13px] text-[#6B7280] py-8 text-center">読み込み中...</p>
+        <p className="text-[13px] text-[color:var(--ink-4)] py-8 text-center">読み込み中...</p>
       ) : (
         <div className="grid gap-3 md:grid-cols-3 mb-8">
           {currentRates.map(({ country, rate }) => (
             <Card key={country.id}>
               <div className="flex items-center justify-between mb-2">
-                <h3 className="text-[16px] font-bold text-[#E5E7EB]">{country.name}</h3>
+                <h3 className="text-[16px] font-bold text-[color:var(--ink-1)]">{country.name}</h3>
                 <StatusTag tone="info">{country.currencyCode}</StatusTag>
               </div>
               {rate ? (
@@ -124,12 +124,12 @@ export default function AdminExchangeRatesPage() {
                   <p className="text-[24px] font-bold tabular-nums">
                     1 {country.currencyCode} = {rate.pointsPerCurrencyUnit}pt
                   </p>
-                  <p className="text-[12px] text-[#6B7280] mt-1">
+                  <p className="text-[12px] text-[color:var(--ink-4)] mt-1">
                     有効開始: {formatJst(new Date(rate.effectiveFrom).toISOString())}
                   </p>
                 </>
               ) : (
-                <p className="text-[14px] text-[#6B7280]">未設定</p>
+                <p className="text-[14px] text-[color:var(--ink-4)]">未設定</p>
               )}
             </Card>
           ))}
@@ -215,7 +215,7 @@ export default function AdminExchangeRatesPage() {
             disabled={isProcessing}
           />
         </FormRow>
-        <p className="text-[12px] text-[#6B7280]">
+        <p className="text-[12px] text-[color:var(--ink-4)]">
           新しいレートを設定すると、同じ国の現行レートは effective_to を現在時刻でクローズします。既存台帳は applied_exchange_rate にスナップ済なので影響しません。
         </p>
       </Modal>

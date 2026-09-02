@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { useSession } from "next-auth/react";
 import { requestPlayerPasswordReset } from "@/lib/actions/auth";
-import { BORDER, INK, PINK, headingEn, inputCls, DARK } from "@/lib/theme";
+import { BORDER, INK, PINK, headingEn, inputCls, DARK, ACCENT } from "@/lib/theme";
 import { toast } from "@/components/ui/toaster";
 import { useI18n } from "@/lib/i18n";
 
@@ -40,15 +40,15 @@ export default function PlayerChangePasswordPage() {
 
   if (status === "loading") {
     return (
-      <div className="min-h-screen flex items-center justify-center" style={{ background: "#0B0E11", color: INK }}>
-        <div className="animate-spin h-8 w-8 rounded-full border-4 border-t-transparent" style={{ borderColor: `${PINK} transparent transparent transparent` }} />
+      <div className="min-h-screen flex items-center justify-center" style={{ background: "var(--canvas)", color: INK }}>
+        <div className="animate-spin h-8 w-8 rounded-full border-4 border-t-transparent" style={{ borderColor: `${ACCENT} transparent transparent transparent` }} />
       </div>
     );
   }
 
   if (status !== "authenticated") {
     return (
-      <div className="min-h-screen px-4 py-16 text-center" style={{ background: "#0B0E11", color: INK }}>
+      <div className="min-h-screen px-4 py-16 text-center" style={{ background: "var(--canvas)", color: INK }}>
         <p className="text-[14px]">ログインが必要です。</p>
         <Link href="/login" className="mt-4 inline-block font-bold" style={{ color: PINK }}>
           ログイン画面へ
@@ -58,7 +58,7 @@ export default function PlayerChangePasswordPage() {
   }
 
   return (
-    <div className="min-h-screen px-4 py-10 max-w-2xl mx-auto" style={{ background: "#0B0E11", color: INK }}>
+    <div className="min-h-screen px-4 py-10 max-w-2xl mx-auto" style={{ background: "var(--canvas)", color: INK }}>
       <div className="mb-6">
         <Link href="/player/profile" className="text-[12px] font-bold opacity-60 hover:opacity-100 transition-opacity">
           ← マイページに戻る
@@ -78,11 +78,11 @@ export default function PlayerChangePasswordPage() {
         {sent ? (
           <div className="space-y-4">
             <div className="rounded border p-4" style={{ borderColor: `${BORDER}88`, background: "rgba(158,240,183,0.05)" }}>
-              <p className="text-[10px] font-black tracking-[0.18em] text-[#9EF0B7]">
+              <p className="text-[10px] font-black tracking-[0.18em] text-[color:var(--tone-success-ink)]">
                 VERIFICATION EMAIL SENT
               </p>
-              <h2 className="mt-1 text-[16px] font-black text-[#E5E7EB]">認証メールを送信しました</h2>
-              <p className="mt-2 text-[13px] font-bold text-[#93B5FF] break-all">{sentEmail}</p>
+              <h2 className="mt-1 text-[16px] font-black text-[color:var(--ink-1)]">認証メールを送信しました</h2>
+              <p className="mt-2 text-[13px] font-bold text-[color:var(--info-ink)] break-all">{sentEmail}</p>
               <p className="mt-3 text-[12px] leading-5 opacity-70">
                 メール内の【認証リンク】をタップして、新しいパスワードを設定してください。
               </p>
@@ -117,7 +117,7 @@ export default function PlayerChangePasswordPage() {
                 value={email}
                 disabled
                 className={inputCls + " opacity-70 cursor-not-allowed"}
-                style={{ borderColor: BORDER, background: "rgba(255,255,255,0.03)", color: INK }}
+                style={{ borderColor: BORDER, background: "rgba(var(--overlay-rgb),0.03)", color: INK }}
               />
               <p className="mt-1.5 text-[11px] opacity-50">
                 ※このアドレス宛にパスワード変更用のワンタイム認証メールが届きます。
@@ -128,7 +128,7 @@ export default function PlayerChangePasswordPage() {
               type="submit"
               disabled={loading}
               className="w-full min-h-12 rounded-full font-black text-[13px] transition-all disabled:opacity-50"
-              style={{ background: PINK, color: DARK }}
+              style={{ background: ACCENT, color: DARK }}
             >
               {loading ? "送信中..." : "認証メールを送信してパスワードを変更"}
             </button>

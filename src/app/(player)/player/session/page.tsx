@@ -8,7 +8,7 @@ import {
   getActiveSession,
   getPlayerSessionHistory,
 } from "@/lib/actions/sessions";
-import { INK, PINK, SURFACE_MUTED, headingEn, BORDER, DARK } from "@/lib/theme";
+import { INK, PINK, SURFACE_MUTED, headingEn, BORDER, DARK, ACCENT } from "@/lib/theme";
 import { LineContactCta } from "@/components/line-contact-cta";
 
 type ActiveSession = Awaited<ReturnType<typeof getActiveSession>>;
@@ -72,14 +72,14 @@ export default function SessionIndexPage() {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen px-4 py-10 flex justify-center items-center" style={{ background: "#0B0E11", color: INK }}>
-        <div className="animate-spin h-8 w-8 rounded-full border-4 border-t-transparent" style={{ borderColor: `${PINK} transparent transparent transparent` }} />
+      <div className="min-h-screen px-4 py-10 flex justify-center items-center" style={{ background: "var(--canvas)", color: INK }}>
+        <div className="animate-spin h-8 w-8 rounded-full border-4 border-t-transparent" style={{ borderColor: `${ACCENT} transparent transparent transparent` }} />
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen px-4 py-10 max-w-3xl mx-auto" style={{ background: "#0B0E11", color: INK }}>
+    <div className="min-h-screen w-full min-w-0 px-4 py-10 max-w-3xl mx-auto lg:max-w-none lg:px-6" style={{ background: "var(--canvas)", color: INK }}>
       {/* Header */}
       <div className="mb-8">
         <h1 className="text-[40px] md:text-[56px] leading-none" style={headingEn}>Session</h1>
@@ -95,7 +95,7 @@ export default function SessionIndexPage() {
           <div className="flex items-center justify-between mb-3">
             <span
               className="inline-block rounded-full px-3 py-1 text-[11px] font-black tracking-[0.18em]"
-              style={{ background: PINK, color: DARK }}
+              style={{ background: ACCENT, color: DARK }}
             >
               {active.status === "active" ? "ACTIVE" : "BREAK"}
             </span>
@@ -108,7 +108,7 @@ export default function SessionIndexPage() {
           <Link href="/player/session/active">
             <button
               className="rounded-full border-2 px-6 py-3 text-[14px] font-bold transition-opacity hover:opacity-80"
-              style={{ borderColor: BORDER, background: PINK, color: DARK }}
+              style={{ borderColor: BORDER, background: ACCENT, color: DARK }}
             >
               稼働画面へ
             </button>
@@ -129,7 +129,7 @@ export default function SessionIndexPage() {
         <Link href="/player/session/start">
           <button
             className="rounded-full border-2 px-6 py-3 text-[14px] font-bold transition-opacity hover:opacity-80 disabled:opacity-40"
-            style={{ borderColor: BORDER, background: PINK, color: DARK }}
+            style={{ borderColor: BORDER, background: ACCENT, color: DARK }}
             disabled={!!active}
           >
             新しい稼働を開始
@@ -150,7 +150,7 @@ export default function SessionIndexPage() {
           <p className="text-[14px] opacity-50">まだ稼働履歴がありません</p>
         </div>
       ) : (
-        <div className="space-y-3">
+        <div className="space-y-3 lg:grid lg:grid-cols-[repeat(auto-fit,minmax(420px,1fr))] lg:gap-3 lg:space-y-0">
           {history.map((s) => (
             <div
               key={s.id}

@@ -12,7 +12,7 @@ import {
   reportSeatConflict,
   type PlayerOccupiedSeat,
 } from "@/lib/actions/sessions";
-import { INK, PINK, headingEn, BORDER, inputCls, DARK } from "@/lib/theme";
+import { INK, PINK, headingEn, BORDER, inputCls, DARK, ACCENT } from "@/lib/theme";
 import { SeatMap } from "@/components/ui/seat-map";
 import { toast } from "@/components/ui/toaster";
 import { Modal } from "@/components/ui/modal";
@@ -193,15 +193,15 @@ export default function SessionStartPage() {
 
   if (status === "loading" || isLoadingRooms) {
     return (
-      <div className="min-h-screen px-4 py-10 flex justify-center items-center" style={{ background: "#0B0E11", color: INK }}>
-        <div className="animate-spin h-8 w-8 rounded-full border-4 border-t-transparent" style={{ borderColor: `${PINK} transparent transparent transparent` }} />
+      <div className="min-h-screen px-4 py-10 flex justify-center items-center" style={{ background: "var(--canvas)", color: INK }}>
+        <div className="animate-spin h-8 w-8 rounded-full border-4 border-t-transparent" style={{ borderColor: `${ACCENT} transparent transparent transparent` }} />
       </div>
     );
   }
 
   if (status !== "authenticated" || sessionData?.user?.role !== "player") {
     return (
-      <div className="min-h-screen px-4 py-10" style={{ background: "#0B0E11", color: INK }}>
+      <div className="min-h-screen px-4 py-10" style={{ background: "var(--canvas)", color: INK }}>
         <div className="rounded-[6px] border px-6 py-8" style={{ borderColor: BORDER, background: "transparent" }}>
           プレイヤーとしてログインしてください。
         </div>
@@ -211,7 +211,7 @@ export default function SessionStartPage() {
 
   if (rooms.length === 0 && !isLoadingRooms) {
     return (
-      <div className="min-h-screen px-4 py-10 max-w-3xl mx-auto" style={{ background: "#0B0E11", color: INK }}>
+      <div className="min-h-screen px-4 py-10 max-w-3xl mx-auto" style={{ background: "var(--canvas)", color: INK }}>
         <h1 className="text-[40px] md:text-[56px] leading-none mb-6" style={headingEn}>Start</h1>
         <div className="rounded-[6px] border px-6 py-5" style={{ borderColor: BORDER, background: "transparent" }}>
           <p className="text-[10px] font-black tracking-[0.18em] mb-1" style={{ color: PINK }}>WARNING</p>
@@ -285,7 +285,7 @@ export default function SessionStartPage() {
   }
 
   return (
-    <div className="min-h-screen px-4 py-10 max-w-3xl mx-auto" style={{ background: "#0B0E11", color: INK }}>
+    <div className="min-h-screen px-4 py-10 max-w-3xl mx-auto" style={{ background: "var(--canvas)", color: INK }}>
       <div className="mb-8">
         <h1 className="text-[40px] md:text-[56px] leading-none" style={headingEn}>Start</h1>
         <p className="text-[13px] mt-2 opacity-60">店舗・テーブル・席を選択</p>
@@ -297,7 +297,7 @@ export default function SessionStartPage() {
       >
         <form onSubmit={handleFormSubmit} className="space-y-5">
           {/* 適用する特典（このアプリで管理する稼働は特典稼働のみ） */}
-          <div className="rounded-[6px] border p-4" style={{ borderColor: `${BORDER}88`, background: "rgba(255,255,255,0.02)" }}>
+          <div className="rounded-[6px] border p-4" style={{ borderColor: `${BORDER}88`, background: "rgba(var(--overlay-rgb),0.02)" }}>
             <label className="text-[10px] font-black tracking-[0.18em] mb-2 block" style={{ color: PINK }}>
               適用する特典 <span className="text-[#c62828]">*</span>
             </label>
@@ -316,12 +316,12 @@ export default function SessionStartPage() {
                 ))}
               </select>
             ) : (
-              <p className="text-[12px] font-bold text-[#F87171]">
+              <p className="text-[12px] font-bold text-[color:var(--danger-ink)]">
                 現在、承認済みの適用中特典がありません。特典に申し込み・承認されると稼働を開始できます。
               </p>
             )}
             {promoLocksRoom && promoRooms[0] && (
-              <p className="mt-2 text-[11px] font-bold" style={{ color: "#9CA3AF" }}>
+              <p className="mt-2 text-[11px] font-bold" style={{ color: "var(--ink-3)" }}>
                 会場：{promoRooms[0].name}（{promoRooms[0].country?.name}）— 特典から自動選択
               </p>
             )}
@@ -459,7 +459,7 @@ export default function SessionStartPage() {
             type="submit"
             disabled={isSubmitting || !selectedRate}
             className="w-full rounded-full border-2 px-6 py-4 text-[15px] font-bold transition-opacity hover:opacity-80 disabled:opacity-50"
-            style={{ borderColor: BORDER, background: PINK, color: DARK }}
+            style={{ borderColor: BORDER, background: ACCENT, color: DARK }}
           >
             {isSubmitting ? "処理中..." : "稼働を開始する"}
           </button>
@@ -487,7 +487,7 @@ export default function SessionStartPage() {
             <button
               type="button"
               className="rounded-full border px-6 py-2.5 text-[13px] font-black disabled:opacity-50"
-              style={{ borderColor: BORDER, background: PINK, color: DARK }}
+              style={{ borderColor: BORDER, background: ACCENT, color: DARK }}
               onClick={executeStartSession}
               disabled={isSubmitting}
             >
@@ -497,20 +497,20 @@ export default function SessionStartPage() {
         }
       >
         <div className="space-y-4 text-[13px]">
-          <div className="rounded border p-3 space-y-1.5" style={{ borderColor: `${BORDER}66`, background: "rgba(255,255,255,0.02)" }}>
+          <div className="rounded border p-3 space-y-1.5" style={{ borderColor: `${BORDER}66`, background: "rgba(var(--overlay-rgb),0.02)" }}>
             <div className="flex justify-between text-[12px]">
               <span className="opacity-60">ポーカールーム:</span>
-              <span className="font-bold text-[#E5E7EB]">{selectedRoom?.name ?? "-"}</span>
+              <span className="font-bold text-[color:var(--ink-1)]">{selectedRoom?.name ?? "-"}</span>
             </div>
             <div className="flex justify-between text-[12px]">
               <span className="opacity-60">座席:</span>
-              <span className="font-bold text-[#E5E7EB]">
+              <span className="font-bold text-[color:var(--ink-1)]">
                 {selectedTable?.name ?? "-"} ／ 席 #{seatNo ?? "-"}
               </span>
             </div>
             <div className="flex justify-between text-[12px]">
               <span className="opacity-60">適用レート:</span>
-              <span className="font-bold text-[#93B5FF]">
+              <span className="font-bold text-[color:var(--info-ink)]">
                 {selectedRate?.label ?? "-"} ({selectedRate?.amountMinor.toLocaleString()} {selectedRate?.currencyCode})
               </span>
             </div>
@@ -519,7 +519,7 @@ export default function SessionStartPage() {
           <div className="border-t pt-3" style={{ borderColor: `${BORDER}44` }}>
             <div className="rounded border p-3 text-center" style={{ borderColor: `${BORDER}66`, background: "rgba(0,0,0,0.3)" }}>
               <div className="text-[10px] font-bold opacity-50">稼働開始時刻</div>
-              <div className="text-[22px] font-black text-[#93B5FF] tabular-nums mt-0.5">
+              <div className="text-[22px] font-black text-[color:var(--info-ink)] tabular-nums mt-0.5">
                 開始ボタンを押した時刻
               </div>
               <p className="mt-2 text-[11px] opacity-60">
@@ -550,7 +550,7 @@ export default function SessionStartPage() {
               <button
                 type="button"
                 className="rounded-full border px-5 py-2 text-[13px] font-bold"
-                style={{ borderColor: BORDER, background: PINK, color: DARK }}
+                style={{ borderColor: BORDER, background: ACCENT, color: DARK }}
                 onClick={() => router.push("/player/session/active")}
               >
                 自分の稼働を確認
@@ -570,7 +570,7 @@ export default function SessionStartPage() {
               <button
                 type="button"
                 className="rounded-full border px-5 py-2 text-[13px] font-bold disabled:opacity-50"
-                style={{ borderColor: BORDER, background: PINK, color: DARK }}
+                style={{ borderColor: BORDER, background: ACCENT, color: DARK }}
                 onClick={submitConflictReport}
                 disabled={isReportingConflict || !!conflictTarget?.conflictReported}
               >

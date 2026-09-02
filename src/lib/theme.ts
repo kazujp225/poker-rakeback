@@ -1,27 +1,33 @@
 /** 全画面共通のブランドカラー・タイポグラフィ定数 */
 
-export const INK = "#FFF8F6";
-export const TEXT_SECONDARY = "#D1D5DB";
+// 実際の色は src/app/globals.css のテーマトークン（:root / [data-theme]）で定義する。
+// ここは「どの役割の色か」だけを表し、ダーク/ライトの値は CSS 側が切り替える。
+export const INK = "var(--ink)";
+export const TEXT_SECONDARY = "var(--ink-2)";
+/** 明るいアクセント面の上に載せる文字色。両テーマとも黒に近い色で固定。 */
 export const DARK = "#1A1A1A";
-export const PINK = "#FACC15";
-export const SURFACE_MUTED = "#374151";
+/** アクセント色（文字用）。ライトでは白地で読める濃いゴールドになる。 */
+export const PINK = "var(--accent-ink)";
+/** アクセント色（面／ボタン背景用）。両テーマともブランドの黄色。 */
+export const ACCENT = "var(--accent)";
+export const SURFACE_MUTED = "var(--surface-5)";
 export const SURFACE_TRANSPARENT = "transparent";
-export const SURFACE_SECONDARY = "#22262E";
-export const SURFACE_DARK = "#0B0E11";
+export const SURFACE_SECONDARY = "var(--surface-4)";
+export const SURFACE_DARK = "var(--canvas)";
 export const BORDER = "transparent";
 
 /** Admin-only operations-console tokens. Keep player/shop brand constants above unchanged. */
 export const ADMIN_THEME = {
-  canvas: "#0B0E11",
-  raised: "#111418",
-  inset: "#1A1D24",
-  border: "#303641",
-  borderStrong: "#454D5A",
-  text: "#F4F6F8",
-  textMuted: "#B6BEC9",
-  accent: "#FACC15",
-  accentText: "#FDE047",
-  focus: "#FACC15",
+  canvas: "var(--admin-canvas)",
+  raised: "var(--admin-raised)",
+  inset: "var(--admin-inset)",
+  border: "var(--admin-border)",
+  borderStrong: "var(--admin-border-strong)",
+  text: "var(--admin-text)",
+  textMuted: "var(--admin-text-muted)",
+  accent: "var(--accent)",
+  accentText: "var(--accent-ink)",
+  focus: "var(--accent)",
 } as const;
 
 export type SemanticTone = "neutral" | "info" | "success" | "warning" | "danger";
@@ -29,11 +35,11 @@ export type SemanticTone = "neutral" | "info" | "success" | "warning" | "danger"
 export const SEMANTIC_TONE_STYLES: Readonly<
   Record<SemanticTone, { backgroundColor: string; color: string; borderColor: string }>
 > = {
-  neutral: { backgroundColor: "#22262E", color: "#D1D5DB", borderColor: "#4B5563" },
-  info: { backgroundColor: "#142442", color: "#BFDBFE", borderColor: "#3B82F6" },
-  success: { backgroundColor: "#132B20", color: "#86EFAC", borderColor: "#22C55E" },
-  warning: { backgroundColor: "#302714", color: "#FDE68A", borderColor: "#F59E0B" },
-  danger: { backgroundColor: "#35161B", color: "#FECACA", borderColor: "#EF4444" },
+  neutral: { backgroundColor: "var(--surface-4)", color: "var(--ink-2)", borderColor: "var(--line-strong)" },
+  info: { backgroundColor: "var(--tone-info-bg)", color: "var(--tone-info-ink)", borderColor: "var(--tone-info-line)" },
+  success: { backgroundColor: "var(--tone-success-bg)", color: "var(--tone-success-ink)", borderColor: "var(--tone-success-line)" },
+  warning: { backgroundColor: "var(--tone-warning-bg)", color: "var(--tone-warning-ink)", borderColor: "var(--tone-warning-line)" },
+  danger: { backgroundColor: "var(--tone-danger-bg)", color: "var(--tone-danger-ink)", borderColor: "var(--tone-danger-line)" },
 };
 
 export const STATUS_SEMANTICS: Readonly<

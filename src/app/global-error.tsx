@@ -9,7 +9,7 @@ export default function GlobalError({
 }) {
   return (
     <html lang="ja">
-      <body style={{ margin: 0, background: "#0B0E11", color: "#E5E7EB" }}>
+      <body style={{ margin: 0, background: "var(--canvas)", color: "var(--ink-1)" }}>
         <div
           style={{
             minHeight: "100vh",
@@ -24,18 +24,18 @@ export default function GlobalError({
             style={{
               maxWidth: 420,
               width: "100%",
-              border: "1px solid #2A2E36",
+              border: "1px solid var(--line)",
               borderRadius: 16,
               padding: 24,
               textAlign: "center",
-              background: "rgba(20,23,28,0.9)",
+              background: "color-mix(in srgb, var(--surface-2) 90%, transparent)",
             }}
           >
             <div style={{ fontSize: 28 }}>⚠️</div>
             <h1 style={{ fontSize: 18, fontWeight: 900, color: "#fff" }}>
               問題が発生しました
             </h1>
-            <p style={{ fontSize: 12, color: "#9CA3AF", lineHeight: 1.7 }}>
+            <p style={{ fontSize: 12, color: "var(--ink-3)", lineHeight: 1.7 }}>
               画面を再読み込みしても解決しない場合は、時間をおいてお試しください。
               {error.digest ? ` (${error.digest})` : ""}
             </p>
@@ -48,8 +48,8 @@ export default function GlobalError({
                 width: "100%",
                 border: "none",
                 borderRadius: 3,
-                background: "#FACC15",
-                color: "#0B0E11",
+                background: "var(--accent)",
+                color: "#1A1A1A",
                 fontWeight: 900,
                 letterSpacing: "0.1em",
                 fontSize: 12,

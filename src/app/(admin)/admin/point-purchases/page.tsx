@@ -117,17 +117,17 @@ export default function AdminPointPurchasesPage() {
 
       <div className="mb-5 grid grid-cols-2 gap-3">
         <Card className="!p-4">
-          <p className="text-[11px] text-[#6B7280]">決済件数</p>
-          <p className="mt-1 text-[28px] font-bold tabular-nums text-[#E5E7EB]">
+          <p className="text-[11px] text-[color:var(--ink-4)]">決済件数</p>
+          <p className="mt-1 text-[28px] font-bold tabular-nums text-[color:var(--ink-1)]">
             {purchases.filter((purchase) => purchase.status === "completed").length}
-            <span className="ml-1 text-[12px] text-[#6B7280]">件</span>
+            <span className="ml-1 text-[12px] text-[color:var(--ink-4)]">件</span>
           </p>
         </Card>
         <Card className="!p-4">
-          <p className="text-[11px] text-[#6B7280]">利用ポイント</p>
-          <p className="mt-1 text-[28px] font-bold tabular-nums text-[#E5E7EB]">
+          <p className="text-[11px] text-[color:var(--ink-4)]">利用ポイント</p>
+          <p className="mt-1 text-[28px] font-bold tabular-nums text-[color:var(--ink-1)]">
             {totalPoints.toLocaleString()}
-            <span className="ml-1 text-[12px] text-[#6B7280]">pt</span>
+            <span className="ml-1 text-[12px] text-[color:var(--ink-4)]">pt</span>
           </p>
         </Card>
       </div>
@@ -155,14 +155,14 @@ export default function AdminPointPurchasesPage() {
                 <TD className="whitespace-nowrap text-[12px]">
                   {formatDate(purchase.purchasedAt)}
                 </TD>
-                <TD className="font-bold text-[#E5E7EB]">
+                <TD className="font-bold text-[color:var(--ink-1)]">
                   {purchase.room.name}
                 </TD>
                 <TD>
-                  <div className="font-bold text-[#E5E7EB]">
+                  <div className="font-bold text-[color:var(--ink-1)]">
                     {purchase.player.screenName}
                   </div>
-                  <div className="text-[11px] text-[#6B7280]">
+                  <div className="text-[11px] text-[color:var(--ink-4)]">
                     {purchase.player.email}
                   </div>
                 </TD>
@@ -178,7 +178,7 @@ export default function AdminPointPurchasesPage() {
                       {purchase.status === "completed" ? "完了" : "取消"}
                     </StatusTag>
                     {purchase.status === "voided" && purchase.voidReason && (
-                      <p className="mt-1 max-w-[220px] text-[11px] text-[#6B7280]">
+                      <p className="mt-1 max-w-[220px] text-[11px] text-[color:var(--ink-4)]">
                         {purchase.voidReason}
                       </p>
                     )}
@@ -197,7 +197,7 @@ export default function AdminPointPurchasesPage() {
                       取消・返却
                     </Button>
                   ) : (
-                    <span className="text-[11px] text-[#6B7280]">
+                    <span className="text-[11px] text-[color:var(--ink-4)]">
                       取消済み
                     </span>
                   )}
@@ -237,21 +237,21 @@ export default function AdminPointPurchasesPage() {
         }
       >
         <div className="space-y-4">
-          <div className="rounded-[3px] bg-[#22262E] p-3">
-            <p className="text-[11px] text-[#9CA3AF]">対象決済</p>
-            <p className="mt-1 font-bold text-white">
+          <div className="rounded-[3px] bg-[color:var(--surface-4)] p-3">
+            <p className="text-[11px] text-[color:var(--ink-3)]">対象決済</p>
+            <p className="mt-1 font-bold text-[color:var(--ink)]">
               {voidTarget?.player.screenName} / {voidTarget?.productName}
             </p>
-            <p className="mt-1 text-[13px] font-black text-[#FCA5A5]">
+            <p className="mt-1 text-[13px] font-black text-[color:var(--tone-danger-ink)]">
               {voidTarget?.pointsUsed.toLocaleString()}ptを返却
             </p>
           </div>
           <div>
             <label
               htmlFor="void-reason"
-              className="mb-1 block font-bold text-[#E5E7EB]"
+              className="mb-1 block font-bold text-[color:var(--ink-1)]"
             >
-              取消理由 <span className="text-[#FACC15]">*</span>
+              取消理由 <span className="text-[color:var(--accent-ink)]">*</span>
             </label>
             <Textarea
               id="void-reason"
@@ -262,7 +262,7 @@ export default function AdminPointPurchasesPage() {
               disabled={voiding}
             />
           </div>
-          <p className="text-[12px] leading-5 text-[#9CA3AF]">
+          <p className="text-[12px] leading-5 text-[color:var(--ink-3)]">
             ポイントは即時返却され、在庫管理対象の商品は在庫も1件戻ります。この操作は元に戻せません。
           </p>
         </div>

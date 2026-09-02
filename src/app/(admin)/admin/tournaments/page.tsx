@@ -201,7 +201,7 @@ function TournamentForm({
           onChange={(e) => set("detailUrl", e.target.value)}
           placeholder="https://..."
         />
-        <p className="mt-1 text-[11px] text-[#6B7280]">
+        <p className="mt-1 text-[11px] text-[color:var(--ink-4)]">
           大会情報は閲覧用です。サイト内でのエントリーや座席予約は行いません。
         </p>
       </FormRow>
@@ -283,7 +283,7 @@ export default function AdminTournamentsPage() {
   if (status !== "authenticated" || sessionData?.user?.role !== "admin") {
     return (
       <PageContainer>
-        <p className="py-8 text-center text-[13px] text-[#6B7280]">管理者としてログインしてください。</p>
+        <p className="py-8 text-center text-[13px] text-[color:var(--ink-4)]">管理者としてログインしてください。</p>
       </PageContainer>
     );
   }
@@ -360,7 +360,7 @@ export default function AdminTournamentsPage() {
       />
 
       {loading ? (
-        <p className="py-8 text-center text-[13px] text-[#6B7280]">読み込み中...</p>
+        <p className="py-8 text-center text-[13px] text-[color:var(--ink-4)]">読み込み中...</p>
       ) : (
         <DataTable paginated stickyActions>
           <THead>
@@ -382,9 +382,9 @@ export default function AdminTournamentsPage() {
             {items.map((item) => (
               <TR key={item.id}>
                 <TD>
-                  <div className="max-w-[220px] truncate font-bold text-[#E5E7EB]">{item.name}</div>
+                  <div className="max-w-[220px] truncate font-bold text-[color:var(--ink-1)]">{item.name}</div>
                   {item.summary && (
-                    <div className="max-w-[220px] truncate text-[11px] text-[#6B7280]">{item.summary}</div>
+                    <div className="max-w-[220px] truncate text-[11px] text-[color:var(--ink-4)]">{item.summary}</div>
                   )}
                 </TD>
                 <TD className="hidden text-[12px] md:table-cell">{tournamentLocation(item)}</TD>
@@ -401,7 +401,7 @@ export default function AdminTournamentsPage() {
                   <div className="flex justify-end gap-1">
                     <button
                       type="button"
-                      className="rounded px-2 py-1 text-[11px] font-bold text-[#93B5FF] transition-colors hover:bg-[#1F2937] disabled:opacity-40"
+                      className="rounded px-2 py-1 text-[11px] font-bold text-[color:var(--info-ink)] transition-colors hover:bg-[color:var(--surface-6)] disabled:opacity-40"
                       disabled={isPending}
                       onClick={() => {
                         setFormValues(itemToForm(item));
@@ -412,7 +412,7 @@ export default function AdminTournamentsPage() {
                     </button>
                     <button
                       type="button"
-                      className="rounded px-2 py-1 text-[11px] font-bold text-[#9CA3AF] transition-colors hover:bg-[#1F2937] disabled:opacity-40"
+                      className="rounded px-2 py-1 text-[11px] font-bold text-[color:var(--ink-3)] transition-colors hover:bg-[color:var(--surface-6)] disabled:opacity-40"
                       disabled={isPending}
                       onClick={() => handleStatus(item, item.status === "active" ? "draft" : "active")}
                     >
@@ -420,7 +420,7 @@ export default function AdminTournamentsPage() {
                     </button>
                     <button
                       type="button"
-                      className="rounded px-2 py-1 text-[11px] font-bold text-[#EF4444] transition-colors hover:bg-[#7f1d1d] disabled:opacity-40"
+                      className="rounded px-2 py-1 text-[11px] font-bold text-[color:var(--danger-ink)] transition-colors hover:bg-[color:var(--tone-danger-bg)] disabled:opacity-40"
                       disabled={isPending}
                       onClick={() => setDeleteTarget(item)}
                     >

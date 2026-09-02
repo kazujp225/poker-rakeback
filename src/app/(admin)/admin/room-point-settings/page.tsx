@@ -208,7 +208,7 @@ export default function RoomPointSettingsPage() {
         role="note"
         className="mb-4 rounded-[3px] border border-[#F59E0B] bg-[#2A2415] px-4 py-3"
       >
-        <p className="text-[13px] font-bold text-[#FCD34D]">
+        <p className="text-[13px] font-bold text-[#FDE68A]">
           ここで作成したルールは、ポイント付与には使われません。
         </p>
         <p className="mt-1 text-[12px] text-[#D1D5DB]">
@@ -223,8 +223,8 @@ export default function RoomPointSettingsPage() {
           <div className="flex items-center gap-3">
             <span className="text-[20px]">⚠️</span>
             <div>
-              <p className="text-[14px] font-bold text-[#fbbf24]">有効なキャンペーンがありません</p>
-              <p className="text-[12px] text-[#9CA3AF] mt-0.5">
+              <p className="text-[14px] font-bold text-[color:var(--tone-warning-ink)]">有効なキャンペーンがありません</p>
+              <p className="text-[12px] text-[color:var(--ink-3)] mt-0.5">
                 ポイント設定を行うには、先に「キャンペーン/ルール」画面で有効なキャンペーンを作成してください。
               </p>
             </div>
@@ -240,14 +240,14 @@ export default function RoomPointSettingsPage() {
                 <p className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>ACTIVE CAMPAIGN</p>
                 <StatusTag tone="success">実施中</StatusTag>
               </div>
-              <p className="text-[16px] font-bold text-[#E5E7EB] mt-1">{activeCampaign.name}</p>
-              <p className="text-[12px] text-[#6B7280] mt-0.5">
+              <p className="text-[16px] font-bold text-[color:var(--ink-1)] mt-1">{activeCampaign.name}</p>
+              <p className="text-[12px] text-[color:var(--ink-4)] mt-0.5">
                 {activeCampaign.startDate} 〜 {activeCampaign.endDate}
               </p>
             </div>
             <div className="text-right">
-              <p className="text-[11px] text-[#9CA3AF]">継続付与ルール数</p>
-              <p className="text-[24px] font-black text-[#E5E7EB]">{allContinuousRules.length}</p>
+              <p className="text-[11px] text-[color:var(--ink-3)]">継続付与ルール数</p>
+              <p className="text-[24px] font-black text-[color:var(--ink-1)]">{allContinuousRules.length}</p>
             </div>
           </div>
         </Card>
@@ -273,10 +273,10 @@ export default function RoomPointSettingsPage() {
           ) : (
             roomSettings.map((s) => (
               <TR key={s.room.id}>
-                <TD className="font-bold text-[#E5E7EB]">{s.room.name}</TD>
+                <TD className="font-bold text-[color:var(--ink-1)]">{s.room.name}</TD>
                 <TD className="text-right tabular-nums">{s.minutesPerPoint}分</TD>
                 <TD className="text-right tabular-nums">{s.pointsPerUnit}pt</TD>
-                <TD className="text-right tabular-nums font-bold text-[#93B5FF]">
+                <TD className="text-right tabular-nums font-bold text-[color:var(--info-ink)]">
                   {s.effectivePointsPerHour}pt/h
                 </TD>
                 <TD>
@@ -317,7 +317,7 @@ export default function RoomPointSettingsPage() {
                   size="sm"
                   onClick={handleDelete}
                   disabled={isProcessing}
-                  className="!text-[#F87171]"
+                  className="!text-[color:var(--danger-ink)]"
                 >
                   個別設定を削除
                 </Button>
@@ -344,7 +344,7 @@ export default function RoomPointSettingsPage() {
             onChange={(e) => setEditMinutesPerPoint(Number(e.target.value))}
             disabled={isProcessing}
           />
-          <p className="text-[11px] text-[#9CA3AF] mt-1">
+          <p className="text-[11px] text-[color:var(--ink-3)] mt-1">
             プレイ時間が何分に達するごとにポイントを付与するか
           </p>
         </FormRow>
@@ -358,7 +358,7 @@ export default function RoomPointSettingsPage() {
             onChange={(e) => setEditPointsPerUnit(Number(e.target.value))}
             disabled={isProcessing}
           />
-          <p className="text-[11px] text-[#9CA3AF] mt-1">
+          <p className="text-[11px] text-[color:var(--ink-3)] mt-1">
             上記間隔ごとに付与されるポイント数
           </p>
         </FormRow>
@@ -372,12 +372,12 @@ export default function RoomPointSettingsPage() {
             PREVIEW
           </p>
           <div className="flex items-end gap-2">
-            <span className="text-[32px] font-black text-[#93B5FF] leading-none tabular-nums">
+            <span className="text-[32px] font-black text-[color:var(--info-ink)] leading-none tabular-nums">
               {hourlyPreview}
             </span>
-            <span className="text-[14px] text-[#9CA3AF] pb-1">pt / 1時間</span>
+            <span className="text-[14px] text-[color:var(--ink-3)] pb-1">pt / 1時間</span>
           </div>
-          <p className="text-[12px] text-[#6B7280] mt-2">
+          <p className="text-[12px] text-[color:var(--ink-4)] mt-2">
             {editMinutesPerPoint}分ごとに{editPointsPerUnit}pt = 1時間で{hourlyPreview}pt付与
           </p>
         </div>

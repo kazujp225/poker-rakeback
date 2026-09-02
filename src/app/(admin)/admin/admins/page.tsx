@@ -106,13 +106,13 @@ export default function AdminAdminsPage() {
       {generated && (
         <div className="mb-4">
           <Alert tone="success" title={`パスワードを発行しました: ${generated.name}`}>
-            <div className="text-[14px] text-[#E5E7EB] mt-1">
+            <div className="text-[14px] text-[color:var(--ink-1)] mt-1">
               パスワード:
-              <span className="font-mono font-bold ml-2 px-2 py-0.5 bg-transparent rounded border border-[#374151]">
+              <span className="font-mono font-bold ml-2 px-2 py-0.5 bg-transparent rounded border border-[color:var(--surface-5)]">
                 {generated.password}
               </span>
             </div>
-            <p className="text-[12px] text-[#9CA3AF] mt-2">
+            <p className="text-[12px] text-[color:var(--ink-3)] mt-2">
               この画面を閉じると再表示できません。本人に安全に共有してください。
             </p>
             <div className="mt-2">
@@ -136,7 +136,7 @@ export default function AdminAdminsPage() {
           {admins.length === 0 && <EmptyRow colSpan={5} />}
           {admins.map((a) => (
             <TR key={a.id}>
-              <TD className="font-bold text-[#E5E7EB] whitespace-nowrap">{a.name}</TD>
+              <TD className="font-bold text-[color:var(--ink-1)] whitespace-nowrap">{a.name}</TD>
               <TD className="text-[12px]">{a.email}</TD>
               <TD>
                 {a.status === "active" ? (
@@ -211,10 +211,10 @@ export default function AdminAdminsPage() {
       >
         <div className="text-[14px] leading-6">
           <p>
-            <span className="font-bold text-[#E5E7EB]">{deleteTarget?.name}</span>
-            <span className="text-[#9CA3AF] ml-2">({deleteTarget?.email})</span>
+            <span className="font-bold text-[color:var(--ink-1)]">{deleteTarget?.name}</span>
+            <span className="text-[color:var(--ink-3)] ml-2">({deleteTarget?.email})</span>
           </p>
-          <p className="mt-3 text-[#F87171] font-bold">この操作は取り消せません。本当に削除しますか？</p>
+          <p className="mt-3 text-[color:var(--danger-ink)] font-bold">この操作は取り消せません。本当に削除しますか？</p>
         </div>
       </Modal>
     </PageContainer>

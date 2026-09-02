@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import type { PlayerPlayTimeSummary, PlayTimePromoSummary } from "@/lib/sessions/play-time-summary";
-import { BORDER, INK, PINK, SURFACE_MUTED, DARK } from "@/lib/theme";
+import { BORDER, INK, PINK, SURFACE_MUTED, DARK, ACCENT } from "@/lib/theme";
 
 type PromotionMission = {
   totalPoints: number;
@@ -110,7 +110,7 @@ export function PlayerActivePromotions() {
       style={{
         borderColor: "rgba(199,80,112,0.55)",
         background:
-          "linear-gradient(135deg, rgba(199,80,112,0.18), rgba(255,255,255,0.025) 58%)",
+          "linear-gradient(135deg, rgba(199,80,112,0.18), rgba(var(--overlay-rgb),0.025) 58%)",
       }}
       aria-labelledby="active-promotions-title"
     >
@@ -125,7 +125,7 @@ export function PlayerActivePromotions() {
         </div>
         <span
           className="rounded-full px-3 py-1 text-[10px] font-black"
-          style={{ background: PINK, color: DARK }}
+          style={{ background: ACCENT, color: DARK }}
         >
           {applications.length}件
         </span>
@@ -220,7 +220,7 @@ export function PlayerActivePromotions() {
             <Link
               key={application.id}
               href={`/promotions/${application.promotionId}`}
-              className="block transition-colors hover:bg-white/[0.025]"
+              className="block transition-colors hover:bg-[color:rgba(var(--overlay-rgb),0.025)]"
             >
               {content}
             </Link>

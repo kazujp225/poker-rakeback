@@ -1,5 +1,5 @@
 .page {
-  --bg: #f4f6f8;
+  --bg: var(--admin-text);
   --surface: #ffffff;
   --ink: #161a20;
   --muted: #667085;
@@ -192,7 +192,7 @@
 }
 
 .viewSwitch button:hover {
-  background: rgba(255, 255, 255, 0.6);
+  background: rgba(var(--overlay-rgb),0.6);
 }
 
 .viewSwitch .viewActive {
@@ -963,7 +963,7 @@
   min-height: 38px;
   padding: 9px 0 9px 18px;
   border-bottom: 1px solid #e8ebef;
-  color: #4b5563;
+  color: var(--line-strong);
   font-size: 12px;
   font-weight: 700;
 }

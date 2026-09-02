@@ -57,11 +57,11 @@ export default function PlayerRoomDetailPage() {
   return (
     <div style={{ color: INK }}>
       {/* ヒーロー */}
-      <section className="-mx-4 relative aspect-[16/9] overflow-hidden border-b" style={{ borderColor: "rgba(255,255,255,0.1)" }}>
+      <section className="-mx-4 relative aspect-[16/9] overflow-hidden border-b" style={{ borderColor: "rgba(var(--overlay-rgb),0.1)" }}>
         {heroImage ? (
           <Image src={heroImage} alt={room?.name ?? ""} fill sizes="(max-width:640px) 100vw, 640px" className="object-cover" priority />
         ) : (
-          <div className="absolute inset-0" style={{ background: `linear-gradient(135deg, ${PINK}55, #14171c 65%)` }} />
+          <div className="absolute inset-0" style={{ background: `linear-gradient(135deg, color-mix(in srgb, var(--accent) 33%, transparent), var(--surface-2) 65%)` }} />
         )}
         <div className="absolute inset-0" style={{ background: "linear-gradient(180deg, transparent 10%, rgba(0,0,0,0.4) 45%, rgba(0,0,0,0.9) 100%)" }} />
 
@@ -77,7 +77,7 @@ export default function PlayerRoomDetailPage() {
         </Link>
 
         {room?.isLive && (
-          <div className="absolute right-3 top-3 flex items-center gap-1 rounded-full border px-2.5 py-1" style={{ background: "rgba(0,0,0,0.5)", borderColor: "rgba(255,255,255,0.15)" }}>
+          <div className="absolute right-3 top-3 flex items-center gap-1 rounded-full border px-2.5 py-1" style={{ background: "rgba(0,0,0,0.5)", borderColor: "rgba(var(--overlay-rgb),0.15)" }}>
             <span className="relative flex h-1.5 w-1.5">
               <span className="absolute inline-flex h-full w-full animate-ping rounded-full opacity-75" style={{ background: "#48BB78" }} />
               <span className="relative inline-flex h-1.5 w-1.5 rounded-full" style={{ background: "#48BB78" }} />
@@ -94,7 +94,7 @@ export default function PlayerRoomDetailPage() {
             <h1 className="truncate text-[24px] font-black leading-tight text-white" style={{ textShadow: "0 1px 6px rgba(0,0,0,0.6)" }}>
               {room?.name ?? "読み込み中..."}
             </h1>
-            <div className="mt-1 flex items-center gap-2 text-white/80">
+            <div className="mt-1 flex items-center gap-2 text-[color:rgba(var(--overlay-rgb),0.8)]">
               {room?.countryCode && <span className="text-[12px]">{flagEmoji(room.countryCode)}</span>}
               <span className="truncate text-[12px] font-medium">{room?.address || room?.countryName}</span>
             </div>
@@ -124,7 +124,7 @@ export default function PlayerRoomDetailPage() {
         {promos === null && (
           <div className="mt-4 space-y-3">
             {Array.from({ length: 2 }).map((_, i) => (
-              <div key={i} className="h-24 animate-pulse rounded-[8px] bg-white/5" />
+              <div key={i} className="h-24 animate-pulse rounded-[8px] bg-[color:rgba(var(--overlay-rgb),0.05)]" />
             ))}
           </div>
         )}
@@ -139,15 +139,15 @@ export default function PlayerRoomDetailPage() {
               <Link
                 key={promo.id}
                 href={`/promotions/${promo.id}`}
-                className="flex gap-3 overflow-hidden rounded-[8px] border transition-colors hover:bg-white/[0.04]"
+                className="flex gap-3 overflow-hidden rounded-[8px] border transition-colors hover:bg-[color:rgba(var(--overlay-rgb),0.04)]"
                 style={{ borderColor: BORDER }}
               >
-                <div className="relative h-24 w-28 shrink-0 overflow-hidden" style={{ background: "#181C22" }}>
+                <div className="relative h-24 w-28 shrink-0 overflow-hidden" style={{ background: "var(--surface-1)" }}>
                   {promo.imageKey ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={promo.imageKey} alt={promo.title} className="h-full w-full object-cover" />
                   ) : (
-                    <div className="absolute inset-0" style={{ background: `linear-gradient(135deg, ${PINK}44, #14171c)` }} />
+                    <div className="absolute inset-0" style={{ background: `linear-gradient(135deg, color-mix(in srgb, var(--accent) 27%, transparent), var(--surface-2))` }} />
                   )}
                 </div>
                 <div className="min-w-0 flex-1 py-2.5 pr-3">

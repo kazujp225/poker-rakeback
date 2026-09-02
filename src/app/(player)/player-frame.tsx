@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useAuth } from "@/lib/hooks/use-auth";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { INK, PINK, BORDER, DARK } from "@/lib/theme";
+import { INK, PINK, BORDER, DARK, ACCENT } from "@/lib/theme";
 import { AppFrame, UnauthenticatedMessage } from "@/components/app-frame";
 import { useI18n } from "@/lib/i18n";
 import { getActiveSession } from "@/lib/actions/sessions";
@@ -101,7 +101,7 @@ export function PlayerFrame({ children }: { children: React.ReactNode }) {
 
   if (!mounted || isLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center" style={{ background: "#0B0E11", color: INK }}>
+      <div className="min-h-screen flex items-center justify-center" style={{ background: "var(--canvas)", color: INK }}>
         <div className="h-6 w-6 animate-spin rounded-full border-2 border-yellow-400/20 border-t-yellow-400" />
       </div>
     );
@@ -113,18 +113,19 @@ export function PlayerFrame({ children }: { children: React.ReactNode }) {
 
   return (
     <AppFrame
+      desktopNav
       tabs={tabs}
       logoText={t("player")}
       logoHref="/player/home"
       navStatus={(activeSession || activeSessionError) && (
-        <div className="relative z-40 border-t" style={{ borderColor: `${PINK}66`, background: "#1A1D24", color: INK }}>
+        <div className="relative z-40 border-t" style={{ borderColor: `color-mix(in srgb, var(--accent) 40%, transparent)`, background: "var(--surface-3)", color: INK }}>
           {activeSession && (
             <Link
               href="/player/session/active"
               className="flex min-h-10 shrink-0 items-center justify-center gap-2 px-4 text-[11px] font-black tabular-nums"
               aria-label={`${activeSession.status === "on_break" ? "休憩中" : "稼働中"} ${formatElapsed(activeSession.startedAt, now)}。稼働画面を開く`}
             >
-              <span className="rounded-full px-2 py-0.5 text-[9px] tracking-[0.12em]" style={{ background: PINK, color: DARK }}>
+              <span className="rounded-full px-2 py-0.5 text-[9px] tracking-[0.12em]" style={{ background: ACCENT, color: DARK }}>
                 {activeSession.status === "on_break" ? "BREAK" : "ACTIVE"}
               </span>
               <span>{formatElapsed(activeSession.startedAt, now)}</span>
@@ -146,14 +147,14 @@ export function PlayerFrame({ children }: { children: React.ReactNode }) {
       headerRight={
         <>
           {user && (
-            <span className="text-[11px] font-bold" style={{ opacity: 0.5 }}>{user.name}</span>
+            <span className="hidden text-[11px] font-bold sm:inline" style={{ opacity: 0.5 }}>{user.name}</span>
           )}
           {user ? (
             <button
               type="button"
               onClick={signOut}
               className="rounded-full border px-3 py-1 text-[10px] font-black tracking-[0.08em]"
-              style={{ borderColor: "rgba(255,255,255,0.05)", color: INK }}
+              style={{ borderColor: "rgba(var(--overlay-rgb),0.05)", color: INK }}
             >
               {t("logout")}
             </button>

@@ -178,12 +178,12 @@ export default function AdminShopStaffsPage() {
       {generated && (
         <div className="mb-4">
           <Alert tone="success" title={`初期パスワードを発行しました: ${generated.roomName}`}>
-            <div className="text-[14px] text-[#E5E7EB] mt-1">
+            <div className="text-[14px] text-[color:var(--ink-1)] mt-1">
               メール: <span className="font-mono font-bold">{generated.email}</span>
             </div>
-            <div className="text-[14px] text-[#E5E7EB] mt-1 flex items-center gap-2 flex-wrap">
+            <div className="text-[14px] text-[color:var(--ink-1)] mt-1 flex items-center gap-2 flex-wrap">
               初期パスワード:
-              <span className="font-mono font-bold ml-2 px-2 py-0.5 bg-transparent rounded border border-[#374151]">
+              <span className="font-mono font-bold ml-2 px-2 py-0.5 bg-transparent rounded border border-[color:var(--surface-5)]">
                 {generated.password}
               </span>
               <Button
@@ -197,7 +197,7 @@ export default function AdminShopStaffsPage() {
                 コピー
               </Button>
             </div>
-            <p className="text-[12px] text-[#9CA3AF] mt-2">
+            <p className="text-[12px] text-[color:var(--ink-3)] mt-2">
               この画面を閉じると再表示できません。紛失した場合は一覧の「リセット」ボタンでパスワードを再発行できます。
             </p>
             <div className="mt-2">
@@ -246,7 +246,7 @@ export default function AdminShopStaffsPage() {
           )}
           {staffs.map((s) => (
             <TR key={s.id}>
-              <TD className="font-bold text-[#E5E7EB]">{s.name}</TD>
+              <TD className="font-bold text-[color:var(--ink-1)]">{s.name}</TD>
               <TD className="text-[12px]">{s.email}</TD>
               <TD>{s.room?.name ?? "-"}</TD>
               <TD>
@@ -308,7 +308,7 @@ export default function AdminShopStaffsPage() {
           </>
         }
       >
-        <p className="text-[13px] text-[#D1D5DB]">
+        <p className="text-[13px] text-[color:var(--ink-2)]">
           {resetTarget?.name}（{resetTarget?.email}）の現在のパスワードは無効になります。
           新しいパスワードはこの直後に一度だけ表示されます。
         </p>
@@ -348,7 +348,7 @@ export default function AdminShopStaffsPage() {
               </option>
             ))}
           </Select>
-          <p className="text-[11px] text-[#9CA3AF] mt-1">
+          <p className="text-[11px] text-[color:var(--ink-3)] mt-1">
             アカウント名はルーム名から自動生成されます
           </p>
         </FormRow>

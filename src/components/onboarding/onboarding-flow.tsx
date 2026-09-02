@@ -75,18 +75,18 @@ function SeatSelectionDemo() {
   }, []);
 
   return (
-    <div className="relative w-full max-w-[285px] aspect-[9/16] mx-auto rounded-[38px] border-[7px] border-[#222731] bg-[#0b0e11] p-3 shadow-2xl overflow-hidden select-none ring-1 ring-white/15 flex flex-col justify-between">
+    <div className="relative w-full max-w-[285px] aspect-[9/16] mx-auto rounded-[38px] border-[7px] border-[color:var(--surface-4)] bg-[color:var(--canvas)] p-3 shadow-2xl overflow-hidden select-none ring-1 ring-[color:rgba(var(--overlay-rgb),0.15)] flex flex-col justify-between">
       {/* 📱 ステータスバー */}
-      <div className="w-full flex items-center justify-between px-1.5 pt-0.5 pb-1.5 border-b border-white/5 z-40 select-none">
-        <span className="text-[10px] font-black text-white font-mono tracking-tight">19:06</span>
+      <div className="w-full flex items-center justify-between px-1.5 pt-0.5 pb-1.5 border-b border-[color:rgba(var(--overlay-rgb),0.05)] z-40 select-none">
+        <span className="text-[10px] font-black text-[color:var(--ink)] font-mono tracking-tight">19:06</span>
         <div className="w-16 h-3 bg-black rounded-full flex items-center justify-center border border-white/10 shadow-inner">
           <div className="w-2 h-2 bg-[#111] rounded-full mr-1.5" />
           <div className="w-1 h-1 bg-[#0a1a2f] rounded-full" />
         </div>
-        <div className="flex items-center gap-1 text-[9px] font-black text-white font-mono">
+        <div className="flex items-center gap-1 text-[9px] font-black text-[color:var(--ink)] font-mono">
           <span className="tracking-tighter text-[9px]">5G</span>
           <span className="text-[8px] opacity-90">📶</span>
-          <div className="w-3.5 h-2 rounded-[2px] border border-white/80 p-[0.5px] flex items-center ml-0.5">
+          <div className="w-3.5 h-2 rounded-[2px] border border-[color:rgba(var(--overlay-rgb),0.8)] p-[0.5px] flex items-center ml-0.5">
             <div className="h-full w-[75%] bg-emerald-400 rounded-[0.5px]" />
           </div>
         </div>
@@ -98,14 +98,14 @@ function SeatSelectionDemo() {
           <div className="relative w-full h-full flex flex-col justify-between space-y-2 animate-fadeIn">
             <div className="rounded-xl border border-red-900/60 bg-[#12161F] p-2 text-left">
               <div className="text-xs font-black text-white">1/2 NL</div>
-              <div className="text-[9px] text-gray-400 font-mono">200 PHP</div>
+              <div className="text-[9px] text-[#9CA3AF] font-mono">200 PHP</div>
             </div>
 
             <div className="text-left text-[9px] font-bold text-red-500 tracking-wide pl-1">
               Seat Number *
             </div>
 
-            <div className="relative w-full h-[210px] rounded-2xl bg-[#0b0e11] p-1 overflow-hidden my-0.5 flex items-center justify-center">
+            <div className="relative w-full h-[210px] rounded-2xl bg-[color:var(--canvas)] p-1 overflow-hidden my-0.5 flex items-center justify-center">
               <div
                 className="absolute rounded-[100%] border border-[#254538] bg-[#0e221b] shadow-xl flex items-center justify-center"
                 style={{ top: "20%", left: "16%", width: "68%", height: "60%" }}
@@ -140,7 +140,7 @@ function SeatSelectionDemo() {
                     className={`absolute z-10 -translate-x-1/2 -translate-y-1/2 w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold transition-all duration-300 shadow-md ${
                       isSelected
                         ? "bg-[#E8192C] text-white ring-4 ring-red-500/60 scale-110 shadow-lg shadow-red-600/70 font-black"
-                        : "bg-[#161a22] text-gray-300 border border-[#2c3340]"
+                        : "bg-[color:var(--surface-1)] text-[color:var(--ink-2)] border border-[#2c3340]"
                     }`}
                     style={{ top: `${seat.top}%`, left: `${seat.left}%` }}
                   >
@@ -207,7 +207,7 @@ function SeatSelectionDemo() {
           </div>
         ) : (
           <div className="relative w-full h-full flex flex-col justify-between space-y-3 animate-fadeIn">
-            <div className="rounded-2xl border border-white/20 bg-[#161A22] p-3.5 text-center relative shadow-xl">
+            <div className="rounded-2xl border border-[color:rgba(var(--overlay-rgb),0.2)] bg-[color:var(--surface-1)] p-3.5 text-center relative shadow-xl">
               <div className="flex items-center justify-between">
                 <div>
                   <span className="text-[9px] font-bold text-red-400 block text-left">Status</span>
@@ -217,24 +217,24 @@ function SeatSelectionDemo() {
                 </div>
                 <div className="text-right">
                   <span className="text-[9px] font-bold text-red-400 block">Seat</span>
-                  <span className="text-base font-black text-white font-mono">#5</span>
+                  <span className="text-base font-black text-[color:var(--ink)] font-mono">#5</span>
                 </div>
               </div>
 
               <div className="my-2">
                 <span className="text-[9px] text-red-400 font-bold block">Play Time</span>
-                <div className="text-2xl font-black text-white font-mono tracking-wider">00:00</div>
-                <div className="text-[9px] text-gray-400 mt-0.5 font-medium">Total break 0 minutes</div>
+                <div className="text-2xl font-black text-[color:var(--ink)] font-mono tracking-wider">00:00</div>
+                <div className="text-[9px] text-[color:var(--ink-3)] mt-0.5 font-medium">Total break 0 minutes</div>
               </div>
 
-              <div className="border-t border-white/10 pt-2 text-[10px] text-gray-300 font-bold space-y-0.5">
+              <div className="border-t border-[color:rgba(var(--overlay-rgb),0.1)] pt-2 text-[10px] text-[color:var(--ink-2)] font-bold space-y-0.5">
                 <div>Resorts World Manila ／ Table 01 ／ 1/2 NL</div>
-                <div className="text-[8px] text-gray-500 font-mono">Start: 08/20 20:12</div>
+                <div className="text-[8px] text-[color:var(--ink-4)] font-mono">Start: 08/20 20:12</div>
               </div>
             </div>
 
             <div className="space-y-2">
-              <div className="w-full rounded-full bg-slate-800/90 py-2.5 text-[11px] font-bold text-gray-200 text-center shadow-md">
+              <div className="w-full rounded-full bg-slate-800/90 py-2.5 text-[11px] font-bold text-white text-center shadow-md">
                 take a break
               </div>
               <div className="w-full rounded-full border border-red-600/80 bg-transparent py-2 text-[11px] font-bold text-red-500 text-center">
@@ -294,18 +294,18 @@ function PromoApplicationDemo() {
   }, []);
 
   return (
-    <div className="relative w-full max-w-[285px] aspect-[9/16] mx-auto rounded-[38px] border-[7px] border-[#222731] bg-[#0b0e11] p-3 shadow-2xl overflow-hidden select-none ring-1 ring-white/15 flex flex-col justify-between">
+    <div className="relative w-full max-w-[285px] aspect-[9/16] mx-auto rounded-[38px] border-[7px] border-[color:var(--surface-4)] bg-[color:var(--canvas)] p-3 shadow-2xl overflow-hidden select-none ring-1 ring-[color:rgba(var(--overlay-rgb),0.15)] flex flex-col justify-between">
       {/* 📱 ステータスバー */}
-      <div className="w-full flex items-center justify-between px-1.5 pt-0.5 pb-1.5 border-b border-white/5 z-40 select-none">
-        <span className="text-[10px] font-black text-white font-mono tracking-tight">19:06</span>
+      <div className="w-full flex items-center justify-between px-1.5 pt-0.5 pb-1.5 border-b border-[color:rgba(var(--overlay-rgb),0.05)] z-40 select-none">
+        <span className="text-[10px] font-black text-[color:var(--ink)] font-mono tracking-tight">19:06</span>
         <div className="w-16 h-3 bg-black rounded-full flex items-center justify-center border border-white/10 shadow-inner">
           <div className="w-2 h-2 bg-[#111] rounded-full mr-1.5" />
           <div className="w-1 h-1 bg-[#0a1a2f] rounded-full" />
         </div>
-        <div className="flex items-center gap-1 text-[9px] font-black text-white font-mono">
+        <div className="flex items-center gap-1 text-[9px] font-black text-[color:var(--ink)] font-mono">
           <span className="tracking-tighter text-[9px]">5G</span>
           <span className="text-[8px] opacity-90">📶</span>
-          <div className="w-3.5 h-2 rounded-[2px] border border-white/80 p-[0.5px] flex items-center ml-0.5">
+          <div className="w-3.5 h-2 rounded-[2px] border border-[color:rgba(var(--overlay-rgb),0.8)] p-[0.5px] flex items-center ml-0.5">
             <div className="h-full w-[75%] bg-emerald-400 rounded-[0.5px]" />
           </div>
         </div>
@@ -314,8 +314,8 @@ function PromoApplicationDemo() {
       <div className="relative flex-1 flex flex-col justify-between overflow-hidden pt-1 font-sans">
         <div className="w-full h-full flex flex-col justify-between text-left space-y-2">
           <div className="flex items-center justify-between pt-1">
-            <h3 className="text-xs font-black text-white tracking-tight">準備はできましたか？</h3>
-            <span className="text-xs text-gray-400">🔔</span>
+            <h3 className="text-xs font-black text-[color:var(--ink)] tracking-tight">準備はできましたか？</h3>
+            <span className="text-xs text-[color:var(--ink-3)]">🔔</span>
           </div>
 
           <div className="rounded-xl bg-[#1a170f] border border-yellow-500/20 p-2 space-y-1">
@@ -324,12 +324,12 @@ function PromoApplicationDemo() {
               <span className="text-[9px] font-bold text-yellow-300">PokerBanana</span>
             </div>
             <div className="text-[11px] font-black text-white">今夜の予定を先に確認</div>
-            <div className="text-[8px] text-gray-400">トーナメント・イベント・配信を一覧でチェック</div>
+            <div className="text-[8px] text-[#9CA3AF]">トーナメント・イベント・配信を一覧でチェック</div>
           </div>
 
           <div className="flex items-center gap-1">
             <span className="rounded-full border border-yellow-400/50 bg-yellow-400/10 px-2 py-0.5 text-[8px] font-bold text-yellow-300">すべて</span>
-            <span className="ml-auto text-[10px] text-gray-400">🔍</span>
+            <span className="ml-auto text-[10px] text-[color:var(--ink-3)]">🔍</span>
           </div>
 
           <div className="grid grid-cols-2 gap-1.5 relative">
@@ -337,15 +337,15 @@ function PromoApplicationDemo() {
               className={`rounded-xl border p-1.5 space-y-1 transition-all duration-200 relative ${
                 mcClicked
                   ? "border-yellow-400 bg-yellow-500/20 scale-95 shadow-lg shadow-yellow-400/30"
-                  : "border-white/10 bg-[#161a22]"
+                  : "border-[color:rgba(var(--overlay-rgb),0.1)] bg-[color:var(--surface-1)]"
               }`}
             >
               <div className="w-full h-11 rounded-lg bg-gradient-to-br from-amber-900/80 to-amber-950 flex items-end p-1 relative overflow-hidden">
                 <span className="absolute top-1 right-1 bg-emerald-500/80 text-[7px] font-black text-black px-1 rounded-full">● LIVE</span>
                 <span className="w-4 h-4 rounded bg-yellow-400 text-black text-[8px] font-black flex items-center justify-center shadow">MC</span>
               </div>
-              <div className="text-[9px] font-black text-white truncate">Metro Card Club</div>
-              <div className="text-[7px] text-gray-400 flex items-center gap-0.5">
+              <div className="text-[9px] font-black text-[color:var(--ink)] truncate">Metro Card Club</div>
+              <div className="text-[7px] text-[color:var(--ink-3)] flex items-center gap-0.5">
                 <span>🇵🇭</span>
                 <span>Makati, Manila</span>
               </div>
@@ -374,12 +374,12 @@ function PromoApplicationDemo() {
               )}
             </div>
 
-            <div className="rounded-xl border border-white/10 bg-[#161a22] p-1.5 space-y-1 opacity-80">
+            <div className="rounded-xl border border-[color:rgba(var(--overlay-rgb),0.1)] bg-[color:var(--surface-1)] p-1.5 space-y-1 opacity-80">
               <div className="w-full h-11 rounded-lg bg-gradient-to-br from-blue-900/60 to-purple-950 flex items-end p-1 relative overflow-hidden">
                 <span className="w-4 h-4 rounded bg-yellow-400 text-black text-[8px] font-black flex items-center justify-center shadow">SL</span>
               </div>
-              <div className="text-[9px] font-black text-white truncate">Solaire Poker Room</div>
-              <div className="text-[7px] text-gray-400 flex items-center gap-0.5">
+              <div className="text-[9px] font-black text-[color:var(--ink)] truncate">Solaire Poker Room</div>
+              <div className="text-[7px] text-[color:var(--ink-3)] flex items-center gap-0.5">
                 <span>🇵🇭</span>
                 <span>Parañaque, Manila</span>
               </div>
@@ -389,7 +389,7 @@ function PromoApplicationDemo() {
             </div>
           </div>
 
-          <div className="flex items-center justify-between border-t border-white/10 pt-1 text-[8px] text-gray-400">
+          <div className="flex items-center justify-between border-t border-[color:rgba(var(--overlay-rgb),0.1)] pt-1 text-[8px] text-[color:var(--ink-3)]">
             <div className="flex items-center gap-1.5">
               <span className="text-yellow-400">🏠 ホーム</span>
               <span>👤 プレイヤー</span>
@@ -406,7 +406,7 @@ function PromoApplicationDemo() {
             <div className="w-full rounded-2xl border border-white/15 bg-[#171B22] p-3 text-center space-y-2.5 shadow-2xl relative">
               <div className="flex items-center justify-between text-[11px] font-bold text-white border-b border-white/10 pb-1.5">
                 <span>申し込みが完了しました</span>
-                <span className="text-gray-400 text-xs">✕</span>
+                <span className="text-[#9CA3AF] text-xs">✕</span>
               </div>
 
               <div className="mx-auto w-9 h-9 rounded-full bg-red-950/80 border border-red-600/60 flex items-center justify-center text-red-500 text-base font-black shadow-lg">
@@ -417,7 +417,7 @@ function PromoApplicationDemo() {
                 <h4 className="text-[11px] font-black text-white leading-snug">
                   会員限定特典への申し込みを受け付けました。
                 </h4>
-                <p className="text-[8px] text-gray-400 leading-relaxed font-medium">
+                <p className="text-[8px] text-[#9CA3AF] leading-relaxed font-medium">
                   管理者が内容を確認します。承認状況はプレイヤーホームから確認できます。
                 </p>
               </div>
@@ -517,18 +517,18 @@ function PointRedemptionDemo() {
 
   return (
     /* 📱 リアルなスマホ（縦横 9:16 比率 / iPhone風）フレーム構造 */
-    <div className="relative w-full max-w-[285px] aspect-[9/16] mx-auto rounded-[38px] border-[7px] border-[#222731] bg-[#0b0e11] p-3 shadow-2xl overflow-hidden select-none ring-1 ring-white/15 flex flex-col justify-between">
+    <div className="relative w-full max-w-[285px] aspect-[9/16] mx-auto rounded-[38px] border-[7px] border-[color:var(--surface-4)] bg-[color:var(--canvas)] p-3 shadow-2xl overflow-hidden select-none ring-1 ring-[color:rgba(var(--overlay-rgb),0.15)] flex flex-col justify-between">
       {/* 📱 ステータスバー */}
-      <div className="w-full flex items-center justify-between px-1.5 pt-0.5 pb-1.5 border-b border-white/5 z-40 select-none">
-        <span className="text-[10px] font-black text-white font-mono tracking-tight">19:06</span>
+      <div className="w-full flex items-center justify-between px-1.5 pt-0.5 pb-1.5 border-b border-[color:rgba(var(--overlay-rgb),0.05)] z-40 select-none">
+        <span className="text-[10px] font-black text-[color:var(--ink)] font-mono tracking-tight">19:06</span>
         <div className="w-16 h-3 bg-black rounded-full flex items-center justify-center border border-white/10 shadow-inner">
           <div className="w-2 h-2 bg-[#111] rounded-full mr-1.5" />
           <div className="w-1 h-1 bg-[#0a1a2f] rounded-full" />
         </div>
-        <div className="flex items-center gap-1 text-[9px] font-black text-white font-mono">
+        <div className="flex items-center gap-1 text-[9px] font-black text-[color:var(--ink)] font-mono">
           <span className="tracking-tighter text-[9px]">5G</span>
           <span className="text-[8px] opacity-90">📶</span>
-          <div className="w-3.5 h-2 rounded-[2px] border border-white/80 p-[0.5px] flex items-center ml-0.5">
+          <div className="w-3.5 h-2 rounded-[2px] border border-[color:rgba(var(--overlay-rgb),0.8)] p-[0.5px] flex items-center ml-0.5">
             <div className="h-full w-[75%] bg-emerald-400 rounded-[0.5px]" />
           </div>
         </div>
@@ -543,8 +543,8 @@ function PointRedemptionDemo() {
               <span className="inline-block rounded-full bg-[#E8192C] px-2 py-0.5 text-[8px] font-black text-white">
                 ポイント
               </span>
-              <h3 className="text-base font-black text-white tracking-tight">ポイント</h3>
-              <p className="text-[8px] text-gray-400 leading-tight">
+              <h3 className="text-base font-black text-[color:var(--ink)] tracking-tight">ポイント</h3>
+              <p className="text-[8px] text-[color:var(--ink-3)] leading-tight">
                 円建ての統一ポイント。最終稼働日から1年で有効期限が更新されます
               </p>
             </div>
@@ -586,7 +586,7 @@ function PointRedemptionDemo() {
             <div className="rounded-xl border border-white/10 bg-[#161a24] p-2.5 space-y-0.5">
               <div className="text-[8px] font-bold text-red-400">合計残高</div>
               <div className="text-2xl font-black text-white font-mono tracking-tight">
-                50,123 <span className="text-xs text-gray-400 font-sans font-bold">pt</span>
+                50,123 <span className="text-xs text-[#9CA3AF] font-sans font-bold">pt</span>
               </div>
             </div>
 
@@ -594,17 +594,17 @@ function PointRedemptionDemo() {
             <div className="grid grid-cols-2 gap-1.5">
               <div className="rounded-xl border border-white/10 bg-[#161a24] p-2 space-y-1">
                 <span className="inline-block rounded-full bg-red-600 px-1.5 py-0.5 text-[7px] font-black text-white">通常</span>
-                <div className="text-[8px] text-gray-400">稼働時間やボーナスで獲得</div>
+                <div className="text-[8px] text-[#9CA3AF]">稼働時間やボーナスで獲得</div>
                 <div className="text-xs font-black text-white font-mono">50,123 <span className="text-[8px]">pt</span></div>
               </div>
               <div className="rounded-xl border border-purple-500/30 bg-[#181324] p-2 space-y-1">
                 <span className="inline-block rounded-full bg-purple-600 px-1.5 py-0.5 text-[7px] font-black text-white">特典</span>
-                <div className="text-[8px] text-gray-400">条件達成後に確定</div>
+                <div className="text-[8px] text-[#9CA3AF]">条件達成後に確定</div>
                 <div className="text-xs font-black text-purple-300 font-mono">0 <span className="text-[8px]">pt</span></div>
               </div>
             </div>
 
-            <div className="border-t border-white/10 pt-1 text-[9px] font-bold text-gray-400">
+            <div className="border-t border-[color:rgba(var(--overlay-rgb),0.1)] pt-1 text-[9px] font-bold text-[color:var(--ink-3)]">
               ポイント履歴
             </div>
           </div>
@@ -617,18 +617,18 @@ function PointRedemptionDemo() {
               <span className="inline-block rounded-full bg-[#E8192C] px-2 py-0.5 text-[8px] font-black text-white">
                 POINT PAY
               </span>
-              <h3 className="text-base font-black text-white tracking-tight">ポイントを使う</h3>
-              <p className="text-[8px] text-gray-400">会計時に、この画面を店舗スタッフへ見せてください。</p>
+              <h3 className="text-base font-black text-[color:var(--ink)] tracking-tight">ポイントを使う</h3>
+              <p className="text-[8px] text-[color:var(--ink-3)]">会計時に、この画面を店舗スタッフへ見せてください。</p>
             </div>
 
             {/* QR Card Container */}
             <div className="rounded-2xl border border-white/15 bg-[#141822] p-2.5 text-center space-y-2 relative overflow-hidden shadow-xl">
-              <div className="flex items-center justify-between text-[8px] font-bold text-gray-400">
+              <div className="flex items-center justify-between text-[8px] font-bold text-[#9CA3AF]">
                 <span>利用可能残高</span>
                 <span className="font-mono text-white font-bold">taro_poker</span>
               </div>
               <div className="text-xl font-black text-white font-mono">
-                50,123 <span className="text-xs font-sans text-gray-400">pt</span>
+                50,123 <span className="text-xs font-sans text-[#9CA3AF]">pt</span>
               </div>
 
               {/* QR Code Container with Red Laser Scan Beam */}
@@ -642,13 +642,13 @@ function PointRedemptionDemo() {
                 )}
               </div>
 
-              <div className="flex items-center justify-between border-t border-white/10 pt-1 text-[8px] font-mono text-gray-400">
+              <div className="flex items-center justify-between border-t border-white/10 pt-1 text-[8px] font-mono text-[#9CA3AF]">
                 <div>受付コード <span className="text-white font-bold tracking-wider">6268 4363</span></div>
                 <div>有効期限 <span className="text-red-400 font-bold">02:56</span></div>
               </div>
             </div>
 
-            <div className="rounded-full border border-white/20 bg-white/5 py-1.5 text-center text-[8px] font-bold text-gray-300">
+            <div className="rounded-full border border-[color:rgba(var(--overlay-rgb),0.2)] bg-[color:rgba(var(--overlay-rgb),0.05)] py-1.5 text-center text-[8px] font-bold text-[color:var(--ink-2)]">
               QRと受付コードを更新
             </div>
           </div>
@@ -676,7 +676,7 @@ function PointRedemptionDemo() {
                 </p>
               </div>
 
-              <div className="rounded-xl border border-white/10 bg-white/5 py-1.5 px-2 text-[9px] font-bold text-gray-300">
+              <div className="rounded-xl border border-white/10 bg-white/5 py-1.5 px-2 text-[9px] font-bold text-[#D1D5DB]">
                 利用ポイント: <span className="font-mono text-yellow-400 font-black">30,000 pt</span>
               </div>
 
@@ -795,7 +795,7 @@ export function OnboardingFlow() {
           <div className="flex items-center justify-between text-xs font-bold mb-2">
             <button
               onClick={() => setStep((prev) => Math.max(1, prev - 1))}
-              className="flex items-center gap-1 text-gray-400 hover:text-white transition-colors"
+              className="flex items-center gap-1 text-[#9CA3AF] hover:text-white transition-colors"
             >
               <span>‹</span>
               <span>{step < 5 ? "POKER BANANA を知る" : "ホームをカスタマイズ"}</span>
@@ -838,17 +838,17 @@ export function OnboardingFlow() {
                 <div className="text-2xl sm:text-3xl font-black text-yellow-400 font-mono">
                   41,792
                 </div>
-                <div className="text-xs text-gray-400 font-bold mt-1">登録会員数</div>
+                <div className="text-xs text-[#9CA3AF] font-bold mt-1">登録会員数</div>
               </div>
               <div>
                 <div className="text-2xl sm:text-3xl font-black text-yellow-400 font-mono">
                   1,978
                 </div>
-                <div className="text-xs text-gray-400 font-bold mt-1">予約成立数</div>
+                <div className="text-xs text-[#9CA3AF] font-bold mt-1">予約成立数</div>
               </div>
             </div>
 
-            <div className="text-xs text-gray-500 space-x-2 font-bold">
+            <div className="text-xs text-[#9CA3AF] space-x-2 font-bold">
               <span>中文</span>
               <span>|</span>
               <span>English</span>
@@ -872,7 +872,7 @@ export function OnboardingFlow() {
           <div className="w-full space-y-4 animate-fadeIn">
             <div className="text-center space-y-1">
               <h2 className="text-2xl font-black text-white">座席を選んで稼働開始</h2>
-              <p className="text-xs text-gray-400 leading-relaxed font-medium">
+              <p className="text-xs text-[#9CA3AF] leading-relaxed font-medium">
                 マップからお好きな席を選び、ワンタップで稼働を開始できます
               </p>
             </div>
@@ -893,7 +893,7 @@ export function OnboardingFlow() {
           <div className="w-full space-y-4 animate-fadeIn">
             <div className="text-center space-y-1">
               <h2 className="text-2xl font-black text-white">会員限定特典に申込</h2>
-              <p className="text-xs text-gray-400 leading-relaxed font-medium">
+              <p className="text-xs text-[#9CA3AF] leading-relaxed font-medium">
                 気になるクラブを選んでワンタップで申し込みを完了できます
               </p>
             </div>
@@ -914,7 +914,7 @@ export function OnboardingFlow() {
           <div className="w-full space-y-4 animate-fadeIn">
             <div className="text-center space-y-1">
               <h2 className="text-2xl font-black text-white">ポイントで特典をゲット</h2>
-              <p className="text-xs text-gray-400 leading-relaxed font-medium">
+              <p className="text-xs text-[#9CA3AF] leading-relaxed font-medium">
                 稼働で貯めたポイントはQRコード決済で簡単に飲食券や宿泊券に交換できます
               </p>
             </div>
@@ -938,14 +938,14 @@ export function OnboardingFlow() {
               <h2 className="text-2xl sm:text-3xl font-black text-white leading-tight">
                 どこで、どのくらい打ちますか？
               </h2>
-              <p className="text-xs text-gray-400 leading-relaxed font-medium">
+              <p className="text-xs text-[#9CA3AF] leading-relaxed font-medium">
                 ご希望に合ったゲームをおすすめします。
               </p>
             </div>
 
             {/* Q1: よく参加する参加費 */}
             <div className="space-y-3">
-              <label className="text-xs font-black text-gray-300 block">
+              <label className="text-xs font-black text-[#D1D5DB] block">
                 よく参加する参加費（NT$ / 円）
               </label>
               <div className="grid grid-cols-2 gap-2">
@@ -959,7 +959,7 @@ export function OnboardingFlow() {
                       className={`rounded-full border px-4 py-3 text-xs font-bold transition-all text-center ${
                         isSelected
                           ? "border-yellow-400 bg-yellow-400/20 text-yellow-300 shadow-md shadow-yellow-400/10"
-                          : "border-white/10 bg-white/5 text-gray-400 hover:border-white/20 hover:text-white"
+                          : "border-white/10 bg-white/5 text-[#9CA3AF] hover:border-white/20 hover:text-white"
                       }`}
                     >
                       {opt}
@@ -971,7 +971,7 @@ export function OnboardingFlow() {
 
             {/* Q2: よく行く地域 */}
             <div className="space-y-3 pt-2">
-              <label className="text-xs font-black text-gray-300 block">
+              <label className="text-xs font-black text-[#D1D5DB] block">
                 よく行く地域
               </label>
               <div className="flex flex-wrap gap-2 max-h-48 overflow-y-auto pr-1">
@@ -985,7 +985,7 @@ export function OnboardingFlow() {
                       className={`rounded-full border px-4 py-2 text-xs font-bold transition-all ${
                         isSelected
                           ? "border-yellow-400 bg-yellow-400/20 text-yellow-300 shadow-md shadow-yellow-400/10"
-                          : "border-white/10 bg-white/5 text-gray-400 hover:border-white/20 hover:text-white"
+                          : "border-white/10 bg-white/5 text-[#9CA3AF] hover:border-white/20 hover:text-white"
                       }`}
                     >
                       {region}
@@ -1013,7 +1013,7 @@ export function OnboardingFlow() {
               <button
                 type="button"
                 onClick={handleSkip}
-                className="text-xs text-gray-500 hover:text-gray-300 transition-colors font-bold underline"
+                className="text-xs text-[#9CA3AF] hover:text-[#D1D5DB] transition-colors font-bold underline"
               >
                 あとで設定する
               </button>

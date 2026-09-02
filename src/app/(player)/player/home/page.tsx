@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useMockStore } from "@/lib/mock-store/provider";
-import { INK, PINK, BORDER } from "@/lib/theme";
+import { INK, PINK, BORDER, DARK } from "@/lib/theme";
 import { useI18n } from "@/lib/i18n";
 import { PlayerHomePromotions } from "@/components/player/player-home-promotions";
 import { LineContactCta } from "@/components/line-contact-cta";
@@ -61,7 +61,7 @@ export default function PlayerHomePage() {
 
   if (!mounted) {
     return (
-      <div className="min-h-screen flex items-center justify-center" style={{ background: "#0B0E11", color: INK }}>
+      <div className="min-h-screen flex items-center justify-center" style={{ background: "var(--canvas)", color: INK }}>
         <div className="h-6 w-6 animate-spin rounded-full border-2 border-yellow-400/20 border-t-yellow-400" />
       </div>
     );
@@ -123,15 +123,15 @@ export default function PlayerHomePage() {
   };
 
   return (
-    <div className="min-h-screen" style={{ background: "#0B0E11", color: INK }}>
-      <div className="mx-auto max-w-[640px] px-4 pt-8 pb-16">
+    <div className="min-h-screen" style={{ background: "var(--canvas)", color: INK }}>
+      <div className="mx-auto w-full min-w-0 max-w-[640px] px-4 pt-8 pb-16 lg:max-w-none lg:px-6 lg:pt-10">
         {/* 終了日警告バナー */}
         {warnings.map((warn, i) => (
           <div
             key={i}
             className="mb-6 rounded-[8px] border-l-[6px] p-5 flex items-start gap-3.5"
             style={{
-              borderColor: "#FACC15",
+              borderColor: "var(--accent)",
               background: "rgba(250, 204, 21, 0.12)",
               color: INK,
             }}
@@ -142,7 +142,7 @@ export default function PlayerHomePage() {
             <div className="flex-1">
               <h3
                 className="text-[14px] font-black tracking-wide"
-                style={{ color: "#FDE047" }}
+                style={{ color: "var(--tone-warning-ink)" }}
               >
                 {getWarningTitle(warn.level)}
               </h3>
@@ -154,8 +154,8 @@ export default function PlayerHomePage() {
                   href="/player/availability"
                   className="inline-flex h-8 items-center justify-center rounded-full px-4 text-[11px] font-black tracking-wider transition-opacity hover:opacity-80"
                   style={{
-                    background: "#FACC15",
-                    color: "#0B0E11",
+                    background: "var(--accent)",
+                    color: DARK,
                   }}
                 >
                   {locale === "en" ? "Modify Schedule"
@@ -194,7 +194,7 @@ export default function PlayerHomePage() {
               <div className="text-[10px] font-black tracking-[0.18em] mb-2" style={{ color: "#E8192C" }}>
                 ACTIVE BENEFIT MISSION
               </div>
-              <h2 className="text-[18px] font-black text-white">{mission.promotionId}</h2>
+              <h2 className="text-[18px] font-black text-[color:var(--ink)]">{mission.promotionId}</h2>
               <p className="mt-1 text-[13px] opacity-70">
                 {locale === "en" ? "Standard play point generation is paused until this promotional mission is completed."
                  : locale === "zh" ? "在完成此推广任务之前，常规积分累积将暂停。"
@@ -227,7 +227,7 @@ export default function PlayerHomePage() {
               </div>
 
               {/* プログレスバー */}
-              <div className="mt-4 w-full bg-[#22262E] rounded-full h-2.5 overflow-hidden border border-[#374151]">
+              <div className="mt-4 w-full bg-[color:var(--surface-4)] rounded-full h-2.5 overflow-hidden border border-[color:var(--surface-5)]">
                 <div
                   className="bg-[#E8192C] h-2.5 rounded-full"
                   style={{ width: `${Math.min(100, (mission.completedHours / mission.requiredHours) * 100)}%` }}

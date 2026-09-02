@@ -5,8 +5,9 @@ import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { signIn } from "next-auth/react";
 import { LanguageMenu } from "@/components/language-menu";
+import { ThemeMenu } from "@/components/theme-menu";
 import { completePlayerSignup, resetPlayerPasswordWithEmail } from "@/lib/actions/auth";
-import { BORDER, INK, PINK, SURFACE_MUTED, headingEn, DARK } from "@/lib/theme";
+import { BORDER, INK, PINK, SURFACE_MUTED, headingEn, DARK, ACCENT } from "@/lib/theme";
 
 type VerifyState = "verifying" | "signup_done" | "reset_ready" | "reset_done" | "error";
 
@@ -108,7 +109,7 @@ function EmailVerifiedContent() {
       <div aria-live="polite">
         {state === "verifying" && (
           <div className="py-8 text-center">
-            <div className="mx-auto h-8 w-8 animate-spin rounded-full border-2 border-white/20 border-t-white" />
+            <div className="mx-auto h-8 w-8 animate-spin rounded-full border-2 border-[color:rgba(var(--overlay-rgb),0.2)] border-t-white" />
             <p className="mt-4 text-[14px] font-bold">認証情報を確認しています...</p>
           </div>
         )}
@@ -128,8 +129,8 @@ function EmailVerifiedContent() {
             <p className="mt-2 text-[13px] leading-6 opacity-65">6文字以上で入力してください。</p>
             <PasswordField id="new-password" label="新しいパスワード" value={newPassword} onChange={setNewPassword} />
             <PasswordField id="new-password-confirmation" label="新しいパスワード（確認）" value={confirmation} onChange={setConfirmation} />
-            {error && <p className="mt-3 text-[12px] font-bold text-[#ff7180]" role="alert">{error}</p>}
-            <button type="submit" disabled={saving} className="mt-5 min-h-12 w-full rounded-full px-6 text-[13px] font-black focus-visible:outline-none focus-visible:ring-2 disabled:opacity-50" style={{ background: PINK, color: DARK }}>
+            {error && <p className="mt-3 text-[12px] font-bold text-[color:var(--tone-danger-ink)]" role="alert">{error}</p>}
+            <button type="submit" disabled={saving} className="mt-5 min-h-12 w-full rounded-full px-6 text-[13px] font-black focus-visible:outline-none focus-visible:ring-2 disabled:opacity-50" style={{ background: ACCENT, color: DARK }}>
               {saving ? "変更中..." : "パスワードを変更"}
             </button>
           </form>
@@ -137,12 +138,12 @@ function EmailVerifiedContent() {
 
         {state === "error" && (
           <div role="alert">
-            <p className="text-[10px] font-black tracking-[0.18em] text-[#ff7180]">VERIFICATION FAILED</p>
+            <p className="text-[10px] font-black tracking-[0.18em] text-[color:var(--tone-danger-ink)]">VERIFICATION FAILED</p>
             <h1 className="mt-2 text-[24px] font-black">認証を完了できませんでした</h1>
             <p className="mt-3 text-[13px] leading-6 opacity-70">{error}</p>
             <div className="mt-6 grid gap-3 sm:grid-cols-2">
               <Link href="/signup" className="inline-flex min-h-12 items-center justify-center rounded-full border px-5 text-[12px] font-black" style={{ borderColor: BORDER }}>新規登録へ</Link>
-              <Link href="/forgot-password" className="inline-flex min-h-12 items-center justify-center rounded-full px-5 text-[12px] font-black" style={{ background: PINK, color: DARK }}>再設定メールを送る</Link>
+              <Link href="/forgot-password" className="inline-flex min-h-12 items-center justify-center rounded-full px-5 text-[12px] font-black" style={{ background: ACCENT, color: DARK }}>再設定メールを送る</Link>
             </div>
           </div>
         )}
@@ -153,13 +154,14 @@ function EmailVerifiedContent() {
 
 function VerificationShell({ children }: { children: React.ReactNode }) {
   return (
-    <div className="min-h-[100dvh] bg-[#0B0E11]" style={{ color: INK }}>
+    <div className="min-h-[100dvh] bg-[color:var(--canvas)]" style={{ color: INK }}>
       <header className="border-b" style={{ borderColor: BORDER }}>
         <div className="mx-auto flex h-14 max-w-[560px] items-center justify-between px-4">
           <Link href="/" className="flex items-center gap-2.5">
             <span className="grid h-8 w-8 place-items-center rounded-full border text-[10px] font-bold" style={{ borderColor: BORDER, background: SURFACE_MUTED }}>PB</span>
             <span style={{ ...headingEn, fontSize: 18 }}>verify.</span>
           </Link>
+          <ThemeMenu />
           <LanguageMenu />
         </div>
       </header>
@@ -184,10 +186,10 @@ function PasswordField({ id, label, value, onChange }: { id: string; label: stri
 function SuccessResult({ title, description }: { title: string; description: string }) {
   return (
     <div className="text-center">
-      <div className="mx-auto grid h-14 w-14 place-items-center rounded-full text-[26px] font-black" style={{ background: `${PINK}22`, color: PINK }}>✓</div>
+      <div className="mx-auto grid h-14 w-14 place-items-center rounded-full text-[26px] font-black" style={{ background: `color-mix(in srgb, var(--accent) 13%, transparent)`, color: PINK }}>✓</div>
       <h1 className="mt-4 text-[24px] font-black">{title}</h1>
       <p className="mt-3 text-[13px] leading-6 opacity-70">{description}</p>
-      <Link href="/login" className="mt-6 inline-flex min-h-12 w-full items-center justify-center rounded-full px-6 text-[13px] font-black" style={{ background: PINK, color: DARK }}>ログインへ</Link>
+      <Link href="/login" className="mt-6 inline-flex min-h-12 w-full items-center justify-center rounded-full px-6 text-[13px] font-black" style={{ background: ACCENT, color: DARK }}>ログインへ</Link>
     </div>
   );
 }

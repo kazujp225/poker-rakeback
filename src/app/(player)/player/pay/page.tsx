@@ -9,7 +9,7 @@ import {
   getPlayerWallet,
 } from "@/lib/actions/point-payments";
 import { toast } from "@/components/ui/toaster";
-import { BORDER, INK, PINK, SURFACE_MUTED, headingEn, DARK } from "@/lib/theme";
+import { BORDER, INK, PINK, SURFACE_MUTED, headingEn, DARK, ACCENT } from "@/lib/theme";
 
 type Wallet = {
   balance: number;
@@ -96,11 +96,11 @@ function LoadingView() {
   return (
     <div
       className="flex min-h-screen items-center justify-center"
-      style={{ background: "#0B0E11", color: INK }}
+      style={{ background: "var(--canvas)", color: INK }}
     >
       <div
         className="h-8 w-8 animate-spin rounded-full border-4 border-t-transparent"
-        style={{ borderColor: `${PINK} transparent transparent transparent` }}
+        style={{ borderColor: `${ACCENT} transparent transparent transparent` }}
       />
     </div>
   );
@@ -160,6 +160,8 @@ export default function PlayerPayPage() {
         width: 720,
         margin: 2,
         errorCorrectionLevel: "M",
+        // QRは読み取り精度のため、テーマに関わらず白地・黒で固定する
+        // （CSS変数はqrcodeライブラリが解釈できない）
         color: {
           dark: "#0B0E11",
           light: "#FFFFFF",
@@ -335,7 +337,7 @@ export default function PlayerPayPage() {
     return (
       <div
         className="min-h-screen px-4 py-16 text-center"
-        style={{ background: "#0B0E11", color: INK }}
+        style={{ background: "var(--canvas)", color: INK }}
       >
         <div
           className="mx-auto max-w-[520px] rounded-[8px] border p-8"
@@ -353,7 +355,7 @@ export default function PlayerPayPage() {
     return (
       <div
         className="min-h-screen px-4 py-16 text-center"
-        style={{ background: "#0B0E11", color: INK }}
+        style={{ background: "var(--canvas)", color: INK }}
       >
         <div
           className="mx-auto max-w-[520px] rounded-[8px] border p-8"
@@ -364,7 +366,7 @@ export default function PlayerPayPage() {
             type="button"
             onClick={() => void loadWallet(true)}
             className="mt-5 h-11 rounded-full px-6 text-[12px] font-black"
-            style={{ background: PINK, color: DARK }}
+            style={{ background: ACCENT, color: DARK }}
           >
             もう一度読み込む
           </button>
@@ -381,13 +383,13 @@ export default function PlayerPayPage() {
   return (
     <div
       className="min-h-screen"
-      style={{ background: "#0B0E11", color: INK }}
+      style={{ background: "var(--canvas)", color: INK }}
     >
-      <div className="mx-auto max-w-[560px] px-4 pb-16 pt-7">
+      <div className="mx-auto max-w-[560px] px-4 pb-16 pt-7 lg:max-w-[720px] lg:pt-10">
         <header className="mb-5">
           <span
             className="inline-block rounded-full px-3 py-1 text-[10px] font-black tracking-[0.18em]"
-            style={{ background: PINK, color: "#000000" }}
+            style={{ background: ACCENT, color: "#000000" }}
           >
             POINT PAY
           </span>
@@ -410,14 +412,14 @@ export default function PlayerPayPage() {
           style={{
             borderColor: "rgba(250,204,21,0.3)",
             background:
-              "linear-gradient(145deg, rgba(250,204,21,0.15), rgba(34,38,46,0.72) 42%, rgba(11,14,17,0.96))",
+              "linear-gradient(145deg, rgba(250,204,21,0.15), color-mix(in srgb, var(--surface-4) 72%, transparent) 42%, color-mix(in srgb, var(--canvas) 96%, transparent))",
           }}
         >
           <div className="flex items-end justify-between gap-3 px-5 pb-4 pt-5">
             <div>
               <p
                 className="text-[10px] font-black tracking-[0.18em]"
-                style={{ color: "rgba(255,255,255,0.6)" }}
+                style={{ color: "rgba(var(--overlay-rgb),0.6)" }}
               >
                 利用可能残高
               </p>
@@ -446,7 +448,7 @@ export default function PlayerPayPage() {
                 <div
                   className="h-8 w-8 animate-spin rounded-full border-4 border-t-transparent"
                   style={{
-                    borderColor: `${PINK} transparent transparent transparent`,
+                    borderColor: `${ACCENT} transparent transparent transparent`,
                   }}
                 />
               ) : (
@@ -456,7 +458,7 @@ export default function PlayerPayPage() {
               )}
 
               {isExpired && paymentCode && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center bg-white/95 px-6 text-center text-[#0B0E11]">
+                <div className="absolute inset-0 flex flex-col items-center justify-center bg-[color:rgba(var(--overlay-rgb),0.95)] px-6 text-center text-[color:var(--canvas)]">
                   <p className="text-[18px] font-black">QRの期限が切れました</p>
                   <p className="mt-1 text-[12px] opacity-60">
                     更新して新しいQRを表示してください
@@ -465,14 +467,14 @@ export default function PlayerPayPage() {
               )}
 
               {codeLoading && paymentCode && !isExpired && (
-                <div className="absolute inset-0 flex items-center justify-center bg-white/90 text-[#0B0E11]">
+                <div className="absolute inset-0 flex items-center justify-center bg-[color:rgba(var(--overlay-rgb),0.9)] text-[color:var(--canvas)]">
                   <p className="text-[14px] font-black">新しいQRを発行中...</p>
                 </div>
               )}
             </div>
           </div>
 
-          <div className="border-t border-white/10 px-5 py-4">
+          <div className="border-t border-[color:rgba(var(--overlay-rgb),0.1)] px-5 py-4">
             <div className="flex items-center justify-between gap-3">
               <div>
                 <p className="text-[10px] font-black tracking-[0.14em] opacity-50">
@@ -500,7 +502,7 @@ export default function PlayerPayPage() {
                     color:
                       remainingSeconds <= 30
                         ? "#FF7A85"
-                        : "rgba(255,255,255,0.9)",
+                        : "rgba(var(--overlay-rgb),0.9)",
                   }}
                 >
                   {paymentCode
@@ -528,10 +530,10 @@ export default function PlayerPayPage() {
               disabled={codeLoading}
               className="mt-4 flex h-11 w-full items-center justify-center rounded-full border text-[12px] font-black tracking-[0.08em] disabled:opacity-50"
               style={{
-                borderColor: "rgba(255,255,255,0.18)",
+                borderColor: "rgba(var(--overlay-rgb),0.18)",
                 background: codeLoading
-                  ? "rgba(255,255,255,0.05)"
-                  : "rgba(255,255,255,0.1)",
+                  ? "rgba(var(--overlay-rgb),0.05)"
+                  : "rgba(var(--overlay-rgb),0.1)",
               }}
             >
               {codeLoading ? "QRを発行中..." : "QRと受付コードを更新"}
@@ -542,8 +544,8 @@ export default function PlayerPayPage() {
         <div
           className="mb-9 rounded-[8px] border px-4 py-3 text-[12px] leading-5"
           style={{
-            borderColor: "rgba(255,255,255,0.08)",
-            background: "rgba(255,255,255,0.03)",
+            borderColor: "rgba(var(--overlay-rgb),0.08)",
+            background: "rgba(var(--overlay-rgb),0.03)",
           }}
         >
           <p className="font-black">使い方</p>
@@ -571,7 +573,7 @@ export default function PlayerPayPage() {
           {productsByRoom.length === 0 ? (
             <div
               className="rounded-[8px] border p-6 text-center text-[13px] font-bold opacity-55"
-              style={{ borderColor: "rgba(255,255,255,0.08)" }}
+              style={{ borderColor: "rgba(var(--overlay-rgb),0.08)" }}
             >
               現在利用できるサービスはありません
             </div>
@@ -582,7 +584,7 @@ export default function PlayerPayPage() {
                   <p className="mb-2 text-[12px] font-black opacity-60">
                     {room.name}
                   </p>
-                  <div className="space-y-2">
+                  <div className="space-y-2 lg:grid lg:grid-cols-[repeat(auto-fit,minmax(300px,1fr))] lg:gap-2 lg:space-y-0">
                     {products.map((product) => {
                       const soldOut = product.stockQuantity === 0;
                       const insufficient =
@@ -592,8 +594,8 @@ export default function PlayerPayPage() {
                           key={product.id}
                           className="flex items-center justify-between gap-4 rounded-[8px] border px-4 py-3.5"
                           style={{
-                            borderColor: "rgba(255,255,255,0.08)",
-                            background: "rgba(255,255,255,0.025)",
+                            borderColor: "rgba(var(--overlay-rgb),0.08)",
+                            background: "rgba(var(--overlay-rgb),0.025)",
                             opacity: soldOut ? 0.55 : 1,
                           }}
                         >
@@ -670,14 +672,14 @@ export default function PlayerPayPage() {
           {!wallet || wallet.purchases.length === 0 ? (
             <div
               className="rounded-[8px] border p-6 text-center text-[13px] font-bold opacity-55"
-              style={{ borderColor: "rgba(255,255,255,0.08)" }}
+              style={{ borderColor: "rgba(var(--overlay-rgb),0.08)" }}
             >
               まだ利用履歴はありません
             </div>
           ) : (
             <div
               className="overflow-hidden rounded-[8px] border"
-              style={{ borderColor: "rgba(255,255,255,0.08)" }}
+              style={{ borderColor: "rgba(var(--overlay-rgb),0.08)" }}
             >
               {wallet.purchases.map((purchase, index) => (
                 <article
@@ -687,7 +689,7 @@ export default function PlayerPayPage() {
                     borderTop:
                       index === 0
                         ? undefined
-                        : "1px solid rgba(255,255,255,0.06)",
+                        : "1px solid rgba(var(--overlay-rgb),0.06)",
                     opacity: purchase.status === "voided" ? 0.55 : 1,
                   }}
                 >
@@ -715,7 +717,7 @@ export default function PlayerPayPage() {
                     style={{
                       color:
                         purchase.status === "voided"
-                          ? "rgba(255,255,255,0.45)"
+                          ? "rgba(var(--overlay-rgb),0.45)"
                           : "#FF9AA3",
                     }}
                   >
@@ -753,7 +755,7 @@ export default function PlayerPayPage() {
             </div>
 
             {acquiredProduct.points > 0 && (
-              <div className="mt-4 rounded-xl border border-white/10 bg-white/5 py-2.5 px-3 text-xs font-bold text-gray-300">
+              <div className="mt-4 rounded-xl border border-white/10 bg-white/5 py-2.5 px-3 text-xs font-bold text-[#D1D5DB]">
                 利用ポイント: <span className="font-mono text-yellow-400 text-sm font-black">{acquiredProduct.points.toLocaleString()} pt</span>
               </div>
             )}

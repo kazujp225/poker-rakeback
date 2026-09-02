@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useSession } from "next-auth/react";
 import { getActiveCountries } from "@/lib/actions/sessions";
 import { getMyUnapprovedAllocations } from "@/lib/actions/points";
-import { INK, PINK, headingEn, BORDER, inputCls, DARK } from "@/lib/theme";
+import { INK, PINK, headingEn, BORDER, inputCls, DARK, ACCENT } from "@/lib/theme";
 import { useI18n } from "@/lib/i18n";
 import { toast } from "@/components/ui/toaster";
 import { updateMyPromoApplicationSchedule } from "@/lib/actions/promo-applications";
@@ -102,10 +102,10 @@ export default function AvailabilityPage() {
 
   if (status === "loading" || isLoading) {
     return (
-      <div className="min-h-screen flex justify-center items-center" style={{ background: "#0B0E11", color: INK }}>
+      <div className="min-h-screen flex justify-center items-center" style={{ background: "var(--canvas)", color: INK }}>
         <div
           className="animate-spin h-8 w-8 rounded-full border-4 border-t-transparent"
-          style={{ borderColor: `${PINK} transparent transparent transparent` }}
+          style={{ borderColor: `${ACCENT} transparent transparent transparent` }}
         />
       </div>
     );
@@ -113,7 +113,7 @@ export default function AvailabilityPage() {
 
   if (status !== "authenticated" || sessionData?.user?.role !== "player") {
     return (
-      <div className="min-h-screen" style={{ background: "#0B0E11", color: INK }}>
+      <div className="min-h-screen" style={{ background: "var(--canvas)", color: INK }}>
         <div className="mx-auto max-w-[640px] px-4 pt-16 text-center">
           <div className="rounded-[6px] border p-8" style={{ borderColor: BORDER, background: "transparent" }}>
             <p className="text-[14px] font-bold">{copy.loginRequired}</p>
@@ -128,14 +128,14 @@ export default function AvailabilityPage() {
     : null;
 
   return (
-    <div className="min-h-screen" style={{ background: "#0B0E11", color: INK }}>
-      <div className="mx-auto max-w-[640px] px-4 pt-8 pb-16">
+    <div className="min-h-screen" style={{ background: "var(--canvas)", color: INK }}>
+      <div className="mx-auto max-w-[640px] px-4 pt-8 pb-16 lg:max-w-[820px] lg:pt-10">
 
         {/* Header */}
         <div className="mb-8">
           <span
             className="inline-block rounded-full px-3 py-1 text-[10px] font-black tracking-[0.18em]"
-            style={{ background: PINK, color: DARK }}
+            style={{ background: ACCENT, color: DARK }}
           >
             {copy.scheduleLabel}
           </span>
@@ -160,7 +160,7 @@ export default function AvailabilityPage() {
               className="rounded-full border px-3 py-1 text-[10px] font-black"
               style={{
                 borderColor: `${BORDER}99`,
-                color: promoAllocations.length > 0 || promoApplication?.adminStatus === "approved" ? "#9EF0B7" : `${INK}80`,
+                color: promoAllocations.length > 0 || promoApplication?.adminStatus === "approved" ? "var(--tone-success-ink)" : `color-mix(in srgb, var(--ink) 50%, transparent)`,
               }}
             >
               {promoAllocations.length > 0 || promoApplication?.adminStatus === "approved" ? copy.active : copy.inactive}
@@ -188,21 +188,21 @@ export default function AvailabilityPage() {
                         <p className="text-[10px] font-bold" style={{ opacity: 0.5 }}>{copy.remaining}</p>
                       </div>
                     </div>
-                    <div className="mt-3 h-1.5 rounded-full overflow-hidden" style={{ background: "rgba(255,255,255,0.08)" }}>
-                      <div className="h-full rounded-full" style={{ width: `${progress}%`, background: PINK }} />
+                    <div className="mt-3 h-1.5 rounded-full overflow-hidden" style={{ background: "rgba(var(--overlay-rgb),0.08)" }}>
+                      <div className="h-full rounded-full" style={{ width: `${progress}%`, background: ACCENT }} />
                     </div>
                   </div>
                 );
               })}
             </div>
           ) : promoApplication?.adminStatus === "approved" ? (
-            <div className="rounded-[4px] border p-4" style={{ borderColor: `${BORDER}77`, background: "rgba(255,255,255,0.02)" }}>
+            <div className="rounded-[4px] border p-4" style={{ borderColor: `${BORDER}77`, background: "rgba(var(--overlay-rgb),0.02)" }}>
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <span className="inline-block rounded px-2 py-0.5 text-[10px] font-black text-[#9EF0B7] border border-[#9EF0B7]/30 mb-1.5" style={{ background: "rgba(158,240,183,0.1)" }}>
+                  <span className="inline-block rounded px-2 py-0.5 text-[10px] font-black text-[color:var(--tone-success-ink)] border border-[color:var(--tone-success-ink)]/30 mb-1.5" style={{ background: "rgba(158,240,183,0.1)" }}>
                     適用中
                   </span>
-                  <h3 className="text-[16px] font-black text-[#E5E7EB]">
+                  <h3 className="text-[16px] font-black text-[color:var(--ink-1)]">
                     {promoApplication.promotionTitle || (applicationCountry ? getLocalizedCountryName(applicationCountry, locale) : copy.approvedPromoApplication)}
                   </h3>
                 </div>
@@ -211,7 +211,7 @@ export default function AvailabilityPage() {
               <div className="mt-3 grid gap-2 text-[12px] border-t border-b py-2.5 my-2.5" style={{ borderColor: `${BORDER}44` }}>
                 <div className="flex items-center gap-2">
                   <span className="text-[11px] font-bold opacity-50 shrink-0">📍 開催場所・店舗:</span>
-                  <span className="font-black text-[#93B5FF]">
+                  <span className="font-black text-[color:var(--info-ink)]">
                     {promoApplication.promotionVenue || (applicationCountry ? getLocalizedCountryName(applicationCountry, locale) : "全店舗")}
                   </span>
                 </div>
@@ -228,7 +228,7 @@ export default function AvailabilityPage() {
 
               {promoApplication.promotionSummary && (
                 <div className="mt-2 text-[12px] leading-5 opacity-80">
-                  <p className="font-bold text-[#E5E7EB] mb-0.5">【概要】</p>
+                  <p className="font-bold text-[color:var(--ink-1)] mb-0.5">【概要】</p>
                   <p className="whitespace-pre-wrap">{promoApplication.promotionSummary}</p>
                 </div>
               )}
@@ -302,7 +302,7 @@ export default function AvailabilityPage() {
                 type="submit"
                 disabled={isSavingSchedule || !editStartDate || !editEndDate}
                 className="mt-4 min-h-11 rounded-full px-6 text-[13px] font-black disabled:opacity-50"
-                style={{ background: PINK, color: DARK }}
+                style={{ background: ACCENT, color: DARK }}
               >
                 {isSavingSchedule ? copy.submitting : copy.save}
               </button>

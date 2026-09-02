@@ -33,11 +33,11 @@ export function CardHeader({ className, ...props }: HTMLAttributes<HTMLDivElemen
 }
 
 export function CardTitle({ className, ...props }: HTMLAttributes<HTMLHeadingElement>) {
-  return <h3 className={cn("text-[18px] font-bold text-[#E5E7EB]", className)} {...props} />;
+  return <h3 className={cn("text-[18px] font-bold text-[color:var(--ink-1)]", className)} {...props} />;
 }
 
 export function CardDescription({ className, ...props }: HTMLAttributes<HTMLParagraphElement>) {
-  return <p className={cn("text-[14px] text-[#9CA3AF] mt-1", className)} {...props} />;
+  return <p className={cn("text-[14px] text-[color:var(--ink-3)] mt-1", className)} {...props} />;
 }
 
 export function CardBody({ className, ...props }: HTMLAttributes<HTMLDivElement>) {

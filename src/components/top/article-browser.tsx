@@ -8,8 +8,8 @@ import { ArticleCard, EmptyNotice } from "@/components/top/news-cards";
 // トップページ（最新ニュース・特集）と一覧ページで共有する。
 // 記事はサーバー側で取得済みのものを受け取り、絞り込みは画面内で完結させる。
 
-const YELLOW = "#FACC15";
-const BORDER = "rgba(255,255,255,0.10)";
+const YELLOW = "var(--accent)";
+const BORDER = "rgba(var(--overlay-rgb),0.10)";
 
 export function ArticleBrowser({
   articles,
@@ -60,8 +60,8 @@ export function ArticleBrowser({
                   role="tab"
                   aria-selected={active}
                   onClick={() => setSelected(category.key)}
-                  className="relative min-h-11 whitespace-nowrap px-4 pb-3 text-[13px] font-black transition-colors hover:text-white"
-                  style={{ color: active ? YELLOW : "#9CA3AF" }}
+                  className="relative min-h-11 whitespace-nowrap px-4 pb-3 text-[13px] font-black transition-colors hover:text-[color:var(--ink)]"
+                  style={{ color: active ? "var(--accent-ink)" : "var(--ink-3)" }}
                 >
                   {category.label}
                   <span

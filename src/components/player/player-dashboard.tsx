@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { getActiveSessionWithDetails } from "@/lib/actions/sessions";
 import { getPlayerPointsSummary } from "@/lib/actions/points";
 import { SessionControls } from "./session-controls";
-import { INK, PINK, SURFACE_MUTED, BORDER, headingEn, DARK } from "@/lib/theme";
+import { INK, PINK, SURFACE_MUTED, BORDER, headingEn, DARK, ACCENT } from "@/lib/theme";
 
 // Prismaの戻り値の型を簡略化して定義するか、Anyで受ける
 type SessionDetails = any;
@@ -60,7 +60,7 @@ export function PlayerDashboard({ playerId }: { playerId: string }) {
   if (isLoading) {
     return (
       <div className="flex justify-center items-center py-10">
-        <div className="animate-spin h-8 w-8 rounded-full border-4 border-t-transparent" style={{ borderColor: `${PINK} transparent transparent transparent` }}></div>
+        <div className="animate-spin h-8 w-8 rounded-full border-4 border-t-transparent" style={{ borderColor: `${ACCENT} transparent transparent transparent` }}></div>
       </div>
     );
   }
@@ -69,7 +69,7 @@ export function PlayerDashboard({ playerId }: { playerId: string }) {
     return (
       <div className="rounded-[6px] border p-5" style={{ borderColor: BORDER, background: SURFACE_MUTED }}>
         <p className="text-[#c62828] font-bold">エラーが発生しました</p>
-        <p className="text-[14px] mt-2 text-white">{error}</p>
+        <p className="text-[14px] mt-2 text-[color:var(--ink)]">{error}</p>
         <button
           onClick={fetchData}
           className="mt-4 rounded-full border px-4 py-2 text-[12px] font-bold transition-opacity hover:opacity-80"
@@ -118,7 +118,7 @@ export function PlayerDashboard({ playerId }: { playerId: string }) {
         >
           <span
             className="inline-block rounded-full px-2.5 py-0.5 text-[9px] font-black tracking-[0.14em] mb-3"
-            style={{ background: PINK, color: DARK }}
+            style={{ background: ACCENT, color: DARK }}
           >
             通常
           </span>
@@ -169,8 +169,8 @@ export function PlayerDashboard({ playerId }: { playerId: string }) {
           <span
             className="inline-block rounded-full px-3 py-1 text-[10px] font-black tracking-[0.18em]"
             style={{
-              background: session?.status === "active" ? PINK : "transparent",
-              color: session?.status === "active" ? "#FFF8F6" : INK,
+              background: session?.status === "active" ? ACCENT : "transparent",
+              color: session?.status === "active" ? "var(--ink)" : INK,
               border: `1px solid ${session?.status === "active" ? "transparent" : BORDER}`
             }}
           >

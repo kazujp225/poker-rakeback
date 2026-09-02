@@ -5,6 +5,7 @@ import { MockStoreProvider } from "@/lib/mock-store/provider";
 import { Toaster } from "@/components/ui/toaster";
 import { I18nProvider } from "@/lib/i18n";
 import { GlobalErrorListener } from "@/components/global-error-listener";
+import { RESTORE_THEME_BEFORE_PAINT, ThemeModeProvider } from "@/lib/theme-mode";
 
 export const metadata: Metadata = {
   title: "Poker Banana — 稼働管理システム",
@@ -23,16 +24,20 @@ export default function RootLayout({
       <head>
         <style>{`html[data-i18n-pending]:not([data-i18n-pending="ja"]) body{visibility:hidden}`}</style>
         <script dangerouslySetInnerHTML={{ __html: restoreLocaleBeforePaint }} />
+        {/* 保存済みの配色を描画前に反映して、ダーク→ライトのちらつきを防ぐ */}
+        <script dangerouslySetInnerHTML={{ __html: RESTORE_THEME_BEFORE_PAINT }} />
       </head>
       <body suppressHydrationWarning>
         <GlobalErrorListener />
         <SessionProvider>
+          <ThemeModeProvider>
           <I18nProvider>
             <MockStoreProvider>
               {children}
               <Toaster />
             </MockStoreProvider>
           </I18nProvider>
+          </ThemeModeProvider>
         </SessionProvider>
       </body>
     </html>

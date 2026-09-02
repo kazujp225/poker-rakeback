@@ -146,7 +146,7 @@ export function DataTable({
     <div className="min-w-0 max-w-full">
       <div
         className={cn(
-          "data-table-shell max-w-full overflow-x-auto border border-[#2A2E36] rounded-[3px] bg-transparent",
+          "data-table-shell max-w-full overflow-x-auto border border-[color:var(--line)] rounded-[3px] bg-transparent",
           wideScrollable && "data-table-shell--wide",
         )}
         tabIndex={wideScrollable ? 0 : undefined}
@@ -166,7 +166,7 @@ export function DataTable({
         </table>
       </div>
       {paginated && totalRows > 0 && (
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-3 text-[12px] text-[#9CA3AF]">
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-3 text-[12px] text-[color:var(--ink-3)]">
           <span
             className="tabular-nums"
             role="status"
@@ -185,7 +185,7 @@ export function DataTable({
                   setPageSize(Number(event.target.value));
                   setPage(1);
                 }}
-                className="h-8 rounded-[2px] border border-[#374151] bg-[#1A1D24] px-2 text-[12px] text-[#E5E7EB]"
+                className="h-8 rounded-[2px] border border-[color:var(--surface-5)] bg-[color:var(--surface-3)] px-2 text-[12px] text-[color:var(--ink-1)]"
               >
                 {pageSizeOptions.map((size) => (
                   <option key={size} value={size}>{size}件</option>
@@ -194,7 +194,7 @@ export function DataTable({
             </label>
             <button
               type="button"
-              className="h-8 shrink-0 whitespace-nowrap rounded-[2px] border border-[#374151] px-3 font-bold text-[#E5E7EB] disabled:cursor-not-allowed disabled:opacity-30"
+              className="h-8 shrink-0 whitespace-nowrap rounded-[2px] border border-[color:var(--surface-5)] px-3 font-bold text-[color:var(--ink-1)] disabled:cursor-not-allowed disabled:opacity-30"
               disabled={safePage === 1}
               onClick={() => setPage((current) => Math.max(1, current - 1))}
             >
@@ -203,7 +203,7 @@ export function DataTable({
             <span className="min-w-14 shrink-0 whitespace-nowrap text-center tabular-nums">{safePage} / {totalPages}</span>
             <button
               type="button"
-              className="h-8 shrink-0 whitespace-nowrap rounded-[2px] border border-[#374151] px-3 font-bold text-[#E5E7EB] disabled:cursor-not-allowed disabled:opacity-30"
+              className="h-8 shrink-0 whitespace-nowrap rounded-[2px] border border-[color:var(--surface-5)] px-3 font-bold text-[color:var(--ink-1)] disabled:cursor-not-allowed disabled:opacity-30"
               disabled={safePage === totalPages}
               onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
             >
@@ -217,7 +217,7 @@ export function DataTable({
 }
 
 export function THead({ className, ...props }: HTMLAttributes<HTMLTableSectionElement>) {
-  return <thead className={cn("bg-[#22262E]", className)} {...props} />;
+  return <thead className={cn("bg-[color:var(--surface-4)]", className)} {...props} />;
 }
 
 export function TBody(props: HTMLAttributes<HTMLTableSectionElement>) {
@@ -225,7 +225,7 @@ export function TBody(props: HTMLAttributes<HTMLTableSectionElement>) {
 }
 
 export function TR({ className, ...props }: HTMLAttributes<HTMLTableRowElement>) {
-  return <tr className={cn("border-b border-[#2A2E36] last:border-b-0 hover:bg-[#2A2E36]", className)} {...props} />;
+  return <tr className={cn("border-b border-[color:var(--line)] last:border-b-0 hover:bg-[color:var(--line)]", className)} {...props} />;
 }
 
 export function TH({
@@ -240,7 +240,7 @@ export function TH({
       scope={scope}
       data-column-kind={column ?? getDataColumnKind(label)}
       className={cn(
-        "text-left px-3 h-11 font-bold text-[#E5E7EB] whitespace-nowrap text-[12px] sm:text-[13px]",
+        "text-left px-3 h-11 font-bold text-[color:var(--ink-1)] whitespace-nowrap text-[12px] sm:text-[13px]",
         className
       )}
       {...props}
@@ -257,7 +257,7 @@ export function TD({
   return (
     <td
       data-column-kind={column}
-      className={cn("px-3 py-2 align-top text-[#9CA3AF] break-words text-[12px] sm:text-[13px]", className)}
+      className={cn("px-3 py-2 align-top text-[color:var(--ink-3)] break-words text-[12px] sm:text-[13px]", className)}
       {...props}
     >
       <div className="data-table-cell-content">{children}</div>
@@ -268,7 +268,7 @@ export function TD({
 export function EmptyRow({ colSpan, children }: { colSpan: number; children?: React.ReactNode }) {
   return (
     <tr className="data-table-empty-row">
-      <td data-label="" colSpan={colSpan} className="px-3 py-8 text-center text-[#6B7280] text-[14px]">
+      <td data-label="" colSpan={colSpan} className="px-3 py-8 text-center text-[color:var(--ink-4)] text-[14px]">
         {children ?? "データがありません"}
       </td>
     </tr>

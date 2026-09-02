@@ -32,14 +32,14 @@ export default async function TournamentDetailPage({
   ];
 
   return (
-    <div className="min-h-screen bg-[#0B0E11] font-sans text-[#E5E7EB]">
+    <div className="min-h-screen bg-[color:var(--canvas)] font-sans text-[color:var(--ink-1)]">
       <SiteHeader />
       <main className="mx-auto max-w-3xl px-4 py-10 sm:px-6">
-        <Link href="/events" className="text-[12px] font-bold text-gray-400 hover:text-white">
+        <Link href="/events" className="text-[12px] font-bold text-[color:var(--ink-3)] hover:text-[color:var(--ink)]">
           ← 大会情報一覧へ戻る
         </Link>
 
-        <h1 className="mt-5 text-[26px] font-black leading-snug text-white sm:text-[34px]">{item.name}</h1>
+        <h1 className="mt-5 text-[26px] font-black leading-snug text-[color:var(--ink)] sm:text-[34px]">{item.name}</h1>
 
         <div className="relative mt-6 aspect-[16/9] overflow-hidden rounded-[6px]">
           <Image
@@ -54,19 +54,19 @@ export default async function TournamentDetailPage({
 
         <dl
           className="mt-6 divide-y rounded-[6px] border"
-          style={{ borderColor: "rgba(255,255,255,0.10)", background: "rgba(20,23,28,0.7)" }}
+          style={{ borderColor: "rgba(var(--overlay-rgb),0.10)", background: "color-mix(in srgb, var(--surface-2) 70%, transparent)" }}
         >
           {rows.map((row) => (
-            <div key={row.label} className="flex gap-4 px-5 py-3.5" style={{ borderColor: "rgba(255,255,255,0.08)" }}>
-              <dt className="w-[140px] shrink-0 text-[12px] font-bold text-gray-500">{row.label}</dt>
-              <dd className="min-w-0 flex-1 text-[13px] text-gray-200">{row.value}</dd>
+            <div key={row.label} className="flex gap-4 px-5 py-3.5" style={{ borderColor: "rgba(var(--overlay-rgb),0.08)" }}>
+              <dt className="w-[140px] shrink-0 text-[12px] font-bold text-[color:var(--ink-4)]">{row.label}</dt>
+              <dd className="min-w-0 flex-1 text-[13px] text-[color:var(--ink-1)]">{row.value}</dd>
             </div>
           ))}
         </dl>
 
-        {item.summary && <p className="mt-6 text-[14px] leading-7 text-gray-300">{item.summary}</p>}
+        {item.summary && <p className="mt-6 text-[14px] leading-7 text-[color:var(--ink-2)]">{item.summary}</p>}
         {item.body && (
-          <div className="mt-4 whitespace-pre-wrap text-[14px] leading-8 text-gray-200">{item.body}</div>
+          <div className="mt-4 whitespace-pre-wrap text-[14px] leading-8 text-[color:var(--ink-1)]">{item.body}</div>
         )}
 
         {item.detailUrl && (
@@ -74,20 +74,20 @@ export default async function TournamentDetailPage({
             href={item.detailUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="mt-8 inline-flex min-h-12 items-center justify-center rounded-full border px-7 text-[13px] font-black text-white transition-colors hover:bg-white/5"
+            className="mt-8 inline-flex min-h-12 items-center justify-center rounded-full border px-7 text-[13px] font-black text-[color:var(--ink)] transition-colors hover:bg-[color:rgba(var(--overlay-rgb),0.05)]"
             style={{ borderColor: "rgba(250,204,21,0.45)" }}
           >
             公式サイトを見る ↗
           </a>
         )}
 
-        <p className="mt-6 text-[11px] leading-6 text-gray-500">
+        <p className="mt-6 text-[11px] leading-6 text-[color:var(--ink-4)]">
           掲載内容は閲覧用です。エントリーや座席のお申し込みは各大会の公式案内をご確認ください。
         </p>
 
         {others.length > 0 && (
-          <section className="mt-14 border-t pt-10" style={{ borderColor: "rgba(255,255,255,0.10)" }}>
-            <h2 className="mb-5 text-[16px] font-black text-white">ほかの注目大会</h2>
+          <section className="mt-14 border-t pt-10" style={{ borderColor: "rgba(var(--overlay-rgb),0.10)" }}>
+            <h2 className="mb-5 text-[16px] font-black text-[color:var(--ink)]">ほかの注目大会</h2>
             <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
               {others.map((t) => (
                 <TournamentCard key={t.id} item={t} />

@@ -37,33 +37,33 @@ function PromoSummaryContent({
   return (
     <>
       <div className={`mt-4 grid gap-3 ${overall ? "sm:grid-cols-2" : "sm:grid-cols-3"}`}>
-        <div className="rounded-[4px] border border-[#374151] bg-[#111418] p-4">
-          <p className="text-[10px] font-bold tracking-[0.12em] text-[#9CA3AF]">
+        <div className="rounded-[4px] border border-[color:var(--surface-5)] bg-[color:var(--surface-1)] p-4">
+          <p className="text-[10px] font-bold tracking-[0.12em] text-[color:var(--ink-3)]">
             {overall ? "全期間の累計" : "特典期間の累計"}
           </p>
-          <p className="mt-2 text-[26px] font-bold tabular-nums text-[#4ADE80]">
+          <p className="mt-2 text-[26px] font-bold tabular-nums text-[color:var(--success-ink)]">
             {formatDuration(promotion.totalMinutes)}
           </p>
           {promotion.includesActive && (
-            <p className="mt-1 text-[10px] font-bold text-[#FBBF24]">
+            <p className="mt-1 text-[10px] font-bold text-[color:var(--tone-warning-ink)]">
               稼働中セッションを含む・1分ごとに更新
             </p>
           )}
         </div>
-        {!overall && <div className="rounded-[4px] border border-[#374151] bg-[#111418] p-4">
-          <p className="text-[10px] font-bold tracking-[0.12em] text-[#9CA3AF]">集計期間</p>
-          <p className="mt-2 text-[14px] font-bold text-[#E5E7EB]">
+        {!overall && <div className="rounded-[4px] border border-[color:var(--surface-5)] bg-[color:var(--surface-1)] p-4">
+          <p className="text-[10px] font-bold tracking-[0.12em] text-[color:var(--ink-3)]">集計期間</p>
+          <p className="mt-2 text-[14px] font-bold text-[color:var(--ink-1)]">
             {formatDate(promotion.visitStartDate)}
           </p>
-          <p className="text-[12px] text-[#9CA3AF]">〜 {formatDate(promotion.visitEndDate)}</p>
+          <p className="text-[12px] text-[color:var(--ink-3)]">〜 {formatDate(promotion.visitEndDate)}</p>
         </div>}
-        <div className="rounded-[4px] border border-[#374151] bg-[#111418] p-4">
-          <p className="text-[10px] font-bold tracking-[0.12em] text-[#9CA3AF]">対象店舗</p>
-          <p className="mt-2 text-[13px] font-bold leading-5 text-[#93B5FF]">{promotion.venue}</p>
+        <div className="rounded-[4px] border border-[color:var(--surface-5)] bg-[color:var(--surface-1)] p-4">
+          <p className="text-[10px] font-bold tracking-[0.12em] text-[color:var(--ink-3)]">対象店舗</p>
+          <p className="mt-2 text-[13px] font-bold leading-5 text-[color:var(--info-ink)]">{promotion.venue}</p>
         </div>
       </div>
 
-      <div className="mt-5 flex gap-2 border-b border-[#2A2E36] pb-2">
+      <div className="mt-5 flex gap-2 border-b border-[color:var(--line)] pb-2">
         <Button
           type="button"
           size="sm"
@@ -97,8 +97,8 @@ function PromoSummaryContent({
               )}
               {promotion.monthly.map((month) => (
                 <TR key={month.month}>
-                  <TD className="font-bold text-[#E5E7EB]">{formatDate(month.month)}</TD>
-                  <TD className="text-right font-bold tabular-nums text-[#E5E7EB]">
+                  <TD className="font-bold text-[color:var(--ink-1)]">{formatDate(month.month)}</TD>
+                  <TD className="text-right font-bold tabular-nums text-[color:var(--ink-1)]">
                     {formatDuration(month.minutes)}
                   </TD>
                 </TR>
@@ -122,16 +122,16 @@ function PromoSummaryContent({
               )}
               {promotion.daily.map((day) => (
                 <TR key={`${day.date}-${day.roomId}-${day.rateLabel}`}>
-                  <TD className="whitespace-nowrap font-bold text-[#E5E7EB]">
+                  <TD className="whitespace-nowrap font-bold text-[color:var(--ink-1)]">
                     {formatDate(day.date)}
                     {day.includesActive && (
-                      <span className="ml-2 text-[9px] font-bold text-[#FBBF24]">稼働中</span>
+                      <span className="ml-2 text-[9px] font-bold text-[color:var(--tone-warning-ink)]">稼働中</span>
                     )}
                   </TD>
                   <TD>{day.roomName}</TD>
                   <TD>{day.rateLabel}</TD>
                   <TD className="tabular-nums">{day.sessionCount}件</TD>
-                  <TD className="text-right font-bold tabular-nums text-[#E5E7EB]">
+                  <TD className="text-right font-bold tabular-nums text-[color:var(--ink-1)]">
                     {formatDuration(day.minutes)}
                   </TD>
                 </TR>
@@ -227,20 +227,20 @@ export function PlayerPlayTimeSummary({
 
   return (
     <section
-      className={`rounded-[5px] border border-[#374151] bg-transparent p-4 sm:p-5 ${className}`}
+      className={`rounded-[5px] border border-[color:var(--surface-5)] bg-transparent p-4 sm:p-5 ${className}`}
       aria-labelledby={`play-time-summary-${playerId}`}
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="text-[10px] font-bold tracking-[0.18em] text-[#FACC15]">PLAY TIME</p>
-          <h2 id={`play-time-summary-${playerId}`} className="mt-1 text-[20px] font-bold text-[#E5E7EB]">
+          <p className="text-[10px] font-bold tracking-[0.18em] text-[color:var(--accent-ink)]">PLAY TIME</p>
+          <h2 id={`play-time-summary-${playerId}`} className="mt-1 text-[20px] font-bold text-[color:var(--ink-1)]">
             稼働時間サマリー
           </h2>
-          <p className="mt-1 text-[12px] leading-5 text-[#9CA3AF]">
+          <p className="mt-1 text-[12px] leading-5 text-[color:var(--ink-3)]">
             全稼働の合計を月別・日別で確認できます。承認済み会員限定特典は期間別にも確認できます。
           </p>
           {summary?.scope === "own_room" && (
-            <p className="mt-1 text-[11px] font-bold text-[#FBBF24]">
+            <p className="mt-1 text-[11px] font-bold text-[color:var(--tone-warning-ink)]">
               店舗スタッフには自店舗（{summary.scopeRoomName ?? "-"}）の稼働のみ表示しています。
             </p>
           )}
@@ -257,20 +257,20 @@ export function PlayerPlayTimeSummary({
       </div>
 
       {error && (
-        <div className="mt-4 rounded-[4px] border border-[#dc1e32]/40 bg-[#dc1e32]/10 p-4 text-[13px] text-[#FCA5A5]">
+        <div className="mt-4 rounded-[4px] border border-[#dc1e32]/40 bg-[#dc1e32]/10 p-4 text-[13px] text-[color:var(--tone-danger-ink)]">
           {error}
         </div>
       )}
 
       {loading && !summary ? (
-        <p className="py-10 text-center text-[13px] text-[#6B7280]">集計中...</p>
+        <p className="py-10 text-center text-[13px] text-[color:var(--ink-4)]">集計中...</p>
       ) : !summary ? null : (
         <div className="mt-4">
-          <h3 className="text-[15px] font-bold text-[#E5E7EB]">全期間の稼働時間</h3>
+          <h3 className="text-[15px] font-bold text-[color:var(--ink-1)]">全期間の稼働時間</h3>
           {overallPromotion && <PromoSummaryContent promotion={overallPromotion} overall />}
 
-          {summary.promotions.length > 0 && <div className="mt-8 border-t border-[#2A2E36] pt-6">
-            <label className="mb-1 block text-[12px] font-bold text-[#9CA3AF]" htmlFor={`promo-summary-${playerId}`}>
+          {summary.promotions.length > 0 && <div className="mt-8 border-t border-[color:var(--line)] pt-6">
+            <label className="mb-1 block text-[12px] font-bold text-[color:var(--ink-3)]" htmlFor={`promo-summary-${playerId}`}>
               会員限定特典期間別の集計
             </label>
             <Select

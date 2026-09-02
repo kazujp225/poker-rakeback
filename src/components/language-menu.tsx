@@ -28,7 +28,7 @@ export function LanguageMenu() {
         aria-label={t("select_language")}
         onClick={() => setOpen((v) => !v)}
         data-pb-color="hover-surface"
-        className="inline-flex h-[30px] min-w-[48px] items-center justify-center gap-1.5 rounded-full border px-2 text-[9px] font-black tracking-[0.05em] transition-colors hover:bg-[#22262E]"
+        className="inline-flex h-[30px] min-w-[48px] items-center justify-center gap-1.5 rounded-full border px-2 text-[9px] font-black tracking-[0.05em] transition-colors hover:bg-[color:var(--surface-4)]"
         style={{ borderColor: BORDER, color: INK }}
       >
         <span className="flex flex-col gap-[2px]" aria-hidden="true">
@@ -43,7 +43,7 @@ export function LanguageMenu() {
         <div
           role="menu"
           className="absolute right-0 top-[calc(100%+8px)] z-50 w-40 overflow-hidden rounded-[6px] border py-1 shadow-xl"
-          style={{ borderColor: BORDER, background: "var(--pb-color-language-panel, #14171C)" }}
+          style={{ borderColor: BORDER, background: "var(--pb-color-language-panel, var(--surface-2))" }}
         >
           {LANGUAGES.map((item) => {
             const active = item.locale === locale;
@@ -59,7 +59,7 @@ export function LanguageMenu() {
                   setLocale(item.locale);
                   setOpen(false);
                 }}
-                className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left text-[12px] font-bold transition-colors hover:bg-[#22262E]"
+                className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left text-[12px] font-bold transition-colors hover:bg-[color:var(--surface-4)]"
                 style={{ color: active ? PINK : INK }}
               >
                 <span>{item.label}</span>

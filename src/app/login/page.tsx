@@ -7,10 +7,11 @@ import { signIn, getSession } from "next-auth/react";
 import { useMockStore } from "@/lib/mock-store/provider";
 import { GoogleButton } from "@/components/auth/google-button";
 import { toast } from "@/components/ui/toaster";
-import { INK, PINK, SURFACE_MUTED, headingEn, BORDER, SURFACE_SECONDARY, DARK } from "@/lib/theme";
+import { INK, PINK, SURFACE_MUTED, headingEn, BORDER, SURFACE_SECONDARY, DARK, ACCENT } from "@/lib/theme";
 import type { Role } from "@/lib/types/role";
 import { useI18n } from "@/lib/i18n";
 import { LanguageMenu } from "@/components/language-menu";
+import { ThemeMenu } from "@/components/theme-menu";
 import { sanitizeSameOriginPath } from "@/lib/auth/safe-callback-url";
 
 const ROLE_OPTIONS: { value: Role; label: string; labelEn: string }[] = [
@@ -138,10 +139,10 @@ function LoginPageInner() {
   };
 
   return (
-    <div className="min-h-screen" style={{ background: "#0B0E11", color: INK }}>
+    <div className="min-h-screen" style={{ background: "var(--canvas)", color: INK }}>
       {/* Header */}
-      <header className="border-b" style={{ borderColor: BORDER, background: "rgba(11,14,17,0.95)" }}>
-        <div className="mx-auto flex h-14 max-w-[560px] items-center justify-between px-4">
+      <header className="border-b" style={{ borderColor: BORDER, background: "color-mix(in srgb, var(--canvas) 95%, transparent)" }}>
+        <div className="mx-auto flex h-14 max-w-[560px] items-center justify-between px-4 lg:h-[68px] lg:max-w-[1080px] lg:px-6">
           <Link href="/" className="flex items-center gap-2.5">
             <span className="flex h-8 w-8 items-center justify-center rounded-full border text-[10px] font-bold tracking-[0.08em]" style={{ borderColor: BORDER, background: SURFACE_MUTED, color: INK }}>
               PB
@@ -152,6 +153,7 @@ function LoginPageInner() {
             </div>
           </Link>
           <div className="flex items-center gap-2">
+            <ThemeMenu />
             <LanguageMenu />
             <Link
               href="/signup"
@@ -164,9 +166,9 @@ function LoginPageInner() {
         </div>
       </header>
 
-      <div className="mx-auto max-w-[560px] px-4 pt-8 pb-16">
+      <div className="mx-auto max-w-[560px] px-4 pt-8 pb-16 lg:max-w-[1080px] lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,440px)] lg:grid-rows-[auto_auto_1fr] lg:items-start lg:gap-x-16 lg:gap-y-6 lg:px-6 lg:pt-16">
         {/* Hero */}
-        <div className="mb-8">
+        <div className="mb-8 lg:col-start-1 lg:row-start-1 lg:mb-0 lg:pt-2">
           <h1 className="mt-3" style={{ ...headingEn, color: INK, fontSize: "clamp(36px, 12vw, 56px)" }}>
             LOG IN.
           </h1>
@@ -175,6 +177,8 @@ function LoginPageInner() {
           </p>
         </div>
 
+        {/* 右カラム（lg以上）: ログイン手段をひとまとめにする */}
+        <div className="lg:col-start-2 lg:row-start-1 lg:row-span-3">
         {/* Login Form */}
         <form onSubmit={onSubmit}>
           <div
@@ -237,7 +241,7 @@ function LoginPageInner() {
                 type="submit"
                 disabled={loading}
                 className="flex h-12 w-full items-center justify-center rounded-full border text-[13px] font-black tracking-[0.1em] transition-colors disabled:opacity-50"
-                style={{ background: PINK, color: DARK, borderColor: BORDER }}
+                style={{ background: ACCENT, color: DARK, borderColor: BORDER }}
               >
                 {loading ? (locale === "en" ? "LOGGING IN..." : "ログイン中...") : t("login").toUpperCase()}
               </button>
@@ -248,11 +252,11 @@ function LoginPageInner() {
         {/* Google で続ける（ログイン / 新規登録 共通） */}
         <div className="mb-6">
           <div className="mb-3 flex items-center gap-3" aria-hidden="true">
-            <div className="h-px flex-1" style={{ background: "rgba(255,255,255,0.1)" }} />
+            <div className="h-px flex-1" style={{ background: "rgba(var(--overlay-rgb),0.1)" }} />
             <span className="text-[10px] font-black tracking-[0.14em]" style={{ color: INK, opacity: 0.4 }}>
               OR
             </span>
-            <div className="h-px flex-1" style={{ background: "rgba(255,255,255,0.1)" }} />
+            <div className="h-px flex-1" style={{ background: "rgba(var(--overlay-rgb),0.1)" }} />
           </div>
           <GoogleButton />
         </div>
@@ -270,13 +274,17 @@ function LoginPageInner() {
                 onClick={() => setRole(opt.value)}
                 className="flex-1 rounded-full border py-2.5 text-center transition-all cursor-pointer active:scale-95"
                 style={{
-                  borderColor: role === opt.value ? "#FACC15" : "rgba(255,255,255,0.12)",
+                  borderColor: role === opt.value ? "var(--accent)" : "rgba(var(--overlay-rgb),0.12)",
                   background: role === opt.value ? "rgba(250,204,21,0.15)" : "transparent",
-                  color: role === opt.value ? "#FACC15" : INK,
+                  color: role === opt.value ? "var(--accent-ink)" : INK,
                 }}
               >
-                <div className="text-[10px] font-black tracking-[0.14em]">{opt.labelEn}</div>
-                <div className="mt-0.5 text-[11px] font-bold">{getRoleLabel(opt)}</div>
+                {opt.labelEn !== getRoleLabel(opt) && (
+                  <div className="text-[10px] font-black tracking-[0.14em]" data-no-translate>
+                    {opt.labelEn}
+                  </div>
+                )}
+                <div className="text-[11px] font-bold">{getRoleLabel(opt)}</div>
               </button>
             ))}
           </div>
@@ -286,11 +294,11 @@ function LoginPageInner() {
                 key={account.email}
                 type="button"
                 onClick={() => quickSignIn(account.email)}
-                className="w-full rounded-[8px] border p-3.5 text-left transition-all cursor-pointer hover:border-[#FACC15]/60 hover:bg-white/[0.06] active:scale-98"
-                style={{ borderColor: "rgba(255,255,255,0.12)", background: "rgba(255,255,255,0.03)" }}
+                className="w-full rounded-[8px] border p-3.5 text-left transition-all cursor-pointer hover:border-[color:var(--accent)]/60 hover:bg-[color:rgba(var(--overlay-rgb),0.06)] active:scale-98"
+                style={{ borderColor: "rgba(var(--overlay-rgb),0.12)", background: "rgba(var(--overlay-rgb),0.03)" }}
               >
-                <div className="truncate text-[13px] font-black text-white">{account.name}</div>
-                <div className="mt-0.5 truncate text-[11px] text-gray-400">
+                <div className="truncate text-[13px] font-black text-[color:var(--ink)]">{account.name}</div>
+                <div className="mt-0.5 truncate text-[11px] text-[color:var(--ink-3)]">
                   {account.email}
                 </div>
               </button>
@@ -298,10 +306,11 @@ function LoginPageInner() {
           </div>
         </div>
         )}
+        </div>
 
         {/* Sign up CTA */}
         <div
-          className="mt-4 rounded-[6px] border p-5 text-center"
+          className="mt-4 rounded-[6px] border p-5 text-center lg:col-start-1 lg:row-start-2 lg:mt-0 lg:text-left"
           style={{ borderColor: BORDER, background: "transparent" }}
         >
           <div className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>
@@ -311,14 +320,14 @@ function LoginPageInner() {
           <Link
             href="/signup"
             className="mt-4 inline-flex h-12 items-center justify-center rounded-full border px-8 text-[13px] font-black tracking-[0.1em] transition-colors"
-            style={{ background: PINK, color: DARK, borderColor: BORDER }}
+            style={{ background: ACCENT, color: DARK, borderColor: BORDER }}
           >
             {locale === "en" ? "SIGN UP" : "新規登録"}
           </Link>
         </div>
 
         {/* Footer link */}
-        <div className="mt-8 text-center">
+        <div className="mt-8 text-center lg:col-start-1 lg:row-start-3 lg:mt-0 lg:text-left">
           <Link
             href="/"
             className="text-[12px] font-bold"

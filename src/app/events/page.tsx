@@ -15,12 +15,12 @@ export default async function EventsPage() {
   const tournaments = await getPublishedTournaments({ limit: 120 });
 
   return (
-    <div className="min-h-screen bg-[#0B0E11] font-sans text-[#E5E7EB]">
+    <div className="min-h-screen bg-[color:var(--canvas)] font-sans text-[color:var(--ink-1)]">
       <SiteHeader />
       <main className="mx-auto max-w-7xl px-4 py-12 sm:px-6">
-        <p className="text-[10px] font-black tracking-[0.18em] text-[#FACC15]">UPCOMING EVENTS</p>
-        <h1 className="mt-1 text-[26px] font-black text-white sm:text-[32px]">注目の海外大会</h1>
-        <p className="mt-2 max-w-3xl text-[13px] leading-6 text-gray-400">
+        <p className="text-[10px] font-black tracking-[0.18em] text-[color:var(--accent-ink)]">UPCOMING EVENTS</p>
+        <h1 className="mt-1 text-[26px] font-black text-[color:var(--ink)] sm:text-[32px]">注目の海外大会</h1>
+        <p className="mt-2 max-w-3xl text-[13px] leading-6 text-[color:var(--ink-3)]">
           アジアを中心に、これから開催される注目のポーカートーナメントをご紹介します。
           掲載内容は閲覧用です。エントリーや座席のお申し込みは各大会の公式案内をご確認ください。
         </p>
