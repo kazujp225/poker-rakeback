@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { PrismaClient } from "@/generated/prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
 import pg from "pg";
@@ -12,6 +14,7 @@ const ALLOWED_DATABASE_URL_PARAMETERS = new Set(["schema", "sslmode"]);
 const LOCAL_DATABASE_HOSTS = new Set(["localhost", "127.0.0.1", "::1"]);
 const SAFE_SSL_MODES = new Set(["require", "verify-ca", "verify-full"]);
 const UNSAFE_SSL_MODES = new Set(["disable", "no-verify", "prefer", "allow"]);
+const SUPABASE_DIRECT_HOST = /^db\.[a-z0-9-]+\.supabase\.co$/i;
 
 function getPoolMax(): number {
   const rawValue = process.env.DB_POOL_MAX ?? "8";
@@ -38,7 +41,7 @@ function getApplicationName(): string {
   return `poker-rakeback-${safeInstanceId || process.pid}`.slice(0, 63);
 }
 
-type SslConfig = boolean | { rejectUnauthorized: boolean };
+type SslConfig = boolean | { rejectUnauthorized: boolean; ca?: string };
 
 function getConnectionConfig(connectionString: string): {
   connectionString: string;
@@ -92,6 +95,20 @@ function getConnectionConfig(connectionString: string): {
   // 本番(RENDER)では無視するので、誤って設定しても検証は外れない。
   const allowSelfSignedChain =
     process.env.DATABASE_ALLOW_SELF_SIGNED === "true" && !process.env.RENDER;
+
+  if (!allowSelfSignedChain && SUPABASE_DIRECT_HOST.test(hostname)) {
+    return {
+      connectionString: url.toString(),
+      ssl: {
+        rejectUnauthorized: true,
+        ca: readFileSync(
+          join(process.cwd(), "config/certs/supabase-prod-ca-2021.crt"),
+          "utf8",
+        ),
+      },
+    };
+  }
+
   return {
     connectionString: url.toString(),
     ssl: allowSelfSignedChain ? { rejectUnauthorized: false } : true,
