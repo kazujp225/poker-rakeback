@@ -207,6 +207,19 @@ describe("database pool safety contract", () => {
     },
   );
 
+  test("Supabase direct接続は同梱CAで証明書を検証する", async () => {
+    process.env.DATABASE_URL =
+      "postgresql://app:secret@db.project-ref.supabase.co:5432/app?schema=public&sslmode=require";
+
+    const { db } = await loadDb();
+    Reflect.get(db, "player");
+
+    expect(poolConfig().ssl).toMatchObject({
+      rejectUnauthorized: true,
+      ca: expect.stringContaining("BEGIN CERTIFICATE"),
+    });
+  });
+
   test("localhostだけはsslmode=disableを許可する", async () => {
     process.env.DATABASE_URL =
       "postgresql://app:secret@localhost:5432/app?schema=public&sslmode=disable";
