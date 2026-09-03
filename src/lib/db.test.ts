@@ -207,9 +207,12 @@ describe("database pool safety contract", () => {
     },
   );
 
-  test("Supabase direct接続は同梱CAで証明書を検証する", async () => {
+  test.each([
+    "db.project-ref.supabase.co:5432",
+    "aws-1-ap-northeast-1.pooler.supabase.com:6543",
+  ])("Supabase DB接続 %s は同梱CAで証明書を検証する", async (endpoint) => {
     process.env.DATABASE_URL =
-      "postgresql://app:secret@db.project-ref.supabase.co:5432/app?schema=public&sslmode=require";
+      `postgresql://app:secret@${endpoint}/app?schema=public&sslmode=require`;
 
     const { db } = await loadDb();
     Reflect.get(db, "player");
