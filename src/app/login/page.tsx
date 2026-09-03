@@ -229,7 +229,7 @@ function LoginPageInner() {
                   <button
                     type="button"
                     onClick={() => setShowPassword((visible) => !visible)}
-                    aria-label={showPassword ? "パスワードを隠す" : "パスワードを表示"}
+                    aria-label={showPassword ? "入力内容を隠す" : "入力内容を表示"}
                     aria-pressed={showPassword}
                     className="absolute inset-y-0 right-1 flex min-w-11 items-center justify-center rounded focus-visible:outline-none focus-visible:ring-2"
                     style={{ color: INK, opacity: 0.65 }}
