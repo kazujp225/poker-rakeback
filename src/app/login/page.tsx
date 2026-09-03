@@ -67,6 +67,7 @@ function LoginPageInner() {
   const [role, setRole] = useState<Role>("player");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const { locale, t } = useI18n();
@@ -211,19 +212,40 @@ function LoginPageInner() {
                 <label htmlFor="login-password" className="text-[11px] font-bold block mb-1.5" style={{ opacity: 0.6 }}>
                   {t("password")}
                 </label>
-                <input
-                  id="login-password"
-                  type="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  autoComplete="current-password"
-                  required
-                  aria-invalid={Boolean(error)}
-                  aria-describedby={error ? "login-error" : undefined}
-                  className="min-h-12 w-full rounded-[3px] border px-4 py-3 text-[14px] outline-none focus-visible:ring-2"
-                  style={{ borderColor: BORDER, background: "transparent", color: INK }}
-                  placeholder="••••••••"
-                />
+                <div className="relative">
+                  <input
+                    id="login-password"
+                    type={showPassword ? "text" : "password"}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    autoComplete="current-password"
+                    required
+                    aria-invalid={Boolean(error)}
+                    aria-describedby={error ? "login-error" : undefined}
+                    className="min-h-12 w-full rounded-[3px] border px-4 py-3 pr-14 text-[14px] outline-none focus-visible:ring-2"
+                    style={{ borderColor: BORDER, background: "transparent", color: INK }}
+                    placeholder="••••••••"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((visible) => !visible)}
+                    aria-label={showPassword ? "パスワードを隠す" : "パスワードを表示"}
+                    aria-pressed={showPassword}
+                    className="absolute inset-y-0 right-1 flex min-w-11 items-center justify-center rounded focus-visible:outline-none focus-visible:ring-2"
+                    style={{ color: INK, opacity: 0.65 }}
+                  >
+                    {showPassword ? (
+                      <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2">
+                        <path d="M3 3l18 18M10.6 10.7a2 2 0 002.7 2.7M9.9 4.2A10.8 10.8 0 0112 4c5.5 0 9 6 9 6a17.7 17.7 0 01-2.1 2.8M6.6 6.6C4.3 8.2 3 10 3 10s3.5 6 9 6a9.7 9.7 0 004.1-.9" />
+                      </svg>
+                    ) : (
+                      <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2">
+                        <path d="M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6z" />
+                        <circle cx="12" cy="12" r="2.5" />
+                      </svg>
+                    )}
+                  </button>
+                </div>
               </div>
               <div className="text-right">
                 <Link
