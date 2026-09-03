@@ -24,9 +24,11 @@ export default function AdminRoomsPage() {
   const [newName, setNewName] = useState("");
   const [newAddress, setNewAddress] = useState("");
   const [newImageUrl, setNewImageUrl] = useState("");
+  const [uploadingNewImage, setUploadingNewImage] = useState(false);
   const [archiveTarget, setArchiveTarget] = useState<Room | null>(null);
   const [imageTarget, setImageTarget] = useState<Room | null>(null);
   const [editImageUrl, setEditImageUrl] = useState("");
+  const [uploadingEditImage, setUploadingEditImage] = useState(false);
   const [savingImage, setSavingImage] = useState(false);
   
   const [addCountryOpen, setAddCountryOpen] = useState(false);
@@ -208,11 +210,14 @@ export default function AdminRoomsPage() {
       <Modal
         open={addOpen}
         onClose={() => setAddOpen(false)}
+        closeDisabled={loading || uploadingNewImage}
         title={`ルームを追加（${currentCountryName}）`}
         footer={
           <>
-            <Button variant="ghost" onClick={() => setAddOpen(false)}>キャンセル</Button>
-            <Button onClick={handleAddRoom} disabled={loading}>{loading ? "追加中..." : "追加"}</Button>
+            <Button variant="ghost" onClick={() => setAddOpen(false)} disabled={loading || uploadingNewImage}>キャンセル</Button>
+            <Button onClick={handleAddRoom} disabled={loading || uploadingNewImage}>
+              {uploadingNewImage ? "画像アップロード中..." : loading ? "追加中..." : "追加"}
+            </Button>
           </>
         }
       >
@@ -228,7 +233,9 @@ export default function AdminRoomsPage() {
           label="店舗画像（カード・店舗ページに表示）"
           value={newImageUrl}
           height="h-40"
+          disabled={loading}
           onUploaded={setNewImageUrl}
+          onUploadingChange={setUploadingNewImage}
           onRemove={() => setNewImageUrl("")}
         />
       </Modal>
@@ -237,11 +244,14 @@ export default function AdminRoomsPage() {
       <Modal
         open={imageTarget !== null}
         onClose={() => setImageTarget(null)}
+        closeDisabled={savingImage || uploadingEditImage}
         title={imageTarget ? `店舗画像を設定（${imageTarget.name}）` : "店舗画像"}
         footer={
           <>
-            <Button variant="ghost" onClick={() => setImageTarget(null)}>キャンセル</Button>
-            <Button onClick={handleSaveImage} disabled={savingImage}>{savingImage ? "保存中..." : "保存"}</Button>
+            <Button variant="ghost" onClick={() => setImageTarget(null)} disabled={savingImage || uploadingEditImage}>キャンセル</Button>
+            <Button onClick={handleSaveImage} disabled={savingImage || uploadingEditImage}>
+              {uploadingEditImage ? "画像アップロード中..." : savingImage ? "保存中..." : "保存"}
+            </Button>
           </>
         }
       >
@@ -249,7 +259,9 @@ export default function AdminRoomsPage() {
           label="店舗画像（カード・店舗ページに表示）"
           value={editImageUrl}
           height="h-40"
+          disabled={savingImage}
           onUploaded={setEditImageUrl}
+          onUploadingChange={setUploadingEditImage}
           onRemove={() => setEditImageUrl("")}
         />
       </Modal>

@@ -6,6 +6,11 @@ import {
   SUPABASE_TIMEOUT_USER_MESSAGE,
 } from "@/lib/supabase-storage";
 import { db } from "@/lib/db";
+import {
+  localContentImageType,
+  readLocalContentImage,
+  usesLocalContentImageStorage,
+} from "@/lib/storage/local-content-images";
 
 export const runtime = "nodejs";
 
@@ -46,6 +51,20 @@ export async function GET(request: NextRequest) {
   }
 
   try {
+    if (usesLocalContentImageStorage()) {
+      const image = await readLocalContentImage(key);
+      if (!image) {
+        return NextResponse.json({ error: "画像が見つかりません" }, { status: 404 });
+      }
+      return new NextResponse(new Uint8Array(image), {
+        headers: {
+          "Content-Type": localContentImageType(key),
+          "Cache-Control": "private, max-age=3600",
+          "X-Content-Type-Options": "nosniff",
+        },
+      });
+    }
+
     const supabase = getSupabaseAdmin();
     // 全バイトを Node のメモリへ展開せず、署名URLへ 307 で逃がす。
     const { data, error } = await supabase.storage

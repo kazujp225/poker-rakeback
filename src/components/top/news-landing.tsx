@@ -255,10 +255,10 @@ export function NewsLanding({
         </div>
       </section>
 
-      {/* ─── 6. 特集・海外ポーカーガイド ─── */}
+      {/* ─── 6. 特集 ─── */}
       <section id="features" className="scroll-mt-24 px-4 py-14 sm:px-6">
         <div className="mx-auto max-w-7xl">
-          <SectionHeading eyebrow="FEATURES & GUIDES" title="特集・海外ポーカーガイド" />
+          <SectionHeading eyebrow="FEATURES" title="特集" />
           <ArticleBrowser
             articles={features}
             categories={categories}
@@ -430,11 +430,12 @@ export function NewsLanding({
                 >
                   <button
                     type="button"
+                    data-allow-wrap="true"
                     aria-expanded={open}
                     onClick={() => setOpenFaq(open ? null : index)}
                     className="flex w-full items-start justify-between gap-4 p-4 text-left"
                   >
-                    <span className="text-[14px] font-black leading-6 text-[color:var(--ink)]">{item.q}</span>
+                    <span className="min-w-0 text-[14px] font-black leading-6 text-[color:var(--ink)]">{item.q}</span>
                     <span
                       className="shrink-0 text-[18px] font-black leading-6"
                       style={{ color: "var(--accent-ink)" }}

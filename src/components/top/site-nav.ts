@@ -8,8 +8,6 @@ export const SITE_NAV: SiteNavItem[] = [
   { label: "最新ニュース", href: "/news" },
   { label: "大会情報", href: "/events" },
   { label: "特集", href: "/features" },
-  // 特集と同じ記事種別だが、カテゴリー「海外ポーカーガイド」で絞った状態を開く
-  { label: "海外ポーカーガイド", href: "/features?category=guide" },
   { label: "会員限定特典", href: "/benefits" },
 ];
 

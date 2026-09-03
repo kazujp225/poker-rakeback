@@ -37,8 +37,8 @@ export function SiteHeader() {
 
   return (
     <header
-      className="sticky top-0 z-40 border-b backdrop-blur"
-      style={{ borderColor: BORDER, background: "color-mix(in srgb, var(--canvas) 92%, transparent)" }}
+      className="sticky top-0 z-40 border-b"
+      style={{ borderColor: BORDER, background: "var(--canvas)" }}
     >
       <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-3 sm:px-6">
         {/* ロゴ */}
@@ -181,8 +181,8 @@ export function SiteHeader() {
               </>
             )}
             <div className="flex items-center gap-2 pt-1">
-              <ThemeMenu />
-              <LanguageMenu />
+              <ThemeMenu align="start" />
+              <LanguageMenu align="start" />
             </div>
           </div>
         </nav>

@@ -52,6 +52,7 @@ export function ImagePicker({
   height = "h-48",
   onFileSelect,
   onUploaded,
+  onUploadingChange,
   onRemove,
 }: {
   label?: string;
@@ -66,28 +67,35 @@ export function ImagePicker({
   onFileSelect?: (file: File) => void;
   /** 即時モード: アップロード後のURLを親に渡す */
   onUploaded?: (url: string) => void;
+  /** 即時モードの通信中状態を親へ通知する */
+  onUploadingChange?: (uploading: boolean) => void;
   onRemove: () => void;
 }) {
   const [dragActive, setDragActive] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [localPreview, setLocalPreview] = useState<string | null>(null);
+  const [uploadError, setUploadError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!file) {
+    const previewFile = file ?? selectedFile;
+    if (!previewFile) {
       setLocalPreview(null);
       return;
     }
-    const objectUrl = URL.createObjectURL(file);
+    const objectUrl = URL.createObjectURL(previewFile);
     setLocalPreview(objectUrl);
     return () => URL.revokeObjectURL(objectUrl);
-  }, [file]);
+  }, [file, selectedFile]);
 
   const busy = disabled || uploading;
 
   async function selectFile(picked: File | undefined) {
     if (!picked || busy) return;
+    setUploadError(null);
     const error = imageValidationError(picked);
     if (error) {
+      setUploadError(error);
       toast(error, "warning");
       return;
     }
@@ -95,14 +103,20 @@ export function ImagePicker({
       onFileSelect(picked);
       return;
     }
+    setSelectedFile(picked);
     setUploading(true);
+    onUploadingChange?.(true);
     try {
       onUploaded?.(await uploadImageFile(picked));
       toast("画像をアップロードしました", "success");
     } catch (e) {
-      toast(e instanceof Error ? e.message : "画像のアップロードに失敗しました", "warning");
+      const message = e instanceof Error ? e.message : "画像のアップロードに失敗しました";
+      setSelectedFile(null);
+      setUploadError(message);
+      toast(message, "warning");
     } finally {
       setUploading(false);
+      onUploadingChange?.(false);
     }
   }
 
@@ -182,12 +196,21 @@ export function ImagePicker({
           <button
             type="button"
             disabled={busy}
-            onClick={onRemove}
+            onClick={() => {
+              setSelectedFile(null);
+              setUploadError(null);
+              onRemove();
+            }}
             className="text-[12px] font-bold text-[color:var(--danger-ink)] hover:underline disabled:opacity-40"
           >
             画像を削除
           </button>
         </div>
+      )}
+      {uploadError && (
+        <p role="alert" className="mt-2 text-[12px] font-bold text-[color:var(--danger-ink)]">
+          {uploadError}
+        </p>
       )}
     </FormRow>
   );

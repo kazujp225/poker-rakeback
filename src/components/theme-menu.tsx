@@ -11,7 +11,7 @@ const OPTIONS: Array<{ mode: ThemeMode; icon: string; ja: string; en: string }> 
   { mode: "dark", icon: "☾", ja: "ダーク", en: "Dark" },
 ];
 
-export function ThemeMenu() {
+export function ThemeMenu({ align = "end" }: { align?: "start" | "end" }) {
   const { mode, resolved, ready, setMode } = useThemeMode();
   const { locale } = useI18n();
   const [open, setOpen] = useState(false);
@@ -46,7 +46,9 @@ export function ThemeMenu() {
       {open && (
         <div
           role="menu"
-          className="absolute right-0 top-[calc(100%+8px)] z-50 w-52 overflow-hidden rounded-[6px] border py-1 shadow-xl"
+          className={`absolute top-[calc(100%+8px)] z-50 w-52 overflow-hidden rounded-[6px] border py-1 shadow-xl ${
+            align === "start" ? "left-0" : "right-0"
+          }`}
           style={{ borderColor: BORDER, background: "var(--surface-2)" }}
         >
           {OPTIONS.map((item) => {

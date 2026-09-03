@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect, useState } from "react";
 import { BrandLogo } from "@/components/brand-logo";
 import { usePathname } from "next/navigation";
 import { ADMIN_THEME, INK, PINK, SURFACE_MUTED, headingEn, BORDER, ACCENT } from "@/lib/theme";
@@ -59,6 +60,13 @@ export function AppFrame({
 }: AppFrameProps) {
   const pathname = usePathname();
   const { t } = useI18n();
+  const [pendingAdminHref, setPendingAdminHref] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!pendingAdminHref) return;
+    const timeout = window.setTimeout(() => setPendingAdminHref(null), 8000);
+    return () => window.clearTimeout(timeout);
+  }, [pendingAdminHref]);
   // desktopNav のときだけ、モバイルの560px1カラムから lg 以上でデスクトップ幅へ広げる。
   const contentWidthClass =
     contentWidth === "wide"
@@ -100,13 +108,20 @@ export function AppFrame({
                 <div>
                   {group.items.map((item) => {
                     const active = isRouteActive(pathname, item.href);
+                    const pending = !active && pendingAdminHref === item.href;
                     return (
                       <Link
                         key={item.href}
                         href={item.href}
+                        prefetch
+                        onClick={() => {
+                          if (!active) setPendingAdminHref(item.href);
+                        }}
                         aria-current={active ? "page" : undefined}
+                        aria-busy={pending || undefined}
                         className="admin-console-nav-link"
                         data-current={active ? "true" : undefined}
+                        data-pending={pending ? "true" : undefined}
                       >
                         {item.label}
                       </Link>
@@ -154,9 +169,15 @@ export function AppFrame({
                 <Link
                   key={tab.href}
                   href={tab.href}
+                  prefetch
+                  onClick={() => {
+                    if (!active) setPendingAdminHref(tab.href);
+                  }}
                   aria-current={active ? "page" : undefined}
+                  aria-busy={(!active && pendingAdminHref === tab.href) || undefined}
                   className="admin-console-bottom-nav-link"
                   data-current={active ? "true" : undefined}
+                  data-pending={!active && pendingAdminHref === tab.href ? "true" : undefined}
                 >
                   {hasSecondaryLabel && (
                     <span className="admin-console-bottom-nav-en" aria-hidden="true">
