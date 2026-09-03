@@ -14,7 +14,8 @@ const ALLOWED_DATABASE_URL_PARAMETERS = new Set(["schema", "sslmode"]);
 const LOCAL_DATABASE_HOSTS = new Set(["localhost", "127.0.0.1", "::1"]);
 const SAFE_SSL_MODES = new Set(["require", "verify-ca", "verify-full"]);
 const UNSAFE_SSL_MODES = new Set(["disable", "no-verify", "prefer", "allow"]);
-const SUPABASE_DIRECT_HOST = /^db\.[a-z0-9-]+\.supabase\.co$/i;
+const SUPABASE_DATABASE_HOST =
+  /^(?:db\.[a-z0-9-]+\.supabase\.co|[a-z0-9-]+\.pooler\.supabase\.com)$/i;
 
 function getPoolMax(): number {
   const rawValue = process.env.DB_POOL_MAX ?? "8";
@@ -96,7 +97,7 @@ function getConnectionConfig(connectionString: string): {
   const allowSelfSignedChain =
     process.env.DATABASE_ALLOW_SELF_SIGNED === "true" && !process.env.RENDER;
 
-  if (!allowSelfSignedChain && SUPABASE_DIRECT_HOST.test(hostname)) {
+  if (!allowSelfSignedChain && SUPABASE_DATABASE_HOST.test(hostname)) {
     return {
       connectionString: url.toString(),
       ssl: {
