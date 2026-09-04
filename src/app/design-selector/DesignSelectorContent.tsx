@@ -1331,7 +1331,11 @@ export default function DesignSelectorContent() {
             </div>
 
             {/* Preview */}
-            <div className="mt-7 grid items-start gap-7" style={{ gridTemplateColumns: isPc ? "1fr" : "minmax(0,430px) minmax(300px,1fr)" }}>
+            <div
+              className={`mt-7 grid grid-cols-1 items-start gap-7 ${
+                isPc ? "" : "xl:grid-cols-[minmax(0,430px)_minmax(300px,1fr)]"
+              }`}
+            >
             <div
                 className="mx-auto overflow-y-auto bg-black shadow-[0_32px_90px_rgba(0,0,0,.55)]"
                 style={{
