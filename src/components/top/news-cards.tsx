@@ -35,7 +35,7 @@ export function FeaturedArticleCard({ article }: { article: NewsArticle }) {
       style={{ borderColor: BORDER, background: SURFACE }}
     >
       <Link href={`/news/${article.id}`} className="block">
-        <div className="relative aspect-[16/9] overflow-hidden">
+        <div className="relative aspect-[16/9] max-h-[360px] overflow-hidden">
           <Image
             src={article.imageUrl || NEWS_FALLBACK_IMAGE}
             alt={article.title}

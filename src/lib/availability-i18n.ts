@@ -24,6 +24,8 @@ type AvailabilityCopy = {
   scheduleLabel: string;
   pageTitle: string;
   pageDescription: string;
+  loadFailed: string;
+  retry: string;
   activePromoLabel: string;
   activePromoTitle: string;
   active: string;
@@ -80,8 +82,10 @@ export const AVAILABILITY_COPY: Record<Locale, AvailabilityCopy> = {
   ja: {
     loginRequired: "プレイヤーとしてログインしてください。",
     scheduleLabel: "予定",
-    pageTitle: "訪問予定。",
+    pageTitle: "訪問予定",
     pageDescription: "訪問予定の日程と時間帯を登録。終了日から7日以内であれば予定を変更できます。",
+    loadFailed: "データを取得できませんでした。通信状態を確認して、もう一度お試しください。",
+    retry: "再読み込み",
     activePromoLabel: "適用中特典",
     activePromoTitle: "適用中の会員限定特典",
     active: "適用中",
@@ -138,6 +142,8 @@ export const AVAILABILITY_COPY: Record<Locale, AvailabilityCopy> = {
     scheduleLabel: "SCHEDULE",
     pageTitle: "Availability.",
     pageDescription: "Register your planned visit dates and time slots. You can update a schedule until seven days after its end date.",
+    loadFailed: "We couldn't load all data. Check your connection and try again.",
+    retry: "Reload",
     activePromoLabel: "ACTIVE PROMO",
     activePromoTitle: "Active Promotion",
     active: "Active",
@@ -194,6 +200,8 @@ export const AVAILABILITY_COPY: Record<Locale, AvailabilityCopy> = {
     scheduleLabel: "日程",
     pageTitle: "访问日程。",
     pageDescription: "登记计划到访的日期和时间段。结束日期后7天内仍可修改日程。",
+    loadFailed: "无法获取全部数据。请检查网络连接后重试。",
+    retry: "重新加载",
     activePromoLabel: "当前推广",
     activePromoTitle: "适用中的推广活动",
     active: "适用中",
@@ -250,6 +258,8 @@ export const AVAILABILITY_COPY: Record<Locale, AvailabilityCopy> = {
     scheduleLabel: "日程",
     pageTitle: "到訪日程。",
     pageDescription: "登記計劃到訪的日期和時段。結束日期後7天內仍可修改日程。",
+    loadFailed: "無法取得全部資料。請檢查網絡連線後重試。",
+    retry: "重新載入",
     activePromoLabel: "當前推廣",
     activePromoTitle: "適用中的推廣活動",
     active: "適用中",
@@ -306,6 +316,8 @@ export const AVAILABILITY_COPY: Record<Locale, AvailabilityCopy> = {
     scheduleLabel: "일정",
     pageTitle: "방문 일정.",
     pageDescription: "방문 예정 날짜와 시간대를 등록하세요. 종료일로부터 7일 이내에는 일정을 변경할 수 있습니다.",
+    loadFailed: "일부 데이터를 불러오지 못했습니다. 연결 상태를 확인한 후 다시 시도해 주세요.",
+    retry: "다시 불러오기",
     activePromoLabel: "적용 중 프로모션",
     activePromoTitle: "적용 중인 프로모션",
     active: "적용 중",

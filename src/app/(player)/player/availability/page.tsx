@@ -42,6 +42,7 @@ export default function AvailabilityPage() {
   const [promoApplication, setPromoApplication] = useState<PromoApplicationView | null>(null);
   const [promoAllocations, setPromoAllocations] = useState<ActivePromoAllocation[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [editStartDate, setEditStartDate] = useState("");
   const [editEndDate, setEditEndDate] = useState("");
   const [isSavingSchedule, setIsSavingSchedule] = useState(false);
@@ -50,27 +51,42 @@ export default function AvailabilityPage() {
 
   const fetchData = useCallback(async () => {
     if (!playerId) return;
-    const [cs, allocations, promoRes] = await Promise.all([
+    const [countriesResult, allocationsResult, promoResult] = await Promise.allSettled([
       getActiveCountries(),
-      getMyUnapprovedAllocations().catch(() => []),
-      fetchJson<{ application?: unknown }>("/api/promo/me").catch((error: unknown) => {
-        console.error("[player/availability] promo application", error);
-        return null;
-      }),
+      getMyUnapprovedAllocations(),
+      fetchJson<{ application?: unknown }>("/api/promo/me"),
     ]);
-    setCountries(cs);
-    setPromoAllocations(allocations.filter((a) => a.status === "active"));
-    // 取得に失敗したときは既知の申込を消さない（未申込と誤表示しない）。
-    if (promoRes !== null) {
-      setPromoApplication((promoRes as { application?: never })?.application ?? null);
+
+    if (countriesResult.status === "fulfilled") {
+      setCountries(countriesResult.value);
+    }
+    if (allocationsResult.status === "fulfilled") {
+      setPromoAllocations(allocationsResult.value.filter((allocation) => allocation.status === "active"));
+    }
+    if (promoResult.status === "fulfilled") {
+      setPromoApplication((promoResult.value as { application?: never })?.application ?? null);
+    }
+
+    const failed = [countriesResult, allocationsResult, promoResult]
+      .some((result) => result.status === "rejected");
+    setLoadFailed(failed);
+    if (failed) {
+      // 開発サーバー再起動などの一時的な切断は画面内で再試行可能にする。
+      // console.error は Next.js の全面エラー表示を出すため使用しない。
+      console.warn("[player/availability] some data requests failed");
     }
   }, [playerId]);
 
   useEffect(() => {
     if (status === "loading") return;
     setIsLoading(true);
-    fetchData().finally(() => setIsLoading(false));
-  }, [status, playerId]);
+    void fetchData().finally(() => setIsLoading(false));
+  }, [status, fetchData]);
+
+  const retryFetchData = useCallback(() => {
+    setIsLoading(true);
+    void fetchData().finally(() => setIsLoading(false));
+  }, [fetchData]);
 
   useEffect(() => {
     if (!promoApplication) return;
@@ -146,6 +162,24 @@ export default function AvailabilityPage() {
             {copy.pageDescription}
           </p>
         </div>
+
+        {loadFailed && (
+          <div
+            role="alert"
+            className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-[6px] border px-4 py-3"
+            style={{ borderColor: BORDER, background: "var(--surface-2)" }}
+          >
+            <p className="text-[12px] leading-5">{copy.loadFailed}</p>
+            <button
+              type="button"
+              onClick={retryFetchData}
+              className="min-h-11 rounded-full border px-4 text-[12px] font-bold"
+              style={{ borderColor: BORDER, color: INK }}
+            >
+              {copy.retry}
+            </button>
+          </div>
+        )}
 
         {/* ── 適用中特典 ── */}
         <div className="mb-8 rounded-[6px] border p-5" style={{ borderColor: `${BORDER}99`, background: "transparent" }}>

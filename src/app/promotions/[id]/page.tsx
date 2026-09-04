@@ -97,7 +97,7 @@ function buildMetaRows(item: Promotion): MetaRow[] {
   const period = item.period ?? extractBodyMeta(item.body, "PERIOD");
   if (period) rows.push({ label: "PERIOD", value: period });
   if (item.sponsorName) rows.push({ label: "SPONSOR", value: item.sponsorName });
-  if (item.displayStart) rows.push({ label: "START", value: formatJstDate(item.displayStart) });
+  if (item.displayStart) rows.push({ label: "掲載開始", value: formatJstDate(item.displayStart) });
   return rows;
 }
 
@@ -345,7 +345,7 @@ export default function PromotionDetailPage({
     return (
       <div className="min-h-screen" style={{ background: "transparent", color: INK }}>
         <HeaderBar />
-        <main className="mx-auto w-full max-w-[640px] px-4 py-14 lg:max-w-7xl lg:px-8">
+        <main className="mx-auto w-full max-w-[680px] px-5 py-14 md:px-8 lg:max-w-7xl lg:px-8">
           <span
             className="font-franklin tabular-nums text-[11px] tracking-widest"
             style={{ color: PINK, fontWeight: 700 }}
@@ -399,28 +399,29 @@ export default function PromotionDetailPage({
 
       {/* Hero */}
       <section className="relative">
-        <div className="mx-auto w-full max-w-[640px] px-4 pt-8 pb-6 lg:max-w-7xl lg:px-8">
+        <div className="mx-auto w-full max-w-[680px] px-5 pt-10 pb-6 md:px-8 lg:max-w-7xl lg:px-8">
           <span
             className="font-franklin tabular-nums text-[12px] font-black tracking-widest"
             style={{ color: accent }}
           >
             {config.indexLabel} — {config.eyebrow}
           </span>
-          <h1
+          <p
             className="mt-2"
-            style={{ ...headingEn, color: fg, fontSize: "clamp(40px, 12vw, 68px)" }}
+            style={{ ...headingEn, color: fg, fontSize: "clamp(40px, 12vw, 56px)", opacity: 0.18 }}
+            aria-hidden="true"
           >
             {config.enTitle}
-          </h1>
-          <h2
-            className="mt-3 text-[20px] font-bold leading-tight"
-            style={{ color: fg }}
+          </p>
+          <h1
+            className="article-title mt-3 font-bold"
+            style={{ color: fg, fontSize: "clamp(24px, 5vw, 32px)", lineHeight: 1.4 }}
           >
             {item.title}
-          </h2>
+          </h1>
           {item.summary && (
             <p
-              className="overflow-wrap-anywhere mt-3 text-[14px] leading-relaxed"
+              className="overflow-wrap-anywhere mt-4 text-[15px] leading-[1.85]"
               style={{ color: item.kind === "ad" ? TEXT_SECONDARY : fg, opacity: item.kind === "ad" ? 1 : 0.85 }}
             >
               {item.summary}
@@ -437,7 +438,7 @@ export default function PromotionDetailPage({
 
           {item.imageKey && (
             <div
-              className="relative mt-6 overflow-hidden"
+              className="relative mt-8 overflow-hidden"
               style={{
                 aspectRatio: "16 / 9",
                 border: "none",
@@ -447,7 +448,7 @@ export default function PromotionDetailPage({
                 src={item.imageKey}
                 alt={item.title}
                 fill
-                sizes="(max-width: 640px) calc(100vw - 32px), (max-width: 1023px) 608px, (max-width: 1280px) calc(100vw - 64px), 1216px"
+                sizes="(max-width: 680px) calc(100vw - 40px), (max-width: 1023px) 616px, (max-width: 1280px) calc(100vw - 64px), 1216px"
                 className="object-cover"
                 priority
               />
@@ -458,7 +459,7 @@ export default function PromotionDetailPage({
 
       {/* Meta DL */}
       {metaRows.length > 0 && (
-        <section className="mx-auto w-full max-w-[640px] px-4 lg:max-w-7xl lg:px-8">
+        <section className="mx-auto w-full max-w-[680px] px-5 mt-2 md:px-8 lg:max-w-7xl lg:px-8">
           <div
             className="border-y py-4"
             style={{ borderColor: "rgba(var(--overlay-rgb),0.08)" }}
@@ -467,7 +468,7 @@ export default function PromotionDetailPage({
             {metaRows.map((row, idx) => (
               <div
                 key={row.label}
-                className="grid grid-cols-[88px_1fr] gap-3 py-3"
+                className="grid grid-cols-[96px_1fr] gap-3 py-3"
                 style={{ borderTop: idx === 0 ? undefined : "1px dashed rgba(var(--overlay-rgb),0.08)" }}
               >
                 <dt
@@ -490,7 +491,7 @@ export default function PromotionDetailPage({
       )}
 
       {item.kind === "promo" && isPlayerLoggedIn && application && (
-        <section className="mx-auto w-full max-w-[640px] px-4 pt-7 lg:max-w-7xl lg:px-8" aria-labelledby="applied-promotion-status">
+        <section className="mx-auto w-full max-w-[680px] px-5 pt-7 md:px-8 lg:max-w-7xl lg:px-8" aria-labelledby="applied-promotion-status">
           <div
             className="overflow-hidden rounded-[4px] border"
             style={{ borderColor: `color-mix(in srgb, var(--accent) 53%, transparent)`, background: `linear-gradient(135deg, color-mix(in srgb, var(--accent) 9%, transparent), rgba(var(--overlay-rgb),0.03))` }}
@@ -564,7 +565,7 @@ export default function PromotionDetailPage({
 
       {/* Body */}
       <article
-        className="mx-auto w-full max-w-[640px] px-4 pt-8 lg:max-w-7xl lg:px-8"
+        className="mx-auto w-full max-w-[680px] px-5 pt-10 md:px-8 lg:max-w-7xl lg:px-8"
         style={{ paddingBottom: 160 }}
       >
         {item.body && (
@@ -647,18 +648,18 @@ export default function PromotionDetailPage({
           borderTop: "1px solid rgba(var(--overlay-rgb),0.08)",
         }}
       >
-        <div className="mx-auto flex w-full max-w-[640px] flex-col gap-2 px-4 py-3 lg:max-w-7xl lg:px-8">
+        <div className="mx-auto flex w-full max-w-[680px] flex-col gap-2 px-5 py-3 md:px-8 lg:max-w-7xl lg:px-8">
           {item.kind === "ad" ? (
             /* 広告の場合: 専用の問い合わせ画面へ遷移 */
             <Link
               href={`/promotions/${item.id}/contact`}
               className="inline-flex h-12 items-center justify-between px-4 font-franklin italic font-black w-full"
               style={{
-                background: config.ctaBg,
-                color: config.ctaFg,
+                background: "transparent",
+                color: INK,
                 fontSize: 14,
                 letterSpacing: "0.04em",
-                border: "1px solid rgba(var(--overlay-rgb),0.1)",
+                border: "1px solid rgba(var(--overlay-rgb),0.25)",
                 borderRadius: 2,
               }}
             >
@@ -705,7 +706,7 @@ function HeaderBar({ invert = false, backHref = "/" }: { invert?: boolean; backH
         background: "color-mix(in srgb, var(--canvas) 95%, transparent)",
       }}
     >
-      <div className="mx-auto flex h-14 w-full max-w-[640px] items-center justify-between px-4 lg:max-w-7xl lg:px-8">
+      <div className="mx-auto flex h-14 w-full max-w-[680px] items-center justify-between px-5 md:px-8 lg:max-w-7xl lg:px-8">
         <Link
           href={backHref}
           className="flex items-center gap-2 font-franklin italic font-black text-[18px]"

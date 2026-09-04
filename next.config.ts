@@ -47,10 +47,14 @@ const nextConfig: NextConfig = {
   // マニフェストを見失って全ページ 404/500 になる。NEXT_DIST_DIR で退避できるようにする。
   // 未設定なら既定の .next のまま（本番ビルドの挙動は変わらない）。
   ...(process.env.NEXT_DIST_DIR ? { distDir: process.env.NEXT_DIST_DIR } : {}),
-  // 開発インジケーターは既定で左下に出るが、管理コンソールのサイドバーと重なって
-  // 最下部のメニュー項目が押せなくなるため右下へ寄せる。
-  devIndicators: {
-    position: "bottom-right",
+  // 開発ツールの丸い「N」がモバイルの固定ナビに重なり、タップを奪うため非表示にする。
+  // コンパイル状況はターミナルのdevログで確認する。
+  devIndicators: false,
+  // 既定値より長く主要画面を保持しつつ、全ロールの画面を抱え込んで
+  // Webpackがメモリ上限に達し自動再起動することは避ける。
+  onDemandEntries: {
+    maxInactiveAge: 10 * 60 * 1000,
+    pagesBufferLength: 12,
   },
   images: {
     unoptimized: true,

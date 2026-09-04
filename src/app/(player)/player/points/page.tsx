@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
 import { getPlayerPointsSummary, getPointHistory } from "@/lib/actions/points";
-import { INK, PINK, SURFACE_MUTED, headingEn, BORDER, DARK, ACCENT } from "@/lib/theme";
+import { INK, headingEn, DARK, ACCENT } from "@/lib/theme";
 import { StatusPill } from "@/components/ui/status-pill";
 import { LineContactCta } from "@/components/line-contact-cta";
 
@@ -52,7 +52,7 @@ function PointTypeCard({
   approved,
   pending,
   pendingCount,
-  accent,
+  accentColor,
   promoActiveCount,
 }: {
   label: string;
@@ -60,59 +60,78 @@ function PointTypeCard({
   approved: number;
   pending: number;
   pendingCount: number;
-  accent: string;
+  accentColor: string;
   promoActiveCount?: number;
 }) {
-  const isPromo = accent === "#7C3AED";
+  const isPromo = accentColor === "#8B5CF6";
   return (
     <div
-      className="rounded-[6px] border p-5 flex flex-col gap-3"
+      className="rounded-[10px] p-5 flex flex-col gap-3 relative overflow-hidden"
       style={{
-        borderColor: isPromo ? "#7C3AED40" : BORDER,
-        background: isPromo ? "rgba(124,58,237,0.05)" : "transparent",
+        background: "var(--surface-2)",
+        border: "1px solid rgba(var(--overlay-rgb),0.10)",
       }}
     >
-      {/* Type badge */}
-      <div className="flex items-center gap-2">
-        <span
-          className="inline-block rounded-full px-3 py-1 text-[10px] font-black tracking-[0.18em]"
-          style={{ background: accent, color: "#FFF" }}
-        >
-          {label}
-        </span>
-      </div>
-      <p className="text-[11px] opacity-50 leading-4">{sublabel}</p>
+      {/* Accent stripe at top */}
+      <div
+        className="absolute top-0 left-0 right-0 h-[2px]"
+        style={{ background: accentColor }}
+      />
 
-      {/* 承認済み */}
+      {/* Type label */}
+      <p
+        className="text-[10px] font-black tracking-[0.18em] uppercase"
+        style={{ color: accentColor }}
+      >
+        {label}
+      </p>
+      <p className="text-[11px] leading-4 whitespace-pre-line" style={{ opacity: 0.5 }}>
+        {sublabel}
+      </p>
+
+      {/* Balance */}
       <div>
-        <p className="text-[10px] font-black tracking-[0.14em] mb-1" style={{ color: accent }}>
+        <p
+          className="text-[10px] font-black tracking-[0.14em] mb-1"
+          style={{ color: accentColor }}
+        >
           {isPromo ? "残高" : "承認済み"}
         </p>
         <p className="text-[28px] font-black tabular-nums leading-none">
           {approved.toLocaleString()}
-          <span className="text-[12px] font-bold ml-1" style={{ opacity: 0.5 }}>pt</span>
+          <span className="text-[12px] font-bold ml-1" style={{ opacity: 0.5 }}>
+            pt
+          </span>
         </p>
       </div>
 
-      {/* 審査中 */}
+      {/* Pending */}
       {pending > 0 && (
         <div
-          className="rounded-[4px] border px-3 py-2"
-          style={{ borderColor: "#b8860b30", background: "#fff8e110" }}
+          className="rounded-[4px] px-3 py-2"
+          style={{
+            border: "1px solid #b8860b30",
+            background: "#fff8e110",
+          }}
         >
-          <p className="text-[10px] font-black tracking-[0.12em] mb-0.5" style={{ color: "#b8860b" }}>
-            承認待ち × {pendingCount}
+          <p
+            className="text-[10px] font-black tracking-[0.12em] mb-0.5"
+            style={{ color: "#b8860b" }}
+          >
+            承認待ち x {pendingCount}
           </p>
           <p className="text-[15px] font-black tabular-nums">
             +{pending.toLocaleString()}
-            <span className="text-[11px] font-bold ml-1" style={{ opacity: 0.8 }}>pt (承認待ち)</span>
+            <span className="text-[11px] font-bold ml-1" style={{ opacity: 0.8 }}>
+              pt (承認待ち)
+            </span>
           </p>
         </div>
       )}
 
-      {/* 特典進行中 */}
+      {/* Active promo count */}
       {isPromo && (promoActiveCount ?? 0) > 0 && (
-        <p className="text-[11px]" style={{ color: "#7C3AED" }}>
+        <p className="text-[11px]" style={{ color: "#8B5CF6" }}>
           {promoActiveCount}件の特典進行中
         </p>
       )}
@@ -149,7 +168,10 @@ export default function PointsPage() {
 
   if (status === "loading" || isLoading) {
     return (
-      <div className="min-h-screen flex justify-center items-center py-10" style={{ background: "var(--canvas)", color: INK }}>
+      <div
+        className="min-h-screen flex justify-center items-center py-10"
+        style={{ background: "var(--canvas)", color: INK }}
+      >
         <div
           className="animate-spin h-8 w-8 rounded-full border-4 border-t-transparent"
           style={{ borderColor: `${ACCENT} transparent transparent transparent` }}
@@ -162,7 +184,13 @@ export default function PointsPage() {
     return (
       <div className="min-h-screen" style={{ background: "var(--canvas)", color: INK }}>
         <div className="mx-auto max-w-[640px] px-4 pt-16 text-center">
-          <div className="rounded-[6px] border p-8" style={{ borderColor: BORDER, background: "transparent" }}>
+          <div
+            className="rounded-[10px] p-8"
+            style={{
+              background: "var(--surface-2)",
+              border: "1px solid rgba(var(--overlay-rgb),0.10)",
+            }}
+          >
             <p className="text-[14px] font-bold">プレイヤーとしてログインしてください。</p>
           </div>
         </div>
@@ -172,19 +200,22 @@ export default function PointsPage() {
 
   return (
     <div className="min-h-screen" style={{ background: "var(--canvas)", color: INK }}>
-      <div className="mx-auto w-full min-w-0 max-w-[640px] px-4 pt-8 pb-16 lg:max-w-none lg:px-6 lg:pt-10">
+      <div className="mx-auto max-w-[1360px] px-4 pt-8 pb-16 md:px-6 lg:px-8 lg:pt-10">
 
-        {/* Header */}
-        <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
+        {/* ── Page header ── */}
+        <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
           <div>
             <span
-              className="inline-block rounded-full px-3 py-1 text-[10px] font-black tracking-[0.18em]"
-              style={{ background: ACCENT, color: DARK }}
+              className="text-[11px] font-black uppercase tracking-widest"
+              style={{ color: ACCENT }}
             >
               POINTS
             </span>
-            <h1 className="mt-3" style={{ ...headingEn, color: INK, fontSize: "clamp(32px, 10vw, 48px)" }}>
-              Points
+            <h1
+              className="mt-2"
+              style={{ ...headingEn, color: INK, fontSize: "clamp(32px, 10vw, 48px)" }}
+            >
+              ポイント
             </h1>
             <p className="mt-2 text-[13px] leading-6" style={{ opacity: 0.72 }}>
               円建ての統一ポイント。最終稼働日から1年で有効期限が更新されます
@@ -192,139 +223,188 @@ export default function PointsPage() {
           </div>
           <Link
             href="/player/pay"
-            className="inline-flex h-11 items-center justify-center rounded-full border px-6 text-[12px] font-black tracking-[0.08em]"
-            style={{ background: ACCENT, color: DARK, borderColor: BORDER }}
+            className="inline-flex h-12 items-center justify-center rounded-[12px] px-6 text-[13px] font-black tracking-[0.08em] w-full sm:w-auto"
+            style={{ background: ACCENT, color: DARK }}
           >
             QRでポイントを使う
           </Link>
         </div>
 
-        {/* lg以上は「左＝残高サマリー / 右＝履歴」の2カラム */}
-        <div className="lg:grid lg:grid-cols-[minmax(0,400px)_minmax(0,1fr)] lg:items-start lg:gap-10">
-          <div>
-        {/* 合計残高 */}
-        <div
-          className="rounded-[6px] border p-5 mb-4"
-          style={{ borderColor: BORDER, background: SURFACE_MUTED }}
-        >
-          <p className="text-[10px] font-black tracking-[0.18em] mb-2" style={{ color: PINK }}>
-            TOTAL BALANCE
-          </p>
-          <p className="text-[40px] font-black tabular-nums leading-none">
-            {(summary?.currentBalance ?? 0).toLocaleString()}
-            <span className="text-[16px] font-bold ml-2" style={{ opacity: 0.5 }}>pt</span>
-          </p>
-          {summary?.expiresAt && (
-            <p className="text-[11px] mt-2" style={{ opacity: 0.5 }}>
-              有効期限: {formatJst(summary.expiresAt)}
-            </p>
-          )}
-        </div>
+        {/* ── 2-column layout ── */}
+        <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(320px,380px)_minmax(0,1fr)]">
 
-        {/* 2種類ポイントカード — 通常 / 特典 */}
-        <div className="grid grid-cols-2 gap-3 mb-8">
-          <PointTypeCard
-            label="通常"
-            sublabel={"稼働時間やボーナスで\n獲得したポイント"}
-            approved={summary?.normalBalance ?? 0}
-            pending={summary?.pendingPoints ?? 0}
-            pendingCount={summary?.pendingCount ?? 0}
-            accent={PINK}
-          />
-          <PointTypeCard
-            label="特典"
-            sublabel={"条件達成後に確定する\n特典ポイント"}
-            approved={summary?.promoBalance ?? 0}
-            pending={0}
-            pendingCount={0}
-            accent="#7C3AED"
-            promoActiveCount={summary?.promoActiveCount ?? 0}
-          />
-        </div>
-          </div>
+          {/* ── Left column: Balance Summary ── */}
+          <div className="flex flex-col gap-4">
 
-          <div>
-        {/* 履歴 */}
-        <div className="mb-4 lg:mb-4">
-          <span
-            className="inline-block rounded-full px-3 py-1 text-[10px] font-black tracking-[0.18em]"
-            style={{ background: ACCENT, color: DARK }}
-          >
-            HISTORY
-          </span>
-          <h2 className="mt-3" style={{ ...headingEn, color: INK, fontSize: "clamp(22px, 7vw, 32px)" }}>
-            ポイント履歴
-          </h2>
-        </div>
+            {/* Total Balance Card */}
+            <div
+              className="rounded-[10px] p-6 relative overflow-hidden"
+              style={{
+                background: "var(--surface-2)",
+                border: "1px solid rgba(var(--overlay-rgb),0.10)",
+              }}
+            >
+              {/* Yellow accent line at top */}
+              <div
+                className="absolute top-0 left-0 right-0 h-[2px]"
+                style={{ background: ACCENT }}
+              />
 
-        <div
-          className="overflow-hidden rounded-[6px] border"
-          style={{ borderColor: BORDER, background: "transparent" }}
-        >
-          {history.length === 0 ? (
-            <div className="p-6 text-center">
-              <p className="text-[13px] font-bold" style={{ opacity: 0.5 }}>
-                履歴がありません
+              <p
+                className="text-[10px] font-black tracking-[0.18em] mb-2"
+                style={{ color: ACCENT }}
+              >
+                TOTAL BALANCE
               </p>
+              <p className="text-[11px] mb-3" style={{ opacity: 0.5 }}>
+                合計残高
+              </p>
+              <p className="text-[clamp(40px,8vw,48px)] font-black tabular-nums leading-none">
+                {(summary?.currentBalance ?? 0).toLocaleString()}
+                <span className="text-[14px] font-bold ml-2" style={{ opacity: 0.5 }}>
+                  pt
+                </span>
+              </p>
+              {summary?.expiresAt && (
+                <p className="text-[11px] mt-3" style={{ opacity: 0.5 }}>
+                  有効期限: {formatJst(summary.expiresAt)}
+                </p>
+              )}
             </div>
-          ) : (
-            <div className="divide-y" style={{ borderColor: "rgba(var(--overlay-rgb),0.06)" }}>
-              {history.map((e) => (
-                <div key={e.id} className="px-4 py-3.5">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-[13px] font-black">{entryTypeLabel(e.entryType)}</span>
-                        {/* ボーナス種別バッジ */}
-                        {isBonus(e.entryType) && (
-                          <span
-                            className="inline-block rounded-full px-2 py-0.5 text-[9px] font-black tracking-[0.1em]"
-                            style={{ background: SURFACE_MUTED, color: INK }}
-                          >
-                            BONUS
+
+            {/* Point Type Cards */}
+            <div className="grid grid-cols-1 gap-3 min-[768px]:grid-cols-2">
+              <PointTypeCard
+                label="通常"
+                sublabel={"稼働時間やボーナスで\n獲得したポイント"}
+                approved={summary?.normalBalance ?? 0}
+                pending={summary?.pendingPoints ?? 0}
+                pendingCount={summary?.pendingCount ?? 0}
+                accentColor={ACCENT}
+              />
+              <PointTypeCard
+                label="特典"
+                sublabel={"条件達成後に確定する\n特典ポイント"}
+                approved={summary?.promoBalance ?? 0}
+                pending={0}
+                pendingCount={0}
+                accentColor="#8B5CF6"
+                promoActiveCount={summary?.promoActiveCount ?? 0}
+              />
+            </div>
+          </div>
+
+          {/* ── Right column: History Panel ── */}
+          <div
+            className="rounded-[10px] overflow-hidden"
+            style={{
+              background: "var(--surface-2)",
+              border: "1px solid rgba(var(--overlay-rgb),0.10)",
+            }}
+          >
+            {/* Panel header */}
+            <div className="px-5 pt-5 pb-3">
+              <span
+                className="text-[10px] font-black tracking-[0.18em] uppercase"
+                style={{ color: ACCENT }}
+              >
+                HISTORY
+              </span>
+              <h2
+                className="mt-2"
+                style={{ ...headingEn, color: INK, fontSize: "clamp(22px, 7vw, 32px)" }}
+              >
+                ポイント履歴
+              </h2>
+              {history.length > 0 && (
+                <p className="text-[11px] mt-1" style={{ opacity: 0.4 }}>
+                  直近 {history.length} 件
+                </p>
+              )}
+            </div>
+
+            {/* History rows */}
+            {history.length === 0 ? (
+              <div className="px-5 py-12 text-center">
+                <p className="text-[14px] font-bold mb-1" style={{ opacity: 0.5 }}>
+                  ポイント履歴はまだありません
+                </p>
+                <p className="text-[12px]" style={{ opacity: 0.35 }}>
+                  稼働やポイント交換をすると、ここに履歴が表示されます
+                </p>
+              </div>
+            ) : (
+              <div>
+                {history.map((e) => (
+                  <div
+                    key={e.id}
+                    className="px-5 py-4"
+                    style={{ borderBottom: "1px solid rgba(var(--overlay-rgb),0.06)" }}
+                  >
+                    <div className="flex items-start justify-between gap-4">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="text-[13px] font-black">
+                            {entryTypeLabel(e.entryType)}
                           </span>
+                          {e.entryType === "grant" && (
+                            <span
+                              className="inline-block rounded-full px-2 py-0.5 text-[9px] font-black tracking-[0.1em]"
+                              style={{ background: ACCENT, color: DARK }}
+                            >
+                              PLAY
+                            </span>
+                          )}
+                          {isBonus(e.entryType) && (
+                            <span
+                              className="inline-block rounded-full px-2 py-0.5 text-[9px] font-black tracking-[0.1em]"
+                              style={{
+                                background: "rgba(var(--overlay-rgb),0.08)",
+                                color: INK,
+                              }}
+                            >
+                              BONUS
+                            </span>
+                          )}
+                          <StatusPill status={e.status} />
+                        </div>
+                        {e.note && (
+                          <p className="mt-0.5 text-[11px]" style={{ opacity: 0.5 }}>
+                            {e.note}
+                          </p>
                         )}
-                        {e.entryType === "grant" && (
-                          <span
-                            className="inline-block rounded-full px-2 py-0.5 text-[9px] font-black tracking-[0.1em]"
-                            style={{ background: ACCENT, color: DARK }}
-                          >
-                            PLAY
-                          </span>
-                        )}
-                        <StatusPill status={e.status} />
-                      </div>
-                      {e.note && (
-                        <p className="mt-0.5 text-[11px]" style={{ opacity: 0.5 }}>
-                          {e.note}
+                        <p
+                          className="mt-1 text-[11px] tabular-nums"
+                          style={{ opacity: 0.4 }}
+                        >
+                          {formatJst(e.createdAt)}
                         </p>
-                      )}
-                      <p className="mt-1 text-[11px]" style={{ opacity: 0.4 }}>
-                        {formatJst(e.createdAt)}
-                      </p>
+                      </div>
+                      <span
+                        className="text-[16px] font-black tabular-nums whitespace-nowrap shrink-0"
+                        style={{
+                          color: e.pointsDelta >= 0 ? "#21C66B" : "#c4233b",
+                        }}
+                      >
+                        {e.pointsDelta >= 0 ? "+" : ""}
+                        {e.pointsDelta.toLocaleString()}
+                        <span className="text-[11px] ml-0.5 font-bold" style={{ opacity: 0.6 }}>
+                          pt
+                        </span>
+                      </span>
                     </div>
-                    <span
-                      className="text-[16px] font-black tabular-nums whitespace-nowrap"
-                      style={{ color: e.pointsDelta >= 0 ? "#00772f" : "#c4233b" }}
-                    >
-                      {e.pointsDelta >= 0 ? "+" : ""}
-                      {e.pointsDelta.toLocaleString()}
-                    </span>
                   </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
-      </div>
 
-      {/* LINE お問い合わせ */}
-      <div className="mt-6">
-        <LineContactCta />
+        {/* ── LINE CTA ── */}
+        <div className="mt-8">
+          <LineContactCta />
+        </div>
       </div>
-
     </div>
   );
 }

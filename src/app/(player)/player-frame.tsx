@@ -147,14 +147,14 @@ export function PlayerFrame({ children }: { children: React.ReactNode }) {
       headerRight={
         <>
           {user && (
-            <span className="hidden text-[11px] font-bold sm:inline" style={{ opacity: 0.5 }}>{user.name}</span>
+            <span className="hidden max-w-[120px] truncate text-[11px] font-bold sm:inline" style={{ color: "var(--ink-2)" }}>{user.name}</span>
           )}
           {user ? (
             <button
               type="button"
               onClick={signOut}
-              className="rounded-full border px-3 py-1 text-[10px] font-black tracking-[0.08em]"
-              style={{ borderColor: "rgba(var(--overlay-rgb),0.05)", color: INK }}
+              className="rounded-full border px-3 py-1.5 text-[10px] font-black tracking-[0.08em] transition-colors hover:bg-[color:rgba(var(--overlay-rgb),0.06)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--accent)]"
+              style={{ borderColor: "rgba(var(--overlay-rgb),0.18)", color: INK }}
             >
               {t("logout")}
             </button>
