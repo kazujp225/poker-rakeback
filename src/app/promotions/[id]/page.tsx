@@ -345,7 +345,7 @@ export default function PromotionDetailPage({
     return (
       <div className="min-h-screen" style={{ background: "transparent", color: INK }}>
         <HeaderBar />
-        <main className="mx-auto max-w-[640px] px-4 py-14">
+        <main className="mx-auto w-full max-w-[640px] px-4 py-14 lg:max-w-7xl lg:px-8">
           <span
             className="font-franklin tabular-nums text-[11px] tracking-widest"
             style={{ color: PINK, fontWeight: 700 }}
@@ -399,7 +399,7 @@ export default function PromotionDetailPage({
 
       {/* Hero */}
       <section className="relative">
-        <div className="mx-auto max-w-[640px] px-4 pt-8 pb-6">
+        <div className="mx-auto w-full max-w-[640px] px-4 pt-8 pb-6 lg:max-w-7xl lg:px-8">
           <span
             className="font-franklin tabular-nums text-[12px] font-black tracking-widest"
             style={{ color: accent }}
@@ -447,7 +447,7 @@ export default function PromotionDetailPage({
                 src={item.imageKey}
                 alt={item.title}
                 fill
-                sizes="(max-width:640px) 100vw, 640px"
+                sizes="(max-width: 640px) calc(100vw - 32px), (max-width: 1023px) 608px, (max-width: 1280px) calc(100vw - 64px), 1216px"
                 className="object-cover"
                 priority
               />
@@ -458,7 +458,7 @@ export default function PromotionDetailPage({
 
       {/* Meta DL */}
       {metaRows.length > 0 && (
-        <section className="mx-auto max-w-[640px] px-4">
+        <section className="mx-auto w-full max-w-[640px] px-4 lg:max-w-7xl lg:px-8">
           <div
             className="border-y py-4"
             style={{ borderColor: "rgba(var(--overlay-rgb),0.08)" }}
@@ -490,7 +490,7 @@ export default function PromotionDetailPage({
       )}
 
       {item.kind === "promo" && isPlayerLoggedIn && application && (
-        <section className="mx-auto max-w-[640px] px-4 pt-7" aria-labelledby="applied-promotion-status">
+        <section className="mx-auto w-full max-w-[640px] px-4 pt-7 lg:max-w-7xl lg:px-8" aria-labelledby="applied-promotion-status">
           <div
             className="overflow-hidden rounded-[4px] border"
             style={{ borderColor: `color-mix(in srgb, var(--accent) 53%, transparent)`, background: `linear-gradient(135deg, color-mix(in srgb, var(--accent) 9%, transparent), rgba(var(--overlay-rgb),0.03))` }}
@@ -564,7 +564,7 @@ export default function PromotionDetailPage({
 
       {/* Body */}
       <article
-        className="mx-auto max-w-[640px] px-4 pt-8"
+        className="mx-auto w-full max-w-[640px] px-4 pt-8 lg:max-w-7xl lg:px-8"
         style={{ paddingBottom: 160 }}
       >
         {item.body && (
@@ -647,7 +647,7 @@ export default function PromotionDetailPage({
           borderTop: "1px solid rgba(var(--overlay-rgb),0.08)",
         }}
       >
-        <div className="mx-auto max-w-[640px] px-4 py-3 flex flex-col gap-2">
+        <div className="mx-auto flex w-full max-w-[640px] flex-col gap-2 px-4 py-3 lg:max-w-7xl lg:px-8">
           {item.kind === "ad" ? (
             /* 広告の場合: 専用の問い合わせ画面へ遷移 */
             <Link
@@ -705,7 +705,7 @@ function HeaderBar({ invert = false, backHref = "/" }: { invert?: boolean; backH
         background: "color-mix(in srgb, var(--canvas) 95%, transparent)",
       }}
     >
-      <div className="mx-auto max-w-[640px] px-4 h-14 flex items-center justify-between">
+      <div className="mx-auto flex h-14 w-full max-w-[640px] items-center justify-between px-4 lg:max-w-7xl lg:px-8">
         <Link
           href={backHref}
           className="flex items-center gap-2 font-franklin italic font-black text-[18px]"
