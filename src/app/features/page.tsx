@@ -8,8 +8,8 @@ export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
 export const metadata = {
-  title: "特集・海外ポーカーガイド | Poker Banana",
-  description: "海外ポーカールームの紹介、大会への参加方法、渡航前の準備、現地での注意点などをまとめています。",
+  title: "特集 | Poker Banana",
+  description: "Poker Bananaの特集記事をお届けします。",
 };
 
 export default async function FeaturesPage({
@@ -27,11 +27,8 @@ export default async function FeaturesPage({
     <div className="min-h-screen bg-[color:var(--canvas)] font-sans text-[color:var(--ink-1)]">
       <SiteHeader />
       <main className="mx-auto max-w-7xl px-4 py-12 sm:px-6">
-        <p className="text-[10px] font-black tracking-[0.18em] text-[color:var(--accent-ink)]">FEATURES &amp; GUIDES</p>
-        <h1 className="mt-1 text-[26px] font-black text-[color:var(--ink)] sm:text-[32px]">特集・海外ポーカーガイド</h1>
-        <p className="mt-2 max-w-3xl text-[13px] leading-6 text-[color:var(--ink-3)]">
-          海外ポーカールームの紹介、海外大会への参加方法、渡航前の準備、現地での注意点、日本人プレイヤーのインタビュー、海外遠征レポートなどをお届けします。
-        </p>
+        <p className="text-[10px] font-black tracking-[0.18em] text-[color:var(--accent-ink)]">FEATURES</p>
+        <h1 className="mt-1 text-[26px] font-black text-[color:var(--ink)] sm:text-[32px]">特集</h1>
         <div className="mt-8">
           <ArticleBrowser
             articles={articles}

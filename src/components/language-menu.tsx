@@ -12,7 +12,7 @@ const LANGUAGES: Array<{ locale: Locale; code: string; label: string }> = [
   { locale: "ko", code: "KO", label: "한국어" },
 ];
 
-export function LanguageMenu() {
+export function LanguageMenu({ align = "end" }: { align?: "start" | "end" }) {
   const { locale, setLocale, t } = useI18n();
   const [open, setOpen] = useState(false);
   const current = LANGUAGES.find((item) => item.locale === locale) ?? LANGUAGES[0];
@@ -42,7 +42,9 @@ export function LanguageMenu() {
       {open && (
         <div
           role="menu"
-          className="absolute right-0 top-[calc(100%+8px)] z-50 w-40 overflow-hidden rounded-[6px] border py-1 shadow-xl"
+          className={`absolute top-[calc(100%+8px)] z-50 w-40 overflow-hidden rounded-[6px] border py-1 shadow-xl ${
+            align === "start" ? "left-0" : "right-0"
+          }`}
           style={{ borderColor: BORDER, background: "var(--pb-color-language-panel, var(--surface-2))" }}
         >
           {LANGUAGES.map((item) => {

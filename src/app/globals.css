@@ -1175,6 +1175,12 @@ body:has(.admin-console-frame) {
   background: var(--admin-inset);
 }
 
+.admin-console-bottom-nav-link[data-pending="true"] {
+  border-top-color: var(--admin-accent);
+  background: var(--admin-inset);
+  cursor: progress;
+}
+
 .admin-console-bottom-nav-en,
 .admin-console-bottom-nav-label {
   display: block;
@@ -1200,11 +1206,13 @@ body:has(.admin-console-frame) {
   line-height: 1.2;
 }
 
-.admin-console-bottom-nav-link[data-current="true"] .admin-console-bottom-nav-en {
+.admin-console-bottom-nav-link[data-current="true"] .admin-console-bottom-nav-en,
+.admin-console-bottom-nav-link[data-pending="true"] .admin-console-bottom-nav-en {
   color: var(--admin-accent-text);
 }
 
-.admin-console-bottom-nav-link[data-current="true"] .admin-console-bottom-nav-label {
+.admin-console-bottom-nav-link[data-current="true"] .admin-console-bottom-nav-label,
+.admin-console-bottom-nav-link[data-pending="true"] .admin-console-bottom-nav-label {
   color: var(--admin-text);
 }
 
@@ -1331,12 +1339,14 @@ body:has(.admin-console-frame) {
 @media (min-width: 720px) {
   [data-app-variant="admin-console"] .ui-page-header {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: end;
+    grid-template-columns: minmax(12rem, 1fr) fit-content(65%);
+    align-items: start;
     gap: 20px;
   }
 
   [data-app-variant="admin-console"] .ui-page-header-actions {
+    min-width: 0;
+    max-width: 100%;
     justify-content: flex-end;
     margin-top: 0;
   }
@@ -1403,6 +1413,7 @@ body:has(.admin-console-frame) {
     font-weight: 600;
     line-height: 1.35;
     text-decoration: none;
+    touch-action: manipulation;
   }
 
   .admin-console-nav-link:hover {
@@ -1414,6 +1425,22 @@ body:has(.admin-console-frame) {
     border-left-color: var(--admin-accent);
     background: var(--admin-inset);
     color: var(--admin-text);
+  }
+
+  .admin-console-nav-link[data-pending="true"] {
+    border-left-color: var(--admin-accent);
+    background: var(--admin-inset);
+    color: var(--admin-text);
+    cursor: progress;
+  }
+
+  .admin-console-nav-link[data-pending="true"]::after {
+    width: 6px;
+    height: 6px;
+    margin-left: auto;
+    border-radius: 999px;
+    background: var(--admin-accent);
+    content: "";
   }
 
   .admin-console-header {

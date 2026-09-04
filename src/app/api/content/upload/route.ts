@@ -20,6 +20,10 @@ import {
   KYC_BUCKET,
   SUPABASE_TIMEOUT_USER_MESSAGE,
 } from "@/lib/supabase-storage";
+import {
+  saveLocalContentImage,
+  usesLocalContentImageStorage,
+} from "@/lib/storage/local-content-images";
 
 export const runtime = "nodejs";
 
@@ -45,6 +49,13 @@ export async function POST(request: NextRequest) {
     const normalized = await normalizeImageFile(image);
 
     const key = `content/${admin.id}/${nanoid(18)}.${normalized.extension}`;
+    const imageUrl = `/api/content/image?key=${encodeURIComponent(key)}`;
+
+    if (usesLocalContentImageStorage()) {
+      await saveLocalContentImage(key, normalized.buffer);
+      return NextResponse.json({ success: true, imageUrl });
+    }
+
     const supabase = getSupabaseAdmin();
     const { error } = await supabase.storage
       .from(KYC_BUCKET)
@@ -67,7 +78,6 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const imageUrl = `/api/content/image?key=${encodeURIComponent(key)}`;
     return NextResponse.json({ success: true, imageUrl });
   } catch (error) {
     if (error instanceof AuthError) {
