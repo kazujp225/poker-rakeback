@@ -1220,7 +1220,15 @@ export default function DesignSelectorContent() {
   const isPc = IS_PC_SCREEN(activeScreen);
 
   return (
-    <div data-no-translate className="min-h-screen bg-[color:var(--canvas)] text-[#F4F5F7]">
+    <div
+      data-no-translate
+      className="min-h-screen bg-[color:var(--canvas)] text-[#F4F5F7]"
+      style={{
+        "--canvas": "#090C10",
+        "--surface-1": "#141820",
+        "--overlay-rgb": "255,255,255",
+      } as CSSProperties}
+    >
       <header className="border-b border-[color:rgba(var(--overlay-rgb),0.1)] bg-[color:var(--canvas)] px-4 py-4 sm:px-6">
         <div className="mx-auto flex max-w-[1680px] flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
@@ -1331,7 +1339,11 @@ export default function DesignSelectorContent() {
             </div>
 
             {/* Preview */}
-            <div className="mt-7 grid items-start gap-7" style={{ gridTemplateColumns: isPc ? "1fr" : "minmax(0,430px) minmax(300px,1fr)" }}>
+            <div
+              className={`mt-7 grid grid-cols-1 items-start gap-7 ${
+                isPc ? "" : "xl:grid-cols-[minmax(0,430px)_minmax(300px,1fr)]"
+              }`}
+            >
             <div
                 className="mx-auto overflow-y-auto bg-black shadow-[0_32px_90px_rgba(0,0,0,.55)]"
                 style={{

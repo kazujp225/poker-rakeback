@@ -60,13 +60,17 @@ export function AppFrame({
 }: AppFrameProps) {
   const pathname = usePathname();
   const { t } = useI18n();
-  const [pendingAdminHref, setPendingAdminHref] = useState<string | null>(null);
+  const [pendingHref, setPendingHref] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!pendingAdminHref) return;
-    const timeout = window.setTimeout(() => setPendingAdminHref(null), 8000);
+    setPendingHref(null);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!pendingHref) return;
+    const timeout = window.setTimeout(() => setPendingHref(null), 8000);
     return () => window.clearTimeout(timeout);
-  }, [pendingAdminHref]);
+  }, [pendingHref]);
   // desktopNav のときだけ、モバイルの560px1カラムから lg 以上でデスクトップ幅へ広げる。
   const contentWidthClass =
     contentWidth === "wide"
@@ -108,14 +112,14 @@ export function AppFrame({
                 <div>
                   {group.items.map((item) => {
                     const active = isRouteActive(pathname, item.href);
-                    const pending = !active && pendingAdminHref === item.href;
+                    const pending = !active && pendingHref === item.href;
                     return (
                       <Link
                         key={item.href}
                         href={item.href}
                         prefetch
                         onClick={() => {
-                          if (!active) setPendingAdminHref(item.href);
+                          if (!active) setPendingHref(item.href);
                         }}
                         aria-current={active ? "page" : undefined}
                         aria-busy={pending || undefined}
@@ -171,13 +175,13 @@ export function AppFrame({
                   href={tab.href}
                   prefetch
                   onClick={() => {
-                    if (!active) setPendingAdminHref(tab.href);
+                    if (!active) setPendingHref(tab.href);
                   }}
                   aria-current={active ? "page" : undefined}
-                  aria-busy={(!active && pendingAdminHref === tab.href) || undefined}
+                  aria-busy={(!active && pendingHref === tab.href) || undefined}
                   className="admin-console-bottom-nav-link"
                   data-current={active ? "true" : undefined}
-                  data-pending={!active && pendingAdminHref === tab.href ? "true" : undefined}
+                  data-pending={!active && pendingHref === tab.href ? "true" : undefined}
                 >
                   {hasSecondaryLabel && (
                     <span className="admin-console-bottom-nav-en" aria-hidden="true">
@@ -215,15 +219,22 @@ export function AppFrame({
           <nav className="hidden min-w-0 flex-1 items-center justify-center gap-1 lg:flex" aria-label="メインメニュー">
             {tabs.map((tab) => {
               const active = isRouteActive(pathname, tab.href);
+              const pending = !active && pendingHref === tab.href;
               return (
                 <Link
                   key={tab.href}
                   href={tab.href}
+                  onClick={() => {
+                    if (!active) setPendingHref(tab.href);
+                  }}
                   aria-current={active ? "page" : undefined}
-                  className="relative flex h-[68px] shrink-0 items-center px-3 text-[13px] font-bold transition-colors hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset"
+                  aria-busy={pending || undefined}
+                  data-pending={pending ? "true" : undefined}
+                  className="relative flex h-[68px] shrink-0 touch-manipulation items-center px-3 text-[13px] font-bold transition-[color,opacity,transform] duration-150 motion-reduce:transition-none hover:opacity-100 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset"
                   style={{
-                    color: active ? INK : "var(--ink-3)",
-                    boxShadow: active ? `inset 0 -2px 0 0 ${ACCENT}` : undefined,
+                    color: active || pending ? INK : "var(--ink-3)",
+                    boxShadow: active || pending ? `inset 0 -2px 0 0 ${ACCENT}` : undefined,
+                    opacity: pending ? 0.72 : undefined,
                   }}
                 >
                   {tab.label}
@@ -277,20 +288,32 @@ export function AppFrame({
           style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(44px, 1fr))` }}
         >
           {tabs.map((t) => {
-            const active = pathname?.startsWith(t.href);
+            const active = isRouteActive(pathname, t.href);
+            const pending = !active && pendingHref === t.href;
+            const highlighted = active || pending;
             const hasSecondaryLabel = t.labelEn.trim().toLocaleLowerCase() !== t.label.trim().toLocaleLowerCase();
             return (
               <Link
                 key={t.href}
                 href={t.href}
+                onClick={() => {
+                  if (!active) setPendingHref(t.href);
+                }}
                 aria-label={t.label}
-                className="relative flex min-h-14 min-w-11 touch-manipulation select-none flex-col items-center justify-center px-0.5 py-2 text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset"
-                style={{ borderTop: active ? `2px solid ${ACCENT}` : "2px solid transparent" }}
+                aria-current={active ? "page" : undefined}
+                aria-busy={pending || undefined}
+                data-pending={pending ? "true" : undefined}
+                className="relative flex min-h-14 min-w-11 touch-manipulation select-none flex-col items-center justify-center px-0.5 py-2 text-center transition-[background-color,opacity,transform] duration-150 motion-reduce:transition-none active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset"
+                style={{
+                  borderTop: highlighted ? `2px solid ${ACCENT}` : "2px solid transparent",
+                  background: pending ? "rgba(var(--overlay-rgb),0.07)" : undefined,
+                  opacity: pending ? 0.72 : undefined,
+                }}
               >
                 {hasSecondaryLabel && (
                   <span
                     className="w-full truncate text-[8px] font-black uppercase tracking-[0.05em] max-[399px]:hidden sm:text-[9px] sm:tracking-[0.12em]"
-                    style={{ color: active ? PINK : "var(--ink-4)" }}
+                    style={{ color: highlighted ? PINK : "var(--ink-4)" }}
                     aria-hidden="true"
                   >
                     {t.labelEn}
@@ -298,7 +321,7 @@ export function AppFrame({
                 )}
                 <span
                   className={`${hasSecondaryLabel ? "mt-0.5 max-[399px]:mt-0" : ""} w-full truncate text-[10px] font-bold min-[360px]:text-[11px]`}
-                  style={{ color: active ? INK : "var(--ink-3)" }}
+                  style={{ color: highlighted ? INK : "var(--ink-3)" }}
                 >
                   {t.label}
                 </span>

@@ -26,10 +26,10 @@ export default async function FeaturesPage({
   return (
     <div className="min-h-screen bg-[color:var(--canvas)] font-sans text-[color:var(--ink-1)]">
       <SiteHeader />
-      <main className="mx-auto max-w-7xl px-4 py-12 sm:px-6">
+      <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-12">
         <p className="text-[10px] font-black tracking-[0.18em] text-[color:var(--accent-ink)]">FEATURES</p>
         <h1 className="mt-1 text-[26px] font-black text-[color:var(--ink)] sm:text-[32px]">特集</h1>
-        <div className="mt-8">
+        <div className="mt-6 sm:mt-8">
           <ArticleBrowser
             articles={articles}
             categories={categories}

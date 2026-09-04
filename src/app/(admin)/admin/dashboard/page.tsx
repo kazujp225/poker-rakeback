@@ -16,9 +16,11 @@ import {
   approvePoints,
   getAdminPointEntries,
   getAdminPointSummary,
-  type AdminPointEntry,
-  type AdminPointSummary,
 } from "@/lib/actions/points";
+import type {
+  AdminPointEntry,
+  AdminPointSummary,
+} from "@/lib/points/admin-point-page";
 import { approvePromoApplication } from "@/lib/actions/promo-applications";
 import {
   getAdminActiveSessions,

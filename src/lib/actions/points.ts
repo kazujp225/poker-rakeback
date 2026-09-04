@@ -23,15 +23,6 @@ import { userFacingMessage } from "@/lib/errors"
 import { calculatePlayerBalanceDetail } from "@/lib/points/balance"
 import { CONFIRMED_LEDGER_STATUSES, REVIEWED_LEDGER_STATUSES } from "@/lib/points/ledger-status"
 
-export type {
-  AdminPointEntry,
-  AdminPointFilter,
-  AdminPointPage,
-  AdminPointPageParams,
-  AdminPointPageSize,
-  AdminPointSummary,
-} from "@/lib/points/admin-point-page"
-
 // ---------------------------------------------------------------------------
 // Player Balance
 // ---------------------------------------------------------------------------

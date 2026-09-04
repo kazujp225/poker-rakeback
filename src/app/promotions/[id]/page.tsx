@@ -309,7 +309,7 @@ export default function PromotionDetailPage({
           setApplication(nextApplication);
           setApplicationStatus(nextApplication?.adminStatus ?? null);
         } else {
-          console.error("[promotions] promo/me", applicationResponse.status);
+          console.warn("[promotions] promo/me", applicationResponse.status);
         }
         if (summaryResponse.ok) {
           setPlayTimeSummary(await summaryResponse.json() as PlayerPlayTimeSummary);
