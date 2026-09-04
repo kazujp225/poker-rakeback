@@ -6,11 +6,13 @@ import {
   getAdminPointEntries,
   approvePoints,
   rejectPoints,
-  type AdminPointEntry,
-  type AdminPointFilter,
-  type AdminPointPage,
-  type AdminPointPageSize,
 } from "@/lib/actions/points";
+import type {
+  AdminPointEntry,
+  AdminPointFilter,
+  AdminPointPage,
+  AdminPointPageSize,
+} from "@/lib/points/admin-point-page";
 import {
   createAdminPointPollingController,
   type AdminPointPollingController,

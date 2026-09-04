@@ -1220,7 +1220,15 @@ export default function DesignSelectorContent() {
   const isPc = IS_PC_SCREEN(activeScreen);
 
   return (
-    <div data-no-translate className="min-h-screen bg-[color:var(--canvas)] text-[#F4F5F7]">
+    <div
+      data-no-translate
+      className="min-h-screen bg-[color:var(--canvas)] text-[#F4F5F7]"
+      style={{
+        "--canvas": "#090C10",
+        "--surface-1": "#141820",
+        "--overlay-rgb": "255,255,255",
+      } as CSSProperties}
+    >
       <header className="border-b border-[color:rgba(var(--overlay-rgb),0.1)] bg-[color:var(--canvas)] px-4 py-4 sm:px-6">
         <div className="mx-auto flex max-w-[1680px] flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">

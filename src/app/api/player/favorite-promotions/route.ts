@@ -4,10 +4,12 @@ import { db } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
-function todayAtMidnight() {
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  return today;
+function todayRange() {
+  const startOfToday = new Date();
+  startOfToday.setHours(0, 0, 0, 0);
+  const endOfToday = new Date();
+  endOfToday.setHours(23, 59, 59, 999);
+  return { startOfToday, endOfToday };
 }
 
 export async function GET() {
@@ -84,15 +86,15 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "promotionId is required" }, { status: 400 });
     }
 
-    const today = todayAtMidnight();
+    const { startOfToday, endOfToday } = todayRange();
     const promotion = await db.contentItem.findFirst({
       where: {
         id: promotionId,
         kind: "promo",
         status: "active",
         AND: [
-          { OR: [{ displayStart: null }, { displayStart: { lte: today } }] },
-          { OR: [{ displayEnd: null }, { displayEnd: { gte: today } }] },
+          { OR: [{ displayStart: null }, { displayStart: { lte: endOfToday } }] },
+          { OR: [{ displayEnd: null }, { displayEnd: { gte: startOfToday } }] },
         ],
       },
       select: { id: true },

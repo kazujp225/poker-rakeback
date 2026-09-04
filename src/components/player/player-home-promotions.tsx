@@ -4,6 +4,7 @@ import { Fragment, useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { PlayerRoomScroller } from "@/components/player/player-room-scroller";
+import { toast } from "@/components/ui/toaster";
 import { useI18n } from "@/lib/i18n";
 import { useMockStore } from "@/lib/mock-store/provider";
 import type { Promotion } from "@/lib/mock-store/types";
@@ -169,7 +170,7 @@ function PromotionCard({
           </div>
         </div>
       </Link>
-      {canFavorite && (
+      {canFavorite && promotion.kind === "promo" && (
         <div className="border-t px-4 py-3" style={{ borderColor: BORDER }}>
           <button
             type="button"
@@ -182,11 +183,12 @@ function PromotionCard({
             onClick={() => onToggleFavorite(promotion.id)}
             disabled={favoritePending}
             aria-pressed={isFavorite}
+            aria-label={isFavorite ? "お気に入りから解除" : "お気に入りに追加"}
           >
             {favoritePending
               ? "更新中..."
               : isFavorite
-                ? "お気に入り済み・解除する"
+                ? "追加済み"
                 : "お気に入りに追加"}
           </button>
         </div>
@@ -388,12 +390,23 @@ export function PlayerHomePromotions() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ promotionId }),
       });
-      if (!response.ok) throw new Error("Failed to update favorite");
+      const result = await response.json().catch(() => null) as {
+        favorited?: boolean;
+        error?: string;
+      } | null;
+      if (!response.ok) {
+        toast(result?.error ?? "お気に入りを更新できませんでした", "danger");
+        return;
+      }
+      const favorited = result?.favorited ?? !isFavorite;
       setFavoritePromotionIds((current) =>
-        isFavorite
-          ? current.filter((id) => id !== promotionId)
-          : [...current, promotionId],
+        favorited
+          ? current.includes(promotionId) ? current : [...current, promotionId]
+          : current.filter((id) => id !== promotionId),
       );
+      toast(favorited ? "お気に入りに追加しました" : "お気に入りから解除しました", "success");
+    } catch {
+      toast("お気に入りを更新できませんでした", "danger");
     } finally {
       setFavoritePendingId("");
     }
