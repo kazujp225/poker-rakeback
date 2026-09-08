@@ -159,7 +159,13 @@ async function submitCredentials(email = "player@example.com", password = "secre
 }
 
 async function clickQuickLogin(email = "taro@example.com") {
-  const tree = renderLoginInner()
+  let tree = renderLoginInner()
+  const devAccountsToggle = findElement(
+    tree,
+    (element) => element.type === "button" && containsText(element.props.children, "開発用テストログイン"),
+  )
+  devAccountsToggle.props.onClick?.()
+  tree = renderLoginInner()
   const quickButton = findElement(
     tree,
     (element) => element.type === "button" && containsText(element.props.children, email),
