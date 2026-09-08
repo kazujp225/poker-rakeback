@@ -61,7 +61,6 @@ vi.mock("@/components/ui/toaster", () => ({ toast: vi.fn() }))
 vi.mock("@/lib/i18n", () => ({
   useI18n: () => ({ locale: "ja", t: (key: string) => key }),
 }))
-vi.mock("@/components/auth/google-button", () => ({ GoogleButton: () => null }))
 vi.mock("@/components/language-menu", () => ({ LanguageMenu: () => null }))
 vi.mock("next/link", () => ({ default: "a" }))
 

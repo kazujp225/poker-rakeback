@@ -1,9 +1,7 @@
 import NextAuth, { type DefaultSession } from "next-auth"
 import Credentials from "next-auth/providers/credentials"
 import { z } from "zod"
-import { randomUUID } from "crypto"
 import { authConfig } from "@/lib/auth.config"
-import { hashPassword } from "@/lib/auth/native-bcrypt"
 import {
   authenticatePasswordAttempt,
   LoginRateLimitError,
@@ -156,31 +154,32 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         if (verifiedToken) {
           try {
             const { getSupabaseAdmin } = await import("@/lib/supabase-storage")
-            const { data, error } = await getSupabaseAdmin().auth.getUser(verifiedToken)
+            const supabase = getSupabaseAdmin()
+            const [{ data, error }, { data: verified, error: claimsError }] = await Promise.all([
+              supabase.auth.getUser(verifiedToken),
+              supabase.auth.getClaims(verifiedToken),
+            ])
             const email = data.user?.email?.trim().toLowerCase()
             if (error || !email || !data.user?.email_confirmed_at) return null
+            // provider metadataはアカウント連携で変わるため、検証済みJWTの認証方法を確認する。
+            const methods = verified?.claims.amr?.map((entry) =>
+              typeof entry === "string" ? entry : entry.method,
+            )
+            if (
+              claimsError || verified?.claims.sub !== data.user.id ||
+              !Array.isArray(methods) ||
+              methods.includes("oauth") ||
+              !methods.some((method) =>
+                ["otp", "magiclink", "recovery", "email/signup", "password"].includes(method),
+              )
+            ) return null
             // トークン経路はsynthetic demo認証ではないため、固定デモIDは常に拒否する。
             if (isLocalDemoIdentity({ email })) return null
 
             const { db } = await import("@/lib/db")
-            let player = await db.player.findUnique({ where: { email } })
-            if (!player) {
-              // Google等の外部認証(Supabase OAuth)で初めてサインインしたユーザーは
-              // ここでプレイヤーを新規作成（同一メールなら統合）。
-              // screenNameは空にして、後段でハンドルネーム設定へ誘導する。
-              const randomHash = await hashPassword(randomUUID(), 12)
-              player = await db.player.create({
-                data: {
-                  email,
-                  passwordHash: randomHash,
-                  realNameAlpha: "",
-                  dateOfBirth: null,
-                  screenName: "",
-                  status: "active",
-                  registrationStage: "tier1",
-                },
-              })
-            }
+            // 登録はメール認証のcompletePlayerSignupで完了していること。
+            const player = await db.player.findUnique({ where: { email } })
+            if (!player) return null
             if (isLocalDemoIdentity(player)) return null
             if (player.status === "active") {
               return {
