@@ -16,7 +16,6 @@ import { DARK, INK, PINK, SURFACE_MUTED, headingEn, BORDER, SURFACE_SECONDARY, A
 import { useI18n } from "@/lib/i18n";
 import { LanguageMenu } from "@/components/language-menu";
 import { ThemeMenu } from "@/components/theme-menu";
-import { GoogleButton } from "@/components/auth/google-button";
 
 const signupSchema = z
   .object({
@@ -189,23 +188,6 @@ export default function SignupPage() {
             ハンドルネーム・メールアドレス・ログイン用パスワードを設定します。メール認証が完了するまでアカウントは有効になりません。
           </p>
         </div>
-
-        {/* Google で新規登録（最短経路） */}
-        {!verificationEmail && (
-          <div className="mb-8">
-            <GoogleButton label="Google で新規登録・ログイン" />
-            <p className="mt-2 text-center text-[11px]" style={{ color: INK, opacity: 0.5 }}>
-              Googleなら、この後ハンドルネームを決めてすぐ始められます。
-            </p>
-            <div className="mt-5 flex items-center gap-3" aria-hidden="true">
-              <div className="h-px flex-1" style={{ background: "rgba(var(--overlay-rgb),0.1)" }} />
-              <span className="text-[10px] font-black tracking-[0.14em]" style={{ color: INK, opacity: 0.4 }}>
-                または メールで登録
-              </span>
-              <div className="h-px flex-1" style={{ background: "rgba(var(--overlay-rgb),0.1)" }} />
-            </div>
-          </div>
-        )}
 
         {verificationEmail && (
           <section

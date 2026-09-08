@@ -18,6 +18,7 @@ const LoginRateLimitErrorMock = vi.hoisted(
   () => class LoginRateLimitError extends Error {},
 )
 const getUserMock = vi.hoisted(() => vi.fn())
+const getClaimsMock = vi.hoisted(() => vi.fn())
 const dbMock = vi.hoisted(() => ({
   admin: { findUnique: vi.fn() },
   shopStaff: { findUnique: vi.fn() },
@@ -31,7 +32,7 @@ vi.mock("next-auth/providers/credentials", () => ({
 vi.mock("@/lib/auth.config", () => ({ authConfig: {} }))
 vi.mock("@/lib/db", () => ({ db: dbMock }))
 vi.mock("@/lib/supabase-storage", () => ({
-  getSupabaseAdmin: () => ({ auth: { getUser: getUserMock } }),
+  getSupabaseAdmin: () => ({ auth: { getUser: getUserMock, getClaims: getClaimsMock } }),
 }))
 vi.mock("@/lib/auth/native-bcrypt", () => ({
   hashPassword: hashMock,
@@ -138,6 +139,8 @@ const databaseUsers = [
 beforeEach(() => {
   vi.clearAllMocks()
   getUserMock.mockReset()
+  getClaimsMock.mockReset()
+  getClaimsMock.mockResolvedValue({ data: { claims: { sub: "supabase-user", amr: [{ method: "otp" }] } }, error: null })
   dbMock.admin.findUnique.mockResolvedValue(null)
   dbMock.shopStaff.findUnique.mockResolvedValue(null)
   dbMock.player.findUnique.mockResolvedValue(null)
@@ -235,6 +238,7 @@ describe("Credentials authorize demo identity guard", () => {
     getUserMock.mockResolvedValue({
       data: {
         user: {
+          id: "supabase-user",
           email: "ADMIN@EXAMPLE.COM",
           email_confirmed_at: "2026-08-27T00:00:00.000Z",
         },
@@ -252,6 +256,7 @@ describe("Credentials authorize demo identity guard", () => {
     getUserMock.mockResolvedValue({
       data: {
         user: {
+          id: "supabase-user",
           email: "renamed-player@example.com",
           email_confirmed_at: "2026-08-27T00:00:00.000Z",
         },
@@ -411,5 +416,65 @@ describe("Credentials authorize database users", () => {
     await expect(
       authorize({ email: "normal@example.com", password: "password" }),
     ).rejects.toBeInstanceOf(LoginRateLimitErrorMock)
+  })
+})
+
+
+describe("Credentials verified email token sign-in", () => {
+  function verifiedUser() {
+    getUserMock.mockResolvedValue({ data: { user: {
+      id: "supabase-user", email: "member@example.com",
+      email_confirmed_at: "2026-09-08T00:00:00.000Z",
+      app_metadata: { provider: "email", providers: ["email", "google"] },
+    } }, error: null })
+    dbMock.player.findUnique.mockResolvedValue({
+      id: "member-1", email: "member@example.com", screenName: "Member", status: "active",
+    })
+  }
+
+  test.each(["otp", "magiclink", "recovery", "email/signup", "password"])(
+    "verified %s email token signs in an existing player", async (method) => {
+      const authorize = await loadAuthorize("production")
+      verifiedUser()
+      getClaimsMock.mockResolvedValue({ data: { claims: { sub: "supabase-user", amr: [{ method }] } }, error: null })
+      await expect(authorize({ token: "verified-token" })).resolves.toEqual({
+        id: "member-1", email: "member@example.com", name: "Member", role: "player",
+      })
+      expect(getClaimsMock).toHaveBeenCalledWith("verified-token")
+      expect(dbMock.player.create).not.toHaveBeenCalled()
+    },
+  )
+
+  test.each([
+    { amr: [{ method: "oauth" }] },
+    { amr: [{ method: "oauth" }, { method: "otp" }] },
+    { amr: [{ method: "token_refresh" }] },
+    { amr: [] },
+    { amr: undefined },
+  ])("rejects OAuth or missing email authentication even with email provider metadata ($amr)", async ({ amr }) => {
+    const authorize = await loadAuthorize("production")
+    verifiedUser()
+    getClaimsMock.mockResolvedValue({ data: { claims: { sub: "supabase-user", amr } }, error: null })
+    await expect(authorize({ token: "verified-token" })).resolves.toBeNull()
+    expect(dbMock.player.findUnique).not.toHaveBeenCalled()
+    expect(dbMock.player.create).not.toHaveBeenCalled()
+  })
+
+  test("rejects invalid claims and mismatched token subjects", async () => {
+    const authorize = await loadAuthorize("production")
+    verifiedUser()
+    getClaimsMock.mockResolvedValueOnce({ data: null, error: new Error("invalid signature") })
+    await expect(authorize({ token: "invalid-token" })).resolves.toBeNull()
+    getClaimsMock.mockResolvedValueOnce({ data: { claims: { sub: "another-user", amr: [{ method: "otp" }] } }, error: null })
+    await expect(authorize({ token: "mismatched-token" })).resolves.toBeNull()
+    expect(dbMock.player.findUnique).not.toHaveBeenCalled()
+  })
+
+  test("email token does not provision an unregistered player", async () => {
+    const authorize = await loadAuthorize("production")
+    verifiedUser()
+    dbMock.player.findUnique.mockResolvedValue(null)
+    await expect(authorize({ token: "verified-token" })).resolves.toBeNull()
+    expect(dbMock.player.create).not.toHaveBeenCalled()
   })
 })

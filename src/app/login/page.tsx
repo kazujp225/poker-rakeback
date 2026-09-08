@@ -5,7 +5,6 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useState, Suspense } from "react";
 import { signIn, getSession } from "next-auth/react";
 import { useMockStore } from "@/lib/mock-store/provider";
-import { GoogleButton } from "@/components/auth/google-button";
 import { toast } from "@/components/ui/toaster";
 import { INK, PINK, SURFACE_MUTED, headingEn, BORDER, SURFACE_SECONDARY, DARK, ACCENT } from "@/lib/theme";
 import type { Role } from "@/lib/types/role";
@@ -270,18 +269,6 @@ function LoginPageInner() {
             </div>
           </div>
         </form>
-
-        {/* Google で続ける（ログイン / 新規登録 共通） */}
-        <div className="mb-6">
-          <div className="mb-3 flex items-center gap-3" aria-hidden="true">
-            <div className="h-px flex-1" style={{ background: "rgba(var(--overlay-rgb),0.1)" }} />
-            <span className="text-[10px] font-black tracking-[0.14em]" style={{ color: INK, opacity: 0.4 }}>
-              OR
-            </span>
-            <div className="h-px flex-1" style={{ background: "rgba(var(--overlay-rgb),0.1)" }} />
-          </div>
-          <GoogleButton />
-        </div>
 
         {SHOW_DEMO_ACCOUNTS && (
         <div className="mb-4">
