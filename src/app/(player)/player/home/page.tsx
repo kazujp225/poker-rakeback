@@ -7,6 +7,7 @@ import { useMockStore } from "@/lib/mock-store/provider";
 import { getPlayerBalance } from "@/lib/actions/points";
 import { DARK } from "@/lib/theme";
 import { useI18n } from "@/lib/i18n";
+import { OFFICIAL_LINE_URL } from "@/lib/line";
 import {
   getActiveSessionOfPlayer,
   isPlayerOnMission,
@@ -808,25 +809,25 @@ const SUPPORT_ITEMS = [
     icon: IconQuestion,
     title: "よくある質問",
     subtitle: "FAQ",
-    href: "#",
+    href: "/#faq",
   },
   {
     icon: IconMail,
     title: "お問い合わせ",
     subtitle: "Contact",
-    href: "#",
+    href: OFFICIAL_LINE_URL,
   },
   {
     icon: IconBook,
     title: "各種ガイド",
     subtitle: "Guides",
-    href: "#",
+    href: "/#how-it-works",
   },
   {
     icon: IconFile,
     title: "利用規約",
     subtitle: "Terms",
-    href: "#",
+    href: "/terms",
   },
 ] as const;
 
@@ -838,10 +839,13 @@ function SupportServicesPanel() {
         <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
           {SUPPORT_ITEMS.map((item) => {
             const Icon = item.icon;
+            const isExternal = item.href.startsWith("https://");
             return (
               <Link
                 key={item.title}
                 href={item.href}
+                target={isExternal ? "_blank" : undefined}
+                rel={isExternal ? "noopener noreferrer" : undefined}
                 className="group flex flex-col items-center gap-2 rounded-[4px] p-3 text-center transition-all duration-180 hover:bg-white/[0.04] hover:border-yellow-600/20"
                 style={{
                   background: "rgba(255,255,255,0.025)",
