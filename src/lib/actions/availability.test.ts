@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs"
 import { beforeEach, describe, expect, test, vi } from "vitest"
 
 const requirePlayerMock = vi.hoisted(() => vi.fn())
@@ -163,17 +162,5 @@ describe("availability owner writes", () => {
       error: "日付の形式が正しくありません",
     })
     expect(dbMock.playerAvailability.updateMany).not.toHaveBeenCalled()
-  })
-})
-
-describe("mock-store availability caller", () => {
-  test("getMyAvailabilitiesをzero argsで呼ぶ", () => {
-    const source = readFileSync(
-      `${process.cwd()}/src/lib/mock-store/provider.tsx`,
-      "utf8",
-    )
-
-    expect(source).toContain("getMyAvailabilities().then")
-    expect(source).not.toContain("getMyAvailabilities(profile.id)")
   })
 })

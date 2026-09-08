@@ -56,6 +56,7 @@ describe("GET /api/player/bootstrap", () => {
     expect(mocks.points).toHaveBeenCalledWith("signed-in-player");
     expect(mocks.active).toHaveBeenCalledWith("signed-in-player");
     expect(mocks.history).toHaveBeenCalledWith("signed-in-player", 30);
+    expect(mocks.availability.mock.calls).toEqual([[]]);
   });
 
   it("starts independent reads before a slow points request completes", async () => {
