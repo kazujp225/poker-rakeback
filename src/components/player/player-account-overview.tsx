@@ -371,7 +371,6 @@ export function PlayerAccountOverview() {
                   ? "활성 이력"
                   : "稼働履歴"}
         </span>
-        <span className="text-[17px]" style={{ color: PINK }} aria-hidden="true">&rarr;</span>
       </Link>
     </>
   );

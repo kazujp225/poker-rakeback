@@ -200,7 +200,7 @@ export function PlayerActivePromotions() {
                   </p>
                 )}
                 <p className="mt-2 text-[10px] font-black" style={{ color: PINK }}>
-                  特典の詳細・稼働履歴を見る →
+                  特典の詳細・稼働履歴を見る
                 </p>
               </div>
 

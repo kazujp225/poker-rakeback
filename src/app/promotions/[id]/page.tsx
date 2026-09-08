@@ -372,7 +372,6 @@ export default function PromotionDetailPage({
             }}
           >
             <span>← BACK TO TOP</span>
-            <span>→</span>
           </Link>
         </main>
       </div>
@@ -664,7 +663,6 @@ export default function PromotionDetailPage({
               }}
             >
               <span>{config.ctaLabel}</span>
-              <span>→</span>
             </Link>
           ) : !hasAppliedPromotion && (
             /* 特典の場合: 特典別の専用申込ページ */
@@ -681,7 +679,6 @@ export default function PromotionDetailPage({
               }}
             >
               <span>{config.ctaLabel}</span>
-              <span>→</span>
             </Link>
           )}
           <Link

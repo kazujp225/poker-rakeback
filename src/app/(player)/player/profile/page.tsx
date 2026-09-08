@@ -69,13 +69,6 @@ export default function ProfilePage() {
           </h2>
           <p className="mt-1 text-[12px] leading-5 opacity-50">{registrationDescription}</p>
         </div>
-        <span
-          className="grid h-9 w-9 shrink-0 place-items-center rounded-full border text-[16px]"
-          style={{ borderColor: "rgba(var(--overlay-rgb),0.14)", color: PINK }}
-          aria-hidden="true"
-        >
-          &rarr;
-        </span>
       </Link>
 
       {/* パスワード変更（メール認証）カード */}
@@ -95,13 +88,6 @@ export default function ProfilePage() {
             ご登録メールアドレスへの認証メール送信で安全に変更
           </p>
         </div>
-        <span
-          className="grid h-9 w-9 shrink-0 place-items-center rounded-full border text-[16px]"
-          style={{ borderColor: "rgba(var(--overlay-rgb),0.14)", color: PINK }}
-          aria-hidden="true"
-        >
-          &rarr;
-        </span>
       </Link>
 
       <div
