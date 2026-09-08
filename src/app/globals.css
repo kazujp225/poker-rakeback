@@ -60,6 +60,23 @@
   --surface-5: #374151;
   --surface-6: #1F2937;
 
+  --pb-bg: #030609;
+  --pb-bg-deep: #010305;
+  --pb-surface: #0a0e12;
+  --pb-surface-raised: #0f1419;
+  --pb-surface-hover: #151b21;
+  --pb-border: rgba(255, 255, 255, 0.10);
+  --pb-border-strong: rgba(255, 255, 255, 0.18);
+  --pb-text: #f5f3ed;
+  --pb-text-subtle: #c2c5c9;
+  --pb-text-muted: #8f969e;
+  --pb-gold: #f1c400;
+  --pb-gold-bright: #ffd21a;
+  --pb-gold-dark: #a98200;
+  --pb-gold-soft: rgba(241, 196, 0, 0.12);
+  --pb-success: #6fa96e;
+  --pb-danger: #d56a6a;
+
   --line: #2A2E36;
   --line-strong: #303641;
 
@@ -364,6 +381,109 @@ svg {
   --ants-yellow: var(--surface-5);
   --ants-ink: #FFFFFF;
   --ants-line: var(--line);
+}
+
+/* Article title: prevent orphan characters in Japanese text */
+.article-title {
+  text-wrap: balance;
+  line-break: strict;
+  word-break: normal;
+  overflow-wrap: break-word;
+}
+
+@supports (word-break: auto-phrase) {
+  .article-title {
+    word-break: auto-phrase;
+  }
+}
+
+/* Hero title: gold serif display text */
+.hero-title {
+  font-family: "Bodoni 72", Didot, "Cormorant Garamond", "Times New Roman", serif;
+  font-weight: 600;
+  font-style: italic;
+  color: transparent;
+  background: linear-gradient(
+    175deg,
+    #FFF1B8 0%,
+    #FFD700 15%,
+    #DAA520 35%,
+    #B8860B 55%,
+    #DAA520 70%,
+    #FFD700 85%,
+    #FFF1B8 100%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter:
+    drop-shadow(0 2px 4px rgba(0, 0, 0, 0.6))
+    drop-shadow(0 4px 16px rgba(218, 165, 32, 0.25));
+  text-shadow: none;
+  paint-order: stroke fill;
+  -webkit-text-stroke: 0.5px rgba(180, 134, 11, 0.3);
+}
+
+/* POKER text in hero - ivory/white color */
+.hero-title-poker {
+  -webkit-text-fill-color: transparent;
+  background: linear-gradient(175deg, #fffbf0 0%, #f5f0e0 50%, #ede6d0 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+
+/* Player Home Status Panel - responsive */
+.pb-status-panel {
+  width: 100%;
+}
+
+@media (min-width: 1024px) {
+  .pb-status-panel {
+    width: clamp(500px, 34vw, 560px);
+  }
+}
+
+/* Player Home Dashboard Grid - responsive */
+.pb-dashboard-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+
+@media (min-width: 768px) {
+  .pb-dashboard-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (min-width: 1200px) {
+  .pb-dashboard-grid {
+    grid-template-columns: 1.08fr 0.96fr 1.08fr;
+  }
+}
+
+/* Reduce motion globally for player home transitions */
+@media (prefers-reduced-motion: reduce) {
+  .pb-dashboard-grid *,
+  .pb-status-panel *,
+  .hero-title,
+  .hero-tagline {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+.hero-tagline {
+  font-family: "Georgia", "Times New Roman", "Noto Serif", serif;
+  font-style: italic;
+  font-weight: 400;
+  letter-spacing: 0.3em;
+  color: transparent;
+  background: linear-gradient(90deg, #DAA520, #B8860B 50%, #8B6914);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  opacity: 0.75;
 }
 
 .font-franklin {
@@ -784,6 +904,16 @@ svg {
   width: 11%;
 }
 
+@container data-table (min-width: 1101px) {
+  .data-table-responsive.point-approval-table {
+    min-width: 1300px;
+  }
+
+  .data-table-responsive.point-approval-table--confirmed {
+    min-width: 1650px;
+  }
+}
+
 
 @container data-table (min-width: 1101px) {
   [data-app-variant="admin-console"] .data-table-sticky-actions thead th:last-child {
@@ -1168,6 +1298,13 @@ body:has(.admin-console-frame) {
   padding: 6px 2px;
   text-align: center;
   text-decoration: none;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.admin-console-bottom-nav-link:active {
+  border-top-color: var(--admin-accent);
+  background: var(--admin-inset);
 }
 
 .admin-console-bottom-nav-link[data-current="true"] {

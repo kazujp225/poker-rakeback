@@ -347,7 +347,12 @@ export default function AdminPointApprovalsPage() {
           </p>
         ) : (
           <>
-          <DataTable stickyActions className="min-w-[1300px]">
+          <DataTable
+            stickyActions
+            wideScrollable
+            scrollLabel="ポイント申請一覧（横スクロール可能）"
+            className={filter === "confirmed" ? "point-approval-table--confirmed" : "point-approval-table"}
+          >
             <THead>
               <TR>
                 {filter === "pending" && (
@@ -371,7 +376,7 @@ export default function AdminPointApprovalsPage() {
                   <>
                     <TH className="min-w-[150px] whitespace-nowrap">稼働開始</TH>
                     <TH className="min-w-[150px] whitespace-nowrap">稼働終了</TH>
-                    <TH className="min-w-[110px] whitespace-nowrap text-right">実稼働</TH>
+                    <TH column="status" className="min-w-[110px] whitespace-nowrap text-right">実稼働</TH>
                   </>
                 )}
                 <TH className="min-w-[120px] whitespace-nowrap">種別</TH>

@@ -578,6 +578,8 @@ describe("MockStoreProvider principal lifecycle", () => {
     await renderAndFlush()
     await vi.dynamicImportSettled()
     await settleAsyncWork()
+    // バックグラウンド同期は直列実行されるため、先頭のポイント取得だけが
+    // 開始され、後続タスクはキューに残っている。
     expect({
       points: getPointHistoryMock.mock.calls.length,
       promo: promoJson.mock.calls.length,
@@ -592,14 +594,14 @@ describe("MockStoreProvider principal lifecycle", () => {
         dbFallbackMock.unapprovedPointAllocation.findMany.mock.calls.length,
     }).toEqual({
       points: 1,
-      promo: 1,
-      cards: 1,
-      availability: 1,
-      activeSession: 1,
-      sessionHistory: 1,
-      menus: 1,
-      requests: 1,
-      allocations: 1,
+      promo: 0,
+      cards: 0,
+      availability: 0,
+      activeSession: 0,
+      sessionHistory: 0,
+      menus: 0,
+      requests: 0,
+      allocations: 0,
     })
 
     renderProvider().resetAll()

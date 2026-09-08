@@ -139,7 +139,7 @@ export function NewsLanding({
             POKER BANANA｜海外ポーカー最新情報
           </p>
           <h1 className="mx-auto mt-3 max-w-[1320px] text-[30px] font-black leading-[1.25] text-white sm:mt-5 sm:text-[74px] sm:leading-[1.2]">
-            海外ポーカーの&ldquo;今&rdquo;が、ここにある。
+            海外ポーカーの&ldquo;今&rdquo;が、<br />ここにある。
           </h1>
           <p className="mx-auto mt-4 max-w-4xl text-[14px] leading-7 text-white/85 sm:mt-6 sm:text-[24px] sm:leading-10">
             アジアを中心とした海外ポーカーの最新ニュース、大会情報、現地ポーカールーム情報、日本人プレイヤーの活躍をお届けします。
@@ -437,18 +437,23 @@ export function NewsLanding({
                   >
                     <span className="min-w-0 text-[14px] font-black leading-6 text-[color:var(--ink)]">{item.q}</span>
                     <span
-                      className="shrink-0 text-[18px] font-black leading-6"
-                      style={{ color: "var(--accent-ink)" }}
+                      className="shrink-0 text-[18px] font-black leading-6 transition-transform duration-300"
+                      style={{ color: "var(--accent-ink)", transform: open ? "rotate(45deg)" : "rotate(0deg)" }}
                       aria-hidden="true"
                     >
-                      {open ? "−" : "＋"}
+                      ＋
                     </span>
                   </button>
-                  {open && (
-                    <p className="border-t px-4 py-4 text-[13px] leading-7 text-[color:var(--ink-2)]" style={{ borderColor: BORDER }}>
-                      {item.a}
-                    </p>
-                  )}
+                  <div
+                    className="grid transition-[grid-template-rows] duration-300 ease-in-out"
+                    style={{ gridTemplateRows: open ? "1fr" : "0fr" }}
+                  >
+                    <div className="overflow-hidden">
+                      <p className="border-t px-4 py-4 text-[13px] leading-7 text-[color:var(--ink-2)]" style={{ borderColor: BORDER }}>
+                        {item.a}
+                      </p>
+                    </div>
+                  </div>
                 </div>
               );
             })}

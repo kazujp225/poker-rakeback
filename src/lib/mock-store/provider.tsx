@@ -34,6 +34,29 @@ type MockStoreContextValue = {
   signInAs: (auth: AuthState) => void;
 };
 
+type BackgroundSyncTask = () => Promise<unknown>;
+
+function waitForBrowserIdle(timeout = 500): Promise<void> {
+  if (typeof window === "undefined") return Promise.resolve();
+  const requestIdle = window.requestIdleCallback?.bind(window);
+  if (!requestIdle) return Promise.resolve();
+  return new Promise((resolve) => requestIdle(() => resolve(), { timeout }));
+}
+
+async function runBackgroundSyncTasks(
+  tasks: BackgroundSyncTask[],
+  isCurrent: () => boolean,
+) {
+  // 初回表示やタブ遷移とDBアクセス・devコンパイルが競合しないよう、
+  // 重い同期処理を低優先度で1件ずつ実行する。
+  await waitForBrowserIdle(1_000);
+  for (const task of tasks) {
+    if (!isCurrent()) return;
+    await task().catch(() => undefined);
+    await waitForBrowserIdle();
+  }
+}
+
 const MockStoreContext = createContext<MockStoreContextValue | null>(null);
 
 function principalFromUser(user: unknown): Principal | null {
@@ -211,10 +234,10 @@ export function MockStoreProvider({ children }: { children: React.ReactNode }) {
                 : [...prev.players, playerData],
             };
           });
-          const syncTasks: Promise<unknown>[] = [];
+          const syncTasks: BackgroundSyncTask[] = [];
 
           // DBのポイント履歴もモックストアに同期
-          syncTasks.push(import("@/lib/actions/points").then(({ getPointHistory }) =>
+          syncTasks.push(() => import("@/lib/actions/points").then(({ getPointHistory }) =>
             getPointHistory(profile.id).then((history) => {
               if (!history) return;
               commit((prev) => {
@@ -246,7 +269,7 @@ export function MockStoreProvider({ children }: { children: React.ReactNode }) {
           ));
 
           // DBのプロモ申請・店舗承認情報をモックストアに同期
-          syncTasks.push(fetch("/api/promo/me")
+          syncTasks.push(() => fetch("/api/promo/me")
             .then((res) => res.json())
             .then((data) => {
               if (data?.application) {
@@ -306,7 +329,7 @@ export function MockStoreProvider({ children }: { children: React.ReactNode }) {
           );
 
           // DBのプレイヤーズカード情報をモックストアに同期
-          syncTasks.push(import("@/lib/actions/player-cards").then(({ getMyPlayerCards }) =>
+          syncTasks.push(() => import("@/lib/actions/player-cards").then(({ getMyPlayerCards }) =>
             getMyPlayerCards().then((cards) => {
               if (!cards) return;
               commit((prev) => {
@@ -333,7 +356,7 @@ export function MockStoreProvider({ children }: { children: React.ReactNode }) {
           ));
 
           // DBの稼働可能日（PlayerAvailability）情報をモックストアに同期
-          syncTasks.push(import("@/lib/actions/availability").then(({ getMyAvailabilities }) =>
+          syncTasks.push(() => import("@/lib/actions/availability").then(({ getMyAvailabilities }) =>
             getMyAvailabilities().then((avails) => {
               if (!avails) return;
               commit((prev) => {
@@ -365,7 +388,7 @@ export function MockStoreProvider({ children }: { children: React.ReactNode }) {
           ));
 
           // DBのセッション（Sessions）情報をモックストアに同期
-          syncTasks.push(import("@/lib/actions/sessions").then(({ getActiveSessionWithDetails, getPlayerSessionHistory }) =>
+          syncTasks.push(() => import("@/lib/actions/sessions").then(({ getActiveSessionWithDetails, getPlayerSessionHistory }) =>
             Promise.all([
               getActiveSessionWithDetails(profile.id),
               getPlayerSessionHistory(profile.id, 30),
@@ -393,7 +416,7 @@ export function MockStoreProvider({ children }: { children: React.ReactNode }) {
           ));
 
           // DBの交換メニュー情報をモックストアに同期
-          syncTasks.push(import("@/lib/actions/exchange").then(({ getExchangeMenus }) =>
+          syncTasks.push(() => import("@/lib/actions/exchange").then(({ getExchangeMenus }) =>
             getExchangeMenus().then((menus) => {
               if (!menus) return;
               commit((prev) => {
@@ -416,7 +439,7 @@ export function MockStoreProvider({ children }: { children: React.ReactNode }) {
           ));
 
           // DBの交換申請情報をモックストアに同期
-          syncTasks.push(import("@/lib/actions/exchange").then(({ getMyExchangeRequests }) =>
+          syncTasks.push(() => import("@/lib/actions/exchange").then(({ getMyExchangeRequests }) =>
             getMyExchangeRequests().then((reqs) => {
               if (!reqs) return;
               commit((prev) => {
@@ -446,7 +469,7 @@ export function MockStoreProvider({ children }: { children: React.ReactNode }) {
           ));
 
           // DBの未承認ポイント（事前配布プロモ）をモックストアに同期
-          syncTasks.push(import("@/lib/actions/points").then(({ getMyUnapprovedAllocations }) =>
+          syncTasks.push(() => import("@/lib/actions/points").then(({ getMyUnapprovedAllocations }) =>
             getMyUnapprovedAllocations().then((allocations) => {
               if (!allocations) return;
               commit((prev) => {
@@ -476,7 +499,7 @@ export function MockStoreProvider({ children }: { children: React.ReactNode }) {
             })
           ));
 
-          return Promise.allSettled(syncTasks);
+          return runBackgroundSyncTasks(syncTasks, isCurrent);
         })
       ).catch((error: unknown) => {
         console.error("[mock-store] provider sync", error);

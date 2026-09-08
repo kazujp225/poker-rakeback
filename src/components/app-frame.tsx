@@ -78,6 +78,9 @@ export function AppFrame({
       : desktopNav
         ? "max-w-[560px] lg:max-w-none"
         : "max-w-[560px]";
+  const headerWidthClass = desktopNav
+    ? "max-w-[560px] lg:max-w-[1440px]"
+    : contentWidthClass;
   // 下部タブバーは desktopNav のとき lg 未満だけで使う（lg 以上はヘッダー内のナビ）。
   const navWidthClass = contentWidth === "wide" ? "max-w-[900px]" : "max-w-[560px]";
 
@@ -174,6 +177,13 @@ export function AppFrame({
                   key={tab.href}
                   href={tab.href}
                   prefetch
+                  onPointerDown={() => {
+                    // onClickを待たず、指が触れたフレームで押下先を表示する。
+                    if (!active) setPendingHref(tab.href);
+                  }}
+                  onPointerCancel={() => {
+                    if (pendingHref === tab.href) setPendingHref(null);
+                  }}
                   onClick={() => {
                     if (!active) setPendingHref(tab.href);
                   }}
@@ -202,9 +212,9 @@ export function AppFrame({
     <div className="flex min-h-screen w-full max-w-full flex-col overflow-x-clip" style={{ background: "var(--canvas)", color: INK }}>
       <header
         className="sticky top-0 z-30 shrink-0 border-b"
-        style={{ borderColor: BORDER, background: "color-mix(in srgb, var(--canvas) 95%, transparent)", backdropFilter: "blur(8px)" }}
+        style={{ borderColor: "rgba(var(--overlay-rgb),0.10)", background: "color-mix(in srgb, var(--canvas) 95%, transparent)", backdropFilter: "blur(8px)" }}
       >
-        <div className={`mx-auto flex h-14 w-full min-w-0 max-w-full items-center justify-between px-4 sm:px-6 ${contentWidthClass} ${desktopNav ? "lg:h-[68px] lg:gap-6" : ""}`}>
+        <div className={`mx-auto flex h-14 w-full min-w-0 items-center justify-between px-4 sm:px-6 ${headerWidthClass} ${desktopNav ? "lg:h-[72px] lg:gap-6 lg:px-8" : ""}`}>
           <Link href={logoHref} className="flex items-center gap-2.5 lg:shrink-0">
             <BrandLogo size={30} />
             <div>
@@ -220,24 +230,41 @@ export function AppFrame({
             {tabs.map((tab) => {
               const active = isRouteActive(pathname, tab.href);
               const pending = !active && pendingHref === tab.href;
+              const highlighted =
+                pending || (active && (pendingHref === null || pendingHref === tab.href));
               return (
                 <Link
                   key={tab.href}
                   href={tab.href}
+                  prefetch
+                  onPointerDown={() => {
+                    if (!active) setPendingHref(tab.href);
+                  }}
+                  onPointerCancel={() => {
+                    if (pendingHref === tab.href) setPendingHref(null);
+                  }}
                   onClick={() => {
                     if (!active) setPendingHref(tab.href);
                   }}
                   aria-current={active ? "page" : undefined}
                   aria-busy={pending || undefined}
                   data-pending={pending ? "true" : undefined}
-                  className="relative flex h-[68px] shrink-0 touch-manipulation items-center px-3 text-[13px] font-bold transition-[color,opacity,transform] duration-150 motion-reduce:transition-none hover:opacity-100 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset"
+                  className="relative flex h-[72px] shrink-0 touch-manipulation select-none items-center px-3 text-[13px] font-bold transition-[color,opacity] duration-150 motion-reduce:transition-none hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--accent)] focus-visible:ring-inset"
                   style={{
-                    color: active || pending ? INK : "var(--ink-3)",
-                    boxShadow: active || pending ? `inset 0 -2px 0 0 ${ACCENT}` : undefined,
+                    color: highlighted ? INK : "var(--ink-3)",
                     opacity: pending ? 0.72 : undefined,
                   }}
                 >
-                  {tab.label}
+                  <span className="relative">
+                    {tab.label}
+                    {highlighted && (
+                      <span
+                        aria-hidden="true"
+                        className="absolute -bottom-[7px] left-0 h-0.5 w-full rounded-full"
+                        style={{ background: ACCENT }}
+                      />
+                    )}
+                  </span>
                 </Link>
               );
             })}
@@ -290,12 +317,20 @@ export function AppFrame({
           {tabs.map((t) => {
             const active = isRouteActive(pathname, t.href);
             const pending = !active && pendingHref === t.href;
-            const highlighted = active || pending;
+            const highlighted =
+              pending || (active && (pendingHref === null || pendingHref === t.href));
             const hasSecondaryLabel = t.labelEn.trim().toLocaleLowerCase() !== t.label.trim().toLocaleLowerCase();
             return (
               <Link
                 key={t.href}
                 href={t.href}
+                prefetch
+                onPointerDown={() => {
+                  if (!active) setPendingHref(t.href);
+                }}
+                onPointerCancel={() => {
+                  if (pendingHref === t.href) setPendingHref(null);
+                }}
                 onClick={() => {
                   if (!active) setPendingHref(t.href);
                 }}
@@ -303,7 +338,7 @@ export function AppFrame({
                 aria-current={active ? "page" : undefined}
                 aria-busy={pending || undefined}
                 data-pending={pending ? "true" : undefined}
-                className="relative flex min-h-14 min-w-11 touch-manipulation select-none flex-col items-center justify-center px-0.5 py-2 text-center transition-[background-color,opacity,transform] duration-150 motion-reduce:transition-none active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset"
+                className="relative flex min-h-14 min-w-11 touch-manipulation select-none flex-col items-center justify-center px-0.5 py-2 text-center transition-[background-color,opacity] duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset"
                 style={{
                   borderTop: highlighted ? `2px solid ${ACCENT}` : "2px solid transparent",
                   background: pending ? "rgba(var(--overlay-rgb),0.07)" : undefined,
