@@ -4,13 +4,13 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useMockStore } from "@/lib/mock-store/provider";
+import { getPlayerBalance } from "@/lib/actions/points";
 import { DARK } from "@/lib/theme";
 import { useI18n } from "@/lib/i18n";
 import {
   getActiveSessionOfPlayer,
   isPlayerOnMission,
   getActiveMissionsForPlayer,
-  getPlayerBalance,
 } from "@/lib/mock-store/selectors";
 import type { Promotion } from "@/lib/mock-store/types";
 
@@ -239,7 +239,7 @@ function PlayerHero({
   } | null;
   monthlyPlayMinutes: number;
   monthlySessionCount: number;
-  pointsBalance: number;
+  pointsBalance: number | null;
   locale: string;
 }) {
   const nextDateDisplay = nextAvailability
@@ -284,12 +284,14 @@ function PlayerHeroActions({
   monthlyPlayMinutes,
   monthlySessionCount,
   pointsBalance,
+  pointsError,
   locale,
 }: {
   nextAvailability: { startDate: string; timeSlot: string } | null;
   monthlyPlayMinutes: number;
   monthlySessionCount: number;
-  pointsBalance: number;
+  pointsBalance: number | null;
+  pointsError: boolean;
   locale: string;
 }) {
   const nextDateDisplay = nextAvailability
@@ -435,15 +437,20 @@ function PlayerHeroActions({
                 <p
                   className="mt-2 text-[26px] font-bold tabular-nums"
                   style={{
-                    color: pointsBalance > 0 ? "var(--pb-gold, #f1c400)" : "#fff",
+                    color: pointsBalance != null && pointsBalance > 0 ? "var(--pb-gold, #f1c400)" : "#fff",
                     fontVariantNumeric: "tabular-nums",
                   }}
                 >
-                  {pointsBalance > 0 ? pointsBalance.toLocaleString() : "--"}
+                  {pointsBalance != null ? pointsBalance.toLocaleString() : "--"}
                 </p>
-                {pointsBalance > 0 && (
+                {pointsBalance != null && (
                   <p className="mt-0.5 text-[11px]" style={{ color: "rgba(255,255,255,0.40)" }}>
                     pt
+                  </p>
+                )}
+                {pointsError && (
+                  <p className="mt-0.5 text-[11px]" role="alert">
+                    {locale === "en" ? "Could not load balance" : "残高を取得できませんでした"}
                   </p>
                 )}
               </Link>
@@ -1077,6 +1084,12 @@ export default function PlayerHomePage() {
   const { state } = useMockStore();
   const { t, locale } = useI18n();
   const { auth } = state;
+  const authenticatedPlayerId = auth.role === "player" ? auth.playerId : "";
+  const [balanceState, setBalanceState] = useState<{
+    playerId: string;
+    balance: number | null;
+    error: boolean;
+  }>({ playerId: "", balance: null, error: false });
   const [mounted, setMounted] = useState(false);
   const [publishedItems, setPublishedItems] = useState<Promotion[] | null>(
     null
@@ -1085,6 +1098,24 @@ export default function PlayerHomePage() {
   useEffect(() => {
     setMounted(true);
   }, []);
+
+  useEffect(() => {
+    if (!authenticatedPlayerId) return;
+    let cancelled = false;
+    setBalanceState({ playerId: authenticatedPlayerId, balance: null, error: false });
+    getPlayerBalance(authenticatedPlayerId)
+      .then((balance) => {
+        if (!cancelled) {
+          setBalanceState({ playerId: authenticatedPlayerId, balance, error: false });
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setBalanceState({ playerId: authenticatedPlayerId, balance: null, error: true });
+        }
+      });
+    return () => { cancelled = true; };
+  }, [authenticatedPlayerId]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -1181,7 +1212,9 @@ export default function PlayerHomePage() {
     0
   );
   const monthlySessionCount = monthSessions.length;
-  const pointsBalance = getPlayerBalance(state, playerId);
+  const isCurrentBalance = balanceState.playerId === authenticatedPlayerId;
+  const pointsBalance = isCurrentBalance ? balanceState.balance : null;
+  const pointsError = isCurrentBalance && balanceState.error;
 
   // Promotions
   const allPromotions = publishedItems ?? [];
@@ -1259,6 +1292,7 @@ export default function PlayerHomePage() {
           monthlyPlayMinutes={monthlyPlayMinutes}
           monthlySessionCount={monthlySessionCount}
           pointsBalance={pointsBalance}
+          pointsError={pointsError}
           locale={locale}
         />
       </div>
