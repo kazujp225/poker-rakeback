@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSession } from "next-auth/react";
-import QRCode from "qrcode";
 import {
   createPlayerPaymentCode,
   getMyPaymentCodeStatus,
@@ -156,6 +155,8 @@ export default function PlayerPayPage() {
       }
 
       const data = result.data as PaymentCode;
+      // QR生成ライブラリは大きいため、画面遷移時のJSから分離して必要時にだけ読む。
+      const { default: QRCode } = await import("qrcode");
       const qrDataUrl = await QRCode.toDataURL(data.token, {
         width: 720,
         margin: 2,

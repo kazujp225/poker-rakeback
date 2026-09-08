@@ -300,9 +300,9 @@ export default function PromoReportPage({ params }: { params: Promise<{ id: stri
           <div className="flex bg-[color:var(--surface-1)] rounded-md p-1 border border-[color:rgba(var(--overlay-rgb),0.1)] shadow-inner">
             <button
               onClick={() => handleViewModeChange("standard")}
-              className={`px-3 py-1.5 text-[11px] font-bold rounded transition-all ${
+              className={`px-3 py-1.5 text-[11px] font-bold rounded transition-colors ${
                 viewMode === "standard"
-                  ? "bg-[#ff007f] text-white shadow-md"
+                  ? "bg-[#ff007f] text-white"
                   : "text-[color:var(--ink-5)] hover:text-[color:var(--ink-1)]"
               }`}
             >
@@ -310,9 +310,9 @@ export default function PromoReportPage({ params }: { params: Promise<{ id: stri
             </button>
             <button
               onClick={() => handleViewModeChange("spreadsheet-promo")}
-              className={`px-3 py-1.5 text-[11px] font-bold rounded transition-all ${
+              className={`px-3 py-1.5 text-[11px] font-bold rounded transition-colors ${
                 viewMode === "spreadsheet-promo"
-                  ? "bg-[#ff007f] text-white shadow-md"
+                  ? "bg-[#ff007f] text-white"
                   : "text-[color:var(--ink-5)] hover:text-[color:var(--ink-1)]"
               }`}
             >
@@ -320,9 +320,9 @@ export default function PromoReportPage({ params }: { params: Promise<{ id: stri
             </button>
             <button
               onClick={() => handleViewModeChange("spreadsheet-players")}
-              className={`px-3 py-1.5 text-[11px] font-bold rounded transition-all ${
+              className={`px-3 py-1.5 text-[11px] font-bold rounded transition-colors ${
                 viewMode === "spreadsheet-players"
-                  ? "bg-[#ff007f] text-white shadow-md"
+                  ? "bg-[#ff007f] text-white"
                   : "text-[color:var(--ink-5)] hover:text-[color:var(--ink-1)]"
               }`}
             >

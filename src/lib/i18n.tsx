@@ -21,12 +21,12 @@ const translations = {
     "exchange": "ポイント交換",
     "loading": "読み込み中...",
 
-    "login_desc": "メールアドレスとパスワードでログイン。ロールはサーバー側で自動判別されます。",
+    "login_desc": "登録済みのメールアドレスとパスワードを入力してください。",
     "email": "メールアドレス",
     "password": "パスワード",
     "password_confirmation": "パスワード（確認）",
     "demo_accounts_desc": "タップで即ログイン（パスワード: password123）",
-    "new_here_desc": "はじめての方は新規登録へ",
+    "new_here_desc": "アカウントをお持ちでない方",
     "back_to_top": "← トップページへ戻る",
 
     // 新規登録画面
@@ -154,12 +154,12 @@ const translations = {
     "exchange": "Point Exchange",
     "loading": "Loading...",
 
-    "login_desc": "Log in with your email and password. Your role will be automatically detected.",
+    "login_desc": "Enter your registered email and password.",
     "email": "Email Address",
     "password": "Password",
     "password_confirmation": "Confirm Password",
     "demo_accounts_desc": "Tap to login instantly (Password: password123)",
-    "new_here_desc": "New here? Go to Sign Up",
+    "new_here_desc": "Don't have an account?",
     "back_to_top": "← Back to Top Page",
 
     // Sign Up Screen
@@ -268,12 +268,12 @@ const translations = {
     "exchange": "积分兑换",
     "loading": "加载中...",
 
-    "login_desc": "使用您的电子邮件和密码登录。系统会自动识别您的角色。",
+    "login_desc": "请输入您注册的电子邮箱和密码。",
     "email": "电子邮箱",
     "password": "密码",
     "password_confirmation": "确认密码",
     "demo_accounts_desc": "点击即可一键登录（密码: password123）",
-    "new_here_desc": "首次使用？前往注册新账号",
+    "new_here_desc": "没有账号？",
     "back_to_top": "← 返回首页",
 
     // Sign Up Screen
@@ -379,12 +379,12 @@ const translations = {
     "exchange": "積分兌換",
     "loading": "載入中...",
 
-    "login_desc": "使用您的電子郵件和密碼登錄。系統會自動識別您的角色。",
+    "login_desc": "請輸入您註冊的電子郵箱和密碼。",
     "email": "電子郵箱",
     "password": "密碼",
     "password_confirmation": "確認密碼",
     "demo_accounts_desc": "點擊即可一鍵登錄（密碼: password123）",
-    "new_here_desc": "首次使用？前往註冊新帳號",
+    "new_here_desc": "沒有帳號？",
     "back_to_top": "← 返回首頁",
 
     // Sign Up Screen
@@ -490,12 +490,12 @@ const translations = {
     "exchange": "포인트 교환",
     "loading": "로딩 중...",
 
-    "login_desc": "이메일과 비밀번호로 로그인하세요. 역할은 서버에서 자동으로 판별됩니다.",
+    "login_desc": "등록된 이메일과 비밀번호를 입력하세요.",
     "email": "이메일 주소",
     "password": "비밀번호",
     "password_confirmation": "비밀번호 확인",
     "demo_accounts_desc": "탭하여 즉시 로그인 (비밀번호: password123)",
-    "new_here_desc": "처음이신가요? 신규 회원가입으로",
+    "new_here_desc": "계정이 없으신가요?",
     "back_to_top": "← 홈으로 돌아가기",
 
     // Sign Up Screen

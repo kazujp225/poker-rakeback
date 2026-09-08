@@ -6,7 +6,7 @@ import { useState, Suspense } from "react";
 import { signIn, getSession } from "next-auth/react";
 import { useMockStore } from "@/lib/mock-store/provider";
 import { toast } from "@/components/ui/toaster";
-import { INK, PINK, SURFACE_MUTED, headingEn, BORDER, SURFACE_SECONDARY, DARK, ACCENT } from "@/lib/theme";
+import { INK, PINK, headingEn, DARK, ACCENT } from "@/lib/theme";
 import type { Role } from "@/lib/types/role";
 import { useI18n } from "@/lib/i18n";
 import { LanguageMenu } from "@/components/language-menu";
@@ -50,6 +50,12 @@ const ROLE_REDIRECT: Record<Role, string> = {
 // NODE_ENV はビルド時にインライン化されるので、本番ビルドでは常に false になる。
 const SHOW_DEMO_ACCOUNTS = process.env.NODE_ENV !== "production";
 
+const inputStyle = {
+  background: "var(--surface-2)",
+  border: "1px solid rgba(var(--overlay-rgb),0.12)",
+  color: "var(--ink)",
+} as const;
+
 export default function LoginPage() {
   return (
     <Suspense fallback={null}>
@@ -69,6 +75,7 @@ function LoginPageInner() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [devOpen, setDevOpen] = useState(false);
   const { locale, t } = useI18n();
 
   async function handleLogin(loginEmail: string, loginPassword: string) {
@@ -141,210 +148,278 @@ function LoginPageInner() {
   return (
     <div className="min-h-screen" style={{ background: "var(--canvas)", color: INK }}>
       {/* Header */}
-      <header className="border-b" style={{ borderColor: BORDER, background: "color-mix(in srgb, var(--canvas) 95%, transparent)" }}>
-        <div className="mx-auto flex h-14 max-w-[560px] items-center justify-between px-4 lg:h-[68px] lg:max-w-[1080px] lg:px-6">
+      <header
+        className="border-b"
+        style={{
+          borderColor: "rgba(var(--overlay-rgb),0.10)",
+          background: "color-mix(in srgb, var(--canvas) 95%, transparent)",
+        }}
+      >
+        <div className="mx-auto flex h-14 max-w-[1080px] items-center justify-between px-4 lg:h-[68px] lg:px-6">
           <Link href="/" className="flex items-center gap-2.5">
-            <span className="flex h-8 w-8 items-center justify-center rounded-full border text-[10px] font-bold tracking-[0.08em]" style={{ borderColor: BORDER, background: SURFACE_MUTED, color: INK }}>
+            <span
+              className="flex h-8 w-8 items-center justify-center rounded-full border text-[10px] font-bold tracking-[0.08em]"
+              style={{
+                borderColor: "rgba(var(--overlay-rgb),0.12)",
+                background: "var(--surface-5)",
+                color: INK,
+              }}
+            >
               PB
             </span>
-            <div>
-              <div className="text-[9px] font-black tracking-[0.18em]" style={{ color: PINK }}>POKER BANANA</div>
-              <div style={{ ...headingEn, color: INK, fontSize: 18 }}>login.</div>
+            <div className="text-[9px] font-black tracking-[0.18em]" style={{ color: PINK }}>
+              POKER BANANA
             </div>
           </Link>
           <div className="flex items-center gap-2">
             <ThemeMenu />
             <LanguageMenu />
-            <Link
-              href="/signup"
-              className="rounded-full border px-4 py-1.5 text-[11px] font-black tracking-[0.1em]"
-              style={{ borderColor: BORDER, color: INK }}
-            >
-              {t("register_button")}
-            </Link>
           </div>
         </div>
       </header>
 
-      <div className="mx-auto max-w-[560px] px-4 pt-8 pb-16 lg:max-w-[1080px] lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,440px)] lg:grid-rows-[auto_auto_1fr] lg:items-start lg:gap-x-16 lg:gap-y-6 lg:px-6 lg:pt-16">
-        {/* Hero */}
-        <div className="mb-8 lg:col-start-1 lg:row-start-1 lg:mb-0 lg:pt-2">
-          <h1 className="mt-3" style={{ ...headingEn, color: INK, fontSize: "clamp(36px, 12vw, 56px)" }}>
-            LOG IN.
-          </h1>
-          <p className="mt-3 text-[13px] leading-7" style={{ color: INK, opacity: 0.72 }}>
-            {t("login_desc")}
-          </p>
-        </div>
+      {/* Page Content */}
+      <div className="mx-auto max-w-[460px] px-5 pt-10 pb-16">
+        {/* H1 */}
+        <h1
+          style={{
+            ...headingEn,
+            color: INK,
+            fontSize: "clamp(32px, 10vw, 48px)",
+          }}
+        >
+          {t("login")}
+        </h1>
 
-        {/* 右カラム（lg以上）: ログイン手段をひとまとめにする */}
-        <div className="lg:col-start-2 lg:row-start-1 lg:row-span-3">
+        {/* Description */}
+        <p
+          className="mt-3 text-[13px] leading-7"
+          style={{ color: INK, opacity: 0.72 }}
+        >
+          {t("login_desc")}
+        </p>
+
         {/* Login Form */}
-        <form onSubmit={onSubmit}>
-          <div
-            className="overflow-hidden rounded-[6px] border mb-6"
-            style={{ borderColor: BORDER, background: "transparent" }}
-          >
-            <div className="px-5 pt-5 pb-2">
-              <div className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>
-                LOGIN
-              </div>
-            </div>
-            <div className="px-5 pb-5 space-y-4">
-              <div>
-                <label htmlFor="login-email" className="text-[11px] font-bold block mb-1.5" style={{ opacity: 0.6 }}>
-                  {t("email")}
-                </label>
-                <input
-                  id="login-email"
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  autoComplete="email"
-                  required
-                  className="min-h-12 w-full rounded-[3px] border px-4 py-3 text-[14px] outline-none focus-visible:ring-2"
-                  style={{ borderColor: BORDER, background: "transparent", color: INK }}
-                  placeholder="email@example.com"
-                />
-              </div>
-              <div>
-                <label htmlFor="login-password" className="text-[11px] font-bold block mb-1.5" style={{ opacity: 0.6 }}>
-                  {t("password")}
-                </label>
-                <div className="relative">
-                  <input
-                    id="login-password"
-                    type={showPassword ? "text" : "password"}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    autoComplete="current-password"
-                    required
-                    aria-invalid={Boolean(error)}
-                    aria-describedby={error ? "login-error" : undefined}
-                    className="min-h-12 w-full rounded-[3px] border px-4 py-3 pr-14 text-[14px] outline-none focus-visible:ring-2"
-                    style={{ borderColor: BORDER, background: "transparent", color: INK }}
-                    placeholder="••••••••"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword((visible) => !visible)}
-                    aria-label={showPassword ? "入力内容を隠す" : "入力内容を表示"}
-                    aria-pressed={showPassword}
-                    className="absolute inset-y-0 right-1 flex min-w-11 items-center justify-center rounded focus-visible:outline-none focus-visible:ring-2"
-                    style={{ color: INK, opacity: 0.65 }}
-                  >
-                    {showPassword ? (
-                      <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2">
-                        <path d="M3 3l18 18M10.6 10.7a2 2 0 002.7 2.7M9.9 4.2A10.8 10.8 0 0112 4c5.5 0 9 6 9 6a17.7 17.7 0 01-2.1 2.8M6.6 6.6C4.3 8.2 3 10 3 10s3.5 6 9 6a9.7 9.7 0 004.1-.9" />
-                      </svg>
-                    ) : (
-                      <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2">
-                        <path d="M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6z" />
-                        <circle cx="12" cy="12" r="2.5" />
-                      </svg>
-                    )}
-                  </button>
-                </div>
-              </div>
-              <div className="text-right">
-                <Link
-                  href="/forgot-password"
-                  className="inline-flex min-h-11 items-center text-[12px] font-bold underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:underline"
-                  style={{ color: PINK }}
-                >
-                  パスワードを忘れた方
-                </Link>
-              </div>
-              {error && (
-                <p id="login-error" className="text-[12px] font-bold" style={{ color: "#dc1e32" }} role="alert">{error}</p>
-              )}
-              <button
-                type="submit"
-                disabled={loading}
-                className="flex h-12 w-full items-center justify-center rounded-full border text-[13px] font-black tracking-[0.1em] transition-colors disabled:opacity-50"
-                style={{ background: ACCENT, color: DARK, borderColor: BORDER }}
+        <form onSubmit={onSubmit} className="mt-8 space-y-5">
+          {/* Email */}
+          <div>
+            <label
+              htmlFor="login-email"
+              className="mb-1.5 block text-[11px] font-bold"
+              style={{ opacity: 0.6 }}
+            >
+              {t("email")}
+            </label>
+            <input
+              id="login-email"
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              autoComplete="email"
+              required
+              className="h-[54px] w-full rounded-[6px] px-4 text-[14px] outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--accent)]"
+              style={inputStyle}
+              placeholder="email@example.com"
+            />
+          </div>
+
+          {/* Password */}
+          <div>
+            <div className="mb-1.5 flex items-baseline justify-between">
+              <label
+                htmlFor="login-password"
+                className="text-[11px] font-bold"
+                style={{ opacity: 0.6 }}
               >
-                {loading ? (locale === "en" ? "LOGGING IN..." : "ログイン中...") : t("login").toUpperCase()}
+                {t("password")}
+              </label>
+              <Link
+                href="/forgot-password"
+                className="text-[12px] font-bold underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:underline"
+                style={{ color: PINK }}
+              >
+                パスワードを忘れた方
+              </Link>
+            </div>
+            <div className="relative">
+              <input
+                id="login-password"
+                type={showPassword ? "text" : "password"}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                autoComplete="current-password"
+                required
+                aria-invalid={Boolean(error)}
+                aria-describedby={error ? "login-error" : undefined}
+                className="h-[54px] w-full rounded-[6px] px-4 pr-14 text-[14px] outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--accent)]"
+                style={inputStyle}
+                placeholder="••••••••"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((visible) => !visible)}
+                aria-label={showPassword ? "入力内容を隠す" : "入力内容を表示"}
+                aria-pressed={showPassword}
+                className="absolute inset-y-0 right-1 flex min-w-11 items-center justify-center rounded focus-visible:outline-none focus-visible:ring-2"
+                style={{ color: INK, opacity: 0.65 }}
+              >
+                {showPassword ? (
+                  <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2">
+                    <path d="M3 3l18 18M10.6 10.7a2 2 0 002.7 2.7M9.9 4.2A10.8 10.8 0 0112 4c5.5 0 9 6 9 6a17.7 17.7 0 01-2.1 2.8M6.6 6.6C4.3 8.2 3 10 3 10s3.5 6 9 6a9.7 9.7 0 004.1-.9" />
+                  </svg>
+                ) : (
+                  <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2">
+                    <path d="M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6z" />
+                    <circle cx="12" cy="12" r="2.5" />
+                  </svg>
+                )}
               </button>
             </div>
           </div>
+
+          {/* Error */}
+          {error && (
+            <p
+              id="login-error"
+              className="text-[12px] font-bold"
+              style={{ color: "#dc1e32" }}
+              role="alert"
+            >
+              {error}
+            </p>
+          )}
+
+          {/* Login Button */}
+          <button
+            type="submit"
+            disabled={loading}
+            className="flex h-[54px] w-full items-center justify-center rounded-full text-[14px] font-black tracking-[0.06em] transition-all hover:opacity-90 active:scale-[0.99] focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[color:var(--accent)] disabled:opacity-50"
+            style={{ background: ACCENT, color: DARK }}
+          >
+            {loading
+              ? locale === "en"
+                ? "LOGGING IN..."
+                : "ログイン中..."
+              : t("login").toUpperCase()}
+          </button>
         </form>
 
-        {SHOW_DEMO_ACCOUNTS && (
-        <div className="mb-4">
-          <div className="mb-3 text-[11px] font-bold" style={{ color: INK, opacity: 0.5 }}>
-            {t("demo_accounts_desc")}
-          </div>
-          <div className="mb-3 flex gap-2">
-            {ROLE_OPTIONS.map((opt) => (
-              <button
-                key={opt.value}
-                type="button"
-                onClick={() => setRole(opt.value)}
-                className="flex-1 rounded-full border py-2.5 text-center transition-all cursor-pointer active:scale-95"
-                style={{
-                  borderColor: role === opt.value ? "var(--accent)" : "rgba(var(--overlay-rgb),0.12)",
-                  background: role === opt.value ? "rgba(250,204,21,0.15)" : "transparent",
-                  color: role === opt.value ? "var(--accent-ink)" : INK,
-                }}
-              >
-                {opt.labelEn !== getRoleLabel(opt) && (
-                  <div className="text-[10px] font-black tracking-[0.14em]" data-no-translate>
-                    {opt.labelEn}
-                  </div>
-                )}
-                <div className="text-[11px] font-bold">{getRoleLabel(opt)}</div>
-              </button>
-            ))}
-          </div>
-          <div className="space-y-2">
-            {DEMO_ACCOUNTS[role].map((account) => (
-              <button
-                key={account.email}
-                type="button"
-                onClick={() => quickSignIn(account.email)}
-                className="w-full rounded-[8px] border p-3.5 text-left transition-all cursor-pointer hover:border-[color:var(--accent)]/60 hover:bg-[color:rgba(var(--overlay-rgb),0.06)] active:scale-98"
-                style={{ borderColor: "rgba(var(--overlay-rgb),0.12)", background: "rgba(var(--overlay-rgb),0.03)" }}
-              >
-                <div className="truncate text-[13px] font-black text-[color:var(--ink)]">{account.name}</div>
-                <div className="mt-0.5 truncate text-[11px] text-[color:var(--ink-3)]">
-                  {account.email}
-                </div>
-              </button>
-            ))}
-          </div>
-        </div>
-        )}
-        </div>
-
         {/* Sign up CTA */}
-        <div
-          className="mt-4 rounded-[6px] border p-5 text-center lg:col-start-1 lg:row-start-2 lg:mt-0 lg:text-left"
-          style={{ borderColor: BORDER, background: "transparent" }}
-        >
-          <div className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>
-            NEW HERE?
-          </div>
-          <p className="mt-2 text-[14px] font-bold">{t("new_here_desc")}</p>
+        <div className="mt-8 text-center">
+          <p className="text-[13px]" style={{ color: INK, opacity: 0.6 }}>
+            {t("new_here_desc")}
+          </p>
           <Link
             href="/signup"
-            className="mt-4 inline-flex h-12 items-center justify-center rounded-full border px-8 text-[13px] font-black tracking-[0.1em] transition-colors"
-            style={{ background: ACCENT, color: DARK, borderColor: BORDER }}
+            className="mt-2 inline-block text-[14px] font-black underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2"
+            style={{ color: PINK }}
           >
-            {locale === "en" ? "SIGN UP" : "新規登録"}
+            {locale === "en" ? "Sign Up" : "新規登録する"}
           </Link>
         </div>
 
-        {/* Footer link */}
-        <div className="mt-8 text-center lg:col-start-1 lg:row-start-3 lg:mt-0 lg:text-left">
+        {/* Back to top */}
+        <div className="mt-8 text-center">
           <Link
             href="/"
-            className="text-[12px] font-bold"
+            className="text-[12px] font-bold focus-visible:outline-none focus-visible:ring-2"
             style={{ color: PINK }}
           >
             {t("back_to_top")}
           </Link>
         </div>
+
+        {/* Dev-only test accounts */}
+        {SHOW_DEMO_ACCOUNTS && (
+          <div className="mt-10">
+            <button
+              type="button"
+              onClick={() => setDevOpen((prev) => !prev)}
+              className="flex w-full items-center justify-between rounded-[6px] px-4 py-3 text-[11px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--accent)]"
+              style={{
+                background: "rgba(var(--overlay-rgb),0.04)",
+                border: "1px solid rgba(var(--overlay-rgb),0.08)",
+                color: INK,
+                opacity: 0.6,
+              }}
+            >
+              <span>開発用テストログイン</span>
+              <span
+                className="inline-block transition-transform"
+                style={{ transform: devOpen ? "rotate(180deg)" : "rotate(0deg)" }}
+              >
+                ▼
+              </span>
+            </button>
+
+            {devOpen && (
+              <div className="mt-3 space-y-4">
+                <div className="text-[11px] font-bold" style={{ color: INK, opacity: 0.5 }}>
+                  {t("demo_accounts_desc")}
+                </div>
+
+                {/* Role tabs */}
+                <div className="flex gap-2">
+                  {ROLE_OPTIONS.map((opt) => (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() => setRole(opt.value)}
+                      className="flex-1 rounded-full border py-2.5 text-center transition-all cursor-pointer active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--accent)]"
+                      style={{
+                        borderColor:
+                          role === opt.value
+                            ? "var(--accent)"
+                            : "rgba(var(--overlay-rgb),0.12)",
+                        background:
+                          role === opt.value
+                            ? "rgba(250,204,21,0.15)"
+                            : "transparent",
+                        color:
+                          role === opt.value ? "var(--accent-ink)" : INK,
+                      }}
+                    >
+                      {opt.labelEn !== getRoleLabel(opt) && (
+                        <div
+                          className="text-[10px] font-black tracking-[0.14em]"
+                          data-no-translate
+                        >
+                          {opt.labelEn}
+                        </div>
+                      )}
+                      <div className="text-[11px] font-bold">
+                        {getRoleLabel(opt)}
+                      </div>
+                    </button>
+                  ))}
+                </div>
+
+                {/* Account list */}
+                <div className="space-y-2">
+                  {DEMO_ACCOUNTS[role].map((account) => (
+                    <button
+                      key={account.email}
+                      type="button"
+                      onClick={() => quickSignIn(account.email)}
+                      className="w-full rounded-[8px] border p-3.5 text-left transition-all cursor-pointer hover:border-[color:var(--accent)]/60 hover:bg-[color:rgba(var(--overlay-rgb),0.06)] active:scale-98 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--accent)]"
+                      style={{
+                        borderColor: "rgba(var(--overlay-rgb),0.12)",
+                        background: "rgba(var(--overlay-rgb),0.03)",
+                      }}
+                    >
+                      <div className="truncate text-[13px] font-black text-[color:var(--ink)]">
+                        {account.name}
+                      </div>
+                      <div className="mt-0.5 truncate text-[11px] text-[color:var(--ink-3)]">
+                        {account.email}
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );
