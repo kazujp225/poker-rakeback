@@ -175,7 +175,7 @@ export function NewsLanding({
           className="mt-1.5 inline-block text-[13px] font-black underline underline-offset-4 sm:text-[19px]"
           style={{ color: "var(--accent-ink)" }}
         >
-          マイページにログイン →
+          マイページにログイン
         </Link>
       </div>
 

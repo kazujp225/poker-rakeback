@@ -142,7 +142,7 @@ export function ArticleCard({ article }: { article: NewsArticle }) {
           className="mt-auto pt-3 text-[12px] font-black"
           style={{ color: "var(--accent-ink)" }}
         >
-          続きを読む →
+          続きを読む
         </Link>
       </div>
     </article>

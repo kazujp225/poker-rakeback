@@ -179,7 +179,7 @@ export function ActivePromotionProgress({
 
       <div className="border-t px-5 py-3" style={{ borderColor: BORDER }}>
         <Link href="/player/profile" className="text-[12px] font-black" style={{ color: PINK }}>
-          特典別の月別・日別稼働を見る →
+          特典別の月別・日別稼働を見る
         </Link>
       </div>
     </section>

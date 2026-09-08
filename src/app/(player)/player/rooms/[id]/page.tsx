@@ -154,7 +154,7 @@ export default function PlayerRoomDetailPage() {
                   <p className="truncate text-[14px] font-black">{promo.title}</p>
                   {promo.summary && <p className="mt-1 line-clamp-2 text-[12px] leading-5 opacity-65">{promo.summary}</p>}
                   <span className="mt-1.5 inline-block text-[11px] font-black" style={{ color: PINK }}>
-                    詳細を見る →
+                    詳細を見る
                   </span>
                 </div>
               </Link>

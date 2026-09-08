@@ -196,7 +196,7 @@ function PromotionCard({
             className="mt-3 text-right text-[11px] font-black"
             style={{ color: PINK }}
           >
-            {openLabel} &rarr;
+            {openLabel}
           </div>
         </div>
       </Link>
@@ -301,7 +301,7 @@ function AdvertisementCard({
           className="mt-3 text-right text-[11px] font-black"
           style={{ color: PINK }}
         >
-          {openLabel} &rarr;
+          {openLabel}
         </div>
       </div>
     </Link>
@@ -579,7 +579,7 @@ export function PlayerHomePromotions() {
                 className="mt-1 inline-flex items-center gap-2 text-[13px] font-bold transition-opacity duration-200 hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--accent)]"
                 style={{ color: ACCENT }}
               >
-                詳しく見る <span aria-hidden="true">&rarr;</span>
+                詳しく見る
               </Link>
             </div>
           </div>

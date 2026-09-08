@@ -210,12 +210,6 @@ function CardHeader({
           style={{ color: "var(--pb-gold, #f1c400)" }}
         >
           {actionLabel}
-          <span
-            aria-hidden="true"
-            className="inline-block transition-transform duration-150 group-hover:translate-x-1"
-          >
-            &rarr;
-          </span>
         </Link>
       )}
     </div>
@@ -320,7 +314,6 @@ function PlayerHeroActions({
           }}
         >
           {locale === "en" ? "Check Schedule" : "予定を確認する"}
-          <span aria-hidden="true" className="inline-block transition-transform duration-150 group-hover:translate-x-1">&rarr;</span>
         </Link>
         <Link
           href="/player/session/start"
@@ -332,7 +325,6 @@ function PlayerHeroActions({
           }}
         >
           {locale === "en" ? "Start Session" : "稼働を開始する"}
-          <span aria-hidden="true" className="inline-block transition-transform duration-150 group-hover:translate-x-1">&rarr;</span>
         </Link>
       </div>
 
@@ -583,12 +575,6 @@ function FeaturedNewsPanel({ promotions }: { promotions: Promotion[] }) {
             style={{ color: "var(--pb-gold, #f1c400)" }}
           >
             ニュース一覧へ
-            <span
-              aria-hidden="true"
-              className="inline-block transition-transform duration-150 group-hover:translate-x-1"
-            >
-              &rarr;
-            </span>
           </Link>
         </div>
       </div>
@@ -714,12 +700,6 @@ function OpenOpportunitiesPanel({ promotions }: { promotions: Promotion[] }) {
             style={{ color: "var(--pb-gold, #f1c400)" }}
           >
             案件一覧へ
-            <span
-              aria-hidden="true"
-              className="inline-block transition-transform duration-150 group-hover:translate-x-1"
-            >
-              &rarr;
-            </span>
           </Link>
         </div>
       </div>
@@ -812,12 +792,6 @@ function RecentActivityPanel({ playerId }: { playerId: string }) {
             style={{ color: "var(--pb-gold, #f1c400)" }}
           >
             稼働履歴へ
-            <span
-              aria-hidden="true"
-              className="inline-block transition-transform duration-150 group-hover:translate-x-1"
-            >
-              &rarr;
-            </span>
           </Link>
         </div>
       </div>
@@ -926,12 +900,6 @@ function PlayerBottomCta({ locale }: { locale: string }) {
           }}
         >
           {locale === "en" ? "Check Schedule" : "予定を確認する"}
-          <span
-            aria-hidden="true"
-            className="inline-block transition-transform duration-150 group-hover:translate-x-1"
-          >
-            &rarr;
-          </span>
         </Link>
       </div>
     </div>

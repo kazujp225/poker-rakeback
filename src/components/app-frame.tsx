@@ -7,7 +7,6 @@ import { usePathname } from "next/navigation";
 import { ADMIN_THEME, INK, PINK, SURFACE_MUTED, headingEn, BORDER, ACCENT } from "@/lib/theme";
 import { LanguageMenu } from "@/components/language-menu";
 import { ThemeMenu } from "@/components/theme-menu";
-import { useI18n } from "@/lib/i18n";
 
 type Tab = {
   readonly href: string;
@@ -59,7 +58,6 @@ export function AppFrame({
   desktopNav = false,
 }: AppFrameProps) {
   const pathname = usePathname();
-  const { t } = useI18n();
   const [pendingHref, setPendingHref] = useState<string | null>(null);
 
   useEffect(() => {
@@ -280,22 +278,6 @@ export function AppFrame({
 
       <main className={`mx-auto w-full min-w-0 max-w-full flex-1 pb-28 ${contentWidthClass} ${desktopNav ? "lg:pb-16" : ""}`}>
         {children}
-
-        {/* デザイン選びリンク（フッター） */}
-        <div className="flex justify-center py-8 pb-4">
-          <Link
-            href="/design-selector"
-            className="flex items-center gap-2 px-5 py-2.5 rounded-full text-[12px] font-bold transition-all hover:scale-105 active:scale-95"
-            style={{
-              background: "rgba(var(--overlay-rgb),0.06)",
-              border: `1px solid rgba(var(--overlay-rgb),0.1)`,
-              color: "var(--ink-3)",
-            }}
-          >
-            <span className="text-[15px]">🎨</span>
-            <span>{t("design_selection")}</span>
-          </Link>
-        </div>
       </main>
 
       <div className="fixed bottom-0 left-0 right-0 z-50 flex flex-col pointer-events-none">

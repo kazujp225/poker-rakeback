@@ -59,7 +59,7 @@ export function PlayerFavoritePromotions() {
           </p>
         </div>
         <Link href="/player/home" className="text-[12px] font-black" style={{ color: PINK }}>
-          特典を探す →
+          特典を探す
         </Link>
       </div>
 
