@@ -6,7 +6,7 @@ import { PageContainer, PageHeader } from "@/components/ui/page";
 import { Input } from "@/components/ui/input";
 import { StatusTag } from "@/components/ui/status-tag";
 import { DataTable, EmptyRow, TBody, TD, TH, THead, TR } from "@/components/ui/table";
-import { formatJst } from "@/lib/mock-store/selectors";
+import { formatJst } from "@/lib/time/format";
 import { fetchJson } from "@/lib/api/fetch-json";
 import { LoadErrorBanner } from "@/components/ui/load-error-banner";
 

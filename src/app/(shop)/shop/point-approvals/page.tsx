@@ -10,7 +10,7 @@ import { DataTable, EmptyRow, TBody, TD, TH, THead, TR } from "@/components/ui/t
 import { ConfirmModal } from "@/components/ui/modal";
 import { toast } from "@/components/ui/toaster";
 import { cn } from "@/lib/cn";
-import { formatJst } from "@/lib/mock-store/selectors";
+import { formatJst } from "@/lib/time/format";
 import { MAX_BULK_APPROVAL } from "@/lib/points/approval-limits";
 import {
   getPendingPoints,

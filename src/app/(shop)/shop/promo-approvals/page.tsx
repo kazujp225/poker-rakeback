@@ -8,7 +8,7 @@ import { fetchJson } from "@/lib/api/fetch-json";
 import { LoadErrorBanner } from "@/components/ui/load-error-banner";
 import { Modal } from "@/components/ui/modal";
 import { DataTable, EmptyRow, TBody, TD, TH, THead, TR } from "@/components/ui/table";
-import { formatJst, formatJstDate } from "@/lib/mock-store/selectors";
+import { formatJst, formatJstDate } from "@/lib/time/format";
 import {
   DocumentPreviewModal,
   DocumentThumbnail,

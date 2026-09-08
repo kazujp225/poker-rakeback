@@ -317,6 +317,78 @@ describe("MockStoreProvider principal lifecycle", () => {
     expect(renderProvider().state.auth).toEqual({ role: "admin", adminId: "admin-c" })
   })
 
+  test.each([true, false])("session sync preserves history order and other players (active=%s)", async (hasActive) => {
+    const payload = storedState({ role: "player", playerId: "player-a" }, "marker")
+    const otherSessions = payload.sessions.filter((row) => row.playerId !== "player-a")
+    payload.sessions.push({
+      ...payload.sessions[0],
+      id: "stale-player-a-session",
+      playerId: "player-a",
+    })
+    fakeWindow.values.set(STORAGE_KEY, JSON.stringify(payload))
+    const startedAt = new Date("2026-09-08T00:00:00.000Z")
+    const endedAt = new Date("2026-09-08T01:00:00.000Z")
+    const active = {
+      id: "active-session",
+      playerId: "player-a",
+      roomId: "room-a",
+      status: "active",
+      startedAt,
+      endedAt: null,
+      totalPlayMinutes: 0,
+      createdAt: startedAt,
+      updatedAt: endedAt,
+    }
+    const history = { ...active, id: "history-session", status: "completed", endedAt }
+    const earlierHistory = {
+      ...history,
+      id: "earlier-history-session",
+      startedAt: new Date("2026-09-07T00:00:00.000Z"),
+      endedAt: new Date("2026-09-07T01:00:00.000Z"),
+    }
+    getMyPlayerProfileMock.mockResolvedValue({
+      id: "player-a",
+      email: "player-a@example.com",
+      realNameAlpha: "PLAYER A",
+      screenName: "player-a",
+      dateOfBirth: "1990-01-01",
+      status: "active",
+      registrationStage: "tier3",
+      createdAt: startedAt,
+    })
+    getActiveSessionWithDetailsMock.mockResolvedValue(hasActive ? active : null)
+    getPlayerSessionHistoryMock.mockResolvedValue(hasActive ? [history, active, earlierHistory] : [history, earlierHistory])
+
+    session("player", "player-a")
+    await renderAndFlush()
+    await vi.dynamicImportSettled()
+    await settleAsyncWork()
+    const current = renderProvider().state
+    await hookHarness.flushEffects()
+
+    expect(getPlayerSessionHistoryMock).toHaveBeenCalledWith("player-a", 30)
+    expect(current.sessions.map((row) => row.id)).toEqual([
+      ...otherSessions.map((row) => row.id),
+      ...(hasActive ? ["active-session"] : []),
+      "history-session",
+      "earlier-history-session",
+    ])
+    expect(current.sessions.filter((row) => row.playerId !== "player-a")).toEqual(otherSessions)
+    expect(current.sessions.find((row) => row.id === "history-session")).toMatchObject({
+      startedAt: "2026-09-08T00:00:00.000Z",
+      endedAt: "2026-09-08T01:00:00.000Z",
+      updatedAt: "2026-09-08T01:00:00.000Z",
+      totalPlayMinutes: 0,
+      totalBreakMinutes: null,
+      currentTableId: null,
+    })
+    if (hasActive) {
+      expect(current.sessions.find((row) => row.id === "active-session")).toMatchObject({ endedAt: null })
+    }
+    const stored = JSON.parse(fakeWindow.values.get(STORAGE_KEY)!) as MockState
+    expect(stored.sessions).toEqual(current.sessions)
+  })
+
   test("hides the previous principal before the next session effect can run", async () => {
     const payload = storedState({ role: "admin", adminId: "admin-a" }, "private-admin-a")
     payload.admins.push({

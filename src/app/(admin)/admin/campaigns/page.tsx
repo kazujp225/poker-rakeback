@@ -12,7 +12,7 @@ import { FieldLabel, FormRow, Input, Select, Textarea } from "@/components/ui/in
 import { toast } from "@/components/ui/toaster";
 import { DataTable, EmptyRow, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { LoadErrorBanner } from "@/components/ui/load-error-banner";
-import { formatJstDate } from "@/lib/mock-store/selectors";
+import { formatJstDate } from "@/lib/time/format";
 import type {
   Campaign,
   PointRule,

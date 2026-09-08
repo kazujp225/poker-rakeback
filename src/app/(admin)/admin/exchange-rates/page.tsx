@@ -10,7 +10,7 @@ import { Modal } from "@/components/ui/modal";
 import { FieldLabel, FormRow, Input, Select } from "@/components/ui/input";
 import { toast } from "@/components/ui/toaster";
 import { DataTable, EmptyRow, TBody, TD, TH, THead, TR } from "@/components/ui/table";
-import { formatJst } from "@/lib/mock-store/selectors";
+import { formatJst } from "@/lib/time/format";
 import type { Country, ExchangeRate } from "@/generated/prisma/client";
 import { getExchangeRates, createExchangeRate } from "@/lib/actions/exchange-rates";
 import { getCountries } from "@/lib/actions/master";

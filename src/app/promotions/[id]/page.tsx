@@ -10,7 +10,7 @@ import Image from "next/image";
 import { useSession } from "next-auth/react";
 import { use, useEffect, useState, useTransition } from "react";
 import { useMockStore } from "@/lib/mock-store/provider";
-import { formatJstDate } from "@/lib/mock-store/selectors";
+import { formatJstDate } from "@/lib/time/format";
 import { DARK, INK, PINK, SURFACE_MUTED, TEXT_SECONDARY, headingEn, BORDER, SURFACE_SECONDARY, ACCENT } from "@/lib/theme";
 import type { Promotion } from "@/lib/mock-store/types";
 import { submitContact } from "@/lib/actions/contact";

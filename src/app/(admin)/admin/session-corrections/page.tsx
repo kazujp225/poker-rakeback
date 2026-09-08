@@ -7,7 +7,7 @@ import {
   getPendingSessionCorrectionRequests,
   type AdminSessionCorrectionRequest,
 } from "@/lib/actions/sessions";
-import { formatJst } from "@/lib/mock-store/selectors";
+import { formatJst } from "@/lib/time/format";
 import { PageContainer, PageHeader, SectionHeader } from "@/components/ui/page";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";

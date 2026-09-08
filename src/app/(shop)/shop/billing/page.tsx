@@ -7,7 +7,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { DataTable, EmptyRow, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { Input } from "@/components/ui/input";
-import { formatJstDate } from "@/lib/mock-store/selectors";
+import { formatJstDate } from "@/lib/time/format";
 import {
   getShopBillingSummary,
   type ShopBillingSummary,

@@ -1,5 +1,7 @@
 # 実装プラン
 
+> 当初の計画・見積もりを残した履歴文書です。SWR、画像ストレージ、旧交換など、現在の実装と異なる記述があります。残作業の判断には [handoff.md](./handoff.md)、[README](../README.md)、対象コードとテストを確認してください。
+
 本書は実装フェーズ分割と工数見積もりを扱う。データモデル・状態遷移・権限・API・UI詳細などの**システム設計**は [system-design.md](./system-design.md) を参照。デザイントークンは [DESIGN.md](./DESIGN.md)、要件は [requirements.md](./requirements.md) を参照。
 
 ---
