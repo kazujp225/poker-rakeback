@@ -10,8 +10,14 @@ is_zero_sha() {
 while read -r local_ref local_sha remote_ref remote_sha
 do
   case "$remote_ref" in
-    refs/heads/main|refs/heads/develop)
-      echo "push拒否: main/developへ直接pushせず、featureブランチからPRを作成してください。" >&2
+    refs/heads/main)
+      if is_zero_sha "$local_sha"; then
+        echo "push拒否: mainの削除は禁止されています。" >&2
+        exit 1
+      fi
+      ;;
+    refs/heads/develop)
+      echo "push拒否: developへ直接pushせず、featureブランチからPRを作成してください。" >&2
       exit 1
       ;;
   esac

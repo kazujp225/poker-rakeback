@@ -256,8 +256,8 @@ function PlayerHero({
     <>
       <h1 className="sr-only">POKER BANANA</h1>
 
-      {/* Fixed hero background – stays in place while content scrolls over */}
-      <div className="fixed inset-x-0 top-0 z-0 h-[48vh] sm:h-[50vh] lg:h-[480px]">
+      {/* Hero image scrolls with the page content. */}
+      <div className="relative z-0 h-[48vh] sm:h-[50vh] lg:h-[480px]">
         <Image
           src="/images/hero-poker-banana.png"
           alt="POKER BANANA リゾート"
@@ -268,8 +268,6 @@ function PlayerHero({
         />
       </div>
 
-      {/* Spacer to push content below the fixed hero */}
-      <div className="h-[48vh] sm:h-[50vh] lg:h-[480px]" aria-hidden="true" />
     </>
   );
 }
