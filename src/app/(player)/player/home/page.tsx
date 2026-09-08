@@ -259,7 +259,7 @@ function PlayerHero({
       {/* Hero image scrolls with the page content. */}
       <div className="relative z-0 h-[48vh] sm:h-[50vh] lg:h-[480px]">
         <Image
-          src="/images/hero-poker-banana.png"
+          src="/images/hero-poker-banana.webp"
           alt="POKER BANANA リゾート"
           fill
           priority

@@ -1,9 +1,9 @@
 import Image from "next/image";
 
 // Poker Banana の共通ロゴ。ログイン前後を問わず全ヘッダー・フッターで使う。
-// 差し替えるときは public/images/logo-poker-banana.png を置き換えるだけでよい。
+// 表示用の軽量画像。元画像は public/images/logo-poker-banana.png に保持する。
 
-export const BRAND_LOGO_SRC = "/images/logo-poker-banana.png";
+export const BRAND_LOGO_SRC = "/images/logo-poker-banana.webp";
 
 export function BrandLogo({
   size = 36,

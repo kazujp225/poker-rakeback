@@ -174,10 +174,13 @@ class FakeWindow {
 
 let fakeWindow: FakeWindow
 let MockStoreProvider: typeof import("./provider")["MockStoreProvider"]
+let loadPlayerBootstrap: typeof import("@/lib/player/bootstrap-data")["loadPlayerBootstrap"]
+let promoResponse: () => Promise<Response>
 
 beforeAll(async () => {
   ;(globalThis as typeof globalThis & { React?: typeof React }).React = React
   ;({ MockStoreProvider } = await import("./provider"))
+  ;({ loadPlayerBootstrap } = await import("@/lib/player/bootstrap-data"))
 })
 
 afterAll(() => {
@@ -191,8 +194,18 @@ beforeEach(() => {
   hookHarness.reset()
   fakeWindow = new FakeWindow()
   Object.defineProperty(globalThis, "window", { value: fakeWindow, configurable: true })
+  promoResponse = async () => Response.json({ application: null })
   Object.defineProperty(globalThis, "fetch", {
-    value: vi.fn().mockResolvedValue({ json: () => Promise.resolve({ application: null }) }),
+    value: vi.fn(async (input: RequestInfo) => {
+      if (input === "/api/player/bootstrap?section=profile") {
+        return Response.json(await getMyPlayerProfileMock())
+      }
+      if (input === "/api/player/bootstrap") {
+        const playerId = String(sessionState.current.data?.user.id ?? "")
+        return Response.json(await loadPlayerBootstrap(playerId))
+      }
+      return promoResponse()
+    }),
     configurable: true,
   })
   sessionState.current = { data: null, status: "loading" }
@@ -522,7 +535,7 @@ describe("MockStoreProvider principal lifecycle", () => {
     getPlayerSessionHistoryMock.mockRejectedValue(new Error("history rejected"))
     getExchangeMenusMock.mockRejectedValue(new Error("menus rejected"))
     getMyExchangeRequestsMock.mockRejectedValue(new Error("requests rejected"))
-    vi.mocked(fetch).mockRejectedValue(new Error("promo rejected"))
+    promoResponse = () => Promise.reject(new Error("promo rejected"))
     session("player", "player-a")
 
     await renderAndFlush()
@@ -572,14 +585,14 @@ describe("MockStoreProvider principal lifecycle", () => {
     getMyUnapprovedAllocationsMock.mockReturnValue(allocations.promise)
     dbFallbackMock.pointExchangeRequest.findMany.mockReturnValue(requests.promise)
     dbFallbackMock.unapprovedPointAllocation.findMany.mockReturnValue(allocations.promise)
-    vi.mocked(fetch).mockResolvedValue({ json: promoJson } as unknown as Response)
+    promoResponse = async () => ({ ok: true, json: promoJson } as unknown as Response)
     session("player", "player-a")
 
     await renderAndFlush()
     await vi.dynamicImportSettled()
     await settleAsyncWork()
-    // バックグラウンド同期は直列実行されるため、先頭のポイント取得だけが
-    // 開始され、後続タスクはキューに残っている。
+    // API内の独立した読み込みは、ポイント取得の完了を待たずに開始する。
+    // プロフィールとプロモAPIも、背景同期の完了に関係なく反映を進める。
     expect({
       points: getPointHistoryMock.mock.calls.length,
       promo: promoJson.mock.calls.length,
@@ -594,15 +607,23 @@ describe("MockStoreProvider principal lifecycle", () => {
         dbFallbackMock.unapprovedPointAllocation.findMany.mock.calls.length,
     }).toEqual({
       points: 1,
-      promo: 0,
-      cards: 0,
-      availability: 0,
-      activeSession: 0,
-      sessionHistory: 0,
-      menus: 0,
-      requests: 0,
-      allocations: 0,
+      promo: 1,
+      cards: 1,
+      availability: 1,
+      activeSession: 1,
+      sessionHistory: 1,
+      menus: 1,
+      requests: 1,
+      allocations: 1,
     })
+
+    expect(renderProvider().state.players.find((player) => player.id === "player-a")?.email)
+      .toBe("private-profile@example.com")
+    expect(vi.mocked(fetch).mock.calls.map(([url]) => url)).toEqual([
+      "/api/player/bootstrap",
+      "/api/player/bootstrap?section=profile",
+      "/api/promo/me",
+    ])
 
     renderProvider().resetAll()
     const writesAfterReset = fakeWindow.setItem.mock.calls.length
