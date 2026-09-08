@@ -148,23 +148,25 @@ export type SessionEventType =
   | "end_request_approved"
   | "seat_conflict_report";
 
+// 旧seed/cacheでの省略と、DB同期で保存するnull・文字列値の両方を表す。
 export type Session = {
   id: string;
   playerId: string;
   roomId: string;
-  status: SessionStatus;
+  status: string;
   startedAt: string;
-  endedAt?: string;
-  totalPlayMinutes?: number;
-  totalBreakMinutes?: number;
-  endedByActorType?: ActorType;
-  endedByActorId?: string;
-  currentTableId?: string;
-  currentRateLabel?: string;
-  currentRateAmountMinor?: number;
-  currentCurrencyCode?: string;
-  currentSeatNo?: number;
+  endedAt?: string | null;
+  totalPlayMinutes?: number | null;
+  totalBreakMinutes?: number | null;
+  endedByActorType?: string | null;
+  endedByActorId?: string | null;
+  currentTableId?: string | null;
+  currentRateLabel?: string | null;
+  currentRateAmountMinor?: number | null;
+  currentCurrencyCode?: string | null;
+  currentSeatNo?: number | null;
   createdAt: string;
+  updatedAt?: string;
 };
 
 export type SessionEvent = {

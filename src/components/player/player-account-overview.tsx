@@ -8,11 +8,11 @@ import { useI18n } from "@/lib/i18n";
 import { OFFICIAL_LINE_URL } from "@/lib/line";
 import { useMockStore } from "@/lib/mock-store/provider";
 import {
-  formatJst,
   getActiveSessionOfPlayer,
   getApprovedRoomsForPlayer,
   getRoomById,
 } from "@/lib/mock-store/selectors";
+import { formatJst } from "@/lib/time/format";
 import { BORDER, DARK, INK, PINK, SURFACE_MUTED, headingEn, ACCENT } from "@/lib/theme";
 
 type PlayerPointsSummary = Awaited<ReturnType<typeof getPlayerPointsSummary>>;

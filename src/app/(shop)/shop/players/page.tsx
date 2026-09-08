@@ -13,7 +13,8 @@ import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import { Modal } from "@/components/ui/modal";
 import { PlayerPlayTimeSummary } from "@/components/player/player-play-time-summary";
-import { formatJst, formatJstDate, getRoomById } from "@/lib/mock-store/selectors";
+import { getRoomById } from "@/lib/mock-store/selectors";
+import { formatJst, formatJstDate } from "@/lib/time/format";
 import type { RegistrationStage, TimeSlot } from "@/lib/mock-store/types";
 
 const stageTone: Record<RegistrationStage, "neutral" | "info" | "success" | "warning"> = {

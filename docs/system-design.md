@@ -1,5 +1,7 @@
 # システム設計書: ポーカー稼働管理・ポイント報酬システム
 
+> 当初のMVP設計を含む履歴文書です。SWR、Cloudflare R2、旧交換、モデル名・APIなどを現行実装と同一視しないでください。現在の構成は [handoff.md](./handoff.md)、[Prisma schema](../prisma/schema.prisma)、対象コードとテストで確認します。
+
 本書はMVP（1人×6週間・AIコーディング活用前提）向けのシステム設計を記述する。UIビジュアルデザインは [DESIGN.md](./DESIGN.md)、要件は [requirements.md](./requirements.md)、工数は [estimate.csv](./estimate.csv)、実装計画は [implementation-plan.md](./implementation-plan.md) を参照。
 
 ---

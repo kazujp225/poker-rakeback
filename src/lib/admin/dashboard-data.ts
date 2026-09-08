@@ -43,19 +43,7 @@ type FetchLike = (
   init?: RequestInit,
 ) => Promise<Response>;
 
-export function dashboardApiErrorStatus(error: unknown): 401 | 403 | 500 {
-  if (
-    error &&
-    typeof error === "object" &&
-    "name" in error &&
-    error.name === "AuthError" &&
-    "statusCode" in error &&
-    (error.statusCode === 401 || error.statusCode === 403)
-  ) {
-    return error.statusCode;
-  }
-  return 500;
-}
+export { apiErrorStatus as dashboardApiErrorStatus } from "@/lib/api/error-status";
 
 export function summarizePendingPromotions<T extends PendingPromotion>(rows: T[]) {
   const pendingRows = rows.filter((row) => row.adminStatus === "pending");

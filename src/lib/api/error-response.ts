@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { dashboardApiErrorStatus } from "@/lib/admin/dashboard-data";
+import { apiErrorStatus } from "@/lib/api/error-status";
 
 /**
  * 認可エラーとDB障害を「0件」に握り潰さず、401 / 403 / 500 で返す。
@@ -8,7 +8,7 @@ import { dashboardApiErrorStatus } from "@/lib/admin/dashboard-data";
  * 承認漏れに直結し、運用上まったく検知できない。
  */
 export function apiErrorResponse(scope: string, error: unknown) {
-  const status = dashboardApiErrorStatus(error);
+  const status = apiErrorStatus(error);
   if (status === 500) {
     console.error(`[${scope}]`, error);
   }

@@ -9,7 +9,7 @@ import { DataTable, EmptyRow, TBody, TD, TH, THead, TR } from "@/components/ui/t
 import { StageTag } from "@/components/ui/stage-tag";
 import { StatusTag } from "@/components/ui/status-tag";
 import { toast } from "@/components/ui/toaster";
-import { formatJst, formatJstDate } from "@/lib/mock-store/selectors";
+import { formatJst, formatJstDate } from "@/lib/time/format";
 import type { RegistrationStage } from "@/lib/mock-store/types";
 import { getAdminTodayPurchases } from "@/lib/actions/point-payments";
 import {

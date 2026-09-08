@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { StatusTag } from "@/components/ui/status-tag";
 import { DataTable, EmptyRow, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { Input, Select } from "@/components/ui/input";
-import { formatJst, formatMinutes } from "@/lib/mock-store/selectors";
+import { formatJst, formatMinutes } from "@/lib/time/format";
 import { fetchJson } from "@/lib/api/fetch-json";
 import { LoadErrorBanner } from "@/components/ui/load-error-banner";
 

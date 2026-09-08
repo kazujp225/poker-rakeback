@@ -8,7 +8,7 @@ import { Modal } from "@/components/ui/modal";
 import { FieldLabel, FormRow, Textarea } from "@/components/ui/input";
 import { toast } from "@/components/ui/toaster";
 import { DataTable, EmptyRow, TBody, TD, TH, THead, TR } from "@/components/ui/table";
-import { formatJst, formatJstDate } from "@/lib/mock-store/selectors";
+import { formatJst, formatJstDate } from "@/lib/time/format";
 import { getCountries } from "@/lib/actions/master";
 import {
   createPromoApprovalSingleFlight,

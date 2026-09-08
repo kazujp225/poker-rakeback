@@ -14,7 +14,7 @@ import { Modal } from "@/components/ui/modal";
 import { StatusTag } from "@/components/ui/status-tag";
 import { DataTable, EmptyRow, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { toast } from "@/components/ui/toaster";
-import { formatJst } from "@/lib/mock-store/selectors";
+import { formatJst } from "@/lib/time/format";
 
 type ActiveSession = Awaited<ReturnType<typeof getAdminActiveSessions>>[number];
 

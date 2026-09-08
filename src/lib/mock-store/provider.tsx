@@ -10,8 +10,9 @@ import {
   useState,
 } from "react";
 import { useSession } from "next-auth/react";
-import type { AuthState, MockState } from "./types";
+import type { AuthState, MockState, Session } from "./types";
 import { buildSeed } from "./seed";
+import { mapSessionToStore } from "./session-mapper";
 
 const STORAGE_KEY = "poker-rakeback-mock-v3";
 type Principal = Exclude<AuthState, { role: null }>;
@@ -370,49 +371,13 @@ export function MockStoreProvider({ children }: { children: React.ReactNode }) {
               getPlayerSessionHistory(profile.id, 30),
             ]).then(([activeSess, historySess]) => {
               commit((prev) => {
-                const dbSessions: any[] = [];
+                const dbSessions: Session[] = [];
                 if (activeSess) {
-                  dbSessions.push({
-                    id: activeSess.id,
-                    playerId: activeSess.playerId,
-                    roomId: activeSess.roomId,
-                    status: activeSess.status,
-                    startedAt: activeSess.startedAt.toISOString(),
-                    endedAt: activeSess.endedAt?.toISOString() ?? null,
-                    totalPlayMinutes: activeSess.totalPlayMinutes ?? null,
-                    totalBreakMinutes: activeSess.totalBreakMinutes ?? null,
-                    endedByActorType: activeSess.endedByActorType ?? null,
-                    endedByActorId: activeSess.endedByActorId ?? null,
-                    currentTableId: activeSess.currentTableId ?? null,
-                    currentRateLabel: activeSess.currentRateLabel ?? null,
-                    currentRateAmountMinor: activeSess.currentRateAmountMinor ?? null,
-                    currentCurrencyCode: activeSess.currentCurrencyCode ?? null,
-                    currentSeatNo: activeSess.currentSeatNo ?? null,
-                    createdAt: activeSess.createdAt.toISOString(),
-                    updatedAt: activeSess.updatedAt.toISOString(),
-                  });
+                  dbSessions.push(mapSessionToStore(activeSess));
                 }
                 for (const s of historySess || []) {
                   if (activeSess && s.id === activeSess.id) continue;
-                  dbSessions.push({
-                    id: s.id,
-                    playerId: s.playerId,
-                    roomId: s.roomId,
-                    status: s.status,
-                    startedAt: s.startedAt.toISOString(),
-                    endedAt: s.endedAt?.toISOString() ?? null,
-                    totalPlayMinutes: s.totalPlayMinutes ?? null,
-                    totalBreakMinutes: s.totalBreakMinutes ?? null,
-                    endedByActorType: s.endedByActorType ?? null,
-                    endedByActorId: s.endedByActorId ?? null,
-                    currentTableId: s.currentTableId ?? null,
-                    currentRateLabel: s.currentRateLabel ?? null,
-                    currentRateAmountMinor: s.currentRateAmountMinor ?? null,
-                    currentCurrencyCode: s.currentCurrencyCode ?? null,
-                    currentSeatNo: s.currentSeatNo ?? null,
-                    createdAt: s.createdAt.toISOString(),
-                    updatedAt: s.updatedAt.toISOString(),
-                  });
+                  dbSessions.push(mapSessionToStore(s));
                 }
 
                 const otherSessions = prev.sessions.filter(
