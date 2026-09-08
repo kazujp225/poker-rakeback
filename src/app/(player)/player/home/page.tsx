@@ -789,7 +789,7 @@ function RecentActivityPanel({ playerId }: { playerId: string }) {
                         fontVariantNumeric: "tabular-nums",
                       }}
                     >
-                      +{session.totalPlayMinutes.toLocaleString()} pt
+                      {session.totalPlayMinutes.toLocaleString()} 分
                     </span>
                   )}
                 </div>
