@@ -105,3 +105,30 @@ for (const role of ['admin', 'shop', 'player'] as const) {
     expect(privateResponse.status()).toBe(401)
   })
 }
+
+for (const mode of ['light', 'dark'] as const) {
+  test(`トップページはJS待機中も保存済みの配色で表示され、描画エラーなく操作できる (${mode})`, async ({ page }) => {
+    const pageErrors: string[] = []
+    page.on('pageerror', error => pageErrors.push(error.message))
+    await page.addInitScript(savedMode => localStorage.setItem('theme', savedMode), mode)
+    let releaseScripts!: () => void
+    const scriptsReady = new Promise<void>(resolve => { releaseScripts = resolve })
+    await page.route('**/_next/static/**/*.js*', async route => {
+      await scriptsReady
+      await route.continue()
+    })
+    try {
+      await page.goto('/', { waitUntil: 'commit' })
+      await expect(page.locator('html')).toHaveAttribute('data-theme', mode)
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+    } finally {
+      releaseScripts()
+    }
+    await expect(page.getByRole('button', { name: '配色を選択', includeHidden: true }).first().locator('span')).not.toHaveText('◐')
+    const faq = page.getByRole('button', { name: 'ニュースや大会情報は登録せずに閲覧できますか？' })
+    await faq.click()
+    await expect(faq).toHaveAttribute('aria-expanded', 'true')
+    await expect(page.locator('html')).toHaveAttribute('data-theme', mode)
+    expect(pageErrors).toEqual([])
+  })
+}

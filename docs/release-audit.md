@@ -102,3 +102,25 @@ Node 22を使用。`npm run typecheck`、`npm run typecheck:qa`、`npm run lint`
 - `/tmp/poker-final-gui-kyc-confirm.png`、`/tmp/poker-final-gui-kyc-cancel.png`、`/tmp/poker-final-visual-*.png`（画面付きブラウザでの操作証跡）
 
 パスワード・Cookie・QR・個人情報を含み得る画面証跡はGitに含めていない。既存の追跡済みスクリーンショットもテスト実行による自動更新を取り消した。
+
+## 2026-09-10 本番反映後の追加確認
+
+ユーザーの本番反映・マージ指示によりPR #156をmainへマージし、Renderの `198300cb` デプロイがliveになったことを確認した。mainのCIも成功。管理者・店舗・プレイヤーのログイン、主要画面、ログアウト後の保護をChromium/WebKitで操作した。実データ読込後のプレイヤー残高とニュース・特典への遷移も確認した。
+
+本番28ルート×375/1440pxの56観測で4観測に問題があったため、追加修正した。
+
+- ポイント履歴の単位 `pt` の不透明度を戻し、金額と同じコントラストで表示する。
+- 本人確認「未提出」の文字色をテーマの `--ink-3` に変更する。
+- トップページの初回表示でまれにReact 418が発生。ブラウザ内の診断では、ページのルートdivを期待する位置でheadのmetaを参照していた。翻訳によるテキスト書換えは発生していなかった。headに入れるテーマ復元文字列がclient boundary経由の参照になっていたため、共有モジュールへ移してサーバー側で確定させる。復元スクリプト自体と保存キーは変更しない。
+
+追加検証:
+
+- 本番形式ビルド・アプリ／QA型チェック成功。
+- 修正前の本番で10回中2回の描画不一致を記録。診断用ブラウザ内でテーマ文字列の参照だけを直接値にした比較では20回エラーなし。本番サービスのコードやデータをこの比較操作で変更していない。
+- ローカルの本番形式ビルドで、新規ブラウザコンテキスト30回（ライト／ダーク交互）の初回表示・FAQ操作が描画エラーなし。
+- JavaScriptを保留した状態の配色・SSR表示と、その後のFAQ操作を確認する回帰テストを追加。desktop Chromium / mobile Chromium / mobile WebKit × light/darkの6件成功。
+- WebKitでページ遷移時の通信キャンセルをaccess-controlエラーとして記録したケースがあった。通信完了を待つ切り分けではこのエラーは消えた。React 418は別途再現したため、通信キャンセルと一括して除外していない。
+
+追加差分のセルフレビューも2回実施した。1回目はテーマのserver/client境界・保存キー・初回表示動作と配色トークンを確認。2回目は差分全体、型チェック／本番ビルド、6件の回帰テスト、30回の初回表示確認を照合した。外部レビュアーによる承認ではない。
+
+証跡: `/private/tmp/poker-production-audit/results.json`、`/private/tmp/poker-production-hydration-fiber.log`、`/private/tmp/poker-production-hydration-inline.log`、`/private/tmp/poker-local-production-hydration.log`、`/private/tmp/poker-followup-playwright.log`。追加修正のマージ・デプロイ後の最終結果は追加PRに記録する。上記のメール実受信・非公開書類の全工程・実機カメラ・運用確認は引き続き残る。

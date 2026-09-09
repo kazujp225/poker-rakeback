@@ -388,7 +388,7 @@ export default function PointsPage() {
                       >
                         {e.pointsDelta >= 0 ? "+" : ""}
                         {e.pointsDelta.toLocaleString()}
-                        <span className="text-[11px] ml-0.5 font-bold" style={{ opacity: 0.6 }}>
+                        <span className="text-[11px] ml-0.5 font-bold">
                           pt
                         </span>
                       </span>
