@@ -478,7 +478,7 @@ export default function PlayerPayPage() {
           <div className="border-t border-[color:rgba(var(--overlay-rgb),0.1)] px-5 py-4">
             <div className="flex items-center justify-between gap-3">
               <div>
-                <p className="text-[10px] font-black tracking-[0.14em] opacity-50">
+                <p className="text-[10px] font-black tracking-[0.14em] opacity-70">
                   受付コード
                 </p>
                 <button
@@ -494,7 +494,7 @@ export default function PlayerPayPage() {
                 </button>
               </div>
               <div className="text-right">
-                <p className="text-[10px] font-black tracking-[0.14em] opacity-50">
+                <p className="text-[10px] font-black tracking-[0.14em] opacity-70">
                   有効期限
                 </p>
                 <p
@@ -566,14 +566,14 @@ export default function PlayerPayPage() {
               SERVICES
             </p>
             <h2 className="mt-1 text-[24px] font-black">利用できるサービス</h2>
-            <p className="mt-1 text-[12px] leading-5 opacity-55">
+            <p className="mt-1 text-[12px] leading-5 opacity-70">
               購入操作は店舗スタッフが行います。
             </p>
           </div>
 
           {productsByRoom.length === 0 ? (
             <div
-              className="rounded-[8px] border p-6 text-center text-[13px] font-bold opacity-55"
+              className="rounded-[8px] border p-6 text-center text-[13px] font-bold opacity-70"
               style={{ borderColor: "rgba(var(--overlay-rgb),0.08)" }}
             >
               現在利用できるサービスはありません
@@ -618,7 +618,7 @@ export default function PlayerPayPage() {
                                 </span>
                               )}
                               {insufficient && (
-                                <span className="text-[10px] font-black opacity-45">
+                                <span className="text-[10px] font-black opacity-70">
                                   残高不足
                                 </span>
                               )}
@@ -627,14 +627,14 @@ export default function PlayerPayPage() {
                               {product.name}
                             </h3>
                             {product.description && (
-                              <p className="mt-0.5 line-clamp-2 text-[11px] leading-4 opacity-50">
+                              <p className="mt-0.5 line-clamp-2 text-[11px] leading-4 opacity-70">
                                 {product.description}
                               </p>
                             )}
                           </div>
                           <p className="shrink-0 text-right text-[17px] font-black tabular-nums">
                             {product.pricePoints.toLocaleString()}
-                            <span className="ml-1 text-[10px] opacity-50">
+                            <span className="ml-1 text-[10px] opacity-70">
                               pt
                             </span>
                           </p>
@@ -672,7 +672,7 @@ export default function PlayerPayPage() {
 
           {!wallet || wallet.purchases.length === 0 ? (
             <div
-              className="rounded-[8px] border p-6 text-center text-[13px] font-bold opacity-55"
+              className="rounded-[8px] border p-6 text-center text-[13px] font-bold opacity-70"
               style={{ borderColor: "rgba(var(--overlay-rgb),0.08)" }}
             >
               まだ利用履歴はありません
@@ -708,7 +708,7 @@ export default function PlayerPayPage() {
                         </span>
                       )}
                     </div>
-                    <p className="mt-0.5 text-[11px] opacity-45">
+                    <p className="mt-0.5 text-[11px] opacity-70">
                       {purchase.room.name} ・{" "}
                       {formatJst(purchase.purchasedAt)}
                     </p>
@@ -724,7 +724,7 @@ export default function PlayerPayPage() {
                   >
                     {purchase.status === "voided" ? "" : "-"}
                     {purchase.pointsUsed.toLocaleString()}
-                    <span className="ml-1 text-[10px] opacity-50">pt</span>
+                    <span className="ml-1 text-[10px] opacity-70">pt</span>
                   </p>
                 </article>
               ))}

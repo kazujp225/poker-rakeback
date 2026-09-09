@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useState, Suspense } from "react";
+import { useEffect, useState, Suspense } from "react";
 import { signIn, getSession } from "next-auth/react";
 import { useMockStore } from "@/lib/mock-store/provider";
 import { toast } from "@/components/ui/toaster";
@@ -75,6 +75,8 @@ function LoginPageInner() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [hydrated, setHydrated] = useState(false);
+  useEffect(() => setHydrated(true), []);
   const [devOpen, setDevOpen] = useState(false);
   const { locale, t } = useI18n();
 
@@ -211,6 +213,7 @@ function LoginPageInner() {
               {t("email")}
             </label>
             <input
+              disabled={!hydrated}
               id="login-email"
               type="email"
               value={email}
@@ -243,6 +246,7 @@ function LoginPageInner() {
             </div>
             <div className="relative">
               <input
+                disabled={!hydrated}
                 id="login-password"
                 type={showPassword ? "text" : "password"}
                 value={password}
@@ -292,7 +296,7 @@ function LoginPageInner() {
           {/* Login Button */}
           <button
             type="submit"
-            disabled={loading}
+            disabled={!hydrated || loading}
             className="flex h-[54px] w-full items-center justify-center rounded-full text-[14px] font-black tracking-[0.06em] transition-all hover:opacity-90 active:scale-[0.99] focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[color:var(--accent)] disabled:opacity-50"
             style={{ background: ACCENT, color: DARK }}
           >
@@ -340,7 +344,7 @@ function LoginPageInner() {
                 background: "rgba(var(--overlay-rgb),0.04)",
                 border: "1px solid rgba(var(--overlay-rgb),0.08)",
                 color: INK,
-                opacity: 0.6,
+                opacity: 0.7,
               }}
             >
               <span>開発用テストログイン</span>
@@ -354,7 +358,7 @@ function LoginPageInner() {
 
             {devOpen && (
               <div className="mt-3 space-y-4">
-                <div className="text-[11px] font-bold" style={{ color: INK, opacity: 0.5 }}>
+                <div className="text-[11px] font-bold" style={{ color: INK, opacity: 0.7 }}>
                   {t("demo_accounts_desc")}
                 </div>
 

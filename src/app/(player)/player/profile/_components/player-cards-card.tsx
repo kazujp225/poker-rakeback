@@ -33,7 +33,7 @@ export function PlayerCardsCard({
         </span>
       </div>
       <h3 className="text-[15px] font-bold mb-1">利用登録（プレイヤーズカード番号）</h3>
-      <p className="text-[12px] opacity-50 mb-4">
+      <p className="text-[12px] opacity-70 mb-4">
         店舗承認後、特典を利用する店舗のカード番号を登録してください。
       </p>
 
@@ -42,7 +42,7 @@ export function PlayerCardsCard({
           className="rounded-[3px] border px-3 py-2.5"
           style={{ borderColor: `${BORDER}33`, background: "transparent" }}
         >
-          <p className="text-[12px] opacity-55">店舗承認後に、必要に応じて登録できます。</p>
+          <p className="text-[12px] opacity-70">店舗承認後に、必要に応じて登録できます。</p>
         </div>
       ) : (
         <div className="space-y-2.5">

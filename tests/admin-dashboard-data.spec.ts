@@ -585,7 +585,7 @@ test.describe("dashboard production wiring", () => {
     },
     {
       path: "src/app/api/promo/list/route.ts",
-      error: "プロモ申込一覧の取得に失敗しました",
+      error: "特典申込一覧の取得に失敗しました",
     },
   ]) {
     test(`${route.path} wires AuthError status mapping to a fixed JSON error`, () => {

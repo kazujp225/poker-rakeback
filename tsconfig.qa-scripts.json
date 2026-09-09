@@ -10,6 +10,8 @@
     "scripts/cleanup-qa-data.ts",
     "scripts/e2e-test-environment.ts",
     "scripts/run-e2e-shards.ts",
+    "scripts/run-release-e2e.ts",
+    "scripts/release-browser-audit.ts",
     "scripts/start-e2e-server.ts",
     "src/generated/prisma/**/*.ts"
   ],

@@ -27,7 +27,9 @@
     "db:schema:check": "prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code",
     "db:migrate:local": "NODE_ENV=development RENDER= DATABASE_URL=postgresql://poker:poker_dev@localhost:5433/poker_rakeback?schema=public DIRECT_DATABASE_URL=postgresql://poker:poker_dev@localhost:5433/poker_rakeback?schema=public prisma migrate dev",
     "db:seed:local": "DATABASE_URL=postgresql://poker:poker_dev@localhost:5433/poker_rakeback?schema=public npx tsx prisma/seed.ts",
-    "db:reset:local": "NODE_ENV=development RENDER= DATABASE_URL=postgresql://poker:poker_dev@localhost:5433/poker_rakeback?schema=public DIRECT_DATABASE_URL=postgresql://poker:poker_dev@localhost:5433/poker_rakeback?schema=public prisma migrate reset --force"
+    "db:reset:local": "NODE_ENV=development RENDER= DATABASE_URL=postgresql://poker:poker_dev@localhost:5433/poker_rakeback?schema=public DIRECT_DATABASE_URL=postgresql://poker:poker_dev@localhost:5433/poker_rakeback?schema=public prisma migrate reset --force",
+    "e2e:release": "tsx scripts/run-release-e2e.ts",
+    "audit:browser": "tsx scripts/release-browser-audit.ts"
   },
   "dependencies": {
     "@prisma/adapter-pg": "7.10.0",
@@ -56,6 +58,9 @@
     "zod": "^3.24.1"
   },
   "overrides": {
+    "prisma": {
+      "mysql2": "3.24.4"
+    },
     "sharp": "$sharp",
     "postcss": "$postcss",
     "@prisma/config": {
@@ -63,6 +68,7 @@
     }
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.13.0",
     "@playwright/test": "^1.59.1",
     "@types/bcrypt": "6.0.0",
     "@types/node": "^22.10.2",

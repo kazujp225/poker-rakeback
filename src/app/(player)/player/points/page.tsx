@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
 import { getPlayerPointsSummary, getPointHistory } from "@/lib/actions/points";
-import { INK, headingEn, DARK, ACCENT } from "@/lib/theme";
+import { INK, headingEn, DARK, ACCENT, PINK } from "@/lib/theme";
 import { StatusPill } from "@/components/ui/status-pill";
 import { LineContactCta } from "@/components/line-contact-cta";
 
@@ -81,11 +81,11 @@ function PointTypeCard({
       {/* Type label */}
       <p
         className="text-[10px] font-black tracking-[0.18em] uppercase"
-        style={{ color: accentColor }}
+        style={{ color: isPromo ? "var(--pink-ink)" : PINK }}
       >
         {label}
       </p>
-      <p className="text-[11px] leading-4 whitespace-pre-line" style={{ opacity: 0.5 }}>
+      <p className="text-[11px] leading-4 whitespace-pre-line" style={{ opacity: 0.7 }}>
         {sublabel}
       </p>
 
@@ -93,13 +93,13 @@ function PointTypeCard({
       <div>
         <p
           className="text-[10px] font-black tracking-[0.14em] mb-1"
-          style={{ color: accentColor }}
+          style={{ color: isPromo ? "var(--pink-ink)" : PINK }}
         >
           {isPromo ? "残高" : "承認済み"}
         </p>
         <p className="text-[28px] font-black tabular-nums leading-none">
           {approved.toLocaleString()}
-          <span className="text-[12px] font-bold ml-1" style={{ opacity: 0.5 }}>
+          <span className="text-[12px] font-bold ml-1" style={{ opacity: 0.7 }}>
             pt
           </span>
         </p>
@@ -116,7 +116,7 @@ function PointTypeCard({
         >
           <p
             className="text-[10px] font-black tracking-[0.12em] mb-0.5"
-            style={{ color: "#b8860b" }}
+            style={{ color: "var(--tone-warning-ink)" }}
           >
             承認待ち x {pendingCount}
           </p>
@@ -131,7 +131,7 @@ function PointTypeCard({
 
       {/* Active promo count */}
       {isPromo && (promoActiveCount ?? 0) > 0 && (
-        <p className="text-[11px]" style={{ color: "#8B5CF6" }}>
+        <p className="text-[11px]" style={{ color: "var(--pink-ink)" }}>
           {promoActiveCount}件の特典進行中
         </p>
       )}
@@ -207,7 +207,7 @@ export default function PointsPage() {
           <div>
             <span
               className="text-[11px] font-black uppercase tracking-widest"
-              style={{ color: ACCENT }}
+              style={{ color: PINK }}
             >
               POINTS
             </span>
@@ -252,21 +252,21 @@ export default function PointsPage() {
 
               <p
                 className="text-[10px] font-black tracking-[0.18em] mb-2"
-                style={{ color: ACCENT }}
+                style={{ color: PINK }}
               >
                 TOTAL BALANCE
               </p>
-              <p className="text-[11px] mb-3" style={{ opacity: 0.5 }}>
+              <p className="text-[11px] mb-3" style={{ opacity: 0.7 }}>
                 合計残高
               </p>
               <p className="text-[clamp(40px,8vw,48px)] font-black tabular-nums leading-none">
                 {(summary?.currentBalance ?? 0).toLocaleString()}
-                <span className="text-[14px] font-bold ml-2" style={{ opacity: 0.5 }}>
+                <span className="text-[14px] font-bold ml-2" style={{ opacity: 0.7 }}>
                   pt
                 </span>
               </p>
               {summary?.expiresAt && (
-                <p className="text-[11px] mt-3" style={{ opacity: 0.5 }}>
+                <p className="text-[11px] mt-3" style={{ opacity: 0.7 }}>
                   有効期限: {formatJst(summary.expiresAt)}
                 </p>
               )}
@@ -306,7 +306,7 @@ export default function PointsPage() {
             <div className="px-5 pt-5 pb-3">
               <span
                 className="text-[10px] font-black tracking-[0.18em] uppercase"
-                style={{ color: ACCENT }}
+                style={{ color: PINK }}
               >
                 HISTORY
               </span>
@@ -317,7 +317,7 @@ export default function PointsPage() {
                 ポイント履歴
               </h2>
               {history.length > 0 && (
-                <p className="text-[11px] mt-1" style={{ opacity: 0.4 }}>
+                <p className="text-[11px] mt-1" style={{ opacity: 0.7 }}>
                   直近 {history.length} 件
                 </p>
               )}
@@ -326,10 +326,10 @@ export default function PointsPage() {
             {/* History rows */}
             {history.length === 0 ? (
               <div className="px-5 py-12 text-center">
-                <p className="text-[14px] font-bold mb-1" style={{ opacity: 0.5 }}>
+                <p className="text-[14px] font-bold mb-1" style={{ opacity: 0.7 }}>
                   ポイント履歴はまだありません
                 </p>
-                <p className="text-[12px]" style={{ opacity: 0.35 }}>
+                <p className="text-[12px]" style={{ opacity: 0.7 }}>
                   稼働やポイント交換をすると、ここに履歴が表示されます
                 </p>
               </div>
@@ -369,13 +369,13 @@ export default function PointsPage() {
                           <StatusPill status={e.status} />
                         </div>
                         {e.note && (
-                          <p className="mt-0.5 text-[11px]" style={{ opacity: 0.5 }}>
+                          <p className="mt-0.5 text-[11px]" style={{ opacity: 0.7 }}>
                             {e.note}
                           </p>
                         )}
                         <p
                           className="mt-1 text-[11px] tabular-nums"
-                          style={{ opacity: 0.4 }}
+                          style={{ opacity: 0.7 }}
                         >
                           {formatJst(e.createdAt)}
                         </p>
@@ -383,7 +383,7 @@ export default function PointsPage() {
                       <span
                         className="text-[16px] font-black tabular-nums whitespace-nowrap shrink-0"
                         style={{
-                          color: e.pointsDelta >= 0 ? "#21C66B" : "#c4233b",
+                          color: e.pointsDelta >= 0 ? "var(--success-ink)" : "var(--danger-ink)",
                         }}
                       >
                         {e.pointsDelta >= 0 ? "+" : ""}

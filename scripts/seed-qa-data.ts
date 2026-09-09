@@ -505,7 +505,7 @@ async function createFixtures(
           status: point.status,
           approvedByActorType: confirmed ? "admin" : null,
           approvedByActorId: confirmed ? adminId : null,
-          approvedAt: confirmed ? shiftMinutes(now, -15) : null,
+          approvedAt: confirmed ? shiftMinutes(now, -10) : null,
           effectiveAt: shiftMinutes(now, -10),
           sourceRoomId: preflight.roomId,
           createdByActorType: "admin",

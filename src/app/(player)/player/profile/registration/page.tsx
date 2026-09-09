@@ -180,7 +180,7 @@ export default function RegistrationInfoPage() {
           </span>
         </div>
         <h2 className="text-[18px] font-bold mb-1">{basicInfoTitle}</h2>
-        <p className="text-[13px] opacity-50 mb-4">
+        <p className="text-[13px] opacity-70 mb-4">
           {initialRegistrationComplete
             ? basicInfoDescription
             : "アカウント登録が完了しました。生年月日を登録すると次のステップへ進めます。本名は特典申請時に提出します。"}
@@ -222,10 +222,10 @@ export default function RegistrationInfoPage() {
           }}
         >
           <div>
-            <label className="text-[10px] font-black tracking-[0.18em] mb-2 block" style={{ color: PINK }}>
+            <label htmlFor="registration-dob" className="text-[10px] font-black tracking-[0.18em] mb-2 block" style={{ color: PINK }}>
               {t("dob")}
             </label>
-            <input
+            <input id="registration-dob"
               type="date"
               className={inputCls}
               style={{
@@ -246,10 +246,10 @@ export default function RegistrationInfoPage() {
           </div>
 
           <div>
-            <label className="text-[10px] font-black tracking-[0.18em] mb-2 block" style={{ color: PINK }}>
+            <label htmlFor="registration-screen-name" className="text-[10px] font-black tracking-[0.18em] mb-2 block" style={{ color: PINK }}>
               {t("screen_name")}
             </label>
-            <input
+            <input id="registration-screen-name"
               className={`${inputCls} disabled:opacity-50`}
               style={{ borderColor: BORDER, background: "transparent", color: INK }}
               defaultValue={player.screenName}
@@ -258,7 +258,7 @@ export default function RegistrationInfoPage() {
           </div>
 
           <div>
-            <label className="text-[10px] font-black tracking-[0.18em] mb-2 block" style={{ color: PINK }}>
+            <label htmlFor="registration-email" className="text-[10px] font-black tracking-[0.18em] mb-2 block" style={{ color: PINK }}>
               {locale === "en"
                 ? "Email"
                 : locale === "zh"
@@ -269,7 +269,7 @@ export default function RegistrationInfoPage() {
                       ? "이메일"
                       : "メール"}
             </label>
-            <input
+            <input id="registration-email"
               className={`${inputCls} disabled:opacity-50`}
               style={{ borderColor: BORDER, background: "transparent", color: INK }}
               defaultValue={player.email}
@@ -278,7 +278,7 @@ export default function RegistrationInfoPage() {
           </div>
 
           <div>
-            <label className="text-[10px] font-black tracking-[0.18em] mb-2 block" style={{ color: PINK }}>
+            <label htmlFor="registration-phone" className="text-[10px] font-black tracking-[0.18em] mb-2 block" style={{ color: PINK }}>
               {locale === "en"
                 ? "Phone Number (Optional)"
                 : locale === "zh"
@@ -289,7 +289,7 @@ export default function RegistrationInfoPage() {
                       ? "전화번호 (선택)"
                       : "電話番号（任意）"}
             </label>
-            <input
+            <input id="registration-phone"
               className={inputCls}
               style={{
                 borderColor: initialErrors.phone ? "#dc1e32" : BORDER,
@@ -351,7 +351,7 @@ export default function RegistrationInfoPage() {
           SECURITY
         </p>
         <h2 className="text-[18px] font-bold">パスワード変更</h2>
-        <p className="mb-4 mt-1 text-[13px] opacity-55">
+        <p className="mb-4 mt-1 text-[13px] opacity-70">
           本人確認のため、現在のパスワードを入力してから変更してください。
         </p>
         <form

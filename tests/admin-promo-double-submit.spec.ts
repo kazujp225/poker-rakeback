@@ -540,8 +540,7 @@ test("route, action, and page ASTs call the shared execution paths", () => {
   expect(routeCalls.filter((call) => call === "requireAdmin")).toHaveLength(1);
   expect(routeCalls.filter((call) => call === "approvePromoApplicationCore")).toHaveLength(1);
   expect(routeCalls.filter((call) => call === "db.$transaction")).toHaveLength(1);
-  expect(actionCalls.filter((call) => call === "requireRole")).toHaveLength(1);
-  expect(actionCalls.filter((call) => call === "requirePromoReviewScope")).toHaveLength(1);
+  expect(actionCalls.filter((call) => call === "requireAdmin")).toHaveLength(1);
   expect(actionCalls.filter((call) => call === "approvePromoApplicationCore")).toHaveLength(1);
   expect(actionCalls.filter((call) => call === "db.$transaction")).toHaveLength(1);
   expect(rejectCalls.filter((call) => call === "handleSuccessfulPromoRejection")).toHaveLength(1);

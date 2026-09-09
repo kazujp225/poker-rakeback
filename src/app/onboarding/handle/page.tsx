@@ -90,7 +90,7 @@ export default function OnboardingHandlePage() {
               {error}
             </p>
           ) : (
-            <p className="mt-2 text-[12px]" style={{ color: INK, opacity: 0.5 }}>
+            <p className="mt-2 text-[12px]" style={{ color: INK, opacity: 0.7 }}>
               2〜30文字で入力してください。
             </p>
           )}
@@ -99,7 +99,7 @@ export default function OnboardingHandlePage() {
             type="submit"
             disabled={loading}
             className="mt-6 min-h-12 w-full rounded-full px-6 text-[13px] font-black tracking-[0.06em] transition-all hover:scale-[1.01] focus-visible:outline-none focus-visible:ring-2 disabled:opacity-50"
-            style={{ background: "var(--accent-ink)", color: "#000" }}
+            style={{ background: "var(--accent)", color: "#000" }}
           >
             {loading ? "設定中..." : "決定してチュートリアルへ →"}
           </button>

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { signIn } from "next-auth/react";
 import { toast } from "@/components/ui/toaster";
@@ -90,6 +90,8 @@ export default function SignupPage() {
   const [focusedField, setFocusedField] = useState<string | null>(null);
   const [serverError, setServerError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [hydrated, setHydrated] = useState(false);
+  useEffect(() => setHydrated(true), []);
   const router = useRouter();
   const [verificationEmail, setVerificationEmail] = useState("");
 
@@ -211,7 +213,7 @@ export default function SignupPage() {
             <div className="mt-5 grid gap-3 sm:grid-cols-2">
               <button
                 type="button"
-                disabled={loading}
+                disabled={!hydrated || loading}
                 onClick={() => void requestVerification()}
                 className="min-h-12 rounded-full border px-5 text-[12px] font-black focus-visible:outline-none focus-visible:ring-2 disabled:opacity-50"
                 style={{ borderColor: BORDER, color: INK }}
@@ -284,6 +286,7 @@ export default function SignupPage() {
                       </span>
                     </label>
                     <input
+                      disabled={!hydrated}
                       id={`signup-${field.key}`}
                       type={field.type ?? "text"}
                       autoComplete={field.autoComplete}
@@ -326,7 +329,7 @@ export default function SignupPage() {
           <div className="mt-5 flex justify-center">
             <button
               type="submit"
-              disabled={loading}
+              disabled={!hydrated || loading}
               className="min-h-12 px-8 inline-flex items-center justify-center rounded-full border text-[11px] font-black tracking-[0.1em] transition-colors focus-visible:outline-none focus-visible:ring-2 disabled:opacity-50"
               style={{ background: ACCENT, color: DARK, borderColor: BORDER }}
             >

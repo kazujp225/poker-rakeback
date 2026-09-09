@@ -9,21 +9,21 @@ async function login(page: Page, email: string) {
 
 test("管理者がプロモの対象店舗を全店舗または複数店舗から選べる", async ({ page }) => {
   await login(page, "admin@example.com");
-  await page.waitForURL(/\/admin\/dashboard/, { timeout: 15_000 });
+  await page.waitForURL(/\/admin\/dashboard/, { waitUntil: "commit", timeout: 15_000 });
   await page.goto("/admin/content");
 
   await expect(page.getByRole("heading", { name: "コンテンツ管理" })).toBeVisible();
   await page.getByRole("button", { name: "+ 新規作成" }).click();
   await expect(page.getByText(/対象店舗（開催会場）/)).toBeVisible();
   await expect(page.getByLabel("全店舗", { exact: true })).toBeChecked();
-  await expect(page.getByText("このプロモーションのポイント付与")).toBeVisible();
+  await expect(page.getByText("この会員限定特典のポイント付与")).toBeVisible();
   await expect(
-    page.getByText(/このプロモに申し込み、承認されたプレイヤーの稼働だけに適用/),
+    page.getByText(/この特典に申し込み、承認されたプレイヤーの稼働だけに適用/),
   ).toBeVisible();
   await expect(page.getByText("付与内容：0時間達成後、60分ごとに10pt")).toBeVisible();
 
   const modal = page.getByRole("dialog", { name: "コンテンツを新規作成" });
-  await modal.locator("select").nth(2).selectOption("achievement");
+  await modal.getByRole("combobox", { name: /^付与方式/ }).selectOption("achievement");
   await expect(page.getByText("付与内容：累計10時間で500pt")).toBeVisible();
 
   await page.getByLabel("特定の店舗", { exact: true }).check();
@@ -38,10 +38,10 @@ test("管理者がプロモの対象店舗を全店舗または複数店舗か�
 
 test("店舗別の旧設定はプロモーション別ポイント設定へ統合される", async ({ page }) => {
   await login(page, "admin@example.com");
-  await page.waitForURL(/\/admin\/dashboard/, { timeout: 15_000 });
+  await page.waitForURL(/\/admin\/dashboard/, { waitUntil: "commit", timeout: 15_000 });
   await page.goto("/admin/more");
 
-  await expect(page.getByRole("link", { name: /プロモーション別ポイント設定/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /会員限定特典別ポイント設定/ })).toBeVisible();
   await expect(page.getByText("店舗別ポイント設定", { exact: true })).toHaveCount(0);
 
   await page.goto("/admin/room-point-settings");
@@ -50,7 +50,7 @@ test("店舗別の旧設定はプロモーション別ポイント設定へ統�
 
 test("管理者は承認前の申込でも開催会場を確認できる", async ({ page }) => {
   await login(page, "admin@example.com");
-  await page.waitForURL(/\/admin\/dashboard/, { timeout: 15_000 });
+  await page.waitForURL(/\/admin\/dashboard/, { waitUntil: "commit", timeout: 15_000 });
   await page.goto("/admin/promo-applications");
 
   const venue = await page.evaluate(async () => {
@@ -68,22 +68,23 @@ test("管理者は承認前の申込でも開催会場を確認できる", async
 test("プレイヤーのプロモ一覧と詳細に会場が表示される", async ({ page }) => {
   await login(page, "taro@example.com");
   await page.waitForURL(/\/player\/home/, { timeout: 15_000 });
-  await expect(page.getByText(/^会場：/).first()).toBeVisible({ timeout: 15_000 });
-
-  const promotionId = await page.evaluate(async () => {
+  const promotion = await page.evaluate(async () => {
     const response = await fetch("/api/content/published", { cache: "no-store" });
-    const items = (await response.json()) as Array<{ id: string; kind: string }>;
-    return items.find((item) => item.kind === "promo")?.id ?? null;
+    const items = (await response.json()) as Array<{ id: string; kind: string; rooms?: string; targetAllRooms?: boolean; targetRooms?: Array<{ name: string }> }>;
+    return items.find((item) => item.kind === "promo") ?? null;
   });
-  expect(promotionId).not.toBeNull();
-
-  await page.goto(`/promotions/${promotionId}`);
+  expect(promotion).not.toBeNull();
+  const venue = promotion!.targetAllRooms ? "全店舗" : promotion!.rooms || promotion!.targetRooms?.map((room) => room.name).join("、") || "全店舗";
+  const card = page.getByRole("link", { name: /^募集中/ }).and(page.locator(`a[href="/promotions/${promotion!.id}"]`));
+  await expect(card).toContainText(venue);
+  await card.click();
+  await expect(page).toHaveURL(new RegExp(`/promotions/${promotion!.id}$`));
   await expect(page.getByText(/^会場：/).first()).toBeVisible({ timeout: 15_000 });
 });
 
 test("店舗は管理者承認済みの対象プロモ情報を閲覧のみで確認できる", async ({ page }) => {
   await login(page, "staff@metrocard.ph");
-  await page.waitForURL(/\/shop\/dashboard/, { timeout: 15_000 });
+  await page.waitForURL(/\/shop\/dashboard/, { waitUntil: "commit", timeout: 15_000 });
   await page.goto("/shop/promo-approvals");
 
   await expect(page.getByRole("heading", { name: "特典来店予定一覧" })).toBeVisible();

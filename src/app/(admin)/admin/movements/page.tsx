@@ -171,7 +171,7 @@ export default function AdminMovementsPage() {
                     {movement.player.screenName} ({movement.player.realNameAlpha})
                   </TD>
                   <TD>{movement.room.name}</TD>
-                  <TD className="text-[13px] text-[#A3A3A3]">
+                  <TD className="text-[13px] text-[color:var(--ink-3)]">
                     {movement.from?.tableName ?? "不明"} /{" "}
                     <span className="rounded bg-[color:var(--surface-4)] px-1.5 py-0.5 text-[11px] text-[color:var(--ink-1)]">
                       {rateLabel(movement.from)}

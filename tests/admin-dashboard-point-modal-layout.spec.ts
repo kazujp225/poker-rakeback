@@ -9,7 +9,7 @@ const HEADER_LABELS = [
   "種別",
   "付与予定",
   "現在残高",
-  "プロモ参加期限",
+  "特典参加期限",
   "作成日時",
   "反映予定",
   "備考",
@@ -185,7 +185,7 @@ test("本日付与予定モーダルの日時・期限ヘッダーが重なら�
       tableOverflow: shell.scrollWidth - shell.clientWidth,
       amountCells: [cellStyle("付与予定"), cellStyle("現在残高")],
       datetimeCells: [cellStyle("作成日時"), cellStyle("反映予定")],
-      expiryCell: cellStyle("プロモ参加期限"),
+      expiryCell: cellStyle("特典参加期限"),
       expiryDateWhiteSpace: getComputedStyle(expiryDate).whiteSpace,
       actionCell: cellStyle("操作"),
     };

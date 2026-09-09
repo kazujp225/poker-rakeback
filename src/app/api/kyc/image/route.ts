@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { apiErrorResponse } from "@/lib/api/error-response";
 import { requireAdmin } from "@/lib/auth/require-role";
 import {
   getSupabaseAdmin,
@@ -47,8 +48,6 @@ export async function GET(req: NextRequest) {
         { status: 504 },
       );
     }
-    const message =
-      error instanceof Error ? error.message : "画像URLの取得に失敗しました";
-    return NextResponse.json({ error: message }, { status: 500 });
+    return apiErrorResponse("api/kyc/image", error);
   }
 }

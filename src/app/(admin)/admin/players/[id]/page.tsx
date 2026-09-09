@@ -612,7 +612,7 @@ export default function AdminPlayerDetailPage({
                 <span className="text-[color:var(--ink-3)] block font-bold mb-1.5">よく参加するバイイン帯</span>
                 <div className="flex flex-wrap gap-1.5">
                   {surveyBuyinRanges.length === 0 ? (
-                    <span className="text-[11px] text-[color:var(--ink-4)]">未回答</span>
+                    <span className="text-[11px] text-[color:var(--ink-3)]">未回答</span>
                   ) : (
                     surveyBuyinRanges.map((b) => (
                       <span key={b} className="rounded-full bg-yellow-400/20 text-[color:var(--accent-ink)] border border-yellow-400/40 px-3 py-1 text-[11px] font-extrabold">
@@ -626,7 +626,7 @@ export default function AdminPlayerDetailPage({
                 <span className="text-[color:var(--ink-3)] block font-bold mb-1.5">よく行く地域</span>
                 <div className="flex flex-wrap gap-1.5">
                   {surveyRegions.length === 0 ? (
-                    <span className="text-[11px] text-[color:var(--ink-4)]">未回答</span>
+                    <span className="text-[11px] text-[color:var(--ink-3)]">未回答</span>
                   ) : (
                     surveyRegions.map((r) => (
                       <span key={r} className="rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 px-3 py-1 text-[11px] font-extrabold">
@@ -650,7 +650,7 @@ export default function AdminPlayerDetailPage({
           <p className="text-[12px] text-[color:var(--ink-4)] mb-1">保有ポイント</p>
           <p className="text-[24px] font-bold tabular-nums">{balance.toLocaleString()}pt</p>
           {pendingPts > 0 && (
-            <p className="text-[12px] text-[#555555] mt-1">承認待ち +{pendingPts.toLocaleString()}pt</p>
+            <p className="text-[12px] text-[color:var(--ink-3)] mt-1">承認待ち +{pendingPts.toLocaleString()}pt</p>
           )}
         </Card>
         <Card>

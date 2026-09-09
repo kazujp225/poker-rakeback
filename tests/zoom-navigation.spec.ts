@@ -15,7 +15,7 @@ test("200% zoom equivalent keeps every player tab reachable with a 44px target",
   await page.locator('form button[type="submit"]').click();
   await page.waitForURL(/\/player\/home/, { waitUntil: "commit", timeout: 45_000 });
 
-  const nav = page.locator("body nav");
+  const nav = page.locator("nav:visible");
   await expect(nav).toBeVisible();
   const tabs = nav.getByRole("link");
   await expect(tabs).toHaveCount(6);

@@ -149,8 +149,8 @@
 
     --accent: #FACC15;
     --accent-ink: #7D5800;
-    --info-ink: #2A5BD7;
-    --success-ink: #17803D;
+    --info-ink: #244FC1;
+    --success-ink: #146B34;
     --danger-ink: #C2323F;
     --pink-ink: #A32163;
 
@@ -205,8 +205,8 @@
 
   --accent: #FACC15;
   --accent-ink: #7D5800;
-  --info-ink: #2A5BD7;
-  --success-ink: #17803D;
+  --info-ink: #244FC1;
+  --success-ink: #146B34;
   --danger-ink: #C2323F;
   --pink-ink: #A32163;
 
@@ -933,7 +933,7 @@ svg {
   }
 
   [data-app-variant="admin-console"] .data-table-sticky-actions tbody tr:hover td:last-child {
-    background: var(--line);
+    background: var(--surface-4);
   }
 }
 

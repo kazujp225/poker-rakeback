@@ -1,4 +1,6 @@
-import { forwardRef, type InputHTMLAttributes, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
+"use client";
+
+import { Children, cloneElement, forwardRef, isValidElement, useId, type ReactElement, type InputHTMLAttributes, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
 import { cn } from "@/lib/cn";
 
 const inputBase =
@@ -28,9 +30,9 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<H
   }
 );
 
-export function FieldLabel({ children, required }: { children: React.ReactNode; required?: boolean }) {
+export function FieldLabel({ children, required, htmlFor }: { children: React.ReactNode; required?: boolean; htmlFor?: string }) {
   return (
-    <label className="block text-[14px] text-[color:var(--ink)] font-bold text-[color:var(--ink-1)] mb-1">
+    <label htmlFor={htmlFor} className="block text-[14px] text-[color:var(--ink)] font-bold text-[color:var(--ink-1)] mb-1">
       {children}
       {required && <span className="text-[#dc1e32] ml-1">*</span>}
     </label>
@@ -44,5 +46,24 @@ export function FieldHelp({ children, error }: { children: React.ReactNode; erro
 }
 
 export function FormRow({ children, className }: { children: React.ReactNode; className?: string }) {
-  return <div className={cn("mb-4", className)}>{children}</div>;
+  const generatedId = useId();
+  const elements = Children.toArray(children);
+  const controls = elements.filter((child): child is ReactElement<{ id?: string }> =>
+    isValidElement<{ id?: string }>(child) &&
+    (child.type === Input || child.type === Select || child.type === Textarea ||
+      child.type === "input" || child.type === "select" || child.type === "textarea"),
+  );
+  // 単一入力の標準フォームでは、見た目のラベルを実際の入力にも関連付ける。
+  // 複数入力・独自レイアウトの行には明示的なhtmlFor/idを使う。
+  const controlId = controls.length === 1 ? controls[0].props.id ?? generatedId : undefined;
+  return (
+    <div className={cn("mb-4", className)}>
+      {elements.map((child) => {
+        if (!controlId || !isValidElement<{ id?: string; htmlFor?: string }>(child)) return child;
+        if (child.type === FieldLabel) return cloneElement(child, { htmlFor: child.props.htmlFor ?? controlId });
+        if (child === controls[0]) return cloneElement(child, { id: controlId });
+        return child;
+      })}
+    </div>
+  );
 }

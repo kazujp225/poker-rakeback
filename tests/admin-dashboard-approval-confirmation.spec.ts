@@ -19,7 +19,7 @@ test("ダッシュボードのプロモ承認は確認ダイアログを経由�
   await expect(approveButton).toBeVisible({ timeout: 45_000 });
   await approveButton.click();
 
-  const confirmDialog = page.getByRole("dialog", { name: "プロモ申込を承認しますか？" });
+  const confirmDialog = page.getByRole("dialog", { name: "特典申込を承認しますか？" });
   await expect(confirmDialog).toBeVisible();
   await expect(confirmDialog.getByText("開催会場", { exact: true })).toBeVisible();
   await expect(confirmDialog.getByText("承認すると即時反映されます。内容を確認してから実行してください。")).toBeVisible();

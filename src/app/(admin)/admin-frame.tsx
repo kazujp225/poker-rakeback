@@ -103,7 +103,7 @@ export function AdminFrame({ children }: { children: React.ReactNode }) {
           >
             HOME ↗
           </Link>
-          <span className="hidden text-[10px] font-bold sm:inline" style={{ opacity: 0.5 }}>{user.name}</span>
+          <span className="hidden text-[10px] font-bold text-[color:var(--admin-text-muted)] sm:inline">{user.name}</span>
           <button
             type="button"
             onClick={signOut}

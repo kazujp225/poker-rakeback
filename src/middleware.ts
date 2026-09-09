@@ -33,7 +33,7 @@ function trustedRedirectUrl(origin: string, pathname: string): URL {
   return target
 }
 
-export default auth((req) => {
+const authorizeRequest = auth((req) => {
   const requestUrl = req.nextUrl.clone()
   const pathname = requestUrl.pathname
   let authOrigin: string
@@ -98,6 +98,17 @@ export default auth((req) => {
     )
   }
 })
+
+export default async function middleware(
+  ...args: Parameters<typeof authorizeRequest>
+) {
+  const response = await authorizeRequest(...args)
+  // Auth.jsのmiddlewareラッパーは認証確認だけでもJWTを再発行する。
+  // ログアウト前の遅い画面/API応答がCookieを復活させないよう、ここでは読み取りのみ。
+  // ログイン・更新・ログアウトのCookieは /api/auth のRoute Handlerが管理する。
+  response?.headers.delete("set-cookie")
+  return response
+}
 
 export const config = {
   matcher: [

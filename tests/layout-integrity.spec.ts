@@ -18,6 +18,7 @@ const ROLE_FIXTURES: Record<string, RoleFixture> = {
       "/admin/players",
       "/admin/players/p-taro",
       "/admin/promotions",
+      "/admin/campaigns",
       "/admin/session-corrections",
       "/admin/rooms",
       "/admin/tables",
@@ -250,7 +251,7 @@ for (const [role, fixture] of Object.entries(ROLE_FIXTURES)) {
       await expect(allFilter).toHaveClass(/bg-yellow-500\/10/);
       await currentParticipantDialog.getByRole("button", { name: "閉じる" }).last().click();
 
-      for (const legacyPath of ["/admin/campaigns", "/admin/room-point-settings"]) {
+      for (const legacyPath of ["/admin/room-point-settings"]) {
         const response = await page.request.get(legacyPath, { maxRedirects: 0 });
         expect(response.status()).toBe(302);
         const location = response.headers().location;
