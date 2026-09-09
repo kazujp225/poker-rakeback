@@ -107,7 +107,7 @@ export function KycCard({
       : effectiveStatus.status === "rejected"
       ? { text: "却下 — 再提出可", bg: "#fce4ec", fg: "#c62828" }
       : { text: "審査中", bg: SURFACE_MUTED, fg: INK }
-    : { text: "未提出", bg: "var(--surface-4)", fg: "#999" };
+    : { text: "未提出", bg: "var(--surface-4)", fg: "var(--ink-3)" };
 
   const canSubmit = !effectiveStatus || effectiveStatus.status !== "pending";
 

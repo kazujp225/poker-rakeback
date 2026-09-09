@@ -5,7 +5,8 @@ import { MockStoreProvider } from "@/lib/mock-store/provider";
 import { Toaster } from "@/components/ui/toaster";
 import { I18nProvider } from "@/lib/i18n";
 import { GlobalErrorListener } from "@/components/global-error-listener";
-import { RESTORE_THEME_BEFORE_PAINT, ThemeModeProvider } from "@/lib/theme-mode";
+import { ThemeModeProvider } from "@/lib/theme-mode";
+import { RESTORE_THEME_BEFORE_PAINT } from "@/lib/theme-storage";
 
 export const metadata: Metadata = {
   title: "Poker Banana — 稼働管理システム",
