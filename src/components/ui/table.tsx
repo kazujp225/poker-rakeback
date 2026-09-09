@@ -225,7 +225,7 @@ export function TBody(props: HTMLAttributes<HTMLTableSectionElement>) {
 }
 
 export function TR({ className, ...props }: HTMLAttributes<HTMLTableRowElement>) {
-  return <tr className={cn("border-b border-[color:var(--line)] last:border-b-0 hover:bg-[color:var(--line)]", className)} {...props} />;
+  return <tr className={cn("border-b border-[color:var(--line)] last:border-b-0 hover:bg-[color:var(--surface-4)]", className)} {...props} />;
 }
 
 export function TH({

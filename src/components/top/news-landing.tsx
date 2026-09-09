@@ -114,6 +114,7 @@ export function NewsLanding({
     <div className="min-h-screen bg-[color:var(--canvas)] font-sans text-[color:var(--ink-1)]">
       {/* ─── 1. ヘッダー ─── */}
       <SiteHeader />
+      <main>
 
       {/* ─── 2. ファーストビュー ─── */}
       <section className="relative overflow-hidden">
@@ -462,6 +463,7 @@ export function NewsLanding({
       </section>
 
       {/* ─── 11. フッター ─── */}
+      </main>
       <SiteFooter />
     </div>
   );

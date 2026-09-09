@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PageContainer, PageHeader, SectionHeader } from "@/components/ui/page";
 import { Button } from "@/components/ui/button";
 import { StatusTag } from "@/components/ui/status-tag";
@@ -53,8 +53,13 @@ export default function AdminPromoApplicationsPage() {
   const [countries, setCountries] = useState<Array<{ id: string; name: string }>>([]);
   const [approvingIds, setApprovingIds] = useState<Set<string>>(() => new Set());
   const [isRejectPending, setIsRejectPending] = useState(false);
+  const requestVersion = useRef(0);
+  const activeFilter = useRef(filter);
 
   const fetchData = useCallback(async (propagateError = true) => {
+    // 切替前に開始した承認操作のrefreshも、古い絞り込みを再表示させない。
+    if (activeFilter.current !== filter) return;
+    const version = ++requestVersion.current;
     setLoading(true);
     try {
       // 絞り込みはサーバー側で行う。全件から最新100件だけを取ってクライアントで
@@ -65,6 +70,7 @@ export default function AdminPromoApplicationsPage() {
       if (!res.ok) throw new Error("promo list request failed");
       const data = await res.json();
       if (!Array.isArray(data?.records)) throw new Error("invalid promo list response");
+      if (version !== requestVersion.current) return;
       setRows(data.records.map((r: Record<string, unknown>) => ({
         id: r.id,
         playerId: r.playerId,
@@ -86,14 +92,19 @@ export default function AdminPromoApplicationsPage() {
       setHasMore(Boolean(data?.hasMore));
       setLoadError(null);
     } catch (error) {
+      if (version !== requestVersion.current) return;
       setLoadError("プロモ申込の読み込みに失敗しました。表示内容は最後に取得できた状態です。");
       if (propagateError) throw error;
     } finally {
-      setLoading(false);
+      if (version === requestVersion.current) setLoading(false);
     }
   }, [filter]);
 
-  useEffect(() => { void fetchData(false); }, [fetchData]);
+  useEffect(() => {
+    activeFilter.current = filter;
+    void fetchData(false);
+    return () => { requestVersion.current += 1; };
+  }, [fetchData, filter]);
 
   useEffect(() => {
     getCountries()

@@ -1,8 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
+import { disableDevelopmentReloads } from "./e2e-helpers";
 
 test.setTimeout(90_000);
 
 async function login(page: Page, email: string) {
+  await disableDevelopmentReloads(page);
   await page.goto("/login");
   await page.locator('input[type="email"]').fill(email);
   await page.locator('input[type="password"]').fill("password123");

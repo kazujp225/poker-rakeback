@@ -132,7 +132,7 @@ test.describe("ADM-POINT-01 server pagination and aggregate", () => {
     expect(fake.pageQueries).toEqual([
       {
         where: {
-          entryType: { in: ["grant", "grant_bonus"] },
+          entryType: { in: ["grant", "grant_bonus", "point2_activate"] },
           status: "pending",
         },
         orderBy: [{ createdAt: "desc" }, { id: "desc" }],
@@ -141,7 +141,7 @@ test.describe("ADM-POINT-01 server pagination and aggregate", () => {
       },
       {
         where: {
-          entryType: { in: ["grant", "grant_bonus"] },
+          entryType: { in: ["grant", "grant_bonus", "point2_activate"] },
           status: "pending",
         },
         orderBy: [{ createdAt: "desc" }, { id: "desc" }],
@@ -233,7 +233,7 @@ test.describe("ADM-POINT-01 server pagination and aggregate", () => {
       {
         where: {
           status: "pending",
-          entryType: { in: ["grant", "grant_bonus"] },
+          entryType: { in: ["grant", "grant_bonus", "point2_activate"] },
         },
       },
     ]);
@@ -241,7 +241,7 @@ test.describe("ADM-POINT-01 server pagination and aggregate", () => {
       {
         where: {
           status: "pending",
-          entryType: { in: ["grant", "grant_bonus"] },
+          entryType: { in: ["grant", "grant_bonus", "point2_activate"] },
           createdAt: {
             gte: new Date("2026-08-17T15:00:00.000Z"),
             lt: new Date("2026-08-18T15:00:00.000Z"),

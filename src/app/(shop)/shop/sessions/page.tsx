@@ -86,7 +86,7 @@ export default function ShopSessionsPage() {
         <div className="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
           <div>
             <label className="block text-[12px] font-bold text-[color:var(--ink-3)] mb-1">ステータス</label>
-            <Select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+            <Select aria-label="ステータス" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
               <option value="all">全て</option>
               <option value="active">稼働中</option>
               <option value="on_break">休憩中</option>

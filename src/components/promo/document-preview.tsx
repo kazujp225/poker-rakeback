@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 
@@ -20,13 +20,16 @@ export function DocumentThumbnail({
   onPreview: (document: PromoDocumentPreview) => void;
   size?: "table" | "card";
 }) {
+  const imageRef = useRef<HTMLImageElement>(null);
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
   const isCard = size === "card";
 
   useEffect(() => {
-    setLoaded(false);
-    setFailed(false);
+    // Cached/data images can finish before this effect attaches the new URL state.
+    const image = imageRef.current;
+    setLoaded(Boolean(image?.complete && image.naturalWidth > 0));
+    setFailed(Boolean(image?.complete && image.naturalWidth === 0));
   }, [url]);
 
   return (
@@ -50,6 +53,7 @@ export function DocumentThumbnail({
         ) : (
           // eslint-disable-next-line @next/next/no-img-element
           <img
+            ref={imageRef}
             src={url}
             alt={`${playerName}の${label}`}
             loading="lazy"
@@ -74,12 +78,15 @@ export function DocumentPreviewModal({
   document: PromoDocumentPreview | null;
   onClose: () => void;
 }) {
+  const imageRef = useRef<HTMLImageElement>(null);
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    setLoaded(false);
-    setFailed(false);
+    // Cached/data images can finish before this effect attaches the new URL state.
+    const image = imageRef.current;
+    setLoaded(Boolean(image?.complete && image.naturalWidth > 0));
+    setFailed(Boolean(image?.complete && image.naturalWidth === 0));
   }, [document?.url]);
 
   return (
@@ -106,6 +113,7 @@ export function DocumentPreviewModal({
           ) : (
             // eslint-disable-next-line @next/next/no-img-element
             <img
+              ref={imageRef}
               src={document.url}
               alt={`${document.playerName}の${document.label}`}
               onLoad={() => setLoaded(true)}

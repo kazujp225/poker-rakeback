@@ -18,7 +18,7 @@ const variants: Record<ButtonVariant, string> = {
     "bg-[color:var(--accent)] text-black font-black border border-[color:var(--accent)] hover:bg-[#EAB308] active:bg-[#CA8A04] shadow-md shadow-yellow-500/20",
   secondary:
     "bg-yellow-500/10 text-[color:var(--accent-ink)] border border-yellow-500/40 hover:bg-yellow-500/20",
-  danger: "bg-[#dc1e32] text-white border border-[#dc1e32] hover:opacity-90",
+  danger: "bg-[#dc1e32] text-white border border-[#dc1e32] hover:bg-[#bd192b] hover:border-[#bd192b]",
   ghost: "bg-transparent text-[color:var(--ink-1)] hover:bg-[color:var(--surface-4)]",
 };
 

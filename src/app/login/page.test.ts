@@ -45,7 +45,7 @@ const signInAsMock = vi.hoisted(() => vi.fn())
 
 vi.mock("react", async () => {
   const actual = await vi.importActual<typeof import("react")>("react")
-  return { ...actual, useState: hookHarness.useState }
+  return { ...actual, useState: hookHarness.useState, useEffect: (effect: () => void) => effect() }
 })
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),

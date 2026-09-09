@@ -407,7 +407,7 @@ export default function PromotionDetailPage({
           </span>
           <p
             className="mt-2"
-            style={{ ...headingEn, color: fg, fontSize: "clamp(40px, 12vw, 56px)", opacity: 0.18 }}
+            style={{ ...headingEn, color: fg, fontSize: "clamp(40px, 12vw, 56px)", opacity: 0.6 }}
             aria-hidden="true"
           >
             {config.enTitle}

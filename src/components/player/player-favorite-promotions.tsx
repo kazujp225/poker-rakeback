@@ -64,7 +64,7 @@ export function PlayerFavoritePromotions() {
       </div>
 
       {!favorites ? (
-        <p className="py-6 text-center text-[13px] opacity-55">読み込み中...</p>
+        <p className="py-6 text-center text-[13px] opacity-70">読み込み中...</p>
       ) : favorites.length === 0 ? (
         <div className="mt-4 rounded-[4px] border px-4 py-6 text-center text-[13px]" style={{ borderColor: BORDER, color: TEXT_SECONDARY }}>
           お気に入りの特典はまだありません

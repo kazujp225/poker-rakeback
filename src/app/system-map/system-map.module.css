@@ -1,8 +1,8 @@
 .page {
-  --bg: var(--admin-text);
+  --bg: #f3f4f6;
   --surface: #ffffff;
   --ink: #161a20;
-  --muted: #667085;
+  --muted: #59626f;
   --line: #d8dde5;
   --red: #d91f32;
   --red-soft: #fff0f1;
@@ -329,7 +329,7 @@
 .stepTop code {
   min-width: 0;
   overflow: hidden;
-  color: #7b8490;
+  color: #59626f;
   font-size: 9px;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -408,7 +408,7 @@
 }
 
 .role_system .roleMark {
-  background: #667085;
+  background: #59626f;
 }
 
 .detachedStep {
@@ -688,7 +688,7 @@
 }
 
 .gapIndex {
-  color: #8b94a1;
+  color: #59626f;
   font-size: 9px;
   font-weight: 900;
 }
@@ -822,7 +822,7 @@
 .detailArrow {
   display: grid;
   place-items: center;
-  color: #8b94a1;
+  color: #59626f;
   font-size: 20px;
 }
 
@@ -963,7 +963,7 @@
   min-height: 38px;
   padding: 9px 0 9px 18px;
   border-bottom: 1px solid #e8ebef;
-  color: var(--line-strong);
+  color: #59626f;
   font-size: 12px;
   font-weight: 700;
 }
@@ -987,7 +987,7 @@
 }
 
 .notDuty span {
-  color: #7b8490;
+  color: #59626f;
   font-size: 9px;
   font-weight: 900;
 }

@@ -51,7 +51,15 @@ export async function queryE2eDatabase<Row extends QueryResultRow>(
   }
 }
 
+export async function disableDevelopmentReloads(page: Page): Promise<void> {
+  // Production has no HMR. The dev server can otherwise reload WebKit while
+  // compiling the post-login route and cancel an already successful login.
+  // Intercept only the development socket; auth/API requests remain real.
+  await page.routeWebSocket(/\/_next\/webpack-hmr(?:\?|$)/, () => {})
+}
+
 export async function loginAsQaUser(page: Page, email: string): Promise<void> {
+  await disableDevelopmentReloads(page)
   await page.context().clearCookies()
   await page.goto("/login")
   await page.getByLabel(/メールアドレス|email/i).fill(email)

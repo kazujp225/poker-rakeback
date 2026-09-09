@@ -3,6 +3,7 @@
 import {
   useCallback,
   useEffect,
+  useId,
   useState,
   useTransition,
   type DragEvent,
@@ -247,6 +248,7 @@ function ContentForm({
   onManageCategories: () => void;
   disabled: boolean;
 }) {
+  const placementId = useId();
   const set = <Key extends keyof FormValues>(key: Key, val: FormValues[Key]) =>
     onChange({ ...values, [key]: val });
 
@@ -266,7 +268,7 @@ function ContentForm({
       {/* 表示枠。ここで選んだ位置によって、以降の入力項目が変わる */}
         <FormRow>
           <div className="flex items-center justify-between gap-2">
-            <FieldLabel required>表示枠（掲載する位置）</FieldLabel>
+            <FieldLabel required htmlFor={placementId}>表示枠（掲載する位置）</FieldLabel>
             <button
               type="button"
               className="text-[11px] font-bold text-[color:var(--ink-3)] underline underline-offset-2 hover:text-[color:var(--ink-1)]"
@@ -278,6 +280,7 @@ function ContentForm({
           {/* トップページ用とマイページ用をひとつのリストにまとめ、どちらの枠かが
               分かるようにグループ分けして表示する */}
           <Select
+            id={placementId}
             value={values.placement}
             onChange={(e) => {
               const placement = e.target.value;
@@ -465,7 +468,7 @@ function ContentForm({
 
           <div className="rounded-[3px] border border-[#ff007f66] bg-[#ff007f0d] p-4">
             <div className="mb-3">
-              <div className="text-[13px] font-black text-[#ff4fa7]">
+              <div className="text-[13px] font-black text-[color:var(--pink-ink)]">
                 このプロモーションのポイント付与
               </div>
               <p className="mt-1 text-[11px] leading-5 text-[color:var(--ink-3)]">
@@ -1439,7 +1442,7 @@ export default function AdminContentPage() {
     startTransition(async () => {
       const result = await deleteContent(deleteTarget.id);
       if (result.success) {
-        toast("削除しました", "info");
+        toast("公開を終了しました", "info");
         setDeleteTarget(null);
         await fetchItems();
       } else {
@@ -1621,10 +1624,10 @@ export default function AdminContentPage() {
                     <button
                       className="rounded px-2 py-1 text-[11px] font-bold transition-colors hover:bg-[color:var(--tone-danger-bg)] disabled:opacity-40"
                       style={{ background: "transparent", color: "var(--danger-ink)" }}
-                      disabled={isPending}
+                      disabled={isPending || item.status === "archived"}
                       onClick={() => setDeleteTarget(item)}
                     >
-                      削除
+                      公開終了
                     </button>
                   </div>
                 </TD>
@@ -1725,9 +1728,9 @@ export default function AdminContentPage() {
         open={deleteTarget !== null}
         onClose={() => setDeleteTarget(null)}
         onConfirm={handleDelete}
-        title="コンテンツを削除しますか？"
-        description={`「${deleteTarget?.title ?? ""}」を完全に削除します。この操作は取り消せません。`}
-        confirmLabel="削除する"
+        title="コンテンツの公開を終了しますか？"
+        description={`「${deleteTarget?.title ?? ""}」の公開を終了します。申込・ポイントの履歴は保持され、終了一覧から確認できます。`}
+        confirmLabel="公開を終了する"
         confirmVariant="danger"
       />
 

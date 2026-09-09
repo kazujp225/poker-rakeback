@@ -145,7 +145,7 @@ test("店舗画面にPC・スマホ共通の戻るボタンを表示する", asy
 test("プレイヤー下部メニューで同じラベルを二重表示しない", async ({ page }) => {
   await login(page, "taro@example.com", "/player/home");
 
-  const homeLink = page.locator('nav a[href="/player/home"]');
+  const homeLink = page.locator('nav:visible a[href="/player/home"]');
   await expect(homeLink).toBeVisible();
   await expect(homeLink).toHaveText("ホーム");
   await expect(homeLink.locator("span")).toHaveCount(1);

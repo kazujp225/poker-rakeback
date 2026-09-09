@@ -45,13 +45,13 @@ const STYLES = `
 .ec-card.sel { border-color:#0ea5e9; box-shadow:0 0 0 3px rgba(14,165,233,.13); }
 
 .ec-head { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; }
-.ec-id { font-size:11px; font-weight:800; color:#9aa0a8; }
+.ec-id { font-size:11px; font-weight:800; color:#59626f; }
 .ec-name { font-size:16px; font-weight:800; line-height:1.35; }
 .ec-rec { font-size:12px; font-weight:800; border-radius:6px; padding:0 6px; line-height:18px; }
 .ec-price { text-align:right; flex-shrink:0; white-space:nowrap; }
 .ec-price .v { font-size:18px; font-weight:800; color:#0f172a; }
 .ec-price .u { font-size:11px; font-weight:700; }
-.ec-price .m { font-size:11px; color:#a8adb5; margin-top:1px; }
+.ec-price .m { font-size:11px; color:#59626f; margin-top:1px; }
 
 .ec-benefit { display:flex; gap:8px; align-items:flex-start; margin-top:12px; background:linear-gradient(100deg,#f0fdf4,#ecfeff); border:1px solid #d6f0e2; border-radius:10px; padding:10px 12px; }
 .ec-benefit .ico { font-size:15px; line-height:1.4; }
@@ -60,7 +60,7 @@ const STYLES = `
 .ec-benefit .tx { font-size:13.5px; font-weight:700; color:#173524; line-height:1.62; margin-top:2px; }
 
 .ec-desc { font-size:13px; font-weight:600; color:#41474f; line-height:1.62; margin:10px 0 0; }
-.ec-meta { font-size:12px; font-weight:600; color:#868c95; line-height:1.6; margin:3px 0 0; }
+.ec-meta { font-size:12px; font-weight:600; color:#59626f; line-height:1.6; margin:3px 0 0; }
 .ec-dep { color:#a8480a; font-weight:700; }
 
 .ec-choices { display:flex; gap:8px; margin-top:13px; }
@@ -70,18 +70,18 @@ const STYLES = `
 .ec-form h2 { font-size:16px; font-weight:900; margin:0 0 12px; }
 .ec-label { display:block; font-size:13px; font-weight:700; color:#41474f; margin-bottom:5px; }
 .ec-input { width:100%; padding:11px 12px; font-size:15px; font-weight:600; border-radius:9px; border:1.5px solid #d2d6dc; background:#fff; color:#1a1d23; box-sizing:border-box; }
-.ec-note-help { font-size:12px; font-weight:500; color:#8b9099; margin-top:18px; line-height:1.7; }
+.ec-note-help { font-size:12px; font-weight:500; color:#59626f; margin-top:18px; line-height:1.7; }
 
 .ec-footer { position:fixed; left:0; right:0; bottom:0; background:#fff; border-top:1px solid #e4e7eb; box-shadow:0 -4px 16px rgba(0,0,0,.07); }
 .ec-footer-in { max-width:920px; margin:0 auto; padding:12px 16px; }
 .ec-totals { display:flex; flex-wrap:wrap; align-items:center; gap:8px 16px; }
-.ec-pill .l { font-size:11.5px; font-weight:700; color:#7a808a; }
+.ec-pill .l { font-size:11.5px; font-weight:700; color:#59626f; }
 .ec-pill .v { font-size:14.5px; font-weight:800; }
 .ec-grand { text-align:right; }
-.ec-grand .sub { font-size:11.5px; font-weight:600; color:#7a808a; }
+.ec-grand .sub { font-size:11.5px; font-weight:600; color:#59626f; }
 .ec-grand .big { font-size:24px; font-weight:900; color:#0f172a; line-height:1.1; }
 .ec-grand .big .u { font-size:13px; font-weight:700; }
-.ec-submit { padding:13px 26px; font-size:15px; font-weight:800; border-radius:11px; border:none; cursor:pointer; background:#0284c7; color:#fff; white-space:nowrap; }
+.ec-submit { padding:13px 26px; font-size:15px; font-weight:800; border-radius:11px; border:none; cursor:pointer; background:#0369a1; color:#fff; white-space:nowrap; }
 .ec-submit:disabled { background:#7dd3fc; cursor:wait; }
 
 @media (max-width:600px) {
@@ -210,11 +210,11 @@ export default function EstimatePage() {
             </div>
           )}
           <div className="ec-totals">
-            <div className="ec-pill"><div className="l">基本（MVP）</div><div className="v" style={{ color: "#9aa0a8" }}>{fmt(MVP.cost)}万</div></div>
+            <div className="ec-pill"><div className="l">基本（MVP）</div><div className="v" style={{ color: "#59626f" }}>{fmt(MVP.cost)}万</div></div>
             <span style={{ color: "#c0c4cb" }}>＋</span>
-            <div className="ec-pill"><div className="l">運用強化</div><div className="v">{fmt(tally.phase2Cost)}万 <span style={{ fontSize: 11, fontWeight: 500, color: "#a8adb5" }}>{tally.p2Count}件</span></div></div>
+            <div className="ec-pill"><div className="l">運用強化</div><div className="v">{fmt(tally.phase2Cost)}万 <span style={{ fontSize: 11, fontWeight: 500, color: "#59626f" }}>{tally.p2Count}件</span></div></div>
             <span style={{ color: "#c0c4cb" }}>＋</span>
-            <div className="ec-pill"><div className="l">成長機能</div><div className="v">{fmt(tally.extraCost)}万 <span style={{ fontSize: 11, fontWeight: 500, color: "#a8adb5" }}>{tally.exCount}件</span></div></div>
+            <div className="ec-pill"><div className="l">成長機能</div><div className="v">{fmt(tally.extraCost)}万 <span style={{ fontSize: 11, fontWeight: 500, color: "#59626f" }}>{tally.exCount}件</span></div></div>
             <div style={{ flex: 1, minWidth: 8 }} />
             <div className="ec-grand">
               <div className="sub">{selectedCount > 0 ? `追加 ${selectedCount}機能を選択中` : "気になる機能を選んでください"} ・ 計 {fmt(tally.totalMonths)}人月</div>

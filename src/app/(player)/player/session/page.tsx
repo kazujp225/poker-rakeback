@@ -99,7 +99,7 @@ export default function SessionIndexPage() {
             >
               {active.status === "active" ? "ACTIVE" : "BREAK"}
             </span>
-            <span className="text-[12px] opacity-50">開始: {formatJst(active.startedAt)}</span>
+            <span className="text-[12px] opacity-70">開始: {formatJst(active.startedAt)}</span>
           </div>
           <h2 className="text-[20px] font-bold mb-1">{active.room?.name}</h2>
           <p className="text-[14px] opacity-60 mb-4">
@@ -147,7 +147,7 @@ export default function SessionIndexPage() {
           className="rounded-[6px] border px-6 py-8 text-center"
           style={{ borderColor: BORDER, background: "transparent" }}
         >
-          <p className="text-[14px] opacity-50">まだ稼働履歴がありません</p>
+          <p className="text-[14px] opacity-70">まだ稼働履歴がありません</p>
         </div>
       ) : (
         <div className="space-y-3 lg:grid lg:grid-cols-[repeat(auto-fit,minmax(420px,1fr))] lg:gap-3 lg:space-y-0">
@@ -158,7 +158,7 @@ export default function SessionIndexPage() {
               style={{ borderColor: BORDER, background: "transparent" }}
             >
               <div className="flex items-center justify-between mb-2">
-                <span className="text-[12px] opacity-50 tabular-nums">{formatJst(s.startedAt)}</span>
+                <span className="text-[12px] opacity-70 tabular-nums">{formatJst(s.startedAt)}</span>
                 {s.status === "completed" ? (
                   <span
                     className="inline-block rounded-full px-3 py-0.5 text-[10px] font-black tracking-[0.18em]"
@@ -182,11 +182,11 @@ export default function SessionIndexPage() {
                 <span className="tabular-nums">休憩 {formatMinutes(s.totalBreakMinutes ?? 0)}</span>
               </div>
               <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t pt-3" style={{ borderColor: `${BORDER}44` }}>
-                <div className="text-[12px] tabular-nums" style={{ color: INK, opacity: 0.55 }}>
+                <div className="text-[12px] tabular-nums" style={{ color: INK, opacity: 0.7 }}>
                   開始 {formatJst(s.startedAt)} ／ 終了 {s.endedAt ? formatJst(s.endedAt) : "-"}
                 </div>
                 {!s.events[0] && (
-                  <span className="text-[11px]" style={{ color: INK, opacity: 0.45 }}>
+                  <span className="text-[11px]" style={{ color: INK, opacity: 0.7 }}>
                     時刻の誤りは店舗スタッフまたは運営へご連絡ください
                   </span>
                 )}

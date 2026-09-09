@@ -122,7 +122,7 @@ test("TC-ADM-DESIGN-01-C: default/player/shop AppFrameはadmin専用分岐を受
 
   expect(frameSource).toContain('if (variant === "admin-console")');
   expect(frameSource).toContain('max-w-[560px]');
-  expect(frameSource).toContain('href="/design-selector"');
+  expect(frameSource).toContain("<ThemeMenu />");
   expect(playerSource).not.toContain("admin-console");
   expect(shopSource).not.toContain("admin-console");
 });
@@ -130,6 +130,7 @@ test("TC-ADM-DESIGN-01-C: default/player/shop AppFrameはadmin専用分岐を受
 test("TC-ADM-DESIGN-01-C: built CSSはdefault表・status・cardを維持しadminだけoperations化する", async ({ page }) => {
   await openCssFixture(page, 1440);
   await page.evaluate(() => {
+    document.documentElement.dataset.theme = "dark";
     const fixture = (variant: "default" | "admin") => `
       <section ${variant === "admin" ? 'data-app-variant="admin-console"' : ""} id="${variant}-surface">
         <div class="data-table-shell">

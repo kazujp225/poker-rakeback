@@ -67,7 +67,7 @@ export default function ProfilePage() {
                     ? "가입 정보 보기"
                     : "登録情報を見る"}
           </h2>
-          <p className="mt-1 text-[12px] leading-5 opacity-50">{registrationDescription}</p>
+          <p className="mt-1 text-[12px] leading-5 opacity-70">{registrationDescription}</p>
         </div>
       </Link>
 
@@ -84,7 +84,7 @@ export default function ProfilePage() {
           <h2 className="text-[17px] font-bold">
             パスワードの変更 (メール認証)
           </h2>
-          <p className="text-[12px] opacity-50 truncate mt-0.5">
+          <p className="text-[12px] opacity-70 truncate mt-0.5">
             ご登録メールアドレスへの認証メール送信で安全に変更
           </p>
         </div>
@@ -98,7 +98,7 @@ export default function ProfilePage() {
           AVAILABILITY
         </p>
         <h2 className="text-[18px] font-bold mb-1">{t("availability")}</h2>
-        <p className="text-[13px] opacity-50 mb-4">
+        <p className="text-[13px] opacity-70 mb-4">
           {locale === "en"
             ? "Register your play schedule dates and time slots"
             : locale === "zh"

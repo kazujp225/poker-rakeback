@@ -351,8 +351,8 @@ function BottomTabNav({ d, active }: { d: DesignSystem; active: ScreenId }) {
         const isActive = tab.id === active;
         return (
           <div key={tab.id} className="flex flex-col items-center gap-1 px-3">
-            <div style={{ color: isActive ? d.accent : alpha(d.text, 0.42) }}>{tab.svg}</div>
-            <span className="font-bold" style={{ color: isActive ? d.accent : alpha(d.text, 0.42), fontSize: "10px" }}>{tab.label}</span>
+            <div style={{ color: isActive ? d.accent : alpha(d.text, 0.6) }}>{tab.svg}</div>
+            <span className="font-bold" style={{ color: isActive ? d.accent : alpha(d.text, 0.6), fontSize: "10px" }}>{tab.label}</span>
           </div>
         );
       })}
@@ -417,7 +417,7 @@ function HeroBanner({ d }: { d: DesignSystem }) {
 function ClubIconScroller({ d }: { d: DesignSystem }) {
   return (
     <div className="mt-4 px-4">
-      <div className="flex gap-3 overflow-x-auto pb-4" style={{ scrollbarWidth: "none" }}>
+      <div tabIndex={0} role="region" aria-label="おすすめ店舗" className="flex gap-3 overflow-x-auto pb-4" style={{ scrollbarWidth: "none" }}>
         {CLUBS.map((club, idx) => (
           <article
             key={club.name}
@@ -646,14 +646,14 @@ function HomeScreen({ d }: { d: DesignSystem }) {
 
       {/* 日付ナビ - 矢印クリック可能 */}
       <div className="flex items-center justify-center gap-5 py-3">
-        <button type="button" onClick={() => setDayOffset((p) => p - 1)} className="flex items-center justify-center" style={{ cursor: "pointer", background: "none", border: "none", padding: 6 }}>
+        <button type="button" aria-label="前の日" onClick={() => setDayOffset((p) => p - 1)} className="flex items-center justify-center" style={{ cursor: "pointer", background: "none", border: "none", padding: 6 }}>
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={alpha(d.text, 0.55)} strokeWidth="3"><polyline points="15 18 9 12 15 6"/></svg>
         </button>
         <div className="flex items-center gap-2">
           {isToday && <span className="px-3 py-1 text-[11px] font-black" style={{ background: d.accent, color: "#000", borderRadius: "9999px" }}>今日</span>}
           <span className="text-[14px] font-bold" style={{ color: d.text }}>{dateLabel}</span>
         </div>
-        <button type="button" onClick={() => setDayOffset((p) => p + 1)} className="flex items-center justify-center" style={{ cursor: "pointer", background: "none", border: "none", padding: 6 }}>
+        <button type="button" aria-label="次の日" onClick={() => setDayOffset((p) => p + 1)} className="flex items-center justify-center" style={{ cursor: "pointer", background: "none", border: "none", padding: 6 }}>
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={alpha(d.text, 0.55)} strokeWidth="3"><polyline points="9 18 15 12 9 6"/></svg>
         </button>
       </div>
@@ -1209,7 +1209,7 @@ export default function DesignSelectorContent() {
   const detailPanelBg = isSaffronEditorial ? "#F8F3E7" : "var(--surface-1)";
   const detailPanelBorder = isSaffronEditorial ? "#E4DCC6" : "rgba(var(--overlay-rgb),.1)";
   const detailPanelText = isSaffronEditorial ? "#4B3A1F" : "#FFFFFF";
-  const detailPanelMuted = isSaffronEditorial ? "rgba(75,58,31,0.65)" : "rgba(var(--overlay-rgb),.4)";
+  const detailPanelMuted = isSaffronEditorial ? "rgba(75,58,31,0.65)" : "rgba(var(--overlay-rgb),.65)";
   const detailTokenBorder = isSaffronEditorial ? "rgba(75,58,31,0.16)" : "rgba(var(--overlay-rgb),.1)";
 
   function saveDesign() {
@@ -1235,7 +1235,7 @@ export default function DesignSelectorContent() {
             <Link href="/" className="flex h-10 w-10 items-center justify-center rounded-[4px] bg-[#F5C542] text-[11px] font-black text-[#090909]">PB</Link>
             <div>
               <div className="text-[10px] font-black tracking-[0.18em] text-[#F5C542]">DESIGN LAB / 2026</div>
-              <h1 className="text-[20px] font-black sm:text-[24px]">Poker Banana UIデザイン比較</h1>
+              <h1 className="text-[20px] font-black text-[#F4F5F7] sm:text-[24px]">Poker Banana UIデザイン比較</h1>
             </div>
           </div>
           <div className="flex items-center gap-2">
@@ -1294,7 +1294,7 @@ export default function DesignSelectorContent() {
                 <p className="mt-1 text-[11px] font-bold text-white">最適用途：{activeDesign.bestFor}</p>
               </div>
               <button type="button" onClick={saveDesign} disabled={savedId === activeDesign.id}
-                className="rounded-[3px] px-5 py-3 text-[12px] font-black text-white disabled:opacity-45"
+                className="rounded-[3px] px-5 py-3 text-[12px] font-black text-[#090909] disabled:opacity-45"
                 style={{ background: activeDesign.accent }}>
                 {savedId === activeDesign.id ? "✓ 選定候補として保存済み" : "♠ この案を選定候補に保存"}
               </button>
@@ -1305,7 +1305,7 @@ export default function DesignSelectorContent() {
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex flex-wrap items-center gap-3">
                   {/* Mobile label */}
-                  <span className="text-[9px] font-black tracking-wider text-[color:rgba(var(--overlay-rgb),0.3)]">📱 MOBILE</span>
+                  <span className="text-[9px] font-black tracking-wider text-[color:rgba(var(--overlay-rgb),0.65)]">📱 MOBILE</span>
                   <div className="flex gap-1.5">
                     {MOBILE_SCREENS.map((screen) => (
                       <button key={screen.id} type="button"
@@ -1321,7 +1321,7 @@ export default function DesignSelectorContent() {
                   {/* Divider */}
                   <div className="w-px h-6 bg-[color:rgba(var(--overlay-rgb),0.1)]" />
                   {/* PC label */}
-                  <span className="text-[9px] font-black tracking-wider text-[color:rgba(var(--overlay-rgb),0.3)]">🖥 PC</span>
+                  <span className="text-[9px] font-black tracking-wider text-[color:rgba(var(--overlay-rgb),0.65)]">🖥 PC</span>
                   <div className="flex gap-1.5">
                     {PC_SCREENS.map((screen) => (
                       <button key={screen.id} type="button"

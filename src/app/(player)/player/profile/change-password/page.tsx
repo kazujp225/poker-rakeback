@@ -109,17 +109,18 @@ export default function PlayerChangePasswordPage() {
         ) : (
           <form onSubmit={handleSendVerification} className="space-y-5">
             <div>
-              <label className="block text-[11px] font-black tracking-[0.1em] mb-1.5" style={{ color: PINK }}>
+              <label htmlFor="change-password-email" className="block text-[11px] font-black tracking-[0.1em] mb-1.5" style={{ color: PINK }}>
                 対象アカウントのメールアドレス
               </label>
               <input
+                id="change-password-email"
                 type="email"
                 value={email}
                 disabled
                 className={inputCls + " opacity-70 cursor-not-allowed"}
                 style={{ borderColor: BORDER, background: "rgba(var(--overlay-rgb),0.03)", color: INK }}
               />
-              <p className="mt-1.5 text-[11px] opacity-50">
+              <p className="mt-1.5 text-[11px] opacity-70">
                 ※このアドレス宛にパスワード変更用のワンタイム認証メールが届きます。
               </p>
             </div>

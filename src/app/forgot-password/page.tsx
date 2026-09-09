@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { LanguageMenu } from "@/components/language-menu";
 import { ThemeMenu } from "@/components/theme-menu";
 import { requestPlayerPasswordReset } from "@/lib/actions/auth";
@@ -12,6 +12,8 @@ export default function ForgotPasswordPage() {
   const [error, setError] = useState("");
   const [sent, setSent] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [hydrated, setHydrated] = useState(false);
+  useEffect(() => setHydrated(true), []);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -74,6 +76,7 @@ export default function ForgotPasswordPage() {
               メールアドレス
             </label>
             <input
+              disabled={!hydrated}
               id="reset-email"
               type="email"
               value={email}
@@ -86,13 +89,13 @@ export default function ForgotPasswordPage() {
               style={{ borderColor: error ? "#dc1e32" : BORDER, color: INK }}
               placeholder="email@example.com"
             />
-            <p id="reset-email-help" className="mt-2 text-[12px] opacity-55">
+            <p id="reset-email-help" className="mt-2 text-[12px] opacity-70">
               セキュリティのため、登録有無にかかわらず同じ完了画面を表示します。
             </p>
             {error && <p id="reset-email-error" className="mt-3 text-[12px] font-bold text-[color:var(--tone-danger-ink)]" role="alert">{error}</p>}
             <button
               type="submit"
-              disabled={loading}
+              disabled={!hydrated || loading}
               className="mt-5 min-h-12 w-full rounded-full px-6 text-[13px] font-black focus-visible:outline-none focus-visible:ring-2 disabled:opacity-50"
               style={{ background: ACCENT, color: DARK }}
             >

@@ -368,7 +368,7 @@ function PlayerHeroActions({
                   )}
                 </p>
                 {nextAvailability && (
-                  <p className="mt-0.5 text-[11px]" style={{ color: "rgba(255,255,255,0.40)" }}>
+                  <p className="mt-0.5 text-[11px]" style={{ color: "rgba(255,255,255,0.60)" }}>
                     {getTimeSlotLabel(nextAvailability.timeSlot)}
                   </p>
                 )}
@@ -404,7 +404,7 @@ function PlayerHeroActions({
                   )}
                 </p>
                 {monthlyPlayMinutes > 0 && (
-                  <p className="mt-0.5 text-[11px]" style={{ color: "rgba(255,255,255,0.40)" }}>
+                  <p className="mt-0.5 text-[11px]" style={{ color: "rgba(255,255,255,0.60)" }}>
                     {formatPlayTime(monthlyPlayMinutes)}
                   </p>
                 )}
@@ -435,7 +435,7 @@ function PlayerHeroActions({
                   {pointsBalance != null ? pointsBalance.toLocaleString() : "--"}
                 </p>
                 {pointsBalance != null && (
-                  <p className="mt-0.5 text-[11px]" style={{ color: "rgba(255,255,255,0.40)" }}>
+                  <p className="mt-0.5 text-[11px]" style={{ color: "rgba(255,255,255,0.60)" }}>
                     pt
                   </p>
                 )}
@@ -569,7 +569,7 @@ function FeaturedNewsPanel({ promotions }: { promotions: Promotion[] }) {
         {/* Bottom link */}
         <div className="mt-auto pt-3">
           <Link
-            href="/promotions"
+            href="/news"
             className="group flex items-center gap-1 text-[11px] font-bold transition-colors duration-150"
             style={{ color: "var(--pb-gold, #f1c400)" }}
           >
@@ -594,7 +594,7 @@ function OpenOpportunitiesPanel({ promotions }: { promotions: Promotion[] }) {
         icon={<IconCrown />}
         title="現在募集中の案件"
         actionLabel="すべて見る"
-        actionHref="/promotions"
+        actionHref="/benefits"
       />
       <div className="flex flex-1 flex-col px-4 py-3">
         {promos.length === 0 ? (
@@ -694,7 +694,7 @@ function OpenOpportunitiesPanel({ promotions }: { promotions: Promotion[] }) {
 
         <div className="mt-auto pt-3">
           <Link
-            href="/promotions"
+            href="/benefits"
             className="group flex items-center gap-1 text-[11px] font-bold transition-colors duration-150"
             style={{ color: "var(--pb-gold, #f1c400)" }}
           >

@@ -4,7 +4,12 @@ import { unstable_doesMiddlewareMatch } from "next/experimental/testing/server"
 
 vi.mock("next-auth", () => ({
   default: vi.fn(() => ({
-    auth: (callback: (request: NextRequest & { auth?: unknown }) => Response) => callback,
+    auth: (callback: (request: NextRequest & { auth?: unknown }) => Response) => async (request: NextRequest & { auth?: unknown }) => {
+      const response = await callback(request)
+      // Auth.js refreshes JWT cookies even for read-only middleware requests.
+      response.headers.append("set-cookie", "authjs.session-token=rotated; HttpOnly; Path=/")
+      return response
+    },
   })),
 }))
 vi.mock("@/lib/auth.config", () => ({ authConfig: {} }))
@@ -73,6 +78,14 @@ afterEach(() => {
 })
 
 describe("middleware fail-closed boundaries", () => {
+  test.each(["/admin/dashboard", "/api/players/list", "/api/auth/session", "/api/auth/signout"])(
+    "遅い%sのmiddleware応答はログアウト済みCookieを再発行しない",
+    async (pathname) => {
+      const response = await runMiddleware(request(pathname, { role: "admin" }))
+      expect(isNext(response)).toBe(true)
+      expect(response.headers.get("set-cookie")).toBeNull()
+    },
+  )
   test("productionではsame-originの攻撃者HostもallowedOrigins任せにせず拒否する", async () => {
     vi.stubEnv("NODE_ENV", "production")
     vi.stubEnv("AUTH_URL", "https://app.example")

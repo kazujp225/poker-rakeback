@@ -333,12 +333,13 @@ export default function PromotionApplyPage({
         style={{ borderColor: BORDER, background: "rgba(var(--overlay-rgb),0.02)" }}
       >
         <div>
-          <label className="mb-2 block text-[10px] font-black tracking-[0.16em]" style={{ color: PINK }}>
+          <label htmlFor="promo-entry-name" className="mb-2 block text-[10px] font-black tracking-[0.16em]" style={{ color: PINK }}>
             本名（パスポート表記）*
           </label>
           <input
             className={inputCls}
             style={{ borderColor: BORDER, background: "transparent", color: INK }}
+            id="promo-entry-name"
             value={realName}
             onChange={(event) => setRealName(event.target.value.toUpperCase())}
             placeholder="TARO YAMADA"
@@ -346,12 +347,13 @@ export default function PromotionApplyPage({
         </div>
 
         <div>
-          <label className="mb-2 block text-[10px] font-black tracking-[0.16em]" style={{ color: PINK }}>
+          <label htmlFor="promo-entry-country" className="mb-2 block text-[10px] font-black tracking-[0.16em]" style={{ color: PINK }}>
             訪問予定国 *
           </label>
           <select
             className={`${inputCls} appearance-none`}
             style={{ borderColor: BORDER, background: "var(--canvas)", color: INK }}
+            id="promo-entry-country"
             value={countryId}
             onChange={(event) => setCountryId(event.target.value)}
           >
@@ -372,7 +374,7 @@ export default function PromotionApplyPage({
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
-            <label className="mb-2 block text-[10px] font-black tracking-[0.16em]" style={{ color: PINK }}>
+            <label htmlFor="promo-entry-start" className="mb-2 block text-[10px] font-black tracking-[0.16em]" style={{ color: PINK }}>
               訪問開始日 *
             </label>
             <input
@@ -380,12 +382,13 @@ export default function PromotionApplyPage({
               min={new Date().toISOString().slice(0, 10)}
               className={inputCls}
               style={{ borderColor: BORDER, background: "transparent", color: INK }}
+              id="promo-entry-start"
               value={visitStart}
               onChange={(event) => setVisitStart(event.target.value)}
             />
           </div>
           <div>
-            <label className="mb-2 block text-[10px] font-black tracking-[0.16em]" style={{ color: PINK }}>
+            <label htmlFor="promo-entry-end" className="mb-2 block text-[10px] font-black tracking-[0.16em]" style={{ color: PINK }}>
               訪問終了日 *
             </label>
             <input
@@ -393,6 +396,7 @@ export default function PromotionApplyPage({
               min={visitStart || new Date().toISOString().slice(0, 10)}
               className={inputCls}
               style={{ borderColor: BORDER, background: "transparent", color: INK }}
+              id="promo-entry-end"
               value={visitEnd}
               onChange={(event) => setVisitEnd(event.target.value)}
             />
@@ -400,33 +404,35 @@ export default function PromotionApplyPage({
         </div>
 
         <div>
-          <label className="mb-2 block text-[10px] font-black tracking-[0.16em]" style={{ color: PINK }}>
+          <label htmlFor="promo-entry-passport" className="mb-2 block text-[10px] font-black tracking-[0.16em]" style={{ color: PINK }}>
             パスポート顔写真 *
           </label>
           <div className="rounded-[4px] border-2 border-dashed px-4 py-6" style={{ borderColor: BORDER }}>
             <input
+              id="promo-entry-passport"
               ref={passportRef}
               type="file"
               accept="image/jpeg,image/png,image/webp"
-              className="max-w-full text-[12px]"
+              className="w-full min-w-0 max-w-full text-[12px]"
             />
           </div>
-          <p className="mt-1 text-[11px] opacity-45">JPEG / PNG / WebP、最大10MB</p>
+          <p className="mt-1 text-[11px] opacity-70">JPEG / PNG / WebP、最大10MB</p>
         </div>
 
         <div>
-          <label className="mb-2 block text-[10px] font-black tracking-[0.16em]" style={{ color: PINK }}>
+          <label htmlFor="promo-entry-flight" className="mb-2 block text-[10px] font-black tracking-[0.16em]" style={{ color: PINK }}>
             航空券画像 *
           </label>
           <div className="rounded-[4px] border-2 border-dashed px-4 py-6" style={{ borderColor: BORDER }}>
             <input
+              id="promo-entry-flight"
               ref={flightRef}
               type="file"
               accept="image/jpeg,image/png,image/webp"
-              className="max-w-full text-[12px]"
+              className="w-full min-w-0 max-w-full text-[12px]"
             />
           </div>
-          <p className="mt-1 text-[11px] opacity-45">JPEG / PNG / WebP、最大10MB</p>
+          <p className="mt-1 text-[11px] opacity-70">JPEG / PNG / WebP、最大10MB</p>
         </div>
 
         <button

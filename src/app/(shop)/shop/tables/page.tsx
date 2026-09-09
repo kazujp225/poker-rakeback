@@ -392,6 +392,7 @@ export default function ShopTablesPage() {
           <div className="max-w-md">
             <FieldLabel required>対象店舗</FieldLabel>
             <Select
+              aria-label="対象店舗"
               value={selectedRoomId}
               onChange={(event) => {
                 setSelectedRoomId(event.target.value);

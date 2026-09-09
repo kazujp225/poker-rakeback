@@ -140,7 +140,7 @@ export default function ShopPromoApprovalsPage() {
                       href={row.passportImageUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-[color:var(--info-ink)] hover:underline"
+                      className="inline-flex min-h-6 items-center text-[color:var(--info-ink)] hover:underline"
                     >
                       パスポート ↗
                     </a>
@@ -148,7 +148,7 @@ export default function ShopPromoApprovalsPage() {
                       href={row.flightTicketImageUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-[color:var(--info-ink)] hover:underline"
+                      className="inline-flex min-h-6 items-center text-[color:var(--info-ink)] hover:underline"
                     >
                       航空券 ↗
                     </a>

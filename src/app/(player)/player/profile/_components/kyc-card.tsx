@@ -126,7 +126,7 @@ export function KycCard({
         </span>
       </div>
       <h3 className="text-[18px] font-bold mb-1">本人確認（KYC）</h3>
-      <p className="text-[13px] opacity-50 mb-4">
+      <p className="text-[13px] opacity-70 mb-4">
         パスポートの顔写真ページと本人写真を提出してください。特典申込の前に本人確認が必要です。
       </p>
 
@@ -161,7 +161,7 @@ export function KycCard({
             </p>
           )}
           <div>
-            <label className="text-[10px] font-black tracking-[0.18em] mb-2 block" style={{ color: PINK }}>
+            <label htmlFor="kyc-passport" className="text-[10px] font-black tracking-[0.18em] mb-2 block" style={{ color: PINK }}>
               パスポート顔写真ページ <span className="text-[#c62828]">*</span>
             </label>
             <div
@@ -169,16 +169,17 @@ export function KycCard({
               style={{ borderColor: BORDER + "40", background: "transparent" }}
             >
               <input
+                id="kyc-passport"
                 ref={passportRef}
                 type="file"
                 accept="image/jpeg,image/png,image/webp"
-                className="text-[13px]"
+                className="w-full min-w-0 text-[13px]"
               />
             </div>
-            <p className="text-[12px] mt-1 opacity-50">JPEG/PNG/WebP、最大10MB</p>
+            <p className="text-[12px] mt-1 opacity-70">JPEG/PNG/WebP、最大10MB</p>
           </div>
           <div>
-            <label className="text-[10px] font-black tracking-[0.18em] mb-2 block" style={{ color: PINK }}>
+            <label htmlFor="kyc-selfie" className="text-[10px] font-black tracking-[0.18em] mb-2 block" style={{ color: PINK }}>
               本人写真（セルフィー）
             </label>
             <div
@@ -186,13 +187,14 @@ export function KycCard({
               style={{ borderColor: BORDER + "40", background: "transparent" }}
             >
               <input
+                id="kyc-selfie"
                 ref={selfieRef}
                 type="file"
                 accept="image/jpeg,image/png,image/webp"
-                className="text-[13px]"
+                className="w-full min-w-0 text-[13px]"
               />
             </div>
-            <p className="text-[12px] mt-1 opacity-50">任意。JPEG/PNG/WebP、最大10MB</p>
+            <p className="text-[12px] mt-1 opacity-70">任意。JPEG/PNG/WebP、最大10MB</p>
           </div>
           <button
             type="submit"

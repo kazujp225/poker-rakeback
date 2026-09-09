@@ -194,7 +194,7 @@ export default function AvailabilityPage() {
               className="rounded-full border px-3 py-1 text-[10px] font-black"
               style={{
                 borderColor: `${BORDER}99`,
-                color: promoAllocations.length > 0 || promoApplication?.adminStatus === "approved" ? "var(--tone-success-ink)" : `color-mix(in srgb, var(--ink) 50%, transparent)`,
+                color: promoAllocations.length > 0 || promoApplication?.adminStatus === "approved" ? "var(--tone-success-ink)" : `color-mix(in srgb, var(--ink) 70%, transparent)`,
               }}
             >
               {promoAllocations.length > 0 || promoApplication?.adminStatus === "approved" ? copy.active : copy.inactive}
@@ -219,7 +219,7 @@ export default function AvailabilityPage() {
                       </div>
                       <div className="text-right">
                         <p className="text-[14px] font-black tabular-nums">{copy.remainingPoints(promo.remainingPoints)}</p>
-                        <p className="text-[10px] font-bold" style={{ opacity: 0.5 }}>{copy.remaining}</p>
+                        <p className="text-[10px] font-bold" style={{ opacity: 0.7 }}>{copy.remaining}</p>
                       </div>
                     </div>
                     <div className="mt-3 h-1.5 rounded-full overflow-hidden" style={{ background: "rgba(var(--overlay-rgb),0.08)" }}>
@@ -244,13 +244,13 @@ export default function AvailabilityPage() {
 
               <div className="mt-3 grid gap-2 text-[12px] border-t border-b py-2.5 my-2.5" style={{ borderColor: `${BORDER}44` }}>
                 <div className="flex items-center gap-2">
-                  <span className="text-[11px] font-bold opacity-50 shrink-0">📍 開催場所・店舗:</span>
+                  <span className="text-[11px] font-bold opacity-70 shrink-0">📍 開催場所・店舗:</span>
                   <span className="font-black text-[color:var(--info-ink)]">
                     {promoApplication.promotionVenue || (applicationCountry ? getLocalizedCountryName(applicationCountry, locale) : "全店舗")}
                   </span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className="text-[11px] font-bold opacity-50 shrink-0">📅 訪問予定期間:</span>
+                  <span className="text-[11px] font-bold opacity-70 shrink-0">📅 訪問予定期間:</span>
                   <span className="font-bold">
                     {copy.targetPeriod(
                       formatAvailabilityDate(promoApplication.visitStartDate, locale),
@@ -268,8 +268,8 @@ export default function AvailabilityPage() {
               )}
 
               {promoApplication.promotionBody && (
-                <details className="mt-2 text-[12px] leading-5 opacity-80 cursor-pointer">
-                  <summary className="font-bold text-pink-400 hover:underline">▶ 詳細情報を見る</summary>
+                <details className="mt-2 text-[12px] leading-5 cursor-pointer">
+                  <summary className="font-bold text-[color:var(--pink-ink)] hover:underline">▶ 詳細情報を見る</summary>
                   <p className="mt-2 whitespace-pre-wrap rounded border p-2.5 text-[11px] leading-5" style={{ borderColor: `${BORDER}44`, background: "rgba(0,0,0,0.2)" }}>
                     {promoApplication.promotionBody}
                   </p>
@@ -297,7 +297,7 @@ export default function AvailabilityPage() {
                   CHANGE SCHEDULE
                 </p>
                 <h3 className="mt-1 text-[15px] font-black">訪問予定を変更</h3>
-                <p className="mt-1 text-[12px] leading-5 opacity-55">
+                <p className="mt-1 text-[12px] leading-5 opacity-70">
                   変更内容は適用中特典と店舗の訪問予定に反映されます。
                 </p>
               </div>

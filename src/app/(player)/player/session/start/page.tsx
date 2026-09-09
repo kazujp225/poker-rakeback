@@ -298,13 +298,14 @@ export default function SessionStartPage() {
         <form onSubmit={handleFormSubmit} className="space-y-5">
           {/* 適用する特典（このアプリで管理する稼働は特典稼働のみ） */}
           <div className="rounded-[6px] border p-4" style={{ borderColor: `${BORDER}88`, background: "rgba(var(--overlay-rgb),0.02)" }}>
-            <label className="text-[10px] font-black tracking-[0.18em] mb-2 block" style={{ color: PINK }}>
+            <label htmlFor="session-start-promotion" className="text-[10px] font-black tracking-[0.18em] mb-2 block" style={{ color: PINK }}>
               適用する特典 <span className="text-[#c62828]">*</span>
             </label>
             {myPromotions.length > 0 ? (
               <select
                 className={inputCls + " appearance-none text-[13px]"}
                 style={selectStyle}
+                id="session-start-promotion"
                 value={selectedPromoId}
                 onChange={(e) => setSelectedPromoId(e.target.value)}
               >
@@ -330,12 +331,13 @@ export default function SessionStartPage() {
           {/* 訪問国（特典で店舗が確定する場合は非表示） */}
           {!promoLocksRoom && (
             <div>
-              <label className="text-[10px] font-black tracking-[0.18em] mb-2 block" style={{ color: PINK }}>
+              <label htmlFor="session-start-country" className="text-[10px] font-black tracking-[0.18em] mb-2 block" style={{ color: PINK }}>
                 訪問国 <span className="text-[#c62828]">*</span>
               </label>
               <select
                 className={inputCls + " appearance-none"}
                 style={selectStyle}
+                id="session-start-country"
                 value={countryId}
                 onChange={(e) => { setCountryId(e.target.value); setRoomId(""); setTableId(""); }}
               >
@@ -350,12 +352,13 @@ export default function SessionStartPage() {
           {/* ポーカールーム（特典で店舗が確定する場合は非表示） */}
           {!promoLocksRoom && (
           <div>
-            <label className="text-[10px] font-black tracking-[0.18em] mb-2 block" style={{ color: PINK }}>
+            <label htmlFor="session-start-room" className="text-[10px] font-black tracking-[0.18em] mb-2 block" style={{ color: PINK }}>
               ポーカールーム <span className="text-[#c62828]">*</span>
             </label>
             <select
               className={inputCls + " appearance-none"}
               style={selectStyle}
+              id="session-start-room"
               value={roomId}
               onChange={(e) => setRoomId(e.target.value)}
             >
@@ -369,12 +372,13 @@ export default function SessionStartPage() {
 
           {/* テーブル */}
           <div>
-            <label className="text-[10px] font-black tracking-[0.18em] mb-2 block" style={{ color: PINK }}>
+            <label htmlFor="session-start-table" className="text-[10px] font-black tracking-[0.18em] mb-2 block" style={{ color: PINK }}>
               テーブル <span className="text-[#c62828]">*</span>
             </label>
             <select
               className={inputCls + " appearance-none disabled:opacity-40"}
               style={selectStyle}
+              id="session-start-table"
               value={tableId}
               onChange={(e) => { setTableId(e.target.value); setSeatNo(null); }}
               disabled={!roomId}
@@ -388,13 +392,14 @@ export default function SessionStartPage() {
 
           {/* テーブルレート */}
           <div>
-            <label className="text-[10px] font-black tracking-[0.18em] mb-2 block" style={{ color: PINK }}>
+            <label htmlFor="session-start-rate" className="text-[10px] font-black tracking-[0.18em] mb-2 block" style={{ color: PINK }}>
               レート <span className="text-[#c62828]">*</span>
             </label>
             {availableRates.length > 1 ? (
               <select
                 className="w-full rounded-[4px] border px-3 py-3 text-[14px] font-black"
                 style={selectStyle}
+                id="session-start-rate"
                 value={selectedRateId}
                 onChange={(e) => setSelectedRateId(e.target.value)}
               >
@@ -415,7 +420,7 @@ export default function SessionStartPage() {
                 </div>
               </div>
             ) : (
-              <p className="text-[12px]" style={{ opacity: 0.5 }}>
+              <p className="text-[12px]" style={{ opacity: 0.7 }}>
                 {selectedTable
                   ? "このテーブルのレートが未設定です。店舗スタッフへ確認してください"
                   : "テーブルを選択するとレートが表示されます"}
@@ -450,7 +455,7 @@ export default function SessionStartPage() {
                 />
               </>
             ) : (
-              <p className="text-[12px]" style={{ opacity: 0.5 }}>テーブルを選択してください</p>
+              <p className="text-[12px]" style={{ opacity: 0.7 }}>テーブルを選択してください</p>
             )}
           </div>
 
@@ -518,7 +523,7 @@ export default function SessionStartPage() {
 
           <div className="border-t pt-3" style={{ borderColor: `${BORDER}44` }}>
             <div className="rounded border p-3 text-center" style={{ borderColor: `${BORDER}66`, background: "rgba(0,0,0,0.3)" }}>
-              <div className="text-[10px] font-bold opacity-50">稼働開始時刻</div>
+              <div className="text-[10px] font-bold opacity-70">稼働開始時刻</div>
               <div className="text-[22px] font-black text-[color:var(--info-ink)] tabular-nums mt-0.5">
                 開始ボタンを押した時刻
               </div>
