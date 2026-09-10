@@ -7,6 +7,8 @@ import { db, disconnectDatabase } from "@/lib/db";
 import { calculatePlayerBalance } from "@/lib/points/balance";
 import { completePointPurchase, grantPointsFromPaymentCode, voidPointPurchase } from "./point-payments";
 import { grantPointsToPlayer } from "./grant-points";
+import { rejectExchangeRequest } from "./exchange";
+import { approvePoints } from "./points";
 
 const databaseUrl = process.env.PAYMENT_TEST_DATABASE_URL;
 const suite = describe.skipIf(!databaseUrl);
@@ -33,6 +35,16 @@ async function createFixture() {
 
 function purchaseInput(key = fixture.key) {
   return { paymentCode: fixture.code, productId: fixture.product.id, expectedPricePoints: 100, idempotencyKey: key };
+}
+
+const MAX_BALANCE = 2_147_483_647;
+
+async function fillBalance(target: number) {
+  const current = await calculatePlayerBalance(db, fixture.player.id);
+  await db.pointLedgerEntry.create({ data: {
+    playerId: fixture.player.id, entryType: "grant", pointsDelta: target - current,
+    balanceAfter: target, status: "applied", effectiveAt: new Date(), expiresAt: fixture.token.expiresAt,
+  } });
 }
 
 suite("実PostgreSQLでの決済・付与・取消の並行性", () => {
@@ -108,5 +120,78 @@ suite("実PostgreSQLでの決済・付与・取消の並行性", () => {
     expect(results.filter(result => result.success)).toHaveLength(1);
     expect(await calculatePlayerBalance(db, fixture.player.id)).toBe(results[0].success ? 1100 : 900);
     expect((await db.paymentQrToken.findUniqueOrThrow({ where: { id: fixture.token.id } })).usedAt).not.toBeNull();
+  });
+
+  test.each([0, 1])("QR付与で上限との差分%sを検査し、超過時にQRも消費しない", async excess => {
+    await fillBalance(MAX_BALANCE - 100 + excess);
+    const input = { paymentCode: fixture.code, points: 100, note: "balance boundary", idempotencyKey: fixture.key };
+    const result = await grantPointsFromPaymentCode(input);
+    if (excess) {
+      expect(result).toMatchObject({ success: false, error: expect.stringContaining("上限") });
+      expect(await db.pointLedgerEntry.count({ where: { idempotencyKey: fixture.key } })).toBe(0);
+      expect((await db.paymentQrToken.findUniqueOrThrow({ where: { id: fixture.token.id } })).usedAt).toBeNull();
+      expect(await calculatePlayerBalance(db, fixture.player.id)).toBe(MAX_BALANCE - 99);
+      // 失敗したコードは、上限内の金額で再試行できる。
+      expect((await grantPointsFromPaymentCode({ ...input, points: 99 })).success).toBe(true);
+    } else {
+      expect(result).toMatchObject({ success: true, data: { balanceAfter: MAX_BALANCE } });
+    }
+    expect(await calculatePlayerBalance(db, fixture.player.id)).toBe(MAX_BALANCE);
+  });
+
+  test.each([0, 1])("決済取消で上限との差分%sを検査し、超過時に在庫・監査・状態を変更しない", async excess => {
+    const purchase = await completePointPurchase(purchaseInput());
+    expect(purchase.success).toBe(true);
+    if (!purchase.success) return;
+    await fillBalance(MAX_BALANCE - 100 + excess);
+    const result = await voidPointPurchase({ purchaseId: purchase.data.purchaseId, reason: "balance boundary" });
+    if (excess) expect(result).toMatchObject({ success: false, error: expect.stringContaining("上限") });
+    else expect(result).toMatchObject({ success: true, data: { balanceAfter: MAX_BALANCE } });
+    expect(await calculatePlayerBalance(db, fixture.player.id)).toBe(excess ? MAX_BALANCE - 99 : MAX_BALANCE);
+    expect((await db.pointPurchase.findUniqueOrThrow({ where: { id: purchase.data.purchaseId } })).status).toBe(excess ? "completed" : "voided");
+    expect((await db.storeProduct.findUniqueOrThrow({ where: { id: fixture.product.id } })).stockQuantity).toBe(excess ? 0 : 1);
+    expect(await db.paymentVoidAuditEvent.count({ where: { purchaseId: purchase.data.purchaseId } })).toBe(excess ? 0 : 1);
+    expect(await db.pointLedgerEntry.count({ where: { relatedPurchaseId: purchase.data.purchaseId, entryType: "purchase_refund" } })).toBe(excess ? 0 : 1);
+  });
+
+  test.each([0, 1])("旧交換返却で上限との差分%sを検査し、超過時に予約を維持する", async excess => {
+    identity.user = { id: fixture.admin.id, role: "admin" };
+    const menu = await db.exchangeMenu.create({ data: { name: fixture.key, pricePoints: 100, category: "meal" } });
+    const request = await db.pointExchangeRequest.create({ data: { playerId: fixture.player.id, menuId: menu.id, pointsUsed: 100, pointsExpireAt: fixture.token.expiresAt } });
+    await db.pointLedgerEntry.create({ data: { playerId: fixture.player.id, entryType: "exchange_reserve", pointsDelta: -100, balanceAfter: 900, status: "applied", relatedExchangeId: request.id, effectiveAt: new Date(), expiresAt: fixture.token.expiresAt } });
+    await fillBalance(MAX_BALANCE - 100 + excess);
+    const result = await rejectExchangeRequest(request.id, "balance boundary");
+    if (excess) expect(result).toMatchObject({ success: false, error: expect.stringContaining("上限") });
+    else expect(result.success).toBe(true);
+    expect(await calculatePlayerBalance(db, fixture.player.id)).toBe(excess ? MAX_BALANCE - 99 : MAX_BALANCE);
+    expect((await db.pointExchangeRequest.findUniqueOrThrow({ where: { id: request.id } })).status).toBe(excess ? "requested" : "rejected");
+    expect(await db.pointLedgerEntry.count({ where: { relatedExchangeId: request.id, entryType: "exchange_cancel" } })).toBe(excess ? 0 : 1);
+  });
+
+  test.each([0, 1])("一括承認で上限との差分%sを検査し、後半の超過でも全件pendingに戻す", async excess => {
+    identity.user = { id: fixture.admin.id, role: "admin" };
+    await fillBalance(MAX_BALANCE - 100 + excess);
+    const entries = [];
+    for (let n = 0; n < 2; n++) entries.push(await db.pointLedgerEntry.create({ data: { playerId: fixture.player.id, entryType: "grant", pointsDelta: 50, balanceAfter: 0, status: "pending", effectiveAt: new Date(), expiresAt: fixture.token.expiresAt } }));
+    const result = await approvePoints(entries.map(entry => entry.id));
+    if (excess) expect(result).toMatchObject({ success: false, error: expect.stringContaining("上限") });
+    else expect(result).toMatchObject({ success: true, data: { approvedCount: 2 } });
+    expect(await calculatePlayerBalance(db, fixture.player.id)).toBe(excess ? MAX_BALANCE - 99 : MAX_BALANCE);
+    const actual = await db.pointLedgerEntry.findMany({ where: { id: { in: entries.map(entry => entry.id) } } });
+    expect(actual.every(entry => entry.status === (excess ? "pending" : "applied"))).toBe(true);
+    if (excess) expect(actual.every(entry => entry.balanceAfter === 0 && entry.approvedAt === null)).toBe(true);
+  });
+
+  test("上限直前の別QR同時付与は1件だけ成立し、敗者のQRは未使用で残る", async () => {
+    await fillBalance(MAX_BALANCE - 50);
+    const rawToken = randomUUID();
+    const secondToken = await db.paymentQrToken.create({ data: { id: createHash("sha256").update(rawToken).digest("hex"), playerId: fixture.player.id, shortCode: "00000001", expiresAt: fixture.token.expiresAt } });
+    const codes = [fixture.code, `banana-points://pay/${rawToken}`];
+    const results = await Promise.all(codes.map((paymentCode, n) => grantPointsFromPaymentCode({ paymentCode, points: 50, note: "parallel boundary", idempotencyKey: `${fixture.key}-${n}` })));
+    expect(results.filter(result => result.success)).toHaveLength(1);
+    expect(results.find(result => !result.success)).toMatchObject({ success: false, error: expect.stringContaining("上限") });
+    expect(await calculatePlayerBalance(db, fixture.player.id)).toBe(MAX_BALANCE);
+    const tokens = await db.paymentQrToken.findMany({ where: { id: { in: [fixture.token.id, secondToken.id] } } });
+    expect(tokens.filter(token => token.usedAt === null)).toHaveLength(1);
   });
 });

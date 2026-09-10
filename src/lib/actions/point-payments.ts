@@ -14,6 +14,7 @@ import { calculatePlayerBalance, lockPlayerBalance } from "@/lib/points/balance"
 import type { ActionResult } from "./types";
 import type { Prisma } from "@/generated/prisma/client";
 import { AppError, userFacingMessage } from "@/lib/errors";
+import { assertPointBalanceRange } from "@/lib/points/balance-limits";
 import { dateKey, zonedMidnightUtc } from "@/lib/time/zoned-date";
 
 const PAYMENT_CODE_TTL_MS = 3 * 60 * 1000;
@@ -679,6 +680,7 @@ export async function grantPointsFromPaymentCode(
                 : proposedExpiry;
             const currentBalance = await calculatePlayerBalance(tx, token.playerId);
             const balanceAfter = currentBalance + parsed.data.points;
+            assertPointBalanceRange(balanceAfter);
             const entry = await tx.pointLedgerEntry.create({
               data: {
                 playerId: token.playerId,
@@ -992,6 +994,7 @@ export async function completePointPurchase(
             });
 
             const balanceAfter = balance - product.pricePoints;
+            assertPointBalanceRange(balanceAfter);
             await tx.pointLedgerEntry.create({
               data: {
                 playerId: token.playerId,
@@ -1192,6 +1195,7 @@ export async function voidPointPurchase(
             const refundIsSpendable = purchase.pointsExpireAt > now;
             const refundable = refundIsSpendable ? purchase.pointsUsed : 0;
             const balanceAfter = balance + refundable;
+            assertPointBalanceRange(balanceAfter);
             await tx.pointLedgerEntry.create({
               data: {
                 playerId: purchase.playerId,
