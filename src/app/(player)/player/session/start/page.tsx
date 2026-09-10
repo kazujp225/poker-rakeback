@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import {
@@ -42,10 +42,19 @@ export default function SessionStartPage() {
   const { data: sessionData, status } = useSession();
 
   const [rooms, setRooms] = useState<Room[]>([]);
-  const [tables, setTables] = useState<Table[]>([]);
+  const [roomData, setRoomData] = useState<{
+    roomId: string; tables: Table[]; occupied: PlayerOccupiedSeat[]; loading: boolean; error: string;
+  }>({ roomId: "", tables: [], occupied: [], loading: false, error: "" });
+  const roomLoadVersion = useRef(0);
+  const [roomLoadAttempt, setRoomLoadAttempt] = useState(0);
+  const [roomsError, setRoomsError] = useState("");
+  const [roomsLoadAttempt, setRoomsLoadAttempt] = useState(0);
+  const [startCheckRequired, setStartCheckRequired] = useState(false);
+  const [startError, setStartError] = useState("");
   const [isLoadingRooms, setIsLoadingRooms] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [occupiedSeats, setOccupiedSeats] = useState<PlayerOccupiedSeat[]>([]);
+  const submitting = useRef(false);
+  const reporting = useRef(false);
   const [conflictTarget, setConflictTarget] = useState<PlayerOccupiedSeat | null>(null);
   const [isReportingConflict, setIsReportingConflict] = useState(false);
 
@@ -64,71 +73,92 @@ export default function SessionStartPage() {
   const [selectedRateId, setSelectedRateId] = useState("");
 
   const playerId = sessionData?.user?.id ?? "";
+  const isPlayer = status === "authenticated" && sessionData?.user?.role === "player";
 
-  // 承認済みルーム & 適用中特典取得
+  // 取得済みのテーブル・空席は、取得対象の店舗が現在の選択と一致するときだけ使う。
+  const currentRoomData = roomData.roomId === roomId ? roomData : null;
+  const tables = currentRoomData?.tables ?? [];
+  const occupiedSeats = currentRoomData?.occupied ?? [];
+  const tablesLoading = Boolean(roomId) && (!currentRoomData || currentRoomData.loading);
+  const tablesError = currentRoomData?.error ?? "";
+
   useEffect(() => {
-    if (status !== "authenticated" || !playerId) return;
+    if (!isPlayer || !playerId) return;
     let cancelled = false;
     setIsLoadingRooms(true);
-    Promise.all([
-      getActiveSession(playerId),
-      getApprovedRoomsForPlayer(playerId),
-      fetchJson<{ applications?: MyPromoApp[] }>("/api/promo/me").catch((error: unknown) => {
-        // 取得障害で承認済みプロモの選択肢を消さない。
-        console.error("[player/session/start] promo applications", error);
-        return null;
-      }),
-    ]).then(([activeSession, r, promoRes]) => {
-      if (cancelled) return;
-      if (activeSession) {
-        router.replace("/player/session/active");
-        return;
-      }
-      setRooms(r);
-      // 特典が紐づいていない申込（promotionId=null / 特典削除済み・旧データ）は
-      // 実質「通常稼働」なので、適用する特典の選択肢から除外する。
-      // 取得失敗（null）のときは選択肢を空にせず、そのまま維持する。
-      const apps = (promoRes?.applications ?? []).filter(
-        (a: any) => a.adminStatus === "approved" && a.promotionId
-      );
-      setMyPromotions(apps);
-      if (apps.length > 0) {
-        setSelectedPromoId(apps[0].id);
-      }
-
-      if (r.length > 0) {
+    setRoomsError("");
+    async function load() {
+      try {
+        // 既存稼働への遷移を、特典や店舗の取得障害で妨げない。
+        const activeSession = await getActiveSession(playerId);
+        if (cancelled) return;
+        if (activeSession) {
+          router.replace("/player/session/active");
+          return;
+        }
+        const [r, promoRes] = await Promise.all([
+          getApprovedRoomsForPlayer(playerId),
+          fetchJson<{ applications?: MyPromoApp[] }>("/api/promo/me"),
+        ]);
+        if (cancelled) return;
+        const apps = (promoRes.applications ?? []).filter(
+          (application) => application.adminStatus === "approved" && application.promotionId,
+        );
+        setRooms(r);
+        setMyPromotions(apps);
+        setSelectedPromoId(apps[0]?.id ?? "");
         setCountryId("");
         setRoomId("");
+        setIsLoadingRooms(false);
+      } catch (error) {
+        if (cancelled) return;
+        console.error("[player/session/start] initial data", error);
+        setRoomsError("稼働開始に必要な情報を取得できませんでした。");
+        setIsLoadingRooms(false);
       }
-      setIsLoadingRooms(false);
-    });
-    return () => { cancelled = true; };
-  }, [status, playerId, router]);
-
-  // ルーム変更時にテーブル・レートを取得
-  useEffect(() => {
-    if (!roomId) {
-      setTables([]);
-      setOccupiedSeats([]);
-      return;
     }
-    Promise.all([
-      getTablesForRoom(roomId),
-      getPlayerOccupiedSeats(roomId),
-    ]).then(([t, occupied]) => {
-      setTables(t);
-      setOccupiedSeats(occupied);
-      setTableId("");
-      setSeatNo(null);
-      setSelectedRateId("");
-    });
-  }, [roomId]);
+    void load();
+    return () => { cancelled = true; };
+  }, [isPlayer, playerId, router, roomsLoadAttempt]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const version = ++roomLoadVersion.current;
+    setTableId("");
+    setSeatNo(null);
+    setSelectedRateId("");
+    setConflictTarget(null);
+    setRoomData({ roomId, tables: [], occupied: [], loading: Boolean(roomId), error: "" });
+    if (roomId) {
+      Promise.all([getTablesForRoom(roomId), getPlayerOccupiedSeats(roomId)])
+        .then(([loadedTables, occupied]) => {
+          if (!cancelled) setRoomData({ roomId, tables: loadedTables, occupied, loading: false, error: "" });
+        })
+        .catch((error: unknown) => {
+          if (cancelled) return;
+          console.error("[player/session/start] tables and seats", error);
+          setRoomData({ roomId, tables: [], occupied: [], loading: false, error: "テーブル・空席情報を取得できませんでした。" });
+        });
+    }
+    return () => { cancelled = true; roomLoadVersion.current = version + 1; };
+  }, [roomId, roomLoadAttempt]);
 
   async function refreshOccupiedSeats() {
     if (!roomId) return [];
-    const occupied = await getPlayerOccupiedSeats(roomId);
-    setOccupiedSeats(occupied);
-    return occupied;
+    const version = roomLoadVersion.current;
+    try {
+      const occupied = await getPlayerOccupiedSeats(roomId);
+      if (version !== roomLoadVersion.current) return [];
+      setRoomData(current => current.roomId === roomId ? { ...current, occupied } : current);
+      return occupied;
+    } catch (error) {
+      if (version !== roomLoadVersion.current) return [];
+      console.error("[player/session/start] refresh seats", error);
+      setRoomData(current => current.roomId === roomId
+        ? { ...current, tables: [], occupied: [], loading: false, error: "テーブル・空席情報を取得できませんでした。" }
+        : current);
+      return [];
+    }
   }
 
   // 国フィルター
@@ -194,7 +224,7 @@ export default function SessionStartPage() {
       })
     : [];
 
-  if (status === "loading" || isLoadingRooms) {
+  if (status === "loading" || (isPlayer && isLoadingRooms)) {
     return (
       <div className="min-h-screen px-4 py-10 flex justify-center items-center" style={{ background: "var(--canvas)", color: INK }}>
         <div className="animate-spin h-8 w-8 rounded-full border-4 border-t-transparent" style={{ borderColor: `${ACCENT} transparent transparent transparent` }} />
@@ -207,6 +237,20 @@ export default function SessionStartPage() {
       <div className="min-h-screen px-4 py-10" style={{ background: "var(--canvas)", color: INK }}>
         <div className="rounded-[6px] border px-6 py-8" style={{ borderColor: BORDER, background: "transparent" }}>
           プレイヤーとしてログインしてください。
+        </div>
+      </div>
+    );
+  }
+
+  if (roomsError) {
+    return (
+      <div className="min-h-screen px-4 py-10 max-w-3xl mx-auto" style={{ background: "var(--canvas)", color: INK }}>
+        <h1 className="text-[40px] md:text-[56px] leading-none mb-6" style={headingEn}>Start</h1>
+        <div role="alert" className="rounded-[6px] border px-6 py-5 space-y-4" style={{ borderColor: BORDER }}>
+          <p className="text-[14px]">{roomsError}</p>
+          <button type="button" className="rounded-full border px-5 py-2 text-[13px] font-bold" style={{ borderColor: BORDER, background: ACCENT, color: DARK }} onClick={() => setRoomsLoadAttempt(value => value + 1)}>
+            再試行
+          </button>
         </div>
       </div>
     );
@@ -226,7 +270,7 @@ export default function SessionStartPage() {
 
   function handleFormSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!roomId || !tableId || seatNo === null) {
+    if (!roomId || !selectedTable || seatNo === null || tablesLoading || tablesError) {
       toast("店舗・テーブル・席を選択してください", "danger");
       return;
     }
@@ -234,57 +278,103 @@ export default function SessionStartPage() {
       toast("選択したテーブルに固定レートが設定されていません", "danger");
       return;
     }
+    if (!startCheckRequired) setStartError("");
     setConfirmOpen(true);
   }
 
-  async function executeStartSession() {
-    if (!roomId || !tableId || seatNo === null) return;
-    setIsSubmitting(true);
-    // 開始時刻はサーバー側の現在時刻で確定される（申告値は信用しない）。
-    const result = await startSession({
-      roomId,
-      tableId,
-      seatNo,
-      startedAt: new Date().toISOString(),
-    });
-    setIsSubmitting(false);
-
-    if (result.success) {
-      setConfirmOpen(false);
-      toast("稼働を開始しました", "success");
-      router.push("/player/session/active");
-    } else {
-      toast(result.error, "danger");
-      if (result.error.includes("使用中") || result.error.includes("重複")) {
+  async function reconcileStart() {
+    try {
+      const activeSession = await getActiveSession(playerId);
+      setStartCheckRequired(false);
+      if (activeSession) {
+        setStartError("");
         setConfirmOpen(false);
-        const occupied = await refreshOccupiedSeats();
-        const target = occupied.find(
-          (item) => item.tableId === tableId && item.seatNo === seatNo,
-        );
-        if (target) setConflictTarget(target);
+        router.push("/player/session/active");
+      } else {
+        setStartError("現在進行中の稼働は見つかりませんでした。必要であれば、もう一度開始してください。");
       }
+    } catch (error) {
+      console.error("[player/session/start] reconcile start", error);
+      setStartCheckRequired(true);
+      setStartError("開始結果を確認できませんでした。稼働状況を再確認してください。");
+    }
+  }
+
+  async function executeStartSession() {
+    if (submitting.current) return;
+    submitting.current = true;
+    setIsSubmitting(true);
+    try {
+      if (startCheckRequired) {
+        await reconcileStart();
+        return;
+      }
+      if (!roomId || !selectedTable || seatNo === null || tablesLoading || tablesError) return;
+      setStartError("");
+      // 開始時刻はサーバー側の現在時刻で確定される（申告値は信用しない）。
+      const result = await startSession({ roomId, tableId, seatNo, startedAt: new Date().toISOString() });
+      if (result.success) {
+        setConfirmOpen(false);
+        toast("稼働を開始しました", "success");
+        router.push("/player/session/active");
+      } else {
+        if (result.error.includes("既にアクティブなセッション")) {
+          setStartCheckRequired(true);
+          await reconcileStart();
+          return;
+        }
+        setStartError(result.error);
+        if (result.error.includes("使用中") || result.error.includes("重複")) {
+          toast(result.error, "danger");
+          setConfirmOpen(false);
+          const occupied = await refreshOccupiedSeats();
+          const target = occupied.find(item => item.tableId === tableId && item.seatNo === seatNo);
+          if (target) setConflictTarget(target);
+        }
+      }
+    } catch (error) {
+      console.error("[player/session/start] submit", error);
+      // 応答を失った場合も保存済みの可能性がある。現在の稼働状況を再確認するまで再送しない。
+      setStartCheckRequired(true);
+      await reconcileStart();
+    } finally {
+      submitting.current = false;
+      setIsSubmitting(false);
     }
   }
 
   async function submitConflictReport() {
-    if (!conflictTarget) return;
+    if (!conflictTarget || reporting.current) return;
+    reporting.current = true;
     setIsReportingConflict(true);
-    const result = await reportSeatConflict({
-      sessionId: conflictTarget.sessionId,
-      tableId: conflictTarget.tableId,
-      seatNo: conflictTarget.seatNo,
-    });
-
-    if (result.success) {
-      toast("店舗へ終了押し忘れを報告しました", "success");
-      setConflictTarget(null);
-      await refreshOccupiedSeats();
-    } else {
-      toast(result.error, "danger");
-      await refreshOccupiedSeats();
-      if (result.error.includes("解放")) setConflictTarget(null);
+    try {
+      const result = await reportSeatConflict({
+        sessionId: conflictTarget.sessionId,
+        tableId: conflictTarget.tableId,
+        seatNo: conflictTarget.seatNo,
+      });
+      if (result.success) {
+        toast("店舗へ終了押し忘れを報告しました", "success");
+        setConflictTarget(null);
+      } else {
+        toast(result.error, "danger");
+        if (result.error.includes("解放")) setConflictTarget(null);
+      }
+      const occupied = await refreshOccupiedSeats();
+      if (!result.success) {
+        setConflictTarget(occupied.find(item => item.sessionId === conflictTarget.sessionId && item.tableId === conflictTarget.tableId && item.seatNo === conflictTarget.seatNo) ?? null);
+      }
+    } catch (error) {
+      console.error("[player/session/start] report conflict", error);
+      toast("報告結果を確認できませんでした。空席情報を再取得します。", "danger");
+      const occupied = await refreshOccupiedSeats();
+      const current = occupied.find(item => item.sessionId === conflictTarget.sessionId && item.tableId === conflictTarget.tableId && item.seatNo === conflictTarget.seatNo);
+      if (current) setConflictTarget(current);
+      else setConflictTarget(null);
+    } finally {
+      reporting.current = false;
+      setIsReportingConflict(false);
     }
-    setIsReportingConflict(false);
   }
 
   return (
@@ -309,6 +399,7 @@ export default function SessionStartPage() {
                 className={inputCls + " appearance-none text-[13px]"}
                 style={selectStyle}
                 id="session-start-promotion"
+                disabled={isSubmitting || isReportingConflict}
                 value={selectedPromoId}
                 onChange={(e) => setSelectedPromoId(e.target.value)}
               >
@@ -341,6 +432,7 @@ export default function SessionStartPage() {
                 className={inputCls + " appearance-none"}
                 style={selectStyle}
                 id="session-start-country"
+                disabled={isSubmitting || isReportingConflict}
                 value={countryId}
                 onChange={(e) => { setCountryId(e.target.value); setRoomId(""); setTableId(""); }}
               >
@@ -362,6 +454,7 @@ export default function SessionStartPage() {
               className={inputCls + " appearance-none"}
               style={selectStyle}
               id="session-start-room"
+                disabled={isSubmitting || isReportingConflict}
               value={roomId}
               onChange={(e) => setRoomId(e.target.value)}
             >
@@ -371,6 +464,16 @@ export default function SessionStartPage() {
               ))}
             </select>
           </div>
+          )}
+
+          {tablesLoading && <p role="status" className="text-[13px]">テーブル・空席情報を読み込み中...</p>}
+          {tablesError && (
+            <div role="alert" className="rounded border p-4 space-y-3" style={{ borderColor: BORDER }}>
+              <p className="text-[13px]">{tablesError}</p>
+              <button type="button" className="rounded-full border px-5 py-2 text-[13px] font-bold" style={{ borderColor: BORDER, background: ACCENT, color: DARK }} onClick={() => setRoomLoadAttempt(value => value + 1)}>
+                再試行
+              </button>
+            </div>
           )}
 
           {/* テーブル */}
@@ -384,7 +487,7 @@ export default function SessionStartPage() {
               id="session-start-table"
               value={tableId}
               onChange={(e) => { setTableId(e.target.value); setSeatNo(null); }}
-              disabled={!roomId}
+              disabled={isSubmitting || isReportingConflict || !roomId || tablesLoading || !!tablesError}
             >
               <option value="">選択してください</option>
               {tables.map((t) => (
@@ -403,6 +506,7 @@ export default function SessionStartPage() {
                 className="w-full rounded-[4px] border px-3 py-3 text-[14px] font-black"
                 style={selectStyle}
                 id="session-start-rate"
+                disabled={isSubmitting || isReportingConflict}
                 value={selectedRateId}
                 onChange={(e) => setSelectedRateId(e.target.value)}
               >
@@ -444,6 +548,7 @@ export default function SessionStartPage() {
                   selectedSeat={seatNo}
                   allowOccupied
                   onSelect={(selectedSeatNo) => {
+                    if (submitting.current || reporting.current) return;
                     const occupied = occupiedSeats.find(
                       (item) =>
                         item.tableId === selectedTable.id &&
@@ -465,7 +570,7 @@ export default function SessionStartPage() {
           {/* Submit */}
           <button
             type="submit"
-            disabled={isSubmitting || !selectedRate}
+            disabled={isSubmitting || isReportingConflict || tablesLoading || !!tablesError || !selectedRate}
             className="w-full rounded-full border-2 px-6 py-4 text-[15px] font-bold transition-opacity hover:opacity-80 disabled:opacity-50"
             style={{ borderColor: BORDER, background: ACCENT, color: DARK }}
           >
@@ -499,12 +604,13 @@ export default function SessionStartPage() {
               onClick={executeStartSession}
               disabled={isSubmitting}
             >
-              {isSubmitting ? "開始処理中..." : "この時刻で稼働開始"}
+              {isSubmitting ? "確認中..." : startCheckRequired ? "稼働状況を再確認" : "この時刻で稼働開始"}
             </button>
           </div>
         }
       >
         <div className="space-y-4 text-[13px]">
+          {startError && <p role="alert" className="rounded border p-3" style={{ borderColor: BORDER }}>{startError}</p>}
           <div className="rounded border p-3 space-y-1.5" style={{ borderColor: `${BORDER}66`, background: "rgba(var(--overlay-rgb),0.02)" }}>
             <div className="flex justify-between text-[12px]">
               <span className="text-[color:var(--ink-2)]">ポーカールーム:</span>

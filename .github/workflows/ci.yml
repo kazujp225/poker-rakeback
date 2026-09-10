@@ -72,7 +72,7 @@ jobs:
 
   schema:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 35
     services:
       postgres:
         image: postgres:16-alpine@sha256:cf78e76683b9ca8c5733cbbdce6c9262b45b6767934dd0a95e671f9a0fc20685
@@ -155,7 +155,7 @@ jobs:
 
       - name: Run isolated PostgreSQL concurrency tests
         # Shared country fixtures are initialized per file; race tests still use parallel DB connections.
-        run: npm test -- --no-file-parallelism src/lib/auth/password-attempt.postgres.test.ts src/lib/actions/sessions.append-only-ledger.postgres.test.ts src/lib/actions/point-payments.postgres.test.ts src/lib/actions/player-points-summary.postgres.test.ts src/lib/actions/point-history.postgres.test.ts src/lib/storage/upload-persistence.postgres.test.ts src/lib/actions/auth.email-attempt.postgres.test.ts src/lib/actions/sessions.table-integrity.postgres.test.ts src/lib/actions/exchange-rates.postgres.test.ts src/lib/actions/sessions.approval-scope.postgres.test.ts src/lib/actions/country-archival.postgres.test.ts
+        run: npm test -- --no-file-parallelism src/lib/auth/password-attempt.postgres.test.ts src/lib/actions/sessions.append-only-ledger.postgres.test.ts src/lib/actions/point-payments.postgres.test.ts src/lib/actions/player-points-summary.postgres.test.ts src/lib/actions/point-history.postgres.test.ts src/lib/storage/upload-persistence.postgres.test.ts src/lib/actions/auth.email-attempt.postgres.test.ts src/lib/actions/sessions.table-integrity.postgres.test.ts src/lib/actions/exchange-rates.postgres.test.ts src/lib/actions/sessions.approval-scope.postgres.test.ts src/lib/actions/country-archival.postgres.test.ts src/lib/actions/sessions.report-conflict.postgres.test.ts
 
       - name: Run QA data safety tests
         run: npm run test:qa-data-safety
@@ -168,8 +168,8 @@ jobs:
         # fresh server and resets only the guarded isolated test database.
         run: |
           status=0
-          for shard in 1 2 3; do
-            E2E_SHARD_ID="$shard" npm run e2e:smoke -- --shard="$shard/3" || status=1
+          for shard in 1 2 3 4; do
+            E2E_SHARD_ID="$shard" npm run e2e:smoke -- --shard="$shard/4" || status=1
           done
           exit "$status"
         env:

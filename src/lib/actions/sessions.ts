@@ -2115,6 +2115,9 @@ export async function reportSeatConflict(
 
   try {
     await db.$transaction(async (tx) => {
+      // 報告・終了・席移動と競合する行を先にロックし、待機後の状態を検証する。
+      // この処理はプレイヤーや店舗のロックを追加取得しない。
+      await tx.$queryRaw`SELECT "id" FROM "sessions" WHERE "id" = ${parsed.data.sessionId} FOR UPDATE`
       const occupied = await tx.session.findFirst({
         where: {
           id: parsed.data.sessionId,
@@ -2152,7 +2155,7 @@ export async function reportSeatConflict(
           note: "席の重複により次のプレイヤーが稼働を開始できないため確認依頼",
         },
       })
-    })
+    }, { isolationLevel: "ReadCommitted" })
 
     return { success: true, data: undefined }
   } catch (e) {
