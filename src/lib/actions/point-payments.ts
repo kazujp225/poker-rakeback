@@ -323,10 +323,8 @@ export async function createPlayerPaymentCode(): Promise<
       return { success: false, error: "プレイヤー情報を確認できません" };
     }
 
-    const now = new Date();
-    const expiresAt = new Date(now.getTime() + PAYMENT_CODE_TTL_MS);
     let created:
-      | { rawToken: string; shortCode: string }
+      | { rawToken: string; shortCode: string; expiresAt: Date }
       | undefined;
 
     for (let attempt = 0; attempt < 5 && !created; attempt += 1) {
@@ -335,9 +333,11 @@ export async function createPlayerPaymentCode(): Promise<
       const shortCode = randomInt(0, 100_000_000).toString().padStart(8, "0");
 
       try {
-        await db.$transaction(
+        const expiresAt = await db.$transaction(
           async (tx) => {
             await lockPlayerBalance(tx, user.id);
+            const now = new Date();
+            const expiresAt = new Date(now.getTime() + PAYMENT_CODE_TTL_MS);
             const recentIssueCount = await tx.paymentQrToken.count({
               where: {
                 playerId: user.id,
@@ -391,10 +391,11 @@ export async function createPlayerPaymentCode(): Promise<
                 grantLedgerEntries: { none: {} },
               },
             });
+            return expiresAt;
           },
           { isolationLevel: "Serializable" },
         );
-        created = { rawToken, shortCode };
+        created = { rawToken, shortCode, expiresAt };
       } catch (error) {
         const code = (error as { code?: string }).code;
         if (code !== "P2002" && code !== "P2034") throw error;
@@ -411,7 +412,7 @@ export async function createPlayerPaymentCode(): Promise<
       data: {
         token: `${PAYMENT_TOKEN_PREFIX}${created.rawToken}`,
         shortCode: created.shortCode,
-        expiresAt: expiresAt.toISOString(),
+        expiresAt: created.expiresAt.toISOString(),
         playerName: player.screenName,
         balance,
       },
@@ -622,7 +623,6 @@ export async function grantPointsFromPaymentCode(
               };
             }
 
-            const now = new Date();
             const activeStaff = await tx.shopStaff.findFirst({
               where: {
                 id: user.id,
@@ -638,7 +638,6 @@ export async function grantPointsFromPaymentCode(
 
             const token = validateUsableToken(
               await findPaymentToken(tx, parsed.data.paymentCode),
-              now,
             );
             if (token.id !== requestToken.id) {
               throw new AppError("受付コードが更新されています。QRコードを読み取り直してください");
@@ -646,6 +645,9 @@ export async function grantPointsFromPaymentCode(
             // 購入処理と同じ順序（player → token）でロックし、
             // 同じQRへの「付与」と「購入」の競合を安全に直列化する。
             await lockPlayerBalance(tx, token.playerId);
+            // ロック待ち中にも期限は進む。残高と台帳も取得後の同じ時刻で判定する。
+            const now = new Date();
+            validateUsableToken(token, now);
             const tokenResult = await tx.paymentQrToken.updateMany({
               where: {
                 id: token.id,
@@ -678,7 +680,7 @@ export async function grantPointsFromPaymentCode(
               currentAccountExpiry._max.expiresAt > proposedExpiry
                 ? currentAccountExpiry._max.expiresAt
                 : proposedExpiry;
-            const currentBalance = await calculatePlayerBalance(tx, token.playerId);
+            const currentBalance = await calculatePlayerBalance(tx, token.playerId, now);
             const balanceAfter = currentBalance + parsed.data.points;
             assertPointBalanceRange(balanceAfter);
             const entry = await tx.pointLedgerEntry.create({
@@ -885,7 +887,6 @@ export async function completePointPurchase(
               return duplicate.id;
             }
 
-            const now = new Date();
             const activeStaff = await tx.shopStaff.findFirst({
               where: {
                 id: user.id,
@@ -900,7 +901,6 @@ export async function completePointPurchase(
             }
             const token = validateUsableToken(
               await findPaymentToken(tx, parsed.data.paymentCode),
-              now,
             );
             if (token.id !== requestToken.id) {
               throw new AppError("受付コードが更新されています。QRコードを読み取り直してください");
@@ -922,7 +922,9 @@ export async function completePointPurchase(
             }
 
             await lockPlayerBalance(tx, token.playerId);
-            const balance = await calculatePlayerBalance(tx, token.playerId);
+            const now = new Date();
+            validateUsableToken(token, now);
+            const balance = await calculatePlayerBalance(tx, token.playerId, now);
             if (balance < product.pricePoints) {
               throw new AppError(
                 `ポイントが不足しています（不足 ${(
@@ -1159,9 +1161,11 @@ export async function voidPointPurchase(
               throw new AppError("この決済は取り消せません");
             }
 
-            // 経過時間と金額の上限を超える取消は管理者のみ。
+            await lockPlayerBalance(tx, purchase.playerId);
+            const now = new Date();
+            // ロック待ちを含む経過時間と金額の上限を超える取消は管理者のみ。
             if (user.role !== "admin") {
-              const elapsedMs = Date.now() - purchase.purchasedAt.getTime();
+              const elapsedMs = now.getTime() - purchase.purchasedAt.getTime();
               if (elapsedMs > VOID_SELF_SERVICE_WINDOW_MS) {
                 throw new AppError(
                   "決済から24時間を過ぎた取消は管理者の承認が必要です",
@@ -1174,8 +1178,6 @@ export async function voidPointPurchase(
               }
             }
 
-            await lockPlayerBalance(tx, purchase.playerId);
-            const now = new Date();
             const updated = await tx.pointPurchase.updateMany({
               where: { id: purchase.id, status: "completed" },
               data: {
@@ -1189,7 +1191,7 @@ export async function voidPointPurchase(
               throw new AppError("取消処理が競合しました。履歴を更新してください");
             }
 
-            const balance = await calculatePlayerBalance(tx, purchase.playerId);
+            const balance = await calculatePlayerBalance(tx, purchase.playerId, now);
             // 期限切れ後の取消は残高に戻らない。返却できないのに正の行を残すと
             // レシートで「返却済み」と偽ることになるため 0 で記録する。
             const refundIsSpendable = purchase.pointsExpireAt > now;

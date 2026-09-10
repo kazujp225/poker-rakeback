@@ -1,13 +1,14 @@
 import { randomUUID, createHash } from "node:crypto";
+import { Client } from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 
 const identity = vi.hoisted(() => ({ user: {} as Record<string, unknown> }));
 vi.mock("@/lib/auth", () => ({ auth: vi.fn(async () => ({ user: identity.user })) }));
 import { db, disconnectDatabase } from "@/lib/db";
 import { calculatePlayerBalance } from "@/lib/points/balance";
-import { completePointPurchase, grantPointsFromPaymentCode, voidPointPurchase } from "./point-payments";
+import { completePointPurchase, createPlayerPaymentCode, grantPointsFromPaymentCode, voidPointPurchase } from "./point-payments";
 import { grantPointsToPlayer } from "./grant-points";
-import { rejectExchangeRequest } from "./exchange";
+import { approveExchangeRequest, rejectExchangeRequest } from "./exchange";
 import { approvePoints } from "./points";
 
 const databaseUrl = process.env.PAYMENT_TEST_DATABASE_URL;
@@ -47,6 +48,42 @@ async function fillBalance(target: number) {
   } });
 }
 
+// 実際の行ロック待ちを確認してから時計だけを進める。DBのタイムアウトや
+// ポーリング用タイマーは実時間のままにし、専用DBの接続・ロックを必ず解放する。
+async function resumeAfterBalanceLock<T>(resumedAt: Date, operation: () => Promise<T>): Promise<T> {
+  const blocker = new Client({ connectionString: databaseUrl });
+  await blocker.connect();
+  let pending: Promise<T> | undefined;
+  try {
+    await blocker.query("BEGIN");
+    await blocker.query('SELECT id FROM players WHERE id = $1 FOR UPDATE', [fixture.player.id]);
+    vi.useFakeTimers({ toFake: ["Date"] });
+    pending = operation();
+    void pending.catch(() => undefined);
+    let waiting = false;
+    for (let attempt = 0; attempt < 100; attempt++) {
+      await blocker.query("SELECT pg_stat_clear_snapshot()");
+      const result = await blocker.query<{ waiting: boolean }>(
+        "SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE pg_backend_pid() = ANY(pg_blocking_pids(pid))) AS waiting",
+      );
+      if (result.rows[0].waiting) { waiting = true; break; }
+      await new Promise(resolve => setTimeout(resolve, 20));
+    }
+    expect(waiting, "対象アクションが実際にプレイヤー行のロックを待つこと").toBe(true);
+    vi.setSystemTime(resumedAt);
+    await blocker.query("COMMIT");
+    return await pending;
+  } finally {
+    try {
+      await blocker.query("ROLLBACK");
+      await pending?.catch(() => undefined);
+    } finally {
+      vi.useRealTimers();
+      await blocker.end();
+    }
+  }
+}
+
 suite("実PostgreSQLでの決済・付与・取消の並行性", () => {
   beforeAll(async () => {
     const url = new URL(databaseUrl!);
@@ -64,6 +101,88 @@ suite("実PostgreSQLでの決済・付与・取消の並行性", () => {
   });
   // Append-only台帳を破壊しない。専用DBに証跡を残し、接続のみ閉じる。
   afterAll(async () => { await disconnectDatabase(); });
+
+  test("QR発行の有効期間はロック取得後から3分を確保する", async () => {
+    identity.user = { id: fixture.player.id, role: "player" };
+    const resumedAt = new Date(Date.now() + 60_000);
+    const result = await resumeAfterBalanceLock(resumedAt, createPlayerPaymentCode);
+    expect(result.success).toBe(true);
+    if (!result.success) return;
+    expect(new Date(result.data.expiresAt).getTime() - resumedAt.getTime()).toBe(180_000);
+    const token = await db.paymentQrToken.findFirstOrThrow({ where: { activePlayerKey: fixture.player.id } });
+    expect(token.expiresAt.toISOString()).toBe(result.data.expiresAt);
+  });
+
+  test.each([0, 1])("店舗の取消がロック待ち後に24時間との差分%s msとなった場合、権限境界を守る", async offset => {
+    const purchase = await completePointPurchase(purchaseInput());
+    expect(purchase.success).toBe(true);
+    if (!purchase.success) return;
+    const stored = await db.pointPurchase.findUniqueOrThrow({ where: { id: purchase.data.purchaseId } });
+    const resumedAt = new Date(stored.purchasedAt.getTime() + 86_400_000 + offset);
+    const result = await resumeAfterBalanceLock(resumedAt, () => voidPointPurchase({ purchaseId: stored.id, reason: "window during lock" }));
+    if (offset > 0) expect(result).toMatchObject({ success: false, error: expect.stringContaining("24時間") });
+    else expect(result.success).toBe(true);
+    expect((await db.pointPurchase.findUniqueOrThrow({ where: { id: stored.id } })).status).toBe(offset > 0 ? "completed" : "voided");
+    expect(await db.pointLedgerEntry.count({ where: { relatedPurchaseId: stored.id, entryType: "purchase_refund" } })).toBe(offset > 0 ? 0 : 1);
+    expect(await db.paymentVoidAuditEvent.count({ where: { purchaseId: stored.id } })).toBe(offset > 0 ? 0 : 1);
+    expect((await db.storeProduct.findUniqueOrThrow({ where: { id: fixture.product.id } })).stockQuantity).toBe(offset > 0 ? 0 : 1);
+  });
+
+  test("旧交換承認はロック取得後の時刻と失効後の残高を記録する", async () => {
+    identity.user = { id: fixture.admin.id, role: "admin" };
+    const menu = await db.exchangeMenu.create({ data: { name: fixture.key, pricePoints: 100, category: "meal" } });
+    const request = await db.pointExchangeRequest.create({ data: { playerId: fixture.player.id, menuId: menu.id, pointsUsed: 100, pointsExpireAt: fixture.token.expiresAt } });
+    await db.pointLedgerEntry.create({ data: { playerId: fixture.player.id, entryType: "exchange_reserve", pointsDelta: -100, balanceAfter: 900, status: "applied", relatedExchangeId: request.id, effectiveAt: new Date(), expiresAt: fixture.token.expiresAt } });
+    expect((await resumeAfterBalanceLock(fixture.token.expiresAt, () => approveExchangeRequest(request.id))).success).toBe(true);
+    const confirmation = await db.pointLedgerEntry.findFirstOrThrow({ where: { relatedExchangeId: request.id, entryType: "exchange_confirm" } });
+    expect(confirmation).toMatchObject({ pointsDelta: 0, balanceAfter: 0, effectiveAt: fixture.token.expiresAt });
+    expect((await db.pointExchangeRequest.findUniqueOrThrow({ where: { id: request.id } })).processedAt).toEqual(fixture.token.expiresAt);
+  });
+
+  test.each(["grant", "purchase"] as const)("%sのロック待ち中にQR期限へ到達したら、金額・在庫・QRを変更しない", async kind => {
+    const expiresAt = new Date(Date.now() + 60_000);
+    await db.paymentQrToken.update({ where: { id: fixture.token.id }, data: { expiresAt } });
+    const result = await resumeAfterBalanceLock(expiresAt, async () => kind === "grant"
+      ? grantPointsFromPaymentCode({ paymentCode: fixture.code, points: 100, note: "expiry during lock", idempotencyKey: fixture.key })
+      : completePointPurchase(purchaseInput()));
+    expect(result).toMatchObject({ success: false, error: expect.stringContaining("有効期限") });
+    expect((await db.paymentQrToken.findUniqueOrThrow({ where: { id: fixture.token.id } })).usedAt).toBeNull();
+    expect(await calculatePlayerBalance(db, fixture.player.id, expiresAt)).toBe(1000);
+    expect(await db.pointLedgerEntry.count({ where: { playerId: fixture.player.id } })).toBe(1);
+    expect(await db.pointPurchase.count({ where: { playerId: fixture.player.id } })).toBe(0);
+    expect((await db.storeProduct.findUniqueOrThrow({ where: { id: fixture.product.id } })).stockQuantity).toBe(1);
+  });
+
+  test.each(["grant", "purchase"] as const)("%sのロック取得がQR期限直前なら、取得後の時刻で計上する", async kind => {
+    const expiresAt = new Date(Date.now() + 60_000);
+    const resumedAt = new Date(expiresAt.getTime() - 1);
+    await db.paymentQrToken.update({ where: { id: fixture.token.id }, data: { expiresAt } });
+    const result = await resumeAfterBalanceLock(resumedAt, async () => kind === "grant"
+      ? grantPointsFromPaymentCode({ paymentCode: fixture.code, points: 100, note: "valid after lock", idempotencyKey: fixture.key })
+      : completePointPurchase(purchaseInput()));
+    expect(result.success).toBe(true);
+    expect((await db.paymentQrToken.findUniqueOrThrow({ where: { id: fixture.token.id } })).usedAt).toEqual(resumedAt);
+    const entry = await db.pointLedgerEntry.findFirstOrThrow({ where: { playerId: fixture.player.id, entryType: kind === "grant" ? "grant" : "purchase", effectiveAt: resumedAt } });
+    expect(entry.balanceAfter).toBe(kind === "grant" ? 1100 : 900);
+    expect(await calculatePlayerBalance(db, fixture.player.id, resumedAt)).toBe(entry.balanceAfter);
+  });
+
+  test.each([-1, 0, 1])("旧交換返却のロック取得が期限との差分%s msのとき、返却額と残高が一致する", async offset => {
+    identity.user = { id: fixture.admin.id, role: "admin" };
+    const menu = await db.exchangeMenu.create({ data: { name: fixture.key, pricePoints: 100, category: "meal" } });
+    const request = await db.pointExchangeRequest.create({ data: { playerId: fixture.player.id, menuId: menu.id, pointsUsed: 100, pointsExpireAt: fixture.token.expiresAt } });
+    await db.pointLedgerEntry.create({ data: { playerId: fixture.player.id, entryType: "exchange_reserve", pointsDelta: -100, balanceAfter: 900, status: "applied", relatedExchangeId: request.id, effectiveAt: new Date(), expiresAt: fixture.token.expiresAt } });
+    const resumedAt = new Date(fixture.token.expiresAt.getTime() + offset);
+    expect((await resumeAfterBalanceLock(resumedAt, () => rejectExchangeRequest(request.id, "expiry during lock"))).success).toBe(true);
+    const refund = await db.pointLedgerEntry.findFirstOrThrow({ where: { relatedExchangeId: request.id, entryType: "exchange_cancel" } });
+    expect(refund.pointsDelta).toBe(offset < 0 ? 100 : 0);
+    expect(refund.balanceAfter).toBe(offset < 0 ? 1000 : 0);
+    expect(refund.effectiveAt).toEqual(resumedAt);
+    expect(refund.expiresAt).toEqual(fixture.token.expiresAt);
+    expect(await calculatePlayerBalance(db, fixture.player.id, resumedAt)).toBe(refund.balanceAfter);
+    if (offset >= 0) expect(refund.note).toContain("期限切れのため返却なし");
+    expect((await db.pointExchangeRequest.findUniqueOrThrow({ where: { id: request.id } })).status).toBe("rejected");
+  });
 
   test("同じ決済の同時再送は同じレシートを返し、残高と在庫を一度だけ減らす", async () => {
     const results = await Promise.all([completePointPurchase(purchaseInput()), completePointPurchase(purchaseInput())]);

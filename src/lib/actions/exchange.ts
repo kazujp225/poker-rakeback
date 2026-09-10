@@ -196,8 +196,8 @@ export async function approveExchangeRequest(requestId: string): Promise<ActionR
       if (!request) throw new AppError("申請が見つかりません")
       if (request.status !== "requested") throw new AppError("すでに処理済みの申請です")
 
-      const now = new Date()
       await lockPlayerBalance(tx, request.playerId)
+      const now = new Date()
       const reserveCount = await tx.pointLedgerEntry.count({
         where: {
           playerId: request.playerId,
@@ -225,7 +225,7 @@ export async function approveExchangeRequest(requestId: string): Promise<ActionR
       if (updated.count !== 1) throw new AppError("すでに処理済みの申請です")
 
       // 2. 最新の残高を取得して confirm 台帳を記録（差分0、残高維持）
-      const currentBalance = await calculatePlayerBalance(tx, request.playerId)
+      const currentBalance = await calculatePlayerBalance(tx, request.playerId, now)
       assertPointBalanceRange(currentBalance)
 
       await tx.pointLedgerEntry.create({
@@ -272,8 +272,8 @@ export async function rejectExchangeRequest(
       if (!request) throw new AppError("申請が見つかりません")
       if (request.status !== "requested") throw new AppError("すでに処理済みの申請です")
 
-      const now = new Date()
       await lockPlayerBalance(tx, request.playerId)
+      const now = new Date()
       const reserveEntries = await tx.pointLedgerEntry.findMany({
         where: {
           playerId: request.playerId,
@@ -307,7 +307,7 @@ export async function rejectExchangeRequest(
       if (updated.count !== 1) throw new AppError("すでに処理済みの申請です")
 
       // 2. 最新の残高を取得
-      const currentBalance = await calculatePlayerBalance(tx, request.playerId)
+      const currentBalance = await calculatePlayerBalance(tx, request.playerId, now)
 
       // 3. cancel 台帳を記録（ポイント返却、残高加算）
       const newBalance = currentBalance + refundable
