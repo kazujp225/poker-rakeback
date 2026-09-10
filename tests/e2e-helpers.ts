@@ -71,12 +71,9 @@ export async function blockExternalBrowserRequests(page: Page): Promise<External
   const attemptedHosts: string[] = []
   const supabaseHosts: string[] = []
   const unexpectedHosts: string[] = []
-  await page.route(/^https?:\/\//, async (route) => {
+  // 外部通信だけを遮断し、ローカルAPIはブラウザから直接送信する。
+  await page.route(url => /^https?:$/.test(url.protocol) && !["127.0.0.1", "localhost"].includes(url.hostname), async (route) => {
     const requestUrl = new URL(route.request().url())
-    if (requestUrl.hostname === "127.0.0.1" || requestUrl.hostname === "localhost") {
-      await route.continue()
-      return
-    }
     attemptedHosts.push(requestUrl.hostname)
     if (
       requestUrl.hostname === "supabase.co" ||

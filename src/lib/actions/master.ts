@@ -1,6 +1,9 @@
 "use server"
 
 import { z } from "zod"
+import type { Prisma } from "@/generated/prisma/client"
+import { AppError, userFacingMessage } from "@/lib/errors"
+import { lockRoomSeating } from "@/lib/sessions/seating-lock"
 import { db } from "@/lib/db"
 import { requireAdmin, requireShopContext } from "@/lib/auth/require-role"
 import type { ActionResult } from "./types"
@@ -244,6 +247,26 @@ export async function createTableWithRateLabel(
   }
 }
 
+async function assertTableSeatingChange(
+  tx: Prisma.TransactionClient,
+  tableId: string,
+  input: { seatCount?: number; status?: string },
+) {
+  if (input.status !== "archived" && input.seatCount === undefined) return
+  const occupied = await tx.session.count({
+    where: {
+      currentTableId: tableId,
+      status: { in: ["active", "on_break"] },
+      ...(input.status !== "archived" ? { currentSeatNo: { gt: input.seatCount! } } : {}),
+    },
+  })
+  if (occupied > 0) {
+    throw new AppError(input.status === "archived"
+      ? "稼働中・休憩中のセッションがあるためアーカイブできません。先にセッションを終了してください。"
+      : "使用中の席があるため席数を減らせません。先に席を移動するかセッションを終了してください。")
+  }
+}
+
 /**
  * テーブル更新（レートをテキスト入力で指定。複数レート対応）
  */
@@ -257,48 +280,53 @@ export async function updateTableWithRateLabel(
   if (!parsed.success) return { success: false, error: "入力内容を確認してください" }
 
   try {
-    const table = await db.pokerTable.findFirst({
-      where: { id, roomId: parsed.data.roomId },
-      select: { id: true },
-    })
-    if (!table) return { success: false, error: "テーブルが見つかりません" }
-
-    const labels = parsed.data.rateLabels ?? (parsed.data.rateLabel ? [parsed.data.rateLabel] : [])
-
-    const rateIds: string[] = []
-    for (const label of labels) {
-      let rate = await db.rateOption.findFirst({
-        where: { roomId: parsed.data.roomId, label, status: "active" },
+    return await db.$transaction(async (tx): Promise<ActionResult> => {
+      await lockRoomSeating(tx, roomId)
+      const table = await tx.pokerTable.findFirst({
+        where: { id, roomId: parsed.data.roomId },
         select: { id: true },
       })
-      if (!rate) {
-        const maxOrder = await db.rateOption.count({ where: { roomId: parsed.data.roomId } })
-        rate = await db.rateOption.create({
-          data: {
-            roomId: parsed.data.roomId,
-            label,
-            amountMinor: 0,
-            currencyCode: parsed.data.currencyCode ?? "PHP",
-            sortOrder: maxOrder,
-          },
+      if (!table) return { success: false, error: "テーブルが見つかりません" }
+
+      await assertTableSeatingChange(tx, id, parsed.data)
+
+      const labels = parsed.data.rateLabels ?? (parsed.data.rateLabel ? [parsed.data.rateLabel] : [])
+
+      const rateIds: string[] = []
+      for (const label of labels) {
+        let rate = await tx.rateOption.findFirst({
+          where: { roomId: parsed.data.roomId, label, status: "active" },
           select: { id: true },
         })
+        if (!rate) {
+          const maxOrder = await tx.rateOption.count({ where: { roomId: parsed.data.roomId } })
+          rate = await tx.rateOption.create({
+            data: {
+              roomId: parsed.data.roomId,
+              label,
+              amountMinor: 0,
+              currencyCode: parsed.data.currencyCode ?? "PHP",
+              sortOrder: maxOrder,
+            },
+            select: { id: true },
+          })
+        }
+        rateIds.push(rate.id)
       }
-      rateIds.push(rate.id)
-    }
 
-    await db.pokerTable.update({
-      where: { id, roomId: parsed.data.roomId },
-      data: {
-        ...(parsed.data.name !== undefined ? { name: parsed.data.name } : {}),
-        ...(parsed.data.seatCount !== undefined ? { seatCount: parsed.data.seatCount } : {}),
-        ...(rateIds.length > 0 ? {
-          rateOptionId: rateIds[0],
-          rateOptions: { set: rateIds.map(rid => ({ id: rid })) },
-        } : {}),
-      },
+      await tx.pokerTable.update({
+        where: { id, roomId: parsed.data.roomId },
+        data: {
+          ...(parsed.data.name !== undefined ? { name: parsed.data.name } : {}),
+          ...(parsed.data.seatCount !== undefined ? { seatCount: parsed.data.seatCount } : {}),
+          ...(rateIds.length > 0 ? {
+            rateOptionId: rateIds[0],
+            rateOptions: { set: rateIds.map(rid => ({ id: rid })) },
+          } : {}),
+        },
+      })
+      return { success: true, data: undefined }
     })
-    return { success: true, data: undefined }
   } catch (error) {
     if (
       typeof error === "object"
@@ -308,7 +336,7 @@ export async function updateTableWithRateLabel(
     ) {
       return { success: false, error: "テーブルが見つかりません" }
     }
-    return { success: false, error: "テーブルの更新に失敗しました" }
+    return { success: false, error: userFacingMessage(error, "テーブルの更新に失敗しました") }
   }
 }
 
@@ -339,48 +367,62 @@ export async function updateTable(
   const parsed = updateTableSchema.safeParse(input)
   if (!parsed.success) return { success: false, error: "入力内容を確認してください" }
   try {
-    if (parsed.data.rateOptionId) {
-      const rate = await db.rateOption.findFirst({ where: { id: parsed.data.rateOptionId, roomId, status: "active" }, select: { id: true } })
-      if (!rate) return { success: false, error: "この店舗で利用できるレートを選択してください" }
-    }
-    await db.pokerTable.updateMany({ where: { id, roomId }, data: parsed.data })
-    return { success: true, data: undefined }
-  } catch {
-    return { success: false, error: "テーブルの更新に失敗しました" }
+    return await db.$transaction(async (tx): Promise<ActionResult> => {
+      await lockRoomSeating(tx, roomId)
+      const table = await tx.pokerTable.findFirst({ where: { id, roomId }, select: { id: true } })
+      if (!table) return { success: false, error: "テーブルが見つかりません" }
+      await assertTableSeatingChange(tx, id, parsed.data)
+      if (parsed.data.rateOptionId) {
+        const rate = await tx.rateOption.findFirst({ where: { id: parsed.data.rateOptionId, roomId, status: "active" }, select: { id: true } })
+        if (!rate) return { success: false, error: "この店舗で利用できるレートを選択してください" }
+      }
+      const updated = await tx.pokerTable.updateMany({ where: { id, roomId }, data: parsed.data })
+      if (updated.count !== 1) return { success: false, error: "テーブルが見つかりません" }
+      return { success: true, data: undefined }
+    })
+  } catch (error) {
+    return { success: false, error: userFacingMessage(error, "テーブルの更新に失敗しました") }
   }
 }
 
 export async function archiveTable(id: string, roomId: string): Promise<ActionResult> {
   await requireShopContext(roomId)
   try {
-    const updated = await db.pokerTable.updateMany({
-      where: { id, roomId },
-      data: { status: "archived" },
+    return await db.$transaction(async (tx): Promise<ActionResult> => {
+      await lockRoomSeating(tx, roomId)
+      const table = await tx.pokerTable.findFirst({ where: { id, roomId }, select: { id: true } })
+      if (!table) return { success: false, error: "テーブルが見つかりません" }
+      await assertTableSeatingChange(tx, id, { status: "archived" })
+      const updated = await tx.pokerTable.updateMany({
+        where: { id, roomId },
+        data: { status: "archived" },
+      })
+      if (updated.count !== 1) return { success: false, error: "テーブルが見つかりません" }
+      return { success: true, data: undefined }
     })
-    if (updated.count !== 1) return { success: false, error: "テーブルが見つかりません" }
-    return { success: true, data: undefined }
-  } catch {
-    return { success: false, error: "テーブルのアーカイブに失敗しました" }
+  } catch (error) {
+    return { success: false, error: userFacingMessage(error, "テーブルのアーカイブに失敗しました") }
   }
 }
 
 export async function deleteTable(id: string, roomId: string): Promise<ActionResult> {
   await requireShopContext(roomId)
   try {
-    // 他店舗のテーブルを操作できないよう、削除前に自店舗所属であることを確認する
-    // (archiveTable/updateTableと同じ{ id, roomId }スコープ)。
-    const table = await db.pokerTable.findFirst({ where: { id, roomId }, select: { id: true } })
-    if (!table) return { success: false, error: "テーブルが見つかりません" }
+    return await db.$transaction(async (tx): Promise<ActionResult> => {
+      await lockRoomSeating(tx, roomId)
+      const table = await tx.pokerTable.findFirst({ where: { id, roomId }, select: { id: true } })
+      if (!table) return { success: false, error: "テーブルが見つかりません" }
 
-    // アクティブセッションがあるテーブルは削除不可
-    const activeSessions = await db.session.count({
-      where: { currentTableId: id, status: "active" },
+      // 休憩中も座席を占有しているため、セッション終了までは削除しない。
+      const activeSessions = await tx.session.count({
+        where: { currentTableId: id, status: { in: ["active", "on_break"] } },
+      })
+      if (activeSessions > 0) {
+        return { success: false, error: "稼働中のセッションがあるため削除できません。先にセッションを終了してください。" }
+      }
+      await tx.pokerTable.delete({ where: { id, roomId } })
+      return { success: true, data: undefined }
     })
-    if (activeSessions > 0) {
-      return { success: false, error: "稼働中のセッションがあるため削除できません。先にセッションを終了してください。" }
-    }
-    await db.pokerTable.delete({ where: { id } })
-    return { success: true, data: undefined }
   } catch {
     return { success: false, error: "テーブルの削除に失敗しました。関連するセッションデータが存在する場合はアーカイブを使用してください。" }
   }

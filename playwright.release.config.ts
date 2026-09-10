@@ -4,7 +4,7 @@ import base from './playwright.config'
 // Run each project separately via e2e:release so each receives a fresh isolated DB.
 export default defineConfig({
   ...base,
-  testMatch: /(?:kyc-release|release-readiness|journey-[abc]-(?:player|shop|admin)|point-payment|admin-promo-filter-race)\.spec\.ts/,
+  testMatch: /(?:table-integrity|kyc-release|release-readiness|journey-[abc]-(?:player|shop|admin)|point-payment|admin-promo-filter-race)\.spec\.ts/,
   projects: [
     { name: 'desktop-chromium', use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 950 } } },
     { name: 'mobile-chromium', use: { ...devices['Pixel 7'] } },
