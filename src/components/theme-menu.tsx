@@ -57,7 +57,7 @@ export function ThemeMenu({ align = "end" }: { align?: "start" | "end" }) {
         aria-label={locale === "en" ? "Select color theme" : "配色を選択"}
         onClick={() => setOpen((v) => !v)}
         data-pb-color="hover-surface"
-        className="inline-flex h-[30px] w-[30px] items-center justify-center rounded-full border text-[13px] leading-none transition-colors hover:bg-[color:var(--surface-4)]"
+        className="inline-flex h-[30px] w-[30px] items-center justify-center rounded-full border text-[13px] leading-none hover:bg-[color:var(--surface-4)]"
         style={{ borderColor: BORDER, color: INK }}
       >
         {/* 読み込み前は system 前提の見た目のままにして、ハイドレーション差分を出さない */}
@@ -89,7 +89,7 @@ export function ThemeMenu({ align = "end" }: { align?: "start" | "end" }) {
                   setMode(item.mode);
                   setOpen(false);
                 }}
-                className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left text-[12px] font-bold transition-colors hover:bg-[color:var(--surface-4)]"
+                className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left text-[12px] font-bold hover:bg-[color:var(--surface-4)]"
                 style={{ color: active ? PINK : INK }}
               >
                 <span>{label(item)}</span>

@@ -42,6 +42,7 @@ const callbackState = vi.hoisted(() => ({ current: null as string | null }))
 const signInMock = vi.hoisted(() => vi.fn())
 const getSessionMock = vi.hoisted(() => vi.fn())
 const signInAsMock = vi.hoisted(() => vi.fn())
+const prepareForNavigationMock = vi.hoisted(() => vi.fn())
 
 vi.mock("react", async () => {
   const actual = await vi.importActual<typeof import("react")>("react")
@@ -55,7 +56,7 @@ vi.mock("next/navigation", () => ({
 }))
 vi.mock("next-auth/react", () => ({ signIn: signInMock, getSession: getSessionMock }))
 vi.mock("@/lib/mock-store/provider", () => ({
-  useMockStore: () => ({ state: {}, signInAs: signInAsMock }),
+  useMockStore: () => ({ state: {}, signInAs: signInAsMock, prepareForNavigation: prepareForNavigationMock }),
 }))
 vi.mock("@/components/ui/toaster", () => ({ toast: vi.fn() }))
 vi.mock("@/lib/i18n", () => ({
@@ -80,6 +81,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   hookHarness.reset()
   callbackState.current = null
+  prepareForNavigationMock.mockReset()
   signInMock.mockResolvedValue({ ok: true, error: null })
   setLocation("about:blank")
 })
@@ -266,5 +268,17 @@ describe("LoginPage callback navigation", () => {
     await submitCredentials()
 
     expect(currentLocation()).toBe("about:blank")
+    expect(prepareForNavigationMock).not.toHaveBeenCalled()
   })
+})
+
+
+test.each(["player", "shop_staff", "admin"] as const)("confirmed %s login stops old-page sync before navigating", async role => {
+  getSessionMock.mockResolvedValue(session(role))
+  prepareForNavigationMock.mockImplementation(() => {
+    expect(currentLocation()).toBe("about:blank")
+  })
+  await submitCredentials()
+  expect(prepareForNavigationMock).toHaveBeenCalledTimes(1)
+  expect(currentLocation()).not.toBe("about:blank")
 })
