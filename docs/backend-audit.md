@@ -175,3 +175,9 @@ QR検証・残高計算・台帳時刻をプレイヤー行のロック取得後
 参考: [OWASP Input Validation](https://cheatsheetseries.owasp.org/cheatsheets/Input_Validation_Cheat_Sheet.html)、[React useEffect](https://react.dev/reference/react/useEffect)、[Playwright Network](https://playwright.dev/docs/network)。
 
 追加の表示検証では、WebKitでscrollIntoViewIfNeeded後の中心座標検査が2回失敗した。通常クリックの操作可能性を確認するtrial clickと、その後の座標検査・実クリックでは再試行と詳細遷移が成功した。スクロール待ち時間だけが原因とは断定しない。テストは実クリックの操作可能性確認、中心点を覆う要素がないこと、実際の再試行・詳細ページ遷移を組み合わせる。初回失敗を成功扱いに置き換えず、最終の各ブラウザ結果をPRに記録する。
+
+## 狭い画面での配色メニューの欠け（同PR追加）
+
+本番の320px幅で配色メニューを開くと、右端をボタンに合わせた幅208pxのパネルが画面左へ約44px（Chromium）・49px（WebKit）はみ出し、「ライト」「ダーク」の文字が隠れることをスクリーンショットと矩形座標で確認した。375px幅でも一部が欠ける。横方向のはみ出しがCSSで切られているため、document.scrollWidthの検査だけでは検知できない。
+
+メニューを開く際にボタンと画面幅から位置を計算し、左右8pxの余白を確保する。画面サイズ変更・スクロールにも追従し、既存の左/右揃えは画面内に収まる範囲で維持する。配色の保存や選択肢は変更しない。ブラウザ検証は修正前に1件失敗。管理者・店舗・プレイヤーで320/375/768/1440pxの表示、ライト・ダーク・端末設定の切替、開いたままのサイズ変更を確認する。最終検証・2回の追加レビュー・CI・本番確認はPRへ記録する。

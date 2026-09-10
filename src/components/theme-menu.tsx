@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { BORDER, INK, PINK } from "@/lib/theme";
 import { useThemeMode, type ThemeMode } from "@/lib/theme-mode";
 import { useI18n } from "@/lib/i18n";
@@ -15,6 +15,29 @@ export function ThemeMenu({ align = "end" }: { align?: "start" | "end" }) {
   const { mode, resolved, ready, setMode } = useThemeMode();
   const { locale } = useI18n();
   const [open, setOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const [menuLeft, setMenuLeft] = useState<number | null>(null);
+
+  useLayoutEffect(() => {
+    if (!open) return;
+    const positionMenu = () => {
+      const menu = menuRef.current;
+      const anchor = menu?.parentElement;
+      if (!menu || !anchor) return;
+      const anchorBounds = anchor.getBoundingClientRect();
+      const width = menu.getBoundingClientRect().width;
+      const preferred = align === "start" ? anchorBounds.left : anchorBounds.right - width;
+      const left = Math.max(8, Math.min(preferred, document.documentElement.clientWidth - width - 8));
+      setMenuLeft(left - anchorBounds.left);
+    };
+    positionMenu();
+    window.addEventListener("resize", positionMenu);
+    window.addEventListener("scroll", positionMenu, true);
+    return () => {
+      window.removeEventListener("resize", positionMenu);
+      window.removeEventListener("scroll", positionMenu, true);
+    };
+  }, [open, align]);
 
   const label = (item: (typeof OPTIONS)[number]) => (locale === "en" ? item.en : item.ja);
   // system のときは実際に適用されている側のアイコンを出す（今どちらで見えているかが分かる）。
@@ -45,11 +68,12 @@ export function ThemeMenu({ align = "end" }: { align?: "start" | "end" }) {
 
       {open && (
         <div
+          ref={menuRef}
           role="menu"
           className={`absolute top-[calc(100%+8px)] z-50 w-52 overflow-hidden rounded-[6px] border py-1 shadow-xl ${
             align === "start" ? "left-0" : "right-0"
           }`}
-          style={{ borderColor: BORDER, background: "var(--surface-2)" }}
+          style={{ borderColor: BORDER, background: "var(--surface-2)", maxWidth: "calc(100vw - 16px)", left: menuLeft ?? undefined, right: menuLeft === null ? undefined : "auto" }}
         >
           {OPTIONS.map((item) => {
             const active = item.mode === mode;
