@@ -83,20 +83,23 @@ export default function AdminExchangeRatesPage() {
       return;
     }
     setIsProcessing(true);
-    const now = new Date().toISOString();
-    const result = await createExchangeRate({
-      countryId,
-      currencyCode: country.currencyCode,
-      pointsPerCurrencyUnit: rate,
-      effectiveFrom: now,
-    });
-    setIsProcessing(false);
-    if (result.success) {
-      toast("新しいレートを設定しました", "success");
-      setAddOpen(false);
-      await loadData();
-    } else {
-      toast(result.error || "設定に失敗しました", "danger");
+    try {
+      const result = await createExchangeRate({
+        countryId,
+        currencyCode: country.currencyCode,
+        pointsPerCurrencyUnit: rate,
+      });
+      if (result.success) {
+        toast("新しいレートを設定しました", "success");
+        setAddOpen(false);
+        await loadData();
+      } else {
+        toast(result.error || "設定に失敗しました", "danger");
+      }
+    } catch {
+      toast("設定に失敗しました", "danger");
+    } finally {
+      setIsProcessing(false);
     }
   }
 

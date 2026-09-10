@@ -3,15 +3,22 @@
 import { db } from "@/lib/db"
 import { requireAdmin } from "@/lib/auth/require-role"
 import { z } from "zod"
+import { Prisma } from "@/generated/prisma/client"
+import { AppError, userFacingMessage } from "@/lib/errors"
 import type { ActionResult } from "./types"
 
 const rateSchema = z.object({
   countryId: z.string().min(1),
   currencyCode: z.string().length(3).toUpperCase(),
-  pointsPerCurrencyUnit: z.number().positive(),
+  pointsPerCurrencyUnit: z.number().finite().positive().lt(10_000_000_000)
+    .refine(value => new Prisma.Decimal(value).decimalPlaces() <= 8),
   effectiveFrom: z.string().datetime().or(z.string().regex(/^\d{4}-\d{2}-\d{2}$/)),
   effectiveTo: z.string().datetime().or(z.string().regex(/^\d{4}-\d{2}-\d{2}$/)).optional().nullable(),
 })
+
+// The creation screen sets a rate immediately. Client clocks must not determine
+// the boundary between the old and new rates (including already-open clients).
+const createRateSchema = rateSchema.omit({ effectiveFrom: true, effectiveTo: true })
 
 export async function getExchangeRates() {
   await requireAdmin()
@@ -29,14 +36,25 @@ export async function getExchangeRates() {
   }))
 }
 
-export async function createExchangeRate(input: z.infer<typeof rateSchema>): Promise<ActionResult<{ id: string }>> {
+export async function createExchangeRate(input: z.infer<typeof createRateSchema>): Promise<ActionResult<{ id: string }>> {
   const user = await requireAdmin()
-  const parsed = rateSchema.safeParse(input)
+  const parsed = createRateSchema.safeParse(input)
   if (!parsed.success) return { success: false, error: "入力内容を確認してください" }
 
   try {
     const item = await db.$transaction(async (tx) => {
+      // Lock the parent even for the first rate, when there is no rate row yet.
+      const [country] = await tx.$queryRaw<Array<{ currencyCode: string; status: string }>>`
+        SELECT "currencyCode", status FROM countries WHERE id = ${parsed.data.countryId} FOR UPDATE
+      `
+      if (!country || country.status !== "active") throw new AppError("有効な国を選択してください")
+      if (country.currencyCode !== parsed.data.currencyCode) throw new AppError("国の通貨設定が変更されています。再読み込みしてください")
       const now = new Date()
+      const future = await tx.exchangeRate.findFirst({
+        where: { countryId: parsed.data.countryId, effectiveFrom: { gt: now } },
+        select: { id: true },
+      })
+      if (future) throw new AppError("未来の換算レートが登録されているため、即時設定できません")
       // クローズ処理
       await tx.exchangeRate.updateMany({
         where: { countryId: parsed.data.countryId, effectiveTo: null },
@@ -48,7 +66,7 @@ export async function createExchangeRate(input: z.infer<typeof rateSchema>): Pro
           countryId: parsed.data.countryId,
           currencyCode: parsed.data.currencyCode,
           pointsPerCurrencyUnit: parsed.data.pointsPerCurrencyUnit,
-          effectiveFrom: new Date(parsed.data.effectiveFrom),
+          effectiveFrom: now,
           effectiveTo: null,
           createdByAdminId: user.id,
         },
@@ -56,7 +74,8 @@ export async function createExchangeRate(input: z.infer<typeof rateSchema>): Pro
     })
     return { success: true, data: { id: item.id } }
   } catch (e) {
-    return { success: false, error: "作成に失敗しました" }
+    if (!(e instanceof AppError)) console.error("[exchange-rates.create]", e)
+    return { success: false, error: userFacingMessage(e, "作成に失敗しました") }
   }
 }
 
