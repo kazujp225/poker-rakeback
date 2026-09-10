@@ -4,6 +4,7 @@ import { z } from "zod"
 import type { Prisma } from "@/generated/prisma/client"
 import { AppError, userFacingMessage } from "@/lib/errors"
 import { lockRoomSeating } from "@/lib/sessions/seating-lock"
+import { lockActiveCountry } from "@/lib/countries/active-country"
 import { db } from "@/lib/db"
 import { requireAdmin, requireShopContext } from "@/lib/auth/require-role"
 import type { ActionResult } from "./types"
@@ -80,13 +81,16 @@ export async function createRoom(
   if (!parsed.success) return { success: false, error: "入力内容を確認してください" }
 
   try {
-    const room = await db.pokerRoom.create({
-      data: { ...parsed.data, imageUrl: parsed.data.imageUrl?.trim() || null },
+    const room = await db.$transaction(async (tx) => {
+      await lockActiveCountry(tx, parsed.data.countryId)
+      return tx.pokerRoom.create({
+        data: { ...parsed.data, imageUrl: parsed.data.imageUrl?.trim() || null },
+      })
     })
     return { success: true, data: { id: room.id } }
   } catch (error) {
     console.error("[master.createRoom]", error)
-    return { success: false, error: "ルームの作成に失敗しました" }
+    return { success: false, error: userFacingMessage(error, "ルームの作成に失敗しました") }
   }
 }
 
@@ -96,6 +100,7 @@ export async function getRooms(countryId?: string) {
   return db.pokerRoom.findMany({
     where: {
       status: "active",
+      country: { status: "active" },
       ...(countryId && { countryId }),
     },
     include: { country: true },
@@ -118,10 +123,15 @@ export async function updateRoom(
         ? { imageUrl: parsed.data.imageUrl?.trim() || null }
         : {}),
     }
-    await db.pokerRoom.update({ where: { id }, data })
+    await db.$transaction(async (tx) => {
+      // 稼働開始と同じ順序でロックし、店舗の所属国が検証後に変わることを防ぐ。
+      await lockRoomSeating(tx, id)
+      if (data.countryId !== undefined) await lockActiveCountry(tx, data.countryId)
+      await tx.pokerRoom.update({ where: { id }, data })
+    })
     return { success: true, data: undefined }
-  } catch {
-    return { success: false, error: "ルームの更新に失敗しました" }
+  } catch (error) {
+    return { success: false, error: userFacingMessage(error, "ルームの更新に失敗しました") }
   }
 }
 

@@ -28,6 +28,7 @@ import {
   validateSessionSpan,
 } from "@/lib/sessions/session-span"
 import { lockRoomSeating } from "@/lib/sessions/seating-lock"
+import { lockActiveCountry } from "@/lib/countries/active-country"
 import { AppError, userFacingMessage } from "@/lib/errors"
 
 type SessionActor = Awaited<ReturnType<typeof requireAuth>>
@@ -482,6 +483,7 @@ export async function startSession(
       if (!table) {
         throw new AppError("選択したテーブルが見つかりません")
       }
+      await lockActiveCountry(tx, table.room.countryId)
       if (!table.rateOption || table.rateOption.status !== "active") {
         throw new AppError("このテーブルの固定レートが未設定です。店舗スタッフへ確認してください")
       }
@@ -1884,6 +1886,7 @@ export async function getApprovedRoomsForPlayer(playerId: string) {
   return db.pokerRoom.findMany({
     where: {
       status: "active",
+      country: { status: "active" },
       OR: [
         ...(specificRoomIds.length > 0 ? [{ id: { in: specificRoomIds } }] : []),
         ...(allRoomCountryIds.length > 0

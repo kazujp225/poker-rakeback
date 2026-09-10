@@ -114,6 +114,9 @@ export default function PromoReportPage({ params }: { params: Promise<{ id: stri
   }
 
   const records = promoRecords;
+  // アーカイブされた国・店舗の履歴も引き続き絞り込めるようにする。
+  const roomNames = [...new Set([...rooms.map((room) => room.name), ...records.map((record) => record.roomName)])]
+    .sort((a, b) => a.localeCompare(b, "ja"));
 
   // フィルター ＆ 並べ替え処理
   const filteredRecords = (selectedRoomName === "all"
@@ -349,8 +352,8 @@ export default function PromoReportPage({ params }: { params: Promise<{ id: stri
             onChange={(e) => setSelectedRoomName(e.target.value)}
           >
             <option value="all">全店舗表示</option>
-            {rooms.map((r) => (
-              <option key={r.id} value={r.name}>{r.name}</option>
+            {roomNames.map((name) => (
+              <option key={name} value={name}>{name}</option>
             ))}
           </Select>
         </div>
