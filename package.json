@@ -12,7 +12,7 @@
     "build:next": "next build",
     "start": "tsx server.ts",
     "lint": "npm run lint:hooks",
-    "lint:hooks": "eslint --max-warnings=0 \"src/app/(shop)/shop/point-approvals/page.tsx\" \"src/app/(shop)/shop/players/page.tsx\" \"src/app/(shop)/shop/billing/page.tsx\"",
+    "lint:hooks": "eslint --max-warnings=0 \"src/app/(shop)/shop/point-approvals/page.tsx\" \"src/app/(shop)/shop/players/page.tsx\" \"src/app/(shop)/shop/billing/page.tsx\" \"src/app/(shop)/shop/sessions/page.tsx\"",
     "typecheck": "tsc --noEmit",
     "typecheck:qa": "tsc -p tsconfig.qa-scripts.json",
     "test": "vitest run",

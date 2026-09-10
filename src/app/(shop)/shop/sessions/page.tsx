@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
+import { useSession } from "next-auth/react";
 import { PageContainer, PageHeader } from "@/components/ui/page";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -25,6 +26,8 @@ type SessionRow = {
   endRequestAt: string | null;
 };
 
+type SessionList = { sessions?: SessionRow[]; total?: number; hasMore?: boolean };
+
 const statusTone: Record<string, "info" | "warning" | "success" | "danger"> = {
   active: "info", on_break: "warning", completed: "success", force_closed: "danger",
 };
@@ -33,11 +36,9 @@ const statusLabel: Record<string, string> = {
 };
 
 export default function ShopSessionsPage() {
-  const [sessions, setSessions] = useState<SessionRow[]>([]);
-  const [total, setTotal] = useState(0);
-  const [hasMore, setHasMore] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const { data: sessionData, status } = useSession();
+  const [retry, setRetry] = useState(0);
+  const [result, setResult] = useState<{ key: string; data: SessionList | null; error: string | null } | null>(null);
   const [statusFilter, setStatusFilter] = useState("all");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
@@ -52,31 +53,38 @@ export default function ShopSessionsPage() {
     if (value && dateFrom && value < dateFrom) setDateFrom(value);
   }
 
-  // 絞り込みはサーバー側で行う。直近100件だけを取って画面で絞ると、
-  // 過去の期間を指定したときに常に0件になってしまう。
-  const fetchSessions = useCallback(() => {
-    setLoading(true);
-    setLoadError(null);
-    const params = new URLSearchParams();
-    if (statusFilter !== "all") params.set("status", statusFilter);
-    if (dateFrom) params.set("from", dateFrom);
-    if (dateTo) params.set("to", dateTo);
-    const query = params.toString();
-    fetchJson<{ sessions?: SessionRow[]; total?: number; hasMore?: boolean }>(
+  const params = new URLSearchParams();
+  if (statusFilter !== "all") params.set("status", statusFilter);
+  if (dateFrom) params.set("from", dateFrom);
+  if (dateTo) params.set("to", dateTo);
+  const query = params.toString();
+  const queryKey = status === "authenticated" && sessionData?.user?.role === "shop_staff"
+    ? JSON.stringify([sessionData.user.id, sessionData.user.scopeId, query, retry]) : null;
+
+  // 絞り込みはサーバー側で行い、条件・利用者が変わった後の応答を破棄する。
+  useEffect(() => {
+    if (!queryKey) return;
+    let cancelled = false;
+    fetchJson<SessionList>(
       `/api/sessions/shop-list${query ? `?${query}` : ""}`,
     )
       .then((data) => {
-        setSessions(data?.sessions ?? []);
-        setTotal(data?.total ?? data?.sessions?.length ?? 0);
-        setHasMore(Boolean(data?.hasMore));
+        if (!cancelled) setResult({ key: queryKey, data, error: null });
       })
       .catch((error: unknown) => {
-        setLoadError(error instanceof Error ? error.message : "読み込みに失敗しました");
-      })
-      .finally(() => setLoading(false));
-  }, [statusFilter, dateFrom, dateTo]);
+        if (!cancelled) setResult({ key: queryKey, data: null, error: error instanceof Error ? error.message : "読み込みに失敗しました" });
+      });
+    return () => { cancelled = true; };
+  }, [queryKey, query]);
 
-  useEffect(() => { fetchSessions(); }, [fetchSessions]);
+  const currentResult = queryKey && result?.key === queryKey ? result : null;
+  const loading = status === "loading" || Boolean(queryKey && !currentResult);
+  const loadError = currentResult?.error;
+  const sessions = currentResult?.data?.sessions ?? [];
+  const total = currentResult?.data?.total ?? sessions.length;
+  const hasMore = Boolean(currentResult?.data?.hasMore);
+
+  if (sessionData?.user?.role !== "shop_staff") return null;
 
   return (
     <PageContainer className="mx-auto w-full max-w-[1200px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
@@ -123,7 +131,7 @@ export default function ShopSessionsPage() {
       </Card>
 
       {loadError && (
-        <LoadErrorBanner message={loadError} onRetry={fetchSessions} disabled={loading} />
+        <LoadErrorBanner message={loadError} onRetry={() => setRetry(value => value + 1)} disabled={loading} />
       )}
 
       {!loading && !loadError && (
@@ -135,7 +143,7 @@ export default function ShopSessionsPage() {
 
       {loading ? (
         <p className="text-[13px] text-[color:var(--ink-4)] py-8 text-center">読み込み中...</p>
-      ) : (
+      ) : !loadError && currentResult?.data ? (
         <DataTable paginated stickyActions>
           <THead>
             <TR>
@@ -177,7 +185,7 @@ export default function ShopSessionsPage() {
             ))}
           </TBody>
         </DataTable>
-      )}
+      ) : null}
     </PageContainer>
   );
 }

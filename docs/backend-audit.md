@@ -163,3 +163,15 @@ QR検証・残高計算・台帳時刻をプレイヤー行のロック取得後
 閏日の店舗時間帯での期間クリップ、休憩除外、複数レート、認可先行、既存の件数上限を単体で検証する。隔離DBの実データを使用するブラウザテストは、未入力・逆転、実集計300 PHP、503と再試行、遅延応答、横幅を確認する。スキーマ・請求計算式・書き込み処理の変更はない。最終結果、2回のレビュー、CI、本番確認はPRへ記録する。全体監査と運用検証は継続対象。
 
 参考: [OWASP Input Validation](https://cheatsheetseries.owasp.org/cheatsheets/Input_Validation_Cheat_Sheet.html)、[React useEffect](https://react.dev/reference/react/useEffect)、[MDN date input](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/input/date)。
+
+## 店舗の稼働履歴APIと期間切替時の一覧（PR #168後）
+
+基準main: `c82d7a4e8b4ae0b7b3e6c34db51115d438deaf25`。本番の読み取り検証で、不正日付・ステータス指定が200を返して検索条件を無視し、逆転期間も空結果を返すことを確認した。画面では503時に空の表が残り、古い期間の応答が新しい条件の一覧を上書きすることを隔離DBのブラウザ検証2件で再現。単体21件中14件が修正前に失敗した（入力拒否13件、キャッシュ指定1件）。認可越境や書き込み不整合を再現したという意味ではない。
+
+認可後、指定された日付の実在性と順序、ステータスの許可値、同一条件の重複を検証し、不正値はDB照会前に400を返す。未指定の片側境界・全条件なしの一覧・同日指定は維持する。履歴の表示と検索は従来どおり日本時間で統一する。正常な応答にもprivate, no-storeを指定する。画面は認証済み利用者・店舗・検索条件・再試行に結果を結び付け、古い応答を破棄する。取得中と障害時には表を隠す。件数・上限100件・店舗認可・稼働状態の更新処理は変更しない。
+
+単体は不正日付・条件重複・認可先行・店舗スコープ・片側境界・閏日・件数上限設定・DB障害の秘匿を確認する。ブラウザは隔離DBに閏日の日本時間00:00直前・ちょうど・翌日00:00直前・ちょうどのセッションを置き、2件だけを抽出すること、503からの再試行、遅延応答、入力欄とボタンの重なりを確認する。履歴ページのHooksチェックもCI対象に追加。最終レビュー・検証・本番反映はPRへ記録する。全体の状態遷移・外部ストレージ・運用検証は引き続き監査対象。
+
+参考: [OWASP Input Validation](https://cheatsheetseries.owasp.org/cheatsheets/Input_Validation_Cheat_Sheet.html)、[React useEffect](https://react.dev/reference/react/useEffect)、[Playwright Network](https://playwright.dev/docs/network)。
+
+追加の表示検証では、WebKitでscrollIntoViewIfNeeded後の中心座標検査が2回失敗した。通常クリックの操作可能性を確認するtrial clickと、その後の座標検査・実クリックでは再試行と詳細遷移が成功した。スクロール待ち時間だけが原因とは断定しない。テストは実クリックの操作可能性確認、中心点を覆う要素がないこと、実際の再試行・詳細ページ遷移を組み合わせる。初回失敗を成功扱いに置き換えず、最終の各ブラウザ結果をPRに記録する。

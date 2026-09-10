@@ -5,6 +5,7 @@ const shopHookPages = [
   "src/app/(shop)/shop/point-approvals/page.tsx",
   "src/app/(shop)/shop/players/page.tsx",
   "src/app/(shop)/shop/billing/page.tsx",
+  "src/app/(shop)/shop/sessions/page.tsx",
 ]
 
 export default [
