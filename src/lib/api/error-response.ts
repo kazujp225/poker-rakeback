@@ -7,7 +7,7 @@ import { apiErrorStatus } from "@/lib/api/error-status";
  * 空配列を200で返すと、権限バグやDB障害が「申請ゼロ」に見えて
  * 承認漏れに直結し、運用上まったく検知できない。
  */
-export function apiErrorResponse(scope: string, error: unknown) {
+export function apiErrorResponse(scope: string, error: unknown, fallback = "データの取得に失敗しました") {
   const status = apiErrorStatus(error);
   if (status === 500) {
     console.error(`[${scope}]`, error);
@@ -17,6 +17,6 @@ export function apiErrorResponse(scope: string, error: unknown) {
       ? "ログインが必要です"
       : status === 403
         ? "この操作を行う権限がありません"
-        : "データの取得に失敗しました";
-  return NextResponse.json({ error: message }, { status });
+        : fallback;
+  return NextResponse.json({ error: message }, { status, headers: { "Cache-Control": "private, no-store" } });
 }

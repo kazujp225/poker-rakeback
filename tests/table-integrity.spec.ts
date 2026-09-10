@@ -51,6 +51,17 @@ for (const role of ["admin", "shop"] as const) {
     await edit.getByRole("button", { name: "保存", exact: true }).click()
     await expect(page.getByText("使用中の席があるため席数を減らせません。先に席を移動するかセッションを終了してください。", { exact: true })).toBeVisible()
     await expect(edit).toBeVisible()
+    await expect(edit.getByRole("alert")).toBeVisible()
+    const save = edit.getByRole("button", { name: "保存", exact: true })
+    expect(await save.evaluate(button => {
+      const bounds = button.getBoundingClientRect()
+      return button.contains(document.elementFromPoint(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2))
+    })).toBe(true)
+    const overlapsSave = await page.getByRole("region", { name: "通知", exact: true }).evaluate((region, bounds) => {
+      const notice = region.getBoundingClientRect()
+      return notice.left < bounds.right && notice.right > bounds.left && notice.top < bounds.bottom && notice.bottom > bounds.top
+    }, await save.evaluate(button => button.getBoundingClientRect().toJSON()))
+    expect(overlapsSave).toBe(false)
     const [unchanged] = await queryE2eDatabase<{ seatCount: number }>('SELECT "seatCount" FROM poker_tables WHERE id = $1', [table.id])
     expect(unchanged.seatCount).toBe(3)
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true)
