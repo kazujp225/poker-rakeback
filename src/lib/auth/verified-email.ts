@@ -1,6 +1,6 @@
 import { getSupabaseAdmin } from "@/lib/supabase-storage"
 
-/** 登録・再設定・サインインで同じメール所有証明を要求する。 */
+/** 登録・再設定で同じメール所有証明を要求する。 */
 export async function verifiedEmailForAuth(accessToken: string): Promise<string | null> {
   const supabase = getSupabaseAdmin()
   const [{ data, error }, { data: verified, error: claimsError }] = await Promise.all([

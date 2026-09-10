@@ -44,7 +44,7 @@ vi.mock("@/lib/auth/password-attempt", () => ({
 }))
 
 type CredentialsAuthorize = (
-  credentials: { email?: string; password?: string; token?: string },
+  credentials: { email?: string; password?: string; token?: string; loginTicket?: string },
   request?: Request,
 ) => Promise<unknown>
 
@@ -65,6 +65,7 @@ async function loadAuthorize(
 ): Promise<CredentialsAuthorize> {
   vi.resetModules()
   vi.unstubAllEnvs()
+  vi.stubEnv("AUTH_SECRET", "test-credentials-secret-32-bytes")
   vi.stubEnv("NODE_ENV", nodeEnv)
   vi.stubEnv("ALLOW_DEMO_AUTH", allowDemoAuth ?? "")
   if (allowDemoAuth === undefined) delete process.env.ALLOW_DEMO_AUTH
@@ -428,19 +429,17 @@ describe("Credentials verified email token sign-in", () => {
       app_metadata: { provider: "email", providers: ["email", "google"] },
     } }, error: null })
     dbMock.player.findUnique.mockResolvedValue({
-      id: "member-1", email: "member@example.com", screenName: "Member", status: "active",
+      id: "member-1", email: "member@example.com", screenName: "Member", status: "active", passwordHash: "stored-hash",
     })
   }
 
   test.each(["otp", "magiclink", "recovery", "email/signup", "password"])(
-    "verified %s email token signs in an existing player", async (method) => {
+    "外部で検証済みの%s tokenだけではアプリに再ログインできない", async (method) => {
       const authorize = await loadAuthorize("production")
       verifiedUser()
       getClaimsMock.mockResolvedValue({ data: { claims: { sub: "supabase-user", amr: [{ method }] } }, error: null })
-      await expect(authorize({ token: "verified-token" })).resolves.toEqual({
-        id: "member-1", email: "member@example.com", name: "Member", role: "player",
-      })
-      expect(getClaimsMock).toHaveBeenCalledWith("verified-token")
+      await expect(authorize({ token: "verified-token" })).resolves.toBeNull()
+      expect(getClaimsMock).not.toHaveBeenCalled()
       expect(dbMock.player.create).not.toHaveBeenCalled()
     },
   )
@@ -476,5 +475,43 @@ describe("Credentials verified email token sign-in", () => {
     dbMock.player.findUnique.mockResolvedValue(null)
     await expect(authorize({ token: "verified-token" })).resolves.toBeNull()
     expect(dbMock.player.create).not.toHaveBeenCalled()
+  })
+})
+
+describe("Credentials email login ticket", () => {
+  test("完了時のチケットでだけログインし、認証情報が変わったら拒否する", async () => {
+    const authorize = await loadAuthorize("production")
+    const { createEmailLoginTicket } = await import("./email-login-ticket")
+    const player = { id: "ticket-player", email: "ticket@example.invalid", screenName: "Ticket Player", status: "active", passwordHash: "original-hash" }
+    dbMock.player.findUnique.mockResolvedValue(player)
+    const loginTicket = createEmailLoginTicket(player)
+    await expect(authorize({ loginTicket })).resolves.toMatchObject({ id: player.id, role: "player", credentialVersion: expect.stringMatching(/^[a-f0-9]{64}$/) })
+    expect(getUserMock).not.toHaveBeenCalled()
+    dbMock.player.findUnique.mockResolvedValue({ ...player, passwordHash: "reset-hash" })
+    await expect(authorize({ loginTicket })).resolves.toBeNull()
+    await expect(authorize({ loginTicket: createEmailLoginTicket({ ...player, passwordHash: "reset-hash" }) })).resolves.toMatchObject({ id: player.id })
+  })
+
+  test("改ざん・期限切れのチケットをDBより前に拒否する", async () => {
+    const authorize = await loadAuthorize("production")
+    const { createEmailLoginTicket } = await import("./email-login-ticket")
+    const loginTicket = createEmailLoginTicket({ id: "ticket-player", passwordHash: "original-hash" })
+    for (const invalid of ["", "x".repeat(1025), "untrusted.token", loginTicket + ".extra", loginTicket.slice(0, -1) + (loginTicket.endsWith("a") ? "b" : "a")]) {
+      await expect(authorize({ loginTicket: invalid })).resolves.toBeNull()
+    }
+    vi.useFakeTimers()
+    try {
+      vi.setSystemTime(Date.now() + 60_001)
+      await expect(authorize({ loginTicket })).resolves.toBeNull()
+    } finally { vi.useRealTimers() }
+    expect(dbMock.player.findUnique).not.toHaveBeenCalled()
+  })
+
+  test.each(["missing", "suspended", "demo"])("%sプレイヤーへチケットでログインできない", async state => {
+    const authorize = await loadAuthorize("production")
+    const { createEmailLoginTicket } = await import("./email-login-ticket")
+    const player = { id: state === "demo" ? "p-taro" : "ticket-player", passwordHash: "original-hash", email: "ticket@example.invalid", screenName: "Ticket", status: state === "suspended" ? "suspended" : "active" }
+    dbMock.player.findUnique.mockResolvedValue(state === "missing" ? null : player)
+    await expect(authorize({ loginTicket: createEmailLoginTicket(player) })).resolves.toBeNull()
   })
 })

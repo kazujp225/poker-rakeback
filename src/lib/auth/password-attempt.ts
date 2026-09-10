@@ -1,3 +1,4 @@
+import { createCredentialVersion } from "./credential-version"
 import { isIP } from "node:net"
 import { CredentialsSignin } from "@auth/core/errors"
 import type { Role } from "@/lib/types/role"
@@ -21,6 +22,7 @@ type LoginIdentity = {
 }
 
 type SessionIdentity = {
+  credentialVersion: string
   id: string
   email: string
   name: string
@@ -95,6 +97,7 @@ function toSessionIdentity(identity: LoginIdentity): SessionIdentity {
       name: identity.name,
       role: identity.role,
       scopeId: identity.scopeId ?? undefined,
+      credentialVersion: createCredentialVersion(identity),
     }
   }
 
@@ -103,6 +106,7 @@ function toSessionIdentity(identity: LoginIdentity): SessionIdentity {
     email: identity.email,
     name: identity.name,
     role: identity.role,
+    credentialVersion: createCredentialVersion(identity),
   }
 }
 

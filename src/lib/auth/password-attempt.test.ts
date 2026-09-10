@@ -1,10 +1,12 @@
 import { CredentialsSignin } from "@auth/core/errors"
-import { afterEach, describe, expect, test, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest"
 import {
   LoginRateLimitError,
   authenticatePasswordAttempt,
   parseTrustedClientIp,
 } from "./password-attempt"
+
+beforeEach(() => vi.stubEnv("AUTH_SECRET", "test-password-attempt-secret-32-bytes"))
 
 type PasswordAttemptDatabase = Parameters<
   typeof authenticatePasswordAttempt
@@ -399,7 +401,7 @@ describe("bounded password verification", () => {
     const { database, update } = createDatabase({ identities: [row] })
     const comparePassword = vi.fn(async (_password: string, _hash: string) => true)
 
-    await expect(authenticate(database, comparePassword)).resolves.toEqual(expected)
+    await expect(authenticate(database, comparePassword)).resolves.toEqual({ ...expected, credentialVersion: expect.stringMatching(/^[a-f0-9]{64}$/) })
 
     expect(comparePassword).toHaveBeenCalledOnce()
     expect(comparePassword).toHaveBeenCalledWith("password", passwordHash)

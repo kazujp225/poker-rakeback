@@ -2,6 +2,7 @@
 
 import { z } from "zod"
 import { signIn } from "@/lib/auth"
+import { createEmailLoginTicket } from "@/lib/auth/email-login-ticket"
 import { comparePassword, hashPassword } from "@/lib/auth/native-bcrypt"
 import { resolveAuthOrigin } from "@/lib/auth-origin"
 import {
@@ -23,7 +24,7 @@ import {
 // ---------------------------------------------------------------------------
 
 type ActionResult =
-  | { success: true }
+  | { success: true; loginTicket?: string }
   | { success: false; error: string; fieldErrors?: Record<string, string> }
 
 type EmailActionResult =
@@ -177,7 +178,7 @@ export async function completePlayerSignup(
 
   try {
     const email = await verifiedEmailFromAccessToken(parsed.data.accessToken)
-    await db.$transaction(async (tx) => {
+    const loginTicket = await db.$transaction(async (tx) => {
       const attempt = await tx.authEmailAttempt.findFirst({
         where: {
           id: parsed.data.attemptId,
@@ -200,7 +201,7 @@ export async function completePlayerSignup(
       const existing = await tx.player.findUnique({ where: { email } })
       if (existing) throw new AppError("このメールアドレスは既に登録されています")
 
-      await tx.player.create({
+      const player = await tx.player.create({
         data: {
           email,
           passwordHash: attempt.passwordHash,
@@ -211,8 +212,9 @@ export async function completePlayerSignup(
           registrationStage: "tier1",
         },
       })
+      return createEmailLoginTicket({ id: player.id, passwordHash: attempt.passwordHash })
     })
-    return { success: true }
+    return { success: true, loginTicket }
   } catch (error) {
     console.error("[complete-player-signup]", error)
     return {
@@ -286,7 +288,7 @@ export async function resetPlayerPasswordWithEmail(
   try {
     const email = await verifiedEmailFromAccessToken(parsed.data.accessToken)
     const passwordHash = await hashPassword(parsed.data.newPassword, 12)
-    await db.$transaction(async (tx) => {
+    const loginTicket = await db.$transaction(async (tx) => {
       const attempt = await tx.authEmailAttempt.findFirst({
         where: {
           id: parsed.data.attemptId,
@@ -313,8 +315,9 @@ export async function resetPlayerPasswordWithEmail(
         where: { id: player.id },
         data: { passwordHash },
       })
+      return createEmailLoginTicket({ id: player.id, passwordHash })
     })
-    return { success: true }
+    return { success: true, loginTicket }
   } catch (error) {
     console.error("[reset-player-password]", error)
     return {

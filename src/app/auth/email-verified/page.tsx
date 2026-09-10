@@ -58,10 +58,10 @@ function EmailVerifiedContent() {
       if (cancelled) return;
       if (result.success) {
         setState("signup_done");
-        // メール認証完了と同時に、検証済みトークンでパスワードレス・サインインし
+        // メール認証完了と同時に、登録成功時の短時間チケットでサインインし
         // そのままログイン状態でオンボーディングへ遷移する。
         try {
-          await signIn("credentials", { token, redirect: false });
+          if (result.loginTicket) await signIn("credentials", { loginTicket: result.loginTicket, redirect: false });
         } catch {
           // セッション発行に失敗しても登録自体は完了している。ログイン画面へ誘導。
         }
@@ -79,7 +79,6 @@ function EmailVerifiedContent() {
     event.preventDefault();
     setError("");
     setSaving(true);
-    const tokenForLogin = accessToken;
     const result = await resetPlayerPasswordWithEmail({
       accessToken,
       attemptId,
@@ -95,9 +94,9 @@ function EmailVerifiedContent() {
     setNewPassword("");
     setConfirmation("");
     setState("reset_done");
-    // 再設定完了と同時に、検証済みトークンでそのままログイン状態にして遷移する。
+    // 再設定完了と同時に、再設定成功時の短時間チケットでログインして遷移する。
     try {
-      await signIn("credentials", { token: tokenForLogin, redirect: false });
+      if (result.loginTicket) await signIn("credentials", { loginTicket: result.loginTicket, redirect: false });
     } catch {
       // セッション発行に失敗しても再設定は完了している。ログイン画面へ誘導。
     }

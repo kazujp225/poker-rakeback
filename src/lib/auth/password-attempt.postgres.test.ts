@@ -1,4 +1,4 @@
-import { afterAll, describe, expect, test } from "vitest"
+import { afterAll, beforeAll, describe, expect, test, vi } from "vitest"
 import { PrismaPg } from "@prisma/adapter-pg"
 import { PrismaClient } from "@/generated/prisma/client"
 import {
@@ -33,7 +33,10 @@ function getClient() {
   return client
 }
 
+beforeAll(() => vi.stubEnv("AUTH_SECRET", "test-password-attempt-postgres-secret-32-bytes"))
+
 afterAll(async () => {
+  vi.unstubAllEnvs()
   await client?.$disconnect()
 })
 
