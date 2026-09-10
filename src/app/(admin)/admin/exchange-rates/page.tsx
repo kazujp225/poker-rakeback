@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMockStore } from "@/lib/mock-store/provider";
 import { PageContainer, PageHeader, SectionHeader } from "@/components/ui/page";
 import { Card } from "@/components/ui/card";
@@ -28,36 +28,40 @@ export default function AdminExchangeRatesPage() {
   const [rates, setRates] = useState<RateWithCountry[]>([]);
   const [countries, setCountries] = useState<Country[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
+  const loadVersion = useRef(0);
 
   const [addOpen, setAddOpen] = useState(false);
   const [countryId, setCountryId] = useState<string>("");
   const [rate, setRate] = useState<number>(1);
 
-  async function loadData() {
+  const loadData = useCallback(async () => {
+    const version = ++loadVersion.current;
     setIsLoading(true);
+    setLoadError(null);
     try {
       const [rateData, countryData] = await Promise.all([
         getExchangeRates(),
         getCountries(),
       ]);
+      if (version !== loadVersion.current) return;
       setRates(rateData);
       setCountries(countryData);
-      
-      if (countryData.length > 0) {
-        setCountryId((prev) => prev || countryData[0].id);
-      }
-    } catch (e) {
-      toast("データの読み込みに失敗しました", "danger");
+      setCountryId((prev) => countryData.some((country) => country.id === prev)
+        ? prev : (countryData[0]?.id ?? ""));
+    } catch {
+      if (version === loadVersion.current) setLoadError("データの読み込みに失敗しました");
     } finally {
-      setIsLoading(false);
+      if (version === loadVersion.current) setIsLoading(false);
     }
-  }
+  }, []);
 
   useEffect(() => {
     if (!isAdmin) return;
-    loadData();
-  }, [isAdmin]);
+    void loadData();
+    return () => { loadVersion.current += 1; };
+  }, [isAdmin, loadData]);
 
   const activeCountries = useMemo(() => {
     return countries.filter((c) => c.status === "active");
@@ -75,6 +79,7 @@ export default function AdminExchangeRatesPage() {
   if (!isAdmin) return null;
 
   async function submitNewRate() {
+    if (isLoading || loadError || isProcessing) return;
     if (!countryId) return;
     const country = countries.find((c) => c.id === countryId);
     if (!country) return;
@@ -108,12 +113,21 @@ export default function AdminExchangeRatesPage() {
       <PageHeader
         title="換算レート管理"
         description="国別の地域通貨→円建てポイントの換算レートを管理します"
-        actions={<Button onClick={() => setAddOpen(true)} disabled={isLoading || isProcessing}>＋ 新規レート設定</Button>}
+        actions={<Button onClick={() => setAddOpen(true)} disabled={isLoading || !!loadError || isProcessing || activeCountries.length === 0}>＋ 新規レート設定</Button>}
       />
 
+      {loadError ? (
+        <Card role="alert">
+          <p className="text-[14px] text-[color:var(--ink-2)]">{loadError}</p>
+          <Button className="mt-3" onClick={() => void loadData()} disabled={isLoading || isProcessing}>再試行</Button>
+        </Card>
+      ) : (
+      <>
       <SectionHeader title="現行レート" />
       {isLoading ? (
         <p className="text-[13px] text-[color:var(--ink-4)] py-8 text-center">読み込み中...</p>
+      ) : activeCountries.length === 0 ? (
+        <p className="text-[13px] text-[color:var(--ink-4)] py-8 text-center">有効な国がありません。国・ルーム管理で国を追加してください。</p>
       ) : (
         <div className="grid gap-3 md:grid-cols-3 mb-8">
           {currentRates.map(({ country, rate }) => (
@@ -183,6 +197,8 @@ export default function AdminExchangeRatesPage() {
           )}
         </TBody>
       </DataTable>
+      </>
+      )}
 
       <Modal
         open={addOpen}
