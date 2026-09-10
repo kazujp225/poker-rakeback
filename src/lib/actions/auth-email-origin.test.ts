@@ -5,6 +5,8 @@ const hashMock = vi.hoisted(() => vi.fn())
 const signInWithOtpMock = vi.hoisted(() => vi.fn())
 const getSupabaseAdminMock = vi.hoisted(() => vi.fn())
 const dbMock = vi.hoisted(() => ({
+  $transaction: vi.fn(),
+  $executeRaw: vi.fn(),
   player: {
     findUnique: vi.fn(),
     findFirst: vi.fn(),
@@ -12,6 +14,7 @@ const dbMock = vi.hoisted(() => ({
   authEmailAttempt: {
     count: vi.fn(),
     create: vi.fn(),
+    update: vi.fn(),
     delete: vi.fn(),
   },
 }))
@@ -65,6 +68,9 @@ beforeEach(() => {
     }),
   )
   hashMock.mockResolvedValue("password-hash")
+  dbMock.$transaction.mockImplementation(callback => callback(dbMock))
+  dbMock.$executeRaw.mockResolvedValue(1)
+  dbMock.authEmailAttempt.update.mockResolvedValue({})
   dbMock.player.findUnique.mockResolvedValue(null)
   dbMock.player.findFirst.mockResolvedValue({ id: "player-1" })
   dbMock.authEmailAttempt.count.mockResolvedValue(0)
