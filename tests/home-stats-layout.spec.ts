@@ -15,13 +15,12 @@ for (const balance of [5_000, 2_147_483_647]) {
     const errors: string[] = []
     await loginAsQaUser(page, e2eEmail(playerId))
     await page.waitForURL('**/player/home')
-    await page.waitForLoadState('networkidle')
+    await expect(page.locator('a[href="/player/points"] p').nth(1)).toHaveText(balance.toLocaleString('en-US'))
     page.on('pageerror', error => errors.push(error.message))
 
     for (const locale of ['ja','en']) {
       await page.evaluate(value => localStorage.setItem('locale',value),locale)
       await page.reload()
-      await page.waitForLoadState('networkidle')
       await expect(page.locator('html')).toHaveAttribute('lang',locale)
       const points = page.getByRole('link',{name: locale === 'ja' ? /保有ポイント/ : /^Points /})
       const schedule = page.getByRole('link',{name: locale === 'ja' ? /次回予定/ : /^Next Schedule /})
@@ -63,7 +62,15 @@ for (const balance of [5_000, 2_147_483_647]) {
         })).toBe(true)
         await card.click()
         await expect(page).toHaveURL(new RegExp(`${path}$`))
-        await page.waitForLoadState('networkidle')
+        // Wait for this destination's data, not unrelated background traffic.
+        if (path === '/player/availability') {
+          await expect(page.getByRole('heading', { level: 1, name: locale === 'ja' ? '訪問予定' : 'Availability.' })).toBeVisible()
+          await expect(page.getByRole('main').getByRole('alert')).toHaveCount(0)
+        }
+        if (path === '/player/session') {
+          await expect(page.locator('p').filter({ hasText: /^QA E2E Room$/ })).toHaveCount(12)
+          await expect(page.getByRole('main').getByRole('alert')).toHaveCount(0)
+        }
         if (path === '/player/points') {
           const total = page.getByText(/^(TOTAL BALANCE|合計残高)$/i).first().locator('..').locator('p').nth(2)
           await expect(total).toContainText(balance.toLocaleString('en-US'))
@@ -89,8 +96,8 @@ for (const balance of [5_000, 2_147_483_647]) {
           }
 
         }
-        await page.goto('/player/home')
-        await page.waitForLoadState('networkidle')
+        await page.locator('nav a[href="/player/home"]:visible').click()
+        await expect(page).toHaveURL(/\/player\/home$/)
         await expect(points.locator('p').nth(1)).toHaveText(balance.toLocaleString('en-US'))
       }
     }

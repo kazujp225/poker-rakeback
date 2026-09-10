@@ -40,7 +40,7 @@ export function Toaster() {
 
   useLayoutEffect(() => {
     if (viewport || toasts.length === 0) return;
-    const bars = [...document.querySelectorAll<HTMLElement>("[data-admin-bottom-nav], [data-app-bottom-bar]")];
+    let bars: HTMLElement[] = [];
     const updatePosition = () => {
       let inset = 16;
       for (const bar of bars) {
@@ -53,10 +53,22 @@ export function Toaster() {
     };
     // Include the player's changing session-status bar and safe-area padding.
     const observer = new ResizeObserver(updatePosition);
-    bars.forEach(bar => observer.observe(bar));
+    const syncBars = () => {
+      const next = [...document.querySelectorAll<HTMLElement>("[data-admin-bottom-nav], [data-app-bottom-bar]")];
+      if (next.length === bars.length && next.every((bar, index) => bar === bars[index])) return;
+      bars.filter(bar => !next.includes(bar)).forEach(bar => observer.unobserve(bar));
+      next.filter(bar => !bars.includes(bar)).forEach(bar => observer.observe(bar));
+      bars = next;
+      updatePosition();
+    };
+    // Auth gates can mount or replace the frame after a notification is shown.
+    const frameObserver = new MutationObserver(syncBars);
+    frameObserver.observe(document.body, { childList: true, subtree: true });
+    syncBars();
     window.addEventListener("resize", updatePosition);
     updatePosition();
     return () => {
+      frameObserver.disconnect();
       observer.disconnect();
       window.removeEventListener("resize", updatePosition);
     };

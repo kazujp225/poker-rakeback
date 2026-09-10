@@ -7,9 +7,14 @@ import { getPlayerPointsSummary, getPointHistory } from "@/lib/actions/points";
 import { INK, headingEn, DARK, ACCENT, PINK } from "@/lib/theme";
 import { StatusPill } from "@/components/ui/status-pill";
 import { LineContactCta } from "@/components/line-contact-cta";
+import { LoadErrorBanner } from "@/components/ui/load-error-banner";
 
 type PointsSummary = NonNullable<Awaited<ReturnType<typeof getPlayerPointsSummary>>>;
 type PointHistory = Awaited<ReturnType<typeof getPointHistory>>;
+type PointsLoad = { playerId: string; attempt: number } & (
+  | { status: "loading" | "error" }
+  | { status: "ready"; summary: PointsSummary; history: PointHistory }
+);
 
 function entryTypeLabel(entryType: string): string {
   const labels: Record<string, string> = {
@@ -142,37 +147,39 @@ function PointTypeCard({
 // ─── メインページ ─────────────────────────────────────────────────────────────
 export default function PointsPage() {
   const { data: sessionData, status } = useSession();
-  const [summary, setSummary] = useState<PointsSummary | null>(null);
-  const [history, setHistory] = useState<PointHistory>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const [load, setLoad] = useState<PointsLoad>({ playerId: "", attempt: 0, status: "loading" });
+  const [attempt, setAttempt] = useState(0);
 
   const playerId = sessionData?.user?.id ?? "";
+  const isPlayer = status === "authenticated" && sessionData?.user?.role === "player";
+  const hasCurrentResult = load.playerId === playerId && load.attempt === attempt;
 
   useEffect(() => {
-    if (status === "loading") return;
-    if (status !== "authenticated" || !playerId) {
-      setIsLoading(false);
-      return;
-    }
-    setIsLoading(true);
+    if (!isPlayer || !playerId) return;
+    let cancelled = false;
+    setLoad({ playerId, attempt, status: "loading" });
     Promise.all([
       getPlayerPointsSummary(playerId),
       getPointHistory(playerId, { limit: 30 }),
     ])
-      .then(([s, h]) => {
-        setSummary(s);
-        setHistory(h);
+      .then(([summary, history]) => {
+        if (!cancelled) setLoad({ playerId, attempt, status: "ready", summary, history });
       })
-      .finally(() => setIsLoading(false));
-  }, [status, playerId]);
+      .catch(() => {
+        if (!cancelled) setLoad({ playerId, attempt, status: "error" });
+      });
+    return () => { cancelled = true; };
+  }, [isPlayer, playerId, attempt]);
 
-  if (status === "loading" || isLoading) {
+  if (status === "loading" || (isPlayer && (!hasCurrentResult || load.status === "loading"))) {
     return (
       <div
         className="min-h-screen flex justify-center items-center py-10"
         style={{ background: "var(--canvas)", color: INK }}
       >
         <div
+          role="status"
+          aria-label="ポイント情報を取得中"
           className="animate-spin h-8 w-8 rounded-full border-4 border-t-transparent"
           style={{ borderColor: `${ACCENT} transparent transparent transparent` }}
         />
@@ -198,7 +205,22 @@ export default function PointsPage() {
     );
   }
 
-  const balanceText = (summary?.currentBalance ?? 0).toLocaleString();
+  if (load.status !== "ready") {
+    return (
+      <div className="min-h-screen px-4 py-10" style={{ background: "var(--canvas)", color: INK }}>
+        <div className="mx-auto max-w-[640px]">
+          <h1 className="mb-6 text-[24px] font-black">ポイント</h1>
+          <LoadErrorBanner
+            message="ポイント情報を取得できませんでした。通信状態を確認して再試行してください。"
+            onRetry={() => setAttempt(value => value + 1)}
+          />
+        </div>
+      </div>
+    );
+  }
+
+  const { summary, history } = load;
+  const balanceText = summary.currentBalance.toLocaleString();
 
   return (
     <div className="min-h-screen" style={{ background: "var(--canvas)", color: INK }}>
