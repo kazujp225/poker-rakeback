@@ -301,7 +301,7 @@ function PlayerHeroActions({
     : null;
 
   return (
-    <div className="flex flex-col gap-4 py-5 lg:flex-row lg:items-center lg:justify-between">
+    <div className="flex flex-col flex-wrap gap-4 py-5 lg:flex-row lg:items-center lg:justify-between">
       <div className="flex flex-wrap gap-3">
         <Link
           href="/player/availability"
@@ -338,7 +338,7 @@ function PlayerHeroActions({
               minHeight: 98,
             }}
           >
-            <div className="grid grid-cols-3">
+            <div className="grid grid-cols-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_max-content]">
               {/* Next Schedule */}
               <Link
                 href="/player/availability"
@@ -413,7 +413,7 @@ function PlayerHeroActions({
               {/* Points */}
               <Link
                 href="/player/points"
-                className="border-l px-4 py-4 transition-colors duration-150 hover:bg-white/5 lg:px-5"
+                className="col-span-2 border-t px-4 py-4 transition-colors duration-150 hover:bg-white/5 sm:col-span-1 sm:border-t-0 sm:border-l lg:px-5"
                 style={{ borderColor: "rgba(255,255,255,0.08)" }}
               >
                 <p
@@ -426,7 +426,7 @@ function PlayerHeroActions({
                   {locale === "en" ? "Points" : "保有ポイント"}
                 </p>
                 <p
-                  className="mt-2 text-[26px] font-bold tabular-nums"
+                  className="mt-2 whitespace-nowrap text-[26px] font-bold tabular-nums"
                   style={{
                     color: pointsBalance != null && pointsBalance > 0 ? "var(--pb-gold, #f1c400)" : "#fff",
                     fontVariantNumeric: "tabular-nums",

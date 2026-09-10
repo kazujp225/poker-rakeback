@@ -461,96 +461,61 @@ export async function getPlayerPointsSummary(playerId: string) {
     throw new Error("このプレイヤー情報を閲覧する権限がありません")
   }
 
-  const [
-    balance,
-    pendingGrant,
-    pendingBonus,
-    earnedGrant,
-    earnedBonus,
-    latestExpiry,
-    promoAllocation,
-    activatedPromo,
-  ] = await Promise.all([
-    getPlayerBalance(playerId),
-    // 稼働ポイント審査中
-    db.pointLedgerEntry.aggregate({
-      where: { playerId, status: "pending", entryType: "grant" },
-      _sum: { pointsDelta: true },
-      _count: true,
-    }),
-    // ボーナスポイント審査中
-    db.pointLedgerEntry.aggregate({
-      where: { playerId, status: "pending", entryType: "grant_bonus" },
-      _sum: { pointsDelta: true },
-      _count: true,
-    }),
-    // 稼働ポイント承認済み累計
-    db.pointLedgerEntry.aggregate({
-      where: { playerId, status: { in: [...CONFIRMED_LEDGER_STATUSES] }, entryType: "grant" },
-      _sum: { pointsDelta: true },
-    }),
-    // ボーナスポイント承認済み累計
-    db.pointLedgerEntry.aggregate({
-      where: { playerId, status: { in: [...CONFIRMED_LEDGER_STATUSES] }, entryType: "grant_bonus" },
-      _sum: { pointsDelta: true },
-    }),
-    // 有効期限
-    db.pointLedgerEntry.findFirst({
-      // 却下済みやマイナス行の期限を表示しない。最も早く切れる期限を出す。
-      where: {
-        playerId,
-        status: { in: [...CONFIRMED_LEDGER_STATUSES] },
-        pointsDelta: { gt: 0 },
-        effectiveAt: { lte: new Date() },
-        expiresAt: { gt: new Date() },
-      },
-      orderBy: { expiresAt: "asc" },
-      select: { expiresAt: true },
-    }),
-    // プロモポイント（事前配布の残高）
-    db.unapprovedPointAllocation.aggregate({
-      where: { playerId, status: "active" },
-      _sum: { remainingPoints: true, totalPoints: true },
-      _count: true,
-    }),
-    // 条件達成後に台帳へ確定したプロモポイント
-    db.pointLedgerEntry.aggregate({
-      where: {
-        playerId,
-        status: { in: [...CONFIRMED_LEDGER_STATUSES] },
-        entryType: "point2_activate",
-      },
-      _sum: { pointsDelta: true },
-    }),
-  ])
+  return db.$transaction(async (tx) => {
+    // Keep every field on one database snapshot and one expiry boundary.
+    const asOf = new Date()
+    const detail = await calculatePlayerBalanceDetail(tx, playerId, asOf)
+    const [pendingGrant, pendingBonus, earnedGrant, earnedBonus, promoAllocation] = await Promise.all([
+      tx.pointLedgerEntry.aggregate({
+        where: { playerId, status: "pending", entryType: "grant" },
+        _sum: { pointsDelta: true },
+        _count: true,
+      }),
+      tx.pointLedgerEntry.aggregate({
+        where: { playerId, status: "pending", entryType: "grant_bonus" },
+        _sum: { pointsDelta: true },
+        _count: true,
+      }),
+      tx.pointLedgerEntry.aggregate({
+        where: { playerId, status: { in: [...CONFIRMED_LEDGER_STATUSES] }, entryType: "grant" },
+        _sum: { pointsDelta: true },
+      }),
+      tx.pointLedgerEntry.aggregate({
+        where: { playerId, status: { in: [...CONFIRMED_LEDGER_STATUSES] }, entryType: "grant_bonus" },
+        _sum: { pointsDelta: true },
+      }),
+      tx.unapprovedPointAllocation.aggregate({
+        where: { playerId, status: "active" },
+        _sum: { remainingPoints: true, totalPoints: true },
+        _count: true,
+      }),
+    ])
 
-  // 内訳は「使い切った過去のプロモ累計」ではなく、FIFO 消費後の
-  // バケット由来から算出する（内訳の合計は必ず総残高と一致する）。
-  const detail = await calculatePlayerBalanceDetail(db, playerId)
-  const promoBalance = detail.availableByOrigin.promo
-  const normalBalance = Math.max(0, detail.available - detail.debt - promoBalance)
+    const signedBalance = detail.available - detail.debt
+    const currentBalance = user.role === "player" ? Math.max(0, signedBalance) : signedBalance
+    // Debt offsets normal credits first, then promo credits. Preserve signed
+    // debt for admins; player-visible components remain non-negative.
+    const promoBalance = Math.min(detail.availableByOrigin.promo, Math.max(0, signedBalance))
+    const normalBalance = currentBalance - promoBalance
 
-  return {
-    currentBalance: balance,
-    // 通常ポイント vs プロモポイント
-    normalBalance,
-    promoBalance,
-    promoTotalAllocated: promoAllocation._sum.totalPoints ?? 0,
-    promoActiveCount: promoAllocation._count,
-    // 稼働ポイント（プレイ時間ベース）
-    pendingPlaytime: pendingGrant._sum.pointsDelta ?? 0,
-    pendingPlaytimeCount: pendingGrant._count,
-    earnedPlaytime: earnedGrant._sum.pointsDelta ?? 0,
-    // ボーナスポイント（キャンペーン達成）
-    pendingBonus: pendingBonus._sum.pointsDelta ?? 0,
-    pendingBonusCount: pendingBonus._count,
-    earnedBonus: earnedBonus._sum.pointsDelta ?? 0,
-    // 後方互換
-    pendingPoints: (pendingGrant._sum.pointsDelta ?? 0) + (pendingBonus._sum.pointsDelta ?? 0),
-    pendingCount: pendingGrant._count + pendingBonus._count,
-    totalEarned: (earnedGrant._sum.pointsDelta ?? 0) + (earnedBonus._sum.pointsDelta ?? 0),
-    expiresAt: latestExpiry?.expiresAt ?? null,
-  }
+    return {
+      currentBalance,
+      normalBalance,
+      promoBalance,
+      promoTotalAllocated: promoAllocation._sum.totalPoints ?? 0,
+      promoActiveCount: promoAllocation._count,
+      pendingPlaytime: pendingGrant._sum.pointsDelta ?? 0,
+      pendingPlaytimeCount: pendingGrant._count,
+      earnedPlaytime: earnedGrant._sum.pointsDelta ?? 0,
+      pendingBonus: pendingBonus._sum.pointsDelta ?? 0,
+      pendingBonusCount: pendingBonus._count,
+      earnedBonus: earnedBonus._sum.pointsDelta ?? 0,
+      pendingPoints: (pendingGrant._sum.pointsDelta ?? 0) + (pendingBonus._sum.pointsDelta ?? 0),
+      pendingCount: pendingGrant._count + pendingBonus._count,
+      totalEarned: (earnedGrant._sum.pointsDelta ?? 0) + (earnedBonus._sum.pointsDelta ?? 0),
+      expiresAt: signedBalance > 0 ? detail.nextExpiry : null,
+    }
+  }, { isolationLevel: "RepeatableRead" })
 }
 
 // ---------------------------------------------------------------------------
