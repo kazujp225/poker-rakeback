@@ -6,6 +6,7 @@ const lockPlayerBalanceMock = vi.hoisted(() => vi.fn())
 const calculatePlayerBalanceMock = vi.hoisted(() => vi.fn())
 
 const txMock = vi.hoisted(() => ({
+  $queryRaw: vi.fn(),
   admin: { findFirst: vi.fn() },
   country: { findMany: vi.fn() },
   player: { findFirst: vi.fn(), update: vi.fn() },
@@ -111,10 +112,20 @@ const achievementApplication = {
   },
 }
 
+function arrangeClosingSession() {
+  let closed = false
+  txMock.session.findUnique.mockImplementation(async () => closed
+    ? baseSession
+    : { ...baseSession, status: "active", endedAt: null })
+  txMock.session.updateMany.mockImplementation(async () => {
+    if (closed) return { count: 0 }
+    closed = true
+    return { count: 1 }
+  })
+}
+
 function arrangeAchievementEnd(existing?: Record<string, unknown>) {
-  txMock.session.findUnique
-    .mockResolvedValueOnce({ ...baseSession, status: "active" })
-    .mockResolvedValueOnce(baseSession)
+  arrangeClosingSession()
   txMock.rateOption.findFirst.mockResolvedValue({
     id: "rate-1",
     label: "1/2",
@@ -255,9 +266,7 @@ describe("I-08 achievement reward identity", () => {
     )
     txMock.admin.findFirst.mockResolvedValue({ id: admin.id })
     txMock.session.updateMany.mockResolvedValue({ count: 1 })
-    txMock.session.findUnique
-      .mockResolvedValueOnce({ ...baseSession, status: "active" })
-      .mockResolvedValueOnce(baseSession)
+    arrangeClosingSession()
     txMock.unapprovedPointAllocation.findMany.mockResolvedValue([])
     txMock.promoApplication.findMany.mockResolvedValue([achievementApplication])
     txMock.session.findMany.mockResolvedValue([baseSession])
@@ -283,16 +292,12 @@ describe("I-08 achievement reward identity", () => {
     txMock.pointLedgerEntry.findUnique.mockImplementation(async ({ where }) =>
       rows.get(where.idempotencyKey),
     )
-    txMock.session.findUnique
-      .mockResolvedValueOnce({ ...baseSession, status: "active" })
-      .mockResolvedValueOnce(baseSession)
+    arrangeClosingSession()
 
     await endSession("session-1")
 
     activeApplication = { ...achievementApplication, id: "application-2" }
-    txMock.session.findUnique
-      .mockResolvedValueOnce({ ...baseSession, status: "active" })
-      .mockResolvedValueOnce(baseSession)
+    arrangeClosingSession()
     await endSession("session-1")
 
     expect([...rows.keys()]).toEqual([
