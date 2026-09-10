@@ -23,7 +23,8 @@ export default function RootLayout({
   return (
     <html lang="ja" suppressHydrationWarning>
       <head>
-        <style>{`html[data-i18n-pending]:not([data-i18n-pending="ja"]) body{visibility:hidden}`}</style>
+        {/* 初回だけ翻訳前の表示を隠し、言語切替の通信待機中は既存画面を操作可能に保つ。 */}
+        <style>{`html[data-i18n-pending]:not([data-i18n-pending="ja"]):not([data-i18n-locale]) body{visibility:hidden}`}</style>
         <script dangerouslySetInnerHTML={{ __html: restoreLocaleBeforePaint }} />
         {/* 保存済みの配色を描画前に反映して、ダーク→ライトのちらつきを防ぐ */}
         <script dangerouslySetInnerHTML={{ __html: RESTORE_THEME_BEFORE_PAINT }} />

@@ -33,6 +33,7 @@ type MockStoreContextValue = {
   setState: (updater: (prev: MockState) => MockState) => void;
   resetAll: () => void;
   signInAs: (auth: AuthState) => void;
+  prepareForNavigation: () => void;
 };
 
 type BackgroundSyncTask = () => Promise<unknown>;
@@ -131,9 +132,12 @@ function saveToStorage(state: MockState) {
 export function MockStoreProvider({ children }: { children: React.ReactNode }) {
   // SSRとのhydrationズレを防ぐため、初期はseedで同じ値にする
   const [state, setStateRaw] = useState<MockState>(() => freshState());
+  const [syncEpoch, setSyncEpoch] = useState(0);
   const generationRef = useRef(0);
   const principalRef = useRef<Principal | null>(null);
   const persistenceReadyRef = useRef(false);
+  const syncControllerRef = useRef<AbortController | null>(null);
+  const navigationPendingRef = useRef(false);
 
   // Sync NextAuth session → mock store auth + fetch real data from DB
   const { data: session, status } = useSession();
@@ -153,7 +157,26 @@ export function MockStoreProvider({ children }: { children: React.ReactNode }) {
     if (typeof window !== "undefined") window.localStorage.removeItem(STORAGE_KEY);
   }, []);
 
+  const prepareForNavigation = useCallback(() => {
+    navigationPendingRef.current = true;
+    generationRef.current += 1;
+    persistenceReadyRef.current = false;
+    syncControllerRef.current?.abort();
+    syncControllerRef.current = null;
+  }, []);
+
   useEffect(() => {
+    const resumeRestoredDocument = (event: PageTransitionEvent) => {
+      if (!event.persisted || !navigationPendingRef.current) return;
+      navigationPendingRef.current = false;
+      setSyncEpoch((epoch) => epoch + 1);
+    };
+    window.addEventListener("pageshow", resumeRestoredDocument);
+    return () => window.removeEventListener("pageshow", resumeRestoredDocument);
+  }, []);
+
+  useEffect(() => {
+    if (navigationPendingRef.current) return;
     if (status === "loading") {
       generationRef.current += 1;
       persistenceReadyRef.current = false;
@@ -194,6 +217,7 @@ export function MockStoreProvider({ children }: { children: React.ReactNode }) {
 
     const role = principal.role;
     const controller = new AbortController();
+    syncControllerRef.current = controller;
 
     // Set auth state immediately
     commit((prev) => ({ ...prev, auth: principal }));
@@ -517,6 +541,7 @@ export function MockStoreProvider({ children }: { children: React.ReactNode }) {
     }
     return () => {
       controller.abort();
+      if (syncControllerRef.current === controller) syncControllerRef.current = null;
       if (generationRef.current !== generation) return;
       generationRef.current += 1;
       persistenceReadyRef.current = false;
@@ -524,6 +549,7 @@ export function MockStoreProvider({ children }: { children: React.ReactNode }) {
     };
   }, [
     eraseLocalState,
+    syncEpoch,
     status,
     user?.email,
     user?.id,
@@ -574,8 +600,8 @@ export function MockStoreProvider({ children }: { children: React.ReactNode }) {
     : freshState();
 
   const value = useMemo(
-    () => ({ state: visibleState, setState, resetAll, signInAs }),
-    [visibleState, setState, resetAll, signInAs]
+    () => ({ state: visibleState, setState, resetAll, signInAs, prepareForNavigation }),
+    [visibleState, setState, resetAll, signInAs, prepareForNavigation]
   );
 
   return <MockStoreContext.Provider value={value}>{children}</MockStoreContext.Provider>;

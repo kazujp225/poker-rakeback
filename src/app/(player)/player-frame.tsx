@@ -153,7 +153,7 @@ export function PlayerFrame({ children }: { children: React.ReactNode }) {
             <button
               type="button"
               onClick={signOut}
-              className="rounded-full border px-3 py-1.5 text-[10px] font-black tracking-[0.08em] transition-colors hover:bg-[color:rgba(var(--overlay-rgb),0.06)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--accent)]"
+              className="rounded-full border px-3 py-1.5 text-[10px] font-black tracking-[0.08em] hover:bg-[color:rgba(var(--overlay-rgb),0.06)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--accent)]"
               style={{ borderColor: "rgba(var(--overlay-rgb),0.18)", color: INK }}
             >
               {t("logout")}

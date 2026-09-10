@@ -6,9 +6,11 @@ import type { AuthState, MockState } from "./types"
 
 type Effect = () => void | (() => void)
 type EffectRecord = { deps?: readonly unknown[]; cleanup?: () => void }
+type FakeWindowEvent = { key: string | null; newValue: string | null; persisted?: boolean }
 type StoreValue = {
   state: MockState
   resetAll: () => void
+  prepareForNavigation: () => void
 }
 
 const hookHarness = vi.hoisted(() => {
@@ -155,20 +157,28 @@ class FakeWindow {
   readonly getItem = vi.fn((key: string) => this.values.get(key) ?? null)
   readonly setItem = vi.fn((key: string, value: string) => this.values.set(key, value))
   readonly removeItem = vi.fn((key: string) => this.values.delete(key))
-  private readonly storageListeners = new Set<(event: { key: string | null; newValue: string | null }) => void>()
+  private readonly listeners = new Map<string, Set<(event: FakeWindowEvent) => void>>()
   readonly localStorage = {
     getItem: this.getItem,
     setItem: this.setItem,
     removeItem: this.removeItem,
   }
-  addEventListener(type: string, listener: (event: { key: string | null; newValue: string | null }) => void) {
-    if (type === "storage") this.storageListeners.add(listener)
+  addEventListener(type: string, listener: (event: FakeWindowEvent) => void) {
+    const listeners = this.listeners.get(type) ?? new Set()
+    listeners.add(listener)
+    this.listeners.set(type, listeners)
   }
-  removeEventListener(type: string, listener: (event: { key: string | null; newValue: string | null }) => void) {
-    if (type === "storage") this.storageListeners.delete(listener)
+  removeEventListener(type: string, listener: (event: FakeWindowEvent) => void) {
+    this.listeners.get(type)?.delete(listener)
   }
   dispatchStorage(key: string, newValue: string | null) {
-    for (const listener of this.storageListeners) listener({ key, newValue })
+    for (const listener of this.listeners.get("storage") ?? []) listener({ key, newValue })
+  }
+  dispatchPageShow(persisted: boolean) {
+    for (const listener of this.listeners.get("pageshow") ?? []) listener({ key: null, newValue: null, persisted })
+  }
+  listenerCount(type: string) {
+    return this.listeners.get(type)?.size ?? 0
   }
 }
 
@@ -767,5 +777,102 @@ describe("MockStoreProvider principal lifecycle", () => {
     const serialized = JSON.stringify(current)
     expect(serialized).not.toContain("obsolete@example.com")
     expect(current.auth).toEqual({ role: "player", playerId: "player-a" })
+  })
+})
+
+
+describe("MockStoreProvider document navigation", () => {
+  test("preparing navigation aborts in-flight reads before expected transport rejection", async () => {
+    const signals: AbortSignal[] = []
+    vi.mocked(fetch).mockImplementation((_input, init) => new Promise((_resolve, reject) => {
+      const signal = init!.signal!
+      signals.push(signal)
+      signal.addEventListener("abort", () => reject(new TypeError("Load failed")), { once: true })
+    }))
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {})
+    try {
+      session("player", "player-a")
+      await renderAndFlush()
+      expect(signals).toHaveLength(2)
+      renderProvider().prepareForNavigation()
+      expect(signals.every(signal => signal.aborted)).toBe(true)
+      await settleAsyncWork()
+      expect(errors).not.toHaveBeenCalled()
+    } finally {
+      hookHarness.reset()
+      await settle()
+      errors.mockRestore()
+    }
+  })
+
+  test("a late successful profile cannot update memory or storage after navigation starts", async () => {
+    const profile = deferred<Record<string, unknown>>()
+    getMyPlayerProfileMock.mockReturnValueOnce(profile.promise)
+    session("player", "player-a")
+    await renderAndFlush()
+    renderProvider().prepareForNavigation()
+    const writes = fakeWindow.setItem.mock.calls.length
+    profile.resolve({
+      id: "player-a", email: "late-navigation@example.invalid", realNameAlpha: "LATE",
+      dateOfBirth: "1990-01-01", screenName: "late", status: "active", registrationStage: "tier3", createdAt: new Date(),
+    })
+    await settleAsyncWork()
+    await renderAndFlush()
+    expect(JSON.stringify(renderProvider().state)).not.toContain("late-navigation@example.invalid")
+    expect(fakeWindow.setItem).toHaveBeenCalledTimes(writes)
+  })
+
+  test("queued synchronization stays paused until a persisted document is restored", async () => {
+    await renderAndFlush()
+    renderProvider().prepareForNavigation()
+    session("player", "player-a")
+    await renderAndFlush()
+    expect(fetch).not.toHaveBeenCalled()
+    fakeWindow.dispatchPageShow(false)
+    await renderAndFlush()
+    expect(fetch).not.toHaveBeenCalled()
+    fakeWindow.dispatchPageShow(true)
+    await renderAndFlush()
+    await settleAsyncWork()
+    expect(vi.mocked(fetch).mock.calls.map(([url]) => url)).toEqual([
+      "/api/player/bootstrap", "/api/player/bootstrap?section=profile",
+    ])
+    expect(renderProvider().state.auth).toEqual({ role: "player", playerId: "player-a" })
+    expect(fakeWindow.listenerCount("pageshow")).toBe(1)
+    hookHarness.reset()
+    expect(fakeWindow.listenerCount("pageshow")).toBe(0)
+  })
+
+  test("a restored document fetches again with a fresh non-aborted signal", async () => {
+    session("player", "player-a")
+    await renderAndFlush()
+    const firstSignal = vi.mocked(fetch).mock.calls[0][1]!.signal!
+    fakeWindow.dispatchPageShow(true)
+    await renderAndFlush()
+    expect(vi.mocked(fetch).mock.calls.filter(([url]) => url === "/api/player/bootstrap")).toHaveLength(1)
+    renderProvider().prepareForNavigation()
+    expect(firstSignal.aborted).toBe(true)
+    fakeWindow.dispatchPageShow(true)
+    await renderAndFlush()
+    await settleAsyncWork()
+    const bootstrapCalls = vi.mocked(fetch).mock.calls.filter(([url]) => url === "/api/player/bootstrap")
+    expect(bootstrapCalls).toHaveLength(2)
+    expect(bootstrapCalls[1][1]!.signal).not.toBe(firstSignal)
+    expect(bootstrapCalls[1][1]!.signal!.aborted).toBe(false)
+  })
+
+  test("ordinary transport failures still report both failed reads", async () => {
+    const failure = new TypeError("Load failed")
+    vi.mocked(fetch).mockRejectedValue(failure)
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {})
+    try {
+      session("player", "player-a")
+      await renderAndFlush()
+      await settleAsyncWork()
+      expect(errors).toHaveBeenCalledWith("[mock-store] background sync", failure)
+      expect(errors).toHaveBeenCalledWith("[mock-store] provider sync", failure)
+    } finally {
+      errors.mockRestore()
+    }
   })
 })

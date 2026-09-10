@@ -65,7 +65,7 @@ export default function LoginPage() {
 }
 
 function LoginPageInner() {
-  const { state, signInAs } = useMockStore();
+  const { state, signInAs, prepareForNavigation } = useMockStore();
   const router = useRouter();
   const searchParams = useSearchParams();
   const callbackUrl = searchParams.get("callbackUrl");
@@ -131,6 +131,8 @@ function LoginPageInner() {
     }
 
     const redirectTo = sanitizeSameOriginPath(callbackUrl) ?? ROLE_REDIRECT[sUser.role];
+    // WebKitはpagehideより先に旧ページのfetchを中断するため、遷移前に同期を停止する。
+    prepareForNavigation();
     toast(locale === "en" ? "Logged in successfully" : "ログインしました", "success");
     window.location.href = redirectTo;
   }
