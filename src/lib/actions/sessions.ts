@@ -26,7 +26,8 @@ import {
   MAX_SESSION_MINUTES,
   validateSessionSpan,
 } from "@/lib/sessions/session-span"
-import { userFacingMessage } from "@/lib/errors"
+import { lockRoomSeating } from "@/lib/sessions/seating-lock"
+import { AppError, userFacingMessage } from "@/lib/errors"
 
 type SessionActor = Awaited<ReturnType<typeof requireAuth>>
 
@@ -425,6 +426,7 @@ export async function startSession(
 
   try {
     const session = await db.$transaction(async (tx) => {
+      await lockRoomSeating(tx, roomId)
       const [activePlayer, activeAdmin] = await Promise.all([
         tx.player.findFirst({
           where: { id: playerId, status: "active" },
@@ -1262,13 +1264,16 @@ export async function changeSeat(
 
   try {
     await db.$transaction(async (tx) => {
-      const session = await tx.session.findUnique({ where: { id: sessionId } })
-      if (!session) throw new Error("セッションが見つかりません")
+      let session = await tx.session.findUnique({ where: { id: sessionId } })
+      if (!session) throw new AppError("セッションが見つかりません")
       await assertSessionAccess(tx, user, session)
+      await lockRoomSeating(tx, session.roomId)
+      session = await tx.session.findUnique({ where: { id: sessionId } })
+      if (!session) throw new AppError("セッションが見つかりません")
       // staffTransferSeat は on_break も許可しているため、共有関数側で条件を揃える。
       // 占有チェックと one_player_per_seat 制約は on_break も対象なので安全。
       if (!["active", "on_break"].includes(session.status)) {
-        throw new Error("終了済みのセッションです")
+        throw new AppError("終了済みのセッションです")
       }
 
       const table = await tx.pokerTable.findFirst({
@@ -1279,9 +1284,9 @@ export async function changeSeat(
           room: { status: "active" },
         },
       })
-      if (!table) throw new Error("選択したテーブルが見つかりません")
+      if (!table) throw new AppError("選択したテーブルが見つかりません")
       if (seatNo > table.seatCount) {
-        throw new Error("選択した席番号がテーブルの席数を超えています")
+        throw new AppError("選択した席番号がテーブルの席数を超えています")
       }
       const occupied = await tx.session.findFirst({
         where: {
@@ -1292,7 +1297,7 @@ export async function changeSeat(
         },
         select: { id: true },
       })
-      if (occupied) throw new Error("この席は別のプレイヤーが使用中です")
+      if (occupied) throw new AppError("この席は別のプレイヤーが使用中です")
 
       if (
         rateLabel !== undefined &&
@@ -1310,15 +1315,15 @@ export async function changeSeat(
           select: { id: true },
         })
         if (!rate) {
-          throw new Error("選択したレートが見つからないか、内容が変更されています")
+          throw new AppError("選択したレートが見つからないか、内容が変更されています")
         }
       }
 
       const isTransfer = tableId !== session.currentTableId
       const eventType = isTransfer ? "transfer" : "seat_change"
 
-      await tx.session.update({
-        where: { id: sessionId },
+      const updated = await tx.session.updateMany({
+        where: { id: sessionId, status: { in: ["active", "on_break"] } },
         data: {
           currentTableId: tableId,
           currentSeatNo: seatNo,
@@ -1327,6 +1332,8 @@ export async function changeSeat(
           ...(currencyCode !== undefined && { currentCurrencyCode: currencyCode }),
         },
       })
+
+      if (updated.count !== 1) throw new AppError("終了済みのセッションです")
 
       await tx.sessionEvent.create({
         data: {
@@ -1352,7 +1359,7 @@ export async function changeSeat(
       code: (e as { code?: string })?.code,
       message: e instanceof Error ? e.message : String(e),
     })
-    return { success: false, error: userFacingMessage(e, "席変更に失敗しました", { allowPlainError: true }) }
+    return { success: false, error: userFacingMessage(e, "席変更に失敗しました") }
   }
 }
 
@@ -1893,7 +1900,7 @@ export async function getTablesForRoom(roomId: string) {
 
 /**
  * 現場でテーブルの席数が増えた場合に、座席マップから1席追加する。
- * プレイヤーは利用可能店舗、店舗スタッフは自店舗のテーブルのみ操作可能。
+ * 管理者と、自店舗を担当する店舗スタッフのみ操作可能。
  */
 export async function addSeatToTable(
   tableId: string,
@@ -1925,22 +1932,30 @@ export async function addSeatToTable(
       return { success: false, error: "席を追加する権限がありません" }
     }
 
-    // 条件付き更新にして、同時操作があっても20席を超えないようにする。
-    const updated = await db.pokerTable.updateMany({
-      where: { id: table.id, status: "active", seatCount: { lt: 20 } },
-      data: { seatCount: { increment: 1 } },
-    })
-    if (updated.count === 0) {
-      return { success: false, error: "追加できる席数は最大20席です" }
-    }
+    return await db.$transaction(async (tx): Promise<ActionResult<{ seatCount: number }>> => {
+      await lockRoomSeating(tx, table.roomId)
+      const current = await tx.pokerTable.findFirst({
+        where: { id: table.id, roomId: table.roomId, status: "active" },
+        select: { id: true },
+      })
+      if (!current) return { success: false, error: "テーブルが見つかりません" }
+      // 条件付き更新にして、同時操作があっても20席を超えないようにする。
+      const updated = await tx.pokerTable.updateMany({
+        where: { id: table.id, roomId: table.roomId, status: "active", seatCount: { lt: 20 } },
+        data: { seatCount: { increment: 1 } },
+      })
+      if (updated.count === 0) {
+        return { success: false, error: "追加できる席数は最大20席です" }
+      }
 
-    const next = await db.pokerTable.findUnique({
-      where: { id: table.id },
-      select: { seatCount: true },
+      const next = await tx.pokerTable.findUniqueOrThrow({
+        where: { id: table.id },
+        select: { seatCount: true },
+      })
+      return { success: true, data: { seatCount: next.seatCount } }
     })
-    return { success: true, data: { seatCount: next?.seatCount ?? table.seatCount + 1 } }
   } catch (e) {
-    return { success: false, error: e instanceof Error ? e.message : "席の追加に失敗しました" }
+    return { success: false, error: userFacingMessage(e, "席の追加に失敗しました") }
   }
 }
 
@@ -1955,15 +1970,16 @@ export async function removeSeatFromTable(
 
   try {
     const seatCount = await db.$transaction(async (tx) => {
+      await lockRoomSeating(tx, staff.scopeId)
       const table = await tx.pokerTable.findFirst({
         where: { id: tableId, roomId: staff.scopeId, status: "active" },
         select: { id: true, seatCount: true },
       })
       if (!table) {
-        throw new Error("テーブルが見つかりません")
+        throw new AppError("テーブルが見つかりません")
       }
       if (table.seatCount <= 1) {
-        throw new Error("減らせる席数は最低1席までです")
+        throw new AppError("減らせる席数は最低1席までです")
       }
 
       const occupiedLastSeat = await tx.session.findFirst({
@@ -1975,7 +1991,7 @@ export async function removeSeatFromTable(
         select: { id: true },
       })
       if (occupiedLastSeat) {
-        throw new Error(`席 #${table.seatCount} は使用中のため減らせません`)
+        throw new AppError(`席 #${table.seatCount} は使用中のため減らせません`)
       }
 
       const updated = await tx.pokerTable.updateMany({
@@ -1987,7 +2003,7 @@ export async function removeSeatFromTable(
         data: { seatCount: { decrement: 1 } },
       })
       if (updated.count === 0) {
-        throw new Error("席数が更新されています。画面を更新してください")
+        throw new AppError("席数が更新されています。画面を更新してください")
       }
 
       return table.seatCount - 1
@@ -1995,7 +2011,7 @@ export async function removeSeatFromTable(
 
     return { success: true, data: { seatCount } }
   } catch (e) {
-    return { success: false, error: e instanceof Error ? e.message : "席の削減に失敗しました" }
+    return { success: false, error: userFacingMessage(e, "席の削減に失敗しました") }
   }
 }
 

@@ -103,7 +103,8 @@ function LoginPageInner() {
     // 張れているケース、逆に成功表示だけで未ログインのケースを正しく判定する）。
     let session = null as Awaited<ReturnType<typeof getSession>>;
     try {
-      session = await getSession();
+      // この直後にページを再読込するため、旧ページへの再取得通知は送らない。
+      session = await getSession({ broadcast: false });
     } catch {
       session = null;
     }

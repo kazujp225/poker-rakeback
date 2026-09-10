@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, test, vi } from "vitest"
 
 const requireShopContextMock = vi.hoisted(() => vi.fn())
 const dbMock = vi.hoisted(() => ({
+  $transaction: vi.fn(),
+  $executeRaw: vi.fn(),
   pokerTable: {
     create: vi.fn(),
     findFirst: vi.fn(),
@@ -60,6 +62,7 @@ function expectNoTableOrRateDatabaseAccess() {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  dbMock.$transaction.mockImplementation((callback: (tx: typeof dbMock) => unknown) => callback(dbMock))
   requireShopContextMock.mockResolvedValue({ role: "shop_staff", roomId: "room-a" })
   dbMock.pokerTable.create.mockResolvedValue({ id: "table-created" })
   dbMock.pokerTable.findFirst.mockResolvedValue({ id: "table-own" })
@@ -437,9 +440,9 @@ describe("deleteTable room scope", () => {
       data: undefined,
     })
     expect(dbMock.session.count).toHaveBeenCalledWith({
-      where: { currentTableId: "table-own", status: "active" },
+      where: { currentTableId: "table-own", status: { in: ["active", "on_break"] } },
     })
-    expect(dbMock.pokerTable.delete).toHaveBeenCalledWith({ where: { id: "table-own" } })
+    expect(dbMock.pokerTable.delete).toHaveBeenCalledWith({ where: { id: "table-own", roomId: "room-a" } })
   })
 
   test("own-roomでもアクティブセッションがあれば削除しない", async () => {

@@ -3,6 +3,7 @@ import { beforeEach, afterEach, describe, expect, test, vi } from "vitest"
 const requireAuthMock = vi.hoisted(() => vi.fn())
 
 const txMock = vi.hoisted(() => ({
+  $executeRaw: vi.fn(),
   admin: { findFirst: vi.fn() },
   player: { findFirst: vi.fn() },
   session: { findFirst: vi.fn(), create: vi.fn() },
