@@ -271,3 +271,13 @@ PR #174のmain CI `34478108413` はquality成功、smoke32件成功・1件失敗
 参考: [Playwright waitForLoadState](https://playwright.dev/docs/api/class-page#page-wait-for-load-state)、[Playwright Best Practices](https://playwright.dev/docs/best-practices)。networkidleはテストの準備判定に非推奨であり、利用者に見える結果の自動再試行アサーションを採用する。最終のPC/Android相当/iPhone相当、型・ビルド、2回レビュー、CI、本番確認はPRに記録する。全体監査は継続対象。
 
 準備待ち変更後の最初のPC検証では、ページ外にあるNext.jsの空の通知領域までalertとして数え、ホーム2件が失敗した。本文のエラー領域に対象を限定し、実エラー検出を維持する。ポイントの3件は成功した。
+
+### CIで再現した通知と遅れて表示されるメニューの重なり
+
+PR #175初回CI `34481218044` はquality成功、smoke34件成功・1件失敗。ポイント取得失敗2件とホーム表示2件は成功した。店舗の通知テストは768pxで通知の位置が下部メニューに重なり、その後4秒の寿命で通知が消えた。単なる検査の遅さとは扱わない。traceでは1440pxで最初の通知を出した時点でAppFrameがなく、768pxで次の通知を出した直後に店舗の認証状態確認が完了してメニューが追加された。通知のbottomは16pxのままで、画像でも重なりを確認した。
+
+Toasterは通知開始時に存在するバーだけをResizeObserverへ登録していた。通知中だけDOMの子要素変更を監視し、バー集合が変化した場合に監視対象を更新して位置を再計算する。属性は監視せず、集合が不変なら更新しない。通知終了時に両Observerを解除する。4秒の寿命やモーダル内の通知領域は変更しない。
+
+店舗の実Server Actionを待機させ、AppFrameがない間に通知し、追加通知やresizeを行わずに通信を解放する回帰テストを追加した。修正前は通知位置が不正として失敗した。Playwrightの時計をログイン前に導入し、通知前に停止して通信時間と4秒の寿命を分離する。メニューの実クリック後に4秒進めて通知が消えることも検証する。既存の3権限・4幅・バー高変化の検証は維持する。
+
+参考: [MutationObserver](https://developer.mozilla.org/en-US/docs/Web/API/MutationObserver)、[ResizeObserver](https://developer.mozilla.org/en-US/docs/Web/API/ResizeObserver)、[Playwright Clock](https://playwright.dev/docs/clock)。DOMへの要素追加と既存要素の寸法変化をそれぞれ監視し、時間依存の検証は制御された時計を使う。
