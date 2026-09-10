@@ -9,7 +9,7 @@ import {
   removeStorageObjects,
 } from "@/lib/supabase-storage";
 import { nanoid } from "nanoid";
-import { zAlphaUpper } from "@/lib/validations/common";
+import { zAlphaUpper, zIsoDate } from "@/lib/validations/common";
 import {
   readMultipartFormData,
   UploadRequestError,
@@ -36,10 +36,10 @@ export async function POST(req: NextRequest) {
     const formData = await readMultipartFormData(req);
     assertImageUploadLimits(formData, 2);
     const realName = formData.get("realName") as string;
-    const promotionId = formData.get("promotionId") as string;
-    const countryId = formData.get("countryId") as string;
-    const visitStartDate = formData.get("visitStartDate") as string;
-    const visitEndDate = formData.get("visitEndDate") as string;
+    const promotionId = formData.get("promotionId");
+    const countryId = formData.get("countryId");
+    const visitStartDate = formData.get("visitStartDate");
+    const visitEndDate = formData.get("visitEndDate");
     const passportFile = formData.get("passport");
     const flightFile = formData.get("flight");
 
@@ -51,11 +51,14 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    if (!promotionId || !countryId || !visitStartDate || !visitEndDate) {
+    if (
+      typeof promotionId !== "string" || !promotionId.trim() || promotionId.length > 128 ||
+      typeof countryId !== "string" || !countryId.trim() || countryId.length > 128 ||
+      typeof visitStartDate !== "string" || typeof visitEndDate !== "string"
+    ) {
       return NextResponse.json({ error: "必須項目が不足しています" }, { status: 400 });
     }
-    const isoDatePattern = /^\d{4}-\d{2}-\d{2}$/;
-    if (!isoDatePattern.test(visitStartDate) || !isoDatePattern.test(visitEndDate)) {
+    if (!zIsoDate.safeParse(visitStartDate).success || !zIsoDate.safeParse(visitEndDate).success) {
       return NextResponse.json({ error: "日付形式が正しくありません" }, { status: 400 });
     }
     if (visitEndDate <= visitStartDate) {
@@ -168,6 +171,9 @@ export async function POST(req: NextRequest) {
       .from(KYC_BUCKET)
       .upload(flightKey, flight.buffer, {
         contentType: flight.contentType,
+      }).catch(async (error: unknown) => {
+        await removeStorageObjects([passportKey]);
+        throw error;
       });
     if (fErr) {
       await removeStorageObjects([passportKey]);
@@ -230,8 +236,14 @@ export async function POST(req: NextRequest) {
         where: { id: playerId },
         data: {
           realNameAlpha: parsedRealName.data,
-          registrationStage: "tier2_applied",
         },
+      });
+      await tx.player.updateMany({
+        where: {
+          id: playerId,
+          registrationStage: { in: ["tier1", "tier2_applied"] },
+        },
+        data: { registrationStage: "tier2_applied" },
       });
 
       return created;

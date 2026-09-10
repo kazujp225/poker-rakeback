@@ -80,6 +80,25 @@ describe("requireAuth", () => {
   })
 })
 
+describe("requireAuth also validates current account state", () => {
+  test.each([
+    [admin, "admin"],
+    [player, "player"],
+    [shopStaff, "shopStaff"],
+  ] as const)("停止・削除後の%sの既存JWTを拒否する", async (user, model) => {
+    authenticateAs(user)
+    dbMock[model].findFirst.mockResolvedValue(null)
+    await expect(requireAuth()).rejects.toMatchObject({ name: "AuthError", statusCode: 403 })
+  })
+
+  test("初回パスワード未変更の店舗を通常の認証経路で通さない", async () => {
+    authenticateAs(shopStaff)
+    dbMock.shopStaff.findFirst.mockResolvedValue({ roomId: shopStaff.scopeId, mustChangePassword: true })
+    await expect(requireAuth()).rejects.toMatchObject({ name: "AuthError", statusCode: 403 })
+    await expect(requireShopStaffForPasswordChange()).resolves.toMatchObject({ mustChangePassword: true })
+  })
+})
+
 describe("live role validation", () => {
   test("許可外ロールをDBアクセス前に403で拒否する", async () => {
     authenticateAs(player)
@@ -330,4 +349,11 @@ describe("ownership and shop context", () => {
     })
     expectNoRoleDatabaseAccess()
   })
+})
+
+
+test.each([undefined, null, "", "   ", 123])("署名済みセッションでも不正な利用者ID %s はDB照会前に拒否する", async id => {
+  authenticateAs({ ...admin, id })
+  await expect(requireAdmin()).rejects.toMatchObject({ name: "AuthError", statusCode: 401 })
+  expectNoRoleDatabaseAccess()
 })

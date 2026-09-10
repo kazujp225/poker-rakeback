@@ -66,6 +66,18 @@ export async function POST(req: NextRequest) {
     const passport = await normalizeImageFile(passportFile);
     const selfie = selfieFile ? await normalizeImageFile(selfieFile) : null;
 
+    // 審査中・承認済みの申請が既にあるなら二重申請を弾く（409）。
+    const existingKyc = await db.kycVerification.findFirst({
+      where: { playerId, status: { in: ["pending", "approved"] } },
+      select: { id: true },
+    });
+    if (existingKyc) {
+      return NextResponse.json(
+        { error: "審査中または承認済みの本人確認申請があります" },
+        { status: 409 },
+      );
+    }
+
     const uid = nanoid(12);
 
     // Upload passport to Supabase Storage
@@ -101,6 +113,9 @@ export async function POST(req: NextRequest) {
         .upload(selfieKey, selfie.buffer, {
           contentType: selfie.contentType,
           upsert: false,
+        }).catch(async (error: unknown) => {
+          await removeStorageObjects([passportKey]);
+          throw error;
         });
 
       if (selfieUploadErr) {
@@ -118,34 +133,37 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // 審査中・承認済みの申請が既にあるなら二重申請を弾く（409）。
-    const existingKyc = await db.kycVerification.findFirst({
-      where: { playerId, status: { in: ["pending", "approved"] } },
-      select: { id: true },
-    });
-    if (existingKyc) {
-      // 早期 return でもアップロード済み画像を残さない。
+    // Create DB record
+    let kyc;
+    try {
+      kyc = await db.$transaction(async (tx) => {
+        // アップロード中の別申請・承認を再確認し、同じプレイヤーの作成を直列化する。
+        await tx.$queryRaw`SELECT id FROM players WHERE id = ${playerId} FOR UPDATE`;
+        const existing = await tx.kycVerification.findFirst({
+          where: { playerId, status: { in: ["pending", "approved"] } },
+          select: { id: true },
+        });
+        if (existing) return null;
+        return tx.kycVerification.create({
+          data: {
+            playerId,
+            passportImageKey: passportKey,
+            selfieImageKey: selfieKey,
+            status: "pending",
+          },
+        });
+      });
+    } catch (error) {
+      await removeStorageObjects([passportKey, selfieKey]);
+      throw error;
+    }
+
+    if (!kyc) {
       await removeStorageObjects([passportKey, selfieKey]);
       return NextResponse.json(
         { error: "審査中または承認済みの本人確認申請があります" },
         { status: 409 },
       );
-    }
-
-    // Create DB record
-    let kyc;
-    try {
-      kyc = await db.kycVerification.create({
-        data: {
-          playerId,
-          passportImageKey: passportKey,
-          selfieImageKey: selfieKey,
-          status: "pending",
-        },
-      });
-    } catch (error) {
-      await removeStorageObjects([passportKey, selfieKey]);
-      throw error;
     }
 
     return NextResponse.json({ success: true, id: kyc.id });

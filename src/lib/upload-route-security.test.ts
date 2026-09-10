@@ -8,6 +8,7 @@ const requirePlayerMock = vi.hoisted(() => vi.fn())
 const uploadMock = vi.hoisted(() => vi.fn())
 const removeStorageObjectsMock = vi.hoisted(() => vi.fn())
 const kycCreateMock = vi.hoisted(() => vi.fn())
+const kycFindFirstMock = vi.hoisted(() => vi.fn())
 const countryFindFirstMock = vi.hoisted(() => vi.fn())
 const contentFindFirstMock = vi.hoisted(() => vi.fn())
 const promoFindFirstMock = vi.hoisted(() => vi.fn())
@@ -15,6 +16,7 @@ const pokerRoomCountMock = vi.hoisted(() => vi.fn())
 const transactionMock = vi.hoisted(() => vi.fn())
 const promoCreateMock = vi.hoisted(() => vi.fn())
 const playerUpdateMock = vi.hoisted(() => vi.fn())
+const playerUpdateManyMock = vi.hoisted(() => vi.fn())
 const enforceUploadRateLimitMock = vi.hoisted(() => vi.fn())
 
 vi.mock("@/lib/auth/require-role", () => ({
@@ -32,7 +34,7 @@ vi.mock("@/lib/auth/require-role", () => ({
 }))
 vi.mock("@/lib/db", () => ({
   db: {
-    kycVerification: { create: kycCreateMock, findFirst: vi.fn(async () => null) },
+    kycVerification: { create: kycCreateMock, findFirst: kycFindFirstMock },
     country: { findFirst: countryFindFirstMock },
     contentItem: { findFirst: contentFindFirstMock },
     promoApplication: { findFirst: promoFindFirstMock },
@@ -122,6 +124,7 @@ beforeEach(() => {
   removeStorageObjectsMock.mockResolvedValue(true)
   enforceUploadRateLimitMock.mockResolvedValue(undefined)
   kycCreateMock.mockResolvedValue({ id: "kyc-1" })
+  kycFindFirstMock.mockReset().mockResolvedValue(null)
   countryFindFirstMock.mockResolvedValue({ id: "country-1" })
   contentFindFirstMock.mockResolvedValue({
     id: "promo-1",
@@ -131,10 +134,13 @@ beforeEach(() => {
   promoFindFirstMock.mockResolvedValue(null)
   promoCreateMock.mockResolvedValue({ id: "application-1" })
   playerUpdateMock.mockResolvedValue({})
+  playerUpdateManyMock.mockResolvedValue({ count: 1 })
   transactionMock.mockImplementation((callback) =>
     callback({
+      $queryRaw: vi.fn(async () => [{ id: "player-1" }]),
+      kycVerification: { create: kycCreateMock, findFirst: kycFindFirstMock },
       promoApplication: { create: promoCreateMock },
-      player: { update: playerUpdateMock },
+      player: { update: playerUpdateMock, updateMany: playerUpdateManyMock },
       contentItem: {
         findUnique: vi.fn(async () => ({ targetAllRooms: false, targetRoomIds: [] })),
       },
@@ -479,5 +485,91 @@ describe("upload route image security", () => {
     expect(await response.json()).toEqual({ error: UPLOAD_BODY_TOO_LARGE_MESSAGE })
     expect(cancel).toHaveBeenCalledTimes(1)
     expect(uploadMock).not.toHaveBeenCalled()
+  })
+})
+
+describe("promo申込の構造化入力", () => {
+  test.each(["2028-02-30", "2027-02-29", "2027-04-31"])("実在しない訪問日 %s はアップロード前に400で拒否する", async value => {
+    const form = await promoForm()
+    form.set("visitStartDate", value)
+    form.set("visitEndDate", "2028-12-31")
+    const response = await submitPromo(uploadRequest(form) as never)
+    expect(response.status).toBe(400)
+    expect(countryFindFirstMock).not.toHaveBeenCalled()
+    expect(uploadMock).not.toHaveBeenCalled()
+    expect(transactionMock).not.toHaveBeenCalled()
+  })
+
+  test.each(["promotionId", "countryId"])("%s にファイルを送ってもDBまで到達しない", async field => {
+    const form = await promoForm()
+    form.delete("flight")
+    form.set(field, await image("unexpected.png"))
+    const response = await submitPromo(uploadRequest(form) as never)
+    expect(response.status).toBe(400)
+    expect(countryFindFirstMock).not.toHaveBeenCalled()
+    expect(uploadMock).not.toHaveBeenCalled()
+  })
+})
+
+
+describe("別の特典申込でも登録段階を後退させない", () => {
+  test.each([
+    ["tier1", "tier2_applied"],
+    ["tier2_applied", "tier2_applied"],
+    ["tier2_approved", "tier2_approved"],
+    ["tier3", "tier3"],
+  ])("%s のプレイヤーは申込後 %s を維持する", async (initial, expected) => {
+    let stage = initial
+    playerUpdateMock.mockImplementation(async ({ data }) => {
+      if (data.registrationStage) stage = data.registrationStage
+      return {}
+    })
+    playerUpdateManyMock.mockImplementation(async ({ where, data }) => {
+      if (!where.registrationStage || where.registrationStage.in.includes(stage)) {
+        stage = data.registrationStage
+        return { count: 1 }
+      }
+      return { count: 0 }
+    })
+    const response = await submitPromo(uploadRequest(await promoForm()) as never)
+    expect(response.status).toBe(200)
+    expect(stage).toBe(expected)
+    expect(playerUpdateMock).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ realNameAlpha: "TARO YAMADA" }) }))
+  })
+})
+
+
+describe("書類アップロードの例外と補償処理", () => {
+  test("KYC重複確認のDB障害時は画像を保存しない", async () => {
+    kycFindFirstMock.mockRejectedValue(new Error("database unavailable"))
+    const form = new FormData()
+    form.set("passport", await image("passport.png"))
+    const response = await uploadKyc(uploadRequest(form) as never)
+    expect(response.status).toBe(500)
+    expect(uploadMock).not.toHaveBeenCalled()
+  })
+
+  test("アップロード中に別申請が承認されても重複作成せず、新規画像を回収する", async () => {
+    kycFindFirstMock.mockResolvedValueOnce(null).mockResolvedValueOnce({ id: "approved-kyc" })
+    const form = new FormData()
+    form.set("passport", await image("passport.png"))
+    const response = await uploadKyc(uploadRequest(form) as never)
+    expect(response.status).toBe(409)
+    expect(kycCreateMock).not.toHaveBeenCalled()
+    expect(removeStorageObjectsMock).toHaveBeenCalledWith([uploadMock.mock.calls[0][0], undefined])
+  })
+
+  test.each(["kyc", "promo"])("%s: 2枚目のuploadが例外を投げても1枚目を放置しない", async kind => {
+    uploadMock.mockResolvedValueOnce({ data: {}, error: null }).mockRejectedValueOnce(new Error("connection reset"))
+    const form = kind === "promo" ? await promoForm() : new FormData()
+    if (kind === "kyc") {
+      form.set("passport", await image("passport.png"))
+      form.set("selfie", await image("selfie.png"))
+    }
+    const response = await (kind === "promo" ? submitPromo : uploadKyc)(uploadRequest(form) as never)
+    expect(response.status).toBe(500)
+    expect(removeStorageObjectsMock).toHaveBeenCalledWith([uploadMock.mock.calls[0][0]])
+    expect(kycCreateMock).not.toHaveBeenCalled()
+    expect(transactionMock).not.toHaveBeenCalled()
   })
 })

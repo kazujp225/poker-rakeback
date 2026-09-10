@@ -27,7 +27,7 @@ vi.mock("@/lib/auth/require-role", () => ({
 }));
 vi.mock("@/lib/db", () => ({
   db: {
-    kycVerification: { create: kycCreateMock },
+    kycVerification: { create: kycCreateMock, findFirst: vi.fn(async () => null) },
     country: { findFirst: countryFindFirstMock },
     contentItem: { findFirst: contentFindFirstMock },
     promoApplication: { findFirst: promoFindFirstMock },

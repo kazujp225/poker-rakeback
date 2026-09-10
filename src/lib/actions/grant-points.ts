@@ -5,12 +5,13 @@ import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth/require-role";
 import { calculatePlayerBalance, lockPlayerBalance } from "@/lib/points/balance";
 import type { ActionResult } from "./types";
+import { AppError, userFacingMessage } from "@/lib/errors";
 
 const POINT_VALIDITY_MS = 365 * 24 * 60 * 60 * 1000;
 
 const grantPointsSchema = z.object({
   playerId: z.string().min(1, "プレイヤーIDは必須です"),
-  points: z.number().int().positive("ポイントは1以上を指定してください"),
+  points: z.number().int().positive("ポイントは1以上を指定してください").max(2_147_483_647, "ポイントが上限を超えています"),
   note: z.string().trim().min(1, "付与理由は必須です").max(300),
   idempotencyKey: z
     .string()
@@ -98,7 +99,7 @@ export async function grantPointsToPlayer(
                 duplicate.createdByActorId !== user.id ||
                 duplicate.note !== note
               ) {
-                throw new Error("付与キーが別の処理で使用されています");
+                throw new AppError("付与キーが別の処理で使用されています");
               }
               return {
                 entryId: duplicate.id,
@@ -116,9 +117,9 @@ export async function grantPointsToPlayer(
                 select: { status: true },
               }),
             ]);
-            if (!admin) throw new Error("管理者アカウントが無効です");
+            if (!admin) throw new AppError("管理者アカウントが無効です");
             if (!player || player.status !== "active") {
-              throw new Error("有効なプレイヤーが見つかりません");
+              throw new AppError("有効なプレイヤーが見つかりません");
             }
 
             await lockPlayerBalance(tx, playerId);
@@ -141,6 +142,9 @@ export async function grantPointsToPlayer(
                 : proposedExpiry;
             const currentBalance = await calculatePlayerBalance(tx, playerId);
             const balanceAfter = currentBalance + points;
+            if (!Number.isSafeInteger(balanceAfter) || balanceAfter > 2_147_483_647) {
+              throw new AppError("付与後のポイント残高が上限を超えています");
+            }
             const entry = await tx.pointLedgerEntry.create({
               data: {
                 playerId,
@@ -204,7 +208,7 @@ export async function grantPointsToPlayer(
       ) {
         result = { entryId: retried.id, balanceAfter: retried.balanceAfter };
       } else {
-        throw lastError ?? new Error("ポイント付与が混み合っています");
+        throw lastError ?? new AppError("ポイント付与が混み合っています");
       }
     }
 
@@ -212,7 +216,7 @@ export async function grantPointsToPlayer(
   } catch (error) {
     return {
       success: false,
-      error: error instanceof Error ? error.message : "ポイント付与に失敗しました",
+      error: userFacingMessage(error, "ポイント付与に失敗しました"),
     };
   }
 }

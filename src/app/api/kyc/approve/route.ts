@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/auth/require-role";
 import { apiErrorResponse } from "@/lib/api/error-response";
-import { reviewKyc, KycAlreadyReviewedError } from "@/lib/kyc/review";
+import { reviewKyc, KycAlreadyReviewedError, KycImageCleanupError } from "@/lib/kyc/review";
 
 export async function POST(req: NextRequest) {
   try {
@@ -24,6 +24,9 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ success: true });
   } catch (error) {
+    if (error instanceof KycImageCleanupError) {
+      return NextResponse.json({ error: error.message, reviewCommitted: true }, { status: 503 });
+    }
     if (error instanceof KycAlreadyReviewedError) {
       return NextResponse.json({ error: error.message }, { status: 409 });
     }

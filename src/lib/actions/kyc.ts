@@ -2,7 +2,7 @@
 
 import { db } from "@/lib/db";
 import { requireAdmin, requirePlayer } from "@/lib/auth/require-role";
-import { reviewKyc, KycAlreadyReviewedError } from "@/lib/kyc/review";
+import { reviewKyc, KycAlreadyReviewedError, KycImageCleanupError } from "@/lib/kyc/review";
 
 export type KycRecord = {
   id: string;
@@ -79,7 +79,7 @@ export async function approveKyc(
     await reviewKyc({ kycId, status: "approved", reviewerId: user.id });
     return { success: true };
   } catch (error) {
-    if (error instanceof KycAlreadyReviewedError) {
+    if (error instanceof KycAlreadyReviewedError || error instanceof KycImageCleanupError) {
       return { success: false, error: error.message };
     }
     console.error("[kyc.approveKyc]", { actorId: user.id, kycId, error });
@@ -96,7 +96,7 @@ export async function rejectKyc(
     await reviewKyc({ kycId, status: "rejected", reviewerId: user.id, reason });
     return { success: true };
   } catch (error) {
-    if (error instanceof KycAlreadyReviewedError) {
+    if (error instanceof KycAlreadyReviewedError || error instanceof KycImageCleanupError) {
       return { success: false, error: error.message };
     }
     console.error("[kyc.rejectKyc]", { actorId: user.id, kycId, error });
