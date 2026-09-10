@@ -38,19 +38,27 @@ export default function AdminRoomsPage() {
   const [newCountryTimezone, setNewCountryTimezone] = useState("Asia/Tokyo");
   const [archiveCountryTarget, setArchiveCountryTarget] = useState<Country | null>(null);
   const [loading, setLoading] = useState(false);
+  const [loadingData, setLoadingData] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const loadAll = useCallback(async () => {
-    const [cs, rs] = await Promise.all([getCountries(), getRooms()]);
-    setCountries(cs);
-    setRooms(rs);
-    // アーカイブ等でselectedCountryの候補が消えている場合は先頭の国へフォールバックする。
-    // setStateの関数形を使い、直前のsetSelectedCountry呼び出しに対するstale closureを避ける。
-    setSelectedCountry((current) =>
-      current && cs.some((c) => c.id === current) ? current : (cs[0]?.id ?? "")
-    );
+    setLoadingData(true);
+    setLoadError(null);
+    try {
+      const [cs, rs] = await Promise.all([getCountries(), getRooms()]);
+      setCountries(cs);
+      setRooms(rs);
+      setSelectedCountry((current) =>
+        current && cs.some((c) => c.id === current) ? current : (cs[0]?.id ?? "")
+      );
+    } catch {
+      setLoadError("データの読み込みに失敗しました");
+    } finally {
+      setLoadingData(false);
+    }
   }, []);
 
-  useEffect(() => { loadAll(); }, []);  // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { void loadAll(); }, [loadAll]);
 
   async function handleAddCountry() {
     if (!newCountryName.trim()) { toast("国名を入力してください", "warning"); return; }
@@ -72,7 +80,7 @@ export default function AdminRoomsPage() {
       setNewCountryCode("");
       setNewCountryCurrency("");
       setNewCountryTimezone("Asia/Tokyo");
-      await loadAll().catch(() => toast("データの読み込みに失敗しました", "danger"));
+      await loadAll();
     } catch {
       toast("国の追加に失敗しました", "danger");
     } finally {
@@ -81,11 +89,15 @@ export default function AdminRoomsPage() {
   }
 
   async function handleArchiveCountry(country: Country) {
-    const result = await archiveCountry(country.id);
-    if (!result.success) { toast(result.error || "国のアーカイブに失敗しました", "warning"); return; }
-    toast(`${country.name} をアーカイブしました`, "info");
-    setArchiveCountryTarget(null);
-    await loadAll();
+    try {
+      const result = await archiveCountry(country.id);
+      if (!result.success) { toast(result.error || "国のアーカイブに失敗しました", "warning"); return; }
+      toast(`${country.name} をアーカイブしました`, "info");
+      setArchiveCountryTarget(null);
+      await loadAll();
+    } catch {
+      toast("国のアーカイブに失敗しました", "danger");
+    }
   }
 
   async function handleAddRoom() {
@@ -97,7 +109,7 @@ export default function AdminRoomsPage() {
       toast("ルームを追加しました", "success");
       setAddOpen(false);
       setNewName(""); setNewAddress(""); setNewImageUrl("");
-      await loadAll().catch(() => toast("データの読み込みに失敗しました", "danger"));
+      await loadAll();
     } catch {
       toast("ルームの追加に失敗しました", "danger");
     } finally {
@@ -108,21 +120,30 @@ export default function AdminRoomsPage() {
   async function handleSaveImage() {
     if (!imageTarget) return;
     setSavingImage(true);
-    const result = await updateRoom(imageTarget.id, { imageUrl: editImageUrl });
-    setSavingImage(false);
-    if (!result.success) { toast(result.error, "warning"); return; }
-    toast(`${imageTarget.name} の画像を更新しました`, "success");
-    setImageTarget(null);
-    setEditImageUrl("");
-    await loadAll();
+    try {
+      const result = await updateRoom(imageTarget.id, { imageUrl: editImageUrl });
+      if (!result.success) { toast(result.error, "warning"); return; }
+      toast(`${imageTarget.name} の画像を更新しました`, "success");
+      setImageTarget(null);
+      setEditImageUrl("");
+      await loadAll();
+    } catch {
+      toast("画像の保存に失敗しました", "danger");
+    } finally {
+      setSavingImage(false);
+    }
   }
 
   async function handleArchive(room: Room) {
-    const result = await archiveRoomAction(room.id);
-    if (!result.success) { toast(result.error, "warning"); return; }
-    toast(`${room.name} をアーカイブしました`, "info");
-    setArchiveTarget(null);
-    await loadAll();
+    try {
+      const result = await archiveRoomAction(room.id);
+      if (!result.success) { toast(result.error, "warning"); return; }
+      toast(`${room.name} をアーカイブしました`, "info");
+      setArchiveTarget(null);
+      await loadAll();
+    } catch {
+      toast("ルームのアーカイブに失敗しました", "danger");
+    }
   }
 
   const currentCountryName = countries.find((c) => c.id === selectedCountry)?.name ?? "-";
@@ -135,12 +156,20 @@ export default function AdminRoomsPage() {
         description="国タブを切り替えてポーカールームを管理します"
         actions={
           <div className="flex gap-2">
-            <Button variant="secondary" onClick={() => setAddCountryOpen(true)}>＋ 国を追加</Button>
-            <Button onClick={() => setAddOpen(true)}>＋ ルームを追加</Button>
+            <Button variant="secondary" disabled={loadingData || !!loadError} onClick={() => setAddCountryOpen(true)}>＋ 国を追加</Button>
+            <Button disabled={loadingData || !!loadError || !selectedCountry} onClick={() => setAddOpen(true)}>＋ ルームを追加</Button>
           </div>
         }
       />
 
+      {loadingData ? (
+        <p role="status" className="py-8 text-center text-[13px] text-[color:var(--ink-4)]">読み込み中...</p>
+      ) : loadError ? (
+        <div role="alert" className="flex flex-col gap-3 rounded-[3px] border border-[color:var(--danger-ink)] bg-[color:var(--tone-danger-bg)] px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-[13px] font-bold text-[color:var(--tone-danger-ink)]">{loadError}</p>
+          <Button variant="secondary" className="min-h-11" onClick={() => void loadAll()}>再試行</Button>
+        </div>
+      ) : <>
       <Card className="mb-4">
         <div className="flex flex-wrap gap-2 items-center">
           {countries.map((c) => {
@@ -215,6 +244,7 @@ export default function AdminRoomsPage() {
           ))}
         </TBody>
       </DataTable>
+      </>}
 
       {/* ルーム追加モーダル */}
       <Modal
