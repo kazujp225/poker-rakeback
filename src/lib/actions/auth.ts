@@ -419,6 +419,14 @@ export async function changeShopStaffPassword(
     return { success: false, error: "現在のパスワードが正しくありません" }
   }
 
+  const reusingCurrentPassword = await comparePassword(
+    parsed.data.newPassword,
+    staff.passwordHash,
+  )
+  if (reusingCurrentPassword) {
+    return { success: false, error: "現在とは異なるパスワードを設定してください" }
+  }
+
   const newHash = await hashPassword(parsed.data.newPassword, 12)
 
   const updated = await db.shopStaff.updateMany({

@@ -72,7 +72,7 @@ export async function getShopStaffs(roomId?: string) {
   return db.shopStaff.findMany({
     where: {
       ...(roomId && { roomId }),
-      status: "active",
+      status: { in: ["active", "suspended"] },
     },
     select: {
       id: true,
