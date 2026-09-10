@@ -68,6 +68,7 @@ export default function SessionStartPage() {
   // 承認済みルーム & 適用中特典取得
   useEffect(() => {
     if (status !== "authenticated" || !playerId) return;
+    let cancelled = false;
     setIsLoadingRooms(true);
     Promise.all([
       getActiveSession(playerId),
@@ -78,6 +79,7 @@ export default function SessionStartPage() {
         return null;
       }),
     ]).then(([activeSession, r, promoRes]) => {
+      if (cancelled) return;
       if (activeSession) {
         router.replace("/player/session/active");
         return;
@@ -100,6 +102,7 @@ export default function SessionStartPage() {
       }
       setIsLoadingRooms(false);
     });
+    return () => { cancelled = true; };
   }, [status, playerId, router]);
 
   // ルーム変更時にテーブル・レートを取得
@@ -504,17 +507,17 @@ export default function SessionStartPage() {
         <div className="space-y-4 text-[13px]">
           <div className="rounded border p-3 space-y-1.5" style={{ borderColor: `${BORDER}66`, background: "rgba(var(--overlay-rgb),0.02)" }}>
             <div className="flex justify-between text-[12px]">
-              <span className="opacity-60">ポーカールーム:</span>
+              <span className="text-[color:var(--ink-2)]">ポーカールーム:</span>
               <span className="font-bold text-[color:var(--ink-1)]">{selectedRoom?.name ?? "-"}</span>
             </div>
             <div className="flex justify-between text-[12px]">
-              <span className="opacity-60">座席:</span>
+              <span className="text-[color:var(--ink-2)]">座席:</span>
               <span className="font-bold text-[color:var(--ink-1)]">
                 {selectedTable?.name ?? "-"} ／ 席 #{seatNo ?? "-"}
               </span>
             </div>
             <div className="flex justify-between text-[12px]">
-              <span className="opacity-60">適用レート:</span>
+              <span className="text-[color:var(--ink-2)]">適用レート:</span>
               <span className="font-bold text-[color:var(--info-ink)]">
                 {selectedRate?.label ?? "-"} ({selectedRate?.amountMinor.toLocaleString()} {selectedRate?.currencyCode})
               </span>
@@ -522,12 +525,12 @@ export default function SessionStartPage() {
           </div>
 
           <div className="border-t pt-3" style={{ borderColor: `${BORDER}44` }}>
-            <div className="rounded border p-3 text-center" style={{ borderColor: `${BORDER}66`, background: "rgba(0,0,0,0.3)" }}>
-              <div className="text-[10px] font-bold opacity-70">稼働開始時刻</div>
+            <div className="rounded border p-3 text-center" style={{ borderColor: `${BORDER}66`, background: "var(--surface-5)" }}>
+              <div className="text-[10px] font-bold text-[color:var(--ink-2)]">稼働開始時刻</div>
               <div className="text-[22px] font-black text-[color:var(--info-ink)] tabular-nums mt-0.5">
                 開始ボタンを押した時刻
               </div>
-              <p className="mt-2 text-[11px] opacity-60">
+              <p className="mt-2 text-[11px] text-[color:var(--ink-2)]">
                 開始時刻はサーバー側で記録されます。ずれがある場合は店舗スタッフへお申し出ください。
               </p>
             </div>

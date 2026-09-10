@@ -503,9 +503,12 @@ export async function startSession(
             },
           },
         })
+        // 店舗一覧と同じく「全店舗」は申込国に限定し、残存する個別IDへはfallbackしない。
         const approvedForThisRoom = approvals.some(
           (approval) =>
-            approval.promotion?.targetAllRooms || approval.promotion?.targetRoomIds.includes(roomId),
+            approval.promotion?.targetAllRooms
+              ? approval.countryId === table.room.countryId
+              : approval.promotion?.targetRoomIds.includes(roomId),
         )
         if (!approvedForThisRoom) {
           throw new AppError("この店舗で管理者承認済みの特典申込がありません。特典申込を送信し承認を受けてください。")

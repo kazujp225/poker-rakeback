@@ -61,7 +61,7 @@ beforeEach(() => {
     },
   })
   txMock.promoApplication.findMany.mockResolvedValue([
-    { id: "app-1", promotion: { targetAllRooms: true, targetRoomIds: [] } },
+    { id: "app-1", countryId: "JP", promotion: { targetAllRooms: true, targetRoomIds: [] } },
   ])
   dbMock.$transaction.mockImplementation(
     async (operation: (tx: typeof txMock) => Promise<unknown>) => operation(txMock),
@@ -73,6 +73,27 @@ afterEach(() => {
 })
 
 describe("startSession backdate guards", () => {
+  test.each([{ targetRoomIds: [] }, { targetRoomIds: ["room-1"] }])("全店舗承認でも別の申込国では開始できない (残存対象ID: $targetRoomIds)", async ({ targetRoomIds }) => {
+    txMock.promoApplication.findMany.mockResolvedValue([
+      { countryId: "PH", promotion: { targetAllRooms: true, targetRoomIds } },
+    ])
+
+    await expect(startSession(baseInput)).resolves.toEqual({
+      success: false,
+      error: "この店舗で管理者承認済みの特典申込がありません。特典申込を送信し承認を受けてください。",
+    })
+    expect(txMock.session.create).not.toHaveBeenCalled()
+    expect(txMock.sessionEvent.create).not.toHaveBeenCalled()
+  })
+
+  test("複数承認のうち申込国が一致するものがあれば開始できる", async () => {
+    txMock.promoApplication.findMany.mockResolvedValue([
+      { countryId: "PH", promotion: { targetAllRooms: true, targetRoomIds: [] } },
+      { countryId: "JP", promotion: { targetAllRooms: true, targetRoomIds: [] } },
+    ])
+    await expect(startSession(baseInput)).resolves.toEqual({ success: true, data: { sessionId: "session-1" } })
+  })
+
   test("playerのstartedAtは無視してサーバ時刻で開始する", async () => {
     const backdated = new Date(serverNow.getTime() - 90 * 60 * 1000)
 
