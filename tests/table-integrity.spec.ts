@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto"
-import { expect, test } from "@playwright/test"
+import { expect, test, type Response } from "@playwright/test"
 import { E2E_IDS, blockExternalBrowserRequests, disableDevelopmentReloads, e2eEmail, loginAsQaUser, queryE2eDatabase } from "./e2e-helpers"
 
 for (const role of ["admin", "shop"] as const) {
@@ -18,14 +18,26 @@ for (const role of ["admin", "shop"] as const) {
     await otherTab.goto("/login")
     await otherTab.waitForLoadState("networkidle")
     await page.bringToFront()
-    const synchronized = otherTab.waitForResponse(async response => {
-      if (new URL(response.url()).pathname !== "/api/auth/session" || response.status() !== 200) return false
-      return (await response.json())?.user?.id === actorId
-    })
-    await loginAsQaUser(page, e2eEmail(actorId))
-    await page.waitForURL(new RegExp(`/${role}/dashboard`))
-    await page.waitForLoadState("networkidle")
-    await synchronized
+    const sessionResponses: Response[] = []
+    const collectSession = (response: Response) => {
+      if (new URL(response.url()).pathname === "/api/auth/session" && response.status() === 200) {
+        sessionResponses.push(response)
+      }
+    }
+    otherTab.on("response", collectSession)
+    try {
+      await loginAsQaUser(page, e2eEmail(actorId))
+      await page.waitForURL(new RegExp(`/${role}/dashboard`))
+      await page.waitForLoadState("networkidle")
+      // Keep early automatic responses, but start the bounded synchronization
+      // check after login and cold route compilation have completed.
+      await expect.poll(async () => {
+        const sessions = await Promise.all(sessionResponses.map(response => response.json()))
+        return sessions.some(session => session?.user?.id === actorId)
+      }).toBe(true)
+    } finally {
+      otherTab.off("response", collectSession)
+    }
     await otherTab.waitForLoadState("networkidle")
     await otherTab.close()
     await page.goto(`/${role}/tables`)
