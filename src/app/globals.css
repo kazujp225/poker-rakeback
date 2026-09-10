@@ -1226,6 +1226,26 @@ body:has(.admin-console-frame) {
   gap: 8px;
 }
 
+@media (max-width: 374px) {
+  .admin-console-header {
+    gap: 6px;
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+
+  .admin-console-mobile-brand {
+    flex: 0 0 30px;
+  }
+
+  .admin-console-mobile-brand .admin-console-brand-title {
+    display: none;
+  }
+
+  .admin-console-header-actions {
+    flex-shrink: 0;
+  }
+}
+
 [data-app-variant="admin-console"] a,
 [data-app-variant="admin-console"] button,
 [data-app-variant="admin-console"] select {
