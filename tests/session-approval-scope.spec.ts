@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto"
+import AxeBuilder from "@axe-core/playwright"
 import { expect, test } from "@playwright/test"
 import { E2E_IDS, blockExternalBrowserRequests, e2eEmail, loginAsQaUser, queryE2eDatabase } from "./e2e-helpers"
 
@@ -37,6 +38,15 @@ test("@smoke 稼働開始直前の承認国変更を拒否し、修正後は開�
     const dialog = page.getByRole("dialog", { name: "稼働開始の確認" })
     const start = dialog.getByRole("button", { name: "この時刻で稼働開始", exact: true })
     await expect(dialog).toBeVisible()
+    for (const theme of ["light", "dark"]) {
+      await page.evaluate(value => document.documentElement.setAttribute("data-theme", value), theme)
+      const accessibility = await new AxeBuilder({ page }).include('[role="dialog"]').withRules(["color-contrast"]).analyze()
+      expect(accessibility.violations, `${theme} confirmation contrast`).toEqual([])
+      await page.setViewportSize({ width: 320, height: 568 })
+      await start.click({ trial: true })
+      await page.screenshot({ path: testInfo.outputPath(`approval-confirm-${theme}-320x568.png`), scale: "css" })
+    }
+    await page.evaluate(() => document.documentElement.setAttribute("data-theme", "light"))
     // The UI has loaded the old approval, but the action must recheck the current database.
     await queryE2eDatabase('UPDATE promo_applications SET "countryId"=$1 WHERE id=$2', [otherCountryId, applicationId])
     await start.click()
