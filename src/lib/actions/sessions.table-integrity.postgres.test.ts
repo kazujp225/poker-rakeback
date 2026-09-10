@@ -17,7 +17,7 @@ vi.mock("@/lib/auth/require-role", () => ({
   requireRole: vi.fn(async () => ({ id: bridge.adminId, role: "admin" })),
 }))
 import { archiveTable, deleteTable, updateTable, updateTableWithRateLabel } from "./master"
-import { addSeatToTable, changeSeat, endSession, removeSeatFromTable, startSession } from "./sessions"
+import { addSeatToTable, changeSeat, endSession, getPlayerSessionHistory, removeSeatFromTable, startSession } from "./sessions"
 
 const databaseUrl = process.env.TABLE_TEST_DATABASE_URL
 let client: PrismaClient
@@ -59,6 +59,22 @@ describe.skipIf(!databaseUrl)("テーブルと稼働座席の実DB整合性", ()
     bridge.roomId = fixture.room.id
   })
   afterAll(async () => { await client?.$disconnect(); await pool?.end() })
+
+  test.each([[NaN, 10], [Infinity, 10], [-Infinity, 10], [1.9, 1], [20, 11]])("履歴件数%sでも実DBを不正なLIMITで呼ばず、期待する件数を返す", async (limit, expected) => {
+    const now = Date.now()
+    await client.session.createMany({ data: Array.from({ length: 11 }, (_, index) => ({
+      playerId: fixture.player.id, roomId: fixture.room.id, currentTableId: fixture.table.id,
+      currentSeatNo: 1, status: "completed", startedAt: new Date(now - (index + 2) * 60_000),
+      endedAt: new Date(now - (index + 1) * 60_000), totalPlayMinutes: 1, totalBreakMinutes: 0,
+      currentRateLabel: fixture.rate.label, currentRateAmountMinor: 100, currentCurrencyCode: "JPY",
+    })) })
+    const history = await getPlayerSessionHistory(fixture.player.id, limit)
+    expect(history).toHaveLength(expected)
+    expect(history.every(session => session.playerId === fixture.player.id)).toBe(true)
+    expect(history.map(session => session.startedAt.getTime())).toEqual(
+      Array.from({ length: expected }, (_, index) => now - (index + 2) * 60_000),
+    )
+  });
 
   test.each(["active", "on_break"])("%sの使用中座席を失う席数変更は両更新経路で拒否する", async status => {
     await occupy(status)

@@ -133,3 +133,13 @@ QR検証・残高計算・台帳時刻をプレイヤー行のロック取得後
 参考: [PostgreSQL 16 Explicit Locking](https://www.postgresql.org/docs/16/explicit-locking.html)、[PostgreSQL 16 pg_locks](https://www.postgresql.org/docs/16/view-pg-locks.html)。
 
 前節の管理者モバイル画面の下部余白は、本番Chromium/WebKitで通常のスクロールとDOMを調査し、fullPageスクリーンショットの撮影範囲によるものと確認した。windowはスクロールせずmainのscrollTopが進み、通常の表示領域では内容が正常に表示される。PR #162・#163に訂正済み。以前のローカルブラウザ失敗は成功扱いに置き換えない。全体監査、実機カメラ・実メール・負荷・復元の確認は継続対象。
+
+## セッション操作の例外応答と履歴一覧の件数（PR #164後）
+
+基準main: `d8e8e2f3086007b9c6fd8d11ec1110e4decdea03`。セッション開始・休憩・再開・終了・訂正などで、予期しないErrorや一部のPrisma例外を利用者へそのまま返す経路を確認。店舗操作のラッパー4経路は、呼び出し先のPromiseをawaitせず返すため、再認証の失敗がcatchに届かなかった。障害注入・権限・一覧件数の43件中24件が修正前に失敗した。履歴一覧の実DB検証ではNaNでPrismaの入力エラーを再現。Infinity/-Infinityは従来クランプされ、小数は実DB側で切り捨てられており、すべてがクラッシュしていたという意味ではない。
+
+既知の業務上の停止理由をAppErrorで明示し、予期しない内部例外は操作別の固定メッセージにする。新たに秘匿する経路もサーバ側には調査用ログを残す。店舗ラッパーは呼び出し先をawaitして認証失敗を捕捉する。履歴件数は有限値を整数化して1〜100に制限し、非有限値には既定の10件を適用する。既存の認可・所有権・並び順は維持する。直接呼び出す操作のtry外にある認証ガードや、一覧API全体のエラー契約を変更するものではない。
+
+単体1,276件成功（専用DB未指定81件skip）。専用PostgreSQLのテーブル/セッション検証39件成功。新規の履歴検証5件では実レコード11件を作成し、NaN・無限値・小数・通常値で返却件数と並び順を確認。既存台帳テスト2件の「内部エラー文字列を返す」期待値を固定メッセージへ変更し、失敗・ロールバックの検証は維持した。ブラウザ・2回のレビュー・CI・本番結果はPRへ記録する。スキーマ変更なし。全体の状態遷移・日付入力・外部ストレージ・運用検証は継続対象。
+
+参考: [OWASP Error Handling](https://cheatsheetseries.owasp.org/cheatsheets/Error_Handling_Cheat_Sheet.html)、[OWASP Input Validation](https://cheatsheetseries.owasp.org/cheatsheets/Input_Validation_Cheat_Sheet.html)。
