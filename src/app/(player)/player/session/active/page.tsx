@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
@@ -111,6 +111,10 @@ export default function ActiveSessionPage() {
   const { data: sessionData, status } = useSession();
   const [session, setSession] = useState<ActiveSession | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [readError, setReadError] = useState(false);
+  const [loadedPlayerId, setLoadedPlayerId] = useState<string | null>(null);
+  const readSequence = useRef(0);
+  const ownerGeneration = useRef(0);
   const [now, setNow] = useState(Date.now());
   const [isActing, setIsActing] = useState(false);
 
@@ -118,26 +122,41 @@ export default function ActiveSessionPage() {
   const [seatMoveOpen, setSeatMoveOpen] = useState(false);
   const [endOpen, setEndOpen] = useState(false);
 
-  const playerId = sessionData?.user?.id ?? "";
+  const playerId = status === "authenticated" && sessionData?.user?.role === "player" ? sessionData.user.id : "";
 
   const fetchSession = useCallback(async () => {
     if (!playerId) return;
-    const s = await getActiveSessionWithDetails(playerId);
-    setSession(s as ActiveSession | null);
+    const sequence = ++readSequence.current;
+    setIsLoading(true);
+    setReadError(false);
+    try {
+      const current = await getActiveSessionWithDetails(playerId);
+      if (sequence === readSequence.current) setSession(current);
+    } catch {
+      if (sequence === readSequence.current) {
+        setSession(null);
+        setReadError(true);
+      }
+    } finally {
+      if (sequence === readSequence.current) {
+        setLoadedPlayerId(playerId);
+        setIsLoading(false);
+      }
+    }
   }, [playerId]);
 
   useEffect(() => {
-    if (status === "loading") return;
-    setIsLoading(true);
-    fetchSession().finally(() => setIsLoading(false));
-  }, [status, fetchSession]);
+    setIsActing(false);
+    void fetchSession();
+    return () => { readSequence.current = readSequence.current + 1; ownerGeneration.current = ownerGeneration.current + 1; };
+  }, [fetchSession]);
 
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(t);
   }, []);
 
-  if (status === "loading" || isLoading) {
+  if (status === "loading" || (playerId && (isLoading || loadedPlayerId !== playerId))) {
     return (
       <div className="min-h-screen px-4 py-10 flex justify-center items-center" style={{ background: "var(--canvas)", color: INK }}>
         <div className="animate-spin h-8 w-8 rounded-full border-4 border-t-transparent" style={{ borderColor: `${ACCENT} transparent transparent transparent` }} />
@@ -150,6 +169,22 @@ export default function ActiveSessionPage() {
       <div className="min-h-screen px-4 py-10" style={{ background: "var(--canvas)", color: INK }}>
         <div className="rounded-[6px] border px-6 py-8" style={{ borderColor: BORDER, background: "transparent" }}>
           プレイヤーとしてログインしてください。
+        </div>
+      </div>
+    );
+  }
+
+  if (readError) {
+    return (
+      <div className="min-h-screen px-4 py-10 max-w-3xl mx-auto" style={{ background: "var(--canvas)", color: INK }}>
+        <div role="alert" className="rounded-[6px] border px-6 py-8" style={{ borderColor: BORDER }}>
+          <p>稼働情報を読み込めませんでした。</p>
+          <p className="mt-2 text-sm" style={{ color: TEXT_SECONDARY }}>再試行して現在の状態を確認してください。</p>
+          <button type="button" onClick={() => void fetchSession()}
+            className="mt-4 rounded-full border-2 px-6 py-3 text-[14px] font-bold"
+            style={{ borderColor: BORDER, background: ACCENT, color: DARK }}>
+            再試行
+          </button>
         </div>
       </div>
     );
@@ -177,31 +212,49 @@ export default function ActiveSessionPage() {
   const pendingEndRequest = session.events.find((event) => event.eventType === "end_request");
   const { playMs, breakMs } = computePlayMs(session.events, now);
 
+  async function runAction(
+    action: () => Promise<{ success: boolean; error?: string }>,
+    message: string,
+    onSuccess?: () => void,
+  ) {
+    if (isActing) return;
+    const generation = ownerGeneration.current;
+    setIsActing(true);
+    try {
+      const result = await action();
+      if (generation !== ownerGeneration.current) return;
+      if (result.success) {
+        toast(message, "success");
+        if (onSuccess) onSuccess();
+        else await fetchSession();
+      } else {
+        toast(result.error ?? "操作に失敗しました", "danger");
+        await fetchSession();
+      }
+    } catch {
+      if (generation !== ownerGeneration.current) return;
+      // A lost response can follow a committed mutation. Read the actual state
+      // before allowing another action instead of assuming the mutation failed.
+      toast("操作結果を確認できませんでした。現在の稼働状況を再取得します。", "danger");
+      await fetchSession();
+    } finally {
+      if (generation === ownerGeneration.current) setIsActing(false);
+    }
+  }
+
   async function onBreak() {
     if (!session) return;
-    setIsActing(true);
-    const r = await pauseSession(session.id);
-    if (r.success) { toast("休憩を開始しました", "info"); await fetchSession(); }
-    else toast(r.error, "danger");
-    setIsActing(false);
+    await runAction(() => pauseSession(session.id), "休憩を開始しました");
   }
 
   async function onResume() {
     if (!session) return;
-    setIsActing(true);
-    const r = await resumeSession(session.id);
-    if (r.success) { toast("プレイを再開しました", "success"); await fetchSession(); }
-    else toast(r.error, "danger");
-    setIsActing(false);
+    await runAction(() => resumeSession(session.id), "プレイを再開しました");
   }
 
   async function onSeatChange(newSeat: number) {
     if (!session) return;
-    setIsActing(true);
-    const r = await changeSeat({ sessionId: session.id, tableId: session.currentTableId!, seatNo: newSeat });
-    if (r.success) { toast("席を移動しました", "success"); await fetchSession(); }
-    else toast(r.error, "danger");
-    setIsActing(false);
+    await runAction(() => changeSeat({ sessionId: session.id, tableId: session.currentTableId!, seatNo: newSeat }), "席を移動しました");
     setSeatMoveOpen(false);
   }
 
@@ -213,33 +266,24 @@ export default function ActiveSessionPage() {
     newSeat: number,
   ) {
     if (!session) return;
-    setIsActing(true);
-    const r = await changeSeat({
+    await runAction(() => changeSeat({
       sessionId: session.id,
       tableId: newTableId,
       seatNo: newSeat,
       rateLabel: newRateLabel,
       rateAmountMinor: newRateAmount,
       currencyCode: newCurrencyCode,
-    });
-    if (r.success) { toast("テーブル移動を記録しました", "success"); await fetchSession(); }
-    else toast(r.error, "danger");
-    setIsActing(false);
+    }), "テーブル移動を記録しました");
     setTransferOpen(false);
   }
 
   async function onEnd() {
     if (!session) return;
-    setIsActing(true);
-    const r = await endSession(session.id);
-    if (r.success) {
-      const pm = Math.floor(playMs / 60000);
-      toast(`稼働を終了しました（${formatMinutes(pm)}）`, "success");
-      router.push("/player/session");
-    } else {
-      toast(r.error, "danger");
-    }
-    setIsActing(false);
+    await runAction(
+      () => endSession(session.id),
+      `稼働を終了しました（${formatMinutes(Math.floor(playMs / 60000))}）`,
+      () => router.push("/player/session"),
+    );
     setEndOpen(false);
   }
 
