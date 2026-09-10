@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { nanoid } from "nanoid";
 import { AuthError, requirePlayer } from "@/lib/auth/require-role";
 import { db } from "@/lib/db";
+import { persistUploadedImages } from "@/lib/storage/persist-uploaded-images";
 import {
   readMultipartFormData,
   UploadRequestError,
@@ -133,12 +134,14 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // Create DB record
-    let kyc;
-    try {
-      kyc = await db.$transaction(async (tx) => {
-        // アップロード中の別申請・承認を再確認し、同じプレイヤーの作成を直列化する。
-        await tx.$queryRaw`SELECT id FROM players WHERE id = ${playerId} FOR UPDATE`;
+    const verificationId = nanoid();
+    const kyc = await persistUploadedImages({
+      kind: "kyc",
+      playerId,
+      imageKeys: [passportKey, selfieKey],
+      findSaved: (tx) => tx.kycVerification.findFirst({ where: { id: verificationId, playerId } }),
+      write: async (tx) => {
+        // 同じプレイヤーをロックした後、アップロード中の別申請・承認を再確認する。
         const existing = await tx.kycVerification.findFirst({
           where: { playerId, status: { in: ["pending", "approved"] } },
           select: { id: true },
@@ -146,17 +149,15 @@ export async function POST(req: NextRequest) {
         if (existing) return null;
         return tx.kycVerification.create({
           data: {
+            id: verificationId,
             playerId,
             passportImageKey: passportKey,
             selfieImageKey: selfieKey,
             status: "pending",
           },
         });
-      });
-    } catch (error) {
-      await removeStorageObjects([passportKey, selfieKey]);
-      throw error;
-    }
+      },
+    });
 
     if (!kyc) {
       await removeStorageObjects([passportKey, selfieKey]);

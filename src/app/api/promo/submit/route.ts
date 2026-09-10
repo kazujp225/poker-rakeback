@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { AuthError, requirePlayer } from "@/lib/auth/require-role";
 import { db } from "@/lib/db";
+import { persistUploadedImages } from "@/lib/storage/persist-uploaded-images";
 import {
   getSupabaseAdmin,
   isSupabaseTimeoutError,
@@ -186,12 +187,16 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "フライトチケットアップロードに失敗しました" }, { status: 500 });
     }
 
-    // DB 書き込みに失敗したら、アップロード済み画像を必ず消す（孤児PIIの防止）。
-    let app;
-    try {
-      app = await db.$transaction(async (tx) => {
+    const applicationId = nanoid();
+    const app = await persistUploadedImages({
+      kind: "promo",
+      playerId,
+      imageKeys: [passportKey, flightKey],
+      findSaved: (tx) => tx.promoApplication.findFirst({ where: { id: applicationId, playerId } }),
+      write: async (tx) => {
       const created = await tx.promoApplication.create({
         data: {
+          id: applicationId,
           playerId,
           promotionId,
           countryId,
@@ -247,11 +252,8 @@ export async function POST(req: NextRequest) {
       });
 
       return created;
-      });
-    } catch (error) {
-      await removeStorageObjects([passportKey, flightKey]);
-      throw error;
-    }
+      },
+    });
 
     return NextResponse.json({ success: true, id: app.id });
   } catch (error) {
