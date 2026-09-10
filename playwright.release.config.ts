@@ -4,7 +4,7 @@ import base from './playwright.config'
 // Run each project separately via e2e:release so each receives a fresh isolated DB.
 export default defineConfig({
   ...base,
-  testMatch: /(?:toast-navigation|active-session-failures|session-close|shop-session-detail|theme-menu-viewport|shop-history-filters|billing-period|point-balance-limit|session-read-failures|session-revocation|favorite-integrity|table-integrity|kyc-release|release-readiness|journey-[abc]-(?:player|shop|admin)|point-payment|admin-promo-filter-race)\.spec\.ts/,
+  testMatch: /(?:points-summary|home-stats-layout|toast-navigation|active-session-failures|session-close|shop-session-detail|theme-menu-viewport|shop-history-filters|billing-period|point-balance-limit|session-read-failures|session-revocation|favorite-integrity|table-integrity|kyc-release|release-readiness|journey-[abc]-(?:player|shop|admin)|point-payment|admin-promo-filter-race)\.spec\.ts/,
   projects: [
     { name: 'desktop-chromium', use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 950 } } },
     { name: 'mobile-chromium', use: { ...devices['Pixel 7'] } },

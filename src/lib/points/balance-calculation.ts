@@ -20,6 +20,8 @@ export type BalanceDetail = {
   debt: number;
   /** FIFO 消費後に残ったバケットを由来ごとに集計した内訳。合計は available と一致する。 */
   availableByOrigin: Record<BalanceOrigin, number>;
+  /** Earliest expiry among credits still available after consumption. */
+  nextExpiry: Date | null;
 };
 
 /** ミッション完了で確定したプロモポイントだけを promo 由来として扱う。 */
@@ -118,6 +120,7 @@ export function calculateBalanceDetail(
     available: availableByOrigin.promo + availableByOrigin.normal,
     debt,
     availableByOrigin,
+    nextExpiry: buckets.find((bucket) => bucket.expiresAt !== null)?.expiresAt ?? null,
   };
 }
 

@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process"
+import { execFileSync, spawnSync } from "node:child_process"
 import { readFileSync } from "node:fs"
 import path from "node:path"
 import { describe, expect, test } from "vitest"
@@ -121,10 +121,38 @@ describe("pull request CI contract", () => {
   test("runs M-03 smoke journeys against the isolated test database", () => {
     expect(workflow).toContain("POSTGRES_DB: poker_rakeback_test")
     expect(workflow).toContain("5433:5432")
-    expect(workflow).toContain("run: npm run e2e:smoke")
+    expect(workflow).toContain("npm run e2e:smoke")
     expect(workflow).not.toContain("run: npm run e2e -- --grep @smoke")
     expect(workflow).toContain('E2E_DATABASE_READY: "1"')
     expect(workflow).not.toContain("PW_SKIP_SERVER")
+  })
+
+  test.each(["", "1", "2", "3"])("runs every smoke shard and retains failure from shard %s", (failedShard) => {
+    const parsed = parse(workflow) as {
+      jobs: { schema: { steps: { name: string; run?: string }[] } }
+    }
+    const smoke = parsed.jobs.schema.steps.find(step => step.name === "Run isolated E2E smoke journeys")
+    expect(smoke?.run).toBeTruthy()
+    // Execute the actual workflow shell, replacing npm with a harmless recorder.
+    // A successful later shard must never hide an earlier shard's failure.
+    const result = spawnSync("bash", ["-e", "-o", "pipefail", "-c", `
+      npm() {
+        printf '%s:%s\\n' "$E2E_SHARD_ID" "$*"
+        [[ "$E2E_SHARD_ID" != "$POKER_FAIL_SHARD" ]]
+      }
+      ${smoke!.run}
+    `], {
+      env: { PATH: process.env.PATH, NODE_ENV: "test", POKER_FAIL_SHARD: failedShard },
+      encoding: "utf8",
+      timeout: 5_000,
+    })
+    expect(result.error).toBeUndefined()
+    expect(result.status).toBe(failedShard ? 1 : 0)
+    expect(result.stdout.trim().split("\n")).toEqual([
+      "1:run e2e:smoke -- --shard=1/3",
+      "2:run e2e:smoke -- --shard=2/3",
+      "3:run e2e:smoke -- --shard=3/3",
+    ])
   })
 
   test("source files do not contain a production Supabase pooler URL", () => {

@@ -151,7 +151,7 @@ jobs:
         run: npm run db:schema:check
 
       - name: Run isolated PostgreSQL concurrency tests
-        run: npm test -- src/lib/auth/password-attempt.postgres.test.ts src/lib/actions/sessions.append-only-ledger.postgres.test.ts src/lib/actions/point-payments.postgres.test.ts src/lib/actions/auth.email-attempt.postgres.test.ts src/lib/actions/sessions.table-integrity.postgres.test.ts
+        run: npm test -- src/lib/auth/password-attempt.postgres.test.ts src/lib/actions/sessions.append-only-ledger.postgres.test.ts src/lib/actions/point-payments.postgres.test.ts src/lib/actions/player-points-summary.postgres.test.ts src/lib/actions/auth.email-attempt.postgres.test.ts src/lib/actions/sessions.table-integrity.postgres.test.ts
 
       - name: Run QA data safety tests
         run: npm run test:qa-data-safety
@@ -160,9 +160,17 @@ jobs:
         run: npx playwright install --with-deps chromium
 
       - name: Run isolated E2E smoke journeys
-        run: npm run e2e:smoke
+        # Bound next dev's accumulated compilation memory; each shard starts a
+        # fresh server and resets only the guarded isolated test database.
+        run: |
+          status=0
+          for shard in 1 2 3; do
+            E2E_SHARD_ID="$shard" npm run e2e:smoke -- --shard="$shard/3" || status=1
+          done
+          exit "$status"
         env:
           E2E_DATABASE_READY: "1"
+          DEBUG: pw:webserver
 
       - name: Preserve failed browser diagnostics
         if: failure()
@@ -172,4 +180,6 @@ jobs:
           path: |
             /tmp/poker-rakeback-playwright/test-results/
             /tmp/poker-rakeback-playwright/playwright-report/
+            /tmp/poker-rakeback-playwright/shard-*/test-results/
+            /tmp/poker-rakeback-playwright/shard-*/playwright-report/
           retention-days: 7

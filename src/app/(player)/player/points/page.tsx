@@ -98,7 +98,7 @@ function PointTypeCard({
           {isPromo ? "残高" : "承認済み"}
         </p>
         <p className="text-[28px] font-black tabular-nums leading-none">
-          {approved.toLocaleString()}
+          <span className="whitespace-nowrap">{approved.toLocaleString()}</span>
           <span className="text-[12px] font-bold ml-1" style={{ opacity: 0.7 }}>
             pt
           </span>
@@ -198,6 +198,8 @@ export default function PointsPage() {
     );
   }
 
+  const balanceText = (summary?.currentBalance ?? 0).toLocaleString();
+
   return (
     <div className="min-h-screen" style={{ background: "var(--canvas)", color: INK }}>
       <div className="mx-auto max-w-[1360px] px-4 pt-8 pb-16 md:px-6 lg:px-8 lg:pt-10">
@@ -259,8 +261,8 @@ export default function PointsPage() {
               <p className="text-[11px] mb-3" style={{ opacity: 0.7 }}>
                 合計残高
               </p>
-              <p className="text-[clamp(40px,8vw,48px)] font-black tabular-nums leading-none">
-                {(summary?.currentBalance ?? 0).toLocaleString()}
+              <p className={`${balanceText.length > 8 ? "text-[clamp(26px,6vw,32px)]" : "text-[clamp(40px,8vw,48px)]"} font-black tabular-nums leading-none`}>
+                <span className="whitespace-nowrap">{balanceText}</span>
                 <span className="text-[14px] font-bold ml-2" style={{ opacity: 0.7 }}>
                   pt
                 </span>
@@ -273,7 +275,7 @@ export default function PointsPage() {
             </div>
 
             {/* Point Type Cards */}
-            <div className="grid grid-cols-1 gap-3 min-[768px]:grid-cols-2">
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,18rem),1fr))] gap-3">
               <PointTypeCard
                 label="通常"
                 sublabel={"稼働時間やボーナスで\n獲得したポイント"}
