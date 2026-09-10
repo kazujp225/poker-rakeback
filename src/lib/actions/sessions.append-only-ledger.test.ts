@@ -265,7 +265,7 @@ describe("I-08 achievement reward identity", () => {
 
     await expect(endSession("session-1")).resolves.toEqual({
       success: false,
-      error: "database unavailable",
+      error: "セッション終了に失敗しました",
     })
   })
 
@@ -1204,7 +1204,7 @@ describe("I-08 session recalculation", () => {
 
     await expect(updateSessionLog(input)).resolves.toEqual({
       success: false,
-      error: "ledger fault",
+      error: "再計算に失敗しました",
     })
     expect(dbMock.$transaction).toHaveBeenCalledTimes(1)
     expect(txMock.session.update).toHaveBeenCalledTimes(1)

@@ -39,7 +39,7 @@ function ledgerMarker(kind: string, value: string) {
     value.length > LEDGER_PROVENANCE_COMPONENT_MAX ||
     /[\[\]\r\n]/.test(value)
   ) {
-    throw new Error("ポイント台帳の監査識別子が不正です")
+    throw new AppError("ポイント台帳の監査識別子が不正です")
   }
   return `[${kind}:${value}]`
 }
@@ -155,7 +155,7 @@ async function createOrReadAchievementReward(
     provenance.rewardKey !== input.rewardKey ||
     provenance.sessionId !== existing.relatedSessionId
   ) {
-    throw new Error("達成報酬の重複識別が既存台帳と一致しません")
+    throw new AppError("達成報酬の重複識別が既存台帳と一致しません")
   }
 
   if (
@@ -179,7 +179,7 @@ async function createOrReadAchievementReward(
       },
     })
     if (reactivated.count !== 1) {
-      throw new Error("達成報酬の再有効化が競合しました")
+      throw new AppError("達成報酬の再有効化が競合しました")
     }
   }
 }
@@ -208,7 +208,7 @@ async function rejectForSessionRecalculation(
       },
     })
     if (rejected.count !== 1) {
-      throw new Error("再計算対象ポイントの却下が競合しました")
+      throw new AppError("再計算対象ポイントの却下が競合しました")
     }
   }
 }
@@ -222,7 +222,7 @@ async function appendSessionCreditAdjustment(
   balanceAfter: number,
 ) {
   if (!Number.isSafeInteger(balanceAfter) || balanceAfter < 0) {
-    throw new Error("セッション調整の残高が不正です")
+    throw new AppError("セッション調整の残高が不正です")
   }
   const idempotencyKey = `sys:session-recalc:${sessionId}:original:${original.id}`
   const pointsDelta = -original.pointsDelta
@@ -312,7 +312,7 @@ function assertSessionCreditAdjustment(
     !(effectiveAt instanceof Date) ||
     approvedAt.getTime() !== effectiveAt.getTime()
   ) {
-    throw new Error("セッション調整の重複識別が既存台帳と一致しません")
+    throw new AppError("セッション調整の重複識別が既存台帳と一致しません")
   }
 }
 
@@ -326,18 +326,18 @@ async function assertSessionAccess(
       where: { id: user.id, status: "active" },
       select: { id: true },
     })
-    if (!admin) throw new Error("管理者アカウントが無効です")
+    if (!admin) throw new AppError("管理者アカウントが無効です")
     return
   }
   if (user.role === "player") {
     if (session.playerId !== user.id) {
-      throw new Error("他のプレイヤーのセッションは操作できません")
+      throw new AppError("他のプレイヤーのセッションは操作できません")
     }
     const player = await client.player.findFirst({
       where: { id: user.id, status: "active" },
       select: { id: true },
     })
-    if (!player) throw new Error("プレイヤーアカウントが無効です")
+    if (!player) throw new AppError("プレイヤーアカウントが無効です")
     return
   }
   if (user.role === "shop_staff" && user.scopeId === session.roomId) {
@@ -351,7 +351,7 @@ async function assertSessionAccess(
     })
     if (staff) return
   }
-  throw new Error("このセッションを操作する権限がありません")
+  throw new AppError("このセッションを操作する権限がありません")
 }
 
 
@@ -439,8 +439,8 @@ export async function startSession(
             })
           : Promise.resolve({ id: user.id }),
       ])
-      if (!activePlayer) throw new Error("プレイヤーアカウントが無効です")
-      if (!activeAdmin) throw new Error("管理者アカウントが無効です")
+      if (!activePlayer) throw new AppError("プレイヤーアカウントが無効です")
+      if (!activeAdmin) throw new AppError("管理者アカウントが無効です")
 
       // Check no active session
       const existing = await tx.session.findFirst({
@@ -450,7 +450,7 @@ export async function startSession(
         },
       })
       if (existing) {
-        throw new Error("既にアクティブなセッションがあります")
+        throw new AppError("既にアクティブなセッションがあります")
       }
 
       // active の一意制約は終了済みセッションとの時間帯重複を防げないため、
@@ -463,7 +463,7 @@ export async function startSession(
         select: { id: true },
       })
       if (overlapping) {
-        throw new Error("既存の稼働時間と重複する開始時刻です")
+        throw new AppError("既存の稼働時間と重複する開始時刻です")
       }
 
       const table = await tx.pokerTable.findFirst({
@@ -479,10 +479,10 @@ export async function startSession(
         },
       })
       if (!table) {
-        throw new Error("選択したテーブルが見つかりません")
+        throw new AppError("選択したテーブルが見つかりません")
       }
       if (!table.rateOption || table.rateOption.status !== "active") {
-        throw new Error("このテーブルの固定レートが未設定です。店舗スタッフへ確認してください")
+        throw new AppError("このテーブルの固定レートが未設定です。店舗スタッフへ確認してください")
       }
       const rateLabel = table.rateOption.label
       const rateAmountMinor = table.rateOption.amountMinor
@@ -507,11 +507,11 @@ export async function startSession(
             approval.promotion?.targetAllRooms || approval.promotion?.targetRoomIds.includes(roomId),
         )
         if (!approvedForThisRoom) {
-          throw new Error("この店舗で管理者承認済みの特典申込がありません。特典申込を送信し承認を受けてください。")
+          throw new AppError("この店舗で管理者承認済みの特典申込がありません。特典申込を送信し承認を受けてください。")
         }
       }
       if (seatNo > table.seatCount) {
-        throw new Error("選択した席番号がテーブルの席数を超えています")
+        throw new AppError("選択した席番号がテーブルの席数を超えています")
       }
 
       // DB の部分ユニークインデックスだけに依存せず、分かりやすい重複エラーを返す。
@@ -524,7 +524,7 @@ export async function startSession(
         },
       })
       if (occupied) {
-        throw new Error("この席は別のプレイヤーが使用中です。席をタップして押し忘れ報告を送ってください")
+        throw new AppError("この席は別のプレイヤーが使用中です。席をタップして押し忘れ報告を送ってください")
       }
 
       const newSession = await tx.session.create({
@@ -568,7 +568,7 @@ export async function startSession(
       code: (e as { code?: string })?.code,
       message: e instanceof Error ? e.message : String(e),
     })
-    return { success: false, error: userFacingMessage(e, "セッション開始に失敗しました", { allowPlainError: true }) }
+    return { success: false, error: userFacingMessage(e, "セッション開始に失敗しました") }
   }
 }
 
@@ -582,15 +582,15 @@ export async function pauseSession(sessionId: string): Promise<ActionResult> {
   try {
     await db.$transaction(async (tx) => {
       const session = await tx.session.findUnique({ where: { id: sessionId } })
-      if (!session) throw new Error("セッションが見つかりません")
+      if (!session) throw new AppError("セッションが見つかりません")
       await assertSessionAccess(tx, user, session)
-      if (session.status !== "active") throw new Error("アクティブなセッションのみ休憩できます")
+      if (session.status !== "active") throw new AppError("アクティブなセッションのみ休憩できます")
 
       const updated = await tx.session.updateMany({
         where: { id: sessionId, status: "active" },
         data: { status: "on_break" },
       })
-      if (updated.count !== 1) throw new Error("セッション状態が変更されました")
+      if (updated.count !== 1) throw new AppError("セッション状態が変更されました")
 
       await tx.sessionEvent.create({
         data: {
@@ -611,7 +611,7 @@ export async function pauseSession(sessionId: string): Promise<ActionResult> {
       code: (e as { code?: string })?.code,
       message: e instanceof Error ? e.message : String(e),
     })
-    return { success: false, error: userFacingMessage(e, "休憩の開始に失敗しました", { allowPlainError: true }) }
+    return { success: false, error: userFacingMessage(e, "休憩の開始に失敗しました") }
   }
 }
 
@@ -625,15 +625,15 @@ export async function resumeSession(sessionId: string): Promise<ActionResult> {
   try {
     await db.$transaction(async (tx) => {
       const session = await tx.session.findUnique({ where: { id: sessionId } })
-      if (!session) throw new Error("セッションが見つかりません")
+      if (!session) throw new AppError("セッションが見つかりません")
       await assertSessionAccess(tx, user, session)
-      if (session.status !== "on_break") throw new Error("休憩中のセッションのみ再開できます")
+      if (session.status !== "on_break") throw new AppError("休憩中のセッションのみ再開できます")
 
       const updated = await tx.session.updateMany({
         where: { id: sessionId, status: "on_break" },
         data: { status: "active" },
       })
-      if (updated.count !== 1) throw new Error("セッション状態が変更されました")
+      if (updated.count !== 1) throw new AppError("セッション状態が変更されました")
 
       await tx.sessionEvent.create({
         data: {
@@ -654,7 +654,7 @@ export async function resumeSession(sessionId: string): Promise<ActionResult> {
       code: (e as { code?: string })?.code,
       message: e instanceof Error ? e.message : String(e),
     })
-    return { success: false, error: userFacingMessage(e, "セッション再開に失敗しました", { allowPlainError: true }) }
+    return { success: false, error: userFacingMessage(e, "セッション再開に失敗しました") }
   }
 }
 
@@ -693,7 +693,7 @@ async function applySessionPoints(
     },
   })
   if (!session || session.playerId !== playerId) {
-    throw new Error("ポイント計算対象のセッションを確認できません")
+    throw new AppError("ポイント計算対象のセッションを確認できません")
   }
 
   // 1. アクティブな未承認ミッションをロード
@@ -1046,10 +1046,10 @@ export async function endSession(sessionId: string): Promise<ActionResult> {
         where: { id: sessionId },
         include: { events: { orderBy: { occurredAt: "asc" } } },
       })
-      if (!session) throw new Error("セッションが見つかりません")
+      if (!session) throw new AppError("セッションが見つかりません")
       await assertSessionAccess(tx, user, session)
       if (session.status !== "active" && session.status !== "on_break") {
-        throw new Error("アクティブまたは休憩中のセッションのみ終了できます")
+        throw new AppError("アクティブまたは休憩中のセッションのみ終了できます")
       }
 
       // ロック順の不変条件: players を先、sessions を後（updateSessionLog と同順）。
@@ -1077,7 +1077,7 @@ export async function endSession(sessionId: string): Promise<ActionResult> {
         },
       })
       if (closed.count !== 1) {
-        throw new Error("セッションはすでに終了処理されています")
+        throw new AppError("セッションはすでに終了処理されています")
       }
 
       await tx.sessionEvent.create({
@@ -1110,7 +1110,7 @@ export async function endSession(sessionId: string): Promise<ActionResult> {
       code: (e as { code?: string })?.code,
       message: e instanceof Error ? e.message : String(e),
     })
-    return { success: false, error: userFacingMessage(e, "セッション終了に失敗しました", { allowPlainError: true }) }
+    return { success: false, error: userFacingMessage(e, "セッション終了に失敗しました") }
   }
 }
 
@@ -1157,10 +1157,10 @@ export async function forceEndSession(sessionId: string, note?: string): Promise
         where: { id: sessionId },
         include: { events: { orderBy: { occurredAt: "asc" } } },
       })
-      if (!session) throw new Error("セッションが見つかりません")
+      if (!session) throw new AppError("セッションが見つかりません")
       await assertSessionAccess(tx, user, session)
       if (session.status !== "active" && session.status !== "on_break") {
-        throw new Error("アクティブまたは休憩中のセッションのみ強制終了できます")
+        throw new AppError("アクティブまたは休憩中のセッションのみ強制終了できます")
       }
 
       // ロック順の不変条件: players を先、sessions を後（updateSessionLog と同順）。
@@ -1188,7 +1188,7 @@ export async function forceEndSession(sessionId: string, note?: string): Promise
         },
       })
       if (closed.count !== 1) {
-        throw new Error("セッションはすでに終了処理されています")
+        throw new AppError("セッションはすでに終了処理されています")
       }
 
       await tx.sessionEvent.create({
@@ -1221,7 +1221,7 @@ export async function forceEndSession(sessionId: string, note?: string): Promise
       code: (e as { code?: string })?.code,
       message: e instanceof Error ? e.message : String(e),
     })
-    return { success: false, error: userFacingMessage(e, "強制終了に失敗しました", { allowPlainError: true }) }
+    return { success: false, error: userFacingMessage(e, "強制終了に失敗しました") }
   }
 }
 
@@ -1465,7 +1465,7 @@ export async function getPlayerSessionHistory(playerId: string, limit = 10) {
       ...(user.role === "shop_staff" ? { roomId: user.scopeId } : {}),
     },
     orderBy: { startedAt: "desc" },
-    take: Math.min(Math.max(limit, 1), 100),
+    take: Number.isFinite(limit) ? Math.min(Math.max(Math.trunc(limit), 1), 100) : 10,
     include: {
       room: true,
       currentTable: true,
@@ -1773,9 +1773,10 @@ export async function approveSessionCorrectionRequest(
 
     return { success: true, data: { sessionId: session.id } }
   } catch (e) {
+    console.error("[sessions.approveSessionCorrectionRequest]", e)
     return {
       success: false,
-      error: e instanceof Error ? e.message : "稼働時間修正申請の承認に失敗しました",
+      error: userFacingMessage(e, "稼働時間修正申請の承認に失敗しました"),
     }
   }
 }
@@ -2111,13 +2112,13 @@ export async function reportSeatConflict(
         },
       })
       if (!occupied) {
-        throw new Error("この席はすでに解放されています。画面を更新してください")
+        throw new AppError("この席はすでに解放されています。画面を更新してください")
       }
       if (occupied.playerId === user.id) {
-        throw new Error("自分の稼働は稼働画面から開始・休憩・終了時刻の修正を申請してください")
+        throw new AppError("自分の稼働は稼働画面から開始・休憩・終了時刻の修正を申請してください")
       }
       if (occupied.events.length > 0) {
-        throw new Error("この席の押し忘れはすでに店舗へ報告済みです")
+        throw new AppError("この席の押し忘れはすでに店舗へ報告済みです")
       }
 
       await tx.sessionEvent.create({
@@ -2136,7 +2137,8 @@ export async function reportSeatConflict(
 
     return { success: true, data: undefined }
   } catch (e) {
-    return { success: false, error: e instanceof Error ? e.message : "押し忘れ報告に失敗しました" }
+    console.error("[sessions.reportSeatConflict]", e)
+    return { success: false, error: userFacingMessage(e, "押し忘れ報告に失敗しました") }
   }
 }
 
@@ -2255,9 +2257,10 @@ export async function staffForceBreak(
 ): Promise<ActionResult> {
   try {
     await requireShopStaff()
-    return pauseSession(sessionId)
+    return await pauseSession(sessionId)
   } catch (e) {
-    return { success: false, error: e instanceof Error ? e.message : "操作に失敗しました" }
+    console.error("[sessions.staffForceBreak]", e)
+    return { success: false, error: userFacingMessage(e, "操作に失敗しました") }
   }
 }
 
@@ -2270,9 +2273,10 @@ export async function staffForceResume(
 ): Promise<ActionResult> {
   try {
     await requireShopStaff()
-    return resumeSession(sessionId)
+    return await resumeSession(sessionId)
   } catch (e) {
-    return { success: false, error: e instanceof Error ? e.message : "操作に失敗しました" }
+    console.error("[sessions.staffForceResume]", e)
+    return { success: false, error: userFacingMessage(e, "操作に失敗しました") }
   }
 }
 
@@ -2283,9 +2287,10 @@ export async function staffForceResume(
 export async function staffForceEnd(sessionId: string): Promise<ActionResult> {
   try {
     await requireShopStaff()
-    return forceEndSession(sessionId, "店舗スタッフによる強制終了")
+    return await forceEndSession(sessionId, "店舗スタッフによる強制終了")
   } catch (e) {
-    return { success: false, error: e instanceof Error ? e.message : "操作に失敗しました" }
+    console.error("[sessions.staffForceEnd]", e)
+    return { success: false, error: userFacingMessage(e, "操作に失敗しました") }
   }
 }
 
@@ -2328,7 +2333,7 @@ export async function staffTransferSeat(
     if (!table?.rateOption || table.rateOption.status !== "active") {
       return { success: false, error: "移動先テーブルの固定レートを設定してください" }
     }
-    return changeSeat({
+    return await changeSeat({
       sessionId,
       tableId,
       seatNo,
@@ -2337,7 +2342,8 @@ export async function staffTransferSeat(
       currencyCode: table.rateOption.currencyCode,
     })
   } catch (e) {
-    return { success: false, error: e instanceof Error ? e.message : "席移動に失敗しました" }
+    console.error("[sessions.staffTransferSeat]", e)
+    return { success: false, error: userFacingMessage(e, "席移動に失敗しました") }
   }
 }
 
@@ -2408,7 +2414,7 @@ export async function updateSessionLog(
         include: { room: { include: { country: { select: { timezone: true } } } } },
       })
       if (!session || session.playerId !== sessionSnapshot.playerId) {
-        throw new Error("セッションの最新状態を確認できません")
+        throw new AppError("セッションの最新状態を確認できません")
       }
       await assertSessionAccess(tx, user, session)
       const sessionRoomTimezone = session.room?.country?.timezone ?? FALLBACK_TIMEZONE
@@ -2425,7 +2431,7 @@ export async function updateSessionLog(
         select: { id: true },
       })
       if (endRequestId && !pendingEndRequest) {
-        throw new Error("申請はすでに処理済みです")
+        throw new AppError("申請はすでに処理済みです")
       }
 
       let pendingCredits: Array<{ id: string; note: string | null; entryType: string }> = []
@@ -2452,7 +2458,7 @@ export async function updateSessionLog(
         orderBy: [{ createdAt: "asc" }, { id: "asc" }],
       })
       if (linkedCredits.some((entry: any) => entry.playerId !== session.playerId)) {
-        throw new Error(
+        throw new AppError(
           "session-linked ledger rowのplayerがセッションと一致しないため自動再計算できません",
         )
       }
@@ -2469,7 +2475,7 @@ export async function updateSessionLog(
           select: { id: true },
         })
         if (progressedMission) {
-          throw new Error(
+          throw new AppError(
             "プロモミッション進捗があるため、このセッションは自動再計算できません。管理者による個別調整が必要です",
           )
         }
@@ -2541,28 +2547,28 @@ export async function updateSessionLog(
               provenance.rewardKey,
             )
           ) {
-            throw new Error(
+            throw new AppError(
               "達成報酬の業務識別子または先頭provenanceを厳密に分類できないため自動再計算できません",
             )
           }
           if (!applicationsById.has(provenance.applicationId)) {
-            throw new Error(
+            throw new AppError(
               "達成報酬のプロモ申込が削除または不明なため自動再計算できません",
             )
           }
           if (!["pending", "rejected", "approved", "applied"].includes(entry.status)) {
-            throw new Error(
+            throw new AppError(
               "達成報酬の状態を厳密に分類できないため自動再計算できません",
             )
           }
           if (["approved", "applied"].includes(entry.status)) {
-            throw new Error(
+            throw new AppError(
               "現在設定だけでは影響範囲を限定できない確定済み達成報酬があるため自動再計算できません",
             )
           }
           if (entry.status === "pending") {
             if (!affectedApplicationIds.has(provenance.applicationId)) {
-              throw new Error(
+              throw new AppError(
                 "現在設定だけでは影響範囲を限定できない保留中達成報酬があるため自動再計算できません",
               )
             }
@@ -2579,7 +2585,7 @@ export async function updateSessionLog(
           ["approved", "applied"].includes(entry.status),
         )
         if (confirmedOrdinaryEntries.some((entry: any) => entry.pointsDelta <= 0)) {
-          throw new Error(
+          throw new AppError(
             "確定済み通常付与が正のポイントではないため自動再計算できません",
           )
         }
@@ -2593,7 +2599,7 @@ export async function updateSessionLog(
             (entry) => entry.expiresAt && entry.expiresAt <= recalculationAsOf,
           )
         ) {
-          throw new Error(
+          throw new AppError(
             "有効期限切れの確定ポイントがあるため自動再計算できません",
           )
         }
@@ -2642,7 +2648,7 @@ export async function updateSessionLog(
             0,
           )
           if (authoritativeBalance < compensationTotal) {
-            throw new Error(
+            throw new AppError(
               "確定ポイントの調整額が現在残高を超えるため自動再計算できません",
             )
           }
@@ -2655,13 +2661,13 @@ export async function updateSessionLog(
         select: { id: true, label: true, amountMinor: true, currencyCode: true },
       })
       if (!rateOption) {
-        throw new Error("この店舗に存在しないレートです")
+        throw new AppError("この店舗に存在しないレートです")
       }
       if (
         rateOption.amountMinor !== rateAmountMinor ||
         rateOption.currencyCode !== currencyCode
       ) {
-        throw new Error("レート情報が更新されています。再読み込みしてください")
+        throw new AppError("レート情報が更新されています。再読み込みしてください")
       }
 
       // 1. セッションレコードの更新
@@ -2713,7 +2719,7 @@ export async function updateSessionLog(
         },
       })
       if (endRequestId && approvedRequests.count !== 1) {
-        throw new Error("申請はすでに処理済みです")
+        throw new AppError("申請はすでに処理済みです")
       }
 
       // 2. 編集履歴用のイベントを生成
@@ -2779,7 +2785,8 @@ export async function updateSessionLog(
 
     return { success: true, data: undefined }
   } catch (e) {
-    return { success: false, error: e instanceof Error ? e.message : "再計算に失敗しました" }
+    console.error("[sessions.updateSessionLog]", e)
+    return { success: false, error: userFacingMessage(e, "再計算に失敗しました") }
   }
 }
 
