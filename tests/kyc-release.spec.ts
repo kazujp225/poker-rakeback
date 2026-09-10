@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
-import { E2E_IDS, e2eEmail, loginAsQaUser, queryE2eDatabase } from './e2e-helpers'
+import { E2E_IDS, blockExternalBrowserRequests, e2eEmail, loginAsQaUser, queryE2eDatabase } from './e2e-helpers'
 
 const pixel = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAACXBIWXMAAAPoAAAD6AG1e1JrAAAAGUlEQVQokWP4dUaUJMQwquHMaCj9Gq5JAwBquNsQJY7GpQAAAABJRU5ErkJggg=='
 
@@ -138,4 +138,53 @@ test('本人確認の審査確定後に画像削除だけを再試行できる',
   await expect(row.getByRole('button', { name: '画像削除を再試行', exact: true })).toHaveCount(0)
   await expect(row).toContainText('書類は保存されていません')
   expect(attempts).toBe(2)
+})
+
+test('@smoke 本人確認画像のタイムアウト後にボタンが復旧し再取得できる', async ({ page }, testInfo) => {
+  const record = { id: 'QA image timeout', status: 'pending', passportImageKey: 'qa/timeout-passport.png', selfieImageKey: null, rejectReason: null, createdAt: '2026-09-01T00:00:00.000Z', player: { screenName: 'QA image timeout', realNameAlpha: 'QA PLAYER', email: 'timeout@example.invalid', dateOfBirth: null } }
+  let attempts = 0
+  let release!: () => void
+  const gate = new Promise<void>(resolve => { release = resolve })
+  await blockExternalBrowserRequests(page)
+  await page.route('https://fonts.googleapis.com/**', route => route.fulfill({ contentType: 'text/css', body: '' }))
+  await page.route('**/api/kyc/list*', route => route.fulfill({ json: { records: [record], nextCursor: null } }))
+  await page.route('**/api/kyc/image?*', async route => {
+    expect(new URL(route.request().url()).searchParams.get('key')).toBe(record.passportImageKey)
+    attempts++
+    if (attempts === 1) {
+      await gate
+      return route.fulfill({ status: 504, json: { error: '時間内に処理できませんでした' } })
+    }
+    return route.fulfill({ json: { url: pixel } })
+  })
+  await loginAsQaUser(page, e2eEmail(E2E_IDS.admin[0]))
+  await page.waitForURL('**/admin/dashboard')
+  await page.waitForLoadState('networkidle')
+  const errors: string[] = []
+  page.on('pageerror', error => errors.push(error.message))
+  await page.goto('/admin/kyc-verifications')
+  const row = page.getByRole('row').filter({ hasText: record.player.screenName })
+  const button = row.getByRole('button', { name: 'パスポート', exact: true })
+  await button.click()
+  try {
+    await expect(row.getByRole('button', { name: '読込中...', exact: true })).toBeDisabled()
+  } finally { release() }
+  await expect(page.getByRole('alert').filter({ hasText: '時間内に処理できませんでした' })).toBeVisible()
+  await expect(button).toBeEnabled()
+  await button.click({ trial: true })
+  await expect.poll(() => button.evaluate(element => {
+    const r = element.getBoundingClientRect()
+    return r.left >= 0 && r.right <= innerWidth && element.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2))
+  })).toBe(true)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true)
+  await page.screenshot({ path: testInfo.outputPath('kyc-image-timeout.png') })
+  await button.click()
+  const preview = page.getByRole('dialog')
+  await expect(preview).toBeVisible()
+  await expect.poll(() => preview.locator('img').evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)).toBe(true)
+  await page.screenshot({ path: testInfo.outputPath('kyc-image-recovered.png') })
+  await page.keyboard.press('Escape')
+  await expect(preview).toHaveCount(0)
+  expect(attempts).toBe(2)
+  expect(errors).toEqual([])
 })

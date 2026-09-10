@@ -280,7 +280,7 @@ export function AppFrame({
         {children}
       </main>
 
-      <div className="fixed bottom-0 left-0 right-0 z-50 flex flex-col pointer-events-none">
+      <div data-app-bottom-bar className="fixed bottom-0 left-0 right-0 z-50 flex flex-col pointer-events-none">
         <div className="pointer-events-auto">
           {navStatus}
         </div>
