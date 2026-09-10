@@ -111,3 +111,13 @@ DBスキーマ変更はない。失効検証値を持たない既存JWTも拒否
 参考: [OWASP Forgot Password](https://cheatsheetseries.owasp.org/cheatsheets/Forgot_Password_Cheat_Sheet.html)、[Auth.js Session Strategies](https://authjs.dev/concepts/session-strategies)。QR付与・取消の累積残高上限は追加監査でガード欠落を確認しており、引き続き修正対象。
 
 外部のSupabase access/refresh tokenだけで新しいアプリJWTを取得できる経路も閉じた。登録・再設定のトランザクション成功時に、ID・その時点の認証情報・60秒の期限へ結び付いた署名付きチケットを返し、自動ログインに使う。チケットは同じ認証情報の間だけ期限内で再利用可能であり、単回使用ではない。外部プロバイダー自体のセッション失効は行わない。メール所有証明の検証は登録・再設定の入口に残し、直接テストで維持する。
+
+## 残高上限と旧交換処理の例外（PR #162後）
+
+基準main: `bd9b6901735ed01accac2d3eafe998071b59e753`。QR付与・決済取消・旧交換返却・一括承認で、累積残高のinteger上限超過を事前に判定していなかった。実PostgreSQLの境界・同時実行テスト5件で、説明のない失敗やPrismaの内部例外露出を再現した。DBトランザクションによる取り消し自体は既存処理でも働くため、残高破損を再現したという意味ではない。
+
+保存前に残高の範囲を検査し、上限超過を利用者向けエラーにする。金額を切り詰めたり、一部だけ返却したりはしない。負債残高はintegerの範囲内で維持する。旧交換の各更新処理は業務エラーだけを表示し、予期しない内部例外を返さない。旧メニューの価格・表示順もDBの整数範囲で検証する。スキーマ変更はない。
+
+実DBでは上限ちょうどの成功、1pt超過の拒否、QR未消費と金額修正後の再試行、返却拒否時の在庫・監査・状態維持、一括承認後半での超過時の全件取り消し、別QR同時付与の直列化を検証する。ブラウザでは上限エラーを表示したまま金額を修正して付与できることと、通知が確定ボタンを覆わないことを確認する。最終結果・2回のレビュー・CI・本番反映はPRに記録する。
+
+参考: [PostgreSQL 16 Numeric Types](https://www.postgresql.org/docs/16/datatype-numeric.html)、[OWASP Transaction Authorization](https://cheatsheetseries.owasp.org/cheatsheets/Transaction_Authorization_Cheat_Sheet.html)。前節のQR残高上限は本変更で対応。セッション全経路・入力日付・運用面などの全体監査は継続対象。PR #162の本番画面確認で観察した管理者モバイル画面の下部余白、ローカルブラウザ追加検証の待ち時間切れは未解消。

@@ -5,6 +5,8 @@ import { requireAdmin, requireAuth, requirePlayer, requireRole } from "@/lib/aut
 import { z } from "zod"
 import type { ActionResult } from "./types"
 import { calculatePlayerBalance, lockPlayerBalance } from "@/lib/points/balance"
+import { assertPointBalanceRange, MAX_POINT_BALANCE } from "@/lib/points/balance-limits"
+import { AppError, userFacingMessage } from "@/lib/errors"
 
 // ---------------------------------------------------------------------------
 // 交換メニューマスタ管理 (Admin / General)
@@ -13,10 +15,10 @@ import { calculatePlayerBalance, lockPlayerBalance } from "@/lib/points/balance"
 const menuSchema = z.object({
   name: z.string().min(1).max(120),
   description: z.string().max(400).optional(),
-  pricePoints: z.number().int().positive(),
+  pricePoints: z.number().int().positive().max(MAX_POINT_BALANCE),
   category: z.enum(["lodging", "meal", "other"]),
   status: z.enum(["active", "archived"]),
-  sortOrder: z.number().int().min(0),
+  sortOrder: z.number().int().min(0).max(2_147_483_647),
 })
 
 type MenuInput = z.infer<typeof menuSchema>
@@ -32,7 +34,7 @@ export async function getExchangeMenus() {
 export async function getAdminExchangeMenus() {
   const user = await requireAuth()
   if (user.role !== "admin") {
-    throw new Error("この操作の権限がありません")
+    throw new AppError("この操作の権限がありません")
   }
   return db.exchangeMenu.findMany({
     orderBy: { sortOrder: "asc" },
@@ -64,7 +66,7 @@ export async function createExchangeMenu(input: MenuInput): Promise<ActionResult
     })
     return { success: true, data: { id: item.id } }
   } catch (e) {
-    return { success: false, error: e instanceof Error ? e.message : "作成に失敗しました" }
+    return { success: false, error: userFacingMessage(e, "作成に失敗しました") }
   }
 }
 
@@ -94,7 +96,7 @@ export async function updateExchangeMenu(id: string, input: MenuInput): Promise<
     })
     return { success: true, data: undefined }
   } catch (e) {
-    return { success: false, error: e instanceof Error ? e.message : "更新に失敗しました" }
+    return { success: false, error: userFacingMessage(e, "更新に失敗しました") }
   }
 }
 
@@ -110,7 +112,7 @@ export async function deleteExchangeMenu(id: string): Promise<ActionResult> {
     })
     return { success: true, data: undefined }
   } catch (e) {
-    return { success: false, error: e instanceof Error ? e.message : "削除に失敗しました" }
+    return { success: false, error: userFacingMessage(e, "削除に失敗しました") }
   }
 }
 
@@ -191,8 +193,8 @@ export async function approveExchangeRequest(requestId: string): Promise<ActionR
       const request = await tx.pointExchangeRequest.findUnique({
         where: { id: requestId },
       })
-      if (!request) throw new Error("申請が見つかりません")
-      if (request.status !== "requested") throw new Error("すでに処理済みの申請です")
+      if (!request) throw new AppError("申請が見つかりません")
+      if (request.status !== "requested") throw new AppError("すでに処理済みの申請です")
 
       const now = new Date()
       await lockPlayerBalance(tx, request.playerId)
@@ -206,7 +208,7 @@ export async function approveExchangeRequest(requestId: string): Promise<ActionR
         },
       })
       if (reserveCount !== 1) {
-        throw new Error("旧交換申請のポイント予約を確認できないため処理を停止しました")
+        throw new AppError("旧交換申請のポイント予約を確認できないため処理を停止しました")
       }
 
       // 1. 申請ステータスを approved に更新、照合用コードを自動生成
@@ -220,10 +222,11 @@ export async function approveExchangeRequest(requestId: string): Promise<ActionR
           processedByAdminId: user.id,
         },
       })
-      if (updated.count !== 1) throw new Error("すでに処理済みの申請です")
+      if (updated.count !== 1) throw new AppError("すでに処理済みの申請です")
 
       // 2. 最新の残高を取得して confirm 台帳を記録（差分0、残高維持）
       const currentBalance = await calculatePlayerBalance(tx, request.playerId)
+      assertPointBalanceRange(currentBalance)
 
       await tx.pointLedgerEntry.create({
         data: {
@@ -243,7 +246,7 @@ export async function approveExchangeRequest(requestId: string): Promise<ActionR
 
     return { success: true, data: undefined }
   } catch (e) {
-    const message = e instanceof Error ? e.message : "承認処理に失敗しました"
+    const message = userFacingMessage(e, "承認処理に失敗しました")
     return { success: false, error: message }
   }
 }
@@ -266,8 +269,8 @@ export async function rejectExchangeRequest(
       const request = await tx.pointExchangeRequest.findUnique({
         where: { id: requestId },
       })
-      if (!request) throw new Error("申請が見つかりません")
-      if (request.status !== "requested") throw new Error("すでに処理済みの申請です")
+      if (!request) throw new AppError("申請が見つかりません")
+      if (request.status !== "requested") throw new AppError("すでに処理済みの申請です")
 
       const now = new Date()
       await lockPlayerBalance(tx, request.playerId)
@@ -282,7 +285,7 @@ export async function rejectExchangeRequest(
         select: { expiresAt: true },
       })
       if (reserveEntries.length !== 1) {
-        throw new Error("旧交換申請のポイント予約を確認できないため返金を停止しました")
+        throw new AppError("旧交換申請のポイント予約を確認できないため返金を停止しました")
       }
       // 返却は「予約当時の有効期限」で戻す。now+365日を付けると
       // 失効済みポイントが新品の期限で復活してしまう。
@@ -301,13 +304,14 @@ export async function rejectExchangeRequest(
           note: reason,
         },
       })
-      if (updated.count !== 1) throw new Error("すでに処理済みの申請です")
+      if (updated.count !== 1) throw new AppError("すでに処理済みの申請です")
 
       // 2. 最新の残高を取得
       const currentBalance = await calculatePlayerBalance(tx, request.playerId)
 
       // 3. cancel 台帳を記録（ポイント返却、残高加算）
       const newBalance = currentBalance + refundable
+      assertPointBalanceRange(newBalance)
       await tx.pointLedgerEntry.create({
         data: {
           playerId: request.playerId,
@@ -330,7 +334,7 @@ export async function rejectExchangeRequest(
 
     return { success: true, data: undefined }
   } catch (e) {
-    const message = e instanceof Error ? e.message : "却下処理に失敗しました"
+    const message = userFacingMessage(e, "却下処理に失敗しました")
     return { success: false, error: message }
   }
 }
@@ -367,9 +371,9 @@ export async function markTicketAsUsed(
       const request = await tx.pointExchangeRequest.findUnique({
         where: { id: requestId },
       })
-      if (!request) throw new Error("チケットが見つかりません")
-      if (request.playerId !== user.id) throw new Error("このチケットの操作権限がありません")
-      if (request.status !== "approved") throw new Error("このチケットは使用できません")
+      if (!request) throw new AppError("チケットが見つかりません")
+      if (request.playerId !== user.id) throw new AppError("このチケットの操作権限がありません")
+      if (request.status !== "approved") throw new AppError("このチケットは使用できません")
 
       await tx.pointExchangeRequest.update({
         where: { id: requestId },
@@ -383,7 +387,7 @@ export async function markTicketAsUsed(
 
     return { success: true, data: undefined }
   } catch (e) {
-    const message = e instanceof Error ? e.message : "使用済みへの変更に失敗しました"
+    const message = userFacingMessage(e, "使用済みへの変更に失敗しました")
     return { success: false, error: message }
   }
 }

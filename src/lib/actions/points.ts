@@ -20,6 +20,7 @@ import type { ActionResult } from "./types"
 import { withSerializableRetry } from "@/lib/db/serializable-retry"
 import { MAX_BULK_APPROVAL } from "@/lib/points/approval-limits"
 import { userFacingMessage } from "@/lib/errors"
+import { assertPointBalanceRange } from "@/lib/points/balance-limits"
 import { calculatePlayerBalanceDetail } from "@/lib/points/balance"
 import { CONFIRMED_LEDGER_STATUSES, REVIEWED_LEDGER_STATUSES } from "@/lib/points/ledger-status"
 
@@ -330,6 +331,7 @@ export async function approvePoints(
           asOf,
           [freshEntry],
         )
+        assertPointBalanceRange(balanceAfter)
 
         const updated = await tx.pointLedgerEntry.updateMany({
           where: {
