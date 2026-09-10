@@ -58,21 +58,26 @@ export default function AdminRoomsPage() {
     if (newCountryCurrency.trim().length !== 3) { toast("通貨コードは3文字で入力してください", "warning"); return; }
     if (!newCountryTimezone.trim()) { toast("タイムゾーンを入力してください", "warning"); return; }
     setLoading(true);
-    const result = await createCountry({
-      name: newCountryName.trim(),
-      code: newCountryCode.trim().toUpperCase(),
-      currencyCode: newCountryCurrency.trim().toUpperCase(),
-      timezone: newCountryTimezone.trim(),
-    });
-    setLoading(false);
-    if (!result.success) { toast(result.error || "国の追加に失敗しました", "warning"); return; }
-    toast("国を追加しました", "success");
-    setAddCountryOpen(false);
-    setNewCountryName("");
-    setNewCountryCode("");
-    setNewCountryCurrency("");
-    setNewCountryTimezone("Asia/Tokyo");
-    await loadAll();
+    try {
+      const result = await createCountry({
+        name: newCountryName.trim(),
+        code: newCountryCode.trim().toUpperCase(),
+        currencyCode: newCountryCurrency.trim().toUpperCase(),
+        timezone: newCountryTimezone.trim(),
+      });
+      if (!result.success) { toast(result.error || "国の追加に失敗しました", "warning"); return; }
+      toast("国を追加しました", "success");
+      setAddCountryOpen(false);
+      setNewCountryName("");
+      setNewCountryCode("");
+      setNewCountryCurrency("");
+      setNewCountryTimezone("Asia/Tokyo");
+      await loadAll().catch(() => toast("データの読み込みに失敗しました", "danger"));
+    } catch {
+      toast("国の追加に失敗しました", "danger");
+    } finally {
+      setLoading(false);
+    }
   }
 
   async function handleArchiveCountry(country: Country) {
@@ -86,13 +91,18 @@ export default function AdminRoomsPage() {
   async function handleAddRoom() {
     if (!newName.trim()) { toast("ルーム名を入力してください", "warning"); return; }
     setLoading(true);
-    const result = await createRoom({ countryId: selectedCountry, name: newName.trim(), address: newAddress.trim() || undefined, imageUrl: newImageUrl || undefined });
-    setLoading(false);
-    if (!result.success) { toast(result.error, "warning"); return; }
-    toast("ルームを追加しました", "success");
-    setAddOpen(false);
-    setNewName(""); setNewAddress(""); setNewImageUrl("");
-    await loadAll();
+    try {
+      const result = await createRoom({ countryId: selectedCountry, name: newName.trim(), address: newAddress.trim() || undefined, imageUrl: newImageUrl || undefined });
+      if (!result.success) { toast(result.error, "warning"); return; }
+      toast("ルームを追加しました", "success");
+      setAddOpen(false);
+      setNewName(""); setNewAddress(""); setNewImageUrl("");
+      await loadAll().catch(() => toast("データの読み込みに失敗しました", "danger"));
+    } catch {
+      toast("ルームの追加に失敗しました", "danger");
+    } finally {
+      setLoading(false);
+    }
   }
 
   async function handleSaveImage() {

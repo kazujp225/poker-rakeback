@@ -16,7 +16,14 @@ import { RATE_CURRENCY_CODES } from "@/lib/constants/rate-currencies"
 const countrySchema = z.object({
   code: z.string().length(2).toUpperCase(),
   name: z.string().min(1).max(100),
-  timezone: z.string().min(1),
+  timezone: z.string().trim().min(1).max(100).refine((timezone) => {
+    try {
+      new Intl.DateTimeFormat("en", { timeZone: timezone })
+      return true
+    } catch {
+      return false
+    }
+  }),
   currencyCode: z.string().length(3).toUpperCase(),
 })
 
@@ -72,10 +79,15 @@ export async function createRoom(
   const parsed = roomSchema.safeParse(input)
   if (!parsed.success) return { success: false, error: "入力内容を確認してください" }
 
-  const room = await db.pokerRoom.create({
-    data: { ...parsed.data, imageUrl: parsed.data.imageUrl?.trim() || null },
-  })
-  return { success: true, data: { id: room.id } }
+  try {
+    const room = await db.pokerRoom.create({
+      data: { ...parsed.data, imageUrl: parsed.data.imageUrl?.trim() || null },
+    })
+    return { success: true, data: { id: room.id } }
+  } catch (error) {
+    console.error("[master.createRoom]", error)
+    return { success: false, error: "ルームの作成に失敗しました" }
+  }
 }
 
 export async function getRooms(countryId?: string) {
