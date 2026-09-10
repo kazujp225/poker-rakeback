@@ -10,6 +10,7 @@ import {
   removeStorageObjects,
 } from "@/lib/supabase-storage";
 import { nanoid } from "nanoid";
+import { uploadWithCleanup } from "@/lib/storage/upload-with-cleanup";
 import { zAlphaUpper, zIsoDate } from "@/lib/validations/common";
 import {
   readMultipartFormData,
@@ -151,11 +152,11 @@ export async function POST(req: NextRequest) {
 
     // Upload passport
     const passportKey = `promo/${playerId}/${uid}-passport.${passport.extension}`;
-    const { error: pErr } = await supabase.storage
+    const { error: pErr } = await uploadWithCleanup(passportKey, () => supabase.storage
       .from(KYC_BUCKET)
       .upload(passportKey, passport.buffer, {
         contentType: passport.contentType,
-      });
+      }));
     if (pErr) {
       if (isSupabaseTimeoutError(pErr)) {
         return NextResponse.json(
@@ -168,11 +169,11 @@ export async function POST(req: NextRequest) {
 
     // Upload flight ticket
     const flightKey = `promo/${playerId}/${uid}-flight.${flight.extension}`;
-    const { error: fErr } = await supabase.storage
+    const { error: fErr } = await uploadWithCleanup(flightKey, () => supabase.storage
       .from(KYC_BUCKET)
       .upload(flightKey, flight.buffer, {
         contentType: flight.contentType,
-      }).catch(async (error: unknown) => {
+      })).catch(async (error: unknown) => {
         await removeStorageObjects([passportKey]);
         throw error;
       });

@@ -122,6 +122,7 @@ describe("Storage route timeout responses", () => {
 
     expect(response.status).toBe(504);
     expect(await response.json()).toEqual(timeoutResponse);
+    expect(removeStorageObjectsMock).toHaveBeenCalledExactlyOnceWith([uploadMock.mock.calls[0][0]]);
   });
 
   test("KYC uploadは504固定文言を返しDB行を作らない", async () => {
@@ -133,6 +134,7 @@ describe("Storage route timeout responses", () => {
     expect(response.status).toBe(504);
     expect(await response.json()).toEqual(timeoutResponse);
     expect(kycCreateMock).not.toHaveBeenCalled();
+    expect(removeStorageObjectsMock).toHaveBeenCalledExactlyOnceWith([uploadMock.mock.calls[0][0]]);
   });
 
   test("KYC selfieの2番目upload timeoutも504固定文言でDB行を作らない", async () => {
@@ -151,6 +153,8 @@ describe("Storage route timeout responses", () => {
     expect(removeStorageObjectsMock).toHaveBeenCalledWith([
       expect.stringMatching(/-passport\.png$/),
     ]);
+    expect(removeStorageObjectsMock).toHaveBeenCalledWith([uploadMock.mock.calls[1][0]]);
+    expect(removeStorageObjectsMock).toHaveBeenCalledTimes(2);
     expect(kycCreateMock).not.toHaveBeenCalled();
   });
 
@@ -168,7 +172,7 @@ describe("Storage route timeout responses", () => {
 
     expect(response.status).toBe(504);
     expect(await response.json()).toEqual(timeoutResponse);
-    expect(removeStorageObjectsMock).not.toHaveBeenCalled();
+    expect(removeStorageObjectsMock).toHaveBeenCalledExactlyOnceWith([uploadMock.mock.calls[0][0]]);
   });
 
   test("promo flightの2番目upload timeoutも504固定文言でDB transactionへ進まない", async () => {
@@ -192,6 +196,8 @@ describe("Storage route timeout responses", () => {
     expect(removeStorageObjectsMock).toHaveBeenCalledWith([
       expect.stringMatching(/-passport\.png$/),
     ]);
+    expect(removeStorageObjectsMock).toHaveBeenCalledWith([uploadMock.mock.calls[1][0]]);
+    expect(removeStorageObjectsMock).toHaveBeenCalledTimes(2);
     expect(transactionMock).not.toHaveBeenCalled();
   });
 
