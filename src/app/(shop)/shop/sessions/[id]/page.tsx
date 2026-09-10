@@ -148,6 +148,39 @@ function DetailItem({ label, value }: { label: string; value: React.ReactNode })
   );
 }
 
+const ledgerStatus: Record<string, { label: string; tone: StatusTone }> = {
+  approved: { label: "承認済み", tone: "success" },
+  applied: { label: "反映済み", tone: "success" },
+  pending: { label: "承認待ち", tone: "warning" },
+  rejected: { label: "却下", tone: "neutral" },
+};
+
+function LedgerRows({ items, history = false }: { items: PointLedgerItem[]; history?: boolean }) {
+  return (
+    <div className="space-y-2">
+      {items.map((item) => {
+        const status = ledgerStatus[item.status] ?? { label: item.status, tone: "neutral" as const };
+        return (
+          <div key={item.id} className="grid min-w-0 grid-cols-1 gap-2 rounded-[4px] border border-[color:var(--line)] px-3.5 py-2.5 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-3">
+            <div className="min-w-0 break-words">
+              <div className="text-[13px] font-bold text-[color:var(--ink-1)]">
+                {item.entryType === "grant" ? (history ? "稼働付与" : "通常プレイ稼働付与") : item.entryType === "grant_bonus" ? "達成ボーナス" : item.entryType === "point2_activate" ? "P2ポイント確定" : item.entryType === "adjust" ? "ポイント調整" : item.entryType}
+              </div>
+              <div className="text-[11px] text-[color:var(--ink-4)]">{formatDateTime(item.createdAt)} {item.note ? `／ ${item.note}` : ""}</div>
+            </div>
+            <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
+              <span className={`shrink-0 whitespace-nowrap text-[15px] font-bold tabular-nums ${item.pointsDelta < 0 ? "text-[color:var(--danger-ink)]" : "text-[color:var(--info-ink)]"}`}>
+                {item.pointsDelta > 0 ? "+" : ""}{item.pointsDelta.toLocaleString()} pt
+              </span>
+              <StatusTag tone={status.tone}>{status.label}</StatusTag>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 export default function ShopSessionDetailPage({
   params,
 }: {
@@ -220,9 +253,12 @@ export default function ShopSessionDetailPage({
         <Alert tone="danger" title="セッション詳細を表示できません">
           {error ?? "セッションが見つかりません。"}
         </Alert>
-        <Link href="/shop/sessions" className="mt-4 inline-block">
-          <Button variant="secondary">一覧へ戻る</Button>
-        </Link>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <Button variant="secondary" onClick={() => void loadDetail()}>再試行</Button>
+          <Link href="/shop/sessions">
+            <Button variant="ghost">一覧へ戻る</Button>
+          </Link>
+        </div>
       </PageContainer>
     );
   }
@@ -370,24 +406,7 @@ export default function ShopSessionDetailPage({
         {!data?.sessionLedger || data.sessionLedger.length === 0 ? (
           <p className="text-[13px] text-[color:var(--ink-4)]">このセッションに紐づくポイント付与データはありません。</p>
         ) : (
-          <div className="space-y-2">
-            {data.sessionLedger.map((item) => (
-              <div key={item.id} className="flex items-center justify-between rounded-[4px] border border-[color:var(--line)] px-3.5 py-2.5">
-                <div>
-                  <div className="text-[13px] font-bold text-[color:var(--ink-1)]">
-                    {item.entryType === "grant" ? "通常プレイ稼働付与" : item.entryType === "grant_bonus" ? "達成ボーナス" : item.entryType}
-                  </div>
-                  <div className="text-[11px] text-[color:var(--ink-4)]">{formatDateTime(item.createdAt)} {item.note ? `／ ${item.note}` : ""}</div>
-                </div>
-                <div className="flex items-center gap-3">
-                  <span className="text-[15px] font-black text-[color:var(--info-ink)]">+{item.pointsDelta.toLocaleString()} pt</span>
-                  <StatusTag tone={item.status === "applied" ? "success" : item.status === "pending" ? "warning" : "neutral"}>
-                    {item.status === "applied" ? "反映済み" : item.status === "pending" ? "承認待ち" : "却下"}
-                  </StatusTag>
-                </div>
-              </div>
-            ))}
-          </div>
+          <LedgerRows items={data.sessionLedger} />
         )}
       </Card>
 
@@ -397,24 +416,7 @@ export default function ShopSessionDetailPage({
         {!data?.playerPointHistory || data.playerPointHistory.length === 0 ? (
           <p className="text-[13px] text-[color:var(--ink-4)]">過去のポイント付与履歴はありません。</p>
         ) : (
-          <div className="space-y-2">
-            {data.playerPointHistory.map((item) => (
-              <div key={item.id} className="flex items-center justify-between rounded-[4px] border border-[color:var(--line)] px-3.5 py-2.5">
-                <div>
-                  <div className="text-[13px] font-bold text-[color:var(--ink-1)]">
-                    {item.entryType === "grant" ? "稼働付与" : item.entryType === "grant_bonus" ? "達成ボーナス" : item.entryType === "point2_activate" ? "P2ポイント確定" : item.entryType}
-                  </div>
-                  <div className="text-[11px] text-[color:var(--ink-4)]">{formatDateTime(item.createdAt)} {item.note ? `／ ${item.note}` : ""}</div>
-                </div>
-                <div className="flex items-center gap-3">
-                  <span className="text-[14px] font-bold text-[color:var(--info-ink)]">+{item.pointsDelta.toLocaleString()} pt</span>
-                  <StatusTag tone={item.status === "applied" ? "success" : item.status === "pending" ? "warning" : "neutral"}>
-                    {item.status === "applied" ? "反映済み" : item.status === "pending" ? "承認待ち" : "却下"}
-                  </StatusTag>
-                </div>
-              </div>
-            ))}
-          </div>
+          <LedgerRows items={data.playerPointHistory} history />
         )}
       </Card>
 

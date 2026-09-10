@@ -1,16 +1,21 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireShopStaff } from "@/lib/auth/require-role";
 import { db } from "@/lib/db";
+import { apiErrorResponse } from "@/lib/api/error-response";
 import { toDateOnlyString } from "@/lib/time/zoned-date";
 
 export async function GET(req: NextRequest) {
   try {
     const user = await requireShopStaff();
     const id = req.nextUrl.searchParams.get("id");
-    if (!id) return NextResponse.json({ error: "id required" }, { status: 400 });
+    if (!id?.trim() || req.nextUrl.searchParams.getAll("id").length !== 1) {
+      return NextResponse.json({ error: "セッションIDを指定してください" }, {
+        status: 400, headers: { "Cache-Control": "private, no-store" },
+      });
+    }
 
-    const session = await db.session.findUnique({
-      where: { id },
+    const session = await db.session.findFirst({
+      where: { id, roomId: user.scopeId },
       include: {
         player: {
           select: {
@@ -33,7 +38,7 @@ export async function GET(req: NextRequest) {
     });
 
     if (!session || session.roomId !== user.scopeId) {
-      return NextResponse.json({ error: "not found" }, { status: 404 });
+      return NextResponse.json({ error: "セッションが見つかりません" }, { status: 404, headers: { "Cache-Control": "private, no-store" } });
     }
 
     const tableIds = [
@@ -169,6 +174,8 @@ export async function GET(req: NextRequest) {
         note: l.note,
         createdAt: l.createdAt.toISOString(),
       })),
-    });
-  } catch { return NextResponse.json({ error: "failed" }, { status: 500 }); }
+    }, { headers: { "Cache-Control": "private, no-store" } });
+  } catch (error) {
+    return apiErrorResponse("api/sessions/shop-detail", error);
+  }
 }
