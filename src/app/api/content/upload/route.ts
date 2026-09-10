@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { nanoid } from "nanoid";
+import { uploadWithCleanup } from "@/lib/storage/upload-with-cleanup";
 import { AuthError, requireAdmin } from "@/lib/auth/require-role";
 import {
   readMultipartFormData,
@@ -57,13 +58,13 @@ export async function POST(request: NextRequest) {
     }
 
     const supabase = getSupabaseAdmin();
-    const { error } = await supabase.storage
+    const { error } = await uploadWithCleanup(key, () => supabase.storage
       .from(KYC_BUCKET)
       .upload(key, normalized.buffer, {
         contentType: normalized.contentType,
         cacheControl: "31536000",
         upsert: false,
-      });
+      }));
 
     if (error) {
       if (isSupabaseTimeoutError(error)) {

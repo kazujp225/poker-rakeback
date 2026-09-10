@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { nanoid } from "nanoid";
+import { uploadWithCleanup } from "@/lib/storage/upload-with-cleanup";
 import { AuthError, requirePlayer } from "@/lib/auth/require-role";
 import { db } from "@/lib/db";
 import { persistUploadedImages } from "@/lib/storage/persist-uploaded-images";
@@ -85,12 +86,12 @@ export async function POST(req: NextRequest) {
     const passportKey = `${playerId}/${uid}-passport.${passport.extension}`;
     const supabase = getSupabaseAdmin();
 
-    const { error: passportUploadErr } = await supabase.storage
+    const { error: passportUploadErr } = await uploadWithCleanup(passportKey, () => supabase.storage
       .from(KYC_BUCKET)
       .upload(passportKey, passport.buffer, {
         contentType: passport.contentType,
         upsert: false,
-      });
+      }));
 
     if (passportUploadErr) {
       if (isSupabaseTimeoutError(passportUploadErr)) {
@@ -108,13 +109,14 @@ export async function POST(req: NextRequest) {
     // Upload selfie (if provided)
     let selfieKey: string | undefined;
     if (selfie) {
-      selfieKey = `${playerId}/${uid}-selfie.${selfie.extension}`;
-      const { error: selfieUploadErr } = await supabase.storage
+      const key = `${playerId}/${uid}-selfie.${selfie.extension}`;
+      selfieKey = key;
+      const { error: selfieUploadErr } = await uploadWithCleanup(key, () => supabase.storage
         .from(KYC_BUCKET)
-        .upload(selfieKey, selfie.buffer, {
+        .upload(key, selfie.buffer, {
           contentType: selfie.contentType,
           upsert: false,
-        }).catch(async (error: unknown) => {
+        })).catch(async (error: unknown) => {
           await removeStorageObjects([passportKey]);
           throw error;
         });
