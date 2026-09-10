@@ -28,7 +28,7 @@ test("@smoke お気に入りの取得・解除障害から再試行でき、非�
   await expect(section.getByText("現在非公開", { exact: true })).toBeVisible()
   await expect(section.locator('a[href="/promotions/hidden"]')).toHaveCount(0)
   await section.getByRole("button", { name: "解除", exact: true }).click()
-  await expect(page.getByRole("alert")).toHaveText("お気に入り解除に失敗しました。もう一度お試しください。")
+  await expect(page.getByRole("region", { name: "通知", exact: true }).getByRole("alert")).toHaveText("お気に入り解除に失敗しました。もう一度お試しください。")
   await expect(section.getByText("現在公開されていない特典")).toBeVisible()
   deleteFailed = false
   await section.getByRole("button", { name: "解除", exact: true }).click()
