@@ -49,3 +49,12 @@ describe("userFacingMessage", () => {
     )
   })
 })
+
+test.each([
+  new Prisma.PrismaClientInitializationError("private host / db credentials", "7.10.0"),
+  new Prisma.PrismaClientUnknownRequestError("private SQL query", { clientVersion: "7.10.0" }),
+  new TypeError("fetch failed for private endpoint"),
+  Object.assign(new Error("connection refused at private host"), { code: "ECONNREFUSED" }),
+])("legacy plain Error許可でも内部例外は公開しない (%s)", error => {
+  expect(userFacingMessage(error, "処理に失敗しました", { allowPlainError: true })).toBe("処理に失敗しました")
+})

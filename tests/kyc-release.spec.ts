@@ -110,3 +110,32 @@ test('本人確認のDB審査更新・二重審査拒否・権限・本人への
   expect((await page.request.get('/api/kyc/list')).status()).toBe(403)
   expect((await page.request.post('/api/kyc/approve', { data: { kycId: E2E_IDS.kycVerification[1] } })).status()).toBe(403)
 })
+
+test('本人確認の審査確定後に画像削除だけを再試行できる', async ({ page }) => {
+  const record = { id: 'QA cleanup', status: 'pending', passportImageKey: 'qa/passport.png' as string | null, selfieImageKey: null, rejectReason: null, createdAt: '2026-09-01T00:00:00.000Z', player: { screenName: 'QA cleanup', realNameAlpha: 'QA PLAYER', email: 'cleanup@example.invalid', dateOfBirth: null } }
+  let attempts = 0
+  await page.route('**/api/kyc/list*', route => route.fulfill({ json: { records: [record], nextCursor: null } }))
+  await page.route('**/api/kyc/approve', async route => {
+    expect(route.request().postDataJSON()).toMatchObject({ kycId: record.id })
+    attempts++
+    record.status = 'approved'
+    if (attempts === 1) {
+      await route.fulfill({ status: 503, json: { error: '審査結果は保存済みですが、画像削除を再試行してください', reviewCommitted: true } })
+    } else {
+      record.passportImageKey = null
+      await route.fulfill({ json: { success: true } })
+    }
+  })
+  await loginAsQaUser(page, e2eEmail(E2E_IDS.admin[0]))
+  await page.waitForURL(/\/admin\/dashboard/)
+  await page.goto('/admin/kyc-verifications')
+  const row = page.getByRole('row').filter({ hasText: 'QA cleanup' })
+  await row.getByRole('button', { name: '承認', exact: true }).click()
+  await page.getByRole('dialog').getByRole('button', { name: '承認する', exact: true }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(row).toContainText('承認済')
+  await row.getByRole('button', { name: '画像削除を再試行', exact: true }).click()
+  await expect(row.getByRole('button', { name: '画像削除を再試行', exact: true })).toHaveCount(0)
+  await expect(row).toContainText('書類は保存されていません')
+  expect(attempts).toBe(2)
+})

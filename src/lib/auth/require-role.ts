@@ -15,16 +15,21 @@ type Role = SessionUser["role"]
 type ShopStaffUser = SessionUser & { scopeId: string }
 type PasswordChangeShopStaff = ShopStaffUser & { mustChangePassword: boolean }
 
-export async function requireAuth(): Promise<SessionUser> {
+async function getSessionUser(): Promise<SessionUser> {
   const session = await auth()
-  if (!session?.user) {
+  if (!session?.user || typeof session.user.id !== "string" || !session.user.id.trim()) {
     throw new AuthError("ログインが必要です")
   }
   return session.user
 }
 
+/** 署名済みJWTだけでなく、現在も操作可能なアカウントであることを確認する。 */
+export async function requireAuth(): Promise<SessionUser> {
+  return requireRole("admin", "shop_staff", "player")
+}
+
 export async function requireRole(...roles: Role[]): Promise<SessionUser> {
-  const user = await requireAuth()
+  const user = await getSessionUser()
   if (!roles.includes(user.role)) {
     throw new AuthError("この操作の権限がありません", 403)
   }
@@ -68,7 +73,7 @@ export async function requireShopStaff(): Promise<ShopStaffUser> {
 }
 
 export async function requireShopStaffForPasswordChange(): Promise<PasswordChangeShopStaff> {
-  const user = await requireAuth()
+  const user = await getSessionUser()
   if (user.role !== "shop_staff") {
     throw new AuthError("この操作の権限がありません", 403)
   }

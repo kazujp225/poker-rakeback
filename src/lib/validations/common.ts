@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isRealIsoDate } from "./date-range";
 
 // 認証側は小文字化して照合するため、保存前に必ず正規化する。
 // 大文字混じりで作成されたアカウントは永久にログインできなくなる。
@@ -26,6 +27,7 @@ export const zDateOfBirth = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/, "YYYY-MM-DD 形式で入力してください")
   .refine((v) => {
+    if (!isRealIsoDate(v)) return false;
     const d = new Date(v);
     if (isNaN(d.getTime())) return false;
     const today = new Date();
@@ -71,7 +73,8 @@ export const zSeatNo = z
 
 export const zIsoDate = z
   .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/, "YYYY-MM-DD 形式");
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "YYYY-MM-DD 形式")
+  .refine(isRealIsoDate, "実在しない日付です");
 
 export type FieldErrors = Record<string, string>;
 

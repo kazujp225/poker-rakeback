@@ -92,14 +92,15 @@ export default function AdminKycVerificationsPage() {
       const data = await response.json();
       if (!response.ok || data.success !== true) {
         toast(data.error ?? "審査処理に失敗しました", "danger");
-        if (response.status === 409) {
+        if (response.status === 409 || data.reviewCommitted === true) {
           setApproveTarget(null);
           setRejectTarget(null);
+          if (data.reviewCommitted === true) setFilter(row.status === "pending" ? (path.endsWith("approve") ? "approved" : "rejected") : row.status);
           await fetchRows();
         }
         return;
       }
-      toast(path.endsWith("approve") ? "本人確認を承認しました" : "本人確認を却下しました", "success");
+      toast(row.status !== "pending" ? "本人確認画像を削除しました" : path.endsWith("approve") ? "本人確認を承認しました" : "本人確認を却下しました", "success");
       setApproveTarget(null);
       setRejectTarget(null);
       setRejectReason("");
@@ -238,7 +239,15 @@ export default function AdminKycVerificationsPage() {
                           </Button>
                         </div>
                       ) : (
-                        <span className="text-[12px] text-[var(--admin-text-muted)]">{row.rejectReason ?? "-"}</span>
+                        <div className="flex flex-col items-end gap-2">
+                          <span className="text-[12px] text-[var(--admin-text-muted)]">{row.rejectReason ?? "-"}</span>
+                          {(row.passportImageKey || selfieImageKey) && (
+                            <Button size="sm" variant="ghost" disabled={reviewingId !== null}
+                              onClick={() => void review(row.status === "approved" ? "/api/kyc/approve" : "/api/kyc/reject", row)}>
+                              {isReviewing ? "処理中..." : "画像削除を再試行"}
+                            </Button>
+                          )}
+                        </div>
                       )}
                     </TD>
                   </TR>

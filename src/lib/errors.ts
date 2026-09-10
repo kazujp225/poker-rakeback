@@ -64,7 +64,10 @@ export function userFacingMessage(
   if (error instanceof Prisma.PrismaClientValidationError) return fallback;
   // 業務エラーを素の Error で throw している経路だけ、メッセージの表示を許す。
   // 既定では内部例外の message を画面へ出さない。
-  if (options?.allowPlainError && error instanceof Error && error.message) {
+  if (
+    options?.allowPlainError && error instanceof Error &&
+    error.constructor === Error && !("code" in error) && error.message
+  ) {
     return error.message;
   }
   return fallback;

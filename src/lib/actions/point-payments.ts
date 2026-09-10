@@ -5,7 +5,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import {
   requireAdmin,
-  requireAuth,
+  requireRole,
   requirePlayer,
   requireShopStaff,
 } from "@/lib/auth/require-role";
@@ -136,10 +136,10 @@ async function enforceManualCodeRateLimit(staffId: string, code: string) {
   }
 
   if (!state) {
-    throw lastError ?? new Error("受付コードを確認できませんでした");
+    throw lastError ?? new AppError("受付コードを確認できませんでした");
   }
   if (state.blockedUntil && state.blockedUntil > new Date()) {
-    throw new Error(
+    throw new AppError(
       "受付コードの試行回数が多すぎます。QRコードを読み取るか、15分後にもう一度お試しください",
     );
   }
@@ -218,11 +218,11 @@ function validateUsableToken(
   token: Awaited<ReturnType<typeof findPaymentToken>>,
   now = new Date(),
 ) {
-  if (!token) throw new Error("QRコードまたは受付コードが正しくありません");
-  if (token.usedAt) throw new Error("このQRコードはすでに使用されています");
-  if (token.expiresAt <= now) throw new Error("QRコードの有効期限が切れています");
+  if (!token) throw new AppError("QRコードまたは受付コードが正しくありません");
+  if (token.usedAt) throw new AppError("このQRコードはすでに使用されています");
+  if (token.expiresAt <= now) throw new AppError("QRコードの有効期限が切れています");
   if (token.player.status !== "active") {
-    throw new Error("このプレイヤーのアカウントは現在利用できません");
+    throw new AppError("このプレイヤーのアカウントは現在利用できません");
   }
   return token;
 }
@@ -239,7 +239,7 @@ async function requireActiveShopStaff() {
     select: { id: true, roomId: true },
   });
   if (!staff) {
-    throw new Error("店舗アカウントが無効か、店舗情報が変更されています");
+    throw new AppError("店舗アカウントが無効か、店舗情報が変更されています");
   }
   return { user, staff };
 }
@@ -291,7 +291,7 @@ export async function getPlayerWallet() {
   ]);
 
   if (!player || player.status !== "active") {
-    throw new Error("プレイヤー情報を確認できません");
+    throw new AppError("プレイヤー情報を確認できません");
   }
 
   return {
@@ -346,7 +346,7 @@ export async function createPlayerPaymentCode(): Promise<
               },
             });
             if (recentIssueCount >= PLAYER_CODE_ISSUE_LIMIT_PER_HOUR) {
-              throw new Error(
+              throw new AppError(
                 "QRコードの更新回数が多すぎます。しばらく待ってからもう一度お試しください",
               );
             }
@@ -418,7 +418,7 @@ export async function createPlayerPaymentCode(): Promise<
   } catch (error) {
     return {
       success: false,
-      error: userFacingMessage(error, "QRコードの発行に失敗しました", { allowPlainError: true }),
+      error: userFacingMessage(error, "QRコードの発行に失敗しました"),
     };
   }
 }
@@ -465,7 +465,7 @@ export async function getMyPaymentCodeStatus(
   } catch (error) {
     return {
       success: false,
-      error: userFacingMessage(error, "QRコードを確認できません", { allowPlainError: true }),
+      error: userFacingMessage(error, "QRコードを確認できません"),
     };
   }
 }
@@ -501,7 +501,7 @@ export async function lookupPlayerPaymentCode(
   } catch (error) {
     return {
       success: false,
-      error: userFacingMessage(error, "プレイヤーを確認できませんでした", { allowPlainError: true }),
+      error: userFacingMessage(error, "プレイヤーを確認できませんでした"),
     };
   }
 }
@@ -611,7 +611,7 @@ export async function grantPointsFromPaymentCode(
             });
             if (duplicate) {
               if (!matchesRequest(duplicate)) {
-                throw new Error("付与キーが別の処理で使用されています");
+                throw new AppError("付与キーが別の処理で使用されています");
               }
               return {
                 entryId: duplicate.id,
@@ -632,13 +632,16 @@ export async function grantPointsFromPaymentCode(
               select: { id: true },
             });
             if (!activeStaff) {
-              throw new Error("店舗アカウントまたは店舗が現在利用できません");
+              throw new AppError("店舗アカウントまたは店舗が現在利用できません");
             }
 
             const token = validateUsableToken(
               await findPaymentToken(tx, parsed.data.paymentCode),
               now,
             );
+            if (token.id !== requestToken.id) {
+              throw new AppError("受付コードが更新されています。QRコードを読み取り直してください");
+            }
             // 購入処理と同じ順序（player → token）でロックし、
             // 同じQRへの「付与」と「購入」の競合を安全に直列化する。
             await lockPlayerBalance(tx, token.playerId);
@@ -655,7 +658,7 @@ export async function grantPointsFromPaymentCode(
               },
             });
             if (tokenResult.count !== 1) {
-              throw new Error("QRコードはすでに使用されたか、有効期限が切れています");
+              throw new AppError("QRコードはすでに使用されたか、有効期限が切れています");
             }
 
             const proposedExpiry = new Date(now.getTime() + POINT_VALIDITY_MS);
@@ -746,7 +749,7 @@ export async function grantPointsFromPaymentCode(
           balanceAfter: retried.balanceAfter,
         };
       } else {
-        throw lastError ?? new Error("ポイント付与が混み合っています");
+        throw lastError ?? new AppError("ポイント付与が混み合っています");
       }
     }
 
@@ -754,7 +757,7 @@ export async function grantPointsFromPaymentCode(
   } catch (error) {
     return {
       success: false,
-      error: userFacingMessage(error, "ポイント付与に失敗しました", { allowPlainError: true }),
+      error: userFacingMessage(error, "ポイント付与に失敗しました"),
     };
   }
 }
@@ -794,7 +797,7 @@ async function receiptForPurchase(purchaseId: string): Promise<PurchaseReceipt> 
       },
     },
   });
-  if (!purchase) throw new Error("決済結果を確認できません");
+  if (!purchase) throw new AppError("決済結果を確認できません");
   return {
     purchaseId: purchase.id,
     playerName: purchase.player.screenName,
@@ -872,10 +875,10 @@ export async function completePointPurchase(
                 duplicate.roomId !== staff.roomId ||
                 duplicate.requestHash !== requestHash
               ) {
-                throw new Error("決済キーが重複しています");
+                throw new AppError("決済キーが重複しています");
               }
               if (duplicate.status !== "completed") {
-                throw new Error("この決済は取り消されています");
+                throw new AppError("この決済は取り消されています");
               }
               return duplicate.id;
             }
@@ -891,32 +894,35 @@ export async function completePointPurchase(
               select: { roomId: true },
             });
             if (!activeStaff) {
-              throw new Error("店舗アカウントまたは店舗が現在利用できません");
+              throw new AppError("店舗アカウントまたは店舗が現在利用できません");
             }
             const token = validateUsableToken(
               await findPaymentToken(tx, parsed.data.paymentCode),
               now,
             );
+            if (token.id !== requestToken.id) {
+              throw new AppError("受付コードが更新されています。QRコードを読み取り直してください");
+            }
             const product = await tx.storeProduct.findUnique({
               where: { id: parsed.data.productId },
             });
             if (!product || product.roomId !== staff.roomId) {
-              throw new Error("この店舗では選択した商品を決済できません");
+              throw new AppError("この店舗では選択した商品を決済できません");
             }
             if (product.status !== "active") {
-              throw new Error("この商品は現在販売されていません");
+              throw new AppError("この商品は現在販売されていません");
             }
             if (product.pricePoints !== parsed.data.expectedPricePoints) {
-              throw new Error("商品価格が変更されました。商品を選び直してください");
+              throw new AppError("商品価格が変更されました。商品を選び直してください");
             }
             if (product.stockQuantity !== null && product.stockQuantity <= 0) {
-              throw new Error("この商品は在庫切れです");
+              throw new AppError("この商品は在庫切れです");
             }
 
             await lockPlayerBalance(tx, token.playerId);
             const balance = await calculatePlayerBalance(tx, token.playerId);
             if (balance < product.pricePoints) {
-              throw new Error(
+              throw new AppError(
                 `ポイントが不足しています（不足 ${(
                   product.pricePoints - balance
                 ).toLocaleString()}pt）`,
@@ -935,7 +941,7 @@ export async function completePointPurchase(
               });
             const pointsExpireAt = accountExpiry._max.expiresAt;
             if (!pointsExpireAt) {
-              throw new Error(
+              throw new AppError(
                 "ポイント有効期限を確認できません。管理者へお問い合わせください",
               );
             }
@@ -953,7 +959,7 @@ export async function completePointPurchase(
               },
             });
             if (tokenResult.count !== 1) {
-              throw new Error("QRコードはすでに使用されたか、有効期限が切れています");
+              throw new AppError("QRコードはすでに使用されたか、有効期限が切れています");
             }
 
             if (product.stockQuantity !== null) {
@@ -962,7 +968,7 @@ export async function completePointPurchase(
                 data: { stockQuantity: { decrement: 1 } },
               });
               if (stockResult.count !== 1) {
-                throw new Error("この商品は在庫切れです");
+                throw new AppError("この商品は在庫切れです");
               }
             }
 
@@ -1035,7 +1041,7 @@ export async function completePointPurchase(
       ) {
         purchaseId = retried.id;
       } else {
-        throw lastError ?? new Error("決済が混み合っています。もう一度お試しください");
+        throw lastError ?? new AppError("決済が混み合っています。もう一度お試しください");
       }
     }
 
@@ -1043,7 +1049,7 @@ export async function completePointPurchase(
   } catch (error) {
     return {
       success: false,
-      error: userFacingMessage(error, "決済に失敗しました", { allowPlainError: true }),
+      error: userFacingMessage(error, "決済に失敗しました"),
     };
   }
 }
@@ -1066,6 +1072,7 @@ type VoidReceipt = {
 
 async function voidReceiptForPurchase(
   purchaseId: string,
+  shopRoomId: string | null,
 ): Promise<VoidReceipt> {
   const purchase = await db.pointPurchase.findUnique({
     where: { id: purchaseId },
@@ -1078,9 +1085,12 @@ async function voidReceiptForPurchase(
       },
     },
   });
+  if (shopRoomId && purchase?.roomId !== shopRoomId) {
+    throw new AppError("自店舗の決済のみ取り消せます");
+  }
   const refund = purchase?.ledger[0];
   if (!purchase || purchase.status !== "voided" || !refund) {
-    throw new Error("取消結果を確認できません");
+    throw new AppError("取消結果を確認できません");
   }
   return {
     purchaseId: purchase.id,
@@ -1096,10 +1106,7 @@ async function voidReceiptForPurchase(
 export async function voidPointPurchase(
   input: z.infer<typeof voidPurchaseSchema>,
 ): Promise<ActionResult<VoidReceipt>> {
-  const user = await requireAuth();
-  if (user.role === "player") {
-    return { success: false, error: "決済を取り消す権限がありません" };
-  }
+  const user = await requireRole("admin", "shop_staff");
   const shopRoomId = user.role === "shop_staff"
     ? (await requireActiveShopStaff()).staff.roomId
     : null;
@@ -1132,20 +1139,21 @@ export async function voidPointPurchase(
                 purchasedAt: true,
               },
             });
-            if (!purchase) throw new Error("決済が見つかりません");
-            if (purchase.status === "voided") return true;
-            if (purchase.status !== "completed") {
-              throw new Error("この決済は取り消せません");
-            }
-
+            if (!purchase) throw new AppError("決済が見つかりません");
             if (user.role === "admin") {
               const admin = await tx.admin.findFirst({
                 where: { id: user.id, status: "active" },
                 select: { id: true },
               });
-              if (!admin) throw new Error("管理者アカウントが無効です");
+              if (!admin) throw new AppError("管理者アカウントが無効です");
             } else if (!shopRoomId || purchase.roomId !== shopRoomId) {
-              throw new Error("自店舗の決済のみ取り消せます");
+              throw new AppError("自店舗の決済のみ取り消せます");
+            }
+
+            // 再送でも、取消結果を返す前に現在の権限と店舗を検証する。
+            if (purchase.status === "voided") return true;
+            if (purchase.status !== "completed") {
+              throw new AppError("この決済は取り消せません");
             }
 
             // 経過時間と金額の上限を超える取消は管理者のみ。
@@ -1175,7 +1183,7 @@ export async function voidPointPurchase(
               },
             });
             if (updated.count !== 1) {
-              throw new Error("取消処理が競合しました。履歴を更新してください");
+              throw new AppError("取消処理が競合しました。履歴を更新してください");
             }
 
             const balance = await calculatePlayerBalance(tx, purchase.playerId);
@@ -1239,7 +1247,7 @@ export async function voidPointPurchase(
       } catch (error) {
         lastError = error;
         const prismaCode = (error as { code?: string }).code;
-        if (prismaCode !== "P2002" && prismaCode !== "P2034") break;
+        if (prismaCode !== "P2002" && prismaCode !== "P2034") throw error;
       }
     }
 
@@ -1257,20 +1265,20 @@ export async function voidPointPurchase(
         existing?.relatedPurchaseId !== parsed.data.purchaseId ||
         existing.entryType !== "purchase_refund" ||
         existing.status !== "applied" ||
-        existing.pointsDelta <= 0
+        existing.pointsDelta < 0
       ) {
-        throw lastError ?? new Error("決済取消が混み合っています");
+        throw lastError ?? new AppError("決済取消が混み合っています");
       }
     }
 
     return {
       success: true,
-      data: await voidReceiptForPurchase(parsed.data.purchaseId),
+      data: await voidReceiptForPurchase(parsed.data.purchaseId, shopRoomId),
     };
   } catch (error) {
     return {
       success: false,
-      error: userFacingMessage(error, "決済取消に失敗しました", { allowPlainError: true }),
+      error: userFacingMessage(error, "決済取消に失敗しました"),
     };
   }
 }
@@ -1298,10 +1306,7 @@ export async function getShopRecentPurchases() {
   } catch (error) {
     return {
       success: false as const,
-      error:
-        error instanceof Error
-          ? error.message
-          : "会計履歴を読み込めませんでした",
+      error: userFacingMessage(error, "会計履歴を読み込めませんでした"),
     };
   }
 }
