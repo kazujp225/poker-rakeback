@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
-import { useMockStore } from "@/lib/mock-store/provider";
+import { Alert } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
 import {
   getActiveSession,
   getPlayerSessionHistory,
@@ -34,43 +35,40 @@ function formatMinutes(m: number) {
 
 export default function SessionIndexPage() {
   const { data: sessionData, status } = useSession();
-  const { state } = useMockStore();
-  const mockPlayerId = state.auth.role === "player" ? state.auth.playerId : (state.players[0]?.id ?? "p-1");
-  const playerId = sessionData?.user?.role === "player" ? sessionData.user.id : mockPlayerId;
+  const playerId = sessionData?.user?.role === "player" ? sessionData.user.id : "";
   const [active, setActive] = useState<ActiveSession>(null);
   const [history, setHistory] = useState<SessionHistory>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [activeError, setActiveError] = useState(false);
+  const [historyError, setHistoryError] = useState(false);
+  const [loadedPlayerId, setLoadedPlayerId] = useState("");
+  const [retry, setRetry] = useState(0);
 
   useEffect(() => {
+    if (status !== "authenticated" || !playerId) return;
     let mounted = true;
     (async () => {
-      try {
-        setIsLoading(true);
-        if (playerId) {
-          const [a, h] = await Promise.all([
-            getActiveSession(playerId).catch(() => null),
-            getPlayerSessionHistory(playerId, 20).catch(() => []),
-          ]);
-          if (mounted) {
-            setActive(a);
-            setHistory(h);
-          }
-        }
-      } catch (err) {
-        console.error("Failed to load session data:", err);
-      } finally {
-        if (mounted) {
-          setIsLoading(false);
-        }
+      setIsLoading(true);
+      const [a, h] = await Promise.allSettled([
+        getActiveSession(playerId),
+        getPlayerSessionHistory(playerId, 20),
+      ]);
+      if (mounted) {
+        setActive(a.status === "fulfilled" ? a.value : null);
+        setHistory(h.status === "fulfilled" ? h.value : []);
+        setActiveError(a.status === "rejected");
+        setHistoryError(h.status === "rejected");
+        setLoadedPlayerId(playerId);
+        setIsLoading(false);
       }
     })();
 
     return () => {
       mounted = false;
     };
-  }, [playerId, status]);
+  }, [playerId, status, retry]);
 
-  if (isLoading) {
+  if (isLoading || status !== "authenticated" || !playerId || loadedPlayerId !== playerId) {
     return (
       <div className="min-h-screen px-4 py-10 flex justify-center items-center" style={{ background: "var(--canvas)", color: INK }}>
         <div className="animate-spin h-8 w-8 rounded-full border-4 border-t-transparent" style={{ borderColor: `${ACCENT} transparent transparent transparent` }} />
@@ -87,7 +85,12 @@ export default function SessionIndexPage() {
       </div>
 
       {/* Active session card */}
-      {active ? (
+      {activeError ? (
+        <Alert tone="danger" className="mb-6">
+          <p>現在の稼働状況を取得できませんでした。</p>
+          <Button type="button" className="mt-3" onClick={() => setRetry(value => value + 1)}>再試行</Button>
+        </Alert>
+      ) : active ? (
         <div
           className="rounded-[6px] border-2 px-6 py-6 mb-6"
           style={{ borderColor: SURFACE_MUTED, background: "transparent" }}
@@ -126,15 +129,23 @@ export default function SessionIndexPage() {
 
       {/* Start button */}
       <div className="flex justify-end mb-8">
-        <Link href="/player/session/start">
+        {active || activeError ? (
           <button
             className="rounded-full border-2 px-6 py-3 text-[14px] font-bold transition-opacity hover:opacity-80 disabled:opacity-40"
             style={{ borderColor: BORDER, background: ACCENT, color: DARK }}
-            disabled={!!active}
+            disabled
           >
             新しい稼働を開始
           </button>
-        </Link>
+        ) : (
+          <Link
+            href="/player/session/start"
+            className="rounded-full border-2 px-6 py-3 text-[14px] font-bold transition-opacity hover:opacity-80"
+            style={{ borderColor: BORDER, background: ACCENT, color: DARK }}
+          >
+            新しい稼働を開始
+          </Link>
+        )}
       </div>
 
       {/* History */}
@@ -142,7 +153,12 @@ export default function SessionIndexPage() {
         <p className="text-[10px] font-black tracking-[0.18em] mb-4" style={{ color: PINK }}>HISTORY</p>
       </div>
 
-      {history.length === 0 ? (
+      {historyError ? (
+        <Alert tone="danger">
+          <p>稼働履歴を取得できませんでした。</p>
+          <Button type="button" className="mt-3" onClick={() => setRetry(value => value + 1)}>再試行</Button>
+        </Alert>
+      ) : history.length === 0 ? (
         <div
           className="rounded-[6px] border px-6 py-8 text-center"
           style={{ borderColor: BORDER, background: "transparent" }}
