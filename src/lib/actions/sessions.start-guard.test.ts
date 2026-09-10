@@ -3,6 +3,7 @@ import { beforeEach, afterEach, describe, expect, test, vi } from "vitest"
 const requireAuthMock = vi.hoisted(() => vi.fn())
 
 const txMock = vi.hoisted(() => ({
+  $queryRaw: vi.fn(),
   $executeRaw: vi.fn(),
   admin: { findFirst: vi.fn() },
   player: { findFirst: vi.fn() },
@@ -45,6 +46,7 @@ beforeEach(() => {
   vi.useFakeTimers()
   vi.setSystemTime(serverNow)
   requireAuthMock.mockResolvedValue(player)
+  txMock.$queryRaw.mockResolvedValue([{ status: "active" }])
   txMock.player.findFirst.mockResolvedValue({ id: "player-1" })
   txMock.admin.findFirst.mockResolvedValue({ id: "admin-1" })
   txMock.session.findFirst.mockResolvedValue(null)

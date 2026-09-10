@@ -110,6 +110,7 @@ describe("pull request CI contract", () => {
       "npm test -- --no-file-parallelism src/lib/auth/password-attempt.postgres.test.ts src/lib/actions/sessions.append-only-ledger.postgres.test.ts",
     )
     expect(workflow).toContain("src/lib/actions/sessions.approval-scope.postgres.test.ts")
+    expect(workflow).toContain("src/lib/actions/country-archival.postgres.test.ts")
     expect(workflow).toContain("run: npm run test:qa-data-safety")
     expect(workflow).toContain(
       "DATABASE_URL: postgresql://postgres:postgres@localhost:5432/poker_rakeback_ci?schema=public",

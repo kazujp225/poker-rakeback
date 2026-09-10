@@ -44,6 +44,7 @@ describe("getApprovedRoomsForPlayer promotion scope", () => {
     expect(roomFindManyMock).toHaveBeenCalledWith({
       where: {
         status: "active",
+        country: { status: "active" },
         OR: [
           { id: { in: ["room-2"] } },
           { countryId: { in: ["country-1"] } },

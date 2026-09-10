@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 
 const requireAdmin = vi.hoisted(() => vi.fn())
-const database = vi.hoisted(() => ({ country: { create: vi.fn() }, pokerRoom: { create: vi.fn() } }))
+const database = vi.hoisted(() => ({ $transaction: vi.fn(), $queryRaw: vi.fn(), country: { create: vi.fn() }, pokerRoom: { create: vi.fn() } }))
 vi.mock('@/lib/auth/require-role', () => ({ requireAdmin, requireShopContext: vi.fn() }))
 vi.mock('@/lib/db', () => ({ db: database }))
 import { createCountry, createRoom } from './master'
@@ -9,6 +9,8 @@ import { createCountry, createRoom } from './master'
 beforeEach(() => {
   vi.resetAllMocks()
   requireAdmin.mockResolvedValue({ id: 'admin', role: 'admin' })
+  database.$transaction.mockImplementation(async operation => operation(database))
+  database.$queryRaw.mockResolvedValue([{ status: 'active' }])
   database.country.create.mockResolvedValue({ id: 'country' })
   database.pokerRoom.create.mockResolvedValue({ id: 'room' })
 })
