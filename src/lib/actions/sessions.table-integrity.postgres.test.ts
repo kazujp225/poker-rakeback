@@ -17,7 +17,7 @@ vi.mock("@/lib/auth/require-role", () => ({
   requireRole: vi.fn(async () => ({ id: bridge.adminId, role: "admin" })),
 }))
 import { archiveTable, deleteTable, updateTable, updateTableWithRateLabel } from "./master"
-import { addSeatToTable, changeSeat, endSession, getPlayerSessionHistory, removeSeatFromTable, startSession } from "./sessions"
+import { addSeatToTable, changeSeat, endSession, forceEndSession, pauseSession, resumeSession, getPlayerSessionHistory, removeSeatFromTable, startSession } from "./sessions"
 
 const databaseUrl = process.env.TABLE_TEST_DATABASE_URL
 let client: PrismaClient
@@ -153,6 +153,118 @@ describe.skipIf(!databaseUrl)("テーブルと稼働座席の実DB整合性", ()
     expect(await updateTableWithRateLabel(fixture.table.id, fixture.room.id, { seatCount: 4, rateLabel: label })).toEqual({ success: false, error: "テーブルの更新に失敗しました" })
     expect(await client.rateOption.count({ where: { roomId: fixture.room.id, label } })).toBe(0)
     expect((await client.pokerTable.findUniqueOrThrow({ where: { id: fixture.table.id } })).seatCount).toBe(3)
+  })
+
+  const closeRaces = ["end", "forceEnd"].flatMap(close => ["pause", "resume"].map(transition => ({ close, transition })))
+  test.each(closeRaces)("$close 終了のロック待ち中に $transition が確定しても最新履歴で集計する", async ({ close, transition }) => {
+    const blocker = await pool.connect()
+    vi.useFakeTimers({ toFake: ["Date"] })
+    const now = new Date("2026-09-10T12:00:00Z")
+    vi.setSystemTime(now)
+    let closing: ReturnType<typeof endSession> | undefined
+    try {
+      const promotion = await client.contentItem.create({ data: { title: `QA close ${randomUUID()}` } })
+      const mission = await client.unapprovedPointAllocation.create({ data: {
+        playerId: fixture.player.id, promotionId: promotion.id, totalPoints: 200,
+        remainingPoints: 200, pointsPerHour: 100, requiredHours: 2,
+      } })
+      const startedAt = new Date(now.getTime() - (transition === "pause" ? 60 : 90) * 60_000)
+      const session = await client.session.create({ data: {
+        playerId: fixture.player.id, roomId: fixture.room.id, currentTableId: fixture.table.id,
+        currentSeatNo: 1, status: transition === "pause" ? "active" : "on_break", startedAt,
+        currentRateLabel: fixture.rate.label, currentRateAmountMinor: 100, currentCurrencyCode: "JPY",
+      } })
+      await client.sessionEvent.create({ data: { sessionId: session.id, eventType: "start", occurredAt: startedAt, performedByActorType: "admin", performedByActorId: fixture.admin.id } })
+      if (transition === "resume") await client.sessionEvent.create({ data: { sessionId: session.id, eventType: "break", occurredAt: new Date(now.getTime() - 30 * 60_000), performedByActorType: "admin", performedByActorId: fixture.admin.id } })
+      await blocker.query("BEGIN")
+      const { rows: [owner] } = await blocker.query("SELECT pg_backend_pid() AS pid")
+      await blocker.query('SELECT id FROM players WHERE id = $1 FOR UPDATE', [fixture.player.id])
+      closing = close === "end" ? endSession(session.id) : forceEndSession(session.id)
+      await expect.poll(async () => (await pool.query("SELECT 1 FROM pg_stat_activity WHERE application_name = $1 AND $2 = ANY(pg_blocking_pids(pid))", [applicationName, owner.pid])).rowCount, { timeout: 2000 }).toBeGreaterThan(0)
+      expect((await (transition === "pause" ? pauseSession(session.id) : resumeSession(session.id))).success).toBe(true)
+      const transitionEvent = await client.sessionEvent.findFirstOrThrow({ where: { sessionId: session.id, eventType: transition === "pause" ? "break" : "resume" }, orderBy: { occurredAt: "desc" } })
+      // Dateだけを置き換え、DB待機の実タイマーは維持する。保存時刻を基準に
+      // 30分1秒進め、実クエリの数msで分の切捨て境界を跨がないようにする。
+      vi.setSystemTime(new Date(transitionEvent.occurredAt.getTime() + 30 * 60_000 + 1000))
+      await blocker.query("COMMIT")
+      expect((await closing).success).toBe(true)
+      const actual = await client.session.findUniqueOrThrow({ where: { id: session.id }, include: { events: { orderBy: { occurredAt: "asc" } } } })
+      expect(actual.status).toBe(close === "end" ? "completed" : "force_closed")
+      expect.soft(actual.totalPlayMinutes).toBe(transition === "pause" ? 60 : 90)
+      expect.soft(actual.totalBreakMinutes).toBe(30)
+      const progress = await client.unapprovedPointAllocation.findUniqueOrThrow({ where: { id: mission.id } })
+      expect.soft(progress.completedHours).toBe(transition === "pause" ? 1 : 1.5)
+      expect.soft(progress.remainingPoints).toBe(transition === "pause" ? 100 : 50)
+      expect(progress.status).toBe("active")
+      const ledger = await client.pointLedgerEntry.findMany({ where: { relatedSessionId: session.id } })
+      expect(ledger).toHaveLength(1)
+      expect(ledger[0]).toMatchObject({ entryType: "point2_activate", pointsDelta: 0, status: "applied" })
+      expect(actual.events.map(event => event.eventType)).toEqual(transition === "pause" ? ["start", "break", close === "end" ? "end" : "force_end"] : ["start", "break", "resume", close === "end" ? "end" : "force_end"])
+    } finally {
+      await blocker.query("ROLLBACK")
+      if (closing) await closing
+      blocker.release()
+      vi.useRealTimers()
+    }
+  })
+
+  test.each(closeRaces)("$close の履歴取得後に $transition を受けても終了まで割り込ませない", async ({ close, transition }) => {
+    vi.useFakeTimers({ toFake: ["Date"] })
+    const now = new Date("2026-09-10T12:00:00Z")
+    vi.setSystemTime(now)
+    let release!: () => void
+    let reached!: () => void
+    const paused = new Promise<void>(resolve => { reached = resolve })
+    const gate = new Promise<void>(resolve => { release = resolve })
+    let closing: ReturnType<typeof endSession> | undefined
+    let switching: ReturnType<typeof pauseSession> | undefined
+    try {
+      const startedAt = new Date(now.getTime() - (transition === "pause" ? 60 : 90) * 60_000)
+      const session = await client.session.create({ data: {
+        playerId: fixture.player.id, roomId: fixture.room.id, currentTableId: fixture.table.id,
+        currentSeatNo: 1, status: transition === "pause" ? "active" : "on_break", startedAt,
+        currentRateLabel: fixture.rate.label, currentRateAmountMinor: 100, currentCurrencyCode: "JPY",
+      } })
+      await client.sessionEvent.create({ data: { sessionId: session.id, eventType: "start", occurredAt: startedAt, performedByActorType: "admin", performedByActorId: fixture.admin.id } })
+      if (transition === "resume") await client.sessionEvent.create({ data: { sessionId: session.id, eventType: "break", occurredAt: new Date(now.getTime() - 30 * 60_000), performedByActorType: "admin", performedByActorId: fixture.admin.id } })
+      let armed = true
+      bridge.client = client.$extends({ query: { session: { async findUnique({ args, query }) {
+        const value = await query(args)
+        if (armed && args.include?.events) { armed = false; reached(); await gate }
+        return value
+      } } } }) as unknown as PrismaClient
+      closing = close === "end" ? endSession(session.id) : forceEndSession(session.id)
+      await Promise.race([paused, closing.then(() => { throw new Error("Close did not read its timeline") })])
+      let finished = false
+      switching = (transition === "pause" ? pauseSession(session.id) : resumeSession(session.id)).finally(() => { finished = true })
+      let blocked = false
+      await expect.poll(async () => {
+        blocked = Boolean((await pool.query("SELECT 1 FROM pg_stat_activity WHERE application_name = $1 AND cardinality(pg_blocking_pids(pid)) > 0", [applicationName])).rowCount)
+        return blocked || finished
+      }, { timeout: 2000 }).toBe(true)
+      expect(blocked).toBe(true)
+      vi.setSystemTime(new Date(now.getTime() + 30 * 60_000 + 1000))
+      release()
+      expect((await closing).success).toBe(true)
+      expect((await switching).success).toBe(false)
+      const actual = await client.session.findUniqueOrThrow({ where: { id: session.id }, include: { events: { orderBy: { occurredAt: "asc" } } } })
+      expect(actual.totalPlayMinutes).toBe(transition === "pause" ? 90 : 60)
+      expect(actual.totalBreakMinutes).toBe(transition === "pause" ? 0 : 60)
+      expect(actual.events.map(event => event.eventType)).toEqual(transition === "pause" ? ["start", close === "end" ? "end" : "force_end"] : ["start", "break", close === "end" ? "end" : "force_end"])
+    } finally {
+      release()
+      await Promise.allSettled([...(closing ? [closing] : []), ...(switching ? [switching] : [])])
+      bridge.client = client
+      vi.useRealTimers()
+    }
+  })
+
+  test("通常終了と強制終了が同時に届いても終了は一度だけ確定する", async () => {
+    const session = await occupy()
+    await client.sessionEvent.create({ data: { sessionId: session.id, eventType: "start", occurredAt: session.startedAt, performedByActorType: "admin", performedByActorId: fixture.admin.id } })
+    const results = await Promise.all([endSession(session.id), forceEndSession(session.id)])
+    expect(results.filter(result => result.success)).toHaveLength(1)
+    expect(await client.sessionEvent.count({ where: { sessionId: session.id, eventType: { in: ["end", "force_end"] } } })).toBe(1)
   })
 
   const mutations = ["remove", "resize", "labels", "delete", "archive", "status"] as const

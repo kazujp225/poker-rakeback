@@ -1043,19 +1043,25 @@ export async function endSession(sessionId: string): Promise<ActionResult> {
 
   try {
     await withSerializableRetry(() => db.$transaction(async (tx) => {
+      const snapshot = await tx.session.findUnique({ where: { id: sessionId } })
+      if (!snapshot) throw new AppError("セッションが見つかりません")
+      await assertSessionAccess(tx, user, snapshot)
+
+      // ロック順は players → sessions。待機前の履歴を時間計算に使わない。
+      // sessions の行ロックは休憩・再開・席移動の更新とも競合するため、
+      // 履歴再取得から終了イベント保存まで状態遷移が割り込まない。
+      await lockPlayerBalance(tx, snapshot.playerId)
+      await tx.$queryRaw`SELECT "id" FROM "sessions" WHERE "id" = ${sessionId} FOR UPDATE`
       const session = await tx.session.findUnique({
         where: { id: sessionId },
-        include: { events: { orderBy: { occurredAt: "asc" } } },
+        include: { events: { orderBy: [{ occurredAt: "asc" }, { createdAt: "asc" }, { id: "asc" }] } },
       })
-      if (!session) throw new AppError("セッションが見つかりません")
-      await assertSessionAccess(tx, user, session)
+      if (!session || session.playerId !== snapshot.playerId || session.roomId !== snapshot.roomId) {
+        throw new AppError("セッションの最新状態を確認できません")
+      }
       if (session.status !== "active" && session.status !== "on_break") {
         throw new AppError("アクティブまたは休憩中のセッションのみ終了できます")
       }
-
-      // ロック順の不変条件: players を先、sessions を後（updateSessionLog と同順）。
-      // 逆順だと ABBA デッドロックになる。
-      await lockPlayerBalance(tx, session.playerId)
 
       const now = new Date()
       const { totalPlayMinutes, totalBreakMinutes } = calculateSessionMinutes(
@@ -1154,19 +1160,25 @@ export async function forceEndSession(sessionId: string, note?: string): Promise
 
   try {
     await withSerializableRetry(() => db.$transaction(async (tx) => {
+      const snapshot = await tx.session.findUnique({ where: { id: sessionId } })
+      if (!snapshot) throw new AppError("セッションが見つかりません")
+      await assertSessionAccess(tx, user, snapshot)
+
+      // ロック順は players → sessions。待機前の履歴を時間計算に使わない。
+      // sessions の行ロックは休憩・再開・席移動の更新とも競合するため、
+      // 履歴再取得から終了イベント保存まで状態遷移が割り込まない。
+      await lockPlayerBalance(tx, snapshot.playerId)
+      await tx.$queryRaw`SELECT "id" FROM "sessions" WHERE "id" = ${sessionId} FOR UPDATE`
       const session = await tx.session.findUnique({
         where: { id: sessionId },
-        include: { events: { orderBy: { occurredAt: "asc" } } },
+        include: { events: { orderBy: [{ occurredAt: "asc" }, { createdAt: "asc" }, { id: "asc" }] } },
       })
-      if (!session) throw new AppError("セッションが見つかりません")
-      await assertSessionAccess(tx, user, session)
+      if (!session || session.playerId !== snapshot.playerId || session.roomId !== snapshot.roomId) {
+        throw new AppError("セッションの最新状態を確認できません")
+      }
       if (session.status !== "active" && session.status !== "on_break") {
         throw new AppError("アクティブまたは休憩中のセッションのみ強制終了できます")
       }
-
-      // ロック順の不変条件: players を先、sessions を後（updateSessionLog と同順）。
-      // 逆順だと ABBA デッドロックになる。
-      await lockPlayerBalance(tx, session.playerId)
 
       const now = new Date()
       const { totalPlayMinutes, totalBreakMinutes } = calculateSessionMinutes(

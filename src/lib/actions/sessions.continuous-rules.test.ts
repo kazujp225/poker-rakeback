@@ -5,6 +5,7 @@ const lockPlayerBalanceMock = vi.hoisted(() => vi.fn())
 const calculatePlayerBalanceMock = vi.hoisted(() => vi.fn())
 
 const txMock = vi.hoisted(() => ({
+  $queryRaw: vi.fn(),
   admin: { findFirst: vi.fn() },
   player: { findFirst: vi.fn(), update: vi.fn() },
   shopStaff: { findFirst: vi.fn() },
