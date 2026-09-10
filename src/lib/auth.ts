@@ -162,7 +162,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         const rawPassword =
           typeof credentials?.password === "string" ? credentials.password : ""
         // 外部の古いaccess/refresh tokenからアプリJWTを再発行する経路は許可しない。
-        if (credentials?.token) return null
+        if (credentials && "token" in credentials && credentials.token) return null
         const loginTicket = typeof credentials?.loginTicket === "string" ? credentials.loginTicket : ""
         if (loginTicket) {
           try {
