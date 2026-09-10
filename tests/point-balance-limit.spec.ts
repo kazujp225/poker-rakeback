@@ -17,8 +17,12 @@ test("@smoke 残高上限を超える付与を表示し、QRを維持して金�
   page.on("pageerror", error => errors.push(error.message))
   await loginAsQaUser(page, e2eEmail(E2E_IDS.shopStaff[0]))
   await page.waitForURL("**/shop/dashboard", { waitUntil: "domcontentloaded", timeout: 60_000 })
+  await expect(page.getByRole("heading", { name: "フロア管理" })).toBeVisible()
   await page.goto("/shop/checkout")
-  await page.locator("#payment-code").fill(code)
+  const paymentCode = page.locator("#payment-code")
+  // Navigation can finish before the shop authentication/password gate is ready.
+  await expect(paymentCode).toBeEditable()
+  await paymentCode.fill(code)
   await page.getByRole("button", { name: "確認", exact: true }).click()
   await page.getByRole("button", { name: "このプレイヤーへポイント付与" }).click()
   const dialog = page.getByRole("dialog", { name: "ポイントを手動付与" })
