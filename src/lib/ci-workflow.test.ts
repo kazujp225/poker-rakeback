@@ -129,7 +129,7 @@ describe("pull request CI contract", () => {
     expect(workflow).not.toContain("PW_SKIP_SERVER")
   })
 
-  test.each(["", "1", "2", "3"])("runs every smoke shard and retains failure from shard %s", (failedShard) => {
+  test.each(["", "1", "2", "3", "4"])("runs every smoke shard and retains failure from shard %s", (failedShard) => {
     const parsed = parse(workflow) as {
       jobs: { schema: { steps: { name: string; run?: string }[] } }
     }
@@ -151,9 +151,10 @@ describe("pull request CI contract", () => {
     expect(result.error).toBeUndefined()
     expect(result.status).toBe(failedShard ? 1 : 0)
     expect(result.stdout.trim().split("\n")).toEqual([
-      "1:run e2e:smoke -- --shard=1/3",
-      "2:run e2e:smoke -- --shard=2/3",
-      "3:run e2e:smoke -- --shard=3/3",
+      "1:run e2e:smoke -- --shard=1/4",
+      "2:run e2e:smoke -- --shard=2/4",
+      "3:run e2e:smoke -- --shard=3/4",
+      "4:run e2e:smoke -- --shard=4/4",
     ])
   })
 
