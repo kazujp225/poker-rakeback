@@ -35,7 +35,9 @@ for (const role of ['admin', 'shop', 'player'] as const) {
     }
     for (const width of [1440, 768, 375, 320]) {
       await page.setViewportSize({ width, height: 812 })
-      await page.evaluate(() => window.dispatchEvent(new CustomEvent('toast', { detail: { text: '時間内に処理できませんでした', tone: 'danger' } })))
+      // 既定の4秒で自動的に閉じると、この後のリサイズ検証の途中で通知領域ごと
+      // アンマウントされてしまう。テスト中は消えない通知を出す。
+      await page.evaluate(() => window.dispatchEvent(new CustomEvent('toast', { detail: { text: '時間内に処理できませんでした', tone: 'danger', durationMs: 600_000 } })))
       await assertPlacement()
       await page.screenshot({ path: testInfo.outputPath(`toast-${role}-${width}.png`) })
     }

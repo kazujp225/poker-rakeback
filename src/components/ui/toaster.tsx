@@ -22,13 +22,16 @@ export function Toaster() {
   useEffect(() => {
     const timers = new Set<ReturnType<typeof setTimeout>>();
     function onShow(e: Event) {
-      const ce = e as CustomEvent<{ text: string; tone: ToastTone }>;
+      const ce = e as CustomEvent<{ text: string; tone: ToastTone; durationMs?: number }>;
+      const { text, tone, durationMs } = ce.detail;
       const id = crypto.randomUUID();
-      setToasts((prev) => [...prev, { id, ...ce.detail }]);
+      setToasts((prev) => [...prev, { id, text, tone }]);
+      // 既定は4秒で自動的に閉じる。配置の検証のように通知を出したままにしたい
+      // 場合だけ durationMs で表示時間を延ばせる。
       const timer = setTimeout(() => {
         timers.delete(timer);
         setToasts((prev) => prev.filter((t) => t.id !== id));
-      }, 4000);
+      }, typeof durationMs === "number" && durationMs > 0 ? durationMs : 4000);
       timers.add(timer);
     }
     window.addEventListener("toast", onShow as EventListener);
