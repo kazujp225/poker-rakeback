@@ -436,3 +436,4 @@ CIは本番ビルド直後のlogin.htmlを検査し、CSR切替マーカーが�
 - ブラウザ: 隔離DBの専用ユーザーで開始画面を開き、承認国をDBで変更してから実ボタンで送信。拒否表示・DB無作成を確認し、承認国を戻して再試行すると開始できる。PC Chromium、Android相当Chromium、iPhone相当WebKitの3件成功、pageerrorなし。各ブラウザで320×568、375×667、768×950、1440×950、844×390のダイアログ横幅・ボタン操作可能性・中心遮蔽を検査。320px PCと横向きWebKitのスクリーンショットも目視確認した。
 - テスト分離: レビューで国コードの既存fixtureとの重複を検出し、PGはQT/QU、E2EはQSへ分離。初回PG一括実行は既存2ファイルのJP初期作成が競合して1件失敗（155成功、別DB環境未設定の6件skip）。専用PG CIを`--no-file-parallelism`で実行し、ファイル内の並行操作・ロック待ち検証を維持する。新規に作った3つの隔離DBで全10ファイル162件成功、skipなし。
 - 参考: [OWASPのリクエストごとの権限確認](https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html)、[Playwright公式のテスト指針](https://playwright.dev/docs/best-practices)。テストデータは専用IDで作成・削除し、実環境の承認・残高・稼働は変更しない。
+- PR CI初回qualityは1件失敗（1,357成功、163skip）。PG実行オプション追加後に、旧コマンド文字列を前提とする`ci-workflow.test.ts`の期待値更新が漏れていた。期待値を現行コマンドへ合わせ、新PGテスト登録の検査も追加した。ランタイムや判定条件を緩める変更はない。
