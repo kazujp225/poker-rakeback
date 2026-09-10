@@ -28,7 +28,7 @@ export function LanguageMenu({ align = "end" }: { align?: "start" | "end" }) {
         aria-label={t("select_language")}
         onClick={() => setOpen((v) => !v)}
         data-pb-color="hover-surface"
-        className="inline-flex h-[30px] min-w-[48px] items-center justify-center gap-1.5 rounded-full border px-2 text-[9px] font-black tracking-[0.05em] transition-colors hover:bg-[color:var(--surface-4)]"
+        className="inline-flex h-[30px] min-w-[48px] items-center justify-center gap-1.5 rounded-full border px-2 text-[9px] font-black tracking-[0.05em] hover:bg-[color:var(--surface-4)]"
         style={{ borderColor: BORDER, color: INK }}
       >
         <span className="flex flex-col gap-[2px]" aria-hidden="true">
@@ -61,7 +61,7 @@ export function LanguageMenu({ align = "end" }: { align?: "start" | "end" }) {
                   setLocale(item.locale);
                   setOpen(false);
                 }}
-                className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left text-[12px] font-bold transition-colors hover:bg-[color:var(--surface-4)]"
+                className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left text-[12px] font-bold hover:bg-[color:var(--surface-4)]"
                 style={{ color: active ? PINK : INK }}
               >
                 <span>{item.label}</span>

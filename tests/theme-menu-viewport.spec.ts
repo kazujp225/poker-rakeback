@@ -38,3 +38,59 @@ test(`${role === "shop" ? "@smoke " : ""}${role}: 小さい画面でも配色メ
 })
 
 }
+
+test('@smoke テーマ切替中も言語ボタンと選択肢の文字を読み取れる', async ({ page }, testInfo) => {
+  await blockExternalBrowserRequests(page)
+  await page.route('https://fonts.googleapis.com/**', route => route.fulfill({ contentType: 'text/css', body: '' }))
+  await page.emulateMedia({ colorScheme: 'light' })
+  await loginAsQaUser(page, e2eEmail(E2E_IDS.admin[0]))
+  await page.waitForURL('**/admin/dashboard')
+  const language = page.getByRole('button', { name: '言語切替', exact: true })
+  await expect(language).toBeVisible()
+  for (const open of [false, true]) {
+    if (open) await language.click()
+    for (const colorScheme of ['dark', 'light'] as const) {
+      await language.evaluate(button => {
+        const state = { done: false, minimum: 100, samples: 0 }
+        Object.assign(window, { languageContrast: state })
+        const nodes = [button, ...button.parentElement!.querySelectorAll('[role="menuitemradio"]')]
+        const rgba = (value: string) => value.match(/[\d.]+/g)!.map(Number)
+        const luminance = (rgb: number[]) => rgb.slice(0, 3).map(value => {
+          const channel = value / 255
+          return channel <= .04045 ? channel / 12.92 : ((channel + .055) / 1.055) ** 2.4
+        }).reduce((sum, value, i) => sum + value * [.2126, .7152, .0722][i], 0)
+        const contrast = (node: Element) => {
+          const ancestors: Element[] = []
+          for (let element: Element | null = node; element; element = element.parentElement) ancestors.unshift(element)
+          let background = [255, 255, 255]
+          for (const element of ancestors) {
+            const layer = rgba(getComputedStyle(element).backgroundColor)
+            const alpha = layer[3] ?? 1
+            background = background.map((value, i) => layer[i] * alpha + value * (1 - alpha))
+          }
+          const foreground = rgba(getComputedStyle(node).color)
+          const a = luminance(foreground), b = luminance(background)
+          return (Math.max(a, b) + .05) / (Math.min(a, b) + .05)
+        }
+        matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+          const start = performance.now()
+          const frame = () => {
+            state.minimum = Math.min(state.minimum, ...nodes.map(contrast))
+            state.samples++
+            if (performance.now() - start < 240) requestAnimationFrame(frame)
+            else state.done = true
+          }
+          requestAnimationFrame(frame)
+        }, { once: true })
+      })
+      await page.emulateMedia({ colorScheme })
+      await expect.poll(() => page.evaluate(() => (window as unknown as { languageContrast: { done: boolean } }).languageContrast.done)).toBe(true)
+      const result = await page.evaluate(() => (window as unknown as { languageContrast: { minimum: number; samples: number } }).languageContrast)
+      expect(result.samples).toBeGreaterThan(1)
+      expect(result.minimum).toBeGreaterThanOrEqual(4.5)
+      await page.screenshot({ path: testInfo.outputPath(`language-${open ? 'open' : 'closed'}-${colorScheme}.png`) })
+    }
+  }
+  await page.getByRole('menuitemradio', { name: /English/ }).click()
+  await expect(page.getByRole('button', { name: 'Change Language', exact: true })).toContainText('EN')
+})
