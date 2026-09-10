@@ -4,6 +4,7 @@ import { z } from "zod"
 import { db } from "@/lib/db"
 import { requireAdmin, requireAuth, requireRole, requireShopStaff, requireShopContext } from "@/lib/auth/require-role"
 import { zSeatNo } from "@/lib/validations/common"
+import { isRealIsoDate } from "@/lib/validations/date-range"
 import type { ActionResult } from "./types"
 import { calculateSessionPointsV2 } from "@/lib/points/calculate"
 import { calculatePlayerBalance, lockPlayerBalance } from "@/lib/points/balance"
@@ -2829,7 +2830,10 @@ export async function getShopBillingSummary(
 ): Promise<ShopBillingSummary> {
   await requireShopContext(roomId)
 
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to)) {
+  if (
+    typeof from !== "string" || typeof to !== "string" ||
+    !isRealIsoDate(from) || !isRealIsoDate(to) || from >= to
+  ) {
     throw new Error("期間の指定が正しくありません")
   }
 

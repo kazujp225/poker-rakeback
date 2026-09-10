@@ -1,13 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useSession } from "next-auth/react";
 import { PageContainer, PageHeader } from "@/components/ui/page";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { DataTable, EmptyRow, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { Input } from "@/components/ui/input";
-import { formatJstDate } from "@/lib/time/format";
+import { isRealIsoDate } from "@/lib/validations/date-range";
 import {
   getShopBillingSummary,
   type ShopBillingSummary,
@@ -43,30 +43,35 @@ function dateInputValue(d: Date): string {
   return `${year}-${month}-${day}`;
 }
 
-function parseDateInput(value: string, fallback: Date): Date {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
-  if (!match) return fallback;
-  const parsed = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
-  return Number.isNaN(parsed.getTime()) ? fallback : parsed;
+function nextCalendarDay(value: string): string {
+  const date = new Date(`${value}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + 1);
+  return date.toISOString().slice(0, 10);
+}
+
+function customRangeError(from: string, to: string): string | null {
+  if (!from || !to) return "開始日と終了日を入力してください";
+  if (!isRealIsoDate(from) || !isRealIsoDate(to)) return "実在する日付を入力してください";
+  if (from > to) return "開始日は終了日以前にしてください";
+  if (!isRealIsoDate(nextCalendarDay(to))) return "終了日を短くしてください";
+  return null;
 }
 
 function getPeriodRange(
   period: Period,
   customFrom: string,
   customTo: string
-): { from: Date; to: Date } {
+): { from: string; to: string; inclusiveTo: string } | null {
   const now = new Date();
   if (period === "this_month") {
-    return { from: startOfMonth(now), to: startOfNextMonth(now) };
+    return { from: dateInputValue(startOfMonth(now)), to: dateInputValue(startOfNextMonth(now)), inclusiveTo: dateInputValue(new Date(now.getFullYear(), now.getMonth() + 1, 0)) };
   }
   if (period === "last_month") {
     const lm = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-    return { from: startOfMonth(lm), to: startOfMonth(now) };
+    return { from: dateInputValue(lm), to: dateInputValue(startOfMonth(now)), inclusiveTo: dateInputValue(new Date(now.getFullYear(), now.getMonth(), 0)) };
   }
-  const from = parseDateInput(customFrom, startOfMonth(now));
-  const inclusiveTo = parseDateInput(customTo, now);
-  const to = new Date(inclusiveTo.getFullYear(), inclusiveTo.getMonth(), inclusiveTo.getDate() + 1);
-  return { from, to };
+  if (customRangeError(customFrom, customTo)) return null;
+  return { from: customFrom, to: nextCalendarDay(customTo), inclusiveTo: customTo };
 }
 
 // 指定セッションの完了イベントを、期間内だけクリップしてレート別の稼働分数を返す
@@ -82,34 +87,42 @@ export default function ShopBillingPage() {
   const [period, setPeriod] = useState<Period>("this_month");
   const [customFrom, setCustomFrom] = useState(() => dateInputValue(startOfMonth(new Date())));
   const [customTo, setCustomTo] = useState(() => dateInputValue(new Date()));
-  const [summary, setSummary] = useState<ShopBillingSummary | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [retry, setRetry] = useState(0);
+  const [result, setResult] = useState<{
+    key: string;
+    summary: ShopBillingSummary | null;
+    error: string | null;
+  } | null>(null);
 
   const range = useMemo(
     () => getPeriodRange(period, customFrom, customTo),
     [period, customFrom, customTo]
   );
 
-  // seed ではなくサーバー集計を使う（mock store だと常に0円になる）。
-  const fetchSummary = useCallback(() => {
-    if (!roomId) return;
-    setLoading(true);
-    setLoadError(null);
-    // 店舗の暦日境界はサーバー側で店舗の国タイムゾーンから確定するため、
-    // ブラウザのタイムゾーンに依存しない日付文字列（Y-M-D）だけを渡す。
-    getShopBillingSummary(roomId, dateInputValue(range.from), dateInputValue(range.to))
-      .then((result) => setSummary(result))
-      .catch((error: unknown) => {
-        setLoadError(error instanceof Error ? error.message : "読み込みに失敗しました");
-      })
-      .finally(() => setLoading(false));
-  }, [roomId, range]);
+  const inputError = period === "custom" ? customRangeError(customFrom, customTo) : null;
+  const from = range?.from;
+  const to = range?.to;
+  const queryKey = status === "authenticated" && isShopStaff && roomId && from && to
+    ? JSON.stringify([sessionData?.user?.id, roomId, from, to, retry]) : null;
 
   useEffect(() => {
-    if (status === "loading") return;
-    fetchSummary();
-  }, [status, fetchSummary]);
+    if (!queryKey || !from || !to) return;
+    let cancelled = false;
+    // 店舗の暦日境界はサーバー側で確定する。古い期間の応答は表示しない。
+    getShopBillingSummary(roomId, from, to)
+      .then((summary) => {
+        if (!cancelled) setResult({ key: queryKey, summary, error: null });
+      })
+      .catch(() => {
+        if (!cancelled) setResult({ key: queryKey, summary: null, error: "支払金額を取得できませんでした。期間を短くするか、再試行してください。" });
+      });
+    return () => { cancelled = true; };
+  }, [queryKey, roomId, from, to]);
+
+  const currentResult = queryKey && result?.key === queryKey ? result : null;
+  const summary = currentResult?.summary;
+  const loadError = currentResult?.error;
+  const loading = Boolean(queryKey && !currentResult);
 
   const currencyCode = summary?.currencyCode ?? undefined;
   const billingRows: PlayerBilling[] = summary?.rows ?? [];
@@ -126,7 +139,7 @@ export default function ShopBillingPage() {
       />
 
       {loadError && (
-        <LoadErrorBanner message={loadError} onRetry={fetchSummary} disabled={loading} />
+        <LoadErrorBanner message={loadError} onRetry={() => setRetry(value => value + 1)} disabled={loading} />
       )}
 
       <Card className="mb-4 !p-3">
@@ -157,22 +170,24 @@ export default function ShopBillingPage() {
           {period === "custom" && (
             <div className="grid w-full grid-cols-1 items-end gap-3 sm:grid-cols-2 md:w-auto">
               <div className="min-w-0">
-                <label className="block text-[12px] font-bold text-[color:var(--ink-3)] mb-1">開始</label>
-                <Input type="date" value={customFrom} onChange={(e) => setCustomFrom(e.target.value)} />
+                <label htmlFor="billing-from" className="block text-[12px] font-bold text-[color:var(--ink-3)] mb-1">開始</label>
+                <Input id="billing-from" type="date" value={customFrom} aria-invalid={Boolean(inputError)} aria-describedby={inputError ? "billing-period-error" : undefined} onChange={(e) => setCustomFrom(e.target.value)} />
               </div>
               <div className="min-w-0">
-                <label className="block text-[12px] font-bold text-[color:var(--ink-3)] mb-1">終了</label>
-                <Input type="date" value={customTo} onChange={(e) => setCustomTo(e.target.value)} />
+                <label htmlFor="billing-to" className="block text-[12px] font-bold text-[color:var(--ink-3)] mb-1">終了</label>
+                <Input id="billing-to" type="date" value={customTo} aria-invalid={Boolean(inputError)} aria-describedby={inputError ? "billing-period-error" : undefined} onChange={(e) => setCustomTo(e.target.value)} />
               </div>
             </div>
           )}
-          <div className="break-words text-[12px] leading-5 text-[color:var(--ink-3)] md:ml-auto md:text-right">
-            集計範囲: {formatJstDate(range.from.toISOString())} 〜 {formatJstDate(new Date(range.to.getTime() - 1).toISOString())}
-          </div>
+          {range && <div className="break-words text-[12px] leading-5 text-[color:var(--ink-3)] md:ml-auto md:text-right">
+            集計範囲: {range.from.replaceAll("-", "/")} 〜 {range.inclusiveTo.replaceAll("-", "/")}
+          </div>}
         </div>
       </Card>
 
-      <DataTable paginated>
+      {inputError && <p id="billing-period-error" role="alert" className="mb-4 text-sm text-[color:var(--danger-ink)]">{inputError}</p>}
+      {loading && <p role="status" className="py-4 text-sm">支払金額を読み込み中…</p>}
+      {summary && <DataTable paginated>
         <THead>
           <TR>
             <TH>プレイヤー</TH>
@@ -222,7 +237,7 @@ export default function ShopBillingPage() {
             </tr>
           </tfoot>
         )}
-      </DataTable>
+      </DataTable>}
     </PageContainer>
   );
 }
