@@ -1,6 +1,7 @@
 "use server"
 
 import { z } from "zod"
+import { DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE } from "@/lib/api/pagination"
 import { db } from "@/lib/db"
 import {
   requireAuth,
@@ -41,6 +42,12 @@ export async function getPlayerBalance(playerId: string): Promise<number> {
 // Point History
 // ---------------------------------------------------------------------------
 
+const pointHistoryOptions = z.object({
+  limit: z.number().int().min(1).max(MAX_PAGE_SIZE).default(DEFAULT_PAGE_SIZE),
+  cursor: z.string().min(1).max(200).optional(),
+})
+
+/** Continue with the last returned entry's ID; timestamps alone cannot identify tied rows. */
 export async function getPointHistory(
   playerId: string,
   options?: { limit?: number; cursor?: string },
@@ -53,16 +60,28 @@ export async function getPointHistory(
     throw new Error("このポイント履歴を閲覧する権限がありません")
   }
 
-  const limit = options?.limit ?? 50
+  const parsed = pointHistoryOptions.safeParse(options ?? {})
+  if (!parsed.success) throw new Error("ポイント履歴の取得条件が不正です")
+  const { limit, cursor } = parsed.data
+  const anchor = cursor
+    ? await db.pointLedgerEntry.findFirst({
+        where: { id: cursor, playerId },
+        select: { id: true, createdAt: true },
+      })
+    : null
+  if (cursor && !anchor) throw new Error("ポイント履歴の続きの指定が不正です")
 
   const rows = await db.pointLedgerEntry.findMany({
     where: {
       playerId,
-      ...(options?.cursor && {
-        createdAt: { lt: new Date(options.cursor) },
+      ...(anchor && {
+        OR: [
+          { createdAt: { lt: anchor.createdAt } },
+          { createdAt: anchor.createdAt, id: { lt: anchor.id } },
+        ],
       }),
     },
-    orderBy: { createdAt: "desc" },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     take: limit,
     include: {
       relatedSession: {
