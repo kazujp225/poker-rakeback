@@ -24,6 +24,57 @@ beforeEach(() => {
   vi.clearAllMocks()
   requireShopContextMock.mockResolvedValue(undefined)
   roomFindFirstMock.mockResolvedValue({ country: { currencyCode: "USD", timezone: "Asia/Manila" } })
+  sessionFindManyMock.mockResolvedValue([])
+})
+
+describe("getShopBillingSummary calendar boundaries", () => {
+  test.each([
+    ["2026-02-30", "2026-03-03"],
+    ["2026-02-28", "2026-02-30"],
+    ["2026-13-01", "2027-01-02"],
+    ["2026-00-10", "2026-01-01"],
+    ["2026-09-10", "2026-09-02"],
+    ["2026-09-10", "2026-09-10"],
+    ["", "2026-09-10"],
+    ["2026-09-01", ""],
+    ["2026-9-01", "2026-09-10"],
+  ])("不正な期間 %s〜%s はDB集計前に拒否する", async (from, to) => {
+    await expect(getShopBillingSummary("room-1", from, to)).rejects.toThrow("期間の指定が正しくありません")
+    expect(requireShopContextMock).toHaveBeenCalledWith("room-1")
+    expect(roomFindFirstMock).not.toHaveBeenCalled()
+    expect(sessionFindManyMock).not.toHaveBeenCalled()
+  })
+
+  test("日付が不正でも店舗の認可を省略しない", async () => {
+    requireShopContextMock.mockRejectedValue(new Error("scope denied"))
+    await expect(getShopBillingSummary("other-room", "2026-02-30", "2026-03-01")).rejects.toThrow("scope denied")
+    expect(sessionFindManyMock).not.toHaveBeenCalled()
+  })
+
+  test("閏日の店舗ローカル境界で区切り、休憩と期間外を請求しない", async () => {
+    const event = (eventType: string, occurredAt: string, amount: number) => ({ eventType, occurredAt: new Date(occurredAt), rateLabel: `QA ${amount}`, rateAmountMinor: amount })
+    sessionFindManyMock.mockResolvedValue([
+      { playerId: "p-1", player: { screenName: "QA player" }, currentRateLabel: "QA 100", currentRateAmountMinor: 100, events: [
+        event("start", "2024-02-28T15:00:00Z", 100),
+        event("break", "2024-02-28T17:00:00Z", 100),
+        event("resume", "2024-02-28T18:00:00Z", 100),
+        event("end", "2024-02-28T20:00:00Z", 100),
+      ] },
+      { playerId: "p-1", player: { screenName: "QA player" }, currentRateLabel: "QA 200", currentRateAmountMinor: 200, events: [
+        event("start", "2024-02-29T15:30:00Z", 200),
+        event("end", "2024-02-29T17:00:00Z", 200),
+      ] },
+    ])
+    const result = await getShopBillingSummary("room-1", "2024-02-29", "2024-03-01")
+    expect(result).toMatchObject({ totalAmountMinor: 400, rows: [{ playerId: "p-1", totalAmountMinor: 400, buckets: [
+      { rateAmountMinor: 100, minutes: 180 },
+      { rateAmountMinor: 200, minutes: 30 },
+    ] }] })
+    expect(sessionFindManyMock).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({
+      roomId: "room-1", startedAt: { lte: new Date("2024-02-29T16:00:00Z") },
+      OR: [{ endedAt: null }, { endedAt: { gte: new Date("2024-02-28T16:00:00Z") } }],
+    }) }))
+  })
 })
 
 describe("getShopBillingSummary result limit", () => {
