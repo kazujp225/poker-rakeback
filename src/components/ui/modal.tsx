@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { Button } from "./button";
+import { setDialogToastViewport } from "./dialog-toast-viewport";
 
 const openDialogStack: HTMLElement[] = [];
 
@@ -163,6 +164,7 @@ export function Modal({
     if (!dialog) return;
     const previousDialog = openDialogStack[openDialogStack.length - 1];
     openDialogStack.push(dialog);
+    setDialogToastViewport(dialog.querySelector("[data-dialog-toast-viewport]"));
     focusDialogInitial(dialog);
     if (previousDialog) {
       previousDialog.setAttribute("aria-hidden", "true");
@@ -172,6 +174,7 @@ export function Modal({
       const wasTopDialog = isTopDialog(dialog);
       const dialogIndex = openDialogStack.indexOf(dialog);
       if (dialogIndex >= 0) openDialogStack.splice(dialogIndex, 1);
+      setDialogToastViewport(openDialogStack.at(-1)?.querySelector("[data-dialog-toast-viewport]") ?? null);
       if (wasTopDialog) {
         const revealedDialog = openDialogStack[openDialogStack.length - 1];
         if (revealedDialog) {
@@ -243,6 +246,8 @@ export function Modal({
         <div className="min-w-0 flex-1 overflow-x-hidden overflow-y-auto px-4 pb-2 text-[14px] text-[color:var(--admin-text-muted)] sm:px-6">
           {children}
         </div>
+
+        <div data-dialog-toast-viewport className="max-h-[25dvh] flex-shrink-0 overflow-y-auto px-4 py-2 empty:hidden sm:px-6" />
 
         {footer && (
           <div className="flex flex-shrink-0 flex-col-reverse gap-2 border-t border-[color:var(--line)] px-4 py-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end sm:px-6">

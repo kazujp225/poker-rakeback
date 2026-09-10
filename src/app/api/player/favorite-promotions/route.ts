@@ -1,8 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requirePlayer } from "@/lib/auth/require-role";
 import { db } from "@/lib/db";
+import { z } from "zod";
+import { apiErrorResponse } from "@/lib/api/error-response";
 
 export const dynamic = "force-dynamic";
+const favoriteInput = z.object({ promotionId: z.string().trim().min(1).max(191) });
 
 function todayRange() {
   const startOfToday = new Date();
@@ -39,8 +42,14 @@ export async function GET() {
         favorite.promotion.kind === "promo" &&
         !appliedPromotionIds.has(favorite.promotionId),
     );
+    const { startOfToday, endOfToday } = todayRange();
+    const visibleFavorites = new Set(eligibleFavorites.filter(({ promotion }) =>
+      promotion.status === "active" &&
+      (!promotion.displayStart || promotion.displayStart <= endOfToday) &&
+      (!promotion.displayEnd || promotion.displayEnd >= startOfToday),
+    ).map(({ promotionId }) => promotionId));
     const roomIds = Array.from(
-      new Set(eligibleFavorites.flatMap((favorite) => favorite.promotion.targetRoomIds)),
+      new Set(eligibleFavorites.filter(favorite => visibleFavorites.has(favorite.promotionId)).flatMap((favorite) => favorite.promotion.targetRoomIds)),
     );
     const rooms = roomIds.length
       ? await db.pokerRoom.findMany({
@@ -55,7 +64,7 @@ export async function GET() {
     return NextResponse.json({
       promotionIds: eligibleFavorites.map((favorite) => favorite.promotionId),
       appliedPromotionIds: Array.from(appliedPromotionIds),
-      favorites: eligibleFavorites.map((favorite) => ({
+      favorites: eligibleFavorites.map((favorite) => visibleFavorites.has(favorite.promotionId) ? ({
         promotionId: favorite.promotionId,
         title: favorite.promotion.title,
         summary: favorite.promotion.summary,
@@ -66,25 +75,30 @@ export async function GET() {
           : favorite.promotion.targetRoomIds
               .map((roomId) => roomNames.get(roomId) ?? roomId)
               .join("、") || "会場未設定",
+      }) : ({
+        promotionId: favorite.promotionId,
+        title: "現在公開されていない特典",
+        summary: null,
+        imageUrl: null,
+        status: "archived",
+        venue: "非公開",
       })),
     }, {
       headers: { "Cache-Control": "private, no-store" },
     });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "お気に入りを取得できませんでした";
-    const status = error instanceof Error && error.name === "AuthError" ? 403 : 500;
-    return NextResponse.json({ error: message }, { status });
+    return apiErrorResponse("api/player/favorite-promotions.GET", error, "お気に入りを取得できませんでした");
   }
 }
 
 export async function POST(request: NextRequest) {
   try {
     const user = await requirePlayer();
-    const body = await request.json().catch(() => null) as { promotionId?: unknown } | null;
-    const promotionId = typeof body?.promotionId === "string" ? body.promotionId : "";
-    if (!promotionId) {
-      return NextResponse.json({ error: "promotionId is required" }, { status: 400 });
+    const parsed = favoriteInput.safeParse(await request.json().catch(() => null));
+    if (!parsed.success) {
+      return NextResponse.json({ error: "特典を正しく指定してください" }, { status: 400 });
     }
+    const { promotionId } = parsed.data;
 
     const { startOfToday, endOfToday } = todayRange();
     const promotion = await db.contentItem.findFirst({
@@ -122,28 +136,24 @@ export async function POST(request: NextRequest) {
     });
     return NextResponse.json({ favorited: true });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "お気に入り登録に失敗しました";
-    const status = error instanceof Error && error.name === "AuthError" ? 403 : 500;
-    return NextResponse.json({ error: message }, { status });
+    return apiErrorResponse("api/player/favorite-promotions.POST", error, "お気に入り登録に失敗しました");
   }
 }
 
 export async function DELETE(request: NextRequest) {
   try {
     const user = await requirePlayer();
-    const body = await request.json().catch(() => null) as { promotionId?: unknown } | null;
-    const promotionId = typeof body?.promotionId === "string" ? body.promotionId : "";
-    if (!promotionId) {
-      return NextResponse.json({ error: "promotionId is required" }, { status: 400 });
+    const parsed = favoriteInput.safeParse(await request.json().catch(() => null));
+    if (!parsed.success) {
+      return NextResponse.json({ error: "特典を正しく指定してください" }, { status: 400 });
     }
+    const { promotionId } = parsed.data;
 
     await db.favoritePromotion.deleteMany({
       where: { playerId: user.id, promotionId },
     });
     return NextResponse.json({ favorited: false });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "お気に入り解除に失敗しました";
-    const status = error instanceof Error && error.name === "AuthError" ? 403 : 500;
-    return NextResponse.json({ error: message }, { status });
+    return apiErrorResponse("api/player/favorite-promotions.DELETE", error, "お気に入り解除に失敗しました");
   }
 }

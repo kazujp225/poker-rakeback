@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import { toast } from "@/components/ui/toaster";
 import { useCallback, useEffect, useState } from "react";
-import { BORDER, INK, PINK, SURFACE_MUTED, TEXT_SECONDARY } from "@/lib/theme";
+import { BORDER, INK, PINK, TEXT_SECONDARY } from "@/lib/theme";
 
 type FavoritePromotion = {
   promotionId: string;
@@ -15,15 +16,17 @@ type FavoritePromotion = {
 export function PlayerFavoritePromotions() {
   const [favorites, setFavorites] = useState<FavoritePromotion[] | null>(null);
   const [removingId, setRemovingId] = useState("");
+  const [loadError, setLoadError] = useState(false);
 
   const loadFavorites = useCallback(async () => {
+    setLoadError(false);
     try {
       const response = await fetch("/api/player/favorite-promotions", { cache: "no-store" });
       if (!response.ok) throw new Error("Failed to load favorites");
       const data = await response.json() as { favorites?: FavoritePromotion[] };
       setFavorites(data.favorites ?? []);
     } catch {
-      setFavorites([]);
+      setLoadError(true);
     }
   }, []);
 
@@ -41,6 +44,8 @@ export function PlayerFavoritePromotions() {
       });
       if (!response.ok) throw new Error("Failed to remove favorite");
       setFavorites((current) => current?.filter((favorite) => favorite.promotionId !== promotionId) ?? []);
+    } catch {
+      toast("お気に入り解除に失敗しました。もう一度お試しください。", "danger");
     } finally {
       setRemovingId("");
     }
@@ -63,7 +68,12 @@ export function PlayerFavoritePromotions() {
         </Link>
       </div>
 
-      {!favorites ? (
+      {loadError ? (
+        <div className="py-6 text-center text-[13px]">
+          <p role="alert">お気に入りを取得できませんでした。</p>
+          <button type="button" className="mt-2 min-h-11 px-4 font-bold underline" onClick={() => void loadFavorites()}>再試行</button>
+        </div>
+      ) : !favorites ? (
         <p className="py-6 text-center text-[13px] opacity-70">読み込み中...</p>
       ) : favorites.length === 0 ? (
         <div className="mt-4 rounded-[4px] border px-4 py-6 text-center text-[13px]" style={{ borderColor: BORDER, color: TEXT_SECONDARY }}>
@@ -73,8 +83,10 @@ export function PlayerFavoritePromotions() {
         <div className="mt-4 divide-y" style={{ borderColor: BORDER }}>
           {favorites.map((favorite) => (
             <div key={favorite.promotionId} className="flex items-center gap-4 py-4 first:pt-0 last:pb-0">
-              <Link href={`/promotions/${favorite.promotionId}`} className="min-w-0 flex-1">
-                <p className="truncate text-[14px] font-black">{favorite.title}</p>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-[14px] font-black">
+                  {favorite.status === "active" ? <Link href={`/promotions/${favorite.promotionId}`}>{favorite.title}</Link> : favorite.title}
+                </p>
                 {favorite.summary && (
                   <p className="mt-1 line-clamp-2 text-[12px] leading-5 opacity-60">{favorite.summary}</p>
                 )}
@@ -82,9 +94,9 @@ export function PlayerFavoritePromotions() {
                   会場：{favorite.venue}
                 </p>
                 {favorite.status !== "active" && (
-                  <p className="mt-1 text-[10px] font-bold" style={{ color: TEXT_SECONDARY }}>公開終了</p>
+                  <p className="mt-1 text-[10px] font-bold" style={{ color: TEXT_SECONDARY }}>現在非公開</p>
                 )}
-              </Link>
+              </div>
               <button
                 type="button"
                 className="shrink-0 rounded-full border px-3 py-2 text-[11px] font-black disabled:opacity-45"
