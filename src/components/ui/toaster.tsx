@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore, type CSSProperties } from "react";
+import { useEffect, useLayoutEffect, useState, useSyncExternalStore, type CSSProperties } from "react";
+import { usePathname } from "next/navigation";
 import { createPortal } from "react-dom";
 import { getDialogToastViewport, subscribeDialogToastViewport } from "./dialog-toast-viewport";
 import { cn } from "@/lib/cn";
@@ -13,6 +14,8 @@ type ToastTone = Exclude<SemanticTone, "neutral">;
 type Toast = { id: string; text: string; tone: ToastTone };
 
 export function Toaster() {
+  const pathname = usePathname();
+  const [bottom, setBottom] = useState(16);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const viewport = useSyncExternalStore(subscribeDialogToastViewport, getDialogToastViewport, () => null);
 
@@ -35,10 +38,34 @@ export function Toaster() {
     };
   }, []);
 
+  useLayoutEffect(() => {
+    if (viewport || toasts.length === 0) return;
+    const bars = [...document.querySelectorAll<HTMLElement>("[data-admin-bottom-nav], [data-app-bottom-bar]")];
+    const updatePosition = () => {
+      let inset = 16;
+      for (const bar of bars) {
+        const rect = bar.getBoundingClientRect();
+        if (rect.width > 0 && rect.height > 0 && rect.top < window.innerHeight) {
+          inset = Math.max(inset, window.innerHeight - rect.top + 16);
+        }
+      }
+      setBottom(inset);
+    };
+    // Include the player's changing session-status bar and safe-area padding.
+    const observer = new ResizeObserver(updatePosition);
+    bars.forEach(bar => observer.observe(bar));
+    window.addEventListener("resize", updatePosition);
+    updatePosition();
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", updatePosition);
+    };
+  }, [pathname, viewport, toasts.length]);
+
   if (toasts.length === 0) return null;
   // モーダル内では専用の領域を使い、通知が操作ボタンを覆わないようにする。
   const notices = (
-    <div className={viewport ? "flex flex-col gap-2" : "fixed z-[70] bottom-4 right-4 flex flex-col gap-2 max-w-[90vw]"} role="region" aria-label="通知" tabIndex={viewport ? 0 : undefined}>
+    <div className={viewport ? "flex flex-col gap-2" : "pointer-events-none fixed z-[70] right-4 flex flex-col gap-2 max-w-[90vw]"} style={viewport ? undefined : { bottom }} role="region" aria-label="通知" tabIndex={viewport ? 0 : undefined}>
       {toasts.map((t) => (
         <div
           key={t.id}

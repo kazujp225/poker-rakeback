@@ -127,6 +127,112 @@ describe("Supabase request timeout", () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
+  test.each(["JSON", "image"])("%sのヘッダー受信後に本文が停止しても15秒で中断する", async (kind) => {
+    let signal: AbortSignal | undefined;
+    let finish: (() => void) | undefined;
+    vi.stubGlobal("fetch", vi.fn((_input: RequestInfo | URL, init?: RequestInit) => {
+      signal = init?.signal ?? undefined;
+      const body = new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode(kind === "JSON" ? '{"key":' : "partial image"));
+          finish = () => controller.close();
+          signal?.addEventListener("abort", () => controller.error(signal?.reason), { once: true });
+        },
+      });
+      return Promise.resolve(new Response(body, { headers: { "Content-Type": kind === "JSON" ? "application/json" : "image/png" } }));
+    }));
+    const timedFetch = await customFetch();
+    let result: unknown;
+    const request = timedFetch("https://project.supabase.co/storage/v1/test")
+      .then(response => kind === "JSON" ? response.json() : response.blob())
+      .catch(error => { result = error; });
+    await vi.advanceTimersByTimeAsync(14_999);
+    expect(signal?.aborted).toBe(false);
+    expect(result).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(1);
+    // Settle the original implementation too, so a failing regression does not
+    // leave an unread, never-ending stream behind in the test runner.
+    if (!signal?.aborted) finish?.();
+    await request;
+    expect(result).toMatchObject({ name: "SupabaseTimeoutError", code: "SUPABASE_REQUEST_TIMEOUT" });
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  test("正常なJSON本文は呼び出し元がそのまま読み取れ、応答属性も保持する", async () => {
+    const response = new Response('{"ok":true}', { status: 201, statusText: "Created", headers: { "x-request-id": "qa-body" } });
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response));
+    const timedFetch = await customFetch();
+    const actual = await timedFetch("https://project.supabase.co/storage/v1/test");
+    expect(actual).toBe(response);
+    expect(actual.status).toBe(201);
+    expect(actual.statusText).toBe("Created");
+    expect(actual.headers.get("x-request-id")).toBe("qa-body");
+    expect(actual.bodyUsed).toBe(false);
+    expect(await actual.json()).toEqual({ ok: true });
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  test("本文受信中のcaller abortは呼び出し側のreasonを保持する", async () => {
+    const caller = new AbortController();
+    const reason = new Error("caller cancelled body");
+    vi.stubGlobal("fetch", vi.fn((_input: RequestInfo | URL, init?: RequestInit) => Promise.resolve(new Response(new ReadableStream({
+      start(controller) {
+        controller.enqueue(new Uint8Array([1]));
+        init?.signal?.addEventListener("abort", () => controller.error(init.signal?.reason), { once: true });
+      },
+    })))));
+    const timedFetch = await customFetch();
+    const request = timedFetch("https://project.supabase.co/storage/v1/test", { signal: caller.signal });
+    const rejection = expect(request).rejects.toBe(reason);
+    await vi.advanceTimersByTimeAsync(10);
+    caller.abort(reason);
+    await rejection;
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  test("本文の途中の通信エラーをtimeoutへ変換せずtimerを解除する", async () => {
+    const reason = new TypeError("body connection reset");
+    let fail: (() => void) | undefined;
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(new ReadableStream({
+      start(controller) {
+        controller.enqueue(new Uint8Array([1]));
+        fail = () => controller.error(reason);
+      },
+    }))));
+    const timedFetch = await customFetch();
+    const request = timedFetch("https://project.supabase.co/storage/v1/test");
+    const rejection = expect(request).rejects.toBe(reason);
+    await vi.advanceTimersByTimeAsync(10);
+    fail?.();
+    await rejection;
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  test.each([204, 304])("本文のない%s応答を保持してtimerを解除する", async status => {
+    const response = new Response(null, { status });
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response));
+    const timedFetch = await customFetch();
+    expect(await timedFetch("https://project.supabase.co/storage/v1/test")).toBe(response);
+    expect(response.body).toBeNull();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  test("正常な画像の複数chunkを欠損なく呼び出し側のblobへ渡す", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(new ReadableStream({
+      start(controller) {
+        controller.enqueue(new Uint8Array([0, 255, 128]));
+        controller.enqueue(new Uint8Array([127, 13, 10]));
+        controller.close();
+      },
+    }), { headers: { "Content-Type": "image/png" } })));
+    const timedFetch = await customFetch();
+    const response = await timedFetch("https://project.supabase.co/storage/v1/test");
+    const blob = await response.blob();
+    expect(blob.type).toBe("image/png");
+    expect([...new Uint8Array(await blob.arrayBuffer())]).toEqual([0, 255, 128, 127, 13, 10]);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
   test("Supabase clientを1回だけ生成し、全API共通のglobal.fetchへ渡す", async () => {
     vi.stubGlobal("fetch", vi.fn());
     const { getSupabaseAdmin } = await loadStorage();

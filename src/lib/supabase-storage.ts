@@ -28,7 +28,23 @@ async function fetchWithTimeout(
     : timeoutController.signal;
 
   try {
-    return await globalThis.fetch(input, { ...init, signal });
+    const response = await globalThis.fetch(input, { ...init, signal });
+    // This client is used for complete JSON/blob responses, not streaming.
+    // fetch resolves at headers, before JSON/blob reads by the SDK. Keep the
+    // deadline until the entire body arrives. Drain a clone so the SDK retains
+    // the original Response (metadata and an unread body); discard each cloned
+    // chunk rather than allocating another full-body arrayBuffer.
+    const reader = response.clone().body?.getReader();
+    try {
+      if (reader) {
+        while (!(await reader.read()).done) {
+          // The original response retains the bytes for the SDK to consume.
+        }
+      }
+    } finally {
+      reader?.releaseLock();
+    }
+    return response;
   } catch (error) {
     if (signal.aborted) throw signal.reason ?? error;
     throw error;
