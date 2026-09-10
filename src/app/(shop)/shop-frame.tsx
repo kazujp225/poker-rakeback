@@ -119,7 +119,7 @@ export function ShopFrame({ children }: { children: React.ReactNode }) {
   const mustChange = passwordGateView === "change-password";
 
   const handlePasswordSuccess = () => {
-    setPasswordGate({ staffId: user.id, mustChangePassword: false });
+    window.location.assign("/login");
   };
 
   const handleBack = () => {
@@ -214,7 +214,7 @@ function ForceChangePasswordForm({
 
       const res = await changeShopStaffPassword(staffId, formData);
       if (res.success) {
-        toast("パスワードを変更しました", "success");
+        toast("パスワードを変更しました。新しいパスワードで再ログインしてください。", "success");
         onSuccess();
       } else {
         alert(res.error || "パスワードの変更に失敗しました");
@@ -231,10 +231,12 @@ function ForceChangePasswordForm({
         </p>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="text-[10px] font-black tracking-[0.18em] mb-2 block" style={{ color: PINK }}>
+            <label htmlFor="current-password" className="text-[10px] font-black tracking-[0.18em] mb-2 block" style={{ color: PINK }}>
               現在のパスワード（初期パスワード）
             </label>
             <input
+              id="current-password"
+              autoComplete="current-password"
               type="password"
               className={inputCls}
               style={{ borderColor: BORDER, background: "transparent", color: INK }}
@@ -245,10 +247,12 @@ function ForceChangePasswordForm({
             />
           </div>
           <div>
-            <label className="text-[10px] font-black tracking-[0.18em] mb-2 block" style={{ color: PINK }}>
+            <label htmlFor="new-password" className="text-[10px] font-black tracking-[0.18em] mb-2 block" style={{ color: PINK }}>
               新しいパスワード
             </label>
             <input
+              id="new-password"
+              autoComplete="new-password"
               type="password"
               className={inputCls}
               style={{ borderColor: BORDER, background: "transparent", color: INK }}
@@ -259,10 +263,12 @@ function ForceChangePasswordForm({
             />
           </div>
           <div>
-            <label className="text-[10px] font-black tracking-[0.18em] mb-2 block" style={{ color: PINK }}>
+            <label htmlFor="confirm-password" className="text-[10px] font-black tracking-[0.18em] mb-2 block" style={{ color: PINK }}>
               新しいパスワード（確認）
             </label>
             <input
+              id="confirm-password"
+              autoComplete="new-password"
               type="password"
               className={inputCls}
               style={{ borderColor: BORDER, background: "transparent", color: INK }}

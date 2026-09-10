@@ -30,6 +30,7 @@ describe.skipIf(!databaseUrl)("認証メールの実DB送信制限（外部メ�
     }
     vi.stubEnv("DATABASE_URL", databaseUrl!)
     vi.stubEnv("AUTH_URL", "https://email-test.example.invalid")
+    vi.stubEnv("AUTH_SECRET", "test-email-attempt-secret-32-bytes")
     const [actual] = await db.$queryRaw<Array<{ name: string; actor: string; port: number }>>`SELECT current_database() AS name, current_user AS actor, inet_server_port() AS port`
     expect(actual).toEqual({ name: url.pathname.slice(1), actor: "poker", port: 5432 })
   })
@@ -95,10 +96,14 @@ describe.skipIf(!databaseUrl)("認証メールの実DB送信制限（外部メ�
     expect((await requestPlayerSignupVerification(form())).success).toBe(true)
     const attempt = await db.authEmailAttempt.findFirstOrThrow({ where: { email, purpose: "signup" } })
     const input = { accessToken: "verified-token-for-testing", attemptId: attempt.id }
-    expect(await completePlayerSignup(input)).toEqual({ success: true })
+    const result = await completePlayerSignup(input)
+    expect(result).toEqual({ success: true, loginTicket: expect.any(String) })
     const player = await db.player.findUniqueOrThrow({ where: { email } })
     expect(player.passwordHash).toBe("test-password-hash")
     expect(player.registrationStage).toBe("tier1")
+    const { readEmailLoginTicket } = await import("../auth/email-login-ticket")
+    const { createCredentialVersion } = await import("../auth/credential-version")
+    expect(result.success && readEmailLoginTicket(result.loginTicket!)).toMatchObject({ id: player.id, credentialVersion: createCredentialVersion({ ...player, role: "player" }) })
     expect((await completePlayerSignup(input)).success).toBe(false)
     expect(await db.player.count({ where: { email } })).toBe(1)
   })
@@ -110,6 +115,11 @@ describe.skipIf(!databaseUrl)("認証メールの実DB送信制限（外部メ�
     const input = { accessToken: "verified-token-for-testing", attemptId: attempt.id, newPassword: "new-password-123", newPasswordConfirmation: "new-password-123" }
     const results = await Promise.all([resetPlayerPasswordWithEmail(input), resetPlayerPasswordWithEmail(input)])
     expect(results.filter(result => result.success)).toHaveLength(1)
+    const completed = results.find(result => result.success)
+    const { readEmailLoginTicket } = await import("../auth/email-login-ticket")
+    const { createCredentialVersion } = await import("../auth/credential-version")
+    expect(completed?.success && readEmailLoginTicket(completed.loginTicket!)).toMatchObject({ id: player.id, credentialVersion: createCredentialVersion({ id: player.id, role: "player", passwordHash: "test-password-hash" }) })
+    expect(results.filter(result => !result.success).every(result => !("loginTicket" in result))).toBe(true)
     expect((await db.player.findUniqueOrThrow({ where: { id: player.id } })).passwordHash).toBe("test-password-hash")
     expect((await db.authEmailAttempt.findUniqueOrThrow({ where: { id: attempt.id } })).consumedAt).not.toBeNull()
   })

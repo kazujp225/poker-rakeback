@@ -2,6 +2,9 @@ import NextAuth, { type DefaultSession } from "next-auth"
 import Credentials from "next-auth/providers/credentials"
 import { z } from "zod"
 import { authConfig } from "@/lib/auth.config"
+import { matchesCredentialVersion } from "@/lib/auth/credential-version"
+import { readEmailLoginTicket } from "@/lib/auth/email-login-ticket"
+import { isCurrentCredentialSession } from "@/lib/auth/live-session"
 import {
   authenticatePasswordAttempt,
   LoginRateLimitError,
@@ -123,6 +126,7 @@ declare module "next-auth" {
     user: SessionUser & DefaultSession["user"]
   }
   interface User {
+    credentialVersion?: string
     role: Role
     scopeId?: string
     isDemo?: boolean
@@ -131,51 +135,48 @@ declare module "next-auth" {
 
 export const { handlers, signIn, signOut, auth } = NextAuth({
   ...authConfig,
+  callbacks: {
+    ...authConfig.callbacks,
+    async jwt(params) {
+      const token = authConfig.callbacks.jwt(params)
+      if (DEMO_AUTH_ENABLED && token.isDemo === true && isLocalDemoIdentity({ id: token.id as string, email: token.email })) return token
+      try {
+        return await isCurrentCredentialSession(token) ? token : null
+      } catch {
+        // 接続例外に認証情報が含まれる場合もあるため、Auth.jsへは固定メッセージだけ渡す。
+        throw new Error("Session account validation failed")
+      }
+    },
+  },
   providers: [
     Credentials({
       credentials: {
         email: { label: "Email", type: "email" },
         password: { label: "Password", type: "password" },
-        // メール認証(Supabase)完了直後のパスワードレス・サインイン用。
-        // 検証済みSupabaseアクセストークンを渡すと、メール所有証明としてセッションを発行する。
-        token: { label: "VerifiedToken", type: "text" },
+        // 登録・再設定の成功時にサーバーが発行する短時間のログイン用チケット。
+        loginTicket: { label: "EmailLoginTicket", type: "text" },
       },
       async authorize(credentials, request) {
         const rawEmail =
           typeof credentials?.email === "string" ? credentials.email : ""
         const rawPassword =
           typeof credentials?.password === "string" ? credentials.password : ""
-        const verifiedToken =
-          typeof credentials?.token === "string" ? credentials.token : ""
-
-        // --- Passwordless sign-in via verified Supabase token ---
-        // メール認証完了時に、パスワードを再入力させずそのままログイン状態にするための経路。
-        // トークンをSupabaseで検証し、email_confirmed_at があるメールのプレイヤーとして認証する。
-        if (verifiedToken) {
+        // 外部の古いaccess/refresh tokenからアプリJWTを再発行する経路は許可しない。
+        if (credentials && "token" in credentials && credentials.token) return null
+        const loginTicket = typeof credentials?.loginTicket === "string" ? credentials.loginTicket : ""
+        if (loginTicket) {
           try {
-            const { verifiedEmailForAuth } = await import("@/lib/auth/verified-email")
-            const email = await verifiedEmailForAuth(verifiedToken)
-            if (!email) return null
-            // トークン経路はsynthetic demo認証ではないため、固定デモIDは常に拒否する。
-            if (isLocalDemoIdentity({ email })) return null
-
+            const claims = readEmailLoginTicket(loginTicket)
+            if (!claims) return null
             const { db } = await import("@/lib/db")
-            // 登録はメール認証のcompletePlayerSignupで完了していること。
-            const player = await db.player.findUnique({ where: { email } })
-            if (!player) return null
-            if (isLocalDemoIdentity(player)) return null
-            if (player.status === "active") {
-              return {
-                id: player.id,
-                email: player.email,
-                name: player.screenName,
-                role: "player" as const,
-              }
+            const player = await db.player.findUnique({ where: { id: claims.id } })
+            if (!player || player.status !== "active" || isLocalDemoIdentity(player)) return null
+            if (!matchesCredentialVersion(claims.credentialVersion, { id: player.id, role: "player", passwordHash: player.passwordHash })) return null
+            return {
+              id: player.id, email: player.email, name: player.screenName, role: "player" as const,
+              credentialVersion: claims.credentialVersion,
             }
-          } catch {
-            return null
-          }
-          return null
+          } catch { return null }
         }
 
         const localDemoUser = getLocalDemoUser(rawEmail, rawPassword)
