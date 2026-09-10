@@ -1,0 +1,116 @@
+{
+  "baseURL": "https://localhost:3443",
+  "mode": "local production build; loopback TLS; 5 warmups per measurement",
+  "hardware": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "cpus": 14,
+    "memoryGiB": 24
+  },
+  "database": {
+    "database": "poker_rakeback_test",
+    "actor": "poker",
+    "players": 9,
+    "content": 3
+  },
+  "results": [
+    {
+      "role": "public",
+      "path": "/api/content/published",
+      "concurrency": 1,
+      "requests": 100,
+      "success": 100,
+      "failures": [],
+      "elapsedMs": 539.0654159999999,
+      "requestsPerSecond": 185.50624290095436,
+      "p50Ms": 5.084084000000075,
+      "p95Ms": 8.710875000000215,
+      "p99Ms": 9.513165999999728,
+      "meanBytes": 1581
+    },
+    {
+      "role": "public",
+      "path": "/api/content/published",
+      "concurrency": 10,
+      "requests": 100,
+      "success": 100,
+      "failures": [],
+      "elapsedMs": 156.51050000000032,
+      "requestsPerSecond": 638.9347679548644,
+      "p50Ms": 14.993583999999828,
+      "p95Ms": 20.445083000000523,
+      "p99Ms": 25.44024999999965,
+      "meanBytes": 1581
+    },
+    {
+      "role": "admin",
+      "path": "/api/players/list",
+      "concurrency": 1,
+      "requests": 100,
+      "success": 100,
+      "failures": [],
+      "elapsedMs": 766.5749159999996,
+      "requestsPerSecond": 130.45039423126656,
+      "p50Ms": 7.1481659999999465,
+      "p95Ms": 10.491541999999754,
+      "p99Ms": 15.159125000000131,
+      "meanBytes": 6275
+    },
+    {
+      "role": "admin",
+      "path": "/api/players/list",
+      "concurrency": 10,
+      "requests": 100,
+      "success": 100,
+      "failures": [],
+      "elapsedMs": 286.0975410000001,
+      "requestsPerSecond": 349.5311411991478,
+      "p50Ms": 27.8052919999991,
+      "p95Ms": 36.56574999999975,
+      "p99Ms": 38.907374999999774,
+      "meanBytes": 6275
+    },
+    {
+      "role": "player",
+      "path": "/api/player/favorite-promotions",
+      "concurrency": 1,
+      "requests": 100,
+      "success": 100,
+      "failures": [],
+      "elapsedMs": 562.6894579999998,
+      "requestsPerSecond": 177.717919854827,
+      "p50Ms": 5.53387500000008,
+      "p95Ms": 7.383334000000104,
+      "p99Ms": 8.111332999999831,
+      "meanBytes": 59
+    },
+    {
+      "role": "player",
+      "path": "/api/player/favorite-promotions",
+      "concurrency": 10,
+      "requests": 100,
+      "success": 100,
+      "failures": [],
+      "elapsedMs": 232.04550000000017,
+      "requestsPerSecond": 430.94996455436507,
+      "p50Ms": 22.384624999999687,
+      "p95Ms": 27.27049999999963,
+      "p99Ms": 30.91345799999999,
+      "meanBytes": 59
+    }
+  ],
+  "candidate": {
+    "baseCommit": "32f04394b4841c7a86739988ee3dbde6f5cca333",
+    "changes": "Reviewed uploadWithCleanup candidate before commit",
+    "productionBuildId": "LiBoqaOxlm6S3DophtaCJ"
+  },
+  "limits": [
+    "Local small-fixture baseline; not production capacity or an SLA result",
+    "Nine players and three content records; one authenticated session per role",
+    "Closed-loop one or ten in-flight requests; not one or ten independent users",
+    "600 measured requests plus 30 warmups; no CDN; latency includes TLS and JSON parsing",
+    "Percentiles describe successful responses only; failures are retained separately",
+    "TLS proxy binds loopback; application HTTP listener uses existing 0.0.0.0 configuration",
+    "No sustained-load, production-size data, upload, or mutation workload was measured"
+  ]
+}
