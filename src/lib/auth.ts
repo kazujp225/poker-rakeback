@@ -153,26 +153,9 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         // トークンをSupabaseで検証し、email_confirmed_at があるメールのプレイヤーとして認証する。
         if (verifiedToken) {
           try {
-            const { getSupabaseAdmin } = await import("@/lib/supabase-storage")
-            const supabase = getSupabaseAdmin()
-            const [{ data, error }, { data: verified, error: claimsError }] = await Promise.all([
-              supabase.auth.getUser(verifiedToken),
-              supabase.auth.getClaims(verifiedToken),
-            ])
-            const email = data.user?.email?.trim().toLowerCase()
-            if (error || !email || !data.user?.email_confirmed_at) return null
-            // provider metadataはアカウント連携で変わるため、検証済みJWTの認証方法を確認する。
-            const methods = verified?.claims.amr?.map((entry) =>
-              typeof entry === "string" ? entry : entry.method,
-            )
-            if (
-              claimsError || verified?.claims.sub !== data.user.id ||
-              !Array.isArray(methods) ||
-              methods.includes("oauth") ||
-              !methods.some((method) =>
-                ["otp", "magiclink", "recovery", "email/signup", "password"].includes(method),
-              )
-            ) return null
+            const { verifiedEmailForAuth } = await import("@/lib/auth/verified-email")
+            const email = await verifiedEmailForAuth(verifiedToken)
+            if (!email) return null
             // トークン経路はsynthetic demo認証ではないため、固定デモIDは常に拒否する。
             if (isLocalDemoIdentity({ email })) return null
 

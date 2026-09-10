@@ -9,6 +9,8 @@ import {
   requireShopStaffForPasswordChange,
 } from "@/lib/auth/require-role"
 import { db } from "@/lib/db"
+import { AppError, userFacingMessage } from "@/lib/errors"
+import { verifiedEmailForAuth } from "@/lib/auth/verified-email"
 import { getSupabaseAdmin } from "@/lib/supabase-storage"
 import {
   zEmail,
@@ -45,17 +47,22 @@ function getAuthRedirectUrl(path: string, origin: string) {
   return new URL(path, origin).toString()
 }
 
-async function assertEmailAttemptRateLimit(email: string, purpose: string) {
-  const recentAttempts = await db.authEmailAttempt.count({
-    where: {
-      email,
-      purpose,
-      createdAt: { gt: new Date(Date.now() - EMAIL_ATTEMPT_WINDOW_MS) },
-    },
-  })
-  if (recentAttempts >= EMAIL_ATTEMPT_LIMIT) {
-    throw new Error("認証メールの送信回数が多すぎます。15分後にもう一度お試しください")
-  }
+async function reserveEmailAttempt(email: string, purpose: "signup" | "password_reset") {
+  return db.$transaction(async (tx) => {
+    // 同じメール・目的の計数と予約を直列化する。送信やハッシュ処理中はロックを保持しない。
+    const lockKey = `auth-email:${purpose}:${email}`
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`
+    const now = new Date()
+    const recentAttempts = await tx.authEmailAttempt.count({
+      where: { email, purpose, createdAt: { gt: new Date(now.getTime() - EMAIL_ATTEMPT_WINDOW_MS) } },
+    })
+    if (recentAttempts >= EMAIL_ATTEMPT_LIMIT) {
+      throw new AppError("認証メールの送信回数が多すぎます。15分後にもう一度お試しください")
+    }
+    return tx.authEmailAttempt.create({
+      data: { email, purpose, expiresAt: new Date(now.getTime() + EMAIL_ATTEMPT_TTL_MS) },
+    })
+  }, { isolationLevel: "ReadCommitted" })
 }
 
 async function sendAuthEmail(
@@ -83,10 +90,9 @@ async function sendAuthEmail(
 }
 
 async function verifiedEmailFromAccessToken(accessToken: string) {
-  const { data, error } = await getSupabaseAdmin().auth.getUser(accessToken)
-  const email = data.user?.email?.trim().toLowerCase()
-  if (error || !email || !data.user?.email_confirmed_at) {
-    throw new Error("認証リンクが無効か、有効期限が切れています")
+  const email = await verifiedEmailForAuth(accessToken)
+  if (!email) {
+    throw new AppError("認証リンクが無効か、有効期限が切れています")
   }
   return email
 }
@@ -128,31 +134,14 @@ export async function requestPlayerSignupVerification(
     // アカウント列挙を防ぐため、レート制限を先に通してから既存判定を行い、
     // 既存アドレスでも未登録と同じレスポンスを返す（実在アドレスには
     // 「既に登録済み」メールを送る）。
-    await assertEmailAttemptRateLimit(email, "signup")
+    const attempt = await reserveEmailAttempt(email, "signup")
     const passwordHash = await hashPassword(parsed.data.password, 12)
+    await db.authEmailAttempt.update({ where: { id: attempt.id }, data: { screenName, passwordHash } })
     const existing = await db.player.findUnique({ where: { email } })
     if (existing) {
       // 実在アドレスにはパスワード再設定リンクを送り、レスポンスは未登録時と同一にする。
-      // signup 目的の試行行も必ず作る。作らないと既存アドレスだけレート制限に
-      // 到達せず、回数差でアカウントの実在が判別できてしまう。
-      await db.authEmailAttempt.create({
-        data: {
-          email,
-          purpose: "signup",
-          screenName,
-          passwordHash,
-          expiresAt: new Date(Date.now() + EMAIL_ATTEMPT_TTL_MS),
-        },
-      })
       try {
-        const recovery = await db.authEmailAttempt.create({
-          data: {
-            email,
-            purpose: "password_reset",
-            passwordHash,
-            expiresAt: new Date(Date.now() + EMAIL_ATTEMPT_TTL_MS),
-          },
-        })
+        const recovery = await reserveEmailAttempt(email, "password_reset")
         await sendAuthEmail(email, "password_reset", recovery.id, authOrigin)
       } catch (error) {
         console.error("[signup-email] existing account notice", error)
@@ -160,27 +149,13 @@ export async function requestPlayerSignupVerification(
       return { success: true, data: { email } }
     }
 
-    const attempt = await db.authEmailAttempt.create({
-      data: {
-        email,
-        purpose: "signup",
-        screenName,
-        passwordHash,
-        expiresAt: new Date(Date.now() + EMAIL_ATTEMPT_TTL_MS),
-      },
-    })
-
-    try {
-      await sendAuthEmail(email, "signup", attempt.id, authOrigin)
-    } catch (error) {
-      await db.authEmailAttempt.delete({ where: { id: attempt.id } }).catch(() => undefined)
-      throw error
-    }
+    // 送信失敗・タイムアウトも試行として残す。削除すると送信制限を迂回できる。
+    await sendAuthEmail(email, "signup", attempt.id, authOrigin)
 
     return { success: true, data: { email } }
   } catch (error) {
     const message = error instanceof Error ? error.message : ""
-    if (message.includes("15分後")) return { success: false, error: message }
+    if (error instanceof AppError) return { success: false, error: error.message }
     console.error("[signup-email]", message)
     return {
       success: false,
@@ -213,17 +188,17 @@ export async function completePlayerSignup(
         },
       })
       if (!attempt?.screenName || !attempt.passwordHash) {
-        throw new Error("登録用の認証リンクが無効か、有効期限が切れています")
+        throw new AppError("登録用の認証リンクが無効か、有効期限が切れています")
       }
 
       const consumed = await tx.authEmailAttempt.updateMany({
         where: { id: attempt.id, consumedAt: null },
         data: { consumedAt: new Date() },
       })
-      if (consumed.count !== 1) throw new Error("この認証リンクは使用済みです")
+      if (consumed.count !== 1) throw new AppError("この認証リンクは使用済みです")
 
       const existing = await tx.player.findUnique({ where: { email } })
-      if (existing) throw new Error("このメールアドレスは既に登録されています")
+      if (existing) throw new AppError("このメールアドレスは既に登録されています")
 
       await tx.player.create({
         data: {
@@ -239,9 +214,10 @@ export async function completePlayerSignup(
     })
     return { success: true }
   } catch (error) {
+    console.error("[complete-player-signup]", error)
     return {
       success: false,
-      error: error instanceof Error ? error.message : "メール認証に失敗しました",
+      error: userFacingMessage(error, "メール認証に失敗しました"),
     }
   }
 }
@@ -261,6 +237,8 @@ export async function requestPlayerPasswordReset(
 
   try {
     const authOrigin = resolveAuthOrigin()
+    // 未登録アドレスも同じ制限を適用し、4回目の応答差で登録有無が漏れることを防ぐ。
+    const attempt = await reserveEmailAttempt(email, "password_reset")
     const player = await db.player.findFirst({
       where: { email, status: "active" },
       select: { id: true },
@@ -268,24 +246,11 @@ export async function requestPlayerPasswordReset(
     // 登録有無を外部から判別できないよう、未登録でも同じ成功表示を返す。
     if (!player) return { success: true, data: { email } }
 
-    await assertEmailAttemptRateLimit(email, "password_reset")
-    const attempt = await db.authEmailAttempt.create({
-      data: {
-        email,
-        purpose: "password_reset",
-        expiresAt: new Date(Date.now() + EMAIL_ATTEMPT_TTL_MS),
-      },
-    })
-    try {
-      await sendAuthEmail(email, "password_reset", attempt.id, authOrigin)
-    } catch (error) {
-      await db.authEmailAttempt.delete({ where: { id: attempt.id } }).catch(() => undefined)
-      throw error
-    }
+    await sendAuthEmail(email, "password_reset", attempt.id, authOrigin)
     return { success: true, data: { email } }
   } catch (error) {
     const message = error instanceof Error ? error.message : ""
-    if (message.includes("15分後")) return { success: false, error: message }
+    if (error instanceof AppError) return { success: false, error: error.message }
     console.error("[password-reset-email]", message)
     return {
       success: false,
@@ -331,19 +296,19 @@ export async function resetPlayerPasswordWithEmail(
           expiresAt: { gt: new Date() },
         },
       })
-      if (!attempt) throw new Error("再設定リンクが無効か、有効期限が切れています")
+      if (!attempt) throw new AppError("再設定リンクが無効か、有効期限が切れています")
 
       const player = await tx.player.findFirst({
         where: { email, status: "active" },
         select: { id: true },
       })
-      if (!player) throw new Error("再設定できるプレイヤーが見つかりません")
+      if (!player) throw new AppError("再設定できるプレイヤーが見つかりません")
 
       const consumed = await tx.authEmailAttempt.updateMany({
         where: { id: attempt.id, consumedAt: null },
         data: { consumedAt: new Date() },
       })
-      if (consumed.count !== 1) throw new Error("この再設定リンクは使用済みです")
+      if (consumed.count !== 1) throw new AppError("この再設定リンクは使用済みです")
       await tx.player.update({
         where: { id: player.id },
         data: { passwordHash },
@@ -351,9 +316,10 @@ export async function resetPlayerPasswordWithEmail(
     })
     return { success: true }
   } catch (error) {
+    console.error("[reset-player-password]", error)
     return {
       success: false,
-      error: error instanceof Error ? error.message : "パスワードを再設定できませんでした",
+      error: userFacingMessage(error, "パスワードを再設定できませんでした"),
     }
   }
 }
@@ -540,10 +506,13 @@ export async function changePlayerPassword(formData: FormData): Promise<ActionRe
   }
 
   const passwordHash = await hashPassword(parsed.data.newPassword, 12)
-  await db.player.update({
-    where: { id: user.id },
+  const updated = await db.player.updateMany({
+    where: { id: user.id, status: "active", passwordHash: player.passwordHash },
     data: { passwordHash },
   })
+  if (updated.count !== 1) {
+    return { success: false, error: "アカウント情報が変更されています。再ログインしてからお試しください" }
+  }
 
   return { success: true }
 }
