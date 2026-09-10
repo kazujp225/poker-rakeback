@@ -257,13 +257,13 @@ function PlayerHero({
       <h1 className="sr-only">POKER BANANA</h1>
 
       {/* Hero image scrolls with the page content. */}
-      <div className="relative z-0 h-[48vh] sm:h-[50vh] lg:h-[480px]">
+      <div className="relative z-0 h-[max(min(48vh,90vw),22vw)] sm:h-[max(min(50vh,90vw),calc(22vw+208px))] lg:h-[max(480px,calc(22vw+176px))]">
         <Image
           src="/images/hero-poker-banana.webp"
           alt="POKER BANANA リゾート"
           fill
           priority
-          className="object-cover object-[5%_30%] brightness-[1.15] sm:object-[5%_25%] lg:object-[3%_20%] xl:object-[10%_20%]"
+          className="object-cover object-left-top brightness-[1.15]"
           sizes="100vw"
         />
       </div>
@@ -1256,7 +1256,7 @@ export default function PlayerHomePage() {
       />
 
       {/* ─── CTAs + Status (overlapping hero bottom) ─── */}
-      <div className="relative z-10 mx-auto max-w-[1468px] -mt-56 px-5 sm:-mt-48 lg:-mt-40 lg:px-6">
+      <div className="relative z-10 mx-auto max-w-[1468px] mt-0 px-5 sm:-mt-24 lg:-mt-36 lg:px-6">
         <PlayerHeroActions
           nextAvailability={nextAvailability}
           monthlyPlayMinutes={monthlyPlayMinutes}
