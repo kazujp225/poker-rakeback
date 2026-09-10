@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, Suspense } from "react";
 import { signIn, getSession } from "next-auth/react";
 import { useMockStore } from "@/lib/mock-store/provider";
@@ -66,9 +65,6 @@ export default function LoginPage() {
 
 function LoginPageInner() {
   const { state, signInAs, prepareForNavigation } = useMockStore();
-  const router = useRouter();
-  const searchParams = useSearchParams();
-  const callbackUrl = searchParams.get("callbackUrl");
   const [role, setRole] = useState<Role>("player");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -81,6 +77,7 @@ function LoginPageInner() {
   const { locale, t } = useI18n();
 
   async function handleLogin(loginEmail: string, loginPassword: string) {
+    const callbackUrl = new URLSearchParams(window.location.search).get("callbackUrl");
     setLoading(true);
     setError("");
 

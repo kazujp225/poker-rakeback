@@ -64,6 +64,9 @@ jobs:
           AUTH_URL: https://ci.example.invalid
           AUTH_SECRET: ci-only-auth-secret-value-00000001
 
+      - name: Verify prerendered login form
+        run: node scripts/check-login-prerender.mjs
+
       - name: Verify generated declarations after build
         run: git diff --exit-code -- package-lock.json next-env.d.ts tsconfig.json
 
