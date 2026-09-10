@@ -38,7 +38,6 @@ const hookHarness = vi.hoisted(() => {
   }
 })
 
-const callbackState = vi.hoisted(() => ({ current: null as string | null }))
 const signInMock = vi.hoisted(() => vi.fn())
 const getSessionMock = vi.hoisted(() => vi.fn())
 const signInAsMock = vi.hoisted(() => vi.fn())
@@ -48,12 +47,6 @@ vi.mock("react", async () => {
   const actual = await vi.importActual<typeof import("react")>("react")
   return { ...actual, useState: hookHarness.useState, useEffect: (effect: () => void) => effect() }
 })
-vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
-  useSearchParams: () => ({
-    get: (key: string) => key === "callbackUrl" ? callbackState.current : null,
-  }),
-}))
 vi.mock("next-auth/react", () => ({ signIn: signInMock, getSession: getSessionMock }))
 vi.mock("@/lib/mock-store/provider", () => ({
   useMockStore: () => ({ state: {}, signInAs: signInAsMock, prepareForNavigation: prepareForNavigationMock }),
@@ -80,7 +73,6 @@ afterAll(() => {
 beforeEach(() => {
   vi.clearAllMocks()
   hookHarness.reset()
-  callbackState.current = null
   prepareForNavigationMock.mockReset()
   signInMock.mockResolvedValue({ ok: true, error: null })
   setLocation("about:blank")
@@ -88,10 +80,14 @@ beforeEach(() => {
 
 function setLocation(href: string) {
   Object.defineProperty(globalThis, "window", {
-    value: { location: { href } },
+    value: { location: { href, search: new URL(href).search } },
     configurable: true,
     writable: true,
   })
+}
+
+function setCallback(callback: string) {
+  window.location.search = `?${new URLSearchParams({ callbackUrl: callback })}`
 }
 
 function session(role: SessionRole) {
@@ -191,7 +187,7 @@ describe("LoginPage callback navigation", () => {
     ["shop_staff", "/shop/sessions?status=open", "/shop/sessions?status=open"],
     ["admin", "/admin/teams/../users?page=2#latest", "/admin/users?page=2#latest"],
   ] as const)("normal login follows a valid callback for %s", async (role, callback, normalized) => {
-    callbackState.current = callback
+    setCallback(callback)
     getSessionMock.mockResolvedValue(session(role))
 
     await submitCredentials(`${role}@example.com`, "role-password")
@@ -209,7 +205,7 @@ describe("LoginPage callback navigation", () => {
     ["shop_staff", "/shop/dashboard"],
     ["admin", "/admin/dashboard"],
   ] as const)("normal login rejects an external callback for %s", async (role, fallback) => {
-    callbackState.current = "https://evil.example/steal"
+    setCallback("https://evil.example/steal")
     getSessionMock.mockResolvedValue(session(role))
 
     await submitCredentials()
@@ -235,7 +231,7 @@ describe("LoginPage callback navigation", () => {
     "/player/%5cadmin",
     "/player/%00admin",
   ])("quick login rejects an unsafe callback: %s", async (callback) => {
-    callbackState.current = callback
+    setCallback(callback)
     getSessionMock.mockResolvedValue(session("player"))
 
     await clickQuickLogin()
@@ -249,7 +245,7 @@ describe("LoginPage callback navigation", () => {
   })
 
   test("quick login follows a valid callback", async () => {
-    callbackState.current = "/player/promotions/promo-1/apply"
+    setCallback("/player/promotions/promo-1/apply")
     getSessionMock.mockResolvedValue(session("player"))
 
     await clickQuickLogin()
@@ -261,7 +257,7 @@ describe("LoginPage callback navigation", () => {
     { signInResult: { error: "CredentialsSignin" }, sessionResult: null },
     { signInResult: { ok: true, error: null }, sessionResult: null },
   ])("failed login never navigates", async ({ signInResult, sessionResult }) => {
-    callbackState.current = "/admin/dashboard"
+    setCallback("/admin/dashboard")
     signInMock.mockResolvedValue(signInResult)
     getSessionMock.mockResolvedValue(sessionResult)
 
@@ -281,4 +277,11 @@ test.each(["player", "shop_staff", "admin"] as const)("confirmed %s login stops 
   await submitCredentials()
   expect(prepareForNavigationMock).toHaveBeenCalledTimes(1)
   expect(currentLocation()).not.toBe("about:blank")
+})
+
+test("login form renders without reading the browser URL", () => {
+  Reflect.deleteProperty(globalThis, "window")
+  const tree = renderLoginInner()
+  expect(findElement(tree, (element) => element.props.id === "login-email")).toBeTruthy()
+  expect(findElement(tree, (element) => element.props.id === "login-password")).toBeTruthy()
 })

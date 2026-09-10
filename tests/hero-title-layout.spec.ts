@@ -26,7 +26,8 @@ test('@smoke プレイヤーのヒーロータイトルが画面幅で切れず�
       return { contained: title.left >= rect.left && title.right <= rect.right && title.top >= rect.top && title.bottom <= rect.bottom, uncovered: title.bottom <= actions.top, overflow: document.documentElement.scrollWidth > innerWidth + 1, title, actionsTop: actions.top }
     })
     expect(metrics, `${width}x${height}`).toMatchObject({ contained: true, uncovered: true, overflow: false })
-    if ([320,844,1440,2560].includes(width)) await page.screenshot({ path: testInfo.outputPath(`hero-${width}x${height}.png`) })
+    // Record CSS pixels so wide viewports on high-DPI devices do not produce oversized artifacts.
+    if ([320,844,1440,2560].includes(width)) await page.screenshot({ scale: 'css', path: testInfo.outputPath(`hero-${width}x${height}.png`) })
   }
   const heroActions = page.locator('div:has(> img[alt="POKER BANANA リゾート"]) + div')
   await page.setViewportSize({ width: 320, height: 568 })

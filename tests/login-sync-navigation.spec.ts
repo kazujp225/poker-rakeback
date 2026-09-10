@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Response } from '@playwright/test'
 import { blockExternalBrowserRequests, E2E_IDS, e2eEmail, loginAsQaUser } from './e2e-helpers'
 
 test('@smoke ログイン遷移前に旧画面の同期を中断し、新しい画面で取得し直す', async ({ page }) => {
@@ -43,14 +43,20 @@ test('@smoke ログイン遷移前に旧画面の同期を中断し、新しい�
     }
     await route.fulfill({ response })
   })
-  const newProfile = page.waitForResponse(response => response.url().endsWith('/api/player/bootstrap?section=profile') && response.status() === 200)
+  const profiles: Response[] = []
+  page.on('response', response => {
+    if (response.url().endsWith('/api/player/bootstrap?section=profile') && response.status() === 200) profiles.push(response)
+  })
   try {
     await loginAsQaUser(page, e2eEmail(E2E_IDS.player[0]))
     await page.waitForURL('**/player/home')
     await expect.poll(() => aborted).toBe(2)
     expect(held).toBe(2)
     expect(authenticatedResponses).toBeGreaterThanOrEqual(2)
-    expect((await (await newProfile).json()).id).toBe(E2E_IDS.player[0])
+    // Login and cold route compilation may exceed the generic action timeout.
+    // Capture from the start, but bound this wait only after the navigation.
+    await expect.poll(() => profiles.length).toBeGreaterThan(0)
+    expect((await profiles[0].json()).id).toBe(E2E_IDS.player[0])
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
     expect(syncErrors).toEqual([])
     expect(errors).toEqual([])
