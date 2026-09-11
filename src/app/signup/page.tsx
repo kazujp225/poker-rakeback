@@ -79,6 +79,13 @@ const SHOW_DEMO_ACCOUNTS = process.env.NODE_ENV !== "production";
 export default function SignupPage() {
   const { locale, t } = useI18n();
   const [demoRole, setDemoRole] = useState<DemoRole>("player");
+  const alreadyHaveAccount = t("already_have_account");
+  const alreadyHaveAccountKicker =
+    locale === "en" ? "ALREADY HAVE AN ACCOUNT?" : locale === "ja" ? "既にアカウントをお持ちの方" : alreadyHaveAccount.toUpperCase();
+  const loginKicker =
+    alreadyHaveAccountKicker.trim().toLocaleLowerCase() === alreadyHaveAccount.trim().toLocaleLowerCase()
+      ? null
+      : alreadyHaveAccountKicker;
 
   const [values, setValues] = useState({
     screenName: "",
@@ -424,9 +431,12 @@ export default function SignupPage() {
           className="mt-4 rounded-[6px] border p-5 text-center"
           style={{ borderColor: BORDER, background: "transparent" }}
         >
-          <div className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>
-            {locale === "en" ? "ALREADY HAVE AN ACCOUNT?" : locale === "ja" ? "既にアカウントをお持ちの方" : t("already_have_account").toUpperCase()}
-          </div>
+          {/* キッカーは翻訳ブリッジの置換対象から外す。見出しと同文になる言語では出さない（/login と同じ扱い）。 */}
+          {loginKicker && (
+            <div className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }} data-no-translate>
+              {loginKicker}
+            </div>
+          )}
           <p className="mt-2 text-[14px] font-bold">{t("already_have_account")}</p>
           <Link
             href="/login"

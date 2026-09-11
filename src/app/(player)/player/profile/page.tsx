@@ -84,7 +84,7 @@ export default function ProfilePage() {
           <h2 className="text-[17px] font-bold">
             パスワードの変更 (メール認証)
           </h2>
-          <p className="text-[12px] opacity-70 truncate mt-0.5">
+          <p className="text-[12px] text-[color:var(--ink-3)] mt-0.5">
             ご登録メールアドレスへの認証メール送信で安全に変更
           </p>
         </div>

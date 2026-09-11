@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useParams } from "next/navigation";
+import { notFound, useParams } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
 import { getPlayerHomeRoom, type PlayerHomeRoom } from "@/lib/actions/rooms";
+import { LoadErrorBanner } from "@/components/ui/load-error-banner";
 import { flagEmoji, roomInitials, roomPresetImage } from "@/lib/room-display";
 import { INK, PINK, BORDER } from "@/lib/theme";
 
@@ -21,16 +22,24 @@ type PublishedItem = {
 export default function PlayerRoomDetailPage() {
   const params = useParams<{ id: string }>();
   const roomId = params?.id ?? "";
-  const [room, setRoom] = useState<PlayerHomeRoom | null>(null);
+  // undefined = 取得中 / null = 該当なし。区別しないと存在しないIDで「読み込み中...」のまま固まる。
+  const [room, setRoom] = useState<PlayerHomeRoom | null | undefined>(undefined);
   const [promos, setPromos] = useState<PublishedItem[] | null>(null);
+  // 取得失敗は「該当なし」ではないので 404 にせず、再試行できるようにする。
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [retry, setRetry] = useState(0);
 
   useEffect(() => {
     if (!roomId) return;
     let cancelled = false;
 
-    getPlayerHomeRoom(roomId).then((r) => {
-      if (!cancelled) setRoom(r);
-    });
+    getPlayerHomeRoom(roomId)
+      .then((r) => {
+        if (!cancelled) setRoom(r);
+      })
+      .catch(() => {
+        if (!cancelled) setLoadError("店舗情報の読み込みに失敗しました");
+      });
 
     fetch("/api/content/published")
       .then((res) => (res.ok ? res.json() : []))
@@ -50,7 +59,24 @@ export default function PlayerRoomDetailPage() {
     return () => {
       cancelled = true;
     };
-  }, [roomId]);
+  }, [roomId, retry]);
+
+  // 該当店舗が無いときはアプリ共通の not-found を出す（独自コピーは足さない）。
+  if (room === null) notFound();
+
+  if (loadError && room === undefined) {
+    return (
+      <div className="pt-4" style={{ color: INK }}>
+        <LoadErrorBanner
+          message={loadError}
+          onRetry={() => {
+            setLoadError(null);
+            setRetry((value) => value + 1);
+          }}
+        />
+      </div>
+    );
+  }
 
   const heroImage = room ? (room.imageUrl?.trim() ? room.imageUrl : roomPresetImage(room.name)) : null;
 

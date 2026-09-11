@@ -103,6 +103,9 @@ test("古い期間の応答が後から届いても現在の履歴を置き換�
     await route.continue()
   })
   try {
+    // 他specが作った新しいセッションで1ページ目(10件)が埋まると対象行が2ページ目に隠れるため、
+    // 期間を fixture の範囲に絞って一覧をこのテストの行だけにする。
+    await page.getByLabel("開始日（以前）",{exact:true}).fill("2024-03-31")
     const from=page.getByLabel("開始日（以降）",{exact:true})
     await from.fill("2024-02-29")
     await expect.poll(()=>held).toBeGreaterThan(0)

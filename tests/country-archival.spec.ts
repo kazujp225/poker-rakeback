@@ -34,7 +34,7 @@ test("@smoke 国アーカイブで新規稼働を拒否し、進行中の終了�
     await page.getByLabel("訪問国").selectOption(countryId)
     await page.getByLabel("ポーカールーム").selectOption(roomId)
     await page.getByLabel("テーブル", { exact: false }).selectOption(tableId)
-    await page.getByRole("button", { name: "1", exact: true }).click()
+    await page.getByRole("button", { name: /^席1( |$)/ }).click()
     await page.getByRole("button", { name: "稼働を開始する", exact: true }).click()
     const dialog = page.getByRole("dialog", { name: "稼働開始の確認" })
     const start = dialog.getByRole("button", { name: "この時刻で稼働開始", exact: true })

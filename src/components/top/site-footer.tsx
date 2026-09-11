@@ -72,7 +72,7 @@ export function SiteFooter() {
                 href={item.href}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-[11px] font-bold text-[color:var(--ink-4)] transition-colors hover:text-[color:var(--ink-2)]"
+                className="inline-flex min-h-6 items-center text-[11px] font-bold text-[color:var(--ink-4)] transition-colors hover:text-[color:var(--ink-2)]"
               >
                 {item.label}
               </a>
@@ -80,7 +80,7 @@ export function SiteFooter() {
               <Link
                 key={item.label}
                 href={item.href}
-                className="text-[11px] font-bold text-[color:var(--ink-4)] transition-colors hover:text-[color:var(--ink-2)]"
+                className="inline-flex min-h-6 items-center text-[11px] font-bold text-[color:var(--ink-4)] transition-colors hover:text-[color:var(--ink-2)]"
               >
                 {item.label}
               </Link>

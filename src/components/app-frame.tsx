@@ -11,7 +11,8 @@ import { ThemeMenu } from "@/components/theme-menu";
 type Tab = {
   readonly href: string;
   readonly label: string;
-  readonly labelEn: string;
+  /** admin-console のモバイルナビだけが使う英字キッカー。既定のボトムナビは1行に統一する。 */
+  readonly labelEn?: string;
 };
 
 export type AdminNavItem = {
@@ -169,7 +170,7 @@ export function AppFrame({
               // そのまま2段で描くと同じ文字が上下に重複して表示されるため、
               // 値が異なるときだけ英語ラベルを出す（PC側サイドバーと同じ判定）。
               const hasSecondaryLabel =
-                tab.labelEn.trim().toLocaleLowerCase() !== tab.label.trim().toLocaleLowerCase();
+                (tab.labelEn ?? tab.label).trim().toLocaleLowerCase() !== tab.label.trim().toLocaleLowerCase();
               return (
                 <Link
                   key={tab.href}
@@ -276,7 +277,8 @@ export function AppFrame({
         </div>
       </header>
 
-      <main className={`mx-auto w-full min-w-0 max-w-full flex-1 pb-28 ${contentWidthClass} ${desktopNav ? "lg:pb-16" : ""}`}>
+      {/* max-w-full を併記すると contentWidthClass より後ろのルールになり上限が無効化されるため置かない。 */}
+      <main className={`mx-auto w-full min-w-0 flex-1 pb-28 ${contentWidthClass} ${desktopNav ? "lg:pb-16" : ""}`}>
         {children}
       </main>
 
@@ -292,8 +294,9 @@ export function AppFrame({
             paddingBottom: "env(safe-area-inset-bottom)",
           }}
         >
+        {/* px-1: 端のタブのラベルが画面端に密着して切れる寸前に見えるのを防ぐ（左右対称）。 */}
         <div
-          className={`mx-auto grid ${navWidthClass} overflow-x-auto overscroll-x-contain`}
+          className={`mx-auto grid ${navWidthClass} overflow-x-auto overscroll-x-contain px-1`}
           style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(44px, 1fr))` }}
         >
           {tabs.map((t) => {
@@ -301,7 +304,6 @@ export function AppFrame({
             const pending = !active && pendingHref === t.href;
             const highlighted =
               pending || (active && (pendingHref === null || pendingHref === t.href));
-            const hasSecondaryLabel = t.labelEn.trim().toLocaleLowerCase() !== t.label.trim().toLocaleLowerCase();
             return (
               <Link
                 key={t.href}
@@ -327,17 +329,8 @@ export function AppFrame({
                   opacity: pending ? 0.72 : undefined,
                 }}
               >
-                {hasSecondaryLabel && (
-                  <span
-                    className="w-full truncate text-[8px] font-black uppercase tracking-[0.05em] max-[399px]:hidden sm:text-[9px] sm:tracking-[0.12em]"
-                    style={{ color: highlighted ? PINK : "var(--ink-4)" }}
-                    aria-hidden="true"
-                  >
-                    {t.labelEn}
-                  </span>
-                )}
                 <span
-                  className={`${hasSecondaryLabel ? "mt-0.5 max-[399px]:mt-0" : ""} w-full truncate text-[10px] font-bold min-[360px]:text-[11px]`}
+                  className="w-full truncate text-[10px] font-bold min-[360px]:text-[11px]"
                   style={{ color: highlighted ? INK : "var(--ink-3)" }}
                 >
                   {t.label}

@@ -35,7 +35,7 @@ export default function ShopMorePage() {
   }, []);
 
   return (
-    <PageContainer className="mx-auto w-full max-w-[1200px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+    <PageContainer>
       <PageHeader title="その他" description="各種管理機能" />
       {pendingPointsError && (
         <p role="alert" className="mb-4 text-[12px] font-bold text-[color:var(--tone-danger-ink)]">

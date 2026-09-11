@@ -165,7 +165,8 @@ export function SeatMap({
         }
 
         const clickable = onSelect && (!isOccupied || isSelected || allowOccupied);
-
+        // 状態を色だけで伝えないよう、読み上げ名に席番号・状態・在席者を入れる。
+        const statusLabel = status === "active" ? "着席中" : status === "on_break" ? breakLabel : "空席";
 
         return (
           <button
@@ -173,6 +174,10 @@ export function SeatMap({
             type="button"
             onClick={() => clickable && onSelect?.(n)}
             disabled={!clickable}
+            aria-label={[`席${n}`, statusLabel, seat?.playerName].filter(Boolean).join(" ")}
+            aria-pressed={onSelect ? isSelected : undefined}
+            data-seat-no={n}
+            data-seat-status={status}
             className="absolute flex flex-col items-center justify-center -translate-x-1/2 -translate-y-1/2 rounded-full border-2 transition-all"
             style={{
               top: pos.top,
