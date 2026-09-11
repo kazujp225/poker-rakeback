@@ -72,3 +72,86 @@ for (const role of ['shop', 'player'] as const) {
     expect(errors).toEqual([])
   })
 }
+
+for (const role of ['admin', 'shop', 'player'] as const) {
+  test(`@smoke ${role}ログアウトは保留中の旧画面応答に取り残されない`, async ({ page }, testInfo) => {
+    const errors: string[] = []
+    page.on('pageerror', error => errors.push(error.message))
+    await blockExternalBrowserRequests(page)
+    await page.route('https://fonts.googleapis.com/**', route => route.fulfill({ contentType: 'text/css', body: '' }))
+    const id = role === 'admin' ? E2E_IDS.admin[0] : role === 'shop' ? E2E_IDS.shopStaff[0] : E2E_IDS.player[0]
+    await loginAsQaUser(page, e2eEmail(id))
+    const landing = role === 'player' ? '/player/home' : `/${role}/dashboard`
+    await page.waitForURL(`**${landing}`)
+    await page.waitForLoadState('networkidle')
+    const previousPath = role === 'admin' ? '/admin/admins' : role === 'shop' ? '/shop/sessions' : '/player/profile'
+    await page.goto(previousPath)
+    await page.waitForLoadState('networkidle')
+    await page.evaluate(target => {
+      const next = (window as unknown as { next?: { router?: { push(url: string): void } } }).next
+      if (!next?.router) throw new Error('Next.js diagnostic router unavailable')
+      next.router.push(target)
+    }, landing)
+    await page.waitForURL(`**${landing}`)
+    await page.waitForLoadState('networkidle')
+    let releaseOldResponse!: () => void
+    const oldResponseReady = new Promise<void>(resolve => { releaseOldResponse = resolve })
+    let held = 0
+    let ready = false
+    let settled!: () => void
+    const oldResponseSettled = new Promise<void>(resolve => { settled = resolve })
+    let outcome = "pending"
+    let routeError: unknown
+    await page.route(url => url.pathname === landing && url.searchParams.has('_rsc'), async route => {
+      if (held > 0 || route.request().method() !== 'GET') return route.fallback()
+      held++
+      try {
+        const response = await route.fetch()
+        expect(response.status()).toBe(200)
+        expect(response.headers()['content-type']).toContain('text/x-component')
+        await response.body()
+        ready = true
+        await oldResponseReady
+        await route.fulfill({ response })
+        outcome = 'fulfilled'
+      } catch (error) {
+        const failure = route.request().failure()?.errorText ?? ''
+        if (/ERR_ABORTED|cancelled|canceled|NS_BINDING_ABORTED/i.test(failure)) outcome = 'navigation-canceled'
+        else routeError = error
+      } finally {
+        settled()
+      }
+    })
+    try {
+      // Inject a pending refresh through the installed Next.js diagnostic router.
+      // This controls response ordering; authentication and page responses stay real.
+      await page.evaluate(() => {
+        const next = (window as unknown as { next?: { router?: { refresh(): void } } }).next
+        if (!next?.router) throw new Error('Next.js diagnostic router unavailable')
+        next.router.refresh()
+      })
+      await expect.poll(() => ready).toBe(true)
+      expect(held).toBe(1)
+      const rootResponse = page.waitForResponse(response => new URL(response.url()).pathname === '/' && response.status() === 200)
+      await page.getByRole('button', { name: 'ログアウト', exact: true }).click({ noWaitAfter: true })
+      await rootResponse
+      releaseOldResponse()
+      await oldResponseSettled
+      expect(routeError).toBeUndefined()
+      expect(['fulfilled', 'navigation-canceled']).toContain(outcome)
+      await expect(page).toHaveURL(new URL('/', page.url()).href)
+      expect((await page.request.get('/api/players/list', { maxRedirects: 0 })).status()).toBe(401)
+      const protectedPage = await page.request.get(landing, { maxRedirects: 0 })
+      expect(protectedPage.status()).toBe(302)
+      expect(new URL(protectedPage.headers().location, page.url()).pathname).toBe('/login')
+      await page.goBack()
+      await expect.poll(() => new URL(page.url()).pathname).toMatch(new RegExp(`^(?:${previousPath}|/login)$`))
+      await expect(page.getByRole('button', { name: 'ログアウト', exact: true })).toHaveCount(0)
+      await expect(page.getByRole('link', { name: 'ログインへ', exact: true }).or(page.getByRole('button', { name: 'ログイン', exact: true }))).toBeVisible()
+      expect(errors).toEqual([])
+      await testInfo.attach('logout-order.json', { body: JSON.stringify({ held, ready, outcome }), contentType: 'application/json' })
+    } finally {
+      releaseOldResponse()
+    }
+  })
+}

@@ -5,6 +5,7 @@
     "noEmit": true
   },
   "include": [
+    "scripts/audit-ledger.ts",
     "scripts/qa-db-guard.ts",
     "scripts/seed-qa-data.ts",
     "scripts/cleanup-qa-data.ts",

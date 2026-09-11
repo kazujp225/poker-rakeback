@@ -1,26 +1,19 @@
 /**
  * R-01 / R-02: ポイント台帳の突合（読み取り専用）。
- *
- * 台帳を正本の順序（effectiveAt → createdAt → id）で走査し、
- *   - 負残高（debt > 0）
- *   - 最終行の balanceAfter と再計算値の乖離
- * を検出して CSV を出力する。書き込みは一切しない。
+ * 現在の負債と、最新承認バッチの記録時点における残高の乖離を検出する。
+ * balanceAfter は過去のスナップショットなので現在残高とは直接比較しない。
  *
  *   DATABASE_URL=postgresql://... npx tsx scripts/audit-ledger.ts > audit-ledger.csv
  *
- * 修復は本スクリプトの結果を根拠に、entryType='adjust' の是正行を
- * 追記する形で行う（既存行は書き換えない）。修復後に再実行して
- * 0件になることをもって R-01 / R-02 の完了とする。
+ * R-02 は記録時点の不一致を示し、残高調整が必要であることを意味しない。
+ * 検出内容と元取引を確認して原因を調査する。既存行の更新や是正行の追加は行わない。
  */
 import pg from "pg";
 
-import {
-  calculateBalanceDetail,
-  type BalanceEntry,
-} from "../src/lib/points/balance-calculation";
+import { calculateBalanceDetail } from "../src/lib/points/balance-calculation";
 
-const databaseUrl = process.env.DATABASE_URL;
-if (!databaseUrl) throw new Error("DATABASE_URL is not set");
+import { findBalanceSnapshotDrift, type LedgerRow } from "../src/lib/points/ledger-audit";
+import { CONFIRMED_LEDGER_STATUSES } from "../src/lib/points/ledger-status";
 
 /**
  * マネージドPostgres（Supabase pooler 等）は中間CAが既定のトラストストアに
@@ -41,28 +34,25 @@ function poolConfig(connectionString: string): pg.PoolConfig {
   };
 }
 
-type LedgerRow = BalanceEntry & {
-  playerId: string;
-  balanceAfter: number;
-  status: string;
-};
-
 function csvCell(value: unknown): string {
   const text = value === null || value === undefined ? "" : String(value);
   return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
 
 async function main() {
+  const databaseUrl = process.env.DATABASE_URL;
+  if (!databaseUrl) throw new Error("DATABASE_URL is not set");
   const pool = new pg.Pool(poolConfig(databaseUrl));
   const now = new Date();
 
   try {
     const { rows } = await pool.query<LedgerRow>(
       `SELECT id, "playerId", "entryType", "pointsDelta", "balanceAfter", status,
-              "effectiveAt", "expiresAt", "createdAt"
+              "effectiveAt", "expiresAt", "createdAt", "approvedAt"
        FROM point_ledger_entries
-       WHERE status IN ('approved', 'applied')
+       WHERE status = ANY($1::text[])
        ORDER BY "playerId", "effectiveAt", "createdAt", id`,
+      [[...CONFIRMED_LEDGER_STATUSES]],
     );
 
     const byPlayer = new Map<string, LedgerRow[]>();
@@ -72,6 +62,8 @@ async function main() {
       byPlayer.set(row.playerId, bucket);
     }
 
+    const snapshotDrift = new Map(findBalanceSnapshotDrift(rows, now).map(row => [row.playerId, row]));
+
     console.log(
       [
         "playerId",
@@ -80,6 +72,7 @@ async function main() {
         "recalculatedDebt",
         "recalculatedSigned",
         "recordedBalanceAfter",
+        "recalculatedSnapshot",
         "balanceAfterDrift",
         "issues",
       ].join(","),
@@ -91,9 +84,9 @@ async function main() {
     for (const [playerId, entries] of byPlayer) {
       const detail = calculateBalanceDetail(entries, now);
       const signed = detail.available - detail.debt;
-      const last = entries[entries.length - 1];
-      const recorded = last?.balanceAfter ?? 0;
-      const drift = recorded - signed;
+      const snapshot = snapshotDrift.get(playerId);
+      // Snapshot values are populated only for R-02 findings; R-01 uses current debt.
+      const drift = snapshot ? snapshot.recorded - snapshot.recalculated : 0;
 
       const issues: string[] = [];
       if (detail.debt > 0) {
@@ -113,7 +106,8 @@ async function main() {
           detail.available,
           detail.debt,
           signed,
-          recorded,
+          snapshot?.recorded,
+          snapshot?.recalculated,
           drift,
           issues.join("|"),
         ]
@@ -127,7 +121,7 @@ async function main() {
     console.error(`R-01 debt > 0   : ${debtPlayers}`);
     console.error(`R-02 drift != 0 : ${driftPlayers}`);
     if (debtPlayers > 0 || driftPlayers > 0) {
-      console.error("adjust 行での是正が必要。修復後に再実行して0件を確認すること。");
+      console.error("検出内容と元取引を確認し、原因を調査してください。R-02 の乖離だけを根拠に残高を調整しないでください。");
       process.exitCode = 1;
     }
   } finally {

@@ -64,14 +64,38 @@ export async function getAdmins() {
   });
 }
 
+async function deactivateAdmin(
+  actorId: string,
+  targetId: string,
+  operation: "delete" | "suspend"
+): Promise<ActionResult> {
+  return db.$transaction(async (tx) => {
+    // Lock both accounts in a consistent order so concurrent peer operations
+    // cannot revoke each other's authority and leave no active administrator.
+    const accounts = await tx.$queryRaw<Array<{ id: string; status: string }>>`
+      SELECT id, status FROM admins
+      WHERE id IN (${actorId}, ${targetId})
+      ORDER BY id FOR UPDATE
+    `;
+    if (!accounts.some((account) => account.id === actorId && account.status === "active")) {
+      return { success: false, error: "管理者アカウントが無効です" };
+    }
+    if (operation === "delete") {
+      await tx.admin.delete({ where: { id: targetId } });
+    } else {
+      await tx.admin.update({ where: { id: targetId }, data: { status: "suspended" } });
+    }
+    return { success: true, data: undefined };
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
+}
+
 export async function suspendAdmin(id: string): Promise<ActionResult> {
   const user = await requireAdmin();
   if (user.id === id) {
     return { success: false, error: "自分自身を停止することはできません" };
   }
   try {
-    await db.admin.update({ where: { id }, data: { status: "suspended" } });
-    return { success: true, data: undefined };
+    return await deactivateAdmin(user.id, id, "suspend");
   } catch {
     return { success: false, error: "管理者の停止に失敗しました" };
   }
@@ -83,8 +107,7 @@ export async function deleteAdmin(id: string): Promise<ActionResult> {
     return { success: false, error: "自分自身を削除することはできません" };
   }
   try {
-    await db.admin.delete({ where: { id } });
-    return { success: true, data: undefined };
+    return await deactivateAdmin(user.id, id, "delete");
   } catch {
     return { success: false, error: "管理者の削除に失敗しました" };
   }

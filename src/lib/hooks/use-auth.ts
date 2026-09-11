@@ -40,8 +40,8 @@ export function useAuth() {
       toast("サーバー側のログアウトを確認できませんでした。再試行するか、ブラウザを閉じてください。", "danger")
       return false
     }
+    // A second refresh can race with this navigation and leave the old URL active.
     router.replace("/")
-    router.refresh()
     return true
   }, [resetAll, router])
 
