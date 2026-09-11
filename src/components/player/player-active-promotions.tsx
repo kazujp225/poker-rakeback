@@ -127,7 +127,7 @@ export function PlayerActivePromotions() {
           className="rounded-full px-3 py-1 text-[10px] font-black"
           style={{ background: ACCENT, color: DARK }}
         >
-          {applications.length}件
+          {`${applications.length}件`}
         </span>
       </div>
 

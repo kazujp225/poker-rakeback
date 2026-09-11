@@ -121,7 +121,7 @@ export default function AdminActiveSessionsPage() {
         actions={
           <>
             <StatusTag tone={sessions.length > 0 ? "warning" : "success"}>
-              稼働中・休憩中 {sessions.length}件
+              {`稼働中・休憩中 ${sessions.length}件`}
             </StatusTag>
             <Button size="sm" variant="ghost" onClick={() => void loadSessions()} disabled={loading}>
               再読み込み
@@ -156,7 +156,8 @@ export default function AdminActiveSessionsPage() {
               <TH>レート</TH>
               <TH>状態</TH>
               <TH>開始時刻</TH>
-              <TH>経過時間</TH>
+              {/* 既定の default 列だと 76px まで潰れて経過時間が3行に折り返す */}
+              <TH column="datetime">経過時間</TH>
               <TH className="text-right">操作</TH>
             </TR>
           </THead>

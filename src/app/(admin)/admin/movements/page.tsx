@@ -192,7 +192,7 @@ export default function AdminMovementsPage() {
           </DataTable>
 
           <div className="mt-3 flex flex-wrap items-center justify-between gap-3 text-[12px] text-[color:var(--ink-3)]">
-            <span className="tabular-nums">{start}〜{end} / {pageData.total}件</span>
+            <span className="tabular-nums">{`${start}〜${end} / ${pageData.total}件`}</span>
             <div className="flex flex-wrap items-center justify-end gap-2">
               <label className="flex items-center gap-2 whitespace-nowrap">
                 <span>表示件数</span>
@@ -207,7 +207,7 @@ export default function AdminMovementsPage() {
                   className="h-8 rounded-[2px] border border-[color:var(--surface-5)] bg-[color:var(--surface-3)] px-2 text-[12px] text-[color:var(--ink-1)] disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {([25, 50, 100] as MovementPageSize[]).map((size) => (
-                    <option key={size} value={size}>{size}件</option>
+                    <option key={size} value={size}>{`${size}件`}</option>
                   ))}
                 </select>
               </label>

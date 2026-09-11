@@ -115,7 +115,9 @@ export default function ShopPlayersPage() {
       />
 
       <Card className="mb-4 !p-3">
+        {/* 狭い画面でプレースホルダがグリフ途中で切れるため、省略記号で切る。 */}
         <Input
+          className="min-w-0 text-ellipsis"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="スクリーンネーム / 実名 / メールアドレスで検索"
@@ -190,7 +192,7 @@ export default function ShopPlayersPage() {
                           </div>
                         ))}
                         {upcoming.length > 2 && (
-                          <span className="text-[11px] text-[color:var(--ink-4)] block">他{upcoming.length - 2}件</span>
+                          <span className="text-[11px] text-[color:var(--ink-4)] block">{`他${upcoming.length - 2}件`}</span>
                         )}
                       </div>
                     )}

@@ -87,7 +87,7 @@ export default function ShopSessionsPage() {
   if (sessionData?.user?.role !== "shop_staff") return null;
 
   return (
-    <PageContainer className="mx-auto w-full max-w-[1200px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+    <PageContainer>
       <PageHeader title="稼働履歴" description="自店舗で発生したセッションの一覧。詳細から稼働情報とタイムラインを確認できます" />
 
       <Card className="mb-5 border-[color:var(--line)] bg-[color:var(--surface-1)] !p-4 sm:!p-5">
@@ -136,7 +136,7 @@ export default function ShopSessionsPage() {
 
       {!loading && !loadError && (
         <p className="mb-3 text-[12px] text-[color:var(--ink-3)]">
-          該当 {total.toLocaleString()} 件
+          {`該当 ${total.toLocaleString()} 件`}
           {hasMore && `（新しい順に ${sessions.length} 件を表示しています。期間を絞り込んでください）`}
         </p>
       )}
@@ -177,7 +177,8 @@ export default function ShopSessionsPage() {
                   )}
                 </TD>
                 <TD className="text-right">
-                  <Link href={`/shop/sessions/${s.id}`}>
+                  {/* インラインのままだと a のタップ領域が 52×17px しかないため、ボタンと同じ箱にする。 */}
+                  <Link href={`/shop/sessions/${s.id}`} className="inline-flex items-stretch" style={{ minHeight: 44 }}>
                     <Button size="sm" variant="secondary">詳細</Button>
                   </Link>
                 </TD>

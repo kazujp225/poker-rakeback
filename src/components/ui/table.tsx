@@ -19,7 +19,10 @@ const DEFAULT_PAGE_SIZES = [10, 25, 50] as const;
 function nodeText(node: ReactNode): string {
   if (typeof node === "string" || typeof node === "number") return String(node);
   if (Array.isArray(node)) return node.map(nodeText).join("");
-  if (isValidElement<{ children?: ReactNode }>(node)) {
+  if (isValidElement<{ children?: ReactNode; className?: string }>(node)) {
+    // sr-only はスクリーンリーダー専用の説明文。data-label に流すと
+    // カード表示(狭幅)で「表示中の承認待ち申請をすべて選択」がラベルとして見えてしまう。
+    if (/(?:^|\s)sr-only(?:\s|$)/.test(node.props.className ?? "")) return "";
     return nodeText(node.props.children);
   }
   return "";
@@ -173,7 +176,7 @@ export function DataTable({
             aria-live="polite"
             aria-atomic="true"
           >
-            {firstVisible}〜{lastVisible} / {totalRows}件
+            {`${firstVisible}〜${lastVisible} / ${totalRows}件`}
           </span>
           <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
             <label className="flex shrink-0 items-center gap-2 whitespace-nowrap">
@@ -188,27 +191,30 @@ export function DataTable({
                 className="h-8 rounded-[2px] border border-[color:var(--surface-5)] bg-[color:var(--surface-3)] px-2 text-[12px] text-[color:var(--ink-1)]"
               >
                 {pageSizeOptions.map((size) => (
-                  <option key={size} value={size}>{size}件</option>
+                  <option key={size} value={size}>{`${size}件`}</option>
                 ))}
               </select>
             </label>
-            <button
-              type="button"
-              className="h-8 shrink-0 whitespace-nowrap rounded-[2px] border border-[color:var(--surface-5)] px-3 font-bold text-[color:var(--ink-1)] disabled:cursor-not-allowed disabled:opacity-30"
-              disabled={safePage === 1}
-              onClick={() => setPage((current) => Math.max(1, current - 1))}
-            >
-              前へ
-            </button>
-            <span className="min-w-14 shrink-0 whitespace-nowrap text-center tabular-nums">{safePage} / {totalPages}</span>
-            <button
-              type="button"
-              className="h-8 shrink-0 whitespace-nowrap rounded-[2px] border border-[color:var(--surface-5)] px-3 font-bold text-[color:var(--ink-1)] disabled:cursor-not-allowed disabled:opacity-30"
-              disabled={safePage === totalPages}
-              onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
-            >
-              次へ
-            </button>
+            {/* 前へ/位置/次へ は1つの塊として折り返す。個別に折り返すと「次へ」だけ行に取り残される。 */}
+            <div className="flex shrink-0 items-center gap-2">
+              <button
+                type="button"
+                className="h-8 shrink-0 whitespace-nowrap rounded-[2px] border border-[color:var(--surface-5)] px-3 font-bold text-[color:var(--ink-1)] disabled:cursor-not-allowed disabled:opacity-30"
+                disabled={safePage === 1}
+                onClick={() => setPage((current) => Math.max(1, current - 1))}
+              >
+                前へ
+              </button>
+              <span className="min-w-14 shrink-0 whitespace-nowrap text-center tabular-nums">{safePage} / {totalPages}</span>
+              <button
+                type="button"
+                className="h-8 shrink-0 whitespace-nowrap rounded-[2px] border border-[color:var(--surface-5)] px-3 font-bold text-[color:var(--ink-1)] disabled:cursor-not-allowed disabled:opacity-30"
+                disabled={safePage === totalPages}
+                onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
+              >
+                次へ
+              </button>
+            </div>
           </div>
         </div>
       )}

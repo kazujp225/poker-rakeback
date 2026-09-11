@@ -238,7 +238,7 @@ function LoginPageInner() {
               </label>
               <Link
                 href="/forgot-password"
-                className="text-[12px] font-bold underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:underline"
+                className="inline-flex min-h-6 items-center text-[12px] font-bold underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:underline"
                 style={{ color: PINK }}
               >
                 パスワードを忘れた方
@@ -315,10 +315,10 @@ function LoginPageInner() {
           </p>
           <Link
             href="/signup"
-            className="mt-2 inline-block text-[14px] font-black underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2"
+            className="mt-2 inline-flex min-h-6 items-center text-[14px] font-black underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2"
             style={{ color: PINK }}
           >
-            {locale === "en" ? "Sign Up" : "新規登録する"}
+            新規登録する
           </Link>
         </div>
 
@@ -326,7 +326,7 @@ function LoginPageInner() {
         <div className="mt-8 text-center">
           <Link
             href="/"
-            className="text-[12px] font-bold focus-visible:outline-none focus-visible:ring-2"
+            className="inline-flex min-h-6 items-center text-[12px] font-bold focus-visible:outline-none focus-visible:ring-2"
             style={{ color: PINK }}
           >
             {t("back_to_top")}
