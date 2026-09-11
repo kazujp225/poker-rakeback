@@ -349,7 +349,8 @@ export default function AdminPointApprovalsPage() {
           <>
           <DataTable
             stickyActions
-            wideScrollable
+            // 承認待ちは min-width:100% でコンテナに収まるので横スクロール領域にしない。11列ある確定タブだけ付ける。
+            wideScrollable={filter === "confirmed"}
             scrollLabel="ポイント申請一覧（横スクロール可能）"
             className={filter === "confirmed" ? "point-approval-table--confirmed" : "point-approval-table"}
           >

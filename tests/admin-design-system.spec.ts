@@ -169,7 +169,9 @@ test("TC-ADM-DESIGN-01-C: built CSSはdefault表・status・cardを維持しadmi
       const card = getComputedStyle(document.querySelector<HTMLElement>(`#${variant}-card`)!);
       return {
         headerPosition: identity.position,
+        // 翻訳後の見出しは長い。単語区切りで折り返す(anywhere だと1文字ずつ縦積みになる)
         headerWhiteSpace: identity.whiteSpace,
+        headerOverflowWrap: identity.overflowWrap,
         identityMinWidth: identity.minWidth,
         amountMinWidth: amount.minWidth,
         amountAlign: amount.textAlign,
@@ -208,7 +210,8 @@ test("TC-ADM-DESIGN-01-C: built CSSはdefault表・status・cardを維持しadmi
 
   expect(computed.admin).toMatchObject({
     headerPosition: "sticky",
-    headerWhiteSpace: "nowrap",
+    headerWhiteSpace: "normal",
+    headerOverflowWrap: "break-word",
     identityMinWidth: "192px",
     amountMinWidth: "112px",
     amountAlign: "right",
@@ -555,7 +558,11 @@ test("TC-ADM-UI-01-A + ADM-POINT-04: 1440pxで付与ptとsticky actionがcompute
     const actionStyle = getComputedStyle(action);
     const amountStyle = getComputedStyle(amount);
     return {
-      amountWhiteSpace: amountStyle.whiteSpace,
+      // 金額は「値」が1行で揃うことが契約。見出しは翻訳で長くなるため折り返す。
+      amountWhiteSpace: getComputedStyle(
+        document.querySelector<HTMLElement>("#amount-cell")!,
+      ).whiteSpace,
+      amountHeaderWhiteSpace: amountStyle.whiteSpace,
       amountMinWidth: Number.parseFloat(amountStyle.minWidth),
       amountWidth: amount.getBoundingClientRect().width,
       amountAlign: amountStyle.textAlign,
@@ -568,6 +575,7 @@ test("TC-ADM-UI-01-A + ADM-POINT-04: 1440pxで付与ptとsticky actionがcompute
   });
 
   expect(computed.amountWhiteSpace).toBe("nowrap");
+  expect(computed.amountHeaderWhiteSpace).toBe("normal");
   expect(computed.amountMinWidth).toBeGreaterThanOrEqual(96);
   expect(computed.amountWidth).toBeGreaterThanOrEqual(96);
   expect(computed.amountAlign).toBe("right");

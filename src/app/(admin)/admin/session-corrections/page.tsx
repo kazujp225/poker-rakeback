@@ -151,7 +151,8 @@ export default function AdminSessionCorrectionsPage() {
             読み込み中...
           </p>
         ) : (
-          <DataTable paginated stickyActions wideScrollable className="session-correction-table">
+          // min-width:100% でコンテナ内に収まるため横スクロール領域(role=region)にはしない。
+          <DataTable paginated stickyActions className="session-correction-table">
             <THead>
               <TR>
                 <TH>プレイヤー</TH>
