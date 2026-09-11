@@ -630,7 +630,7 @@ export default function AdminDashboardPage() {
               <TH>本名</TH>
               <TH>登録ステータス</TH>
               <TH>登録日</TH>
-              <TH className="text-right">操作</TH>
+              <TH>操作</TH>
             </TR>
           </THead>
           <TBody>
@@ -643,7 +643,7 @@ export default function AdminDashboardPage() {
                   <StageTag stage={player.registrationStage as RegistrationStage} />
                 </TD>
                 <TD>{formatJst(player.createdAt)}</TD>
-                <TD className="text-right">
+                <TD>
                   <PlayerDetailLink playerId={player.id} />
                 </TD>
               </TR>

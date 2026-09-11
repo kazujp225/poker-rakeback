@@ -106,19 +106,27 @@ export function isTrustedAuthRequest(
   if (origin === LOCAL_AUTH_ORIGIN && isLocalEnvironment(environment)) return true
 
   const canonical = new URL(origin)
+  const loopbackHosts = ["localhost", "127.0.0.1", "[::1]"]
+  const localLoopback = isLocalEnvironment(environment) && loopbackHosts.includes(canonical.hostname)
+  const matchesAuthority = (authority: string | null) => {
+    if (authority === canonical.host) return true
+    if (!localLoopback || !authority) return false
+    const candidate = new URL(`${canonical.protocol}//${authority}`)
+    return loopbackHosts.includes(candidate.hostname) && candidate.port === canonical.port
+  }
   const host = normalizeHost(headers.get("host"), canonical.protocol)
-  if (host !== canonical.host) return false
+  if (!matchesAuthority(host)) return false
 
   const forwardedHost = headers.get("x-forwarded-host")
   if (
     forwardedHost !== null &&
-    normalizeHost(forwardedHost, canonical.protocol) !== canonical.host
+    !matchesAuthority(normalizeHost(forwardedHost, canonical.protocol))
   ) {
     return false
   }
 
   const forwardedProto = headers.get("x-forwarded-proto")
-  if (forwardedProto === null) return false
+  if (forwardedProto === null) return localLoopback
 
   const normalizedProto = forwardedProto.toLowerCase()
   if (
