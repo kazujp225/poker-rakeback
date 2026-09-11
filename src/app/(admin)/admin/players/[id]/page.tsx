@@ -672,7 +672,7 @@ export default function AdminPlayerDetailPage({
               <TH>プロモーション</TH>
               <TH>国</TH>
               <TH>訪問予定</TH>
-              <TH>管理者ステータス</TH>
+              <TH style={{ width: "10rem", whiteSpace: "normal", overflowWrap: "anywhere" }}>管理者ステータス</TH>
               <TH>申込日</TH>
               <TH>レビュー日</TH>
               <TH className="text-right">操作</TH>
@@ -1253,7 +1253,7 @@ function PlayerCardEditRow({
       </TD>
       <TD>{card ? (actorLabel[card.registeredByActorType] ?? card.registeredByActorType) : "-"}</TD>
       <TD className="text-[12px]">{card ? formatJst(card.createdAt) : "-"}</TD>
-      <TD className="text-right">
+      <TD column="action">
         <Button
           size="sm"
           disabled={!hasChanged || !inputVal.trim() || isPending}

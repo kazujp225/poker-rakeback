@@ -129,6 +129,30 @@ describe("isTrustedAuthRequest", () => {
     ).toBe(true)
   })
 
+  test.each(["localhost:3000", "127.0.0.1:3000", "[::1]:3000"])(
+    "開発用IPv4設定でも同じポートのloopback %sを許可する",
+    (host) => {
+      expect(isTrustedAuthRequest(new Headers({ host }), {
+        NODE_ENV: "development", AUTH_URL: "http://127.0.0.1:3000",
+      })).toBe(true)
+    },
+  )
+
+  test.each([
+    { host: "evil.example:3000" },
+    { host: "localhost:3001" },
+    { host: "localhost:3000", "x-forwarded-host": "evil.example:3000" },
+    { host: "localhost:3000", "x-forwarded-proto": "https" },
+  ])("開発時も外部ホスト・異なるポート・不正な転送元を拒否する: %j", (headers) => {
+    const requestHeaders = new Headers()
+    for (const [name, value] of Object.entries(headers)) {
+      if (value !== undefined) requestHeaders.set(name, value)
+    }
+    expect(isTrustedAuthRequest(requestHeaders, {
+      NODE_ENV: "development", AUTH_URL: "http://127.0.0.1:3000",
+    })).toBe(false)
+  })
+
   test("Hostのencoded dot pathをURL正規化でcanonical扱いしない", () => {
     expect(
       isTrustedAuthRequest(

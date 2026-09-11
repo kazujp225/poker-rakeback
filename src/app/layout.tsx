@@ -21,7 +21,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="ja" suppressHydrationWarning>
+    <html lang="ja" data-scroll-behavior="smooth" suppressHydrationWarning>
       <head>
         {/* 初回だけ翻訳前の表示を隠し、言語切替の通信待機中は既存画面を操作可能に保つ。 */}
         <style>{`html[data-i18n-pending]:not([data-i18n-pending="ja"]):not([data-i18n-locale]) body{visibility:hidden}`}</style>
