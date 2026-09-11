@@ -2,6 +2,7 @@ import typescriptParser from "@typescript-eslint/parser"
 import reactHooks from "eslint-plugin-react-hooks"
 
 const shopHookPages = [
+  "src/app/(admin)/admin/admins/page.tsx",
   "src/components/theme-menu.tsx",
   "src/components/ui/toaster.tsx",
   "src/app/(player)/player/session/active/page.tsx",

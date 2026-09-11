@@ -52,7 +52,7 @@ beforeEach(() => {
 })
 
 describe("useAuth unified logout", () => {
-  test("erases local state before NextAuth settles, then navigates after success", async () => {
+  test("erases local state before NextAuth settles, then navigates once without refreshing the old route", async () => {
     const pending = deferred<void>()
     nextAuthSignOutMock.mockReturnValue(pending.promise)
 
@@ -66,7 +66,8 @@ describe("useAuth unified logout", () => {
     pending.resolve()
     await expect(logout).resolves.toBe(true)
     expect(replaceMock).toHaveBeenCalledWith("/")
-    expect(refreshMock).toHaveBeenCalledTimes(1)
+    expect(replaceMock).toHaveBeenCalledTimes(1)
+    expect(refreshMock).not.toHaveBeenCalled()
   })
 
   test("keeps local state erased and exposes a generic failure without navigating", async () => {
