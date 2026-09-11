@@ -155,7 +155,7 @@ jobs:
 
       - name: Run isolated PostgreSQL concurrency tests
         # Shared country fixtures are initialized per file; race tests still use parallel DB connections.
-        run: npm test -- --no-file-parallelism src/lib/auth/password-attempt.postgres.test.ts src/lib/actions/sessions.append-only-ledger.postgres.test.ts src/lib/actions/point-payments.postgres.test.ts src/lib/actions/player-points-summary.postgres.test.ts src/lib/actions/point-history.postgres.test.ts src/lib/storage/upload-persistence.postgres.test.ts src/lib/actions/auth.email-attempt.postgres.test.ts src/lib/actions/sessions.table-integrity.postgres.test.ts src/lib/actions/exchange-rates.postgres.test.ts src/lib/actions/sessions.approval-scope.postgres.test.ts src/lib/actions/country-archival.postgres.test.ts src/lib/actions/sessions.report-conflict.postgres.test.ts
+        run: npm test -- --no-file-parallelism src/lib/auth/password-attempt.postgres.test.ts src/lib/actions/sessions.append-only-ledger.postgres.test.ts src/lib/actions/point-payments.postgres.test.ts src/lib/actions/player-points-summary.postgres.test.ts src/lib/actions/point-history.postgres.test.ts src/lib/storage/upload-persistence.postgres.test.ts src/lib/actions/auth.email-attempt.postgres.test.ts src/lib/actions/sessions.table-integrity.postgres.test.ts src/lib/actions/exchange-rates.postgres.test.ts src/lib/actions/sessions.approval-scope.postgres.test.ts src/lib/actions/country-archival.postgres.test.ts src/lib/actions/sessions.report-conflict.postgres.test.ts src/lib/actions/admin-users.postgres.test.ts
 
       - name: Run QA data safety tests
         run: npm run test:qa-data-safety
