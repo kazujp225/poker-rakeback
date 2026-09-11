@@ -51,7 +51,7 @@ beforeEach(() => {
   requireShopStaffForPasswordChangeMock.mockResolvedValue(activeStaff)
   dbMock.shopStaff.findFirst.mockResolvedValue({ passwordHash: "stored-hash" })
   dbMock.shopStaff.updateMany.mockResolvedValue({ count: 1 })
-  compareMock.mockResolvedValue(true)
+  compareMock.mockReset().mockImplementation(async (password: string) => password === "current-password")
   hashMock.mockResolvedValue("new-hash")
 })
 
@@ -81,6 +81,24 @@ describe("getShopStaffPasswordState", () => {
 })
 
 describe("changeShopStaffPassword", () => {
+  test.each([
+    ["same-password", "same-password"],
+    ["a".repeat(72) + "old", "a".repeat(72) + "new"],
+    ["あ".repeat(24) + "旧", "あ".repeat(24) + "新"],
+  ])("現在の認証情報と同じパスワードを再設定して変更必須を解除しない (%#)", async (current, next) => {
+    const native = await vi.importActual<typeof import("@/lib/auth/native-bcrypt")>("@/lib/auth/native-bcrypt")
+    const storedHash = await native.hashPassword(current, 4)
+    dbMock.shopStaff.findFirst.mockResolvedValue({ passwordHash: storedHash })
+    compareMock.mockImplementation(native.comparePassword)
+
+    await expect(changeShopStaffPassword("staff-1", passwordForm(current, next))).resolves.toEqual({
+      success: false,
+      error: "現在とは異なるパスワードを設定してください",
+    })
+    expect(hashMock).not.toHaveBeenCalled()
+    expect(dbMock.shopStaff.updateMany).not.toHaveBeenCalled()
+  })
+
   test("現在のactiveスタッフ本人以外のstaffIdをDBアクセス前に拒否する", async () => {
     const result = await changeShopStaffPassword("staff-2", passwordForm())
 
