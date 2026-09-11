@@ -55,3 +55,7 @@ content-backup-*.json
 # エージェントごとの隔離ビルド/開発用 dist
 .next-build-*
 .next-dev-*
+
+# release sweep (Playwright read-only page sweep)
+tests/release/.auth/
+tests/artifacts/release-sweep/

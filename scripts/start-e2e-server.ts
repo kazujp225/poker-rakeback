@@ -9,6 +9,7 @@ import { PrismaClient } from "../src/generated/prisma/client"
 import {
   E2E_DATABASE_URL,
   E2E_LOCAL_ADMIN_DATABASE_URL,
+  E2E_PORT,
   E2E_QA_MANIFEST_PATH,
   E2E_QA_ROOM_ID,
   createIsolatedE2eEnvironment,
@@ -412,7 +413,7 @@ async function main(): Promise<void> {
   preparationStage = "Next.js startup"
   const nextProcess = spawn(
     path.join(repositoryRoot, "node_modules", ".bin", "next"),
-    ["dev", "--disable-source-maps", "-H", "127.0.0.1", "-p", "3000"],
+    ["dev", "--disable-source-maps", "-H", "127.0.0.1", "-p", E2E_PORT],
     {
       cwd: repositoryRoot,
       env: isolatedEnvironment,
