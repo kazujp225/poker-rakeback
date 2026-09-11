@@ -212,14 +212,14 @@ export function AppFrame({
         className="sticky top-0 z-30 shrink-0 border-b"
         style={{ borderColor: "rgba(var(--overlay-rgb),0.10)", background: "color-mix(in srgb, var(--canvas) 95%, transparent)", backdropFilter: "blur(8px)" }}
       >
-        <div className={`mx-auto flex h-14 w-full min-w-0 items-center justify-between px-4 sm:px-6 ${headerWidthClass} ${desktopNav ? "lg:h-[72px] lg:gap-6 lg:px-8" : ""}`}>
-          <Link href={logoHref} className="flex items-center gap-2.5 lg:shrink-0">
+        <div className={`mx-auto flex h-14 w-full min-w-0 items-center justify-between gap-2 px-4 sm:px-6 ${headerWidthClass} ${desktopNav ? "lg:h-[72px] lg:gap-6 lg:px-8" : ""}`}>
+          <Link href={logoHref} className="flex min-w-0 items-center gap-2.5 lg:shrink-0">
             <BrandLogo size={30} />
-            <div>
-              <div className="text-[8px] font-black tracking-[0.18em]" style={{ color: PINK }}>
+            <div className="min-w-0">
+              <div className="truncate text-[8px] font-black tracking-[0.18em]" style={{ color: PINK }}>
                 POKER BANANA
               </div>
-              <div className="whitespace-nowrap" style={{ ...headingEn, color: INK, fontSize: 15 }}>{logoText}</div>
+              <div className="truncate" style={{ ...headingEn, color: INK, fontSize: 15 }}>{logoText}</div>
             </div>
           </Link>
           {/* デスクトップ用ナビ。lg未満では画面下のタブバー側を使う。 */}
@@ -268,7 +268,7 @@ export function AppFrame({
             })}
           </nav>
           )}
-          <div className="flex min-w-0 items-center gap-3 lg:shrink-0">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
             <ThemeMenu />
             <LanguageMenu />
             {headerRight}

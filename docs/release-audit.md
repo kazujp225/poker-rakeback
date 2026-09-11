@@ -124,3 +124,15 @@ Node 22を使用。`npm run typecheck`、`npm run typecheck:qa`、`npm run lint`
 追加差分のセルフレビューも2回実施した。1回目はテーマのserver/client境界・保存キー・初回表示動作と配色トークンを確認。2回目は差分全体、型チェック／本番ビルド、6件の回帰テスト、30回の初回表示確認を照合した。外部レビュアーによる承認ではない。
 
 証跡: `/private/tmp/poker-production-audit/results.json`、`/private/tmp/poker-production-hydration-fiber.log`、`/private/tmp/poker-production-hydration-inline.log`、`/private/tmp/poker-local-production-hydration.log`、`/private/tmp/poker-followup-playwright.log`。追加修正のマージ・デプロイ後の最終結果は追加PRに記録する。上記のメール実受信・非公開書類の全工程・実機カメラ・運用確認は引き続き残る。
+
+## 2026-09-11 通常ヘッダーの文字重なり
+
+本番の320×568px追加確認で、店舗ヘッダーの文字がテーマ切替アイコンへ重なることを目視で発見した。主要画面・認証の6ケースは成功していたが、ページ全体の横幅やボタン矩形だけでは、ブランド枠から描画文字がはみ出す問題を検出できなかった。
+
+通常のAppFrameでブランドの縮小を許可し、狭い画面では文字を省略して操作ボタンの幅を確保する。店舗とプレイヤーに適用し、管理者専用ヘッダーとデスクトップナビの構造は維持する。全文はDOMに残り、リンクのアクセシブル名を省略しない。
+
+最初の矩形検査だけの2ケースは旧実装でも成功したため、ブランドのscrollWidthとclientWidthも比較する回帰検査を追加した。強化後は修正前の店舗320px日本語で失敗し、プレイヤーは成功した。修正後は店舗・プレイヤー各ケースで6幅（320/359/375/768/1024/1440px）×5言語、高さ568pxの文字はみ出し・操作矩形の重複/画面境界・中心遮蔽・縦横24px以上を確認し、言語/配色切替、別ページからブランドリンクで戻る操作、ログアウト後のAPI401も検証した。
+
+最終のPC Chromium・携帯Chromium・携帯WebKitで新規2件＋既存管理者1件がそれぞれ成功、計9件。新規2件は3ブラウザ計6ケース内で180組合せを観測したもので、180の独立ジャーニーではない。初回の修正後試行はレイアウト検査を通過したが、外部フォント遮断がログアウト先でpageerrorを発生させた。既存テストと同じGoogle Fonts CSSのみの空応答を使い、pageerrorの除外や認証のモック化をせず再検証した。本番フォントや実機キーボードはこの隔離テストでは検証していない。本番反映後は実フォントの読み込みを待って別途確認する。
+
+証跡: `/private/tmp/poker-default-header-red-verified.log`、`/private/tmp/poker-default-header-desktop.log`（途中失敗）、`/private/tmp/poker-default-header-desktop-verified.log`、`/private/tmp/poker-default-header-mobile.log`、`/private/tmp/poker-default-header-webkit.log`と各画像/trace。
