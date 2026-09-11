@@ -338,7 +338,6 @@ export default function PromotionApplyPage({
           </label>
           <input
             className={inputCls}
-            style={{ borderColor: BORDER, background: "transparent", color: INK }}
             id="promo-entry-name"
             value={realName}
             onChange={(event) => setRealName(event.target.value.toUpperCase())}
@@ -352,7 +351,6 @@ export default function PromotionApplyPage({
           </label>
           <select
             className={`${inputCls} appearance-none`}
-            style={{ borderColor: BORDER, background: "var(--canvas)", color: INK }}
             id="promo-entry-country"
             value={countryId}
             onChange={(event) => setCountryId(event.target.value)}
@@ -381,7 +379,6 @@ export default function PromotionApplyPage({
               type="date"
               min={new Date().toISOString().slice(0, 10)}
               className={inputCls}
-              style={{ borderColor: BORDER, background: "transparent", color: INK }}
               id="promo-entry-start"
               value={visitStart}
               onChange={(event) => setVisitStart(event.target.value)}
@@ -395,7 +392,6 @@ export default function PromotionApplyPage({
               type="date"
               min={visitStart || new Date().toISOString().slice(0, 10)}
               className={inputCls}
-              style={{ borderColor: BORDER, background: "transparent", color: INK }}
               id="promo-entry-end"
               value={visitEnd}
               onChange={(event) => setVisitEnd(event.target.value)}
@@ -407,7 +403,7 @@ export default function PromotionApplyPage({
           <label htmlFor="promo-entry-passport" className="mb-2 block text-[10px] font-black tracking-[0.16em]" style={{ color: PINK }}>
             パスポート顔写真 *
           </label>
-          <div className="rounded-[4px] border-2 border-dashed px-4 py-6" style={{ borderColor: BORDER }}>
+          <div className="rounded-[4px] border-2 border-dashed px-4 py-6" style={{ borderColor: "var(--surface-5)" }}>
             <input
               id="promo-entry-passport"
               ref={passportRef}
@@ -423,7 +419,7 @@ export default function PromotionApplyPage({
           <label htmlFor="promo-entry-flight" className="mb-2 block text-[10px] font-black tracking-[0.16em]" style={{ color: PINK }}>
             航空券画像 *
           </label>
-          <div className="rounded-[4px] border-2 border-dashed px-4 py-6" style={{ borderColor: BORDER }}>
+          <div className="rounded-[4px] border-2 border-dashed px-4 py-6" style={{ borderColor: "var(--surface-5)" }}>
             <input
               id="promo-entry-flight"
               ref={flightRef}

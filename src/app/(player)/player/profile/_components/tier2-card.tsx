@@ -210,7 +210,6 @@ export function Tier2Card({
             </label>
             <input
               className={inputCls}
-              style={{ borderColor: "#555", background: "transparent", color: INK }}
               value={realName}
               onChange={(e) => setRealName(e.target.value.toUpperCase())}
               placeholder="TARO YAMADA"
@@ -223,7 +222,6 @@ export function Tier2Card({
             </label>
             <select
               className={inputCls + " appearance-none"}
-              style={{ borderColor: "#555", background: "transparent", color: INK }}
               value={countryId}
               onChange={(e) => setCountryId(e.target.value)}
             >
@@ -240,7 +238,6 @@ export function Tier2Card({
               <input
                 type="date"
                 className={inputCls}
-                style={{ borderColor: "#555", background: "transparent", color: INK }}
                 value={visitStart}
                 onChange={(e) => setVisitStart(e.target.value)}
               />
@@ -252,7 +249,6 @@ export function Tier2Card({
               <input
                 type="date"
                 className={inputCls}
-                style={{ borderColor: "#555", background: "transparent", color: INK }}
                 value={visitEnd}
                 onChange={(e) => setVisitEnd(e.target.value)}
               />

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { PlayerCardsCard } from "../_components/player-cards-card";
 import { KycCard } from "../_components/kyc-card";
 import { toast } from "@/components/ui/toaster";
@@ -93,7 +93,14 @@ export default function RegistrationInfoPage() {
   }
 
   const initialRegistrationComplete = Boolean(player.dateOfBirth);
-  const stepLabels = [t("step_pre_reg"), t("step_card")];
+  const stage = player.registrationStage;
+  const tier2Done = stage === "tier2_approved" || stage === "tier3";
+  // 「1 → 3」と飛んで見えていたので、既存の step_promo を欠番のまま落とさず表示する。
+  const steps = [
+    { label: t("step_pre_reg"), active: true, done: initialRegistrationComplete },
+    { label: t("step_promo"), active: stage !== "tier1", done: tier2Done },
+    { label: t("step_card"), active: tier2Done, done: stage === "tier3" },
+  ];
   const completedText =
     locale === "en"
       ? "COMPLETED"
@@ -153,13 +160,12 @@ export default function RegistrationInfoPage() {
           REGISTRATION STATUS
         </p>
         <div className="flex items-center gap-2 flex-wrap">
-          <StepBadge label={stepLabels[0]} active done={initialRegistrationComplete} />
-          <span className="text-[12px] opacity-30">&rarr;</span>
-          <StepBadge
-            label={stepLabels[1]}
-            active={player.registrationStage === "tier2_approved" || player.registrationStage === "tier3"}
-            done={player.registrationStage === "tier3"}
-          />
+          {steps.map((step, index) => (
+            <Fragment key={step.label}>
+              {index > 0 && <span className="text-[12px] opacity-30">&rarr;</span>}
+              <StepBadge label={step.label} active={step.active} done={step.done} />
+            </Fragment>
+          ))}
         </div>
       </div>
 
@@ -228,11 +234,7 @@ export default function RegistrationInfoPage() {
             <input id="registration-dob"
               type="date"
               className={inputCls}
-              style={{
-                borderColor: initialErrors.dateOfBirth ? "#dc1e32" : BORDER,
-                background: "transparent",
-                color: INK,
-              }}
+              style={{ borderColor: initialErrors.dateOfBirth ? "#dc1e32" : undefined }}
               value={initialValues.dateOfBirth}
               onChange={(event) =>
                 setInitialValues((previous) => ({ ...previous, dateOfBirth: event.target.value }))
@@ -251,7 +253,6 @@ export default function RegistrationInfoPage() {
             </label>
             <input id="registration-screen-name"
               className={`${inputCls} disabled:opacity-50`}
-              style={{ borderColor: BORDER, background: "transparent", color: INK }}
               defaultValue={player.screenName}
               disabled
             />
@@ -271,7 +272,6 @@ export default function RegistrationInfoPage() {
             </label>
             <input id="registration-email"
               className={`${inputCls} disabled:opacity-50`}
-              style={{ borderColor: BORDER, background: "transparent", color: INK }}
               defaultValue={player.email}
               disabled
             />
@@ -291,11 +291,7 @@ export default function RegistrationInfoPage() {
             </label>
             <input id="registration-phone"
               className={inputCls}
-              style={{
-                borderColor: initialErrors.phone ? "#dc1e32" : BORDER,
-                background: "transparent",
-                color: INK,
-              }}
+              style={{ borderColor: initialErrors.phone ? "#dc1e32" : undefined }}
               value={initialValues.phone}
               onChange={(event) =>
                 setInitialValues((previous) => ({ ...previous, phone: event.target.value }))
@@ -395,11 +391,7 @@ export default function RegistrationInfoPage() {
                 value={passwordValues[key as keyof typeof passwordValues]}
                 onChange={(event) => setPasswordValues((previous) => ({ ...previous, [key]: event.target.value }))}
                 className={inputCls}
-                style={{
-                  borderColor: passwordErrors[key] ? "#dc1e32" : BORDER,
-                  background: "transparent",
-                  color: INK,
-                }}
+                style={{ borderColor: passwordErrors[key] ? "#dc1e32" : undefined }}
                 required
                 aria-invalid={Boolean(passwordErrors[key])}
               />

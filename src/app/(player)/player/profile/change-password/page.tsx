@@ -60,7 +60,7 @@ export default function PlayerChangePasswordPage() {
   return (
     <div className="min-h-screen px-4 py-10 max-w-2xl mx-auto" style={{ background: "var(--canvas)", color: INK }}>
       <div className="mb-6">
-        <Link href="/player/profile" className="text-[12px] font-bold opacity-60 hover:opacity-100 transition-opacity">
+        <Link href="/player/profile" className="inline-flex min-h-6 items-center text-[12px] font-bold text-[color:var(--ink-3)] transition-colors hover:text-[color:var(--ink-1)]">
           ← マイページに戻る
         </Link>
         <p className="mt-4 text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>
@@ -118,7 +118,6 @@ export default function PlayerChangePasswordPage() {
                 value={email}
                 disabled
                 className={inputCls + " opacity-70 cursor-not-allowed"}
-                style={{ borderColor: BORDER, background: "rgba(var(--overlay-rgb),0.03)", color: INK }}
               />
               <p className="mt-1.5 text-[11px] opacity-70">
                 ※このアドレス宛にパスワード変更用のワンタイム認証メールが届きます。

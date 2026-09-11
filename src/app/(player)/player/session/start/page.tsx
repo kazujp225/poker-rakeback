@@ -21,12 +21,6 @@ import { fetchJson } from "@/lib/api/fetch-json";
 type Room = Awaited<ReturnType<typeof getApprovedRoomsForPlayer>>[number];
 type Table = Awaited<ReturnType<typeof getTablesForRoom>>[number];
 
-const selectStyle = {
-  borderColor: "rgba(232, 25, 44, 0.3)",
-  background: "transparent",
-  color: INK,
-} as const;
-
 type MyPromoApp = {
   id: string;
   promotionId: string;
@@ -381,7 +375,8 @@ export default function SessionStartPage() {
     <div className="min-h-screen px-4 py-10 max-w-3xl mx-auto" style={{ background: "var(--canvas)", color: INK }}>
       <div className="mb-8">
         <h1 className="text-[40px] md:text-[56px] leading-none" style={headingEn}>Start</h1>
-        <p className="text-[13px] mt-2 opacity-60">店舗・テーブル・席を選択</p>
+        {/* opacity で薄めるとコントラスト比が 4.5 を割るため、ink トークンで落とす。 */}
+        <p className="text-[13px] mt-2 text-[color:var(--ink-3)]">店舗・テーブル・席を選択</p>
       </div>
 
       <div
@@ -397,7 +392,6 @@ export default function SessionStartPage() {
             {myPromotions.length > 0 ? (
               <select
                 className={inputCls + " appearance-none text-[13px]"}
-                style={selectStyle}
                 id="session-start-promotion"
                 disabled={isSubmitting || isReportingConflict}
                 value={selectedPromoId}
@@ -430,7 +424,6 @@ export default function SessionStartPage() {
               </label>
               <select
                 className={inputCls + " appearance-none"}
-                style={selectStyle}
                 id="session-start-country"
                 disabled={isSubmitting || isReportingConflict}
                 value={countryId}
@@ -452,7 +445,6 @@ export default function SessionStartPage() {
             </label>
             <select
               className={inputCls + " appearance-none"}
-              style={selectStyle}
               id="session-start-room"
                 disabled={isSubmitting || isReportingConflict}
               value={roomId}
@@ -483,7 +475,6 @@ export default function SessionStartPage() {
             </label>
             <select
               className={inputCls + " appearance-none disabled:opacity-40"}
-              style={selectStyle}
               id="session-start-table"
               value={tableId}
               onChange={(e) => { setTableId(e.target.value); setSeatNo(null); }}
@@ -503,8 +494,7 @@ export default function SessionStartPage() {
             </label>
             {availableRates.length > 1 ? (
               <select
-                className="w-full rounded-[4px] border px-3 py-3 text-[14px] font-black"
-                style={selectStyle}
+                className="w-full rounded-[4px] border border-[color:var(--surface-5)] bg-[color:var(--surface-4)] px-3 py-3 text-[14px] font-black text-[color:var(--ink-1)]"
                 id="session-start-rate"
                 disabled={isSubmitting || isReportingConflict}
                 value={selectedRateId}
@@ -701,14 +691,14 @@ export default function SessionStartPage() {
         {conflictTarget?.isOwnSession ? (
           <div className="space-y-3 text-[13px]">
             <p>この席は現在の自分の稼働で使用しています。</p>
-            <p className="opacity-60">
+            <p className="text-[color:var(--ink-3)]">
               終了を押し忘れていた場合は、稼働画面から実際の終了時刻を申請すると席が解放されます。
             </p>
           </div>
         ) : (
           <div className="space-y-3 text-[13px]">
             <p>別のプレイヤーの稼働が残っているため、この席では開始できません。</p>
-            <p className="opacity-60">
+            <p className="text-[color:var(--ink-3)]">
               終了の押し忘れと思われる場合は店舗へ報告してください。店舗画面に重複警告が表示され、スタッフが確認して席を解放できます。
             </p>
           </div>

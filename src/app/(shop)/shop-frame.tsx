@@ -36,13 +36,13 @@ export function ShopFrame({ children }: { children: React.ReactNode }) {
   const [mounted, setMounted] = useState(false);
   const [passwordGate, setPasswordGate] = useState<PasswordGate | null>(null);
   const [deniedStaffId, setDeniedStaffId] = useState<string | null>(null);
-  const { locale, t } = useI18n();
+  const { t } = useI18n();
   const tabs = [
-    { href: "/shop/checkout", label: "QR会計", labelEn: locale === "en" ? "PAY" : "QR会計" },
-    { href: "/shop/dashboard", label: t("seat"), labelEn: locale === "en" ? "SEAT" : t("seat") },
-    { href: "/shop/point-approvals", label: t("points"), labelEn: locale === "en" ? "POINT" : t("points") },
-    { href: "/shop/sessions", label: t("history"), labelEn: locale === "en" ? "LOG" : t("history") },
-    { href: "/shop/more", label: t("more"), labelEn: locale === "en" ? "MORE" : t("more") },
+    { href: "/shop/checkout", label: "QR会計" },
+    { href: "/shop/dashboard", label: t("seat") },
+    { href: "/shop/point-approvals", label: t("points") },
+    { href: "/shop/sessions", label: t("history") },
+    { href: "/shop/more", label: t("more") },
   ] as const;
 
   useEffect(() => {
@@ -239,7 +239,6 @@ function ForceChangePasswordForm({
               autoComplete="current-password"
               type="password"
               className={inputCls}
-              style={{ borderColor: BORDER, background: "transparent", color: INK }}
               value={currentPassword}
               onChange={(e) => setCurrentPassword(e.target.value)}
               required
@@ -255,7 +254,6 @@ function ForceChangePasswordForm({
               autoComplete="new-password"
               type="password"
               className={inputCls}
-              style={{ borderColor: BORDER, background: "transparent", color: INK }}
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
               required
@@ -271,7 +269,6 @@ function ForceChangePasswordForm({
               autoComplete="new-password"
               type="password"
               className={inputCls}
-              style={{ borderColor: BORDER, background: "transparent", color: INK }}
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
               required
