@@ -1,6 +1,6 @@
-import { describe, expect, test } from "vitest"
+import { describe, expect, test, vi } from "vitest"
 import { Prisma } from "@/generated/prisma/client"
-import { AppError, userFacingMessage } from "@/lib/errors"
+import { actionErrorMessage, AppError, userFacingMessage } from "@/lib/errors"
 
 function uniqueViolation(target: string[]) {
   return new Prisma.PrismaClientKnownRequestError("Unique constraint failed", {
@@ -57,4 +57,18 @@ test.each([
   Object.assign(new Error("connection refused at private host"), { code: "ECONNREFUSED" }),
 ])("legacy plain Error許可でも内部例外は公開しない (%s)", error => {
   expect(userFacingMessage(error, "処理に失敗しました", { allowPlainError: true })).toBe("処理に失敗しました")
+})
+
+describe("actionErrorMessage", () => {
+  test("利用者向けに翻訳できない想定外の例外だけをログする", () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {})
+    expect(actionErrorMessage("scope", new AppError("残高不足"), "失敗")).toBe("残高不足")
+    expect(actionErrorMessage("scope", new Error("入力不正"), "失敗", { allowPlainError: true })).toBe("入力不正")
+    expect(spy).not.toHaveBeenCalled()
+
+    const internal = new Prisma.PrismaClientKnownRequestError("db down", { code: "P1001", clientVersion: "7.10.0" })
+    expect(actionErrorMessage("scope", internal, "失敗", { context: { actorId: "a1" } })).toBe("失敗")
+    expect(spy).toHaveBeenCalledWith("[scope]", { actorId: "a1", error: internal })
+    spy.mockRestore()
+  })
 })

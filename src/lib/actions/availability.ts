@@ -1,5 +1,6 @@
 "use server"
 
+import { actionErrorMessage } from "@/lib/errors"
 import { db } from "@/lib/db"
 import { requirePlayer } from "@/lib/auth/require-role"
 import { z } from "zod"
@@ -82,7 +83,7 @@ export async function addAvailability(
     })
     return { success: true, data: { id: row.id } }
   } catch (e) {
-    const message = e instanceof Error ? e.message : "登録に失敗しました"
+    const message = actionErrorMessage("availability.addAvailability", e, "登録に失敗しました", { allowPlainError: true })
     return { success: false, error: message }
   }
 }
@@ -99,7 +100,7 @@ export async function deleteAvailability(id: string): Promise<ActionResult> {
     })
     return { success: true, data: undefined }
   } catch (e) {
-    const message = e instanceof Error ? e.message : "削除に失敗しました"
+    const message = actionErrorMessage("availability.deleteAvailability", e, "削除に失敗しました", { allowPlainError: true })
     return { success: false, error: message }
   }
 }
@@ -133,7 +134,7 @@ export async function updateAvailabilityEndDate(
     })
     return { success: true, data: undefined }
   } catch (e) {
-    const message = e instanceof Error ? e.message : "更新に失敗しました"
+    const message = actionErrorMessage("availability.updateAvailabilityEndDate", e, "更新に失敗しました", { allowPlainError: true })
     return { success: false, error: message }
   }
 }

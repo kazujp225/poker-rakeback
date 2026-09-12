@@ -1,11 +1,12 @@
 "use server";
 
+import { escapeLikePattern, hasControlChars } from "@/lib/search-term";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth/require-role";
 import { calculatePlayerBalance, lockPlayerBalance } from "@/lib/points/balance";
 import type { ActionResult } from "./types";
-import { AppError, userFacingMessage } from "@/lib/errors";
+import { actionErrorMessage, AppError } from "@/lib/errors";
 
 const POINT_VALIDITY_MS = 365 * 24 * 60 * 60 * 1000;
 
@@ -216,7 +217,7 @@ export async function grantPointsToPlayer(
   } catch (error) {
     return {
       success: false,
-      error: userFacingMessage(error, "ポイント付与に失敗しました"),
+      error: actionErrorMessage("grant-points.grantPointsToPlayer", error, "ポイント付与に失敗しました", { context: { actorId: user.id } }),
     };
   }
 }
@@ -229,14 +230,14 @@ export async function searchPlayersForGrant(query: string): Promise<
 > {
   await requireAdmin();
   const q = query.trim();
-  if (!q || q.length < 2) return [];
+  if (!q || q.length < 2 || hasControlChars(q)) return [];
 
   const players = await db.player.findMany({
     where: {
       status: "active",
       OR: [
-        { email: { contains: q, mode: "insensitive" } },
-        { screenName: { contains: q, mode: "insensitive" } },
+        { email: { contains: escapeLikePattern(q), mode: "insensitive" } },
+        { screenName: { contains: escapeLikePattern(q), mode: "insensitive" } },
       ],
     },
     select: { id: true, email: true, screenName: true },

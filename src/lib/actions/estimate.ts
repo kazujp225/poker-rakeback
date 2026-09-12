@@ -1,9 +1,14 @@
 "use server"
 
+import { actionErrorMessage } from "@/lib/errors"
 import { db } from "@/lib/db"
 import { z } from "zod"
 import { ALL_FEATURES, computeTotals, type Status } from "@/lib/estimate/catalog"
 import type { ActionResult } from "./types"
+
+const ESTIMATE_WINDOW_MS = 15 * 60 * 1000
+// ponytail: 送信者を識別する手段が無い公開フォームなので全体の上限。IP単位にするなら信頼できる前段の x-forwarded-for が要る。
+const ESTIMATE_LIMIT = 30
 
 const VALID_IDS = new Set(ALL_FEATURES.map((f) => f.id))
 
@@ -38,6 +43,14 @@ export async function submitEstimate(
   }
 
   try {
+    // 完全公開のため、15分あたりの件数に上限をかけて無制限書き込みを防ぐ。
+    const recent = await db.estimateResponse.count({
+      where: { createdAt: { gt: new Date(Date.now() - ESTIMATE_WINDOW_MS) } },
+    })
+    if (recent >= ESTIMATE_LIMIT) {
+      console.warn(`[estimate] global rate limit hit: ${recent} responses in the last 15 minutes`)
+      return { success: false, error: "送信回数が多すぎます。15分後にもう一度お試しください" }
+    }
     const row = await db.estimateResponse.create({
       data: {
         respondentName: respondentName?.trim() || null,
@@ -55,7 +68,7 @@ export async function submitEstimate(
   } catch (e) {
     return {
       success: false,
-      error: e instanceof Error ? e.message : "保存に失敗しました。しばらく経ってからお試しください。",
+      error: actionErrorMessage("estimate.submitEstimate", e, "保存に失敗しました。しばらく経ってからお試しください。", { allowPlainError: true }),
     }
   }
 }

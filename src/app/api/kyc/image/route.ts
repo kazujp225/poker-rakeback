@@ -33,7 +33,12 @@ export async function GET(req: NextRequest) {
         { status: 504 },
       );
     }
+    if (isStorageNotFound(error)) {
+      console.warn("[api/kyc/image] object not found", (error as { message?: unknown }).message);
+      return NextResponse.json({ error: "画像が見つかりません" }, { status: 404 });
+    }
     if (error || !data?.signedUrl) {
+      console.error("[api/kyc/image] createSignedUrl failed", error);
       return NextResponse.json(
         { error: "署名付きURLの生成に失敗しました" },
         { status: 500 }
@@ -50,4 +55,13 @@ export async function GET(req: NextRequest) {
     }
     return apiErrorResponse("api/kyc/image", error);
   }
+}
+
+// Supabase Storage は存在しないキーを 400/404 +「Object not found」で返す。
+// 「Bucket not found」（設定ミス）は 404 に丸めず 500 としてログに残す。
+function isStorageNotFound(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false;
+  const { statusCode, status, message } = error as { statusCode?: unknown; status?: unknown; message?: unknown };
+  if (typeof message === "string" && /bucket/i.test(message)) return false;
+  return String(statusCode) === "404" || status === 404 || (typeof message === "string" && /object not found/i.test(message));
 }

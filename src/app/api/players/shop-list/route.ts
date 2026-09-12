@@ -1,14 +1,15 @@
-import { NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 import { requireShopStaff } from "@/lib/auth/require-role";
 import { db } from "@/lib/db";
 import { apiErrorResponse } from "@/lib/api/error-response";
 import { promoApplicationScopeWhere } from "@/lib/promo/shop-scope";
-import { MAX_PAGE_SIZE } from "@/lib/api/pagination";
+import { cursorArgs, parsePageParams, slicePage } from "@/lib/api/pagination";
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
     const user = await requireShopStaff();
     const roomId = user.scopeId;
+    const { take, cursor } = parsePageParams(request);
 
     const room = await db.pokerRoom.findFirst({
       where: { id: roomId, status: "active" },
@@ -19,58 +20,66 @@ export async function GET() {
       return NextResponse.json({ error: "所属店舗が無効です" }, { status: 403 });
     }
 
-    // 管理者承認済みの訪問者と、実際に来店履歴があるプレイヤーを表示する
-    const [approvedApplications, sessionPlayers] = await Promise.all([
-      db.promoApplication.findMany({
-        where: {
-          adminStatus: "approved",
-          // (false, []) は「対象店舗なし」。同一国の全店舗へ広げない。
-          // 全店舗対象プロモでも申込国が一致するものだけを対象にする。
-          // プロモ未紐づけ（promotionId: null）の申込も店舗へは返さない。
-          ...promoApplicationScopeWhere(roomId, room.countryId),
-        },
-        select: { playerId: true },
-      }),
-      db.session.findMany({
-        where: { roomId },
-        select: { playerId: true },
-        distinct: ["playerId"],
-      }),
-    ]);
+    // 管理者承認済みの訪問者と、実際に来店履歴があるプレイヤーを表示する。
+    // 対象判定は DB 側の EXISTS で行い、来店履歴・申込を全件読み込まない。
+    const rows = await db.player.findMany({
+      where: {
+        OR: [
+          { sessions: { some: { roomId } } },
+          {
+            promoApplications: {
+              some: {
+                adminStatus: "approved",
+                // (false, []) は「対象店舗なし」。同一国の全店舗へ広げない。
+                // 全店舗対象プロモでも申込国が一致するものだけを対象にする。
+                // プロモ未紐づけ（promotionId: null）の申込も店舗へは返さない。
+                ...promoApplicationScopeWhere(roomId, room.countryId),
+              },
+            },
+          },
+        ],
+      },
+      take: take + 1,
+      ...cursorArgs(cursor),
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      select: {
+        id: true,
+        email: true,
+        realNameAlpha: true,
+        screenName: true,
+        status: true,
+        registrationStage: true,
+        lastActiveAt: true,
+      },
+    });
+    const { items: players, nextCursor } = slicePage(rows, take);
+    const playerIds = players.map((p) => p.id);
 
-    const playerIds = new Set<string>();
-    for (const application of approvedApplications) {
-      playerIds.add(application.playerId);
-    }
-    for (const s of sessionPlayers) playerIds.add(s.playerId);
-
-    if (playerIds.size === 0) {
-      return NextResponse.json({ players: [], availabilities: [], room });
-    }
-
-    const [players, availabilities, playerCards] = await Promise.all([
-      db.player.findMany({
-        take: MAX_PAGE_SIZE,
-        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-        where: { id: { in: [...playerIds] } },
+    // 空き日程・カードは返すページのプレイヤー分だけ読む。
+    const [availabilities, playerCards] = await Promise.all([
+      db.playerAvailability.findMany({
+        where: { playerId: { in: playerIds } },
+        orderBy: { endDate: "desc" },
         select: {
           id: true,
-          email: true,
-          realNameAlpha: true,
-          screenName: true,
-          status: true,
-          registrationStage: true,
-          lastActiveAt: true,
+          playerId: true,
+          countryId: true,
+          startDate: true,
+          endDate: true,
+          timeSlots: true,
+          createdAt: true,
         },
       }),
-      db.playerAvailability.findMany({
-        where: { playerId: { in: [...playerIds] } },
-        orderBy: { endDate: "desc" },
-      }),
       db.playerCard.findMany({
-        where: {
-          playerId: { in: [...playerIds] },
-          roomId,
+        where: { playerId: { in: playerIds }, roomId },
+        select: {
+          id: true,
+          playerId: true,
+          roomId: true,
+          cardNumber: true,
+          registeredByActorType: true,
+          registeredByActorId: true,
+          createdAt: true,
         },
       }),
     ]);
@@ -100,6 +109,8 @@ export async function GET() {
         registeredByActorId: c.registeredByActorId,
         createdAt: c.createdAt.toISOString(),
       })),
+      nextCursor,
+      hasMore: nextCursor !== null,
     });
   } catch (error) {
     return apiErrorResponse("api/players/shop-list", error);

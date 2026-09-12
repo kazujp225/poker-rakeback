@@ -53,24 +53,6 @@ function toRecord(row: {
   };
 }
 
-export async function listKycVerifications(): Promise<KycRecord[]> {
-  await requireAdmin();
-  const rows = await db.kycVerification.findMany({
-    include: {
-      player: {
-        select: {
-          screenName: true,
-          realNameAlpha: true,
-          email: true,
-          dateOfBirth: true,
-        },
-      },
-    },
-    orderBy: { createdAt: "desc" },
-  });
-  return rows.map(toRecord);
-}
-
 export async function approveKyc(
   kycId: string
 ): Promise<{ success: boolean; error?: string }> {

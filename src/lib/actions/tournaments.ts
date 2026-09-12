@@ -1,5 +1,6 @@
 "use server"
 
+import { actionErrorMessage } from "@/lib/errors"
 import { db } from "@/lib/db"
 import { requireAdmin } from "@/lib/auth/require-role"
 import { revalidatePath } from "next/cache"
@@ -190,7 +191,7 @@ export async function createTournament(
     revalidateTournaments()
     return { success: true, data: created }
   } catch (e) {
-    return { success: false, error: e instanceof Error ? e.message : "作成に失敗しました" }
+    return { success: false, error: actionErrorMessage("tournaments.createTournament", e, "作成に失敗しました", { allowPlainError: true }) }
   }
 }
 
@@ -208,7 +209,7 @@ export async function updateTournament(
     revalidateTournaments()
     return { success: true, data: undefined }
   } catch (e) {
-    return { success: false, error: e instanceof Error ? e.message : "更新に失敗しました" }
+    return { success: false, error: actionErrorMessage("tournaments.updateTournament", e, "更新に失敗しました", { allowPlainError: true }) }
   }
 }
 

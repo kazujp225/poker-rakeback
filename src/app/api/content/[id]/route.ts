@@ -22,7 +22,7 @@ export async function GET(
         ],
       },
     });
-    if (!row) return NextResponse.json(null, { status: 404 });
+    if (!row) return NextResponse.json({ error: "コンテンツが見つかりません" }, { status: 404 });
 
     const roomRows = row.targetRoomIds.length
       ? await db.pokerRoom.findMany({
@@ -67,7 +67,8 @@ export async function GET(
       status: "active" as const,
       createdAt: row.createdAt.toISOString(),
     });
-  } catch {
-    return NextResponse.json(null, { status: 500 });
+  } catch (error) {
+    console.error("[api/content/[id]]", error);
+    return NextResponse.json({ error: "コンテンツの取得に失敗しました" }, { status: 500 });
   }
 }

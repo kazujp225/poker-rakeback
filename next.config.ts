@@ -66,7 +66,15 @@ const nextConfig: NextConfig = {
     },
   },
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    return [
+      { source: "/:path*", headers: securityHeaders },
+      // 認証付き API の応答をブラウザ・共有キャッシュに残さない。
+      // 意図的にキャッシュさせる公開ルート（content/sections・content/image）は各ルートの指定に任せる。
+      {
+        source: "/api/:path((?!content/(?:sections|image|published)$).*)",
+        headers: [{ key: "Cache-Control", value: "private, no-store" }],
+      },
+    ];
   },
   serverExternalPackages: ["pg", "@prisma/client", ".prisma/client"],
 };

@@ -13,7 +13,7 @@ import { getPlayerBalance } from "./points";
 import { calculatePlayerBalance, lockPlayerBalance } from "@/lib/points/balance";
 import type { ActionResult } from "./types";
 import type { Prisma } from "@/generated/prisma/client";
-import { AppError, userFacingMessage } from "@/lib/errors";
+import { actionErrorMessage, AppError } from "@/lib/errors";
 import { assertPointBalanceRange } from "@/lib/points/balance-limits";
 import { dateKey, zonedMidnightUtc } from "@/lib/time/zoned-date";
 
@@ -420,7 +420,7 @@ export async function createPlayerPaymentCode(): Promise<
   } catch (error) {
     return {
       success: false,
-      error: userFacingMessage(error, "QRコードの発行に失敗しました"),
+      error: actionErrorMessage("point-payments.createPlayerPaymentCode", error, "QRコードの発行に失敗しました", { context: { playerId: user.id } }),
     };
   }
 }
@@ -467,7 +467,7 @@ export async function getMyPaymentCodeStatus(
   } catch (error) {
     return {
       success: false,
-      error: userFacingMessage(error, "QRコードを確認できません"),
+      error: actionErrorMessage("point-payments.getMyPaymentCodeStatus", error, "QRコードを確認できません"),
     };
   }
 }
@@ -503,7 +503,7 @@ export async function lookupPlayerPaymentCode(
   } catch (error) {
     return {
       success: false,
-      error: userFacingMessage(error, "プレイヤーを確認できませんでした"),
+      error: actionErrorMessage("point-payments.lookupPlayerPaymentCode", error, "プレイヤーを確認できませんでした"),
     };
   }
 }
@@ -761,7 +761,7 @@ export async function grantPointsFromPaymentCode(
   } catch (error) {
     return {
       success: false,
-      error: userFacingMessage(error, "ポイント付与に失敗しました"),
+      error: actionErrorMessage("point-payments.grantPointsFromPaymentCode", error, "ポイント付与に失敗しました"),
     };
   }
 }
@@ -1054,7 +1054,7 @@ export async function completePointPurchase(
   } catch (error) {
     return {
       success: false,
-      error: userFacingMessage(error, "決済に失敗しました"),
+      error: actionErrorMessage("point-payments.completePointPurchase", error, "決済に失敗しました"),
     };
   }
 }
@@ -1284,7 +1284,7 @@ export async function voidPointPurchase(
   } catch (error) {
     return {
       success: false,
-      error: userFacingMessage(error, "決済取消に失敗しました"),
+      error: actionErrorMessage("point-payments.voidPointPurchase", error, "決済取消に失敗しました", { context: { actorId: user.id } }),
     };
   }
 }
@@ -1312,7 +1312,7 @@ export async function getShopRecentPurchases() {
   } catch (error) {
     return {
       success: false as const,
-      error: userFacingMessage(error, "会計履歴を読み込めませんでした"),
+      error: actionErrorMessage("point-payments.getShopRecentPurchases", error, "会計履歴を読み込めませんでした"),
     };
   }
 }

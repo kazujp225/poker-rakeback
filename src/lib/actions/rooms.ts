@@ -49,7 +49,8 @@ async function loadRooms(where: { id?: string }) {
 export async function getPlayerHomeRooms(): Promise<PlayerHomeRoom[]> {
   try {
     return await loadRooms({})
-  } catch {
+  } catch (error) {
+    console.error("[rooms.getPlayerHomeRooms]", error)
     return []
   }
 }
@@ -59,7 +60,8 @@ export async function getPlayerHomeRoom(id: string): Promise<PlayerHomeRoom | nu
   try {
     const rooms = await loadRooms({ id })
     return rooms[0] ?? null
-  } catch {
+  } catch (error) {
+    console.error("[rooms.getPlayerHomeRoom]", { id, error })
     return null
   }
 }
