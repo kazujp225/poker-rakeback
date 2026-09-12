@@ -211,6 +211,7 @@ export default function AdminMovementsPage() {
                   ))}
                 </select>
               </label>
+              <div className="flex shrink-0 items-center gap-2">
               <Button
                 size="sm"
                 variant="secondary"
@@ -230,6 +231,7 @@ export default function AdminMovementsPage() {
               >
                 次へ
               </Button>
+              </div>
             </div>
           </div>
         </>

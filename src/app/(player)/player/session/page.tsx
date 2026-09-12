@@ -11,6 +11,7 @@ import {
 } from "@/lib/actions/sessions";
 import { INK, PINK, SURFACE_MUTED, headingEn, BORDER, DARK, ACCENT } from "@/lib/theme";
 import { LineContactCta } from "@/components/line-contact-cta";
+import { useI18n } from "@/lib/i18n";
 
 type ActiveSession = Awaited<ReturnType<typeof getActiveSession>>;
 type SessionHistory = Awaited<ReturnType<typeof getPlayerSessionHistory>>;
@@ -34,6 +35,7 @@ function formatMinutes(m: number) {
 }
 
 export default function SessionIndexPage() {
+  const { t } = useI18n();
   const { data: sessionData, status } = useSession();
   const playerId = sessionData?.user?.role === "player" ? sessionData.user.id : "";
   const [active, setActive] = useState<ActiveSession>(null);
@@ -106,7 +108,7 @@ export default function SessionIndexPage() {
           </div>
           <h2 className="text-[20px] font-bold mb-1">{active.room?.name}</h2>
           <p className="text-[14px] opacity-60 mb-4">
-            {active.currentRateLabel} ／ 席#{active.currentSeatNo}
+            {active.currentRateLabel} ／ {t("seat")}#{active.currentSeatNo}
           </p>
           <Link href="/player/session/active">
             <button

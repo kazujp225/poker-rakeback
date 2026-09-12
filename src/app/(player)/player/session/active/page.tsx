@@ -17,6 +17,7 @@ import { DARK, INK, PINK, SURFACE_MUTED, headingEn, BORDER, inputCls, TEXT_SECON
 import { toast } from "@/components/ui/toaster";
 import { ConfirmModal, Modal } from "@/components/ui/modal";
 import { ActivePromotionProgress } from "@/components/player/active-promotion-progress";
+import { useI18n } from "@/lib/i18n";
 
 type ActiveSession = NonNullable<Awaited<ReturnType<typeof getActiveSessionWithDetails>>>;
 type Table = Awaited<ReturnType<typeof getTablesForRoom>>[number];
@@ -107,6 +108,7 @@ function computePlayMs(events: ActiveSession["events"], now: number): { playMs: 
 }
 
 export default function ActiveSessionPage() {
+  const { t } = useI18n();
   const router = useRouter();
   const { data: sessionData, status } = useSession();
   const [session, setSession] = useState<ActiveSession | null>(null);
@@ -418,7 +420,7 @@ export default function ActiveSessionPage() {
                   <span className="text-[13px] font-bold">{labelOf(e.eventType)}</span>
                 </div>
                 <span className="text-[12px] text-[color:var(--ink-3)]">
-                  {e.rateLabel ? `${e.rateLabel} ／ 席#${e.seatNo ?? "-"}` : e.seatNo ? `席#${e.seatNo}` : ""}
+                  {e.rateLabel ? `${e.rateLabel} ／ ${t("seat")}#${e.seatNo ?? "-"}` : e.seatNo ? `${t("seat")}#${e.seatNo}` : ""}
                 </span>
               </div>
             ))}

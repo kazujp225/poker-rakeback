@@ -320,11 +320,11 @@ export default function ShopProductsPage() {
                         </p>
                       )}
                     </div>
-                    <div className="shrink-0 text-right">
-                      <div className="text-[22px] font-black tabular-nums text-[color:var(--ink)]">
+                    <div className="shrink-0 whitespace-nowrap text-right">
+                      <span className="text-[22px] font-black tabular-nums text-[color:var(--ink)]">
                         {product.pricePoints.toLocaleString()}
-                      </div>
-                      <div className="text-[11px] font-bold text-[color:var(--ink-3)]">pt</div>
+                      </span>
+                      <span className="ml-0.5 text-[11px] font-bold text-[color:var(--ink-3)]">pt</span>
                     </div>
                   </div>
 

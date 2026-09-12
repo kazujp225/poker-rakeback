@@ -10,6 +10,7 @@ import { ConfirmModal } from "@/components/ui/modal";
 import { PageContainer, PageHeader } from "@/components/ui/page";
 import { StatusTag, type StatusTone } from "@/components/ui/status-tag";
 import { toast } from "@/components/ui/toaster";
+import { useI18n } from "@/lib/i18n";
 
 type PlayerDetail = {
   id: string;
@@ -156,10 +157,14 @@ const ledgerStatus: Record<string, { label: string; tone: StatusTone }> = {
 };
 
 function LedgerRows({ items, history = false }: { items: PointLedgerItem[]; history?: boolean }) {
+  const { locale } = useI18n();
   return (
     <div className="space-y-2">
       {items.map((item) => {
-        const status = ledgerStatus[item.status] ?? { label: item.status, tone: "neutral" as const };
+        // 「却下」は却下ボタンと共有の辞書語で英語が動詞 "Reject" になるため、状態表示だけ形容詞にする。
+        const status = item.status === "rejected" && locale === "en"
+          ? { label: "Rejected", tone: "neutral" as const }
+          : ledgerStatus[item.status] ?? { label: item.status, tone: "neutral" as const };
         return (
           <div key={item.id} className="grid min-w-0 grid-cols-1 gap-2 rounded-[4px] border border-[color:var(--line)] px-3.5 py-2.5 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-3">
             <div className="min-w-0 break-words">

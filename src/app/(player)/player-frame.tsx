@@ -142,7 +142,7 @@ export function PlayerFrame({ children }: { children: React.ReactNode }) {
               </span>
               <span>{formatElapsed(activeSession.startedAt, now)}</span>
               <span className="max-w-[45%] truncate opacity-60">
-                {activeSession.room?.name} / 席#{activeSession.currentSeatNo ?? "-"}
+                {activeSession.room?.name} / {t("seat")}#{activeSession.currentSeatNo ?? "-"}
               </span>
             </Link>
           )}
@@ -165,7 +165,7 @@ export function PlayerFrame({ children }: { children: React.ReactNode }) {
             <button
               type="button"
               onClick={signOut}
-              className="rounded-full border px-3 py-1.5 text-[10px] font-black tracking-[0.08em] hover:bg-[color:rgba(var(--overlay-rgb),0.06)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--accent)]"
+              className="rounded-full border px-2 py-1.5 text-[10px] font-black tracking-normal min-[360px]:px-3 min-[360px]:tracking-[0.08em] hover:bg-[color:rgba(var(--overlay-rgb),0.06)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--accent)]"
               style={{ borderColor: "rgba(var(--overlay-rgb),0.18)", color: INK }}
             >
               {t("logout")}
@@ -173,7 +173,7 @@ export function PlayerFrame({ children }: { children: React.ReactNode }) {
           ) : (
             <Link
               href="/login"
-              className="rounded-full border px-3 py-1 text-[10px] font-black tracking-[0.08em]"
+              className="rounded-full border px-2 py-1 text-[10px] font-black tracking-normal min-[360px]:px-3 min-[360px]:tracking-[0.08em]"
               style={{ borderColor: BORDER, color: INK }}
             >
               {t("login")}

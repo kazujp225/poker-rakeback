@@ -4,7 +4,7 @@ import { Children, cloneElement, forwardRef, isValidElement, useId, type ReactEl
 import { cn } from "@/lib/cn";
 
 const inputBase =
-  "w-full h-11 px-3 text-[16px] text-[color:var(--ink-1)] placeholder-[#8c8989] bg-[color:var(--surface-4)] rounded-[8px] border border-[color:var(--surface-5)] focus:outline-none focus:border-[color:var(--accent)] focus:ring-1 focus:ring-[color:var(--accent)] disabled:bg-[color:var(--surface-5)] disabled:cursor-not-allowed";
+  "w-full h-11 px-3 text-ellipsis text-[16px] text-[color:var(--ink-1)] placeholder-[#8c8989] bg-[color:var(--surface-4)] rounded-[8px] border border-[color:var(--surface-5)] focus:outline-none focus:border-[color:var(--accent)] focus:ring-1 focus:ring-[color:var(--accent)] disabled:bg-[color:var(--surface-5)] disabled:cursor-not-allowed";
 
 export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(
   function Input({ className, ...props }, ref) {

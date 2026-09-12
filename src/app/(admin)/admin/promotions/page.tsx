@@ -219,7 +219,7 @@ export default function AdminPromotionsPage() {
     <PageContainer>
       <PageHeader
         title="プロモ・広告コンテンツ"
-        description="自社プロモーションと広告枠を1画面で管理します（kindで区別）"
+        description="自社プロモーションと広告枠を1画面で管理します（種別で区別）"
         actions={
           <div className="flex gap-2">
             <Button
@@ -251,7 +251,7 @@ export default function AdminPromotionsPage() {
       <div
         className="mb-4 rounded-[3px] border border-[#F59E0B] bg-[#2A2415] px-4 py-3"
       >
-        <p className="text-[13px] font-bold text-[#FDE68A]">
+        <p className="text-phrase text-[13px] font-bold text-[#FDE68A]">
           ここでの追加・編集・アーカイブは、あなたのブラウザにのみ保存され、サイトには公開されません。
         </p>
         <p className="mt-1 text-[12px] text-[#D1D5DB]">
@@ -262,7 +262,7 @@ export default function AdminPromotionsPage() {
       <DataTable paginated stickyActions>
         <THead>
           <TR>
-            <TH className="w-12 text-right">順</TH>
+            <TH className="w-12 text-right" style={{ whiteSpace: "nowrap", overflowWrap: "normal" }}>順</TH>
             <TH>種別</TH>
             <TH>タイトル</TH>
             <TH>配置</TH>

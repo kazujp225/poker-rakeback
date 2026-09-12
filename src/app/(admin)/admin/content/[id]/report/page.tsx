@@ -295,12 +295,12 @@ export default function PromoReportPage({ params }: { params: Promise<{ id: stri
     <PageContainer>
       <div className="flex flex-col md:flex-row justify-between md:items-center gap-4 mb-6">
         <PageHeader
-          title={`${promo.title} - 稼働レポート`}
+          title={<>{promo.title}{" - 稼働レポート"}</>}
           description="プロモごとの稼働詳細と集計結果を表示します。"
         />
         <div className="flex flex-wrap items-center gap-2">
           {/* 表示モード切り替えトグル（ダーク背景テーマ調） */}
-          <div className="flex bg-[color:var(--surface-1)] rounded-md p-1 border border-[color:rgba(var(--overlay-rgb),0.1)] shadow-inner">
+          <div className="flex flex-wrap bg-[color:var(--surface-1)] rounded-md p-1 border border-[color:rgba(var(--overlay-rgb),0.1)] shadow-inner">
             <button
               aria-pressed={viewMode === "standard"}
               onClick={() => handleViewModeChange("standard")}
@@ -383,7 +383,7 @@ export default function PromoReportPage({ params }: { params: Promise<{ id: stri
             <h3 className="text-[13px] font-bold text-[color:var(--ink-1)] border-l-2 border-[#ff007f] pl-2 flex items-center justify-between">
               <span>稼働詳細一覧</span>
               <span className="text-[10px] text-[color:var(--ink-3)] font-normal font-mono">
-                件数: {filteredRecords.length} 件
+                {`件数: ${filteredRecords.length} 件`}
               </span>
             </h3>
             <div className="overflow-x-auto">

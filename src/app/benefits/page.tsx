@@ -28,7 +28,7 @@ export default async function BenefitsPage() {
       <SiteHeader />
       <main className="mx-auto max-w-7xl px-4 py-12 sm:px-6">
         <p className="text-[10px] font-black tracking-[0.18em] text-[color:var(--accent-ink)]">MEMBER BENEFITS</p>
-        <h1 className="mt-1 text-[26px] font-black text-[color:var(--ink)] sm:text-[32px]">Poker Banana会員限定特典</h1>
+        <h1 className="mt-1 text-[26px] font-black text-[color:var(--ink)] sm:text-[32px]">Poker&nbsp;Banana&#8203;会員限定特典</h1>
         <p className="mt-2 max-w-3xl text-[13px] leading-6 text-[color:var(--ink-3)]">
           特典を受けるには、プレイ前に本サイトからのお申込みが必要です。
         </p>

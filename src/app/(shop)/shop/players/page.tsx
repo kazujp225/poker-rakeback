@@ -48,6 +48,10 @@ type PlayerRow = {
   lastActiveAt: string | null;
 };
 
+// ponytail: 最大 20×100 人まで順に取得。超える店舗が出たらサーバー側検索＋「もっと見る」へ移す。
+const SHOP_LIST_PAGE_SIZE = 100;
+const SHOP_LIST_MAX_PAGES = 20;
+
 export default function ShopPlayersPage() {
   const { state } = useMockStore();
   const auth = state.auth;
@@ -68,19 +72,35 @@ export default function ShopPlayersPage() {
   const fetchData = useCallback(() => {
     setLoading(true);
     setLoadError(null);
-    fetchJson<{
+    type ShopListPage = {
       room?: { id: string; name: string; countryId: string };
       players?: typeof dbPlayers;
       availabilities?: typeof availabilities;
       playerCards?: typeof playerCards;
-    }>(
-      "/api/players/shop-list",
-    )
-      .then((data) => {
-        if (data?.room) setShopRoom(data.room);
-        if (data?.players) setDbPlayers(data.players);
-        if (data?.availabilities) setAvailabilities(data.availabilities);
-        if (data?.playerCards) setPlayerCards(data.playerCards);
+      nextCursor?: string | null;
+    };
+    // 画面側で検索・絞り込みするため、cursor で全ページを順に取得する。
+    const loadAllPages = async () => {
+      const pages: ShopListPage[] = [];
+      let cursor: string | null = null;
+      for (let i = 0; i < SHOP_LIST_MAX_PAGES; i++) {
+        const params = new URLSearchParams({ pageSize: String(SHOP_LIST_PAGE_SIZE) });
+        if (cursor) params.set("cursor", cursor);
+        const page: ShopListPage = await fetchJson<ShopListPage>(`/api/players/shop-list?${params}`);
+        pages.push(page);
+        cursor = page?.nextCursor ?? null;
+        if (!cursor) break;
+      }
+      if (cursor) console.warn(`[shop/players] ${SHOP_LIST_MAX_PAGES * SHOP_LIST_PAGE_SIZE}人を超えるため先頭分のみ表示しています`);
+      return pages;
+    };
+    loadAllPages()
+      .then((pages) => {
+        const room = pages[0]?.room;
+        if (room) setShopRoom(room);
+        setDbPlayers(pages.flatMap((page) => page?.players ?? []));
+        setAvailabilities(pages.flatMap((page) => page?.availabilities ?? []));
+        setPlayerCards(pages.flatMap((page) => page?.playerCards ?? []));
       })
       .catch((error: unknown) => {
         setLoadError(error instanceof Error ? error.message : "読み込みに失敗しました");

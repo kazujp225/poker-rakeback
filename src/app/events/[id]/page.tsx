@@ -76,7 +76,7 @@ export default async function TournamentDetailPage({
             href={item.detailUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="mt-8 inline-flex min-h-12 items-center justify-center rounded-full border px-7 text-[13px] font-black text-[color:var(--ink)] transition-colors hover:bg-[color:rgba(var(--overlay-rgb),0.05)]"
+            className="mt-8 flex min-h-12 w-full items-center justify-center whitespace-nowrap rounded-full border px-7 sm:inline-flex sm:w-auto text-[13px] font-black text-[color:var(--ink)] transition-colors hover:bg-[color:rgba(var(--overlay-rgb),0.05)]"
             style={{ borderColor: "rgba(250,204,21,0.45)" }}
           >
             公式サイトを見る ↗

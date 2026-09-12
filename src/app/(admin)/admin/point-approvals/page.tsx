@@ -488,8 +488,7 @@ export default function AdminPointApprovalsPage() {
               aria-live="polite"
               aria-atomic="true"
             >
-              {(pageData.page - 1) * pageData.pageSize + 1}〜
-              {Math.min(pageData.page * pageData.pageSize, pageData.total)} / {pageData.total}件
+              {`${(pageData.page - 1) * pageData.pageSize + 1}〜${Math.min(pageData.page * pageData.pageSize, pageData.total)} / ${pageData.total}件`}
             </span>
             <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
               <label className="flex shrink-0 items-center gap-2 whitespace-nowrap">
@@ -505,10 +504,12 @@ export default function AdminPointApprovalsPage() {
                   className="h-11 rounded-[2px] border border-[color:var(--surface-5)] bg-[color:var(--surface-3)] px-2 text-[12px] text-[color:var(--ink-1)]"
                 >
                   {([10, 25, 50, 100] as AdminPointPageSize[]).map((size) => (
-                    <option key={size} value={size}>{size}件</option>
+                    <option key={size} value={size}>{`${size}件`}</option>
                   ))}
                 </select>
               </label>
+              {/* 前へ/位置/次へ は1つの塊として折り返す（「次へ」だけ取り残されないように）。 */}
+              <div className="flex shrink-0 items-center gap-2">
               <Button
                 size="sm"
                 className="min-h-11"
@@ -536,6 +537,7 @@ export default function AdminPointApprovalsPage() {
               >
                 次へ
               </Button>
+              </div>
             </div>
           </div>
           )}

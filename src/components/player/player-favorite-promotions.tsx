@@ -63,7 +63,7 @@ export function PlayerFavoritePromotions() {
             気になる特典を保存して、あとで申し込めます。
           </p>
         </div>
-        <Link href="/player/home" className="text-[12px] font-black" style={{ color: PINK }}>
+        <Link href="/player/home" className="inline-flex min-h-11 items-center text-[12px] font-black" style={{ color: PINK }}>
           特典を探す
         </Link>
       </div>

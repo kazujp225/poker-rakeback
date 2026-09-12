@@ -45,7 +45,7 @@ export function LanguageMenu({ align = "end" }: { align?: "start" | "end" }) {
         <div
           ref={menuRef}
           role="menu"
-          className={`absolute top-[calc(100%+8px)] z-50 w-40 overflow-hidden rounded-[6px] border py-1 shadow-xl ${
+          className={`absolute top-[calc(100%+8px)] z-50 w-44 overflow-hidden rounded-[6px] border py-1 shadow-xl ${
             align === "start" ? "left-0" : "right-0"
           }`}
           style={{ borderColor: BORDER, background: "var(--pb-color-language-panel, var(--surface-2))", maxWidth: "calc(100vw - 16px)", ...menuStyle }}

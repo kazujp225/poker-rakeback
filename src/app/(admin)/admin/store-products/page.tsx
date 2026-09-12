@@ -82,7 +82,7 @@ export default function AdminStoreProductsPage() {
                   {group.roomName}
                 </h2>
                 <span className="text-[11px] text-[color:var(--ink-4)]">
-                  {group.products.length}商品
+                  {`${group.products.length}商品`}
                 </span>
               </div>
               <div className="grid gap-3 sm:grid-cols-2">

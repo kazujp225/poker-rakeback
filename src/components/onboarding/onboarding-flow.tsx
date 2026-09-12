@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { useI18n } from "@/lib/i18n";
 import { BrandLogo } from "@/components/brand-logo";
 import { useRouter } from "next/navigation";
 import { useMockStore } from "@/lib/mock-store/provider";
@@ -718,7 +719,10 @@ function PointRedemptionDemo() {
 /* ─────────────────────────────────────────────────────────────
  * MAIN ONBOARDING FLOW COMPONENT
  * ───────────────────────────────────────────────────────────── */
+const ONBOARDING_LANGUAGES = [["zh", "中文"], ["en", "English"], ["ja", "日本語"], ["ko", "한국어"]] as const;
+
 export function OnboardingFlow() {
+  const { locale } = useI18n();
   const router = useRouter();
   const { state, setState } = useMockStore();
   const [step, setStep] = useState<number>(1);
@@ -825,7 +829,7 @@ export function OnboardingFlow() {
             </div>
 
             <div className="space-y-4">
-              <h1 className="text-2xl sm:text-3xl font-black leading-snug tracking-tight text-white">
+              <h1 className="text-[clamp(18px,6.4vw,24px)] sm:text-3xl font-black leading-snug tracking-tight text-white">
                 プレイヤーのために作られた
                 <br />
                 トーナメントプラットフォーム
@@ -848,14 +852,14 @@ export function OnboardingFlow() {
               </div>
             </div>
 
-            <div className="text-xs text-[#9CA3AF] space-x-2 font-bold">
-              <span>中文</span>
-              <span>|</span>
-              <span>English</span>
-              <span>|</span>
-              <span className="text-yellow-400 font-black">日本語</span>
-              <span>|</span>
-              <span>한국어</span>
+            {/* 言語名はネイティブ表記のまま出し、現在の表示言語だけ強調する（繁体字も「中文」扱い）。 */}
+            <div className="text-xs text-[#9CA3AF] space-x-2 font-bold" data-no-translate>
+              {ONBOARDING_LANGUAGES.flatMap(([code, label], index) => [
+                index > 0 ? <span key={`sep-${code}`}>|</span> : null,
+                <span key={code} className={code === (locale === "hk" ? "zh" : locale) ? "text-yellow-400 font-black" : undefined}>
+                  {label}
+                </span>,
+              ])}
             </div>
 
             <button

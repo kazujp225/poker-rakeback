@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Fragment, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { PlayerCardsCard } from "../_components/player-cards-card";
 import { KycCard } from "../_components/kyc-card";
 import { toast } from "@/components/ui/toaster";
@@ -161,10 +161,10 @@ export default function RegistrationInfoPage() {
         </p>
         <div className="flex items-center gap-2 flex-wrap">
           {steps.map((step, index) => (
-            <Fragment key={step.label}>
+            <span key={step.label} className="inline-flex items-center gap-2">
               {index > 0 && <span className="text-[12px] opacity-30">&rarr;</span>}
               <StepBadge label={step.label} active={step.active} done={step.done} />
-            </Fragment>
+            </span>
           ))}
         </div>
       </div>
@@ -364,7 +364,7 @@ export default function RegistrationInfoPage() {
             setPasswordSaving(false);
             if (!result.success) {
               setPasswordErrors(result.fieldErrors ?? {});
-              toast(result.error, "danger");
+              toast(Object.values(result.fieldErrors ?? {}).flat().find(Boolean) ?? result.error, "danger");
               return;
             }
             setPasswordValues({
@@ -380,7 +380,7 @@ export default function RegistrationInfoPage() {
             ["newPassword", "新しいパスワード（6文字以上）", "new-password"],
             ["newPasswordConfirmation", "新しいパスワード（確認）", "new-password"],
           ].map(([key, label, autoComplete]) => (
-            <div key={key}>
+            <div key={key} className={key === "currentPassword" ? "md:col-span-2" : undefined}>
               <label htmlFor={key} className="mb-2 block text-[10px] font-black tracking-[0.12em]" style={{ color: PINK }}>
                 {label}
               </label>

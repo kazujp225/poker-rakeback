@@ -5,12 +5,14 @@ import { getActiveSessionWithDetails } from "@/lib/actions/sessions";
 import { getPlayerPointsSummary } from "@/lib/actions/points";
 import { SessionControls } from "./session-controls";
 import { INK, PINK, SURFACE_MUTED, BORDER, headingEn, DARK, ACCENT } from "@/lib/theme";
+import { useI18n } from "@/lib/i18n";
 
 // Prismaの戻り値の型を簡略化して定義するか、Anyで受ける
 type SessionDetails = any;
 type PointsSummary = any;
 
 export function PlayerDashboard({ playerId }: { playerId: string }) {
+  const { t } = useI18n();
   const [session, setSession] = useState<SessionDetails | null>(null);
   const [points, setPoints] = useState<PointsSummary | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -182,7 +184,7 @@ export function PlayerDashboard({ playerId }: { playerId: string }) {
           <div className="mb-6">
             <h3 className="text-[20px] font-bold mb-1">{session.room?.name || "店舗名"}</h3>
             <p className="text-[14px] opacity-60 mb-4">
-              {session.currentRateLabel} ／ 席#{session.currentSeatNo}
+              {session.currentRateLabel} ／ {t("seat")}#{session.currentSeatNo}
             </p>
             <div className="text-center py-4 bg-black/20 rounded-[4px]">
               <p className="text-[10px] font-black tracking-[0.18em] mb-1" style={{ color: PINK }}>PLAY TIME</p>

@@ -58,14 +58,14 @@ const ADMIN_NAVIGATION = [
 
 export function AdminFrame({ children }: { children: React.ReactNode }) {
   const { user, isAuthenticated, isLoading, signOut } = useAuth();
-  const { locale, t } = useI18n();
+  const { t } = useI18n();
   const [mounted, setMounted] = useState(false);
   const tabs = [
-    { href: "/admin/dashboard", label: t("dashboard"), labelEn: locale === "en" ? "DASH" : t("dashboard") },
-    { href: "/admin/promo-applications", label: t("promo_verification"), labelEn: locale === "en" ? "PROMO" : t("promo_verification") },
-    { href: "/admin/point-approvals", label: t("points"), labelEn: locale === "en" ? "POINT" : t("points") },
-    { href: "/admin/content", label: t("content"), labelEn: locale === "en" ? "CONTENT" : t("content") },
-    { href: "/admin/more", label: t("more"), labelEn: locale === "en" ? "MORE" : t("more") },
+    { href: "/admin/dashboard", label: t("dashboard") },
+    { href: "/admin/promo-applications", label: t("promo_verification") },
+    { href: "/admin/point-approvals", label: t("points") },
+    { href: "/admin/content", label: t("content") },
+    { href: "/admin/more", label: t("more") },
   ] as const;
 
   useEffect(() => {

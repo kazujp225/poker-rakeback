@@ -23,7 +23,8 @@ function escapeRegExp(value: string): string {
 }
 
 function normalizeLookupValue(value: string): string {
-  return value.replace(/\s+/g, " ").trim();
+  // U+200B は見出しの改行位置指定（例: 「Poker Banana​会員限定特典」）なので辞書照合では無視する。
+  return value.replace(/\u200b/g, "").replace(/\s+/g, " ").trim();
 }
 
 function translatedValue(locale: Locale, value: string, matched: boolean): string {
@@ -94,7 +95,8 @@ export function compileTranslator(locale: Locale, generated: TranslationMap, tru
     const lookupCore = normalizeLookupValue(core);
 
     const direct = exact.get(lookupCore);
-    if (direct !== undefined) return translatedValue(locale, `${leading}${direct}${trailing}`, true);
+    // 訳が原文と同じ（ja 表示など）なら原文をそのまま返し、&nbsp; 等の意図した空白を辞書の通常スペースで潰さない。
+    if (direct !== undefined) return translatedValue(locale, direct === lookupCore ? value : `${leading}${direct}${trailing}`, true);
 
     const grant = lookupCore.match(/^(.+?)さんへ(\d[\d,]*(?:\.\d+)?)ptを付与しました$/);
     if (grant && locale !== "ja") {
@@ -129,6 +131,9 @@ export function GlobalI18nBridge({ locale, trustedValues, children }: { locale: 
   const textApplied = useRef(new WeakMap<Text, string>());
   const attributeSources = useRef(new WeakMap<Element, Map<string, string>>());
   const attributeApplied = useRef(new WeakMap<Element, Map<string, string>>());
+  // document.title は Next が差し替えるため、原文（ja）と直近に適用した訳を保持して自己更新ループを防ぐ。
+  const titleSource = useRef<string | null>(null);
+  const titleApplied = useRef<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -149,7 +154,18 @@ export function GlobalI18nBridge({ locale, trustedValues, children }: { locale: 
       if (cancelled) return;
       const translate = compileTranslator(locale, generated, trustedValues);
 
+      const syncTitle = () => {
+        const current = document.title;
+        if (current !== titleApplied.current) titleSource.current = current;
+        const source = titleSource.current ?? current;
+        const next = locale === "ja" ? source : translate(source);
+        titleApplied.current = next;
+        if (current !== next) document.title = next;
+      };
+
       const translateTextNode = (node: Text) => {
+        // <title> は syncTitle が一元管理する（ノード単位の訳と二重に適用しない）。
+        if (node.parentElement?.tagName === "TITLE") return;
         const current = node.data;
         const lastApplied = textApplied.current.get(node);
         let source = textSources.current.get(node);
@@ -229,6 +245,7 @@ export function GlobalI18nBridge({ locale, trustedValues, children }: { locale: 
       };
 
       translateTree(document.documentElement);
+      syncTitle();
 
       observer = new MutationObserver((records) => {
         for (const record of records) {
@@ -244,6 +261,7 @@ export function GlobalI18nBridge({ locale, trustedValues, children }: { locale: 
           }
           for (const node of record.addedNodes) translateTree(node);
         }
+        syncTitle();
       });
       observer.observe(document.documentElement, {
         subtree: true,
