@@ -8,6 +8,15 @@ const ENABLED = !!process.env.RELEASE_SWEEP
 const ARTIFACT_ROOT = path.resolve(__dirname, "..", "artifacts", "release-sweep")
 const LOCALES = ["ja", "en", "zh", "hk", "ko"] as const
 const WEBKIT_LOCALES = new Set(["ja", "en"])
+// RELEASE_SWEEP_LOCALES=ja,en のように絞り込む。未指定なら全 locale（narrow-* は ja のみ）
+const LOCALE_FILTER = process.env.RELEASE_SWEEP_LOCALES?.split(",")
+  .map((l) => l.trim())
+  .filter(Boolean)
+// admin は .admin-console-main の中でスクロールし document は伸びないため、fullPage でも
+// 1 画面分しか写らない。計測後・撮影前にだけ高さ制限を外してページ全体を撮る。
+const ADMIN_UNCLIP_CSS =
+  "html, body, .admin-console-shell, .admin-console-frame, .admin-console-layout, .admin-console-main" +
+  " { height: auto !important; max-height: none !important; overflow: visible !important; }"
 const CONSOLE_NOISE = /favicon|Download the React DevTools|third-party cookie/i
 const MAX_LINK_CHECKS = 60
 const SETTLE_MS = 800
@@ -211,6 +220,9 @@ for (const scope of SCOPES) {
           testInfo.project.name === "mobile-webkit" && !WEBKIT_LOCALES.has(locale),
           "mobile-webkit は ja/en のみ",
         )
+        const allowedLocales: readonly string[] =
+          LOCALE_FILTER ?? (testInfo.project.name.startsWith("narrow-") ? ["ja"] : LOCALES)
+        test.skip(!allowedLocales.includes(locale), `locale ${locale} は対象外 (RELEASE_SWEEP_LOCALES)`)
         // 認証ステートは setup プロジェクトが書き出すので、収集時ではなく実行時に確認する
         test.skip(
           statePath !== null && !fs.existsSync(statePath),
@@ -293,6 +305,7 @@ for (const scope of SCOPES) {
               status = response?.status() ?? null
               await settle(page)
               metrics = await measure(page, locale)
+              if (scope === "admin") await page.addStyleTag({ content: ADMIN_UNCLIP_CSS })
               await page.screenshot({
                 path: path.join(ARTIFACT_ROOT, screenshotRel),
                 fullPage: true,

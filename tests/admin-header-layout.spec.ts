@@ -44,6 +44,11 @@ test('@smoke 管理者ヘッダーは全言語で重ならず各操作を実行�
           expect(overlapWidth > 0.5 && overlapHeight > 0.5, `${width}px ${locale}: ${control.name} / ${other.name}`).toBe(false)
         }
       }
+      // 下部タブのラベルは省略記号なしで全文表示（JA「ダッシュボード」が 320/360px で「ダッシュ…」になっていた）。
+      const clippedTabs = await page.locator('.admin-console-bottom-nav-label').evaluateAll(nodes => nodes
+        .filter(node => node.getBoundingClientRect().width > 0 && node.scrollWidth > node.clientWidth + 1)
+        .map(node => node.textContent?.trim()))
+      expect(clippedTabs, `${width}px ${locale}: truncated bottom tabs`).toEqual([])
       if (locale === 'ja') await header.screenshot({ path: testInfo.outputPath(`header-${width}.png`) })
     }
   }

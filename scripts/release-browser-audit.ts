@@ -107,8 +107,8 @@ async function main() {
           const password = process.env[`RELEASE_${role.toUpperCase()}_PASSWORD`]
           if (!email || !password) throw new Error(`Missing ${role} credentials`)
           await page.goto('/login', { waitUntil: 'domcontentloaded', timeout: 60000 })
-          await page.getByLabel(/メールアドレス|email/i).fill(email)
-          await page.getByLabel(/パスワード|password/i).fill(password)
+          await page.locator("#login-email").fill(email)
+          await page.locator("#login-password").fill(password)
           await page.getByRole('button', { name: /^(ログイン|log in)$/i }).click()
           await page.waitForURL(new RegExp(`/${role}/(?:dashboard|home)`), { waitUntil: 'domcontentloaded', timeout: 30000 })
         }

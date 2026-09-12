@@ -4,8 +4,8 @@ test.setTimeout(90_000);
 
 async function login(page: Page, email: string, landingPath: string) {
   await page.goto(`/login?callbackUrl=${encodeURIComponent(landingPath)}`);
-  await page.getByLabel(/メールアドレス|email/i).fill(email);
-  await page.getByLabel(/パスワード|password/i).fill("password123");
+  await page.locator("#login-email").fill(email);
+  await page.locator("#login-password").fill("password123");
   await page.getByRole("button", { name: /^(ログイン|log in)$/i }).click();
   await page.waitForURL((url) => url.pathname === landingPath, { timeout: 60_000 });
 }

@@ -27,7 +27,7 @@ test('@smoke ポイント画面の総残高・内訳・有効期限が実台帳�
   const normal = page.getByText('通常',{exact:true}).locator('..')
   const promo = page.getByText('特典',{exact:true}).locator('..')
   const expiry = new Date(later.getTime()+9*3600_000).toISOString().slice(0,16).replaceAll('-','/').replace('T',' ')
-  await expect(total.locator('p').nth(2)).toHaveText('50pt')
+  await expect(total.getByText('50pt',{exact:true})).toBeVisible()
   await expect(normal.locator('p.tabular-nums')).toHaveText('0pt')
   await expect(promo.locator('p.tabular-nums')).toHaveText('50pt')
   await expect(total.getByText(`有効期限: ${expiry}`,{exact:true})).toBeVisible()

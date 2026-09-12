@@ -27,6 +27,11 @@ for (const role of ['shop', 'player'] as const) {
         await selectLocale(locale)
         const brand = header.getByRole('link').first()
         expect(await brand.evaluate(node => node.scrollWidth <= node.clientWidth + 1), `${role} ${width}px ${locale}: brand text spills into controls`).toBe(true)
+        // 省略記号（…）で逃げずにブランド行・下部タブのラベルが全文読めること。
+        const clipped = await page.evaluate(() => [...document.querySelectorAll('header a:first-child div, [data-app-bottom-bar] nav a span')]
+          .filter(node => node.getBoundingClientRect().width > 0 && node.scrollWidth > node.clientWidth + 1)
+          .map(node => node.textContent?.trim()))
+        expect(clipped, `${role} ${width}px ${locale}: truncated labels`).toEqual([])
         const controls = await header.locator('a, button').evaluateAll(nodes => nodes
           .filter(node => node.getBoundingClientRect().width > 0)
           .map(node => {

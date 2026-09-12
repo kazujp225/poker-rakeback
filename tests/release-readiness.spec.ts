@@ -124,7 +124,7 @@ for (const mode of ['light', 'dark'] as const) {
     } finally {
       releaseScripts()
     }
-    await expect(page.getByRole('button', { name: '配色を選択', includeHidden: true }).first().locator('span')).not.toHaveText('◐')
+    await expect(page.getByRole('button', { name: '配色を選択', includeHidden: true }).first().locator('[data-theme-icon]')).not.toHaveAttribute('data-theme-icon', 'system')
     const faq = page.getByRole('button', { name: 'ニュースや大会情報は登録せずに閲覧できますか？' })
     await faq.click()
     await expect(faq).toHaveAttribute('aria-expanded', 'true')
