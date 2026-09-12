@@ -148,6 +148,9 @@ export default function ShopDashboardPage() {
   const [now, setNow] = useState(Date.now());
   const [isPending, startTransition] = useTransition();
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  // 座席表の世代。操作・再取得のたびに進め、開始後に世代が進んだポーリング結果は捨てる。
+  const floorGenerationRef = useRef(0);
+  const actionPendingRef = useRef(false);
 
   const roomId = sessionData?.user?.scopeId ?? "";
 
@@ -161,6 +164,7 @@ export default function ShopDashboardPage() {
   // 再生成され、自動更新が実質起きなくなる。初期選択は別 effect に切り出す。
   const fetchFloor = useCallback(async (): Promise<boolean> => {
     if (!roomId) return false;
+    floorGenerationRef.current += 1;
     try {
       const data = await getRoomFloorStatus(roomId);
       setTables(data);
@@ -192,25 +196,49 @@ export default function ShopDashboardPage() {
     fetchFloor();
   }, [status, roomId]);
 
-  // 30秒ポーリング
+  // 30秒ポーリング。Server Action はクライアントで直列実行され、実行中のポーリングが
+  // 操作ボタンの送信を待たせるため、ポーリングだけは GET API で取得する。非表示タブでは止める。
   useEffect(() => {
     if (!roomId) return;
-    pollRef.current = setInterval(fetchFloor, 30000);
+    const poll = async () => {
+      if (document.hidden || actionPendingRef.current) return;
+      const generation = floorGenerationRef.current;
+      try {
+        const response = await fetch("/api/shop/floor-status", { cache: "no-store" });
+        if (!response.ok) return;
+        const body = (await response.json()) as {
+          tables: Awaited<ReturnType<typeof getRoomFloorStatus>>;
+        };
+        // 取得中に操作や再取得が走った場合、この応答は操作前の状態かもしれないので捨てる。
+        if (generation !== floorGenerationRef.current) return;
+        setTables(body.tables);
+      } catch {
+        // 取得失敗時は現在の表示を維持し、次回のポーリングで再取得する。
+      }
+    };
+    pollRef.current = setInterval(poll, 30000);
     return () => { if (pollRef.current) clearInterval(pollRef.current); };
-  }, [roomId, fetchFloor]);
+  }, [roomId]);
 
   // ─── 操作ハンドラ ──────────────────────────────────────────────────────────
 
   async function handleAction(action: () => Promise<{ success: boolean; error?: string }>) {
+    actionPendingRef.current = true;
+    floorGenerationRef.current += 1;
     startTransition(async () => {
-      const result = await action();
-      if (result.success) {
-        await fetchFloor();
-        setPicked(null);
-        setTransferOpen(false);
-        setEndOpen(false);
-      } else {
-        toast(result.error ?? t("operation_failed"), "danger");
+      try {
+        const result = await action();
+        floorGenerationRef.current += 1;
+        if (result.success) {
+          await fetchFloor();
+          setPicked(null);
+          setTransferOpen(false);
+          setEndOpen(false);
+        } else {
+          toast(result.error ?? t("operation_failed"), "danger");
+        }
+      } finally {
+        actionPendingRef.current = false;
       }
     });
   }

@@ -10,6 +10,15 @@ import { getActiveSession } from "@/lib/actions/sessions";
 
 type ActiveSession = Awaited<ReturnType<typeof getActiveSession>>;
 
+// ponytail: JSON 経由のため Date 項目は ISO 文字列で届く。フレームが日時として読むのは
+// startedAt だけで、formatElapsed は文字列も受ける。日時を増やすときは変換を足すこと。
+async function fetchActiveSessionForPoll(): Promise<ActiveSession> {
+  const response = await fetch("/api/player/active-session", { cache: "no-store" });
+  if (!response.ok) throw new Error(`active session request failed with HTTP ${response.status}`);
+  const body = (await response.json()) as { session: ActiveSession };
+  return body.session;
+}
+
 function formatElapsed(startedAt: Date | string, now: number) {
   const elapsedSeconds = Math.max(0, Math.floor((now - new Date(startedAt).getTime()) / 1000));
   const hours = Math.floor(elapsedSeconds / 3600);
@@ -53,7 +62,7 @@ export function PlayerFrame({ children }: { children: React.ReactNode }) {
     setMounted(true);
   }, []);
 
-  const loadActiveSession = useCallback(async () => {
+  const loadActiveSession = useCallback(async (viaPoll = false) => {
     if (!activeOwnerId) return;
     const ownerId = activeOwnerId;
     if (inFlightRequest.current?.ownerId === ownerId) return;
@@ -64,7 +73,8 @@ export function PlayerFrame({ children }: { children: React.ReactNode }) {
       ? { ...current, loading: true }
       : { ownerId, data: null, error: "", loading: true });
     try {
-      const data = await getActiveSession(ownerId);
+      // ポーリングは GET で取り、Server Action の直列キューに入れない。
+      const data = viaPoll ? await fetchActiveSessionForPoll() : await getActiveSession(ownerId);
       if (inFlightRequest.current !== token || generation !== requestGeneration.current || currentOwner.current !== ownerId) return;
       setActiveSessionState({ ownerId, data, error: "", loading: false });
     } catch {
@@ -85,7 +95,9 @@ export function PlayerFrame({ children }: { children: React.ReactNode }) {
       return;
     }
     void loadActiveSession();
-    const refreshTimer = window.setInterval(() => void loadActiveSession(), 30_000);
+    const refreshTimer = window.setInterval(() => {
+      if (!document.hidden) void loadActiveSession(true);
+    }, 30_000);
     return () => {
       requestGeneration.current += 1;
       if (inFlightRequest.current?.ownerId === activeOwnerId) inFlightRequest.current = null;

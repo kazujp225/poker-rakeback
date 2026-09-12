@@ -139,6 +139,17 @@ beforeEach(() => {
     signOut: vi.fn(),
   }
   getActiveSessionMock.mockResolvedValue(null)
+  // 30秒ポーリングは GET /api/player/active-session を使う。同じモックに委譲して既存シナリオを保つ。
+  if (typeof document === "undefined") vi.stubGlobal("document", { hidden: false })
+  vi.stubGlobal("fetch", vi.fn(async () => {
+    try {
+      const owner = (authState.current as { user?: { id?: string } | null }).user?.id
+      const session = await getActiveSessionMock(owner)
+      return { ok: true, status: 200, json: async () => ({ session }) }
+    } catch {
+      return { ok: false, status: 500, json: async () => ({}) }
+    }
+  }))
 })
 
 function deferred<T>() {
