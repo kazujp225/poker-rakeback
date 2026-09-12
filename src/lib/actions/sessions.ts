@@ -1642,6 +1642,9 @@ export async function getPendingSessionCorrectionRequests(): Promise<
       },
     },
     orderBy: { createdAt: "desc" },
+    // 未処理は eventType="end_request" のまま（承認で end_request_approved に変わる）。
+    // ponytail: 上限200件。滞留がこれを超えるならページングを足す。
+    take: 200,
   })
 
   return requests.map((request) => {

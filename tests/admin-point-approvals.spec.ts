@@ -462,7 +462,7 @@ function descendants<T extends ts.Node>(
   return matches;
 }
 
-test("points action wires one RepeatableRead snapshot to tx-scoped page and batch-ledger delegates", () => {
+test("points action reads the admin page from pool delegates without an interactive transaction", () => {
   const actionPath = path.resolve(process.cwd(), "src/lib/actions/points.ts");
   const actionSource = ts.createSourceFile(
     actionPath,
@@ -484,14 +484,14 @@ test("points action wires one RepeatableRead snapshot to tx-scoped page and batc
     .filter((property) => property.name.getText(actionSource) === "isolationLevel")
     .map((property) => property.initializer.getText(actionSource));
 
-  expect(calls.filter((call) => call === "db.$transaction")).toHaveLength(1);
-  expect(isolationLevels).toEqual(['"RepeatableRead"']);
-  expect(calls.filter((call) => call === "tx.pointLedgerEntry.count")).toHaveLength(1);
-  expect(calls.filter((call) => call === "tx.pointLedgerEntry.findMany")).toHaveLength(2);
+  // 読取専用: BEGIN/SET/COMMIT の往復を避けるため interactive transaction を使わない。
+  expect(calls.filter((call) => call === "db.$transaction")).toHaveLength(0);
+  expect(isolationLevels).toEqual([]);
+  expect(calls.filter((call) => call === "db.pointLedgerEntry.count")).toHaveLength(1);
+  expect(calls.filter((call) => call === "db.pointLedgerEntry.findMany")).toHaveLength(2);
   expect(actionText).toContain("findConfirmedLedgerEntries");
-  expect(actionText).toContain("tx.pointLedgerEntry.findMany(args)");
+  expect(actionText).toContain("db.pointLedgerEntry.findMany(args)");
   expect(actionText).not.toContain("calculatePlayerBalance(");
-  expect(actionText).not.toContain("db.pointLedgerEntry.findMany");
 });
 
 test.describe("ADM-POINT-04 markup preconditions (computed-style gate: Task 10A)", () => {

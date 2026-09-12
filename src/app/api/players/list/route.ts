@@ -83,71 +83,43 @@ export async function GET(request: NextRequest) {
       }),
     ]);
     const { items, nextCursor } = slicePage(rows, take);
+    const players = items.map((p) => ({
+        id: p.id,
+        email: p.email,
+        realNameAlpha: p.realNameAlpha,
+        screenName: p.screenName,
+        status: p.status,
+        registrationStage: p.registrationStage,
+        usedStores: [
+          ...new Set([
+            ...p.playerCards.map((card) => card.room.name),
+            ...p.sessions.map((session) => session.room.name),
+          ]),
+        ],
+        balance: calculateAvailableBalance(p.ledger, now),
+        exchangeHistoryCount:
+          p._count.exchangeRequests + p._count.pointPurchases,
+        promoHistoryCount: p._count.promoApplications,
+        cumulativePlayMinutes: p.sessions.reduce(
+          (total, session) => total + (session.totalPlayMinutes ?? 0),
+          0,
+        ),
+        lastActiveAt:
+          p.lastActiveAt?.toISOString() ??
+          p.sessions
+            .map((session) => session.endedAt ?? session.startedAt)
+            .sort((a, b) => b.getTime() - a.getTime())[0]
+            ?.toISOString() ??
+          null,
+        createdAt: p.createdAt.toISOString(),
+      }));
 
     return NextResponse.json({
       total,
       nextCursor,
-      items: items.map((p) => ({
-        id: p.id,
-        email: p.email,
-        realNameAlpha: p.realNameAlpha,
-        screenName: p.screenName,
-        status: p.status,
-        registrationStage: p.registrationStage,
-        usedStores: [
-          ...new Set([
-            ...p.playerCards.map((card) => card.room.name),
-            ...p.sessions.map((session) => session.room.name),
-          ]),
-        ],
-        balance: calculateAvailableBalance(p.ledger, now),
-        exchangeHistoryCount:
-          p._count.exchangeRequests + p._count.pointPurchases,
-        promoHistoryCount: p._count.promoApplications,
-        cumulativePlayMinutes: p.sessions.reduce(
-          (total, session) => total + (session.totalPlayMinutes ?? 0),
-          0,
-        ),
-        lastActiveAt:
-          p.lastActiveAt?.toISOString() ??
-          p.sessions
-            .map((session) => session.endedAt ?? session.startedAt)
-            .sort((a, b) => b.getTime() - a.getTime())[0]
-            ?.toISOString() ??
-          null,
-        createdAt: p.createdAt.toISOString(),
-      })),
-      // 後方互換: 既存クライアントは players を参照する。
-      players: items.map((p) => ({
-        id: p.id,
-        email: p.email,
-        realNameAlpha: p.realNameAlpha,
-        screenName: p.screenName,
-        status: p.status,
-        registrationStage: p.registrationStage,
-        usedStores: [
-          ...new Set([
-            ...p.playerCards.map((card) => card.room.name),
-            ...p.sessions.map((session) => session.room.name),
-          ]),
-        ],
-        balance: calculateAvailableBalance(p.ledger, now),
-        exchangeHistoryCount:
-          p._count.exchangeRequests + p._count.pointPurchases,
-        promoHistoryCount: p._count.promoApplications,
-        cumulativePlayMinutes: p.sessions.reduce(
-          (total, session) => total + (session.totalPlayMinutes ?? 0),
-          0,
-        ),
-        lastActiveAt:
-          p.lastActiveAt?.toISOString() ??
-          p.sessions
-            .map((session) => session.endedAt ?? session.startedAt)
-            .sort((a, b) => b.getTime() - a.getTime())[0]
-            ?.toISOString() ??
-          null,
-        createdAt: p.createdAt.toISOString(),
-      })),
+      items: players,
+      // 後方互換: 既存クライアントは players を参照する（同じ配列を再利用し二重計算しない）。
+      players,
     });
   } catch (error) {
     return NextResponse.json(
