@@ -499,6 +499,10 @@ test.describe("dashboard production wiring", () => {
     const sourceText = readFileSync(
       path.join(REPO_ROOT, "src/app/(admin)/admin/dashboard/page.tsx"),
       "utf8",
+    ) +
+      readFileSync(
+      path.join(REPO_ROOT, "src/lib/actions/admin-dashboard.ts"),
+      "utf8",
     );
 
     expect(sourceText).toContain("getAdminPointSummary");

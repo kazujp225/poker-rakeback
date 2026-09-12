@@ -12,11 +12,8 @@ import { toast } from "@/components/ui/toaster";
 import { formatJst, formatJstDate } from "@/lib/time/format";
 import type { RegistrationStage } from "@/lib/mock-store/types";
 import { getAdminTodayPurchases } from "@/lib/actions/point-payments";
-import {
-  approvePoints,
-  getAdminPointEntries,
-  getAdminPointSummary,
-} from "@/lib/actions/points";
+import { approvePoints } from "@/lib/actions/points";
+import { getAdminDashboardBundle } from "@/lib/actions/admin-dashboard";
 import type {
   AdminPointEntry,
   AdminPointSummary,
@@ -24,7 +21,6 @@ import type {
 import { approvePromoApplication } from "@/lib/actions/promo-applications";
 import {
   getAdminActiveSessions,
-  getPendingSessionCorrectionRequests,
   type AdminSessionCorrectionRequest,
 } from "@/lib/actions/sessions";
 import {
@@ -302,6 +298,12 @@ function buildPromotionSummaries(
   return summaries;
 }
 
+/** 束ねた読み取りの1ソース分を取り出す。失敗はソース単位のエラーとして投げ直す。 */
+function unwrapSource<T>(result: { ok: true; value: T } | { ok: false }): T {
+  if (!result.ok) throw new Error("dashboard source unavailable");
+  return result.value;
+}
+
 export default function AdminDashboardPage() {
   const [dbPlayers, setDbPlayers] = useState<PlayerRow[]>([]);
   const [promos, setPromos] = useState<PromoRow[]>([]);
@@ -321,6 +323,7 @@ export default function AdminDashboardPage() {
   const [approvalTarget, setApprovalTarget] = useState<ApprovalTarget | null>(null);
   const [dashboardErrors, setDashboardErrors] = useState<DashboardSourceKey[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadedSources, setLoadedSources] = useState<DashboardSourceKey[]>([]);
   const [hasLoaded, setHasLoaded] = useState(false);
   const [now, setNow] = useState(Date.now());
   const [isApproving, startApproval] = useTransition();
@@ -333,24 +336,42 @@ export default function AdminDashboardPage() {
     dashboardControllerRef.current = createDashboardLoaderController({
       isMounted: () => mountedRef.current,
       getValues: () => dashboardValuesRef.current,
-      loadValues: (previousValues) =>
-        loadDashboardData(
+      loadValues: (previousValues) => {
+        // Server Action はブラウザごとに直列実行されるため、4件の読み取りを1往復にまとめる。
+        // GET API 由来の players / promos は従来どおり並行して走る。
+        const bundle = getAdminDashboardBundle();
+        return loadDashboardData(
           {
             players: () => fetchDashboardPlayers<PlayerRow>(),
             promos: () => fetchDashboardPromos<PromoRow, PromotionContentRow>(),
-            points: async () => {
-              const [page, summary] = await Promise.all([
-                getAdminPointEntries({ filter: "pending", page: 1, pageSize: 50 }),
-                getAdminPointSummary(),
-              ]);
-              return { entries: page.items, summary };
-            },
-            purchases: () => getAdminTodayPurchases(),
-            sessions: () => getAdminActiveSessions(),
-            "session-corrections": () => getPendingSessionCorrectionRequests(),
+            points: async () => unwrapSource((await bundle).points),
+            purchases: async () => unwrapSource((await bundle).purchases),
+            sessions: async () => unwrapSource((await bundle).sessions),
+            "session-corrections": async () =>
+              unwrapSource((await bundle)["session-corrections"]),
           },
           previousValues,
-        ),
+          (key, value) => {
+            if (!mountedRef.current) return;
+            const values = {
+              ...dashboardValuesRef.current,
+              [key]: value,
+            } as DashboardSources;
+            dashboardValuesRef.current = values;
+            setDbPlayers(values.players);
+            setPromos(values.promos.records);
+            setPromotionContents(values.promos.promotions);
+            setPendingPoints(values.points.entries);
+            setPointSummary(values.points.summary);
+            setPurchases(values.purchases);
+            setRunningSessions(values.sessions);
+            setSessionCorrections(values["session-corrections"]);
+            setLoadedSources((previous) =>
+              previous.includes(key) ? previous : [...previous, key],
+            );
+          },
+        );
+      },
       applyState: (next) => {
         dashboardValuesRef.current = next.values;
         setDbPlayers(next.values.players);
@@ -391,6 +412,9 @@ export default function AdminDashboardPage() {
   const pendingPromos = pendingPromoSummary.rows;
   const initialLoading = loading && !hasLoaded;
   const sourceFailed = (key: DashboardSourceKey) => dashboardErrors.includes(key);
+  // 届いたソースから順に描画する（全ソースの完了を待たない）。
+  const sourcePending = (key: DashboardSourceKey) =>
+    initialLoading && !loadedSources.includes(key);
   const todayKey = jstTodayKey(now);
   const promotionSummaries = buildPromotionSummaries(
     promotionContents,
@@ -512,7 +536,7 @@ export default function AdminDashboardPage() {
           label="プロモ 承認待ち"
           value={pendingPromoSummary.label}
           tone="warning"
-          pending={initialLoading}
+          pending={sourcePending("promos")}
           unavailable={sourceFailed("promos")}
           onClick={() => setDetailKey("pending-promos")}
           data-primary-metric="true"
@@ -522,7 +546,7 @@ export default function AdminDashboardPage() {
           value={pointSummary.pendingCount}
           suffix="件"
           tone="warning"
-          pending={initialLoading}
+          pending={sourcePending("points")}
           unavailable={sourceFailed("points")}
           onClick={() => setDetailKey("pending-points")}
           data-primary-metric="true"
@@ -532,7 +556,7 @@ export default function AdminDashboardPage() {
           value={sessionCorrections.length}
           suffix="件"
           tone="danger"
-          pending={initialLoading}
+          pending={sourcePending("session-corrections")}
           unavailable={sourceFailed("session-corrections")}
           onClick={() => setDetailKey("session-corrections")}
           data-primary-metric="true"
@@ -550,7 +574,7 @@ export default function AdminDashboardPage() {
             label="稼働中"
             value={runningSessions.length}
             suffix="人"
-            pending={initialLoading}
+            pending={sourcePending("sessions")}
             unavailable={sourceFailed("sessions")}
             onClick={() => setDetailKey("running")}
           />
@@ -558,7 +582,7 @@ export default function AdminDashboardPage() {
             label="本日付与予定"
             value={todayPendingPointTotal}
             suffix="pt"
-            pending={initialLoading}
+            pending={sourcePending("points")}
             unavailable={sourceFailed("points")}
             onClick={() => setDetailKey("today-grants")}
           />
@@ -566,7 +590,7 @@ export default function AdminDashboardPage() {
             label="本日ポイント利用"
             value={todayPurchasePoints}
             suffix="pt"
-            pending={initialLoading}
+            pending={sourcePending("purchases")}
             unavailable={sourceFailed("purchases")}
             onClick={() => setDetailKey("today-purchases")}
           />
@@ -574,7 +598,7 @@ export default function AdminDashboardPage() {
             label="登録プレイヤー"
             value={activePlayers.length}
             suffix="人"
-            pending={initialLoading}
+            pending={sourcePending("players")}
             unavailable={sourceFailed("players")}
             onClick={() => setDetailKey("players")}
           />
@@ -587,7 +611,7 @@ export default function AdminDashboardPage() {
         title="プロモごとの申込状況"
         description="申込者・承認状況・現在利用中・利用予定をプロモ単位で確認できます"
       />
-      {initialLoading ? (
+      {sourcePending("promos") ? (
         <div className="mb-8 rounded-[4px] border border-[color:var(--surface-5)] px-4 py-10 text-center text-[13px] text-[var(--admin-text-muted)]">
           プロモ申込状況を集計中...
         </div>
@@ -616,7 +640,7 @@ export default function AdminDashboardPage() {
       )}
 
       <SectionHeader title="最近の登録プレイヤー" description="直近5件" />
-      {initialLoading ? (
+      {sourcePending("players") ? (
         <div className="mb-8 rounded-[4px] border border-[color:var(--surface-5)] px-4 py-10 text-center text-[13px] text-[var(--admin-text-muted)]">
           登録プレイヤーを読み込み中...
         </div>

@@ -357,3 +357,62 @@ test.each([undefined, null, "", "   ", 123])("署名済みセッションでも�
   await expect(requireAdmin()).rejects.toMatchObject({ name: "AuthError", statusCode: 401 })
   expectNoRoleDatabaseAccess()
 })
+
+describe("jwtコールバックで照合済みのセッション(live)", () => {
+  test("管理者をDB再照会なしで通す", async () => {
+    authenticateAs({ ...admin, live: true })
+
+    await expect(requireAdmin()).resolves.toMatchObject({ id: admin.id, role: "admin" })
+    expectNoRoleDatabaseAccess()
+  })
+
+  test("プレイヤーをDB再照会なしで通す", async () => {
+    authenticateAs({ ...player, live: true })
+
+    await expect(requirePlayer()).resolves.toMatchObject({ id: player.id, role: "player" })
+    expectNoRoleDatabaseAccess()
+  })
+
+  test("店舗スタッフをDB再照会なしで通し、mustChangePasswordは返さない", async () => {
+    authenticateAs({ ...shopStaff, live: true, mustChangePassword: false })
+
+    await expect(requireShopStaff()).resolves.toMatchObject({ id: shopStaff.id, scopeId: "room-1" })
+    expectNoRoleDatabaseAccess()
+  })
+
+  test("初回パスワード変更が必要な店舗スタッフをDB再照会なしで403にする", async () => {
+    authenticateAs({ ...shopStaff, live: true, mustChangePassword: true })
+
+    await expect(requireShopStaff()).rejects.toMatchObject({
+      name: "AuthError",
+      message: "初回パスワード変更が必要です",
+      statusCode: 403,
+    })
+    expectNoRoleDatabaseAccess()
+  })
+
+  test("パスワード変更経路ではmustChangePasswordをセッションから返す", async () => {
+    authenticateAs({ ...shopStaff, live: true, mustChangePassword: true })
+
+    await expect(requireShopStaffForPasswordChange()).resolves.toMatchObject({
+      id: shopStaff.id,
+      scopeId: "room-1",
+      mustChangePassword: true,
+    })
+    expectNoRoleDatabaseAccess()
+  })
+})
+
+describe("失効アカウントはjwtコールバックがsessionごと落とす", () => {
+  // isCurrentCredentialSessionがnullを返すとcallbacks.jwtがnullを返し、auth()はnullになる。
+  test.each(["admin", "shop_staff", "player"])("%s の失効後は401で拒否する", async () => {
+    authMock.mockResolvedValue(null)
+
+    await expect(requireRole("admin", "shop_staff", "player")).rejects.toMatchObject({
+      name: "AuthError",
+      message: "ログインが必要です",
+      statusCode: 401,
+    })
+    expectNoRoleDatabaseAccess()
+  })
+})

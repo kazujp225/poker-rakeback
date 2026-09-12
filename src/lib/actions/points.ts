@@ -100,14 +100,14 @@ export async function getAdminPointEntries(
 ): Promise<AdminPointPage> {
   await requireAdmin()
 
+  // 読取専用の一覧。承認は各行を player lock 下で再検証するため snapshot は不要で、
+  // interactive transaction の BEGIN/SET/COMMIT 往復だけを省く。
   return loadAdminPointPage(params, {
     runInTransaction: (operation) =>
-      db.$transaction(
-        async (tx) =>
           operation({
-            countEntries: (args) => tx.pointLedgerEntry.count(args),
+            countEntries: (args) => db.pointLedgerEntry.count(args),
             findEntries: async (args) => {
-              const entries = await tx.pointLedgerEntry.findMany({
+              const entries = await db.pointLedgerEntry.findMany({
                 ...args,
                 include: {
                   player: { select: { id: true, screenName: true, email: true } },
@@ -144,10 +144,8 @@ export async function getAdminPointEntries(
                 effectiveAt: entry.effectiveAt.toISOString(),
               }))
             },
-            findConfirmedLedgerEntries: (args) => tx.pointLedgerEntry.findMany(args),
+            findConfirmedLedgerEntries: (args) => db.pointLedgerEntry.findMany(args),
           }),
-        { isolationLevel: "RepeatableRead" },
-      ),
   })
 }
 
@@ -483,25 +481,18 @@ export async function getPlayerPointsSummary(playerId: string) {
   return db.$transaction(async (tx) => {
     // Keep every field on one database snapshot and one expiry boundary.
     const asOf = new Date()
-    const detail = await calculatePlayerBalanceDetail(tx, playerId, asOf)
-    const [pendingGrant, pendingBonus, earnedGrant, earnedBonus, promoAllocation] = await Promise.all([
-      tx.pointLedgerEntry.aggregate({
-        where: { playerId, status: "pending", entryType: "grant" },
+    // snapshot 内の往復を減らすため grant/grant_bonus の pending・確定を1回の groupBy で取る。
+    const [detail, ledgerTotals, promoAllocation] = await Promise.all([
+      calculatePlayerBalanceDetail(tx, playerId, asOf),
+      tx.pointLedgerEntry.groupBy({
+        by: ["status", "entryType"],
+        where: {
+          playerId,
+          entryType: { in: ["grant", "grant_bonus"] },
+          status: { in: ["pending", ...CONFIRMED_LEDGER_STATUSES] },
+        },
         _sum: { pointsDelta: true },
-        _count: true,
-      }),
-      tx.pointLedgerEntry.aggregate({
-        where: { playerId, status: "pending", entryType: "grant_bonus" },
-        _sum: { pointsDelta: true },
-        _count: true,
-      }),
-      tx.pointLedgerEntry.aggregate({
-        where: { playerId, status: { in: [...CONFIRMED_LEDGER_STATUSES] }, entryType: "grant" },
-        _sum: { pointsDelta: true },
-      }),
-      tx.pointLedgerEntry.aggregate({
-        where: { playerId, status: { in: [...CONFIRMED_LEDGER_STATUSES] }, entryType: "grant_bonus" },
-        _sum: { pointsDelta: true },
+        _count: { _all: true },
       }),
       tx.unapprovedPointAllocation.aggregate({
         where: { playerId, status: "active" },
@@ -509,6 +500,20 @@ export async function getPlayerPointsSummary(playerId: string) {
         _count: true,
       }),
     ])
+    const totalOf = (statuses: readonly string[], entryType: string) =>
+      ledgerTotals
+        .filter((row) => row.entryType === entryType && statuses.includes(row.status))
+        .reduce(
+          (acc, row) => ({
+            points: acc.points + (row._sum.pointsDelta ?? 0),
+            count: acc.count + row._count._all,
+          }),
+          { points: 0, count: 0 },
+        )
+    const pendingGrant = totalOf(["pending"], "grant")
+    const pendingBonus = totalOf(["pending"], "grant_bonus")
+    const earnedGrant = totalOf(CONFIRMED_LEDGER_STATUSES, "grant")
+    const earnedBonus = totalOf(CONFIRMED_LEDGER_STATUSES, "grant_bonus")
 
     const signedBalance = detail.available - detail.debt
     const currentBalance = user.role === "player" ? Math.max(0, signedBalance) : signedBalance
@@ -523,15 +528,15 @@ export async function getPlayerPointsSummary(playerId: string) {
       promoBalance,
       promoTotalAllocated: promoAllocation._sum.totalPoints ?? 0,
       promoActiveCount: promoAllocation._count,
-      pendingPlaytime: pendingGrant._sum.pointsDelta ?? 0,
-      pendingPlaytimeCount: pendingGrant._count,
-      earnedPlaytime: earnedGrant._sum.pointsDelta ?? 0,
-      pendingBonus: pendingBonus._sum.pointsDelta ?? 0,
-      pendingBonusCount: pendingBonus._count,
-      earnedBonus: earnedBonus._sum.pointsDelta ?? 0,
-      pendingPoints: (pendingGrant._sum.pointsDelta ?? 0) + (pendingBonus._sum.pointsDelta ?? 0),
-      pendingCount: pendingGrant._count + pendingBonus._count,
-      totalEarned: (earnedGrant._sum.pointsDelta ?? 0) + (earnedBonus._sum.pointsDelta ?? 0),
+      pendingPlaytime: pendingGrant.points,
+      pendingPlaytimeCount: pendingGrant.count,
+      earnedPlaytime: earnedGrant.points,
+      pendingBonus: pendingBonus.points,
+      pendingBonusCount: pendingBonus.count,
+      earnedBonus: earnedBonus.points,
+      pendingPoints: pendingGrant.points + pendingBonus.points,
+      pendingCount: pendingGrant.count + pendingBonus.count,
+      totalEarned: earnedGrant.points + earnedBonus.points,
       expiresAt: signedBalance > 0 ? detail.nextExpiry : null,
     }
   }, { isolationLevel: "RepeatableRead" })

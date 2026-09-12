@@ -132,7 +132,11 @@ function createClient(): PrismaClient {
   const pool = new pg.Pool({
     connectionString: connectionConfig.connectionString,
     max: getPoolMax(),
-    idleTimeoutMillis: 10_000,
+    // Render(Oregon) ⇔ Supabase(Tokyo) は新規接続にTLS+SCRAMで300-450ms要する。
+    // アイドル切断を5分まで延ばし、TCP keepaliveで経路上のNAT切断も防ぐ。
+    idleTimeoutMillis: 300_000,
+    keepAlive: true,
+    keepAliveInitialDelayMillis: 10_000,
     connectionTimeoutMillis: 5_000,
     statement_timeout: 10_000,
     query_timeout: 15_000,

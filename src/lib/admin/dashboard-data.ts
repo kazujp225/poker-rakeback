@@ -95,9 +95,26 @@ export async function fetchDashboardPromos<TRecord, TPromotion>(
 
 export async function loadDashboardData<
   T extends { [K in DashboardSourceKey]: unknown },
->(loaders: DashboardLoaders<T>, previousValues: T): Promise<DashboardLoadState<T>> {
+>(
+  loaders: DashboardLoaders<T>,
+  previousValues: T,
+  /** 各ソースが揃った時点で先に描画するためのコールバック（全ソースの完了を待たない）。 */
+  onSourceLoaded?: (key: DashboardSourceKey, value: T[DashboardSourceKey]) => void,
+): Promise<DashboardLoadState<T>> {
   const settled = await Promise.allSettled(
-    DASHBOARD_SOURCE_KEYS.map((key) => Promise.resolve().then(() => loaders[key]())),
+    DASHBOARD_SOURCE_KEYS.map((key) =>
+      Promise.resolve()
+        .then(() => loaders[key]())
+        .then((value) => {
+          // 描画側の失敗でソースを失敗扱いにしない。
+          try {
+            onSourceLoaded?.(key, value);
+          } catch {
+            /* 描画側のエラーは読み取り結果に影響させない */
+          }
+          return value;
+        }),
+    ),
   );
   const values = { ...previousValues };
   const errors: DashboardSourceKey[] = [];

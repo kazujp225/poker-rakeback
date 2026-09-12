@@ -18,6 +18,7 @@ import {
   approvePoints,
   rejectPoints,
 } from "@/lib/actions/points";
+import { getShopPointApprovalsData } from "@/lib/actions/shop-point-approvals";
 
 type PendingEntry = Awaited<ReturnType<typeof getPendingPoints>>[number];
 type HistoryEntry = Awaited<ReturnType<typeof getApprovedPointHistory>>[number];
@@ -50,12 +51,9 @@ export default function ShopPointApprovalsPage() {
   const loadAllData = useCallback(async () => {
     setIsLoading(true);
     try {
-      const [pData, hData] = await Promise.all([
-        getPendingPoints(roomId),
-        getApprovedPointHistory(roomId),
-      ]);
-      setPendingEntries(pData);
-      setHistoryEntries(hData);
+      const { pending, history } = await getShopPointApprovalsData(roomId);
+      setPendingEntries(pending);
+      setHistoryEntries(history);
     } catch (error) {
       toast("申請情報の取得に失敗しました", "danger");
     } finally {

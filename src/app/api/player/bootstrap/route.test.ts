@@ -14,7 +14,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/auth/require-role", () => ({ requirePlayer: mocks.requirePlayer }));
-vi.mock("@/lib/actions/players", () => ({ getMyPlayerProfile: mocks.profile }));
+vi.mock("@/lib/player/profile-data", () => ({ loadPlayerProfile: mocks.profile }));
 vi.mock("@/lib/actions/points", () => ({ getPointHistory: mocks.points, getMyUnapprovedAllocations: mocks.allocations }));
 vi.mock("@/lib/actions/player-cards", () => ({ getMyPlayerCards: mocks.cards }));
 vi.mock("@/lib/actions/availability", () => ({ getMyAvailabilities: mocks.availability }));

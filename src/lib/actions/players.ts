@@ -3,11 +3,11 @@
 import { z } from "zod"
 import { db } from "@/lib/db"
 import { requireAuth } from "@/lib/auth/require-role"
+import { loadPlayerProfile } from "@/lib/player/profile-data"
 import {
   zDateOfBirth,
   zScreenName,
 } from "@/lib/validations/common"
-import { toDateOnlyString } from "@/lib/time/zoned-date"
 
 // Google新規登録直後などに、ハンドルネーム(表示名)を設定するためのアクション。
 export async function setPlayerScreenName(formData: FormData): Promise<ActionResult> {
@@ -44,25 +44,7 @@ export async function setPlayerScreenName(formData: FormData): Promise<ActionRes
 export async function getMyPlayerProfile() {
   const user = await requireAuth()
   if (user.role !== "player") return null
-
-  const player = await db.player.findUnique({
-    where: { id: user.id },
-    select: {
-      id: true,
-      email: true,
-      realNameAlpha: true,
-      dateOfBirth: true,
-      screenName: true,
-      phone: true,
-      status: true,
-      registrationStage: true,
-      lastActiveAt: true,
-      createdAt: true,
-    },
-  })
-  if (!player) return null
-  // date 型は ISO 文字列で返ると画面表示が壊れるため YYYY-MM-DD に揃える。
-  return { ...player, dateOfBirth: toDateOnlyString(player.dateOfBirth) }
+  return loadPlayerProfile(user.id)
 }
 
 const initialRegistrationSchema = z.object({

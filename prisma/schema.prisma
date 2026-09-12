@@ -232,6 +232,7 @@ model Session {
   @@index([roomId, status])
   @@index([playerId, status])
   @@index([status, startedAt])
+  @@index([roomId, startedAt(sort: Desc)])
   @@map("sessions")
 }
 
@@ -340,6 +341,7 @@ model PointLedgerEntry {
   @@index([relatedRuleId])
   @@index([relatedExchangeId])
   @@index([status, entryType])
+  @@index([status, createdAt(sort: Desc)])
   @@index([relatedPurchaseId])
   @@index([sourceRoomId, createdAt(sort: Desc)])
   @@index([sourcePaymentTokenId])
@@ -782,6 +784,7 @@ model PointPurchase {
 
   @@index([playerId, purchasedAt(sort: Desc)])
   @@index([roomId, purchasedAt(sort: Desc)])
+  @@index([status, purchasedAt(sort: Desc)])
   @@map("point_purchases")
 }
 

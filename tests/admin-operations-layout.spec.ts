@@ -319,7 +319,8 @@ test("regression contracts keep settled dashboard loads, authoritative refresh, 
   expect(dashboard).toContain("DASHBOARD_SOURCE_KEYS");
   expect(dashboard).toContain("loadDashboardData");
   expect(dashboard).toContain("approveAndRefreshDashboard");
-  expect(dashboard).toContain("getAdminPointSummary");
+  expect(dashboard).toContain("getAdminDashboardBundle");
+  expect(sourceText("src/lib/actions/admin-dashboard.ts")).toContain("getAdminPointSummary()");
   expect(point).toContain("createAdminPointPollingController");
   expect(point).toContain("getAdminPointEntries({ filter, page, pageSize })");
   expect(point.match(/refreshAfterMutation\(\)/g) ?? []).toHaveLength(3);

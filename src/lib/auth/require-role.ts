@@ -1,3 +1,4 @@
+import { cache } from "react"
 import { auth, type SessionUser } from "@/lib/auth"
 import { db } from "@/lib/db"
 
@@ -15,15 +16,26 @@ type Role = SessionUser["role"]
 type ShopStaffUser = SessionUser & { scopeId: string }
 type PasswordChangeShopStaff = ShopStaffUser & { mustChangePassword: boolean }
 
+/**
+ * Server Component描画中はauth()を1リクエストで共有する（layoutとpageが別々にrequireXxxする等）。
+ * Reactのリクエストスコープが無い場所（Route Handler・テスト）では素通しで毎回auth()する。
+ * 失効検知の粒度は従来どおり「次のリクエスト」のまま。
+ */
+const getRequestSession = cache(() => auth())
+
 async function getSessionUser(): Promise<SessionUser> {
-  const session = await auth()
+  const session = await getRequestSession()
   if (!session?.user || typeof session.user.id !== "string" || !session.user.id.trim()) {
     throw new AuthError("ログインが必要です")
   }
   return session.user
 }
 
-/** 署名済みJWTだけでなく、現在も操作可能なアカウントであることを確認する。 */
+/**
+ * 署名済みJWTだけでなく、現在も操作可能なアカウントであることを確認する。
+ * auth()はJWEを復号するたびcallbacks.jwt→isCurrentCredentialSessionでDB照合し、
+ * 失効アカウントならsession自体をnullにするため、live=trueならDB再問い合わせは不要。
+ */
 export async function requireAuth(): Promise<SessionUser> {
   return requireRole("admin", "shop_staff", "player")
 }
@@ -35,6 +47,7 @@ export async function requireRole(...roles: Role[]): Promise<SessionUser> {
   }
 
   if (user.role === "admin") {
+    if (user.live) return user
     const admin = await db.admin.findFirst({
       where: { id: user.id, status: "active" },
       select: { id: true },
@@ -44,6 +57,7 @@ export async function requireRole(...roles: Role[]): Promise<SessionUser> {
   }
 
   if (user.role === "player") {
+    if (user.live) return user
     const player = await db.player.findFirst({
       where: { id: user.id, status: "active" },
       select: { id: true },
@@ -104,6 +118,11 @@ export async function requireShopContext(roomId: string): Promise<SessionUser> {
 async function requireLiveShopStaff(user: SessionUser): Promise<PasswordChangeShopStaff> {
   if (!user.scopeId) {
     throw new AuthError("店舗スコープが設定されていません", 403)
+  }
+
+  // auth()のjwtコールバックが同じ呼び出しでstatus/room.status/roomIdを照合済み。
+  if (user.live) {
+    return { ...user, scopeId: user.scopeId, mustChangePassword: user.mustChangePassword === true }
   }
 
   const staff = await db.shopStaff.findFirst({
