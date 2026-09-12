@@ -47,9 +47,9 @@ export function SiteHeader() {
           <span className="text-[15px] font-black tracking-[0.04em] text-[color:var(--ink)]">POKER BANANA</span>
         </Link>
 
-        {/* 中央メニュー（PCのみ） */}
+        {/* 翻訳後のラベルも収まる幅から中央メニューを表示する。 */}
         <nav
-          className="ml-3 hidden min-w-0 flex-1 items-center gap-0.5 overflow-x-auto md:flex lg:ml-4 lg:gap-1"
+          className="ml-3 hidden min-w-0 flex-1 items-center gap-0.5 overflow-x-auto xl:flex lg:ml-4 lg:gap-1"
           aria-label="サイトメニュー"
         >
           {SITE_NAV.map((item) => (
@@ -110,7 +110,7 @@ export function SiteHeader() {
             onClick={() => setMenuOpen((v) => !v)}
             aria-expanded={menuOpen}
             aria-label="メニュー"
-            className="flex h-10 w-10 items-center justify-center rounded-[6px] border text-[color:var(--ink)] md:hidden"
+            className="flex h-10 w-10 items-center justify-center rounded-[6px] border text-[color:var(--ink)] xl:hidden"
             style={{ borderColor: BORDER }}
           >
             <span className="text-[16px]" aria-hidden="true">
@@ -123,7 +123,7 @@ export function SiteHeader() {
       {/* モバイルのメニュー */}
       {menuOpen && (
         <nav
-          className="border-t px-4 pb-4 pt-2 md:hidden"
+          className="border-t px-4 pb-4 pt-2 xl:hidden"
           style={{ borderColor: BORDER }}
           aria-label="サイトメニュー"
         >
