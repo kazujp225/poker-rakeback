@@ -72,7 +72,7 @@ for (const balance of [5_000, 2_147_483_647]) {
           await expect(page.getByRole('main').getByRole('alert')).toHaveCount(0)
         }
         if (path === '/player/points') {
-          const total = page.getByText(/^(TOTAL BALANCE|合計残高)$/i).first().locator('..').locator('p').nth(2)
+          const total = page.getByText(/^(TOTAL BALANCE|合計残高)$/i).first().locator('..').locator('p').nth(1)
           await expect(total).toContainText(balance.toLocaleString('en-US'))
           for (const width of [320,375,639,640,768,1024,1440]) {
             await page.setViewportSize({width,height:950})

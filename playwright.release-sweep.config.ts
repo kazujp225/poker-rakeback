@@ -20,6 +20,16 @@ if (!BASE_URL) {
 const OUT_ROOT = path.join(os.tmpdir(), "poker-rakeback-release")
 const SWEEP = /sweep\.spec\.ts/
 
+// 小型スマホ幅（Chromium）。sweep.spec.ts 側で既定は ja のみに絞る
+const narrow = (width: number, height: number) => ({
+  ...devices["Pixel 7"],
+  viewport: { width, height },
+  screen: { width, height },
+  deviceScaleFactor: 2,
+  isMobile: true,
+  hasTouch: true,
+})
+
 export default defineConfig({
   testDir: "./tests/release",
   fullyParallel: false,
@@ -65,6 +75,8 @@ export default defineConfig({
       dependencies: ["setup"],
       use: { ...devices["iPhone 15"] },
     },
+    { name: "narrow-320", testMatch: SWEEP, dependencies: ["setup"], use: narrow(320, 568) },
+    { name: "narrow-375", testMatch: SWEEP, dependencies: ["setup"], use: narrow(375, 667) },
   ],
   webServer: undefined,
 })

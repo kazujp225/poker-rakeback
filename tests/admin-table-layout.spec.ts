@@ -245,3 +245,27 @@ for (const width of [375, 393, 412]) {
     }
   })
 }
+
+for (const width of [1024, 1440]) {
+  test(`TC-ADM-TABLE-05 /admin/dashboard (ja ${width}px): 登録ステータスの見出しとバッジが語中で折れない`, async ({ page }) => {
+    await signInAsAdmin(page, "ja")
+    await page.setViewportSize({ width, height: 900 })
+    await expect(page.locator("table.dashboard-player-table, .dashboard-player-table table").first()).toBeVisible()
+    const cells = await page.evaluate(() => [...document.querySelectorAll<HTMLTableElement>("table.data-table-responsive")]
+      .filter((table) => table.tHead?.textContent?.includes("登録ステータス"))
+      .flatMap((table) => [...table.querySelectorAll<HTMLElement>('th[data-column-kind="status"], td[data-column-kind="status"] .ui-status-tag')])
+      .filter((el) => el.getBoundingClientRect().width > 0)
+      .map((el) => {
+        const range = document.createRange()
+        range.selectNodeContents(el)
+        const cell = (el.closest("th, td") ?? el).getBoundingClientRect()
+        return {
+          text: el.textContent?.trim(),
+          lines: new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size,
+          inside: el.getBoundingClientRect().right <= cell.right + 1,
+        }
+      }))
+    expect(cells.length).toBeGreaterThan(0)
+    for (const cell of cells) expect(cell, `${width}px ${cell.text}`).toMatchObject({ lines: 1, inside: true })
+  })
+}

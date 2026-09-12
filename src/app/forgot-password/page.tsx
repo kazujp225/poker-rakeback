@@ -49,8 +49,7 @@ export default function ForgotPasswordPage() {
       </header>
 
       <main className="mx-auto max-w-[560px] px-4 pb-16 pt-8">
-        <p className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>PASSWORD RESET</p>
-        <h1 className="mt-3 text-[34px] font-black leading-tight">パスワードを再設定</h1>
+        <h1 className="text-[34px] font-black leading-tight">パスワードを再設定</h1>
         <p className="mt-3 text-[13px] leading-6 opacity-70">
           プレイヤー登録に使用したメールアドレスへ、30分間有効な再設定リンクを送信します。
         </p>

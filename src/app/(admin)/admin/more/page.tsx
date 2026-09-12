@@ -63,7 +63,7 @@ export default function AdminMorePage() {
                       <div className="flex items-center justify-between">
                         <div>
                           <div className="font-bold text-[15px] text-[color:var(--ink-1)]">{it.label}</div>
-                          <div className="text-[12px] text-[color:var(--ink-4)] mt-0.5">{it.description}</div>
+                          <div className="text-phrase text-[12px] text-[color:var(--ink-4)] mt-0.5">{it.description}</div>
                         </div>
                       </div>
                     </Card>

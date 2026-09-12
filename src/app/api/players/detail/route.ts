@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/auth/require-role";
 import { db } from "@/lib/db";
+import { apiErrorResponse } from "@/lib/api/error-response";
 import { calculatePlayerBalance } from "@/lib/points/balance";
 import { toDateOnlyString } from "@/lib/time/zoned-date";
 
@@ -201,7 +202,7 @@ export async function GET(req: NextRequest) {
         voidReason: purchase.voidReason,
       })),
     });
-  } catch {
-    return NextResponse.json({ error: "failed" }, { status: 500 });
+  } catch (error) {
+    return apiErrorResponse("api/players/detail", error, "プレイヤー詳細の取得に失敗しました");
   }
 }

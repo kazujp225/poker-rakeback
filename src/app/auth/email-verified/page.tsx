@@ -143,7 +143,7 @@ function EmailVerifiedContent() {
             <p className="mt-3 text-[13px] leading-6 opacity-70">{error}</p>
             <div className="mt-6 grid gap-3 sm:grid-cols-2">
               <Link href="/signup" className="inline-flex min-h-12 items-center justify-center rounded-full border px-5 text-[12px] font-black" style={{ borderColor: BORDER }}>新規登録へ</Link>
-              <Link href="/forgot-password" className="inline-flex min-h-12 items-center justify-center rounded-full px-5 text-[12px] font-black" style={{ background: ACCENT, color: DARK }}>再設定メールを送る</Link>
+              <Link href="/forgot-password" className="inline-flex min-h-12 items-center justify-center rounded-full px-5 text-[12px] font-black" style={{ background: ACCENT, color: DARK }}>パスワードを再設定</Link>
             </div>
           </div>
         )}
@@ -161,8 +161,10 @@ function VerificationShell({ children }: { children: React.ReactNode }) {
             <span className="grid h-8 w-8 place-items-center rounded-full border text-[10px] font-bold" style={{ borderColor: BORDER, background: SURFACE_MUTED }}>PB</span>
             <span style={{ ...headingEn, fontSize: 18 }}>verify.</span>
           </Link>
-          <ThemeMenu />
-          <LanguageMenu />
+          <div className="flex items-center gap-2">
+            <ThemeMenu />
+            <LanguageMenu />
+          </div>
         </div>
       </header>
       <main className="mx-auto max-w-[560px] px-4 pb-16 pt-8">

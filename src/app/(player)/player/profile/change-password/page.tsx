@@ -119,7 +119,7 @@ export default function PlayerChangePasswordPage() {
                 disabled
                 className={inputCls + " opacity-70 cursor-not-allowed"}
               />
-              <p className="mt-1.5 text-[11px] opacity-70">
+              <p className="text-ellipsis mt-1.5 text-[11px] opacity-70">
                 ※このアドレス宛にパスワード変更用のワンタイム認証メールが届きます。
               </p>
             </div>

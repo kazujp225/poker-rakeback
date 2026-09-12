@@ -244,13 +244,13 @@ export default function AvailabilityPage() {
 
               <div className="mt-3 grid gap-2 text-[12px] border-t border-b py-2.5 my-2.5" style={{ borderColor: `${BORDER}44` }}>
                 <div className="flex items-center gap-2">
-                  <span className="text-[11px] font-bold opacity-70 shrink-0">📍 開催場所・店舗:</span>
+                  <span className="text-[11px] font-bold opacity-70 shrink-0"><span aria-hidden="true">📍 </span>{copy.venueLabel}</span>
                   <span className="font-black text-[color:var(--info-ink)]">
                     {promoApplication.promotionVenue || (applicationCountry ? getLocalizedCountryName(applicationCountry, locale) : "全店舗")}
                   </span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className="text-[11px] font-bold opacity-70 shrink-0">📅 訪問予定期間:</span>
+                  <span className="text-[11px] font-bold opacity-70 shrink-0"><span aria-hidden="true">📅 </span>訪問予定期間:</span>
                   <span className="font-bold">
                     {copy.targetPeriod(
                       formatAvailabilityDate(promoApplication.visitStartDate, locale),

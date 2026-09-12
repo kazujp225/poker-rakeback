@@ -1,5 +1,6 @@
 "use server"
 
+import { actionErrorMessage } from "@/lib/errors"
 import { db } from "@/lib/db"
 import { AuthError, requireAdmin, requirePlayer } from "@/lib/auth/require-role"
 import {
@@ -76,7 +77,7 @@ export async function updateMyPromoApplicationSchedule(
   } catch (error) {
     return {
       success: false,
-      error: error instanceof Error ? error.message : "訪問予定の変更に失敗しました",
+      error: actionErrorMessage("promo-applications.updateMyPromoApplicationSchedule", error, "訪問予定の変更に失敗しました", { allowPlainError: true }),
     }
   }
 }

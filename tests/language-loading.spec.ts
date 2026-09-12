@@ -117,7 +117,7 @@ test('保存済み言語の初回表示はJS待機中のフォールバックと
   }
   await expectTranslated(page, 'en')
   await expect(page.locator('#login-email')).toBeEnabled()
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/login/i)
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/log ?in/i)
   await selectLanguage(page, 'ja')
   await expectTranslated(page, 'ja')
 })

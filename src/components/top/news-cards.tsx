@@ -182,7 +182,7 @@ export function TournamentCard({ item }: { item: TournamentItem }) {
         <dl className="space-y-1.5">
           {rows.map((row) => (
             <div key={row.label} className="flex gap-3 text-[12px]">
-              <dt className="w-[80px] shrink-0 font-bold text-[color:var(--ink-4)]">{row.label}</dt>
+              <dt className="min-w-[80px] shrink-0 whitespace-nowrap font-bold text-[color:var(--ink-4)]">{row.label}</dt>
               <dd className="min-w-0 flex-1 text-[color:var(--ink-1)]">{row.value}</dd>
             </div>
           ))}

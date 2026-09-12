@@ -932,7 +932,7 @@ function RecentPurchases({
           {purchases.map((purchase) => (
             <div
               key={purchase.id}
-              className="flex items-start justify-between gap-3 p-3"
+              className="flex flex-wrap items-start justify-between gap-3 p-3"
             >
               <div className="min-w-0">
                 <p className="truncate text-[13px] font-bold text-[color:var(--ink-1)]">
@@ -943,7 +943,7 @@ function RecentPurchases({
                   {formatDateTime(purchase.purchasedAt)}
                 </p>
               </div>
-              <div className="shrink-0 text-right">
+              <div className="ml-auto shrink-0 text-right">
                 <p className="text-[13px] font-black tabular-nums text-[color:var(--ink)]">
                   {purchase.pointsUsed.toLocaleString()} pt
                 </p>

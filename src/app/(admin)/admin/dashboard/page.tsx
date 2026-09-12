@@ -647,7 +647,7 @@ export default function AdminDashboardPage() {
       ) : sourceFailed("players") ? (
         <UnavailablePanel label="登録プレイヤー一覧" />
       ) : (
-        <DataTable>
+        <DataTable className="dashboard-player-table">
           <THead>
             <TR>
               <TH>スクリーンネーム</TH>
@@ -1086,7 +1086,7 @@ function DashboardDetail({
 }) {
   if (detailKey === "players") {
     return (
-      <DataTable paginated>
+      <DataTable className="dashboard-player-table" paginated>
         <THead>
           <TR>
             <TH>プレイヤー</TH>
@@ -1124,8 +1124,8 @@ function DashboardDetail({
                 <TD className="whitespace-nowrap font-bold tabular-nums text-[color:var(--ink-1)]">
                   {player.balance.toLocaleString()}pt
                 </TD>
-                <TD className="tabular-nums">{player.exchangeHistoryCount}件</TD>
-                <TD className="tabular-nums">{player.promoHistoryCount}件</TD>
+                <TD className="tabular-nums">{`${player.exchangeHistoryCount}件`}</TD>
+                <TD className="tabular-nums">{`${player.promoHistoryCount}件`}</TD>
                 <TD className="whitespace-nowrap text-[12px]">{formatJst(player.lastActiveAt ?? undefined)}</TD>
                 <TD className="text-right">
                   <PlayerDetailLink playerId={player.id} />

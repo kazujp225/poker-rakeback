@@ -589,9 +589,10 @@ function ContentForm({
             </div>
 
             <div className="mt-3 rounded-[2px] bg-[#00000066] px-3 py-2 text-[12px] font-bold text-[#F9A8D4]">
+              付与内容：
               {values.pointGrant.type === "continuous"
-                ? `付与内容：${(values.pointGrant.tiers ?? [{ minHours: 0, intervalMinutes: 60, points: values.pointGrant.pointsPerHour }]).map((tier) => `${tier.minHours}時間達成後、${tier.intervalMinutes}分ごとに${tier.points}pt`).join(" / ")}`
-                : `付与内容：${(values.pointGrant.tiers ?? [{ requiredHours: values.pointGrant.requiredHours, bonusPoints: values.pointGrant.bonusPoints }]).map((t) => `累計${t.requiredHours || 0}時間で${t.bonusPoints || 0}pt`).join(" / ")}`}
+                ? (values.pointGrant.tiers ?? [{ minHours: 0, intervalMinutes: 60, points: values.pointGrant.pointsPerHour }]).map((tier, i) => <span key={i}>{i > 0 ? " / " : ""}{`${tier.minHours}時間達成後、${tier.intervalMinutes}分ごとに${tier.points}pt`}</span>)
+                : (values.pointGrant.tiers ?? [{ requiredHours: values.pointGrant.requiredHours, bonusPoints: values.pointGrant.bonusPoints }]).map((t, i) => <span key={i}>{i > 0 ? " / " : ""}{`累計${t.requiredHours || 0}時間で${t.bonusPoints || 0}pt`}</span>)}
             </div>
           </div>
         </div>

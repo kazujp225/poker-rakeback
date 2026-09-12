@@ -18,10 +18,11 @@ async function loadHeaderConfig(nodeEnv: "development" | "production") {
   if (!config.headers) throw new Error("next.config headers() is not configured")
 
   const rules = await config.headers()
-  expect(rules).toHaveLength(1)
-  expect(rules[0].source).toBe("/:path*")
+  // /api/* の Cache-Control 規則は別エントリ（next-config.test.ts で検証）。
+  const rule = rules.find((entry) => entry.source === "/:path*")
+  expect(rule).toBeDefined()
 
-  const entries = rules[0].headers
+  const entries = rule!.headers
   return {
     entries,
     headers: new Map(entries.map(({ key, value }) => [key, value])),

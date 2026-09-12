@@ -1,5 +1,6 @@
 "use server"
 
+import { actionErrorMessage } from "@/lib/errors"
 import { db } from "@/lib/db"
 import { requireAdmin } from "@/lib/auth/require-role"
 import { revalidatePath } from "next/cache"
@@ -451,7 +452,7 @@ export async function createContent(
     revalidatePublishedContent(item.id)
     return { success: true, data: { id: item.id } }
   } catch (e) {
-    return { success: false, error: e instanceof Error ? e.message : "作成に失敗しました" }
+    return { success: false, error: actionErrorMessage("content.createContent", e, "作成に失敗しました", { allowPlainError: true }) }
   }
 }
 
@@ -558,7 +559,7 @@ export async function updateContent(
     revalidatePublishedContent(id)
     return { success: true, data: undefined }
   } catch (e) {
-    return { success: false, error: e instanceof Error ? e.message : "更新に失敗しました" }
+    return { success: false, error: actionErrorMessage("content.updateContent", e, "更新に失敗しました", { allowPlainError: true }) }
   }
 }
 
@@ -582,7 +583,7 @@ export async function setContentStatus(
     revalidatePublishedContent(id)
     return { success: true, data: undefined }
   } catch (e) {
-    return { success: false, error: e instanceof Error ? e.message : "更新に失敗しました" }
+    return { success: false, error: actionErrorMessage("content.setContentStatus", e, "更新に失敗しました", { allowPlainError: true }) }
   }
 }
 
@@ -611,7 +612,7 @@ export async function deleteContent(id: string): Promise<ActionResult> {
     revalidatePublishedContent(id)
     return { success: true, data: undefined }
   } catch (e) {
-    return { success: false, error: e instanceof Error ? e.message : "削除に失敗しました" }
+    return { success: false, error: actionErrorMessage("content.deleteContent", e, "削除に失敗しました", { allowPlainError: true }) }
   }
 }
 

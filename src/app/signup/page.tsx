@@ -158,21 +158,21 @@ export default function SignupPage() {
       {/* Header */}
       <header className="border-b" style={{ borderColor: BORDER, background: "color-mix(in srgb, var(--canvas) 95%, transparent)" }}>
         <div className="mx-auto flex h-14 max-w-[560px] items-center justify-between px-4">
-          <Link href="/" className="flex items-center gap-2.5">
+          <Link href="/" className="flex min-w-0 items-center gap-2.5">
             <span className="flex h-8 w-8 items-center justify-center rounded-full border text-[10px] font-bold tracking-[0.08em]" style={{ borderColor: BORDER, background: SURFACE_MUTED, color: INK }}>
               PB
             </span>
             <div>
-              <div className="text-[9px] font-black tracking-[0.18em]" style={{ color: PINK }}>POKER BANANA</div>
+              <div className="hidden whitespace-nowrap text-[9px] font-black tracking-[0.18em] min-[380px]:block" style={{ color: PINK }}>POKER BANANA</div>
               <div style={{ ...headingEn, color: INK, fontSize: 18 }}>signup.</div>
             </div>
           </Link>
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             <ThemeMenu />
             <LanguageMenu />
             <Link
               href="/login"
-              className="rounded-full border px-4 py-1.5 text-[11px] font-black tracking-[0.1em]"
+              className="whitespace-nowrap rounded-full border px-3 py-1.5 text-[11px] font-black tracking-[0.1em] min-[380px]:px-4"
               style={{ borderColor: BORDER, color: INK }}
             >
               {t("login")}
@@ -243,12 +243,12 @@ export default function SignupPage() {
         )}
 
         {/* Stepper */}
-        <div className={verificationEmail ? "hidden" : "mb-6 flex items-center gap-2"}>
+        <div className={verificationEmail ? "hidden" : "mb-6 flex flex-wrap items-center gap-2"}>
           {[t("step_pre_reg"), t("step_promo"), t("step_card")].map((step, i) => (
             <div key={step} className="flex items-center gap-2">
               {i > 0 && <div className="h-px w-4" style={{ background: "rgba(var(--overlay-rgb),0.05)" }} />}
               <span
-                className="inline-block rounded-full px-2.5 py-1 text-[10px] font-black tracking-[0.06em]"
+                className="inline-block whitespace-nowrap rounded-full px-2.5 py-1 text-[10px] font-black tracking-[0.06em]"
                 style={{
                   background: i === 0 ? SURFACE_SECONDARY : "transparent",
                   color: i === 0 ? "var(--ink)" : "var(--ink-4)",
@@ -272,7 +272,7 @@ export default function SignupPage() {
                 <div className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>
                   {t("reg_form")}
                 </div>
-                <div className="mt-1 text-[13px] font-bold" style={{ opacity: 0.6 }}>
+                <div className="text-phrase mt-1 text-pretty text-[13px] font-bold" style={{ opacity: 0.6 }}>
                   ログインに必要な情報を入力してください
                 </div>
               </div>

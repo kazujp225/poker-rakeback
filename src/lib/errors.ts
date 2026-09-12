@@ -72,3 +72,18 @@ export function userFacingMessage(
   }
   return fallback;
 }
+
+/**
+ * userFacingMessage で翻訳し、利用者向けメッセージにできなかった（= 想定外の）
+ * 例外だけを console.error に残す。業務エラー（AppError 等）はログしない。
+ */
+export function actionErrorMessage(
+  scope: string,
+  error: unknown,
+  fallback: string,
+  options?: { allowPlainError?: boolean; context?: Record<string, unknown> },
+): string {
+  const message = userFacingMessage(error, fallback, options);
+  if (message === fallback) console.error(`[${scope}]`, { ...options?.context, error });
+  return message;
+}

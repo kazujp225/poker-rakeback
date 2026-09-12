@@ -639,6 +639,8 @@ export default function PromotionDetailPage({
       </article>
 
       {/* 下部固定 CTA */}
+      {/* 固定の ENTRY バー（最大 2 ボタン＋リンク）の高さぶん本文の下に余白を取り、最後のカード（LINE 等）を覆わない。 */}
+      <div aria-hidden="true" className="h-[calc(152px+env(safe-area-inset-bottom))]" />
       <div
         className="fixed bottom-0 left-0 right-0 z-30"
         style={{
@@ -647,7 +649,7 @@ export default function PromotionDetailPage({
           borderTop: "1px solid rgba(var(--overlay-rgb),0.08)",
         }}
       >
-        <div className="mx-auto flex w-full max-w-[680px] flex-col gap-2 px-5 py-3 md:px-8 lg:max-w-7xl lg:px-8">
+        <div className="mx-auto flex w-full max-w-[680px] flex-col gap-2 px-5 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] md:px-8 lg:max-w-7xl lg:px-8">
           {item.kind === "ad" ? (
             /* 広告の場合: 専用の問い合わせ画面へ遷移 */
             <Link
@@ -719,7 +721,7 @@ function HeaderBar({ invert = false, backHref = "/" }: { invert?: boolean; backH
           <LanguageMenu />
           <Link
             href={backHref}
-            className="font-franklin italic font-bold text-[12px] tracking-widest"
+            className="inline-flex min-h-6 items-center font-franklin italic font-bold text-[12px] tracking-widest"
             style={{ color: PINK }}
           >
             ← BACK

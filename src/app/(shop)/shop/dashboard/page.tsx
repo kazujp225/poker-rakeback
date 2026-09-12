@@ -345,7 +345,7 @@ export default function ShopDashboardPage() {
 
       <div className="space-y-5">
         {/* テーブルタブ */}
-        <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-2 sm:mx-0 sm:flex-wrap sm:px-0" role="tablist" aria-label="テーブル選択">
+        <div className="article-chip-scroller -mx-4 flex gap-2 overflow-x-auto px-4 pb-2 sm:mx-0 sm:flex-wrap sm:px-0" role="tablist" aria-label="テーブル選択">
           {tables.map((t) => {
             const active = t.id === selectedTableId;
             const count = t.sessions.length;

@@ -62,8 +62,8 @@ export async function loginAsQaUser(page: Page, email: string): Promise<void> {
   await disableDevelopmentReloads(page)
   await page.context().clearCookies()
   await page.goto("/login")
-  await page.getByLabel(/メールアドレス|email/i).fill(email)
-  await page.getByLabel(/パスワード|password/i).fill(E2E_QA_PASSWORD)
+  await page.locator("#login-email").fill(email)
+  await page.locator("#login-password").fill(E2E_QA_PASSWORD)
   await page.getByRole("button", { name: /^(ログイン|log in)$/i }).click()
 }
 

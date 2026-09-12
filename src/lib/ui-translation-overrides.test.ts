@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest"
 import { UI_TRANSLATION_OVERRIDES } from "@/lib/ui-translation-overrides"
+import { compileTranslator } from "@/components/global-i18n-bridge"
 
 /**
  * compileTranslator は全エントリを 1 つの Map に流し込むので、同じ日本語キー（別名も同じ
@@ -86,4 +87,9 @@ describe("UI_TRANSLATION_OVERRIDES", () => {
     const duplicates = new Set(duplicateLookupKeys())
     expect(KNOWN_DUPLICATE_KEYS.filter((key) => !duplicates.has(key))).toEqual([])
   })
+})
+
+test("見出しの改行位置 U+200B は辞書照合で無視され、ja では原文のまま残る", () => {
+  expect(compileTranslator("en", {})("Poker\u00a0Banana\u200b会員限定特典")).toBe("Poker Banana Member Benefits")
+  expect(compileTranslator("ja", {})("Poker\u00a0Banana\u200b会員限定特典")).toBe("Poker\u00a0Banana\u200b会員限定特典")
 })

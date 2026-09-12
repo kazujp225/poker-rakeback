@@ -37,7 +37,7 @@ export type ServerRuntime = {
   signals: SignalTarget;
   logger: {
     log(message: string): void;
-    error(message: string): void;
+    error(message: string, detail?: unknown): void;
   };
   setExitCode(code: number): void;
 };
@@ -186,15 +186,15 @@ export async function startServer(
             }
           }
         })
-        .catch(() => {
-          runtime.logger.error("[server-request] failed");
+        .catch((error: unknown) => {
+          runtime.logger.error("[server-request] failed", errorSummary(error));
           if (!response.headersSent) response.statusCode = 500;
           if (!response.writableEnded) response.end();
         });
     });
     await listen(server, port);
-  } catch {
-    runtime.logger.error("[server-start] failed");
+  } catch (error) {
+    runtime.logger.error("[server-start] failed", errorSummary(error));
     runtime.setExitCode(1);
     await cleanupFailedStart(app, disconnectDatabase, runtime);
     throw new Error(START_ERROR);
@@ -258,4 +258,11 @@ function isMainModule(): boolean {
 
 if (isMainModule()) {
   void startServer().catch(() => undefined);
+}
+
+// リクエスト本文は含めず、原因調査に必要な属性だけを残す。
+function errorSummary(error: unknown) {
+  if (!(error instanceof Error)) return { value: String(error) };
+  const { code } = error as { code?: unknown };
+  return { name: error.name, code, message: error.message, stack: error.stack };
 }

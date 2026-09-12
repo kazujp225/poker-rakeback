@@ -1,5 +1,6 @@
 "use server"
 
+import { actionErrorMessage } from "@/lib/errors"
 import { db } from "@/lib/db"
 import { z } from "zod"
 import type { ActionResult } from "./types"
@@ -59,7 +60,7 @@ export async function submitContact(
   } catch (e) {
     return {
       success: false,
-      error: e instanceof Error ? e.message : "送信に失敗しました。しばらく経ってからお試しください。",
+      error: actionErrorMessage("contact.submitContact", e, "送信に失敗しました。しばらく経ってからお試しください。", { allowPlainError: true }),
     }
   }
 }
@@ -104,7 +105,7 @@ export async function submitPlayerContact(
   } catch (e) {
     return {
       success: false,
-      error: e instanceof Error ? e.message : "送信に失敗しました。しばらく経ってからお試しください。",
+      error: actionErrorMessage("contact.submitPlayerContact", e, "送信に失敗しました。しばらく経ってからお試しください。", { allowPlainError: true }),
     }
   }
 }

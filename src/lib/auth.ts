@@ -184,7 +184,11 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
               id: player.id, email: player.email, name: player.screenName, role: "player" as const,
               credentialVersion: claims.credentialVersion,
             }
-          } catch { return null }
+          } catch (error) {
+            // チケットは含めない。署名検証済みの後に来るのは DB 障害などの想定外だけ。
+            console.error("[auth.emailLoginTicket] unexpected error", error)
+            return null
+          }
         }
 
         const localDemoUser = getLocalDemoUser(rawEmail, rawPassword)

@@ -846,7 +846,7 @@ function SupportServicesPanel() {
                 <span className="text-[12px] font-bold" style={{ color: "var(--pb-text)" }}>
                   {item.title}
                 </span>
-                <span className="text-[10px]" style={{ color: "var(--pb-text-muted)" }}>
+                <span className="text-[10px]" style={{ color: "var(--pb-text-muted)" }} data-no-translate>
                   {item.subtitle}
                 </span>
               </Link>

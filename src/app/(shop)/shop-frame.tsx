@@ -155,7 +155,7 @@ export function ShopFrame({ children }: { children: React.ReactNode }) {
           <button
             type="button"
             onClick={signOut}
-            className="rounded-full border px-3 py-1 text-[10px] font-black tracking-[0.08em]"
+            className="rounded-full border px-2 py-1 text-[10px] font-black tracking-normal min-[360px]:px-3 min-[360px]:tracking-[0.08em]"
             style={{ borderColor: "rgba(var(--overlay-rgb),0.05)", color: INK }}
           >
             {t("logout")}

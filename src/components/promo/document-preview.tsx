@@ -47,7 +47,7 @@ export function DocumentThumbnail({
           <span className="absolute text-[10px] font-bold text-[color:var(--ink-4)]">読込中...</span>
         )}
         {failed ? (
-          <span className="px-2 text-center text-[10px] font-bold leading-4 text-[color:var(--danger-ink)]">
+          <span className="px-1 text-center text-[10px] font-bold leading-4 text-[color:var(--danger-ink)]">
             画像を表示できません
           </span>
         ) : (
@@ -55,7 +55,7 @@ export function DocumentThumbnail({
           <img
             ref={imageRef}
             src={url}
-            alt={`${playerName}の${label}`}
+            alt={label}
             loading="lazy"
             onLoad={() => setLoaded(true)}
             onError={() => setFailed(true)}
@@ -64,8 +64,8 @@ export function DocumentThumbnail({
         )}
       </div>
       <div className="flex items-center justify-between gap-2 px-2 py-1.5 text-[10px] font-bold text-[color:var(--ink-1)]">
-        <span>{label}</span>
-        <span className="text-[color:var(--info-ink)]">拡大</span>
+        <span className="min-w-0">{label}</span>
+        <span className="shrink-0 whitespace-nowrap text-[color:var(--info-ink)]">拡大</span>
       </div>
     </button>
   );
@@ -93,7 +93,7 @@ export function DocumentPreviewModal({
     <Modal
       open={document !== null}
       onClose={onClose}
-      title={document ? `${document.playerName}・${document.label}` : "提出書類"}
+      title={document ? document.label : "提出書類"}
       maxWidth="max-w-6xl"
       footer={
         <Button variant="secondary" onClick={onClose}>
@@ -115,7 +115,7 @@ export function DocumentPreviewModal({
             <img
               ref={imageRef}
               src={document.url}
-              alt={`${document.playerName}の${document.label}`}
+              alt={document.label}
               onLoad={() => setLoaded(true)}
               onError={() => setFailed(true)}
               className={`max-h-[68dvh] w-full object-contain transition-opacity ${loaded ? "opacity-100" : "opacity-0"}`}

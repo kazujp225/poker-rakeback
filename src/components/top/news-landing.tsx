@@ -139,10 +139,10 @@ export function NewsLanding({
           <p className="text-[12px] font-black tracking-[0.16em] sm:text-[17px] sm:tracking-[0.18em]" style={{ color: YELLOW }}>
             POKER BANANA｜海外ポーカー最新情報
           </p>
-          <h1 className="mx-auto mt-3 max-w-[1320px] text-[30px] font-black leading-[1.25] text-white sm:mt-5 sm:text-[74px] sm:leading-[1.2]">
+          <h1 className="mx-auto mt-3 max-w-[1320px] text-[clamp(22px,7vw,30px)] font-black leading-[1.25] text-white sm:mt-5 sm:text-[74px] sm:leading-[1.2]">
             海外ポーカーの&ldquo;今&rdquo;が、<br />ここにある。
           </h1>
-          <p className="mx-auto mt-4 max-w-4xl text-[14px] leading-7 text-white/85 sm:mt-6 sm:text-[24px] sm:leading-10">
+          <p className="text-phrase mx-auto mt-4 max-w-4xl text-[14px] leading-7 text-white/85 sm:mt-6 sm:text-[24px] sm:leading-10">
             アジアを中心とした海外ポーカーの最新ニュース、大会情報、現地ポーカールーム情報、日本人プレイヤーの活躍をお届けします。
           </p>
 
@@ -173,7 +173,7 @@ export function NewsLanding({
         </p>
         <Link
           href="/login"
-          className="mt-1.5 inline-block text-[13px] font-black underline underline-offset-4 sm:text-[19px]"
+          className="mt-1.5 inline-flex min-h-6 items-center text-[13px] font-black underline underline-offset-4 sm:text-[19px]"
           style={{ color: "var(--accent-ink)" }}
         >
           マイページにログイン
@@ -309,7 +309,7 @@ export function NewsLanding({
                   </p>
                 </div>
                 <h2 className="mt-3 text-[24px] font-black leading-tight text-white sm:text-[32px]">
-                  Poker Banana会員限定特典
+                  Poker&nbsp;Banana&#8203;会員限定特典
                 </h2>
                 <p className="mt-4 max-w-2xl text-[14px] leading-8 text-white/85">
                   Poker Banana会員限定の特典をご用意しています。特典を受けるには、プレイ前にマイページへログインし、本サイトからのお申込みが必要です。

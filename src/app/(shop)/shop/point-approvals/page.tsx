@@ -220,9 +220,6 @@ export default function ShopPointApprovalsPage() {
                     <input
                       type="checkbox"
                       className="h-5 w-5 rounded-[3px] accent-[color:var(--accent)]"
-                      // WebKit の既定枠線はコントラスト1.5程度で未チェック状態が見えないため、
-                      // box-shadow で 3:1 以上の輪郭を足す（focus の outline は潰さない）。
-                      style={{ boxShadow: "0 0 0 1px var(--ink-3)" }}
                       checked={allSelected}
                       onChange={toggleAll}
                       aria-label="全選択"
@@ -250,9 +247,6 @@ export default function ShopPointApprovalsPage() {
                         <input
                           type="checkbox"
                           className="h-5 w-5 rounded-[3px] accent-[color:var(--accent)]"
-                          // WebKit の既定枠線はコントラスト1.5程度で未チェック状態が見えないため、
-                          // box-shadow で 3:1 以上の輪郭を足す（focus の outline は潰さない）。
-                          style={{ boxShadow: "0 0 0 1px var(--ink-3)" }}
                           checked={selectedIds.has(e.id)}
                           onChange={() => toggleOne(e.id)}
                           aria-label={`${e.id} を選択`}

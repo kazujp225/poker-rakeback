@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { calculateAvailableBalance } from "@/lib/points/balance-calculation";
 import { dashboardApiErrorStatus } from "@/lib/admin/dashboard-data";
 import { cursorArgs, parsePageParams, slicePage } from "@/lib/api/pagination";
+import { escapeLikePattern, hasControlChars } from "@/lib/search-term";
 
 export async function GET(request: NextRequest) {
   try {
@@ -13,12 +14,16 @@ export async function GET(request: NextRequest) {
     // 検索はサーバー側で行う。1ページ目(既定50件)だけをクライアントで絞り込むと、
     // 51人目以降のプレイヤーが検索しても永久にヒットしない（静かな欠落）。
     const keyword = (request.nextUrl.searchParams.get("q") ?? "").trim();
+    if (hasControlChars(keyword)) {
+      return NextResponse.json({ error: "検索語に使用できない文字が含まれています" }, { status: 400 });
+    }
+    const pattern = escapeLikePattern(keyword);
     const where = keyword
       ? {
           OR: [
-            { screenName: { contains: keyword, mode: "insensitive" as const } },
-            { realNameAlpha: { contains: keyword, mode: "insensitive" as const } },
-            { email: { contains: keyword, mode: "insensitive" as const } },
+            { screenName: { contains: pattern, mode: "insensitive" as const } },
+            { realNameAlpha: { contains: pattern, mode: "insensitive" as const } },
+            { email: { contains: pattern, mode: "insensitive" as const } },
           ],
         }
       : undefined;

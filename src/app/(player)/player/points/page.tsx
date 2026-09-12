@@ -275,12 +275,9 @@ export default function PointsPage() {
               />
 
               <p
-                className="text-[10px] font-black tracking-[0.18em] mb-2"
+                className="text-[10px] font-black tracking-[0.18em] mb-3 uppercase"
                 style={{ color: PINK }}
               >
-                TOTAL BALANCE
-              </p>
-              <p className="text-[11px] mb-3" style={{ opacity: 0.7 }}>
                 合計残高
               </p>
               <p className={`${balanceText.length > 8 ? "text-[clamp(26px,6vw,32px)]" : "text-[clamp(40px,8vw,48px)]"} font-black tabular-nums leading-none`}>

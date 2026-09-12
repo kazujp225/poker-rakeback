@@ -14,9 +14,10 @@ export async function GET(request: NextRequest) {
     // クライアントで絞り込むと、承認済み/却下済みが100件を超えた時点で
     // 古い「承認待ち」がキューから消え、永久に承認できなくなる。
     const statusParam = request.nextUrl.searchParams.get("status");
-    const adminStatus = (ADMIN_STATUSES as readonly string[]).includes(statusParam ?? "")
-      ? (statusParam as (typeof ADMIN_STATUSES)[number])
-      : null;
+    if (statusParam && !(ADMIN_STATUSES as readonly string[]).includes(statusParam)) {
+      return NextResponse.json({ error: "status の値が不正です" }, { status: 400 });
+    }
+    const adminStatus = statusParam ? (statusParam as (typeof ADMIN_STATUSES)[number]) : null;
     const where = adminStatus ? { adminStatus } : undefined;
     const [total, rows, promotions] = await Promise.all([
       db.promoApplication.count({ where }),

@@ -163,7 +163,7 @@ export function AppFrame({
         </main>
 
         <nav data-admin-bottom-nav className="admin-console-bottom-nav" aria-label="管理者モバイルメニュー">
-          <div className="admin-console-bottom-nav-grid" style={{ gridTemplateColumns: `repeat(${tabs.length}, 1fr)` }}>
+          <div className="admin-console-bottom-nav-grid" style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(max-content, 1fr))` }}>
             {tabs.map((tab) => {
               const active = isRouteActive(pathname, tab.href);
               // labelEn は英語ロケール以外では label と同じ値になる。
@@ -213,14 +213,15 @@ export function AppFrame({
         className="sticky top-0 z-30 shrink-0 border-b"
         style={{ borderColor: "rgba(var(--overlay-rgb),0.10)", background: "color-mix(in srgb, var(--canvas) 95%, transparent)", backdropFilter: "blur(8px)" }}
       >
-        <div className={`mx-auto flex h-14 w-full min-w-0 items-center justify-between gap-2 px-4 sm:px-6 ${headerWidthClass} ${desktopNav ? "lg:h-[72px] lg:gap-6 lg:px-8" : ""}`}>
+        <div className={`mx-auto flex h-14 w-full min-w-0 items-center justify-between gap-2 px-3 min-[360px]:px-4 sm:px-6 ${headerWidthClass} ${desktopNav ? "lg:h-[72px] lg:gap-6 lg:px-8" : ""}`}>
           <Link href={logoHref} className="flex min-w-0 items-center gap-2.5 lg:shrink-0">
             <BrandLogo size={30} />
             <div className="min-w-0">
-              <div className="truncate text-[8px] font-black tracking-[0.18em]" style={{ color: PINK }}>
+              {/* 360px 未満はロゴマークだけで足りるので英字ワードマークを畳み、日本語のロール名を省略させない。 */}
+              <div className="hidden truncate text-[8px] font-black tracking-[0.18em] min-[360px]:block" style={{ color: PINK }}>
                 POKER BANANA
               </div>
-              <div className="truncate" style={{ ...headingEn, color: INK, fontSize: 15 }}>{logoText}</div>
+              <div className="truncate text-[14px] min-[360px]:text-[15px]" style={{ ...headingEn, color: INK }}>{logoText}</div>
             </div>
           </Link>
           {/* デスクトップ用ナビ。lg未満では画面下のタブバー側を使う。 */}
@@ -297,7 +298,8 @@ export function AppFrame({
         {/* px-1: 端のタブのラベルが画面端に密着して切れる寸前に見えるのを防ぐ（左右対称）。 */}
         <div
           className={`mx-auto grid ${navWidthClass} overflow-x-auto overscroll-x-contain px-1`}
-          style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(44px, 1fr))` }}
+          /* 等幅を基本にしつつ、長いラベル（JA「マイページ」等）の列だけ内容幅まで広げて省略させない。 */
+          style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(max-content, 1fr))` }}
         >
           {tabs.map((t) => {
             const active = isRouteActive(pathname, t.href);

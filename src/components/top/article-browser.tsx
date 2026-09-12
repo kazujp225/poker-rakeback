@@ -45,20 +45,9 @@ export function ArticleBrowser({
         // 丸いピルをやめ、下線で選択中を示すタブにする。
         // 全体に細い罫線を敷き、選択中だけ太い線と文字色で立てる。
         <div
-          className="mb-6 -mx-1 overflow-x-auto border-b"
-          style={{
-            borderColor: BORDER,
-            // 右端のスクロール影（CSS のみ）。1枚目は内容と一緒に動く「覆い」、2枚目が影。
-            // 端まで送ると覆いが影に重なって消えるため、スクロール不要なときは何も出ない。
-            backgroundImage:
-              "linear-gradient(to left, var(--canvas), transparent 40px), linear-gradient(to left, rgba(var(--overlay-rgb),0.22), transparent 24px)",
-            backgroundPosition: "100% 0, 100% 0",
-            backgroundRepeat: "no-repeat",
-            backgroundSize: "40px 100%, 24px 100%",
-            backgroundAttachment: "local, scroll",
-            // border-box のままだと影が border-b の右端 40px を塗り潰す。
-            backgroundClip: "padding-box",
-          }}
+          // 右端をフェードさせて「続きがある」ことを示す（モバイル WebKit では background-attachment:local の影が効かなかった）。
+          className="article-chip-scroller mb-6 -mx-1 overflow-x-auto border-b"
+          style={{ borderColor: BORDER }}
           role="tablist"
           aria-label="カテゴリー"
         >

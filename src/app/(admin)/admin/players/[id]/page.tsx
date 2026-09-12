@@ -589,13 +589,13 @@ export default function AdminPlayerDetailPage({
           <div>
             <dt className="text-[11px] font-bold text-[color:var(--ink-4)]">交換履歴</dt>
             <dd className="mt-1 font-bold tabular-nums text-[color:var(--ink-1)]">
-              {exchangeRequests.length + pointPurchases.length}件
+              {`${exchangeRequests.length + pointPurchases.length}件`}
             </dd>
           </div>
           <div>
             <dt className="text-[11px] font-bold text-[color:var(--ink-4)]">プロモ参加履歴</dt>
             <dd className="mt-1 font-bold tabular-nums text-[color:var(--ink-1)]">
-              {promos.length}件
+              {`${promos.length}件`}
             </dd>
           </div>
           <div>

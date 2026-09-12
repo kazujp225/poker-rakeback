@@ -138,9 +138,9 @@ export default function AdminSessionCorrectionsPage() {
         className="mb-3 flex flex-wrap items-center justify-between gap-3 border-y border-[color:var(--line-strong)] bg-[color:var(--surface-1)] px-3 py-2.5"
       >
         <StatusTag tone={requests.length > 0 ? "warning" : "success"}>
-          承認待ち {requests.length}件
+          {`承認待ち ${requests.length}件`}
         </StatusTag>
-        <span className="text-[12px] text-[var(--admin-text-muted)]">
+        <span className="text-phrase text-[12px] text-[var(--admin-text-muted)]">
           申請理由と稼働時間差を確認して承認してください
         </span>
       </div>

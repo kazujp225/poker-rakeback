@@ -358,7 +358,11 @@ export async function login(formData: FormData): Promise<ActionResult> {
       redirect: false,
     })
     return { success: true }
-  } catch {
+  } catch (error) {
+    // 認証失敗（AuthError）は想定内。DB障害などだけを残す（資格情報は含めない）。
+    // Auth.js の AuthError は type を持つ（next-auth の直接 import はテスト環境で解決できない）。
+    const isAuthJsError = error instanceof Error && "type" in error
+    if (!isAuthJsError) console.error("[auth.login] unexpected signIn error", error)
     return {
       success: false,
       error: "メールアドレスまたはパスワードが正しくありません",

@@ -193,8 +193,9 @@ export function SeatMap({
           >
             <span className="text-[13px] font-black leading-none">{n}</span>
             {seat?.playerName && (
-              <span className="text-[7px] font-bold leading-none mt-0.5 truncate max-w-[36px]">
-                {seat.playerName}
+              // 42pxの円にフルネームは読めないため先頭2文字だけ出す。フルネームは aria-label と title で伝える。
+              <span className="text-[9px] font-bold leading-none mt-0.5" title={seat.playerName} translate="no">
+                {Array.from(seat.playerName).slice(0, 2).join("")}
               </span>
             )}
             {status === "on_break" && !seat?.playerName && (

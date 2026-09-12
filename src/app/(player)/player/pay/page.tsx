@@ -623,7 +623,7 @@ export default function PlayerPayPage() {
                                 </span>
                               )}
                             </div>
-                            <h3 className="mt-1.5 truncate text-[14px] font-black">
+                            <h3 className="mt-1.5 line-clamp-2 break-words text-[14px] font-black">
                               {product.name}
                             </h3>
                             {product.description && (

@@ -132,7 +132,8 @@ export default function ShopPromoApprovalsPage() {
                 </TD>
                 <TD className="text-[12px]">
                   <div>{row.countryName}</div>
-                  <div>{formatJstDate(row.visitStartDate)} 〜 {formatJstDate(row.visitEndDate)}</div>
+                  <div className="whitespace-nowrap">{formatJstDate(row.visitStartDate)} 〜</div>
+                  <div className="whitespace-nowrap">{formatJstDate(row.visitEndDate)}</div>
                 </TD>
                 <TD>
                   <div className="flex flex-col gap-1 text-[11px] font-bold">
