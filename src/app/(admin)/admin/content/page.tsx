@@ -1513,11 +1513,13 @@ export default function AdminContentPage() {
             {visibleItems.map((item) => (
               <TR key={item.id}>
                 <TD>
-                  <div className="font-bold text-[color:var(--ink-1)] max-w-[200px] truncate">
+                  {/* 幅は列側(content-list-table identity)で決める。200px 固定だと
+                      列に余裕があってもタイトルが「QA release chec…」で切れる */}
+                  <div className="truncate font-bold text-[color:var(--ink-1)]">
                     {item.title}
                   </div>
                   {item.summary && (
-                    <div className="text-[11px] text-[color:var(--ink-4)] max-w-[200px] truncate">
+                    <div className="truncate text-[11px] text-[color:var(--ink-4)]">
                       {item.summary}
                     </div>
                   )}

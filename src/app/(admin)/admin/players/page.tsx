@@ -90,7 +90,7 @@ export default function AdminPlayersPage() {
             : `全${total}件`}
           {hasMore && (
             <span className="ml-2 text-[color:var(--tone-warning-ink)]">
-              （表示は先頭{players.length}件。絞り込んで検索してください）
+              {`（表示は先頭${players.length}件。絞り込んで検索してください）`}
             </span>
           )}
         </p>
@@ -135,8 +135,8 @@ export default function AdminPlayersPage() {
                 <TD className="text-right font-bold tabular-nums text-[color:var(--ink-1)]">
                   {p.balance.toLocaleString()}pt
                 </TD>
-                <TD className="tabular-nums">{p.exchangeHistoryCount}件</TD>
-                <TD className="tabular-nums">{p.promoHistoryCount}件</TD>
+                <TD className="tabular-nums">{`${p.exchangeHistoryCount}件`}</TD>
+                <TD className="tabular-nums">{`${p.promoHistoryCount}件`}</TD>
                 <TD className="text-[12px]">{formatJst(p.lastActiveAt ?? undefined)}</TD>
                 <TD className="text-right">
                   <Link

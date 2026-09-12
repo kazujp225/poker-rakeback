@@ -41,8 +41,10 @@ export default function ForgotPasswordPage() {
             </span>
             <span style={{ ...headingEn, fontSize: 18 }}>reset.</span>
           </Link>
-          <ThemeMenu />
-          <LanguageMenu />
+          <div className="flex items-center gap-2">
+            <ThemeMenu />
+            <LanguageMenu />
+          </div>
         </div>
       </header>
 
@@ -85,8 +87,8 @@ export default function ForgotPasswordPage() {
               required
               aria-invalid={Boolean(error)}
               aria-describedby={error ? "reset-email-error" : "reset-email-help"}
-              className="mt-2 min-h-12 w-full rounded-[3px] border bg-transparent px-4 text-[15px] font-bold focus-visible:outline-none focus-visible:ring-2"
-              style={{ borderColor: error ? "#dc1e32" : BORDER, color: INK }}
+              className="mt-2 min-h-12 w-full rounded-[3px] border border-[color:var(--surface-5)] bg-[color:var(--surface-4)] px-4 text-[15px] font-bold focus-visible:outline-none focus-visible:ring-2"
+              style={{ borderColor: error ? "#dc1e32" : undefined, color: INK }}
               placeholder="email@example.com"
             />
             <p id="reset-email-help" className="mt-2 text-[12px] opacity-70">

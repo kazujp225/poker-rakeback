@@ -54,7 +54,10 @@ export const STATUS_SEMANTICS: Readonly<
   cancelled: { text: "取消", tone: "neutral" },
 };
 
-export const inputCls = "w-full rounded-[8px] border px-4 py-3 text-[14px] outline-none focus:ring-2 focus:ring-[#FACC15]/40";
+// 入力欄は必ず面と枠を持たせる（BORDER は transparent なので枠色には使えない）。
+// トークンは src/components/ui/input.tsx の inputBase と揃える。
+export const inputCls =
+  "w-full rounded-[8px] border border-[color:var(--surface-5)] bg-[color:var(--surface-4)] px-4 py-3 text-[14px] text-[color:var(--ink-1)] placeholder-[#8c8989] outline-none focus:border-[color:var(--accent)] focus:ring-2 focus:ring-[#FACC15]/40";
 
 export const headingEn = {
   fontFamily: '"Noto Sans JP", sans-serif',

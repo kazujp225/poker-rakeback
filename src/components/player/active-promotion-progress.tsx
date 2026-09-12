@@ -151,22 +151,24 @@ export function ActivePromotionProgress({
               <p className="text-[14px] font-black">{promotion.promotionTitle}</p>
               <div className="mt-3 grid grid-cols-2 gap-3">
                 <div className="rounded border p-2.5" style={{ borderColor: `color-mix(in srgb, var(--accent) 27%, transparent)`, background: "rgba(232, 25, 44, 0.08)" }}>
-                  <p className="text-[9px] font-black tracking-[0.14em] opacity-60">今回の稼働</p>
+                  {/* opacity で薄めるとコントラスト比が 4.5 を割るため、ink トークンで落とす。 */}
+                  <p className="text-[9px] font-black tracking-[0.14em] text-[color:var(--ink-2)]">今回の稼働</p>
                   <p className="mt-0.5 text-[20px] font-black tabular-nums" style={{ color: PINK }}>
                     {formatDuration(currentPlayMinutes)}
                   </p>
-                  <div className="mt-1 inline-flex items-center gap-1 rounded px-2 py-0.5 text-[11px] font-black" style={{ background: ACCENT, color: DARK }}>
+                  {/* flex-wrap させると英語で「+40」と「pt」が別行に割れるため折り返さない。 */}
+                  <div className="mt-1 inline-flex flex-nowrap items-center gap-1 whitespace-nowrap rounded px-2 py-0.5 text-[11px] font-black" style={{ background: ACCENT, color: DARK }}>
                     <span>獲得見込み:</span>
                     <span>+{currentPoints.toLocaleString()} pt</span>
                   </div>
                 </div>
 
                 <div className="rounded border p-2.5" style={{ borderColor: `${BORDER}66`, background: "rgba(var(--overlay-rgb),0.02)" }}>
-                  <p className="text-[9px] font-black tracking-[0.14em] opacity-60">特典期間の累計</p>
+                  <p className="text-[9px] font-black tracking-[0.14em] text-[color:var(--ink-2)]">特典期間の累計</p>
                   <p className="mt-0.5 text-[20px] font-black tabular-nums">
                     {formatDuration(promotion.totalMinutes)}
                   </p>
-                  <div className="mt-1 inline-flex items-center gap-1 rounded px-2 py-0.5 text-[11px] font-bold text-[color:var(--info-ink)]" style={{ background: "rgba(147, 181, 255, 0.15)" }}>
+                  <div className="mt-1 inline-flex flex-nowrap items-center gap-1 whitespace-nowrap rounded px-2 py-0.5 text-[11px] font-bold text-[color:var(--info-ink)]" style={{ background: "rgba(147, 181, 255, 0.15)" }}>
                     <span>累計見込み:</span>
                     <span>+{totalPoints.toLocaleString()} pt</span>
                   </div>
@@ -178,7 +180,7 @@ export function ActivePromotionProgress({
       </div>
 
       <div className="border-t px-5 py-3" style={{ borderColor: BORDER }}>
-        <Link href="/player/profile" className="text-[12px] font-black" style={{ color: PINK }}>
+        <Link href="/player/profile" className="inline-flex min-h-6 items-center text-[12px] font-black" style={{ color: PINK }}>
           特典別の月別・日別稼働を見る
         </Link>
       </div>

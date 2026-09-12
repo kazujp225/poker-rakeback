@@ -77,6 +77,22 @@ export function formatTournamentPeriod(start: string | null, end: string | null)
   return formatPublishedDate((start ?? end) as string)
 }
 
+/**
+ * 大会の金額表記（Main Event 参加費 / 保証賞金）。
+ * 管理画面では自由入力のため "PHP 55,000" のような整形済みと "5500" のような生値が
+ * 混在する。桁区切りの無い5桁以上の数字だけを整形し、通貨や "GTD" などの前後の表記は
+ * そのまま残す（通貨が無い場合も勝手に補わない）。4桁は "2026 WSOP" のような年号が
+ * 大半なので触らない。桁数に上限が無いので Number を経由せず文字列のまま区切る。
+ */
+export function formatTournamentAmount(value: string): string
+export function formatTournamentAmount(value: string | null): string | null
+export function formatTournamentAmount(value: string | null): string | null {
+  if (!value) return value
+  return value.replace(/(?<![\d,.])\d{5,}(?![\d,.])/g, (digits) =>
+    digits.replace(/\B(?=(\d{3})+(?!\d))/g, ","),
+  )
+}
+
 export function tournamentLocation(item: Pick<TournamentItem, "countryName" | "cityName">) {
   return item.cityName ? `${item.countryName}・${item.cityName}` : item.countryName
 }

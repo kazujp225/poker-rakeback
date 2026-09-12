@@ -54,7 +54,7 @@ export default function PromotionContactPage({
   }
 
   return (
-    <main className="min-h-[100dvh] bg-[color:var(--canvas)] px-4 pb-16 pt-6" style={{ color: INK }}>
+    <main className="min-h-[100dvh] bg-[color:var(--canvas)] px-4 pb-16 pt-3" style={{ color: INK }}>
       <div className="mx-auto max-w-[640px]">
         <Link
           href={`/promotions/${id}`}
@@ -64,12 +64,12 @@ export default function PromotionContactPage({
           ← 広告詳細へ戻る
         </Link>
 
-        <header className="mt-5 border-b pb-6" style={{ borderColor: BORDER }}>
+        <header className="mt-3 border-b pb-4" style={{ borderColor: BORDER }}>
           <p className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>
             CONTACT
           </p>
-          <h1 className="mt-2 text-[30px] font-black">広告主へ問い合わせ</h1>
-          <p className="mt-2 text-[14px] leading-6 opacity-65">{promotionTitle}</p>
+          <h1 className="mt-1.5 text-[24px] font-black sm:text-[30px]">広告主へ問い合わせ</h1>
+          <p className="mt-1.5 text-[13px] leading-5 opacity-65">{promotionTitle}</p>
         </header>
 
         {done ? (
@@ -84,15 +84,15 @@ export default function PromotionContactPage({
             </Link>
           </section>
         ) : (
-          <form onSubmit={submit} className="mt-8 space-y-5 rounded-[6px] border p-5 sm:p-6" style={{ borderColor: BORDER }}>
+          <form onSubmit={submit} className="mt-5 space-y-4 rounded-[6px] border-0 p-0 sm:border sm:p-6" style={{ borderColor: BORDER }}>
             <ContactField label="お名前" id="contact-name" error={false}>
-              <input id="contact-name" value={name} onChange={(event) => setName(event.target.value)} className={inputCls} style={{ borderColor: BORDER, background: "transparent", color: INK }} autoComplete="name" required />
+              <input id="contact-name" value={name} onChange={(event) => setName(event.target.value)} className={inputCls} autoComplete="name" required />
             </ContactField>
             <ContactField label="メールアドレス" id="contact-email" error={false}>
-              <input id="contact-email" type="email" value={email} onChange={(event) => setEmail(event.target.value)} className={inputCls} style={{ borderColor: BORDER, background: "transparent", color: INK }} autoComplete="email" required />
+              <input id="contact-email" type="email" value={email} onChange={(event) => setEmail(event.target.value)} className={inputCls} autoComplete="email" required />
             </ContactField>
             <ContactField label="お問い合わせ内容" id="contact-message" error={Boolean(error)}>
-              <textarea id="contact-message" value={message} onChange={(event) => setMessage(event.target.value)} rows={7} minLength={10} maxLength={2000} className={inputCls} style={{ borderColor: error ? "#dc1e32" : BORDER, background: "transparent", color: INK, resize: "vertical" }} required aria-describedby={error ? "contact-error" : undefined} />
+              <textarea id="contact-message" value={message} onChange={(event) => setMessage(event.target.value)} rows={4} minLength={10} maxLength={2000} className={inputCls} style={{ borderColor: error ? "#dc1e32" : undefined, resize: "vertical" }} required aria-describedby={error ? "contact-error" : undefined} />
             </ContactField>
             {error && <p id="contact-error" className="text-[12px] font-bold text-[color:var(--tone-danger-ink)]" role="alert">{error}</p>}
             <button type="submit" disabled={isPending} className="min-h-12 w-full rounded-full px-6 text-[14px] font-black disabled:opacity-50" style={{ background: ACCENT, color: DARK }}>

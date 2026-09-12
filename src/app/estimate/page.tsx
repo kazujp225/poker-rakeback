@@ -138,7 +138,8 @@ export default function EstimatePage() {
   const selectedCount = tally.p2Count + tally.exCount;
 
   return (
-    <div className="ec-wrap">
+    // 社内向け見積シート。機械翻訳が金額の単位（万・人月）を壊すため日本語固定にする。
+    <div className="ec-wrap" data-no-translate>
       <style>{STYLES}</style>
       <div className="ec-inner">
         <header>

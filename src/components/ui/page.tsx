@@ -7,7 +7,7 @@ export function PageContainer({
   className?: string;
   children: React.ReactNode;
 }) {
-  return <div className={cn("ui-page-container min-w-0 px-4 py-5", className)}>{children}</div>;
+  return <div className={cn("ui-page-container min-w-0 px-4 py-5 sm:px-6 lg:px-8", className)}>{children}</div>;
 }
 
 export function PageHeader({

@@ -14,10 +14,11 @@ export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputE
 
 export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSelectElement>>(
   function Select({ className, ...props }, ref) {
+    // 長い選択肢が狭い画面でグリフ途中で切れ、矢印まで潰すため省略記号で切る。
     return (
       <select
         ref={ref}
-        className={cn(inputBase, "appearance-none pr-8 bg-[length:14px_14px] bg-no-repeat bg-[position:right_12px_center] bg-[image:url('data:image/svg+xml;utf8,<svg xmlns=\\'http://www.w3.org/2000/svg\\' viewBox=\\'0 0 20 20\\'><path fill=\\'%238c8989\\' d=\\'M5 8l5 5 5-5z\\'/></svg>')]", className)}
+        className={cn(inputBase, "appearance-none min-w-0 overflow-hidden text-ellipsis whitespace-nowrap pr-8 bg-[length:14px_14px] bg-no-repeat bg-[position:right_12px_center] bg-[image:url('data:image/svg+xml;utf8,<svg xmlns=\\'http://www.w3.org/2000/svg\\' viewBox=\\'0 0 20 20\\'><path fill=\\'%238c8989\\' d=\\'M5 8l5 5 5-5z\\'/></svg>')]", className)}
         {...props}
       />
     );

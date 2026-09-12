@@ -1239,10 +1239,13 @@ function PlayerCardEditRow({
     admin: "管理者",
   };
 
+  // DataTable が data-label / data-column-kind を注入するのは TR 直下の TD だけ。
+  // この行は独自コンポーネントなので注入対象外になり、狭幅のカード表示で
+  // 「登録者ロール」「登録日」の見出しが消えていた。ここで明示する。
   return (
     <TR>
-      <TD className="font-bold text-[color:var(--ink-1)]">{room.name}</TD>
-      <TD>
+      <TD data-label="店舗名" column="identity" className="font-bold text-[color:var(--ink-1)]">{room.name}</TD>
+      <TD data-label="カード番号">
         <Input
           value={inputVal}
           onChange={(e) => setInputVal(e.target.value)}
@@ -1251,9 +1254,9 @@ function PlayerCardEditRow({
           className="max-w-[200px]"
         />
       </TD>
-      <TD>{card ? (actorLabel[card.registeredByActorType] ?? card.registeredByActorType) : "-"}</TD>
-      <TD className="text-[12px]">{card ? formatJst(card.createdAt) : "-"}</TD>
-      <TD column="action">
+      <TD data-label="登録者ロール">{card ? (actorLabel[card.registeredByActorType] ?? card.registeredByActorType) : "-"}</TD>
+      <TD data-label="登録日" column="datetime" className="text-[12px]">{card ? formatJst(card.createdAt) : "-"}</TD>
+      <TD data-label="操作" column="action">
         <Button
           size="sm"
           disabled={!hasChanged || !inputVal.trim() || isPending}

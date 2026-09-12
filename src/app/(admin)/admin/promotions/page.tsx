@@ -17,6 +17,18 @@ type Kind = Promotion["kind"];
 type Placement = Promotion["placement"];
 type PromoStatus = Promotion["status"];
 
+// 配置は enum キーのまま表示すると日本語画面に top_hero / inline が出てしまうため、日本語ラベルを持たせる。
+// ラベル文言は表示枠定義（@/lib/content-sections）に合わせる。
+const PLACEMENT_LABELS: Record<Placement, string> = {
+  top_hero: "最上部（ヒーロー）",
+  sponsor: "スポンサー広告枠",
+  topics: "トピックス",
+  event: "イベント",
+  other: "その他",
+  inline: "本文内",
+  sidebar: "サイドバー",
+};
+
 export default function AdminPromotionsPage() {
   const { state, setState } = useMockStore();
   const isAdmin = state.auth.role === "admin";
@@ -276,7 +288,7 @@ export default function AdminPromotionsPage() {
                 <div className="font-bold text-[color:var(--ink-1)]">{p.title}</div>
                 <div className="text-[12px] text-[color:var(--ink-3)]">{p.body ?? ""}</div>
               </TD>
-              <TD className="text-[12px]">{p.placement}</TD>
+              <TD className="text-[12px]">{PLACEMENT_LABELS[p.placement]}</TD>
               <TD className="text-[12px]">{p.sponsorName ?? "-"}</TD>
               <TD className="text-[12px]">
                 {p.displayStart}
@@ -422,9 +434,9 @@ export default function AdminPromotionsPage() {
               value={placement}
               onChange={(e) => setPlacement(e.target.value as Placement)}
             >
-              <option value="top_hero">top_hero</option>
-              <option value="inline">inline</option>
-              <option value="sidebar">sidebar</option>
+              {(Object.keys(PLACEMENT_LABELS) as Placement[]).map((key) => (
+                <option key={key} value={key}>{PLACEMENT_LABELS[key]}</option>
+              ))}
             </Select>
           </FormRow>
           <FormRow>

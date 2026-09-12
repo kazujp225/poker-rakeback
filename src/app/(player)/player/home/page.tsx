@@ -207,7 +207,7 @@ function CardHeader({
       {actionLabel && actionHref && (
         <Link
           href={actionHref}
-          className="group flex items-center gap-1 text-[11px] font-bold transition-colors duration-150"
+          className="group flex min-h-6 items-center gap-1 text-[11px] font-bold transition-colors duration-150"
           style={{ color: "var(--pb-gold, #f1c400)" }}
         >
           {actionLabel}
@@ -226,7 +226,6 @@ function PlayerHero({
   monthlyPlayMinutes,
   monthlySessionCount,
   pointsBalance,
-  locale,
 }: {
   nextAvailability: {
     startDate: string;
@@ -235,7 +234,6 @@ function PlayerHero({
   monthlyPlayMinutes: number;
   monthlySessionCount: number;
   pointsBalance: number | null;
-  locale: string;
 }) {
   const nextDateDisplay = nextAvailability
     ? (() => {
@@ -278,14 +276,12 @@ function PlayerHeroActions({
   monthlySessionCount,
   pointsBalance,
   pointsError,
-  locale,
 }: {
   nextAvailability: { startDate: string; timeSlot: string } | null;
   monthlyPlayMinutes: number;
   monthlySessionCount: number;
   pointsBalance: number | null;
   pointsError: boolean;
-  locale: string;
 }) {
   const nextDateDisplay = nextAvailability
     ? (() => {
@@ -312,7 +308,7 @@ function PlayerHeroActions({
             border: "1px solid var(--pb-gold-bright, #ffd21a)",
           }}
         >
-          {locale === "en" ? "Check Schedule" : "予定を確認する"}
+          予定を確認する
         </Link>
         <Link
           href="/player/session/start"
@@ -323,7 +319,7 @@ function PlayerHeroActions({
             border: "1px solid rgba(255,255,255,0.30)",
           }}
         >
-          {locale === "en" ? "Start Session" : "稼働を開始する"}
+          稼働を開始する
         </Link>
       </div>
 
@@ -351,7 +347,7 @@ function PlayerHeroActions({
                     letterSpacing: "0.12em",
                   }}
                 >
-                  {locale === "en" ? "Next Schedule" : "次回予定"}
+                  次回予定
                 </p>
                 <p
                   className="mt-2 text-[26px] font-bold tabular-nums"
@@ -387,7 +383,7 @@ function PlayerHeroActions({
                     letterSpacing: "0.12em",
                   }}
                 >
-                  {locale === "en" ? "This Month" : "今月の稼働"}
+                  今月の稼働
                 </p>
                 <p
                   className="mt-2 text-[26px] font-bold tabular-nums"
@@ -399,7 +395,7 @@ function PlayerHeroActions({
                   {monthlySessionCount > 0 ? monthlySessionCount : "--"}
                   {monthlySessionCount > 0 && (
                     <span className="ml-1 text-[13px] font-normal" style={{ color: "rgba(255,255,255,0.50)" }}>
-                      {locale === "en" ? "sessions" : "回"}
+                      回
                     </span>
                   )}
                 </p>
@@ -423,7 +419,7 @@ function PlayerHeroActions({
                     letterSpacing: "0.12em",
                   }}
                 >
-                  {locale === "en" ? "Points" : "保有ポイント"}
+                  保有ポイント
                 </p>
                 <p
                   className="mt-2 whitespace-nowrap text-[26px] font-bold tabular-nums"
@@ -441,7 +437,7 @@ function PlayerHeroActions({
                 )}
                 {pointsError && (
                   <p className="mt-0.5 text-[11px]" role="alert">
-                    {locale === "en" ? "Could not load balance" : "残高を取得できませんでした"}
+                    残高を取得できませんでした
                   </p>
                 )}
               </Link>
@@ -570,7 +566,7 @@ function FeaturedNewsPanel({ promotions }: { promotions: Promotion[] }) {
         <div className="mt-auto pt-3">
           <Link
             href="/news"
-            className="group flex items-center gap-1 text-[11px] font-bold transition-colors duration-150"
+            className="group flex min-h-6 items-center gap-1 text-[11px] font-bold transition-colors duration-150"
             style={{ color: "var(--pb-gold, #f1c400)" }}
           >
             ニュース一覧へ
@@ -659,21 +655,15 @@ function OpenOpportunitiesPanel({ promotions }: { promotions: Promotion[] }) {
                         >
                           {formatDate(promo.displayStart)} - {formatDate(promo.displayEnd)}
                         </p>
-                        <p className="mt-0.5 text-[10px]" style={{ color: "var(--pb-text-muted)" }}>
+                        <p className="mt-0.5 truncate text-[10px]" style={{ color: "var(--pb-text-muted)" }}>
                           {venue}
                         </p>
                       </div>
                       {/* Deadline countdown */}
                       {daysLeft >= 0 && (
                         <div className="shrink-0 text-right">
-                          <p className="text-[10px]" style={{ color: "var(--pb-text-muted)" }}>
-                            あと
-                          </p>
-                          <p className="text-[22px] font-bold tabular-nums leading-none" style={{ color: "var(--pb-gold)", fontVariantNumeric: "tabular-nums" }}>
-                            {daysLeft}
-                            <span className="text-[11px] font-normal" style={{ color: "var(--pb-text-muted)" }}>
-                              日
-                            </span>
+                          <p className="text-[15px] font-bold tabular-nums leading-tight" style={{ color: "var(--pb-gold)", fontVariantNumeric: "tabular-nums" }}>
+                            {`あと${daysLeft}日`}
                           </p>
                         </div>
                       )}
@@ -695,7 +685,7 @@ function OpenOpportunitiesPanel({ promotions }: { promotions: Promotion[] }) {
         <div className="mt-auto pt-3">
           <Link
             href="/benefits"
-            className="group flex items-center gap-1 text-[11px] font-bold transition-colors duration-150"
+            className="group flex min-h-6 items-center gap-1 text-[11px] font-bold transition-colors duration-150"
             style={{ color: "var(--pb-gold, #f1c400)" }}
           >
             案件一覧へ
@@ -787,7 +777,7 @@ function RecentActivityPanel({ playerId }: { playerId: string }) {
         <div className="mt-auto pt-3">
           <Link
             href="/player/session"
-            className="group flex items-center gap-1 text-[11px] font-bold transition-colors duration-150"
+            className="group flex min-h-6 items-center gap-1 text-[11px] font-bold transition-colors duration-150"
             style={{ color: "var(--pb-gold, #f1c400)" }}
           >
             稼働履歴へ
@@ -872,7 +862,7 @@ function SupportServicesPanel() {
 /*  Bottom CTA Banner                                         */
 /* ────────────────────────────────────────────────────────── */
 
-function PlayerBottomCta({ locale }: { locale: string }) {
+function PlayerBottomCta() {
   return (
     <div
       className="mx-auto flex flex-col items-center justify-between gap-4 rounded-[6px] px-6 py-5 sm:flex-row sm:gap-6"
@@ -901,7 +891,7 @@ function PlayerBottomCta({ locale }: { locale: string }) {
             color: "#080a0c",
           }}
         >
-          {locale === "en" ? "Check Schedule" : "予定を確認する"}
+          予定を確認する
         </Link>
       </div>
     </div>
@@ -912,13 +902,7 @@ function PlayerBottomCta({ locale }: { locale: string }) {
 /*  Active Mission Banner (preserved from original)           */
 /* ────────────────────────────────────────────────────────── */
 
-function ActiveMissionBanner({
-  playerId,
-  locale,
-}: {
-  playerId: string;
-  locale: string;
-}) {
+function ActiveMissionBanner({ playerId }: { playerId: string }) {
   const { state } = useMockStore();
 
   if (!isPlayerOnMission(state, playerId)) return null;
@@ -958,9 +942,7 @@ function ActiveMissionBanner({
         {mission.promotionId}
       </h2>
       <p className="mt-1 text-[12px]" style={{ color: "var(--pb-text-muted)" }}>
-        {locale === "en"
-          ? "Standard play point generation is paused until this promotional mission is completed."
-          : "本会員限定特典の条件達成まで、通常のプレイポイントは一時的にお休みとなります。"}
+        本会員限定特典の条件達成まで、通常のプレイポイントは一時的にお休みとなります。
       </p>
 
       <div className="mt-3 grid grid-cols-2 gap-3">
@@ -969,7 +951,7 @@ function ActiveMissionBanner({
             className="mb-0.5 text-[10px] font-bold"
             style={{ color: "var(--pb-text-muted)", letterSpacing: "0.1em" }}
           >
-            {locale === "en" ? "Mission Balance" : "ミッション残高"}
+            ミッション残高
           </p>
           <p
             className="text-[18px] font-bold tabular-nums"
@@ -984,14 +966,14 @@ function ActiveMissionBanner({
             className="mb-0.5 text-[10px] font-bold"
             style={{ color: "var(--pb-text-muted)", letterSpacing: "0.1em" }}
           >
-            {locale === "en" ? "Hours Completed" : "消化時間"}
+            消化時間
           </p>
           <p
             className="text-[18px] font-bold tabular-nums"
             style={{ color: "var(--pb-text)" }}
           >
             {mission.completedHours} / {mission.requiredHours}{" "}
-            {locale === "en" ? "Hrs" : "時間"}
+            時間
           </p>
         </div>
       </div>
@@ -1013,10 +995,9 @@ function ActiveMissionBanner({
         className="mt-1 text-right text-[10px] tabular-nums"
         style={{ color: "var(--pb-text-muted)" }}
       >
-        {Math.round(
+        {`${Math.round(
           (mission.completedHours / mission.requiredHours) * 100
-        )}
-        % {locale === "en" ? "Completed" : "達成"}
+        )}% 達成`}
       </p>
     </div>
   );
@@ -1252,7 +1233,6 @@ export default function PlayerHomePage() {
         monthlyPlayMinutes={monthlyPlayMinutes}
         monthlySessionCount={monthlySessionCount}
         pointsBalance={pointsBalance}
-        locale={locale}
       />
 
       {/* ─── CTAs + Status (overlapping hero bottom) ─── */}
@@ -1263,7 +1243,6 @@ export default function PlayerHomePage() {
           monthlySessionCount={monthlySessionCount}
           pointsBalance={pointsBalance}
           pointsError={pointsError}
-          locale={locale}
         />
       </div>
 
@@ -1274,7 +1253,7 @@ export default function PlayerHomePage() {
       >
 
         {/* Active Mission Banner */}
-        <ActiveMissionBanner playerId={playerId} locale={locale} />
+        <ActiveMissionBanner playerId={playerId} />
 
         {/* ─── 3-Column Dashboard Grid ─── */}
         <div className="pb-dashboard-grid">
@@ -1293,7 +1272,7 @@ export default function PlayerHomePage() {
 
         {/* ─── Bottom CTA Banner ─── */}
         <div className="mt-4">
-          <PlayerBottomCta locale={locale} />
+          <PlayerBottomCta />
         </div>
       </div>
     </div>

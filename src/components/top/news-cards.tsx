@@ -3,6 +3,7 @@ import Image from "next/image";
 import {
   NEWS_FALLBACK_IMAGE,
   formatPublishedDate,
+  formatTournamentAmount,
   formatTournamentPeriod,
   tournamentLocation,
   type NewsArticle,
@@ -155,8 +156,8 @@ export function TournamentCard({ item }: { item: TournamentItem }) {
     { label: "開催地", value: tournamentLocation(item) },
     ...(item.venueName ? [{ label: "会場", value: item.venueName }] : []),
     { label: "開催期間", value: formatTournamentPeriod(item.startDate, item.endDate) },
-    ...(item.mainEventBuyIn ? [{ label: "Main Event", value: item.mainEventBuyIn }] : []),
-    ...(item.guaranteeText ? [{ label: "保証賞金", value: item.guaranteeText }] : []),
+    ...(item.mainEventBuyIn ? [{ label: "Main Event", value: formatTournamentAmount(item.mainEventBuyIn) }] : []),
+    ...(item.guaranteeText ? [{ label: "保証賞金", value: formatTournamentAmount(item.guaranteeText) }] : []),
   ];
 
   return (

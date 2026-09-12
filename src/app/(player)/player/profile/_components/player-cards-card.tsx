@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { useMockStore } from "@/lib/mock-store/provider";
-import { INK, PINK, BORDER, inputCls, DARK, ACCENT } from "@/lib/theme";
+import { PINK, BORDER, inputCls, DARK, ACCENT } from "@/lib/theme";
 import { toast } from "@/components/ui/toaster";
 import { zCardNumber } from "@/lib/validations/common";
 import { getPlayerCardForRoom } from "@/lib/mock-store/selectors";
@@ -97,7 +97,6 @@ function PlayerCardRow({
         <input
           placeholder="12345678"
           className={inputCls}
-          style={{ borderColor: BORDER, background: "transparent", color: INK }}
           value={cardNumber}
           onChange={(e) => setCardNumber(e.target.value)}
         />

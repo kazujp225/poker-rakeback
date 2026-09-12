@@ -663,7 +663,7 @@ export default function PlayerPayPage() {
               type="button"
               onClick={() => void loadWallet()}
               disabled={walletRequestRef.current}
-              className="pb-1 text-[11px] font-black"
+              className="inline-flex min-h-11 min-w-11 items-center justify-center pb-1 text-[11px] font-black"
               style={{ color: PINK }}
             >
               更新

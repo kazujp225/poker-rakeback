@@ -123,7 +123,7 @@ function PointTypeCard({
             className="text-[10px] font-black tracking-[0.12em] mb-0.5"
             style={{ color: "var(--tone-warning-ink)" }}
           >
-            承認待ち x {pendingCount}
+            {`承認待ち × ${pendingCount}`}
           </p>
           <p className="text-[15px] font-black tabular-nums">
             +{pending.toLocaleString()}
@@ -137,7 +137,7 @@ function PointTypeCard({
       {/* Active promo count */}
       {isPromo && (promoActiveCount ?? 0) > 0 && (
         <p className="text-[11px]" style={{ color: "var(--pink-ink)" }}>
-          {promoActiveCount}件の特典進行中
+          {`${promoActiveCount}件の特典進行中`}
         </p>
       )}
     </div>
@@ -342,7 +342,7 @@ export default function PointsPage() {
               </h2>
               {history.length > 0 && (
                 <p className="text-[11px] mt-1" style={{ opacity: 0.7 }}>
-                  直近 {history.length} 件
+                  {`直近 ${history.length} 件`}
                 </p>
               )}
             </div>

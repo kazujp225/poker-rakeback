@@ -7,7 +7,14 @@ export const E2E_DATABASE_URL =
   "postgresql://poker:poker_dev@127.0.0.1:5433/poker_rakeback_test?schema=public"
 export const E2E_LOCAL_ADMIN_DATABASE_URL =
   "postgresql://poker:poker_dev@127.0.0.1:5433/poker_rakeback?schema=public"
-export const E2E_BASE_URL = "http://127.0.0.1:3000"
+// ポート3000を別プロセスが使っている環境向けに E2E_PORT で上書きできる（既定 3000）。
+// AUTH_URL も同じ値から派生するので、canonical origin の照合はそのまま成立する。
+export const E2E_PORT = process.env.E2E_PORT?.trim() || "3000"
+const E2E_PORT_NUMBER = Number(E2E_PORT)
+if (!/^\d+$/.test(E2E_PORT) || E2E_PORT_NUMBER < 1024 || E2E_PORT_NUMBER > 65535) {
+  throw new Error("E2E_PORT must be a port number between 1024 and 65535")
+}
+export const E2E_BASE_URL = `http://127.0.0.1:${E2E_PORT}`
 export const E2E_QA_RUN_ID = "m03smoke"
 export const E2E_QA_ROOM_ID = "qa-e2e-room"
 export const E2E_QA_PASSWORD = "m03-isolated-qa-password"
@@ -45,6 +52,8 @@ export function createIsolatedE2eEnvironment(
     ...environment,
     NODE_ENV: "development",
     NEXT_TELEMETRY_DISABLED: "1",
+    // 隔離環境は env を総入れ替えするため、子プロセスが同じポートを導出できるよう明示的に渡す。
+    E2E_PORT,
     DATABASE_URL: E2E_DATABASE_URL,
     DIRECT_DATABASE_URL: E2E_DATABASE_URL,
     AUTH_URL: E2E_BASE_URL,

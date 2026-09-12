@@ -19,6 +19,8 @@ test("@smoke お気に入りの取得・解除障害から再試行でき、非�
   })
   await loginAsQaUser(page, e2eEmail(E2E_IDS.player[0]))
   await page.waitForURL(/\/player\/home/)
+  // ホームの通信が進行中のまま遷移すると WebKit が中断した fetch を pageerror として記録するため、静穏を待つ
+  await page.waitForLoadState("networkidle").catch(() => {})
   await page.goto("/player/profile")
   const section = page.locator("section").filter({ has: page.getByRole("heading", { name: "お気に入りの特典" }) })
   await expect(section.getByRole("alert")).toHaveText("お気に入りを取得できませんでした。")

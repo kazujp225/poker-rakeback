@@ -139,6 +139,7 @@ const translations = {
     "cancel": "キャンセル",
     "languages": "言語",
     "select_language": "言語切替",
+    "select_theme": "配色を選択",
   },
   en: {
     // Auth & Basics
@@ -253,6 +254,7 @@ const translations = {
     "cancel": "Cancel",
     "languages": "Language",
     "select_language": "Change Language",
+    "select_theme": "Select color theme",
     "design_selection": "Design Selection",
   },
   zh: {
@@ -364,6 +366,7 @@ const translations = {
     "cancel": "取消",
     "languages": "语言",
     "select_language": "切换语言",
+    "select_theme": "选择配色",
     "design_selection": "设计选择",
   },
   hk: {
@@ -475,6 +478,7 @@ const translations = {
     "cancel": "取消",
     "languages": "語言",
     "select_language": "切換語言",
+    "select_theme": "選擇配色",
     "design_selection": "設計選擇",
   },
   ko: {
@@ -586,6 +590,7 @@ const translations = {
     "cancel": "취소",
     "languages": "언어",
     "select_language": "언어 설정",
+    "select_theme": "배색 선택",
     "design_selection": "디자인 선택",
   }
 };

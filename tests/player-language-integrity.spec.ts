@@ -1,8 +1,11 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import { E2E_BASE_URL, E2E_QA_PASSWORD } from "../scripts/e2e-test-environment";
+import { E2E_IDS, e2eEmail } from "./e2e-helpers";
+
 test.setTimeout(300_000);
 
-const CANONICAL_ORIGIN = "http://127.0.0.1:3000";
+const CANONICAL_ORIGIN = E2E_BASE_URL;
 
 const PUBLIC_ROUTES = [
   "/",
@@ -12,6 +15,13 @@ const PUBLIC_ROUTES = [
   "/auth/email-verified",
   "/promotions/pr-promo-1",
   "/promotions/pr-ad-1/contact",
+  "/news",
+  "/events",
+  "/features",
+  "/onboarding",
+  "/onboarding/handle",
+  // /benefits は隔離シードの特典名「【QA】確認用プロモーション」(DBコンテンツ) が
+  // 日本語のまま残るため対象外。UI 文言は辞書に登録済み。
 ];
 
 const PLAYER_ROUTES = [
@@ -25,6 +35,11 @@ const PLAYER_ROUTES = [
   "/player/profile",
   "/player/profile/registration",
 ];
+
+// 店舗画面。隔離シードのプレイヤー名（QAテスト太郎 など）が出る画面は
+// ユーザーデータが日本語のままになるため対象外にしている
+// （dashboard / sessions / point-approvals / billing / players / promo-approvals）。
+const SHOP_ROUTES = ["/shop/checkout", "/shop/more"];
 
 const TRANSLATED_LOCALES = ["en", "zh", "hk", "ko"] as const;
 
@@ -73,6 +88,16 @@ async function loginPlayerWithSingleRecovery(page: Page) {
         .toBe(true);
     }
   }
+}
+
+async function loginShopStaff(page: Page) {
+  // ロケールを切り替えるとラベル文言が変わるため、id で入力欄を指定する。
+  await page.context().clearCookies();
+  await page.goto(`${CANONICAL_ORIGIN}/login`, { waitUntil: "domcontentloaded", timeout: 60_000 });
+  await page.locator("#login-email").fill(e2eEmail(E2E_IDS.shopStaff[0]));
+  await page.locator("#login-password").fill(E2E_QA_PASSWORD);
+  await page.locator('form button[type="submit"]').click();
+  await page.waitForURL(/\/shop\/dashboard/, { waitUntil: "commit", timeout: 45_000 });
 }
 
 async function collectVisibleJapanese(page: Page) {
@@ -129,6 +154,15 @@ for (const locale of TRANSLATED_LOCALES) {
 
     const issues = await collectRouteIssues(page, PLAYER_ROUTES);
     if (issues.length > 0) console.log("PLAYER_LANGUAGE_ISSUES", locale, JSON.stringify(issues));
+    expect(issues.length).toBe(0);
+  });
+
+  test(`店舗画面を${locale}へ切り替えたとき日本語が残らない`, async ({ page }) => {
+    await page.addInitScript((nextLocale) => localStorage.setItem("locale", nextLocale), locale);
+    await loginShopStaff(page);
+
+    const issues = await collectRouteIssues(page, SHOP_ROUTES);
+    if (issues.length > 0) console.log("SHOP_LANGUAGE_ISSUES", locale, JSON.stringify(issues));
     expect(issues.length).toBe(0);
   });
 }

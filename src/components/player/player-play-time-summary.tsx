@@ -130,7 +130,7 @@ function PromoSummaryContent({
                   </TD>
                   <TD>{day.roomName}</TD>
                   <TD>{day.rateLabel}</TD>
-                  <TD className="tabular-nums">{day.sessionCount}件</TD>
+                  <TD className="tabular-nums">{`${day.sessionCount}件`}</TD>
                   <TD className="text-right font-bold tabular-nums text-[color:var(--ink-1)]">
                     {formatDuration(day.minutes)}
                   </TD>

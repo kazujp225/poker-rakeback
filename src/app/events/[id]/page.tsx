@@ -5,7 +5,7 @@ import { SiteHeader } from "@/components/top/site-header";
 import { SiteFooter } from "@/components/top/site-footer";
 import { getPublishedTournament, getPublishedTournaments } from "@/lib/actions/tournaments";
 import { TournamentCard } from "@/components/top/news-cards";
-import { NEWS_FALLBACK_IMAGE, formatTournamentPeriod, tournamentLocation } from "@/lib/news";
+import { NEWS_FALLBACK_IMAGE, formatTournamentAmount, formatTournamentPeriod, tournamentLocation } from "@/lib/news";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -27,14 +27,16 @@ export default async function TournamentDetailPage({
     { label: "開催地", value: tournamentLocation(item) },
     ...(item.venueName ? [{ label: "会場", value: item.venueName }] : []),
     { label: "開催期間", value: formatTournamentPeriod(item.startDate, item.endDate) },
-    ...(item.mainEventBuyIn ? [{ label: "Main Event 参加費", value: item.mainEventBuyIn }] : []),
-    ...(item.guaranteeText ? [{ label: "保証賞金", value: item.guaranteeText }] : []),
+    ...(item.mainEventBuyIn ? [{ label: "Main Event 参加費", value: formatTournamentAmount(item.mainEventBuyIn) }] : []),
+    ...(item.guaranteeText ? [{ label: "保証賞金", value: formatTournamentAmount(item.guaranteeText) }] : []),
   ];
 
   return (
     <div className="min-h-screen bg-[color:var(--canvas)] font-sans text-[color:var(--ink-1)]">
       <SiteHeader />
-      <main className="mx-auto max-w-3xl px-4 py-10 sm:px-6">
+      {/* 本文は読みやすい 3xl のまま、関連大会カードだけ 5xl いっぱいに広げる。 */}
+      <main className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
+        <div className="mx-auto max-w-3xl">
         <Link href="/events" className="text-[12px] font-bold text-[color:var(--ink-3)] hover:text-[color:var(--ink)]">
           ← 大会情報一覧へ戻る
         </Link>
@@ -84,6 +86,7 @@ export default async function TournamentDetailPage({
         <p className="mt-6 text-[11px] leading-6 text-[color:var(--ink-4)]">
           掲載内容は閲覧用です。エントリーや座席のお申し込みは各大会の公式案内をご確認ください。
         </p>
+        </div>
 
         {others.length > 0 && (
           <section className="mt-14 border-t pt-10" style={{ borderColor: "rgba(var(--overlay-rgb),0.10)" }}>

@@ -22,14 +22,17 @@ export default function RootLayout({
 }) {
   return (
     <html lang="ja" data-scroll-behavior="smooth" suppressHydrationWarning>
-      <head>
+      <body suppressHydrationWarning>
+        {/* head には自前の要素を置かない。head は Next.js が chunk の <script async> を
+            差し込み、読み込み完了後に取り除く領域で、その出し入れが hydration 中に挟まると
+            React が head の走査位置を見失い React #418 (server rendered HTML didn't match)
+            になる。描画前に走らせたい style/script は body の先頭に置けば、最初の本文が
+            描画される前に適用されるので効果は変わらない。 */}
         {/* 初回だけ翻訳前の表示を隠し、言語切替の通信待機中は既存画面を操作可能に保つ。 */}
         <style>{`html[data-i18n-pending]:not([data-i18n-pending="ja"]):not([data-i18n-locale]) body{visibility:hidden}`}</style>
         <script dangerouslySetInnerHTML={{ __html: restoreLocaleBeforePaint }} />
         {/* 保存済みの配色を描画前に反映して、ダーク→ライトのちらつきを防ぐ */}
         <script dangerouslySetInnerHTML={{ __html: RESTORE_THEME_BEFORE_PAINT }} />
-      </head>
-      <body suppressHydrationWarning>
         <GlobalErrorListener />
         <SessionProvider>
           <ThemeModeProvider>

@@ -293,7 +293,7 @@ export default function ShopDashboardPage() {
   const pickedSession = picked?.session;
 
   return (
-    <PageContainer className="mx-auto w-full max-w-[1200px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+    <PageContainer>
       <div className="mb-6 flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <PageHeader title={t("floor_title")} description={t("floor_desc")} />
         <button

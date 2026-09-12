@@ -29,6 +29,9 @@
     "db:seed:local": "DATABASE_URL=postgresql://poker:poker_dev@localhost:5433/poker_rakeback?schema=public npx tsx prisma/seed.ts",
     "db:reset:local": "NODE_ENV=development RENDER= DATABASE_URL=postgresql://poker:poker_dev@localhost:5433/poker_rakeback?schema=public DIRECT_DATABASE_URL=postgresql://poker:poker_dev@localhost:5433/poker_rakeback?schema=public prisma migrate reset --force",
     "e2e:release": "tsx scripts/run-release-e2e.ts",
+    "e2e:release:sweep": "playwright test --config=playwright.release-sweep.config.ts",
+    "e2e:release:report": "tsx scripts/release-sweep-report.ts",
+    "e2e:release:clean": "rm -rf tests/release/.auth tests/artifacts/release-sweep",
     "audit:browser": "tsx scripts/release-browser-audit.ts"
   },
   "dependencies": {

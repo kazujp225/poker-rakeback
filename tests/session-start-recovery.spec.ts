@@ -65,7 +65,8 @@ async function chooseSeat(page: Page, fixture: Fixture, occupied = false) {
   await page.getByLabel("訪問国").selectOption(fixture.countryId)
   await page.getByLabel("ポーカールーム").selectOption(fixture.roomId)
   await page.getByLabel("テーブル", { exact: false }).selectOption(fixture.tableId)
-  await page.getByRole("button", { name: occupied ? "1 使用中" : "1", exact: true }).click()
+  // 座席ボタンの読み上げ名は「席N 状態 在席者」。使用中は空席以外の状態。
+  await page.getByRole("button", { name: occupied ? /^席1 (?!空席)/ : /^席1 空席/ }).click()
 }
 async function checkLayout(page: Page, testInfo: TestInfo, name: string) {
   for (const [width, height] of [[320, 568], [375, 667], [844, 390], [1440, 950]]) {
@@ -137,7 +138,7 @@ for (const failure of ["getTablesForRoom", "getPlayerOccupiedSeats"]) {
     fail = false
     await roomError(page).getByRole("button", { name: "再試行", exact: true }).click()
     await page.getByLabel("テーブル", { exact: false }).selectOption(fixture.secondTableId)
-    await expect(page.getByRole("button", { name: "1", exact: true })).toBeVisible()
+    await expect(page.getByRole("button", { name: /^席1( |$)/ })).toBeVisible()
     await expect(roomError(page)).toHaveCount(0)
   })
 }
@@ -290,13 +291,13 @@ for (const mode of ["lost-report", "lost-refresh", "already-reported"]) {
       failRefresh = false
       await roomError(page).getByRole("button", { name: "再試行", exact: true }).click()
       await page.getByLabel("テーブル", { exact: false }).selectOption(fixture.tableId)
-      await page.getByRole("button", { name: "1 使用中", exact: true }).click()
+      await page.getByRole("button", { name: /^席1 (?!空席)/ }).click()
     }
     await expect(dialog.getByRole("button", { name: "店舗へ報告済み", exact: true })).toBeDisabled()
     await expect(dialog.getByRole("button", { name: "別の席を選ぶ", exact: true })).toBeEnabled()
     await checkLayout(page, testInfo, mode)
     await dialog.getByRole("button", { name: "別の席を選ぶ", exact: true }).click()
-    await page.getByRole("button", { name: "2", exact: true }).click()
+    await page.getByRole("button", { name: /^席2( |$)/ }).click()
     await expect(begin(page)).toBeEnabled()
     expect(await queryE2eDatabase('SELECT id FROM session_events WHERE "sessionId"=$1 AND "eventType"=$2', [occupiedId, "seat_conflict_report"])).toHaveLength(1)
   })

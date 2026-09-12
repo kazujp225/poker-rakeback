@@ -327,7 +327,8 @@ export function PlayerAccountOverview() {
           </div>
           <p className="mt-2 text-[28px] font-black tabular-nums">
             {approvedRooms.length}
-            <span className="text-[13px] font-bold" style={{ opacity: 0.7 }}>
+            {/* ロケール別に確定済みの助数詞。DOM翻訳ブリッジに再変換させない。 */}
+            <span className="text-[13px] font-bold" style={{ opacity: 0.7 }} data-no-translate>
               {locale === "en"
                 ? "Rooms"
                 : locale === "zh"

@@ -123,7 +123,8 @@ function EmailVerifiedContent() {
 
         {state === "reset_ready" && (
           <form onSubmit={resetPassword} noValidate>
-            <p className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>NEW PASSWORD</p>
+            {/* 英字キッカーは翻訳ブリッジの置換対象から外す。訳すと直下の H1 と同文になるため（/login と同じ扱い）。 */}
+            <p className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }} data-no-translate>NEW PASSWORD</p>
             <h1 className="mt-2 text-[26px] font-black">新しいパスワードを設定</h1>
             <p className="mt-2 text-[13px] leading-6 opacity-65">6文字以上で入力してください。</p>
             <PasswordField id="new-password" label="新しいパスワード" value={newPassword} onChange={setNewPassword} />
@@ -137,7 +138,7 @@ function EmailVerifiedContent() {
 
         {state === "error" && (
           <div role="alert">
-            <p className="text-[10px] font-black tracking-[0.18em] text-[color:var(--tone-danger-ink)]">VERIFICATION FAILED</p>
+            <p className="text-[10px] font-black tracking-[0.18em] text-[color:var(--tone-danger-ink)]" data-no-translate>VERIFICATION FAILED</p>
             <h1 className="mt-2 text-[24px] font-black">認証を完了できませんでした</h1>
             <p className="mt-3 text-[13px] leading-6 opacity-70">{error}</p>
             <div className="mt-6 grid gap-3 sm:grid-cols-2">
@@ -177,7 +178,7 @@ function PasswordField({ id, label, value, onChange }: { id: string; label: stri
   return (
     <div className="mt-5">
       <label htmlFor={id} className="block text-[11px] font-black" style={{ color: PINK }}>{label}</label>
-      <input id={id} type="password" value={value} onChange={(event) => onChange(event.target.value)} autoComplete="new-password" minLength={6} required className="mt-2 min-h-12 w-full rounded-[3px] border bg-transparent px-4 text-[15px] font-bold focus-visible:outline-none focus-visible:ring-2" style={{ borderColor: BORDER, color: INK }} />
+      <input id={id} type="password" value={value} onChange={(event) => onChange(event.target.value)} autoComplete="new-password" minLength={6} required className="mt-2 min-h-12 w-full rounded-[3px] border border-[color:var(--surface-5)] bg-[color:var(--surface-4)] px-4 text-[15px] font-bold focus-visible:outline-none focus-visible:ring-2" style={{ color: INK }} />
     </div>
   );
 }

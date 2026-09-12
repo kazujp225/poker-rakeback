@@ -330,7 +330,8 @@ export default function ActiveSessionPage() {
             <div className="text-[56px] md:text-[72px] tabular-nums leading-none" style={headingEn}>
               {formatDuration(playMs)}
             </div>
-            <p className="text-[13px] mt-3 opacity-50">
+            {/* opacity で薄めるとコントラスト比が 4.5 を割るため、ink トークンで落とす。 */}
+            <p className="text-[13px] mt-3 text-[color:var(--ink-3)]">
               休憩合計 {formatMinutes(Math.floor(breakMs / 60000))}
             </p>
           </div>
@@ -340,7 +341,7 @@ export default function ActiveSessionPage() {
             <p className="text-[14px]">
               <strong>{session.room?.name}</strong> ／ {session.currentTable?.name} ／ {session.currentRateLabel}
             </p>
-            <p className="text-[12px] mt-1 opacity-50">開始: {formatJst(session.startedAt)}</p>
+            <p className="text-[12px] mt-1 text-[color:var(--ink-3)]">開始: {formatJst(session.startedAt)}</p>
           </div>
         </div>
 
@@ -395,7 +396,7 @@ export default function ActiveSessionPage() {
             <p className="text-[12px] mt-1 opacity-70">
               希望終了時刻: {formatJst(pendingEndRequest.occurredAt)}
             </p>
-            <p className="text-[11px] mt-1 opacity-50">過去に受け付けた申請を店舗または管理者が確認中です。</p>
+            <p className="text-[11px] mt-1 text-[color:var(--ink-3)]">過去に受け付けた申請を店舗または管理者が確認中です。</p>
           </div>
         )}
 
@@ -413,10 +414,10 @@ export default function ActiveSessionPage() {
                 style={{ borderColor: BORDER + "30", background: "transparent" }}
               >
                 <div className="flex items-center gap-3">
-                  <span className="tabular-nums text-[12px] opacity-50 shrink-0">{formatJst(e.occurredAt)}</span>
+                  <span className="tabular-nums text-[12px] text-[color:var(--ink-3)] shrink-0">{formatJst(e.occurredAt)}</span>
                   <span className="text-[13px] font-bold">{labelOf(e.eventType)}</span>
                 </div>
-                <span className="text-[12px] opacity-60">
+                <span className="text-[12px] text-[color:var(--ink-3)]">
                   {e.rateLabel ? `${e.rateLabel} ／ 席#${e.seatNo ?? "-"}` : e.seatNo ? `席#${e.seatNo}` : ""}
                 </span>
               </div>
@@ -484,7 +485,6 @@ function SeatMoveModal({
           min={1}
           max={10}
           className={inputCls}
-          style={{ borderColor: BORDER, background: "transparent", color: INK }}
           value={seat}
           onChange={(e) => setSeat(Number(e.target.value))}
         />
@@ -589,7 +589,6 @@ function TransferModal({
           </label>
           <select
             className={inputCls + " appearance-none"}
-            style={{ borderColor: BORDER, background: "transparent", color: INK }}
             value={tableId}
             onChange={(e) => setTableId(e.target.value)}
           >
@@ -605,7 +604,6 @@ function TransferModal({
             </label>
             <select
               className={inputCls + " appearance-none"}
-              style={{ borderColor: BORDER, background: "transparent", color: INK }}
               value={rateOptionId}
               onChange={(e) => setRateOptionId(e.target.value)}
             >
@@ -621,7 +619,6 @@ function TransferModal({
             </label>
             <select
               className={inputCls + " appearance-none"}
-              style={{ borderColor: BORDER, background: "transparent", color: INK }}
               value={rateOptionId}
               onChange={(e) => setRateOptionId(e.target.value)}
             >
@@ -643,7 +640,6 @@ function TransferModal({
             min={1}
             max={10}
             className={inputCls}
-            style={{ borderColor: BORDER, background: "transparent", color: INK }}
             value={seat}
             onChange={(e) => setSeat(Number(e.target.value))}
           />

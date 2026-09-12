@@ -318,7 +318,7 @@ export default function ShopCheckoutPage() {
       : null;
 
   return (
-    <PageContainer className="mx-auto w-full max-w-[1200px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+    <PageContainer>
       <PageHeader
         title="QR会計"
         description="プレイヤーのQRコードを読み取り、店舗サービスをポイントで決済します"
@@ -403,10 +403,11 @@ export default function ShopCheckoutPage() {
                   aria-describedby="payment-code-help"
                   disabled={isLookingUp}
                 />
+                {/* 8桁未満でも送信させ、submitManualCode の検証メッセージを出す（disabled だと Enter でも無反応になる）。 */}
                 <Button
                   type="submit"
                   className="shrink-0"
-                  disabled={isLookingUp || manualCode.length !== 8}
+                  disabled={isLookingUp}
                 >
                   {isLookingUp ? "確認中..." : "確認"}
                 </Button>
@@ -577,11 +578,9 @@ export default function ShopCheckoutPage() {
                       </span>
                       {insufficient && (
                         <span className="font-bold text-[color:var(--tone-danger-ink)]">
-                          あと{" "}
-                          {(
+                          {`あと ${(
                             product.pricePoints - player.balance
-                          ).toLocaleString()}
-                          pt
+                          ).toLocaleString()}pt`}
                         </span>
                       )}
                     </div>

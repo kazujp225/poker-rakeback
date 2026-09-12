@@ -813,12 +813,14 @@ export default function AdminCampaignsPage() {
             const active = c.id === selectedCampaignId;
             const rulesCount = c.rules.length;
             return (
+              // 高さを揃えて操作行を下端に寄せる。EN はタイトルが2行になるカードが
+              // あり、そのままだと隣のカードと操作ボタンが最大30pxずれる。
               <Card
                 key={c.id}
                 className={
                   active
-                    ? "!border-[#3B72E8] bg-[color:var(--tone-info-bg)] cursor-pointer"
-                    : "cursor-pointer hover:bg-[color:var(--surface-4)]"
+                    ? "flex h-full cursor-pointer flex-col !border-[#3B72E8] bg-[color:var(--tone-info-bg)]"
+                    : "flex h-full cursor-pointer flex-col hover:bg-[color:var(--surface-4)]"
                 }
               >
                 <button
@@ -840,7 +842,7 @@ export default function AdminCampaignsPage() {
                     {formatJstDate(c.startDate)} 〜 {formatJstDate(c.endDate)} / ルール{rulesCount}件
                   </p>
                 </button>
-                <div className="mt-3 pt-3 border-t border-[color:rgba(var(--overlay-rgb),0.05)] flex flex-wrap items-center justify-end gap-1.5">
+                <div className="mt-auto flex flex-wrap items-center justify-end gap-1.5 border-t border-[color:rgba(var(--overlay-rgb),0.05)] pt-3">
                   <Button
                     size="sm"
                     variant="secondary"

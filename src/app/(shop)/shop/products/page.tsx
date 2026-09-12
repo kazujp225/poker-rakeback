@@ -256,7 +256,7 @@ export default function ShopProductsPage() {
             >
               <span className="block truncate">{label}</span>
               <span className="mt-0.5 block text-[10px]">
-                {counts[value]}件
+                {`${counts[value]}件`}
               </span>
             </button>
           );

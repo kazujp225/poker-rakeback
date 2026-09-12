@@ -312,7 +312,6 @@ export default function AvailabilityPage() {
                     value={editStartDate}
                     onChange={(event) => setEditStartDate(event.target.value)}
                     className={inputCls}
-                    style={{ borderColor: BORDER, background: "transparent", color: INK }}
                     required
                   />
                 </div>
@@ -327,7 +326,6 @@ export default function AvailabilityPage() {
                     value={editEndDate}
                     onChange={(event) => setEditEndDate(event.target.value)}
                     className={inputCls}
-                    style={{ borderColor: BORDER, background: "transparent", color: INK }}
                     required
                   />
                 </div>

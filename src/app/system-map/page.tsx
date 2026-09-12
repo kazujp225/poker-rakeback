@@ -536,7 +536,8 @@ export default function SystemMapPage() {
   const showTarget = view !== "current";
 
   return (
-    <main className={styles.page}>
+    // 社内向け資料。機械翻訳で日英が混在し読めなくなるため日本語固定にする。
+    <main className={styles.page} data-no-translate>
       <header className={styles.header}>
         <div className={styles.headerInner}>
           <div className={styles.brand}>

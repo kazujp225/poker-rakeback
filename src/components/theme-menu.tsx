@@ -1,45 +1,26 @@
 "use client";
 
-import { useLayoutEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { BORDER, INK, PINK } from "@/lib/theme";
 import { useThemeMode, type ThemeMode } from "@/lib/theme-mode";
+import { useAnchoredMenu } from "@/lib/hooks/use-anchored-menu";
 import { useI18n } from "@/lib/i18n";
 
-const OPTIONS: Array<{ mode: ThemeMode; icon: string; ja: string; en: string }> = [
-  { mode: "system", icon: "◐", ja: "端末の設定に合わせる", en: "Match device" },
-  { mode: "light", icon: "☀", ja: "ライト", en: "Light" },
-  { mode: "dark", icon: "☾", ja: "ダーク", en: "Dark" },
+const OPTIONS: Array<{ mode: ThemeMode; icon: string; ja: string }> = [
+  { mode: "system", icon: "◐", ja: "端末の設定に合わせる" },
+  { mode: "light", icon: "☀", ja: "ライト" },
+  { mode: "dark", icon: "☾", ja: "ダーク" },
 ];
 
 export function ThemeMenu({ align = "end" }: { align?: "start" | "end" }) {
   const { mode, resolved, ready, setMode } = useThemeMode();
-  const { locale } = useI18n();
   const [open, setOpen] = useState(false);
-  const menuRef = useRef<HTMLDivElement>(null);
-  const [menuLeft, setMenuLeft] = useState<number | null>(null);
+  const { menuRef, style: menuStyle } = useAnchoredMenu(open, align);
+  // アクセシブル名は辞書の読み込みを待たずに出す（翻訳ブリッジ非依存）。
+  const { t } = useI18n();
 
-  useLayoutEffect(() => {
-    if (!open) return;
-    const positionMenu = () => {
-      const menu = menuRef.current;
-      const anchor = menu?.parentElement;
-      if (!menu || !anchor) return;
-      const anchorBounds = anchor.getBoundingClientRect();
-      const width = menu.getBoundingClientRect().width;
-      const preferred = align === "start" ? anchorBounds.left : anchorBounds.right - width;
-      const left = Math.max(8, Math.min(preferred, document.documentElement.clientWidth - width - 8));
-      setMenuLeft(left - anchorBounds.left);
-    };
-    positionMenu();
-    window.addEventListener("resize", positionMenu);
-    window.addEventListener("scroll", positionMenu, true);
-    return () => {
-      window.removeEventListener("resize", positionMenu);
-      window.removeEventListener("scroll", positionMenu, true);
-    };
-  }, [open, align]);
-
-  const label = (item: (typeof OPTIONS)[number]) => (locale === "en" ? item.en : item.ja);
+  // 表示は日本語のまま出し、GlobalI18nBridge に翻訳させる（en 以外も訳される）。
+  const label = (item: (typeof OPTIONS)[number]) => item.ja;
   // system のときは実際に適用されている側のアイコンを出す（今どちらで見えているかが分かる）。
   const icon = mode === "system" ? (resolved === "dark" ? "☾" : "☀") : mode === "dark" ? "☾" : "☀";
 
@@ -54,7 +35,7 @@ export function ThemeMenu({ align = "end" }: { align?: "start" | "end" }) {
         type="button"
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label={locale === "en" ? "Select color theme" : "配色を選択"}
+        aria-label={t("select_theme")}
         onClick={() => setOpen((v) => !v)}
         data-pb-color="hover-surface"
         className="inline-flex h-[30px] w-[30px] items-center justify-center rounded-full border text-[13px] leading-none hover:bg-[color:var(--surface-4)]"
@@ -73,7 +54,7 @@ export function ThemeMenu({ align = "end" }: { align?: "start" | "end" }) {
           className={`absolute top-[calc(100%+8px)] z-50 w-52 overflow-hidden rounded-[6px] border py-1 shadow-xl ${
             align === "start" ? "left-0" : "right-0"
           }`}
-          style={{ borderColor: BORDER, background: "var(--surface-2)", maxWidth: "calc(100vw - 16px)", left: menuLeft ?? undefined, right: menuLeft === null ? undefined : "auto" }}
+          style={{ borderColor: BORDER, background: "var(--surface-2)", maxWidth: "calc(100vw - 16px)", ...menuStyle }}
         >
           {OPTIONS.map((item) => {
             const active = item.mode === mode;

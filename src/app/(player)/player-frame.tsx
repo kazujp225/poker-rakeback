@@ -20,7 +20,7 @@ function formatElapsed(startedAt: Date | string, now: number) {
 
 export function PlayerFrame({ children }: { children: React.ReactNode }) {
   const { user, isAuthenticated, isLoading, signOut } = useAuth();
-  const { locale, t } = useI18n();
+  const { t } = useI18n();
   const [mounted, setMounted] = useState(false);
   const activeOwnerId = !isLoading && isAuthenticated && user?.role === "player" ? user.id : "";
   const [activeSessionState, setActiveSessionState] = useState<{
@@ -41,12 +41,12 @@ export function PlayerFrame({ children }: { children: React.ReactNode }) {
   const activeSessionLoading = isCurrentOwner ? activeSessionState.loading : Boolean(activeOwnerId);
 
   const tabs = [
-    { href: "/player/home", label: t("home"), labelEn: locale === "en" ? "HOME" : t("home") },
-    { href: "/player/availability", label: t("plan"), labelEn: locale === "en" ? "SCHEDULE" : t("plan") },
-    { href: "/player/session", label: t("play"), labelEn: locale === "en" ? "PLAY" : t("play") },
-    { href: "/player/points", label: t("points"), labelEn: locale === "en" ? "POINTS" : t("points") },
-    { href: "/player/pay", label: t("pay"), labelEn: locale === "en" ? "PAY" : t("pay") },
-    { href: "/player/profile", label: t("my_page"), labelEn: locale === "en" ? "MY PAGE" : t("my_page") },
+    { href: "/player/home", label: t("home") },
+    { href: "/player/availability", label: t("plan") },
+    { href: "/player/session", label: t("play") },
+    { href: "/player/points", label: t("points") },
+    { href: "/player/pay", label: t("pay") },
+    { href: "/player/profile", label: t("my_page") },
   ] as const;
 
   useEffect(() => {

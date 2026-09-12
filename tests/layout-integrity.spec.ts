@@ -1,4 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
+import { E2E_IDS, e2eEmail, loginAsQaUser } from "./e2e-helpers";
+import { E2E_BASE_URL } from "../scripts/e2e-test-environment";
 
 type RoleFixture = {
   email: string;
@@ -82,7 +84,7 @@ async function login(page: Page, fixture: RoleFixture) {
     page.getByRole("button", { name: /^ログイン$/ }).click(),
   ]);
   const landingPath = new URL(page.url()).pathname;
-  await page.goto(new URL(landingPath, "http://127.0.0.1:3000").href, {
+  await page.goto(new URL(landingPath, E2E_BASE_URL).href, {
     waitUntil: "domcontentloaded",
   });
 }
@@ -156,18 +158,40 @@ async function collectLayoutIssues(page: Page, route?: string) {
         issues.push(`table ${tableIndex + 1}: content overflows ${shell.scrollWidth - shell.clientWidth}px`);
       }
 
-      shell.querySelectorAll<HTMLElement>('[data-column-kind="datetime"], [data-column-kind="status"], [data-column-kind="action"]').forEach((cell) => {
+      // 値(td)は1行で揃える。見出し(th)は翻訳後に日本語の倍近く長くなり、
+      // nowrap のままだと隣の列に重なるため折り返しを許す。
+      shell.querySelectorAll<HTMLElement>('td[data-column-kind="datetime"], td[data-column-kind="status"], td[data-column-kind="action"]').forEach((cell) => {
         if (!visible(cell)) return;
-        const content = cell.matches("td")
-          ? cell.querySelector<HTMLElement>(".data-table-cell-content")
-          : cell;
+        const content = cell.querySelector<HTMLElement>(".data-table-cell-content");
         if (content && visible(content) && getComputedStyle(content).whiteSpace !== "nowrap") {
           issues.push(`nowrap missing: '${content.textContent?.trim().slice(0, 40)}'`);
         }
       });
 
-      shell.querySelectorAll<HTMLElement>(".ui-status-tag, button").forEach((element) => {
-        if (visible(element) && getComputedStyle(element).whiteSpace !== "nowrap") {
+      // 見出しの折り返しは単語区切りまで。1文字ずつ縦積み(「lineup」→ l/i/n/e/u/p)は不可。
+      shell.querySelectorAll<HTMLElement>("thead th").forEach((header) => {
+        // 狭幅のカード表示では thead ごと1pxに潰して視覚的に隠している(th自体は伸びる)
+        const head = header.closest("thead");
+        if (head && head.getBoundingClientRect().height < 8) return;
+        if (!visible(header)) return;
+        const text = header.textContent?.trim() ?? "";
+        if (!text) return;
+        const range = document.createRange();
+        range.selectNodeContents(header);
+        const lines = range.getClientRects().length;
+        const words = text.split(/\s+/).filter(Boolean).length;
+        if (lines > Math.max(words, 2)) {
+          issues.push(`header broken mid-word: '${text.slice(0, 40)}' (${lines} lines)`);
+        }
+      });
+
+      // ステータスバッジは翻訳後に列幅を超えるため折り返しを許す
+      // (nowrap のままだと隣の列に重なる)。はみ出しは下の判定で検出する。
+      // 操作列のボタンも同様。
+      // セルからのはみ出しは下の cell overlap/overflow 判定で検出する。
+      shell.querySelectorAll<HTMLElement>("button").forEach((element) => {
+        if (!visible(element) || element.closest('[data-column-kind="action"]')) return;
+        if (getComputedStyle(element).whiteSpace !== "nowrap") {
           issues.push(`nowrap missing: '${element.textContent?.trim().slice(0, 40)}'`);
         }
       });
@@ -259,7 +283,7 @@ for (const [role, fixture] of Object.entries(ROLE_FIXTURES)) {
         expect(new URL(location!).pathname).toBe("/admin/content");
       }
 
-      await page.goto("http://127.0.0.1:3000/admin/content", { waitUntil: "domcontentloaded" });
+      await page.goto(`${E2E_BASE_URL}/admin/content`, { waitUntil: "domcontentloaded" });
       await page.getByRole("button", { name: "+ 新規作成" }).click();
       const contentDialog = page.getByRole("dialog", { name: "コンテンツを新規作成" });
       await expect(contentDialog).toBeVisible();
@@ -287,3 +311,236 @@ for (const [role, fixture] of Object.entries(ROLE_FIXTURES)) {
     expect(desktopIssues, `${fixture.routes[0]} (PC) のレイアウト問題:\n${desktopIssues.join("\n")}`).toEqual([]);
   });
 }
+
+
+const SHOP_CONTAINER_ROUTES = [
+  "/shop/dashboard",
+  "/shop/sessions",
+  "/shop/point-approvals",
+  "/shop/checkout",
+  "/shop/more",
+  "/shop/players",
+  "/shop/promo-approvals",
+  "/shop/billing",
+  "/shop/products",
+  "/shop/tables",
+];
+
+/** モックseedの店舗アカウントには稼働・ポイントのデータが無いため、データが要るテストはQA seedを使う。 */
+async function loginShopQa(page: Page) {
+  await loginAsQaUser(page, e2eEmail(E2E_IDS.shopStaff[0]));
+  await page.waitForURL("**/shop/dashboard");
+}
+
+async function loginPlayerQa(page: Page) {
+  await loginAsQaUser(page, e2eEmail(E2E_IDS.player[0]));
+  await page.waitForURL("**/player/home", { timeout: 90_000 });
+}
+
+/** ヘッダー右の言語ボタン（表示コードが JA/EN/简/繁/KO のもの）。 */
+function languageButton(page: Page) {
+  return page.locator('button[aria-haspopup="menu"]:visible').filter({
+    has: page.locator("[data-no-translate]").filter({ hasText: /^(JA|EN|简|繁|KO)$/ }),
+  }).first();
+}
+
+async function switchLocale(page: Page, locale: string) {
+  await languageButton(page).click();
+  await page.getByRole("menu").locator(`[data-locale="${locale}"]`).click();
+  await expect(page.getByRole("menu")).toHaveCount(0);
+}
+
+test("shop の全ページでコンテンツコンテナの左端が揃う", async ({ page }) => {
+  test.setTimeout(8 * 60_000);
+  // dev サーバーは初回アクセスのルートをその場でコンパイルするので既定の30秒では足りない。
+  page.setDefaultNavigationTimeout(120_000);
+  await page.setViewportSize({ width: 1440, height: 950 });
+  await login(page, ROLE_FIXTURES.shop);
+
+  const lefts: { route: string; left: number }[] = [];
+  for (const route of SHOP_CONTAINER_ROUTES) {
+    await page.goto(route, { waitUntil: "domcontentloaded" });
+    const container = page.locator("main .ui-page-container").first();
+    await expect(container).toBeVisible();
+    const box = await container.boundingBox();
+    lefts.push({ route, left: Math.round(box!.x) });
+    if (route === "/shop/billing" || route === "/shop/more") {
+      await page.screenshot({ path: test.info().outputPath(`after-A${route.replace(/\//g, "_")}-1440.png`) });
+    }
+  }
+
+  const unique = [...new Set(lefts.map((entry) => entry.left))];
+  expect(
+    unique,
+    `ページごとに左端がずれている:\n${lefts.map((e) => `${e.route}: ${e.left}`).join("\n")}`,
+  ).toHaveLength(1);
+  // 1440px では 1200px 中央寄せ = 左端 120px。全幅（0px）に戻っていないことも確かめる。
+  expect(unique[0]).toBeGreaterThan(80);
+});
+
+test("英語のボトムタブ5個が同じ高さで1行に揃う", async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 915 });
+  await login(page, ROLE_FIXTURES.shop);
+  await switchLocale(page, "en");
+
+  const tabs = page.locator("[data-app-bottom-bar] nav a");
+  await expect(tabs).toHaveCount(5);
+  const heights = await tabs.evaluateAll((nodes) =>
+    nodes.map((node) => Math.round(node.getBoundingClientRect().height)),
+  );
+  expect([...new Set(heights)], `タブ高さが不揃い: ${heights.join(", ")}`).toHaveLength(1);
+
+  // 上段の英字キッカーが復活していないこと（= ラベルが1行）。
+  const labelLines = await tabs.evaluateAll((nodes) =>
+    nodes.map((node) => [...node.querySelectorAll("span")].filter((span) => span.textContent?.trim()).length),
+  );
+  expect(labelLines.every((count) => count === 1), `キッカーが復活している: ${labelLines.join(", ")}`).toBe(true);
+  await page.locator("[data-app-bottom-bar]").screenshot({ path: test.info().outputPath("after-B-bottom-nav-en.png") });
+
+  await switchLocale(page, "ja");
+});
+
+test("英語でもポイント承認の操作ボタンが折り返さない", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 950 });
+  await loginShopQa(page);
+  await page.goto("/shop/point-approvals", { waitUntil: "domcontentloaded" });
+  await switchLocale(page, "en");
+
+  const actionCell = page.locator('td[data-column-kind="action"]').first();
+  await expect(actionCell).toBeVisible();
+  const tops = await actionCell.locator("button").evaluateAll((nodes) =>
+    nodes.map((node) => Math.round(node.getBoundingClientRect().top)),
+  );
+  expect(tops.length).toBeGreaterThan(1);
+  expect([...new Set(tops)], `操作ボタンが別の行に折り返している: ${tops.join(", ")}`).toHaveLength(1);
+
+  // ステータスバッジの背景が文字幅を大きく超えて伸びていないこと。
+  const badgeOverhang = await page.locator(".ui-status-tag").first().evaluate((node) => {
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    const text = range.getBoundingClientRect();
+    return Math.round(node.getBoundingClientRect().width - text.width);
+  });
+  expect(badgeOverhang, "バッジ背景が文字より広く伸びている").toBeLessThan(32);
+  await page.screenshot({ path: test.info().outputPath("after-C-point-approvals-en-1440.png"), fullPage: true });
+
+  await switchLocale(page, "ja");
+});
+
+test("存在しないルームIDでも読み込み中のまま固まらない", async ({ page }) => {
+  // 1回目の描画には dev サーバーのルート初回コンパイルが乗るため、既定の90秒では足りない。
+  test.setTimeout(4 * 60_000);
+  await page.setViewportSize({ width: 412, height: 915 });
+  await loginPlayerQa(page);
+  await page.goto("/player/rooms/does-not-exist", { waitUntil: "domcontentloaded" });
+  // 1回目は dev サーバーのルート初回コンパイルを含むので待つ。2回目で5秒以内を確かめる。
+  await expect(page.getByText("ページが見つかりません")).toBeVisible({ timeout: 150_000 });
+  await page.reload({ waitUntil: "domcontentloaded" });
+  // 修正前は何秒待っても「読み込み中...」のままだった。dev サーバーの Server Action 往復は
+  // 実測で数秒かかるため、本番想定の5秒ではなく余裕を持った上限で「必ず決着する」ことを見る。
+  await expect(page.getByText("ページが見つかりません")).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText("読み込み中...")).toHaveCount(0);
+  await page.screenshot({ path: test.info().outputPath("after-K-rooms-not-found.png") });
+});
+
+test("英語のプレイヤー画面で説明文とルーム名が切れない", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 950 });
+  await login(page, ROLE_FIXTURES.player);
+  await switchLocale(page, "en");
+
+  await page.goto("/player/profile", { waitUntil: "domcontentloaded" });
+  const help = page.locator('a[href="/player/profile/change-password"] p').last();
+  await expect(help).toBeVisible();
+  const clipped = await help.evaluate((node) => node.scrollWidth > node.clientWidth + 2);
+  expect(clipped, "パスワード変更の説明文が1行クランプされている").toBe(false);
+  await page.screenshot({ path: test.info().outputPath("after-D-player-profile-en.png"), fullPage: true });
+
+  await page.goto("/player/home", { waitUntil: "domcontentloaded" });
+  // フレームのスピナーが消えるまで待たないと真っ白なスクリーンショットになる。
+  await expect(page.getByRole("heading").first()).toBeVisible({ timeout: 60_000 });
+  // 募集カードは overflow-hidden なので、行が増えるとカード下端で文字が素のまま切れる。
+  const overflowingCards = await page.locator('a[href^="/promotions/"]').evaluateAll((links) =>
+    links.filter((link) => {
+      const box = link.getBoundingClientRect();
+      if (box.height === 0) return false;
+      return [...link.querySelectorAll("p, h4")].some(
+        (line) => line.getBoundingClientRect().bottom > box.bottom + 1,
+      );
+    }).length,
+  );
+  expect(overflowingCards, "募集カードの文字がカード下端で切れている").toBe(0);
+  await page.screenshot({ path: test.info().outputPath("after-E-player-home-en.png"), fullPage: true });
+
+  await switchLocale(page, "ja");
+});
+
+test("表示件数ページャで「次へ」が単独行に取り残されない", async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 915 });
+  await loginShopQa(page);
+  await page.goto("/shop/sessions", { waitUntil: "domcontentloaded" });
+  await switchLocale(page, "en");
+
+  const prev = page.getByRole("button", { name: /前へ|Previous/ }).first();
+  const next = page.getByRole("button", { name: /次へ|Next/ }).first();
+  await expect(next).toBeVisible();
+  const [prevBox, nextBox] = await Promise.all([prev.boundingBox(), next.boundingBox()]);
+  expect(Math.abs(prevBox!.y - nextBox!.y), "前へ/次へ が別の行に分かれている").toBeLessThan(4);
+  await page.screenshot({ path: test.info().outputPath("after-O-pager-en-412.png"), fullPage: true });
+
+  await switchLocale(page, "ja");
+});
+
+test("モバイルのタップ領域: ポイント承認のチェックボックスと稼働履歴の詳細", async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 915 });
+  await loginShopQa(page);
+
+  await page.goto("/shop/point-approvals", { waitUntil: "domcontentloaded" });
+  const checkboxHit = page.locator('label:has(input[type="checkbox"])').first();
+  await expect(checkboxHit).toBeVisible();
+  const checkboxBox = await checkboxHit.boundingBox();
+  expect(Math.min(checkboxBox!.width, checkboxBox!.height)).toBeGreaterThanOrEqual(24);
+  await page.screenshot({ path: test.info().outputPath("after-M-point-approvals-412.png"), fullPage: true });
+
+  await page.goto("/shop/sessions", { waitUntil: "domcontentloaded" });
+  const detail = page.locator('a[href^="/shop/sessions/"]').first();
+  await expect(detail).toBeVisible();
+  const detailBox = await detail.boundingBox();
+  expect(detailBox!.height).toBeGreaterThanOrEqual(24);
+  await page.screenshot({ path: test.info().outputPath("after-N-sessions-412.png"), fullPage: true });
+});
+
+test("320x568 で言語メニューと配色メニューの全項目が画面内に収まる", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  // ハイドレーション前のクリックは無反応なので、開くまで押し直す。
+  const hamburger = page.getByRole("button", { name: "メニュー" });
+  await expect.poll(async () => {
+    if ((await hamburger.getAttribute("aria-expanded")) !== "true") {
+      await hamburger.click({ timeout: 5_000 }).catch(() => {});
+    }
+    return hamburger.getAttribute("aria-expanded");
+  }).toBe("true");
+
+  for (const opener of [
+    { button: languageButton(page), item: "[data-locale]" },
+    { button: page.locator('button[aria-label="配色を選択"]:visible').first(), item: "[data-theme-mode]" },
+  ]) {
+    await opener.button.click();
+    const menu = page.getByRole("menu");
+    await expect(menu).toBeVisible();
+    const outside = await menu.locator(opener.item).evaluateAll((nodes) =>
+      nodes
+        .map((node) => node.getBoundingClientRect())
+        .filter((rect) => rect.top < 0 || rect.bottom > window.innerHeight)
+        .map((rect) => `${Math.round(rect.top)}-${Math.round(rect.bottom)}`),
+    );
+    expect(outside, `画面外の項目: ${outside.join(", ")}`).toEqual([]);
+    // 最後の項目が実際にクリックできる（他要素に覆われていない）こと。
+    // 実際に選ぶと言語/配色が変わって次のループの目印が変わるため trial クリックで判定する。
+    await page.screenshot({ path: test.info().outputPath(`after-menu-320x568-${opener.item.replace(/\W/g, "")}.png`) });
+    await menu.locator(opener.item).last().click({ trial: true });
+    await page.keyboard.press("Escape");
+    await opener.button.click();
+    await expect(menu).toHaveCount(0);
+  }
+});

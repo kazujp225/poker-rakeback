@@ -365,9 +365,11 @@ export default function AdminTournamentsPage() {
         <DataTable paginated stickyActions>
           <THead>
             <TR>
-              <TH>大会名</TH>
+              {/* 大会名が最優先。default 扱いだと 128px で「【サンプル】J…」しか読めず、
+                  一方 wide 扱いの会場に 228px 余っていた */}
+              <TH column="identity">大会名</TH>
               <TH className="hidden md:table-cell">開催地</TH>
-              <TH className="hidden lg:table-cell">会場</TH>
+              <TH className="hidden lg:table-cell" column="default">会場</TH>
               <TH column="datetime">開催期間</TH>
               <TH className="hidden lg:table-cell">Main Event</TH>
               <TH className="hidden lg:table-cell">保証賞金</TH>

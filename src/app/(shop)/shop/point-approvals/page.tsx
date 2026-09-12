@@ -149,7 +149,7 @@ export default function ShopPointApprovalsPage() {
   if (!isShopStaff) return null;
 
   return (
-    <PageContainer className="mx-auto w-full max-w-[1200px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+    <PageContainer>
       <PageHeader
         title="ポイント承認"
         description="自店舗セッションに紐づくポイント付与の確認・承認・過去履歴の参照を行います"
@@ -163,7 +163,7 @@ export default function ShopPointApprovalsPage() {
                 disabled={selectedIds.size === 0 || isLoading || isProcessing}
                 onClick={() => setBulkAction("reject")}
               >
-                選択を却下（{selectedIds.size}）
+                {`選択を却下（${selectedIds.size}）`}
               </Button>
               <Button
                 size="sm"
@@ -171,7 +171,7 @@ export default function ShopPointApprovalsPage() {
                 disabled={selectedIds.size === 0 || isLoading || isProcessing}
                 onClick={() => setBulkAction("approve")}
               >
-                選択を承認（{selectedIds.size}）
+                {`選択を承認（${selectedIds.size}）`}
               </Button>
             </div>
           ) : undefined
@@ -188,7 +188,7 @@ export default function ShopPointApprovalsPage() {
               : "border-transparent text-[color:var(--ink-4)] hover:text-[color:var(--ink-1)]"
           )}
         >
-          承認待ち（{pendingEntries.length}件）
+          {`承認待ち（${pendingEntries.length}件）`}
         </button>
         <button
           onClick={() => setActiveTab("history")}
@@ -199,7 +199,7 @@ export default function ShopPointApprovalsPage() {
               : "border-transparent text-[color:var(--ink-4)] hover:text-[color:var(--ink-1)]"
           )}
         >
-          過去の履歴（{historyEntries.length}件）
+          {`過去の履歴（${historyEntries.length}件）`}
         </button>
       </div>
 
@@ -216,22 +216,30 @@ export default function ShopPointApprovalsPage() {
           <DataTable paginated stickyActions>
             <THead>
               <TR>
-                <TH className="w-10">
-                  <input
-                    type="checkbox"
-                    checked={allSelected}
-                    onChange={toggleAll}
-                    aria-label="全選択"
-                    disabled={isProcessing}
-                  />
+                <TH className="w-14">
+                  {/* 素の checkbox は 13×13px でタッチでは押しづらいので、高さ44pxの当たり判定で包む。 */}
+                  <label className="-mx-3 -my-1 flex min-h-11 min-w-11 cursor-pointer items-center justify-center">
+                    <input
+                      type="checkbox"
+                      className="h-5 w-5 rounded-[3px] accent-[color:var(--accent)]"
+                      // WebKit の既定枠線はコントラスト1.5程度で未チェック状態が見えないため、
+                      // box-shadow で 3:1 以上の輪郭を足す（focus の outline は潰さない）。
+                      style={{ boxShadow: "0 0 0 1px var(--ink-3)" }}
+                      checked={allSelected}
+                      onChange={toggleAll}
+                      aria-label="全選択"
+                      disabled={isProcessing}
+                    />
+                  </label>
                 </TH>
                 <TH>プレイヤー</TH>
                 <TH>種別</TH>
                 <TH className="text-right">ポイント</TH>
                 <TH>関連セッション</TH>
                 <TH>発生</TH>
-                <TH>ステータス</TH>
-                <TH className="text-right">操作</TH>
+                {/* 既定の status 12% / action 14% では英語ラベルが折り返すため、この表だけ広げる。 */}
+                <TH style={{ width: "15%" }}>ステータス</TH>
+                <TH className="text-right" style={{ width: "18%" }}>操作</TH>
               </TR>
             </THead>
             <TBody>
@@ -240,13 +248,19 @@ export default function ShopPointApprovalsPage() {
                 return (
                   <TR key={e.id}>
                     <TD>
-                      <input
-                        type="checkbox"
-                        checked={selectedIds.has(e.id)}
-                        onChange={() => toggleOne(e.id)}
-                        aria-label={`${e.id} を選択`}
-                        disabled={isProcessing}
-                      />
+                      <label className="-mx-3 -my-1 flex min-h-11 min-w-11 cursor-pointer items-center justify-center">
+                        <input
+                          type="checkbox"
+                          className="h-5 w-5 rounded-[3px] accent-[color:var(--accent)]"
+                          // WebKit の既定枠線はコントラスト1.5程度で未チェック状態が見えないため、
+                          // box-shadow で 3:1 以上の輪郭を足す（focus の outline は潰さない）。
+                          style={{ boxShadow: "0 0 0 1px var(--ink-3)" }}
+                          checked={selectedIds.has(e.id)}
+                          onChange={() => toggleOne(e.id)}
+                          aria-label={`${e.id} を選択`}
+                          disabled={isProcessing}
+                        />
+                      </label>
                     </TD>
                     <TD>
                       <div className="font-bold">{player?.screenName ?? "-"}</div>
@@ -259,10 +273,12 @@ export default function ShopPointApprovalsPage() {
                     <TD className="text-[12px] text-[color:var(--ink-4)]">{e.relatedSessionId ?? "-"}</TD>
                     <TD>{formatJst(new Date(e.createdAt).toISOString())}</TD>
                     <TD>
-                      <StatusTag tone="warning">承認待ち</StatusTag>
+                      {/* w-max: 折り返し時にバッジの背景だけがセル幅いっぱいに伸びるのを防ぐ */}
+                      <StatusTag tone="warning" className="w-max">承認待ち</StatusTag>
                     </TD>
                     <TD className="text-right">
-                      <div className="flex justify-end gap-2">
+                      {/* inline-flex: action 列の .flex { flex-wrap: wrap } を避け、2ボタンを1行に保つ */}
+                      <div className="inline-flex justify-end gap-2">
                         <Button size="sm" variant="ghost" onClick={() => runReject(new Set([e.id]))} disabled={isProcessing}>
                           却下
                         </Button>
