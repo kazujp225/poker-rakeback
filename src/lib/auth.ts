@@ -119,6 +119,9 @@ export type SessionUser = {
   role: Role
   scopeId?: string // roomId for shop_staff
   isDemo?: boolean
+  /** 同じauth()呼び出し内のjwtコールバックでアカウント状態をDB照合済み。 */
+  live?: boolean
+  mustChangePassword?: boolean
 }
 
 declare module "next-auth" {
@@ -141,7 +144,12 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
       const token = authConfig.callbacks.jwt(params)
       if (DEMO_AUTH_ENABLED && token.isDemo === true && isLocalDemoIdentity({ id: token.id as string, email: token.email })) return token
       try {
-        return await isCurrentCredentialSession(token) ? token : null
+        const live = await isCurrentCredentialSession(token)
+        if (!live) return null
+        // この呼び出しでDB照合済みであることの印。requireRoleはこれを見て再問い合わせを省く。
+        token.live = true
+        token.mustChangePassword = live.mustChangePassword
+        return token
       } catch {
         // 接続例外に認証情報が含まれる場合もあるため、Auth.jsへは固定メッセージだけ渡す。
         throw new Error("Session account validation failed")

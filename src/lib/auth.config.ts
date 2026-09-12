@@ -34,6 +34,9 @@ export const authConfig = {
       return true;
     },
     jwt({ token, user }) {
+      // liveはこの呼び出しのDB照合でのみ立てる。Cookie由来の値は必ず捨てる。
+      delete token.live
+      delete token.mustChangePassword
       if (user) {
         token.id = user.id ?? ""
         token.role = (user as { role?: Role }).role
@@ -48,6 +51,8 @@ export const authConfig = {
       ;(session.user as { role: Role }).role = token.role as Role
       ;(session.user as { scopeId?: string }).scopeId = token.scopeId as string | undefined
       ;(session.user as { isDemo?: boolean }).isDemo = token.isDemo === true
+      ;(session.user as { live?: boolean }).live = token.live === true
+      ;(session.user as { mustChangePassword?: boolean }).mustChangePassword = token.mustChangePassword === true
       return session
     },
   },

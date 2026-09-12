@@ -90,7 +90,9 @@ describe("database pool safety contract", () => {
 
     expect(poolConfig()).toMatchObject({
       max: 8,
-      idleTimeoutMillis: 10_000,
+      idleTimeoutMillis: 300_000,
+      keepAlive: true,
+      keepAliveInitialDelayMillis: 10_000,
       connectionTimeoutMillis: 5_000,
       statement_timeout: 10_000,
       query_timeout: 15_000,
