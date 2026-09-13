@@ -202,8 +202,9 @@ describe.runIf(Boolean(testDatabaseUrl))("I-07 isolated PostgreSQL concurrency",
       },
     })
     let compareStarts = 0
+    const comparisonOrder: number[] = []
     const results = await Promise.allSettled(
-      Array.from({ length: 20 }, () =>
+      Array.from({ length: 20 }, (_, index) =>
         authenticatePasswordAttempt({
           database,
           email,
@@ -212,6 +213,7 @@ describe.runIf(Boolean(testDatabaseUrl))("I-07 isolated PostgreSQL concurrency",
           rejectIdentity: () => false,
           comparePassword: async () => {
             compareStarts += 1
+            comparisonOrder.push(index)
             await new Promise((resolve) => setTimeout(resolve, 10))
             return true
           },
@@ -226,6 +228,7 @@ describe.runIf(Boolean(testDatabaseUrl))("I-07 isolated PostgreSQL concurrency",
       })
     }
     expect(compareStarts).toBe(20)
+    expect(comparisonOrder).toEqual(Array.from({ length: 20 }, (_, index) => index))
     expect(await database.loginAttempt.count({ where: { email, ip } })).toBe(20)
     expect(await database.loginAttempt.count({ where: { email, ip, success: true } })).toBe(20)
     expect(await database.loginAttempt.count({ where: { email, ip, success: false } })).toBe(0)
@@ -279,9 +282,6 @@ describe.runIf(Boolean(testDatabaseUrl))("I-07 isolated PostgreSQL concurrency",
         }),
       ]))
       await withinDeadline(ownerComparing, 5_000)
-      const contenderAcquired = new Promise<void>((resolve) => {
-        pool.once("acquire", () => resolve())
-      })
       pending.push(Promise.allSettled([
         authenticatePasswordAttempt({
           database,
@@ -292,10 +292,15 @@ describe.runIf(Boolean(testDatabaseUrl))("I-07 isolated PostgreSQL concurrency",
           comparePassword: contenderCompare,
         }),
       ]))
-      // The owner holds one connection. Queue this probe after the contender
-      // takes the second, so a blocking advisory lock would keep it waiting.
-      await withinDeadline(contenderAcquired, 5_000)
-      expect(pool.totalCount).toBe(2)
+      // Observe local waiting only to synchronize the probe; its assertions
+      // verify real pool progress while the owner is still inside comparison.
+      const queues = (globalThis as unknown as {
+        [key: symbol]: Map<string, unknown[]> | undefined
+      })[Symbol.for("poker-rakeback.password-lock-queues.v1")]
+      await expect.poll(() => queues?.get(`login:ip:${ip}`)?.length, { timeout: 1_000 }).toBe(2)
+      expect(queues?.get(`login:email:${emails[1]}`)?.length).toBe(1)
+      expect(pool.totalCount).toBe(1)
+      expect(pool.idleCount).toBe(0)
       const startedAt = performance.now()
       const probe = await withinDeadline(pool.query<{ value: number }>("SELECT 1 AS value"), 1_000)
       expect(probe.rows).toEqual([{ value: 1 }])
@@ -316,6 +321,78 @@ describe.runIf(Boolean(testDatabaseUrl))("I-07 isolated PostgreSQL concurrency",
       expect(await database.loginAttempt.count({ where: { ip, success: false } })).toBe(0)
     } finally {
       releaseOwner()
+      await Promise.all(pending)
+      await database.$disconnect()
+    }
+  }, 20_000)
+
+  test("別process相当のIP lock待機もpool 2の無関係SELECTを塞がない", async () => {
+    const pool = new pg.Pool({
+      connectionString: requireIsolatedLocalDatabaseUrl(),
+      max: 2,
+      connectionTimeoutMillis: 5_000,
+    })
+    const database = new PrismaClient({
+      adapter: new PrismaPg(pool, { disposeExternalPool: true }),
+      transactionOptions: { timeout: 15_000, maxWait: 5_000 },
+    })
+    const email = "external-lock-player@example.com"
+    const ip = "203.0.113.91"
+    const comparePassword = vi.fn(async () => true)
+    let lockOwner: pg.PoolClient | undefined
+    const pending: Array<Promise<unknown>> = []
+    try {
+      await database.player.create({
+        data: {
+          id: "i07-external-lock-player",
+          email,
+          passwordHash: "stored-hash",
+          realNameAlpha: "EXTERNAL LOCK PLAYER",
+          dateOfBirth: new Date("1990-01-01T00:00:00.000Z"),
+          screenName: "External Lock Player",
+          status: "active",
+        },
+      })
+      // This transaction models an owner in another process, without a local queue entry.
+      lockOwner = await pool.connect()
+      await lockOwner.query("BEGIN")
+      await lockOwner.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [`login:ip:${ip}`])
+      const contenderAcquired = new Promise<void>((resolve) => {
+        pool.once("acquire", () => resolve())
+      })
+      const outcome = Promise.allSettled([
+        authenticatePasswordAttempt({
+          database,
+          email,
+          password: "valid-password",
+          ip,
+          rejectIdentity: () => false,
+          comparePassword,
+        }),
+      ])
+      pending.push(outcome)
+      await withinDeadline(contenderAcquired, 5_000)
+      expect(pool.totalCount).toBe(2)
+      const startedAt = performance.now()
+      const probe = await withinDeadline(pool.query<{ value: number }>("SELECT 1 AS value"), 1_000)
+      expect(probe.rows).toEqual([{ value: 1 }])
+      expect(performance.now() - startedAt).toBeLessThan(1_000)
+      expect(comparePassword).not.toHaveBeenCalled()
+
+      await lockOwner.query("COMMIT")
+      lockOwner.release()
+      lockOwner = undefined
+      expect(await outcome).toMatchObject([
+        { status: "fulfilled", value: { id: "i07-external-lock-player", role: "player" } },
+      ])
+      expect(comparePassword).toHaveBeenCalledOnce()
+      expect(await database.loginAttempt.count({ where: { email, ip, success: true } })).toBe(1)
+      expect(await database.loginAttempt.count({ where: { email, ip, success: false } })).toBe(0)
+    } finally {
+      if (lockOwner) {
+        await lockOwner.query("ROLLBACK").catch(() => undefined)
+        lockOwner.release()
+      }
       await Promise.all(pending)
       await database.$disconnect()
     }

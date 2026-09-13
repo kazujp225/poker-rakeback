@@ -422,6 +422,203 @@ describe("password attempt lock contention", () => {
   })
 })
 
+function deferredComparison() {
+  let release!: () => void
+  const promise = new Promise<void>((resolve) => { release = resolve })
+  return { promise, release }
+}
+
+describe("process-local password lock FIFO", () => {
+  afterEach(() => {
+    const queues = (globalThis as unknown as {
+      [key: symbol]: Map<string, unknown[]> | undefined
+    })[Symbol.for("poker-rakeback.password-lock-queues.v1")]
+    expect(queues?.size).toBe(0)
+  })
+
+  test("待機中はTXを開始せず、owner解放時の新着も既存waiterを追い越さない", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] })
+    const { database, transaction, create, update } = createDatabase({ identities: [activeAdmin] })
+    const firstGate = deferredComparison()
+    const secondGate = deferredComparison()
+    const starts: string[] = []
+    const start = (name: string, gate?: ReturnType<typeof deferredComparison>) =>
+      authenticate(database, vi.fn(async () => {
+        starts.push(name)
+        await gate?.promise
+        return true
+      }))
+    const first = start("A", firstGate)
+    const outcomes: Array<Promise<unknown[]>> = [Promise.allSettled([first])]
+    try {
+      await vi.advanceTimersByTimeAsync(0)
+      outcomes.push(Promise.allSettled([start("B", secondGate), start("C")]))
+      await vi.advanceTimersByTimeAsync(0)
+      expect(starts).toEqual(["A"])
+      expect(transaction).toHaveBeenCalledOnce()
+
+      outcomes.push(Promise.allSettled([first.then(() => start("D"))]))
+      firstGate.release()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(starts).toEqual(["A", "B"])
+      expect(transaction).toHaveBeenCalledTimes(2)
+      secondGate.release()
+      await vi.advanceTimersByTimeAsync(0)
+      const results = (await Promise.all(outcomes)).flat()
+      expect(results).toHaveLength(4)
+      for (const result of results) {
+        expect(result).toMatchObject({ status: "fulfilled", value: { id: activeAdmin.id } })
+      }
+      expect(starts).toEqual(["A", "B", "C", "D"])
+      expect(create).toHaveBeenCalledTimes(4)
+      expect(update).toHaveBeenCalledTimes(4)
+      expect(vi.getTimerCount()).toBe(0)
+    } finally {
+      firstGate.release()
+      secondGate.release()
+      await vi.advanceTimersByTimeAsync(0)
+      await Promise.all(outcomes)
+    }
+  })
+
+  test("第2key待ちの期限切れは第1keyを解放し、別IPの要求が進む", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] })
+    const { database, transaction, create, update } = createDatabase({ identities: [activeAdmin] })
+    const gate = deferredComparison()
+    const owner = authenticate(database, vi.fn(async () => {
+      await gate.promise
+      return true
+    }), { email: "owner@example.com" })
+    const ownerOutcome = Promise.allSettled([owner])
+    const waitingCompare = vi.fn(async () => true)
+    let waitingOutcome: ReturnType<typeof Promise.allSettled> | undefined
+    try {
+      await vi.advanceTimersByTimeAsync(0)
+      waitingOutcome = Promise.allSettled([authenticate(database, waitingCompare)])
+      await vi.advanceTimersByTimeAsync(15_000)
+      expect(await waitingOutcome).toEqual([
+        { status: "rejected", reason: expect.any(LoginBusyError) },
+      ])
+      expect(waitingCompare).not.toHaveBeenCalled()
+      expect(transaction).toHaveBeenCalledOnce()
+      expect(create).toHaveBeenCalledOnce()
+
+      await expect(authenticate(database, vi.fn(async () => true), { ip: "203.0.113.8" }))
+        .resolves.toMatchObject({ id: activeAdmin.id })
+      expect(transaction).toHaveBeenCalledTimes(2)
+      expect(create).toHaveBeenCalledTimes(2)
+      expect(update).toHaveBeenCalledOnce()
+      expect(vi.getTimerCount()).toBe(0)
+    } finally {
+      gate.release()
+      await vi.advanceTimersByTimeAsync(0)
+      await ownerOutcome
+      await waitingOutcome
+    }
+  })
+
+  test("期限切れの中間waiterを除去してもownerを解放せず、残る後続は順に進む", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] })
+    const { database, transaction, create } = createDatabase({ identities: [activeAdmin] })
+    const gate = deferredComparison()
+    const owner = authenticate(database, vi.fn(async () => {
+      await gate.promise
+      return true
+    }))
+    const ownerOutcome = Promise.allSettled([owner])
+    const expiredCompare = vi.fn(async () => true)
+    const laterCompare = vi.fn(async () => true)
+    const pending: Array<Promise<unknown>> = [ownerOutcome]
+    try {
+      await vi.advanceTimersByTimeAsync(0)
+      const expiredOutcome = Promise.allSettled([authenticate(database, expiredCompare)])
+      pending.push(expiredOutcome)
+      await vi.advanceTimersByTimeAsync(1_000)
+      const laterOutcome = Promise.allSettled([authenticate(database, laterCompare)])
+      pending.push(laterOutcome)
+      await vi.advanceTimersByTimeAsync(14_000)
+      expect(await expiredOutcome).toEqual([
+        { status: "rejected", reason: expect.any(LoginBusyError) },
+      ])
+      expect(expiredCompare).not.toHaveBeenCalled()
+      expect(laterCompare).not.toHaveBeenCalled()
+      expect(transaction).toHaveBeenCalledOnce()
+      expect(create).toHaveBeenCalledOnce()
+
+      gate.release()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(await laterOutcome).toMatchObject([
+        { status: "fulfilled", value: { id: activeAdmin.id } },
+      ])
+      expect(laterCompare).toHaveBeenCalledOnce()
+      expect(create).toHaveBeenCalledTimes(2)
+      expect(vi.getTimerCount()).toBe(0)
+    } finally {
+      gate.release()
+      await vi.advanceTimersByTimeAsync(0)
+      await Promise.all(pending)
+    }
+  })
+
+  test("DB例外でownerを解放し、同じkeysの次の認証を妨げない", async () => {
+    const unavailable = createDatabase({ identities: [activeAdmin], failAt: "count" })
+    await expect(authenticate(unavailable.database)).rejects.toThrow("count unavailable")
+    const recovered = createDatabase({ identities: [activeAdmin] })
+
+    await expect(authenticate(recovered.database, vi.fn(async () => true)))
+      .resolves.toMatchObject({ id: activeAdmin.id })
+    expect(unavailable.transaction).toHaveBeenCalledOnce()
+    expect(unavailable.create).not.toHaveBeenCalled()
+    expect(recovered.transaction).toHaveBeenCalledOnce()
+    expect(recovered.create).toHaveBeenCalledOnce()
+    expect(recovered.update).toHaveBeenCalledOnce()
+  })
+
+  test("module再読込後も同じプロセスのFIFO queueを共有する", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] })
+    const { database, transaction } = createDatabase({ identities: [activeAdmin] })
+    const gate = deferredComparison()
+    const owner = authenticate(database, vi.fn(async () => {
+      await gate.promise
+      return true
+    }))
+    const pending: Array<Promise<unknown>> = [Promise.allSettled([owner])]
+    const reloadedCompare = vi.fn(async () => true)
+    try {
+      await vi.advanceTimersByTimeAsync(0)
+      vi.resetModules()
+      const reloaded = await import("./password-attempt")
+      const reloadedOutcome = Promise.allSettled([
+        reloaded.authenticatePasswordAttempt({
+          database,
+          email: activeAdmin.email,
+          password: "password",
+          ip: "203.0.113.7",
+          comparePassword: reloadedCompare,
+          rejectIdentity: () => false,
+        }),
+      ])
+      pending.push(reloadedOutcome)
+      await vi.advanceTimersByTimeAsync(0)
+      expect(transaction).toHaveBeenCalledOnce()
+      expect(reloadedCompare).not.toHaveBeenCalled()
+
+      gate.release()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(await reloadedOutcome).toMatchObject([
+        { status: "fulfilled", value: { id: activeAdmin.id } },
+      ])
+      expect(transaction).toHaveBeenCalledTimes(2)
+      expect(reloadedCompare).toHaveBeenCalledOnce()
+      expect(vi.getTimerCount()).toBe(0)
+    } finally {
+      gate.release()
+      await vi.advanceTimersByTimeAsync(0)
+      await Promise.all(pending)
+    }
+  })
+})
+
 describe("bounded password verification", () => {
   test.each([
     ["unknown", []],

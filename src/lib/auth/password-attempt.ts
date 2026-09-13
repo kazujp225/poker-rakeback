@@ -67,6 +67,70 @@ export class LoginBusyError extends Error {
   }
 }
 
+type LocalLockWaiter = { grant: () => boolean }
+const LOCAL_LOCK_QUEUES = Symbol.for("poker-rakeback.password-lock-queues.v1")
+const globalForPasswordLocks = globalThis as unknown as {
+  [key: symbol]: Map<string, LocalLockWaiter[]> | undefined
+}
+const localLockQueues = globalForPasswordLocks[LOCAL_LOCK_QUEUES] ??= new Map<string, LocalLockWaiter[]>()
+
+function advanceLocalLockQueue(key: string, queue: LocalLockWaiter[]) {
+  // Reserve the next owner synchronously, before resolving its promise.
+  while (queue.length > 0 && !queue[0].grant()) queue.shift()
+  if (queue.length === 0 && localLockQueues.get(key) === queue) {
+    localLockQueues.delete(key)
+  }
+}
+
+function acquireLocalLock(key: string, deadline: number): Promise<() => void> {
+  return new Promise((resolve, reject) => {
+    const queue = localLockQueues.get(key) ?? []
+    localLockQueues.set(key, queue)
+    let state: "waiting" | "held" | "removed" = "waiting"
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const remove = () => {
+      const position = queue.indexOf(waiter)
+      if (position < 0) return
+      queue.splice(position, 1)
+      if (position === 0) advanceLocalLockQueue(key, queue)
+    }
+    const release = () => {
+      if (state !== "held") return
+      state = "removed"
+      remove()
+    }
+    const expire = () => {
+      if (state !== "waiting") return
+      state = "removed"
+      clearTimeout(timer)
+      remove()
+      reject(new LoginBusyError())
+    }
+    const waiter: LocalLockWaiter = {
+      grant: () => {
+        if (state !== "waiting") return state === "held"
+        clearTimeout(timer)
+        if (performance.now() >= deadline) {
+          state = "removed"
+          reject(new LoginBusyError())
+          return false
+        }
+        state = "held"
+        resolve(release)
+        return true
+      },
+    }
+    queue.push(waiter)
+    if (queue.length === 1) {
+      advanceLocalLockQueue(key, queue)
+    } else {
+      const remainingMs = deadline - performance.now()
+      if (remainingMs <= 0) expire()
+      else timer = setTimeout(expire, remainingMs)
+    }
+  })
+}
+
 function validSingleIp(value: string | null | undefined): string | null {
   if (!value || value.length > MAX_IP_LENGTH || value.includes(",")) return null
   const normalized = value.trim().toLowerCase()
@@ -148,12 +212,12 @@ export async function authenticatePasswordAttempt({
   }
 
   const lockDeadline = performance.now() + MAX_LOCK_WAIT_MS
+  const lockKeys = [
+    `login:email:${email}`,
+    `login:ip:${clientIp}`,
+  ].sort()
   const tryAttempt = () => database.$transaction<PasswordAttemptResult>(async (transaction) => {
     if (performance.now() >= lockDeadline) return { kind: "busy" }
-    const lockKeys = [
-      `login:email:${email}`,
-      `login:ip:${clientIp}`,
-    ].sort()
 
     for (const lockKey of lockKeys) {
       const [lock] = await transaction.$queryRaw<Array<{ acquired: boolean }>>`
@@ -258,20 +322,28 @@ export async function authenticatePasswordAttempt({
     return { kind: "complete", user: toSessionIdentity(candidate) }
   })
 
-  let retryDelayMs = 25
-  while (true) {
-    if (performance.now() >= lockDeadline) throw new LoginBusyError()
-    const result = await tryAttempt()
-    if (result.kind !== "busy") {
-      if (result.kind === "locked") throw new LoginRateLimitError()
-      return result.user
+  const releaseLocalLocks: Array<() => void> = []
+  try {
+    for (const key of lockKeys) {
+      releaseLocalLocks.push(await acquireLocalLock(key, lockDeadline))
     }
+    let retryDelayMs = 25
+    while (true) {
+      if (performance.now() >= lockDeadline) throw new LoginBusyError()
+      const result = await tryAttempt()
+      if (result.kind !== "busy") {
+        if (result.kind === "locked") throw new LoginRateLimitError()
+        return result.user
+      }
 
-    const remainingMs = lockDeadline - performance.now()
-    if (remainingMs <= 0) throw new LoginBusyError()
-    // Wait without a transaction or pool connection; busy retries are not failures.
-    const jitteredDelayMs = Math.ceil(retryDelayMs * (0.5 + Math.random() / 2))
-    await new Promise((resolve) => setTimeout(resolve, Math.min(remainingMs, jitteredDelayMs)))
-    retryDelayMs = Math.min(retryDelayMs * 2, MAX_LOCK_RETRY_DELAY_MS)
+      const remainingMs = lockDeadline - performance.now()
+      if (remainingMs <= 0) throw new LoginBusyError()
+      // Wait without a transaction or pool connection; busy retries are not failures.
+      const jitteredDelayMs = Math.ceil(retryDelayMs * (0.5 + Math.random() / 2))
+      await new Promise((resolve) => setTimeout(resolve, Math.min(remainingMs, jitteredDelayMs)))
+      retryDelayMs = Math.min(retryDelayMs * 2, MAX_LOCK_RETRY_DELAY_MS)
+    }
+  } finally {
+    for (const release of releaseLocalLocks.reverse()) release()
   }
 }
