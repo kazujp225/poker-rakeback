@@ -1,3 +1,8 @@
+import { fork, type ChildProcess } from "node:child_process"
+import { EventEmitter } from "node:events"
+import { createRequire } from "node:module"
+import { fileURLToPath, pathToFileURL } from "node:url"
+import type { PasswordProcessEvent } from "../../../tests/helpers/password-attempt-process"
 import { afterAll, beforeAll, describe, expect, test, vi } from "vitest"
 import { PrismaPg } from "@prisma/adapter-pg"
 import pg from "pg"
@@ -59,7 +64,7 @@ function observeCompletedCountTransaction(database: PrismaClient) {
   let signalCountTransactionFinished = () => {}
   const countTransactionFinished = new Promise<void>((resolve) => { signalCountTransactionFinished = resolve })
   const observed: AttemptDatabase = {
-    async $transaction<T>(callback: (transaction: AttemptTransaction) => Promise<T>): Promise<T> {
+    async $transaction<T>(callback: (transaction: AttemptTransaction) => Promise<T>, options?: Parameters<AttemptDatabase["$transaction"]>[1]): Promise<T> {
       let counted = false
       const result = await database.$transaction(async (transaction) => callback({
         $queryRaw: async <Result>(strings: TemplateStringsArray, ...values: unknown[]) => {
@@ -69,7 +74,7 @@ function observeCompletedCountTransaction(database: PrismaClient) {
         },
         $executeRaw: (strings, ...values) => transaction.$executeRaw(strings, ...values),
         loginAttempt: transaction.loginAttempt,
-      }))
+      }), options)
       // Resolve after the real transaction has ended, not at query dispatch.
       if (counted) signalCountTransactionFinished()
       return result
@@ -280,93 +285,56 @@ describe.runIf(Boolean(testDatabaseUrl))("I-07 isolated PostgreSQL concurrency",
     expect(await database.loginAttempt.count({ where: { email, ip, success: false } })).toBe(0)
   }, 20_000)
 
-  test("pool 2でbcryptと同IPの認証待機中でも無関係SELECTが1秒以内に進む", async () => {
-    const pool = new pg.Pool({
-      connectionString: requireIsolatedLocalDatabaseUrl(),
-      max: 2,
-      connectionTimeoutMillis: 5_000,
-    })
-    const database = new PrismaClient({
-      adapter: new PrismaPg(pool, { disposeExternalPool: true }),
-      transactionOptions: { timeout: 15_000, maxWait: 5_000 },
-    })
+  test("pool 2で同IPのbcrypt比較2件が並行しても無関係SELECTが1秒以内に進む", async () => {
+    const { pool, database } = createCompatibilityDatabase()
     const ip = "203.0.113.90"
     const emails = ["pool-owner@example.com", "pool-contender@example.com"]
-    let releaseOwner = () => {}
-    const comparisonGate = new Promise<void>((resolve) => { releaseOwner = resolve })
-    let signalOwnerComparing = () => {}
-    const ownerComparing = new Promise<void>((resolve) => { signalOwnerComparing = resolve })
+    let releaseComparisons = () => {}
+    const comparisonGate = new Promise<void>((resolve) => { releaseComparisons = resolve })
+    const started: Array<() => void> = []
+    const comparing = emails.map((_, index) => new Promise<void>((resolve) => { started[index] = resolve }))
+    const finished = [false, false]
+    const comparisons = emails.map((_, index) => vi.fn(async () => {
+      started[index]()
+      await comparisonGate
+      finished[index] = true
+      return true
+    }))
     const pending: Array<Promise<unknown>> = []
-    let ownerFinished = false
-    const contenderCompare = vi.fn(async () => true)
-
     try {
       await database.player.createMany({
         data: emails.map((email, index) => ({
-          id: `i07-pool-player-${index}`,
-          email,
-          passwordHash: "stored-hash",
-          realNameAlpha: "POOL PLAYER",
-          dateOfBirth: new Date("1990-01-01T00:00:00.000Z"),
-          screenName: `Pool Player ${index}`,
-          status: "active",
+          id: `i07-pool-player-${index}`, email, passwordHash: "stored-hash",
+          realNameAlpha: "POOL PLAYER", dateOfBirth: new Date("1990-01-01T00:00:00.000Z"),
+          screenName: `Pool Player ${index}`, status: "active",
         })),
       })
-      pending.push(Promise.allSettled([
-        authenticatePasswordAttempt({
-          database,
-          email: emails[0],
-          password: "valid-password",
-          ip,
-          rejectIdentity: () => false,
-          comparePassword: async () => {
-            signalOwnerComparing()
-            await comparisonGate
-            ownerFinished = true
-            return true
-          },
-        }),
-      ]))
-      await withinDeadline(ownerComparing, 5_000)
-      pending.push(Promise.allSettled([
-        authenticatePasswordAttempt({
-          database,
-          email: emails[1],
-          password: "valid-password",
-          ip,
-          rejectIdentity: () => false,
-          comparePassword: contenderCompare,
-        }),
-      ]))
-      // Observe local waiting only to synchronize the probe; its assertions
-      // verify real pool progress while the owner is still inside comparison.
-      const queues = (globalThis as unknown as {
-        [key: symbol]: Map<string, unknown[]> | undefined
-      })[Symbol.for("poker-rakeback.password-lock-queues.v1")]
-      await expect.poll(() => queues?.get(`login:ip:${ip}`)?.length, { timeout: 1_000 }).toBe(2)
-      expect(queues?.get(`login:email:${emails[1]}`)?.length).toBe(1)
-      expect(pool.totalCount).toBe(1)
-      expect(pool.idleCount).toBe(0)
+      for (const [index, email] of emails.entries()) {
+        pending.push(Promise.allSettled([authenticatePasswordAttempt({
+          database, email, ip, password: "valid-password", rejectIdentity: () => false,
+          comparePassword: comparisons[index],
+        })]))
+        await withinDeadline(comparing[index], 5_000)
+      }
+      // Both real admission transactions have committed while both comparisons
+      // remain blocked. A free connection must serve unrelated application work.
+      expect(await database.loginAttempt.count({ where: { ip, pending: true, success: false } })).toBe(2)
+      expect(pool.waitingCount).toBe(0)
       const startedAt = performance.now()
       const probe = await withinDeadline(pool.query<{ value: number }>("SELECT 1 AS value"), 1_000)
       expect(probe.rows).toEqual([{ value: 1 }])
       expect(performance.now() - startedAt).toBeLessThan(1_000)
-      expect(ownerFinished).toBe(false)
-      expect(contenderCompare).not.toHaveBeenCalled()
-
-      releaseOwner()
-      const outcomes = await Promise.all(pending)
-      expect(outcomes).toEqual(emails.map((_, index) => [
-        {
-          status: "fulfilled",
-          value: expect.objectContaining({ id: `i07-pool-player-${index}`, role: "player" }),
-        },
+      expect(finished).toEqual([false, false])
+      expect(comparisons.every((compare) => compare.mock.calls.length === 1)).toBe(true)
+      releaseComparisons()
+      expect(await Promise.all(pending)).toEqual(emails.map((_, index) => [
+        { status: "fulfilled", value: expect.objectContaining({ id: `i07-pool-player-${index}`, role: "player" }) },
       ]))
-      expect(contenderCompare).toHaveBeenCalledOnce()
-      expect(await database.loginAttempt.count({ where: { ip, success: true } })).toBe(2)
+      expect(await database.loginAttempt.count({ where: { ip, success: true, pending: false } })).toBe(2)
       expect(await database.loginAttempt.count({ where: { ip, success: false } })).toBe(0)
+      expect(await database.loginAttempt.count({ where: { ip, pending: true } })).toBe(0)
     } finally {
-      releaseOwner()
+      releaseComparisons()
       await Promise.all(pending)
       await database.$disconnect()
     }
@@ -560,7 +528,7 @@ describe.runIf(Boolean(testDatabaseUrl))("I-07 isolated PostgreSQL concurrency",
     }
   }, 20_000)
 
-  test("pending10件の待機中とserial比較のkey保持中にもpool 2でfinalizerが進む", async () => {
+  test("pending10件の待機中と予約済み比較中にもpool 2で他のfinalizerが進む", async () => {
     const { pool, database } = createCompatibilityDatabase()
     const email = "pending-full-finalizer@example.com"
     const ip = "203.0.113.106"
@@ -600,13 +568,14 @@ describe.runIf(Boolean(testDatabaseUrl))("I-07 isolated PostgreSQL concurrency",
       }), 1_000)).count).toBe(1)
       await withinDeadline(comparing, 5_000)
       expect(compareStarts).toBe(1)
-      // The serial candidate owns its local FIFO, both advisory keys, and its
-      // uncommitted attempt here. Completing prior pending rows needs none of them.
+      // The new attempt is now committed as pending. Finalize only the nine
+      // pre-existing fixture reservations, preserving this live attempt for its owner.
       expect((await withinDeadline(database.loginAttempt.updateMany({
-        where: { email, pending: true, success: false },
+        where: { id: { in: Array.from({ length: 9 }, (_, index) => `i07-full-finalizer-${index + 1}`) }, pending: true, success: false },
         data: { pending: false, success: true },
       }), 1_000)).count).toBe(9)
-      expect(await database.loginAttempt.count({ where: { email } })).toBe(10)
+      expect(await database.loginAttempt.count({ where: { email } })).toBe(11)
+      expect(await database.loginAttempt.count({ where: { email, pending: true } })).toBe(1)
       expect(await database.loginAttempt.count({ where: { email, success: true } })).toBe(10)
       releaseComparison()
       expect(await outcome).toMatchObject([{ status: "fulfilled", value: { id: "i07-full-finalizer-player", role: "player" } }])
@@ -619,4 +588,169 @@ describe.runIf(Boolean(testDatabaseUrl))("I-07 isolated PostgreSQL concurrency",
       await database.$disconnect()
     }
   }, 20_000)
+
+  test("2つの実processは同email/IPのpendingを10件に制限し21正当要求を全成功させる", async () => {
+    const database = getClient()
+    const email = "two-process-success@example.com"
+    const ip = "203.0.113.107"
+    const bus = new EventEmitter()
+    const workers: Array<{ child: ChildProcess; events: PasswordProcessEvent[]; exited: Promise<void>; didExit: boolean }> = []
+    let failure: string | undefined
+    let holdingFirstTen = true
+    let cleaning = false
+    const all = (type: PasswordProcessEvent["type"]) => workers.flatMap((worker) => worker.events.filter((event) => event.type === type))
+    const wait = (predicate: () => boolean, timeoutMs = 5_000) => new Promise<void>((resolve, reject) => {
+      const finish = (error?: unknown) => {
+        clearTimeout(timer)
+        bus.off("change", check)
+        if (error) reject(error); else resolve()
+      }
+      const check = () => {
+        try {
+          if (failure) throw new Error(failure)
+          if (predicate()) finish()
+        } catch (error) { finish(error) }
+      }
+      const timer = setTimeout(() => finish(new Error("Password process event deadline")), timeoutMs)
+      bus.on("change", check)
+      check()
+    })
+    const send = (worker: typeof workers[number], message: object) => {
+      if (!worker.child.connected) throw new Error("Password process IPC closed")
+      worker.child.send(message, (error) => {
+        if (error && !cleaning) { failure = "Password process IPC failed"; bus.emit("change") }
+      })
+    }
+    try {
+      await database.player.create({ data: compatibilityPlayer("i07-two-process-player", email) })
+      for (let index = 0; index < 2; index += 1) {
+        const child = fork(fileURLToPath(new URL("../../../tests/helpers/password-attempt-process.ts", import.meta.url)), {
+          execArgv: ["--import", pathToFileURL(createRequire(import.meta.url).resolve("tsx")).href],
+          cwd: fileURLToPath(new URL("../../../", import.meta.url)),
+          env: {
+            PATH: process.env.PATH ?? "", NODE_ENV: "test", AUTH_SECRET: process.env.AUTH_SECRET,
+            I07_TEST_DATABASE_URL: requireIsolatedLocalDatabaseUrl(), I07_PASSWORD_PROCESS_TEST: "1",
+          },
+          stdio: ["ignore", "ignore", "ignore", "ipc"],
+        })
+        let signalExit = () => {}
+        const exited = new Promise<void>((resolve) => { signalExit = resolve })
+        const worker = { child, events: [] as PasswordProcessEvent[], exited, didExit: false }
+        workers.push(worker)
+        child.on("message", (input: unknown) => {
+          if (!input || typeof input !== "object" || !("pid" in input) || input.pid !== child.pid || worker.events.length >= 2_000) {
+            failure = "Invalid password process event"
+          } else {
+            const event = input as PasswordProcessEvent
+            worker.events.push(event)
+            if (event.type === "harness-error") failure = "Password process harness failed"
+            if (event.type === "result" && event.outcome !== "authenticated" && !cleaning) failure = "Correct password process request failed"
+            // Keep this active through both post-snapshot barriers. A transient
+            // eleventh comparison cannot hide behind one earlier DB snapshot.
+            if (holdingFirstTen && (all("comparison-started").length > 10 ||
+              all("admission-ended").filter((item) => item.kind === "reserved").length > 10)) {
+              failure = "Pending admission limit exceeded"
+            }
+            const nativeActive = worker.events.filter((item) => item.type === "comparison-started").length -
+              worker.events.filter((item) => item.type === "comparison-ended").length
+            if (nativeActive < 0 || nativeActive > 8) failure = "Process native comparison limit exceeded"
+          }
+          bus.emit("change")
+        })
+        child.on("error", () => {
+          failure = "Password process launch failed"
+          if (!child.pid) { worker.didExit = true; signalExit() }
+          bus.emit("change")
+        })
+        child.on("exit", () => {
+          worker.didExit = true
+          if (!cleaning) failure = "Password process exited during the test"
+          signalExit(); bus.emit("change")
+        })
+      }
+      await wait(() => workers.every((worker) => worker.events.some((event) => event.type === "ready")))
+      expect(new Set(workers.map((worker) => worker.child.pid)).size).toBe(2)
+      expect(workers.every((worker) => worker.child.pid && worker.child.pid !== process.pid)).toBe(true)
+      for (const [id, worker] of workers.entries()) send(worker, { type: "start", id, email, ip })
+      await wait(() => workers.every((worker) => worker.events.some((event) => event.type === "comparison-started")))
+      for (let id = 2; id < 21; id += 1) send(workers[id % 2], { type: "start", id, email, ip })
+      await wait(() => all("admission-ended").filter((event) => event.kind === "reserved").length === 10)
+      const marks = workers.map((worker) => worker.events.length)
+      // Both processes must encounter full capacity in a newly completed real
+      // transaction after ten reservations have committed. Native permits are
+      // a separate per-process limit, so some reserved comparisons may wait.
+      await wait(() => workers.every((worker, index) => worker.events.slice(marks[index]).some((event) =>
+        event.type === "admission-ended" && event.kind === "busy" &&
+        event.counts?.email_pending === 10 && event.counts.ip_pending === 10 &&
+        event.counts.email_failures === 0 && event.counts.ip_failures === 0)))
+      expect(await database.loginAttempt.count({ where: { email, ip } })).toBe(10)
+      expect(await database.loginAttempt.count({ where: { email, ip, pending: true, success: false } })).toBe(10)
+      expect(all("result")).toHaveLength(0)
+      for (const worker of workers) send(worker, { type: "barrier" })
+      await wait(() => workers.every((worker) => worker.events.some((event) => event.type === "barrier")))
+      expect(all("admission-ended").filter((event) => event.kind === "reserved")).toHaveLength(10)
+      expect(all("comparison-started").length).toBeLessThanOrEqual(10)
+      expect(all("comparison-ended")).toHaveLength(0)
+      for (const worker of workers) {
+        const started = worker.events.filter((event) => event.type === "comparison-started").length
+        expect(started).toBeGreaterThanOrEqual(1)
+        expect(started).toBeLessThanOrEqual(8)
+      }
+      holdingFirstTen = false
+
+      const released = new Set<number>()
+      while (all("result").length < 21) {
+        for (const worker of workers) {
+          for (const event of worker.events.filter((event) => event.type === "comparison-started")) {
+            if (typeof event.id !== "number") throw new Error("Missing comparison identity")
+            if (!released.has(event.id)) {
+              released.add(event.id)
+              send(worker, { type: "release", id: event.id })
+            }
+          }
+        }
+        await wait(() => all("result").length >= released.size)
+        if (released.size < 21) await wait(() => all("comparison-started").some((event) => !released.has(event.id!)))
+      }
+      const results = all("result")
+      expect(results).toHaveLength(21)
+      expect(results.map((event) => event.id).sort((a, b) => a! - b!)).toEqual(Array.from({ length: 21 }, (_, id) => id))
+      expect(results.every((event) => event.outcome === "authenticated" &&
+        event.identity?.id === "i07-two-process-player" && event.identity.role === "player")).toBe(true)
+      expect(all("comparison-started")).toHaveLength(21)
+      expect(all("comparison-ended")).toHaveLength(21)
+      for (const [index, worker] of workers.entries()) {
+        expect(worker.events.filter((event) => event.type === "comparison-started").map((event) => event.id))
+          .toEqual(Array.from({ length: 21 }, (_, id) => id).filter((id) => id % 2 === index))
+      }
+      const admissions = all("admission-ended").filter((event) => event.kind === "reserved")
+      expect(admissions).toHaveLength(21)
+      for (const event of admissions) {
+        expect(event.counts).toEqual({ email_failures: 0, ip_failures: 0,
+          email_pending: expect.any(Number), ip_pending: expect.any(Number) })
+        expect(event.counts!.email_pending).toBeGreaterThanOrEqual(0)
+        expect(event.counts!.ip_pending).toBeGreaterThanOrEqual(0)
+        expect(event.counts!.email_pending).toBeLessThan(10)
+        expect(event.counts!.ip_pending).toBeLessThan(10)
+      }
+      expect(await database.loginAttempt.count({ where: { email, ip } })).toBe(21)
+      expect(await database.loginAttempt.count({ where: { email, ip, success: true, pending: false } })).toBe(21)
+      expect(await database.loginAttempt.count({ where: { email, ip, success: false } })).toBe(0)
+      expect(await database.loginAttempt.count({ where: { email, ip, pending: true } })).toBe(0)
+    } finally {
+      cleaning = true
+      for (const worker of workers) if (worker.child.connected) {
+        try { worker.child.send({ type: "stop" }, () => undefined) } catch { /* Exit raced with cleanup. */ }
+      }
+      await Promise.all(workers.map(async (worker) => {
+        if (worker.didExit) return
+        try { await withinDeadline(worker.exited, 3_000) }
+        catch {
+          worker.child.kill("SIGTERM")
+          try { await withinDeadline(worker.exited, 2_000) }
+          catch { worker.child.kill("SIGKILL"); await withinDeadline(worker.exited, 2_000) }
+        }
+      }))
+    }
+  }, 30_000)
 })

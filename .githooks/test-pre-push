@@ -6,19 +6,30 @@ head_sha="$(git rev-parse HEAD)"
 parent_sha="$(git rev-parse HEAD^)"
 zero_sha="0000000000000000000000000000000000000000"
 
-if printf '%s %s %s %s\n' refs/heads/test "$head_sha" refs/heads/main "$zero_sha" | "$hook" >/dev/null 2>&1
+printf '%s %s %s %s\n' refs/heads/feature/test "$head_sha" refs/heads/main "$parent_sha" | "$hook"
+
+if printf '%s %s %s %s\n' refs/heads/test "$zero_sha" refs/heads/main "$head_sha" | "$hook" >/dev/null 2>&1
 then
-  echo "mainへのpushを拒否できませんでした" >&2
+  echo "mainの削除を拒否できませんでした" >&2
+  exit 1
+fi
+
+if printf '%s %s %s %s\n' refs/heads/feature/test "$head_sha" refs/heads/develop "$parent_sha" | "$hook" >/dev/null 2>&1
+then
+  echo "developへのpushを拒否できませんでした" >&2
   exit 1
 fi
 
 printf '%s %s %s %s\n' refs/heads/feature/test "$head_sha" refs/heads/feature/test "$zero_sha" | "$hook"
 printf '%s %s %s %s\n' refs/heads/feature/test "$head_sha" refs/heads/feature/test "$parent_sha" | "$hook"
 
-if printf '%s %s %s %s\n' refs/heads/feature/test "$parent_sha" refs/heads/feature/test "$head_sha" | "$hook" >/dev/null 2>&1
-then
-  echo "non-fast-forward pushを拒否できませんでした" >&2
-  exit 1
-fi
+for remote_ref in refs/heads/main refs/heads/develop refs/heads/feature/test
+do
+  if printf '%s %s %s %s\n' refs/heads/feature/test "$parent_sha" "$remote_ref" "$head_sha" | "$hook" >/dev/null 2>&1
+  then
+    echo "$remote_ref へのnon-fast-forward pushを拒否できませんでした" >&2
+    exit 1
+  fi
+done
 
 echo "pre-push hook: OK"
