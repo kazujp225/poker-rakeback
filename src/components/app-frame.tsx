@@ -70,11 +70,24 @@ export function AppFrame({
     const bar = bottomBarRef.current;
     if (!main || !bar) return;
     // Two-row tabs, session status, and safe-area padding must all clear the content.
-    const updateInset = () => main.style.setProperty("--app-bottom-bar-height", `${bar.getBoundingClientRect().height}px`);
-    const observer = new ResizeObserver(updateInset);
+    let pendingFrame: number | null = null;
+    const updateInset = () => {
+      pendingFrame = null;
+      const height = `${bar.getBoundingClientRect().height}px`;
+      if (main.style.getPropertyValue("--app-bottom-bar-height") !== height) {
+        main.style.setProperty("--app-bottom-bar-height", height);
+      }
+    };
+    // Apply layout writes outside ResizeObserver's delivery cycle.
+    const observer = new ResizeObserver(() => {
+      if (pendingFrame === null) pendingFrame = window.requestAnimationFrame(updateInset);
+    });
     observer.observe(bar);
     updateInset();
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      if (pendingFrame !== null) window.cancelAnimationFrame(pendingFrame);
+    };
   }, [isPlayer, variant]);
 
   useEffect(() => {

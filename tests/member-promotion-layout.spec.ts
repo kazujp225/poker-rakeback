@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page, type Request } from '@playwright/test'
 import { blockExternalBrowserRequests, E2E_IDS, e2eEmail, loginAsQaUser } from './e2e-helpers'
 
 const locales = ['ja', 'en', 'zh', 'hk', 'ko'] as const
@@ -115,7 +115,18 @@ test('@smoke 会員特典の画像・長いタイトル・残日数は5言語の
     await page.setViewportSize({ width: 320, height: 950 })
     const target = exists ? cards.first() : cards.last()
     await target.scrollIntoViewIfNeeded()
-    await target.click()
+    // Capture this detail navigation's requests; an earlier document idle state can already be set.
+    const detailResponses = exists ? [
+      page.waitForResponse(response => {
+        const url = new URL(response.url())
+        return response.status() === 200 && url.pathname === '/api/promo/me' && url.searchParams.get('promotionId') === 'qa-layout-promo-0'
+      }),
+      page.waitForResponse(response => response.status() === 200 && new URL(response.url()).pathname === '/api/players/play-time-summary'),
+    ].map(async pending => {
+      const response = await pending
+      expect(await response.finished()).toBeNull()
+    }) : []
+    await Promise.all([...detailResponses, target.click()])
     await expect(page).toHaveURL(new RegExp(`/promotions/qa-layout-promo-${exists ? 0 : 1}$`))
     await expect(page.getByRole('heading', { level: 1, name: exists ? titles[0] : /NOT\s*FOUND\./ })).toBeVisible()
   }
@@ -128,6 +139,13 @@ test('@smoke 特典の取得失敗は不存在と区別し再試行で復旧で�
   await page.route('https://fonts.googleapis.com/**', route => route.fulfill({ contentType: 'text/css', body: '' }))
   const errors: string[] = []
   page.on('pageerror', error => errors.push(error.message))
+  // Track every session request in this test's page, including overlapping requests.
+  const pendingSessions = new Set<Request>()
+  page.on('request', request => {
+    if (new URL(request.url()).pathname === '/api/auth/session') pendingSessions.add(request)
+  })
+  page.on('requestfinished', request => { pendingSessions.delete(request) })
+  page.on('requestfailed', request => { pendingSessions.delete(request) })
   for (const failure of [503, 403, 'network'] as const) {
     const id = `qa-layout-retry-${failure}`
     const title = `QA recovered promotion ${failure}`
@@ -139,7 +157,10 @@ test('@smoke 特典の取得失敗は不存在と区別し再試行で復旧で�
       } })
       return failure === 'network' ? route.abort('failed') : route.fulfill({ status: failure, json: { error: 'Unavailable' } })
     })
-    await page.goto(`/promotions/${id}`, { waitUntil: 'domcontentloaded', timeout: 60_000 })
+    // Register before the new document starts its real session request.
+    const sessionResponse = page.waitForResponse(response => response.status() === 200 && new URL(response.url()).pathname === '/api/auth/session')
+      .then(async response => { expect(await response.finished()).toBeNull() })
+    await Promise.all([sessionResponse, page.goto(`/promotions/${id}`, { waitUntil: 'domcontentloaded', timeout: 60_000 })])
     const alert = page.getByRole('alert').filter({ hasText: '読み込みに失敗しました' })
     await expect(alert).toBeVisible()
     await expect(page.getByText('404 — NOT FOUND', { exact: true })).toHaveCount(0)
@@ -147,6 +168,7 @@ test('@smoke 特典の取得失敗は不存在と区別し再試行で復旧で�
     await alert.getByRole('button', { name: '再試行', exact: true }).click()
     await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible()
     await expect(alert).toHaveCount(0)
+    await expect.poll(() => pendingSessions.size).toBe(0)
     await page.unroute(`**/api/content/${id}`)
   }
   expect(errors).toEqual([])
