@@ -348,7 +348,7 @@ export default function ShopCheckoutPage() {
                 {complete ? "✓" : item.number}
               </div>
               <span
-                className="mt-1 block truncate text-[10px] font-bold"
+                className="mt-1 block break-words text-[10px] font-bold"
                 style={{ color: active ? "var(--ink-1)" : "var(--ink-4)" }}
               >
                 {item.label}

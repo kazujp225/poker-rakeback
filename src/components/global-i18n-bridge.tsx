@@ -2,8 +2,9 @@
 
 import { useEffect, useRef, type ReactNode } from "react";
 import type { Locale } from "@/lib/i18n";
-import { applyUntranslatedFallback, hasJapaneseText } from "@/lib/dynamic-i18n";
+import { applyUntranslatedFallback } from "@/lib/dynamic-i18n";
 import { UI_TRANSLATION_OVERRIDES } from "@/lib/ui-translation-overrides";
+import { CONTENT_TRANSLATION_OVERRIDES } from "@/lib/content-translation-overrides";
 
 type TranslationMap = Record<string, string>;
 type PatternTranslation = { regex: RegExp; target: string; literalLength: number };
@@ -39,7 +40,7 @@ export function compileTranslator(locale: Locale, generated: TranslationMap, tru
   }
   for (const value of trustedValues) exact.set(normalizeLookupValue(value), value);
 
-  for (const item of UI_TRANSLATION_OVERRIDES) {
+  for (const item of [...CONTENT_TRANSLATION_OVERRIDES, ...UI_TRANSLATION_OVERRIDES]) {
     const target = item[locale];
     const localeSources = (["ja", "en", "zh", "hk", "ko"] as const).map((sourceLocale) => item[sourceLocale]);
     for (const source of [...localeSources, ...(item.aliases ?? [])]) {
@@ -72,17 +73,16 @@ export function compileTranslator(locale: Locale, generated: TranslationMap, tru
       const match = source.match(pattern.regex);
       if (!match) continue;
       let capture = 1;
-      let unresolvedJapanese = false;
       const translated = pattern.target.replace(/\{value\}|\{值\}/g, () => {
         const captured = match[capture++] ?? "";
         const normalized = normalizeLookupValue(captured);
         const known = exact.get(normalized)
           ?? (depth === 0 ? patternTranslation(normalized, 1) : undefined);
         if (known !== undefined) return known;
-        if (hasJapaneseText(captured)) unresolvedJapanese = true;
+        // 名称・自由入力に訳がなくても、周囲の既知UIまで原文へ戻さない。
         return captured;
       });
-      return unresolvedJapanese ? undefined : translated;
+      return translated;
     }
     return undefined;
   };
@@ -96,7 +96,7 @@ export function compileTranslator(locale: Locale, generated: TranslationMap, tru
 
     const direct = exact.get(lookupCore);
     // 訳が原文と同じ（ja 表示など）なら原文をそのまま返し、&nbsp; 等の意図した空白を辞書の通常スペースで潰さない。
-    if (direct !== undefined) return translatedValue(locale, direct === lookupCore ? value : `${leading}${direct}${trailing}`, true);
+    if (direct !== undefined) return translatedValue(locale, normalizeLookupValue(direct) === lookupCore ? value : `${leading}${direct}${trailing}`, true);
 
     const grant = lookupCore.match(/^(.+?)さんへ(\d[\d,]*(?:\.\d+)?)ptを付与しました$/);
     if (grant && locale !== "ja") {

@@ -618,12 +618,14 @@ function HomeScreen({ d }: { d: DesignSystem }) {
   const buyins = ["すべて", "$300", "$1,200", "$2,000", "$3,400"];
   const [activeBuyin, setActiveBuyin] = useState(0);
   const [dayOffset, setDayOffset] = useState(0);
+  const [today, setToday] = useState<Date | null>(null);
+  useEffect(() => { setToday(new Date()); }, []);
 
-  // 日付計算
-  const baseDate = new Date();
-  baseDate.setDate(baseDate.getDate() + dayOffset);
+  // 静的生成時の日付やサーバーの時差を持ち込まず、hydration後に利用者の今日を表示する。
+  const baseDate = today ? new Date(today) : null;
+  if (baseDate) baseDate.setDate(baseDate.getDate() + dayOffset);
   const weekdays = ["日", "月", "火", "水", "木", "金", "土"];
-  const dateLabel = `${baseDate.getMonth() + 1}/${baseDate.getDate()}（${weekdays[baseDate.getDay()]}）`;
+  const dateLabel = baseDate ? `${baseDate.getMonth() + 1}/${baseDate.getDate()}（${weekdays[baseDate.getDay()]}）` : "--/--";
   const isToday = dayOffset === 0;
 
   // フィルタリング

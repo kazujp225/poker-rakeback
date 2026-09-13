@@ -138,9 +138,9 @@ export function PlayerActivePromotions() {
           const isPlaying = progress?.includesActive ?? false;
           const mission = application.mission;
           const content = (
-            <div className="flex items-start gap-4 px-5 py-4">
+            <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-4 px-5 py-4 sm:flex">
               {application.promotionImageUrl && (
-                <div className="relative h-16 w-20 shrink-0 overflow-hidden rounded-[4px]">
+                <div className="relative col-span-2 h-16 w-20 shrink-0 overflow-hidden rounded-[4px]">
                   <Image
                     src={application.promotionImageUrl}
                     alt=""
@@ -164,16 +164,16 @@ export function PlayerActivePromotions() {
                     特典適用中
                   </span>
                 </div>
-                <h3 className="mt-2 truncate text-[14px] font-black">{application.promotionTitle}</h3>
+                <h3 className="mt-2 break-words text-[14px] font-black">{application.promotionTitle}</h3>
                 {application.promotionVenue && (
-                  <p className="mt-1 truncate text-[10px] font-bold" style={{ color: PINK }}>
+                  <p className="mt-1 break-words text-[10px] font-bold" style={{ color: PINK }}>
                     会場：{application.promotionVenue}
                   </p>
                 )}
                 <p className="mt-1 text-[10px] tabular-nums" style={{ color: INK, opacity: 0.5 }}>
                   {application.visitStartDate.replace(/-/g, ".")} — {application.visitEndDate.replace(/-/g, ".")}
                 </p>
-                <div className="mt-3 grid grid-cols-3 gap-2 border-t pt-3" style={{ borderColor: BORDER }}>
+                <div className="mt-3 grid grid-cols-1 gap-2 border-t pt-3 min-[375px]:grid-cols-3" style={{ borderColor: BORDER }}>
                   <div>
                     <p className="text-[8px] font-black tracking-[0.1em] opacity-45">稼働状況</p>
                     <p className="mt-1 text-[11px] font-black" style={{ color: isPlaying ? "#31C48D" : INK }}>

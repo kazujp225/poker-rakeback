@@ -621,19 +621,19 @@ function OpenOpportunitiesPanel({ promotions }: { promotions: Promotion[] }) {
                   >
                     {/* Thumbnail */}
                     {promo.imageKey && (
-                      <div className="relative w-[116px] shrink-0 overflow-hidden">
+                      <div className="relative w-20 shrink-0 overflow-hidden">
                         <Image
                           src={promo.imageKey}
                           alt={promo.title}
                           fill
                           className="object-cover"
-                          sizes="116px"
+                          sizes="80px"
                         />
                       </div>
                     )}
                     {/* Info */}
-                    <div className="flex min-w-0 flex-1 items-center justify-between gap-2 px-3 py-2">
-                      <div className="min-w-0 flex-1">
+                    <div className="flex min-w-0 flex-1 flex-col items-start gap-2 px-3 py-2">
+                      <div className="min-w-0 w-full">
                         <span
                           className="mb-1 inline-block rounded-[2px] px-1.5 py-0.5 text-[9px] font-bold"
                           style={{
@@ -644,7 +644,7 @@ function OpenOpportunitiesPanel({ promotions }: { promotions: Promotion[] }) {
                           募集中
                         </span>
                         <h4
-                          className="line-clamp-1 text-[13px] font-bold leading-5"
+                          className="break-words text-[13px] font-bold leading-5"
                           style={{ color: "var(--pb-text)" }}
                         >
                           {promo.title}
@@ -655,13 +655,13 @@ function OpenOpportunitiesPanel({ promotions }: { promotions: Promotion[] }) {
                         >
                           {formatDate(promo.displayStart)} - {formatDate(promo.displayEnd)}
                         </p>
-                        <p className="mt-0.5 truncate text-[10px]" style={{ color: "var(--pb-text-muted)" }}>
+                        <p className="mt-0.5 break-words text-[10px]" style={{ color: "var(--pb-text-muted)" }}>
                           {venue}
                         </p>
                       </div>
                       {/* Deadline countdown */}
                       {daysLeft >= 0 && (
-                        <div className="shrink-0 text-right">
+                        <div className="max-w-full">
                           <p className="text-[15px] font-bold tabular-nums leading-tight" style={{ color: "var(--pb-gold)", fontVariantNumeric: "tabular-nums" }}>
                             {`あと${daysLeft}日`}
                           </p>
