@@ -5,6 +5,8 @@ import type { Role } from "@/lib/types/role"
 import { comparePassword as compareWithNativeBcrypt } from "./native-bcrypt"
 
 const MAX_RECENT_FAILURES = 10
+const MAX_LOCK_WAIT_MS = 15_000
+const MAX_LOCK_RETRY_DELAY_MS = 250
 const MAX_EMAIL_LENGTH = 320
 const MAX_IP_LENGTH = 45
 const DEVELOPMENT_FALLBACK_CLIENT_IP = "127.0.0.1"
@@ -52,9 +54,81 @@ type PasswordAttemptDatabase = {
 type PasswordAttemptResult =
   | { kind: "complete"; user: SessionIdentity | null }
   | { kind: "locked" }
+  | { kind: "busy" }
 
 export class LoginRateLimitError extends CredentialsSignin {
   code = "login_rate_limited"
+}
+
+export class LoginBusyError extends Error {
+  constructor() {
+    super("Login verification is temporarily busy")
+    this.name = "LoginBusyError"
+  }
+}
+
+type LocalLockWaiter = { grant: () => boolean }
+const LOCAL_LOCK_QUEUES = Symbol.for("poker-rakeback.password-lock-queues.v1")
+const globalForPasswordLocks = globalThis as unknown as {
+  [key: symbol]: Map<string, LocalLockWaiter[]> | undefined
+}
+const localLockQueues = globalForPasswordLocks[LOCAL_LOCK_QUEUES] ??= new Map<string, LocalLockWaiter[]>()
+
+function advanceLocalLockQueue(key: string, queue: LocalLockWaiter[]) {
+  // Reserve the next owner synchronously, before resolving its promise.
+  while (queue.length > 0 && !queue[0].grant()) queue.shift()
+  if (queue.length === 0 && localLockQueues.get(key) === queue) {
+    localLockQueues.delete(key)
+  }
+}
+
+function acquireLocalLock(key: string, deadline: number): Promise<() => void> {
+  return new Promise((resolve, reject) => {
+    const queue = localLockQueues.get(key) ?? []
+    localLockQueues.set(key, queue)
+    let state: "waiting" | "held" | "removed" = "waiting"
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const remove = () => {
+      const position = queue.indexOf(waiter)
+      if (position < 0) return
+      queue.splice(position, 1)
+      if (position === 0) advanceLocalLockQueue(key, queue)
+    }
+    const release = () => {
+      if (state !== "held") return
+      state = "removed"
+      remove()
+    }
+    const expire = () => {
+      if (state !== "waiting") return
+      state = "removed"
+      clearTimeout(timer)
+      remove()
+      reject(new LoginBusyError())
+    }
+    const waiter: LocalLockWaiter = {
+      grant: () => {
+        if (state !== "waiting") return state === "held"
+        clearTimeout(timer)
+        if (performance.now() >= deadline) {
+          state = "removed"
+          reject(new LoginBusyError())
+          return false
+        }
+        state = "held"
+        resolve(release)
+        return true
+      },
+    }
+    queue.push(waiter)
+    if (queue.length === 1) {
+      advanceLocalLockQueue(key, queue)
+    } else {
+      const remainingMs = deadline - performance.now()
+      if (remainingMs <= 0) expire()
+      else timer = setTimeout(expire, remainingMs)
+    }
+  })
 }
 
 function validSingleIp(value: string | null | undefined): string | null {
@@ -137,26 +211,36 @@ export async function authenticatePasswordAttempt({
     throw new Error("Trusted login IP is invalid")
   }
 
-  const result = await database.$transaction<PasswordAttemptResult>(async (transaction) => {
-    const lockKeys = [
-      `login:email:${email}`,
-      `login:ip:${clientIp}`,
-    ].sort()
+  const lockDeadline = performance.now() + MAX_LOCK_WAIT_MS
+  const lockKeys = [
+    `login:email:${email}`,
+    `login:ip:${clientIp}`,
+  ].sort()
+  const tryAttempt = () => database.$transaction<PasswordAttemptResult>(async (transaction) => {
+    if (performance.now() >= lockDeadline) return { kind: "busy" }
 
     for (const lockKey of lockKeys) {
-      await transaction.$executeRaw`
-        SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))
+      const [lock] = await transaction.$queryRaw<Array<{ acquired: boolean }>>`
+        SELECT pg_try_advisory_xact_lock(hashtextextended(${lockKey}, 0)) AS acquired
       `
+      if (!lock || typeof lock.acquired !== "boolean") {
+        throw new Error("Login lock query returned no boolean")
+      }
+      // Returning ends this transaction and releases any previously acquired key.
+      if (!lock.acquired) return { kind: "busy" }
     }
+    if (performance.now() >= lockDeadline) return { kind: "busy" }
 
     const [counts] = await transaction.$queryRaw<
-      Array<{ email_failures: number; ip_failures: number }>
+      Array<{ email_failures: number; ip_failures: number; email_pending: number; ip_pending: number }>
     >`
       SELECT
-        COUNT(*) FILTER (WHERE "email" = ${email})::int AS email_failures,
-        COUNT(*) FILTER (WHERE "ip" = ${clientIp})::int AS ip_failures
+        COUNT(*) FILTER (WHERE "email" = ${email} AND "success" = false AND "pending" = false)::int AS email_failures,
+        COUNT(*) FILTER (WHERE "ip" = ${clientIp} AND "success" = false AND "pending" = false)::int AS ip_failures,
+        COUNT(*) FILTER (WHERE "email" = ${email} AND "pending" = true)::int AS email_pending,
+        COUNT(*) FILTER (WHERE "ip" = ${clientIp} AND "pending" = true)::int AS ip_pending
       FROM "login_attempts"
-      WHERE "success" = false
+      WHERE ("success" = false OR "pending" = true)
         AND "createdAt" > NOW() - INTERVAL '15 minutes'
         AND (
           "email" = ${email}
@@ -168,6 +252,13 @@ export async function authenticatePasswordAttempt({
     const locked =
       Number(counts.email_failures) >= MAX_RECENT_FAILURES ||
       Number(counts.ip_failures) >= MAX_RECENT_FAILURES
+    // Compatibility stage: pending work is capacity, not a confirmed failure.
+    // This version still holds both keys through bcrypt and never creates pending rows.
+    if (!locked && (
+      Number(counts.email_failures) + Number(counts.email_pending) >= MAX_RECENT_FAILURES ||
+      Number(counts.ip_failures) + Number(counts.ip_pending) >= MAX_RECENT_FAILURES
+    )) return { kind: "busy" }
+
     const attempt = await transaction.loginAttempt.create({
       data: { email, ip: clientIp, success: false },
       select: { id: true },
@@ -240,6 +331,28 @@ export async function authenticatePasswordAttempt({
     return { kind: "complete", user: toSessionIdentity(candidate) }
   })
 
-  if (result.kind === "locked") throw new LoginRateLimitError()
-  return result.user
+  const releaseLocalLocks: Array<() => void> = []
+  try {
+    for (const key of lockKeys) {
+      releaseLocalLocks.push(await acquireLocalLock(key, lockDeadline))
+    }
+    let retryDelayMs = 25
+    while (true) {
+      if (performance.now() >= lockDeadline) throw new LoginBusyError()
+      const result = await tryAttempt()
+      if (result.kind !== "busy") {
+        if (result.kind === "locked") throw new LoginRateLimitError()
+        return result.user
+      }
+
+      const remainingMs = lockDeadline - performance.now()
+      if (remainingMs <= 0) throw new LoginBusyError()
+      // Wait without a transaction or pool connection; busy retries are not failures.
+      const jitteredDelayMs = Math.ceil(retryDelayMs * (0.5 + Math.random() / 2))
+      await new Promise((resolve) => setTimeout(resolve, Math.min(remainingMs, jitteredDelayMs)))
+      retryDelayMs = Math.min(retryDelayMs * 2, MAX_LOCK_RETRY_DELAY_MS)
+    }
+  } finally {
+    for (const release of releaseLocalLocks.reverse()) release()
+  }
 }

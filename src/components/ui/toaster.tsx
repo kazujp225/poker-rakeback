@@ -44,6 +44,7 @@ export function Toaster() {
   useLayoutEffect(() => {
     if (viewport || toasts.length === 0) return;
     let bars: HTMLElement[] = [];
+    let pendingFrame: number | null = null;
     const updatePosition = () => {
       let inset = 16;
       for (const bar of bars) {
@@ -55,7 +56,13 @@ export function Toaster() {
       setBottom(inset);
     };
     // Include the player's changing session-status bar and safe-area padding.
-    const observer = new ResizeObserver(updatePosition);
+    const observer = new ResizeObserver(() => {
+      if (pendingFrame !== null) return;
+      pendingFrame = window.requestAnimationFrame(() => {
+        pendingFrame = null;
+        updatePosition();
+      });
+    });
     const syncBars = () => {
       const next = [...document.querySelectorAll<HTMLElement>("[data-admin-bottom-nav], [data-app-bottom-bar]")];
       if (next.length === bars.length && next.every((bar, index) => bar === bars[index])) return;
@@ -73,6 +80,7 @@ export function Toaster() {
     return () => {
       frameObserver.disconnect();
       observer.disconnect();
+      if (pendingFrame !== null) window.cancelAnimationFrame(pendingFrame);
       window.removeEventListener("resize", updatePosition);
     };
   }, [pathname, viewport, toasts.length]);

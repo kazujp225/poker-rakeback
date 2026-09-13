@@ -148,8 +148,10 @@ test.describe('公開ページの初回表示', () => {
     // 価値があるのは下の head/body の構造アサーションなので、遷移は3周に留める。
     for (let round = 0; round < 3; round += 1) {
       for (const path of ['/news', '/events', '/benefits']) {
-        await page.goto(path)
-        await expect(page.locator('body')).toBeVisible()
+        // Wait for the parsed document, then prove that React's translation effect has run.
+        // Async development chunks can finish after DOMContentLoaded; SSR visibility alone is insufficient.
+        await page.goto(path, { waitUntil: 'domcontentloaded' })
+        await expectTranslated(page, 'ja')
         // 進行中の通信を残したまま次へ遷移すると WebKit が中断を例外として記録するため、静穏を待つ
         await page.waitForLoadState('networkidle').catch(() => {})
       }

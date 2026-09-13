@@ -1,5 +1,6 @@
+import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
-import { E2E_IDS, e2eEmail, loginAsQaUser } from "./e2e-helpers";
+import { E2E_IDS, e2eEmail, loginAsQaUser, queryE2eDatabase } from "./e2e-helpers";
 import { E2E_BASE_URL } from "../scripts/e2e-test-environment";
 
 type RoleFixture = {
@@ -337,6 +338,46 @@ async function loginPlayerQa(page: Page) {
   await page.waitForURL("**/player/home", { timeout: 90_000 });
 }
 
+// journey-c が共有 seed を承認しても、測定対象の pending 行は各テストで用意する。
+const pointLayoutTest = test.extend<{ pendingPointId: string }>({
+  pendingPointId: async ({}, use) => {
+    const id = `qa-layout-point-${randomUUID()}`;
+    const note = `QA layout fixture ${id}`;
+    let created = false;
+    try {
+      const rows = await queryE2eDatabase<{ id: string }>(
+        `INSERT INTO point_ledger_entries
+          (id, "playerId", "entryType", "pointsDelta", "balanceAfter", status,
+           "relatedSessionId", "sourceRoomId", "effectiveAt", "updatedAt",
+           "createdByActorType", "createdByActorId", note)
+         SELECT $1, fixture_session."playerId", 'grant', 600, 0, 'pending',
+                fixture_session.id, fixture_session."roomId", NOW(), NOW(), 'admin', $2, $3
+           FROM sessions AS fixture_session
+           JOIN shop_staffs AS staff ON staff."roomId" = fixture_session."roomId"
+          WHERE fixture_session.id = $4 AND staff.id = $5
+         RETURNING id`,
+        [id, E2E_IDS.admin[0], note, E2E_IDS.session[0], E2E_IDS.shopStaff[0]],
+      );
+      created = rows.length === 1;
+      expect(rows, "レイアウト測定用の自店舗 pending fixture を作成できる").toEqual([{ id }]);
+      await use(id);
+    } finally {
+      if (created) {
+        // 台帳の DELETE 禁止を維持し、自分の未承認行だけを後続の店舗一覧から除外する。
+        const cleaned = await queryE2eDatabase<{ id: string }>(
+          `UPDATE point_ledger_entries
+              SET status = 'rejected', "relatedSessionId" = NULL, "sourceRoomId" = NULL,
+                  "updatedAt" = NOW(), note = note || ' [layout fixture cleaned]'
+            WHERE id = $1 AND status = 'pending' AND note = $2
+            RETURNING id`,
+          [id, note],
+        );
+        expect(cleaned, "測定専用 pending fixture のみを片付ける").toEqual([{ id }]);
+      }
+    }
+  },
+});
+
 /** ヘッダー右の言語ボタン（表示コードが JA/EN/简/繁/KO のもの）。 */
 function languageButton(page: Page) {
   return page.locator('button[aria-haspopup="menu"]:visible').filter({
@@ -400,13 +441,16 @@ test("英語のボトムタブ5個が同じ高さで1行に揃う", async ({ pag
   await switchLocale(page, "ja");
 });
 
-test("英語でもポイント承認の操作ボタンが折り返さない", async ({ page }) => {
+pointLayoutTest("英語でもポイント承認の操作ボタンが折り返さない", async ({ page, pendingPointId }) => {
   await page.setViewportSize({ width: 1440, height: 950 });
   await loginShopQa(page);
   await page.goto("/shop/point-approvals", { waitUntil: "domcontentloaded" });
   await switchLocale(page, "en");
 
-  const actionCell = page.locator('td[data-column-kind="action"]').first();
+  const pendingRow = page.getByRole("row").filter({
+    has: page.getByRole("checkbox", { name: new RegExp(pendingPointId) }),
+  });
+  const actionCell = pendingRow.locator('td[data-column-kind="action"]');
   await expect(actionCell).toBeVisible();
   const tops = await actionCell.locator("button").evaluateAll((nodes) =>
     nodes.map((node) => Math.round(node.getBoundingClientRect().top)),
@@ -415,7 +459,7 @@ test("英語でもポイント承認の操作ボタンが折り返さない", as
   expect([...new Set(tops)], `操作ボタンが別の行に折り返している: ${tops.join(", ")}`).toHaveLength(1);
 
   // ステータスバッジの背景が文字幅を大きく超えて伸びていないこと。
-  const badgeOverhang = await page.locator(".ui-status-tag").first().evaluate((node) => {
+  const badgeOverhang = await pendingRow.locator(".ui-status-tag").evaluate((node) => {
     const range = document.createRange();
     range.selectNodeContents(node);
     const text = range.getBoundingClientRect();
@@ -490,12 +534,15 @@ test("表示件数ページャで「次へ」が単独行に取り残されな�
   await switchLocale(page, "ja");
 });
 
-test("モバイルのタップ領域: ポイント承認のチェックボックスと稼働履歴の詳細", async ({ page }) => {
+pointLayoutTest("モバイルのタップ領域: ポイント承認のチェックボックスと稼働履歴の詳細", async ({ page, pendingPointId }) => {
   await page.setViewportSize({ width: 412, height: 915 });
   await loginShopQa(page);
 
   await page.goto("/shop/point-approvals", { waitUntil: "domcontentloaded" });
-  const checkboxHit = page.locator('label:has(input[type="checkbox"])').first();
+  const pendingRow = page.getByRole("row").filter({
+    has: page.getByRole("checkbox", { name: new RegExp(pendingPointId) }),
+  });
+  const checkboxHit = pendingRow.locator('label:has(input[type="checkbox"])');
   await expect(checkboxHit).toBeVisible();
   const checkboxBox = await checkboxHit.boundingBox();
   expect(Math.min(checkboxBox!.width, checkboxBox!.height)).toBeGreaterThanOrEqual(24);

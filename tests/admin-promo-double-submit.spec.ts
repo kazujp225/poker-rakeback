@@ -517,6 +517,11 @@ function makeExecutionSeam(options: {
       requireRole,
     },
     "@/lib/db": { db },
+    "@/lib/errors": {
+      actionErrorMessage: () => {
+        throw new Error("Approval test must not execute the schedule error handler");
+      },
+    },
     "@/lib/promo/approve-application": core,
     "@/lib/promo/scope": scope,
     zod: { z },

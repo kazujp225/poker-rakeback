@@ -149,6 +149,7 @@ model LoginAttempt {
   email     String   @db.VarChar(320)
   ip        String?  @db.VarChar(45)
   success   Boolean
+  pending   Boolean  @default(false)
   createdAt DateTime @default(now())
 
   @@index([email, createdAt])

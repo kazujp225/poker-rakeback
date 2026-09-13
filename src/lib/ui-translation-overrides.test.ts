@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest"
 import { UI_TRANSLATION_OVERRIDES } from "@/lib/ui-translation-overrides"
+import { CONTENT_TRANSLATION_OVERRIDES } from "@/lib/content-translation-overrides"
 import { compileTranslator } from "@/components/global-i18n-bridge"
 
 /**
@@ -92,4 +93,63 @@ describe("UI_TRANSLATION_OVERRIDES", () => {
 test("見出しの改行位置 U+200B は辞書照合で無視され、ja では原文のまま残る", () => {
   expect(compileTranslator("en", {})("Poker\u00a0Banana\u200b会員限定特典")).toBe("Poker Banana Member Benefits")
   expect(compileTranslator("ja", {})("Poker\u00a0Banana\u200b会員限定特典")).toBe("Poker\u00a0Banana\u200b会員限定特典")
+})
+
+test.each([
+  ["en", "Point Rules (山田さんの記念企画)"],
+  ["zh", "积分规则（山田さんの記念企画）"],
+  ["hk", "積分規則（山田さんの記念企画）"],
+  ["ko", "포인트 규칙(山田さんの記念企画)"],
+] as const)("%sでは名称の原文を保ちながら周囲のUIを翻訳する", (locale, expected) => {
+  expect(compileTranslator(locale, {})("ポイントルール（山田さんの記念企画）")).toBe(expected)
+})
+
+test.each([
+  ["en", "Table: ", "Accepting Applications"],
+  ["zh", "牌桌：", "招募中"],
+  ["hk", "牌桌：", "招募中"],
+  ["ko", "테이블: ", "모집 중"],
+] as const)("%sでは動的な卓名と数値を保ち、ラベル・募集状態を翻訳する", (locale, prefix, open) => {
+  const translate = compileTranslator(locale, {})
+  const table = "山田さんの卓 / Seat #9 ／ 25/50 5,000 PHP"
+  expect(translate(`テーブル: ${table}`)).toBe(`${prefix}${table}`)
+  expect(translate("募集中")).toBe(open)
+})
+
+test("募集状態を追加してもOpen操作の訳を上書きしない", () => {
+  expect(compileTranslator("ko", {})("Open")).toBe("열기")
+  expect(compileTranslator("zh", {})("Open")).toBe("打开")
+})
+
+test.each(["en", "zh", "hk", "ko"] as const)("%sでは公開本文の改行・金額を保って訳し、他言語からも切り替えられる", (locale) => {
+  const translate = compileTranslator(locale, {})
+  for (const item of CONTENT_TRANSLATION_OVERRIDES) {
+    expect(item[locale], item.ja).not.toMatch(/[ぁ-んァ-ヶ]/)
+    for (const sourceLocale of ["ja", "en", "zh", "hk", "ko"] as const) {
+      expect(translate(item[sourceLocale].trim()), item.ja).toBe(item[locale].trim())
+    }
+    expect(translate(item.ja.replace(/\s+/g, " ").trim()), item.ja).toBe(item[locale].trim())
+    // 月名や「毎時」の数字は言語ごとに表記が変わるが、特典金額は全件を保つ。
+    const amounts = [...item.ja.matchAll(/([\d,]+)ペソ/g)].map((match) => match[1])
+    const translatedNumbers = item[locale].match(/\d[\d,]*(?:\.\d+)?/g) ?? []
+    for (const amount of new Set(amounts)) {
+      expect(translatedNumbers.filter((value) => value === amount).length, item.ja)
+        .toBeGreaterThanOrEqual(amounts.filter((value) => value === amount).length)
+    }
+    expect((item[locale].match(/\n\n/g) ?? []).length, item.ja).toBe((item.ja.match(/\n\n/g) ?? []).length)
+  }
+})
+
+test("自動生成した複製名は既知の見出しを訳し、ユーザー入力を消さない", () => {
+  const translate = compileTranslator("en", {})
+  expect(translate("新規プロモーション（複製）")).toBe("New Promotion (Copy)")
+  expect(translate("山田さんの記念企画（複製）")).toBe("山田さんの記念企画 (Copy)")
+})
+
+test("日本語表示は公開本文の先頭空白や改行を変更しない", () => {
+  const translate = compileTranslator("ja", {})
+  for (const item of CONTENT_TRANSLATION_OVERRIDES) {
+    expect(translate(item.ja)).toBe(item.ja)
+    expect(translate(`\n ${item.ja} \n`)).toBe(`\n ${item.ja} \n`)
+  }
 })

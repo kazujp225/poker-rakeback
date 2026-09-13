@@ -7,6 +7,7 @@ const entry = (ja: string, en: string, zh: string, hk: string, ko: string, alias
 });
 
 export const UI_TRANSLATION_OVERRIDES: readonly UiTranslationEntry[] = [
+  entry("開発用テストログイン", "Development Test Login", "开发测试登录", "開發測試登入", "개발용 테스트 로그인"),
   entry("ログイン", "Log In", "登录", "登入", "로그인", ["login.", "LOG IN.", "LOG IN", "LOGIN"]),
   entry("新規登録", "Sign Up", "注册", "註冊", "회원가입", ["signup.", "SIGN UP", "ENTRY.", "ENTRY"]),
   entry("はじめてですか？", "New Here?", "首次使用？", "首次使用？", "처음이신가요?", ["NEW HERE?"]),
@@ -2312,6 +2313,9 @@ export const UI_TRANSLATION_OVERRIDES: readonly UiTranslationEntry[] = [
   entry("回", "sessions", "次", "次", "회"),
   entry("残高を取得できませんでした", "Could not load balance", "无法获取余额", "無法取得餘額", "잔액을 가져오지 못했습니다"),
   entry("現在募集中の案件", "Open Opportunities", "正在招募的项目", "正在招募的項目", "모집 중인 안건"),
+  entry("募集中", "Accepting Applications", "招募中", "招募中", "모집 중"),
+  entry("新規プロモーション", "New Promotion", "新推广活动", "新推廣活動", "새 프로모션"),
+  entry("{value}（複製）", "{value} (Copy)", "{value}（副本）", "{value}（副本）", "{value} (사본)"),
   entry("すべて見る", "View All", "查看全部", "查看全部", "전체 보기"),
   entry("案件一覧へ", "View All Opportunities", "前往项目列表", "前往項目列表", "안건 목록으로"),
   entry("最近の稼働", "Recent Play", "最近游戏", "最近遊戲", "최근 플레이"),

@@ -88,6 +88,9 @@ for (const role of ['admin', 'shop', 'player'] as const) {
     await loginAsQaUser(page, e2eEmail(id))
     const landing = role === 'player' ? '/player/home' : `/${role}/dashboard`
     await page.waitForURL(`**${landing}`)
+    // networkidle can fire before the authenticated frame mounts and starts its effects.
+    // Wait for the real logout control before draining requests and leaving the landing page.
+    await expect(page.getByRole('banner').getByRole('button', { name: 'ログアウト', exact: true })).toBeVisible()
     await page.waitForLoadState('networkidle')
     const previousPath = role === 'admin' ? '/admin/admins' : role === 'shop' ? '/shop/sessions' : '/player/profile'
     await page.goto(previousPath)

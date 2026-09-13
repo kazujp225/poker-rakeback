@@ -47,16 +47,6 @@ export async function GET(request: NextRequest) {
         playerCards: {
           select: { room: { select: { name: true } } },
         },
-        sessions: {
-          select: {
-            startedAt: true,
-            endedAt: true,
-            totalPlayMinutes: true,
-            room: { select: { name: true } },
-          },
-          orderBy: [{ startedAt: "desc" }, { id: "desc" }],
-          take: 200,
-        },
         ledger: {
           where: {
             status: { in: ["approved", "applied"] },
@@ -88,7 +78,48 @@ export async function GET(request: NextRequest) {
       }),
     ]);
     const { items, nextCursor } = slicePage(rows, take);
-    const players = items.map((p) => ({
+    // 表示中のプレイヤーだけ全履歴を店舗単位で集計する。
+    // 履歴件数で切ると、累計時間と過去に利用した店舗が欠落する。
+    const sessionGroups = items.length > 0
+      ? await db.session.groupBy({
+          by: ["playerId", "roomId"],
+          where: { playerId: { in: items.map((player) => player.id) } },
+          _sum: { totalPlayMinutes: true },
+          _max: { startedAt: true, endedAt: true },
+          orderBy: [{ _max: { startedAt: "desc" } }, { roomId: "asc" }],
+        })
+      : [];
+    const rooms = sessionGroups.length > 0
+      ? await db.pokerRoom.findMany({
+          where: { id: { in: [...new Set(sessionGroups.map((group) => group.roomId))] } },
+          select: { id: true, name: true },
+        })
+      : [];
+    const roomNames = new Map(rooms.map((room) => [room.id, room.name]));
+    const sessionSummaries = new Map<string, {
+      cumulativePlayMinutes: number;
+      usedStores: string[];
+      lastActiveAt: Date | null;
+    }>();
+    for (const group of sessionGroups) {
+      const summary = sessionSummaries.get(group.playerId) ?? {
+        cumulativePlayMinutes: 0,
+        usedStores: [],
+        lastActiveAt: null,
+      };
+      summary.cumulativePlayMinutes += group._sum.totalPlayMinutes ?? 0;
+      const roomName = roomNames.get(group.roomId);
+      if (roomName !== undefined) summary.usedStores.push(roomName);
+      for (const date of [group._max.startedAt, group._max.endedAt]) {
+        if (date && (!summary.lastActiveAt || date > summary.lastActiveAt)) {
+          summary.lastActiveAt = date;
+        }
+      }
+      sessionSummaries.set(group.playerId, summary);
+    }
+    const players = items.map((p) => {
+      const summary = sessionSummaries.get(p.id);
+      return {
         id: p.id,
         email: p.email,
         realNameAlpha: p.realNameAlpha,
@@ -98,26 +129,21 @@ export async function GET(request: NextRequest) {
         usedStores: [
           ...new Set([
             ...p.playerCards.map((card) => card.room.name),
-            ...p.sessions.map((session) => session.room.name),
+            ...(summary?.usedStores ?? []),
           ]),
         ],
         balance: calculateAvailableBalance(p.ledger, now),
         exchangeHistoryCount:
           p._count.exchangeRequests + p._count.pointPurchases,
         promoHistoryCount: p._count.promoApplications,
-        cumulativePlayMinutes: p.sessions.reduce(
-          (total, session) => total + (session.totalPlayMinutes ?? 0),
-          0,
-        ),
+        cumulativePlayMinutes: summary?.cumulativePlayMinutes ?? 0,
         lastActiveAt:
           p.lastActiveAt?.toISOString() ??
-          p.sessions
-            .map((session) => session.endedAt ?? session.startedAt)
-            .sort((a, b) => b.getTime() - a.getTime())[0]
-            ?.toISOString() ??
+          summary?.lastActiveAt?.toISOString() ??
           null,
         createdAt: p.createdAt.toISOString(),
-      }));
+      };
+    });
 
     return NextResponse.json({
       total,

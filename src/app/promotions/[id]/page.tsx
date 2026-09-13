@@ -18,6 +18,7 @@ import { LanguageMenu } from "@/components/language-menu";
 import { ThemeMenu } from "@/components/theme-menu";
 import type { PlayerPlayTimeSummary, PlayTimePromoSummary } from "@/lib/sessions/play-time-summary";
 import { LineContactCta } from "@/components/line-contact-cta";
+import { LoadErrorBanner } from "@/components/ui/load-error-banner";
 
 type MetaRow = { label: string; value: string };
 type PromotionApplicationStatus = "pending" | "approved" | null;
@@ -258,6 +259,8 @@ export default function PromotionDetailPage({
   const { state } = useMockStore();
   const { data: authSession, status: authStatus } = useSession();
   const [dbItem, setDbItem] = useState<Promotion | null | undefined>(undefined);
+  const [loadError, setLoadError] = useState(false);
+  const [retry, setRetry] = useState(0);
   const [applicationStatus, setApplicationStatus] = useState<PromotionApplicationStatus>(null);
   const [application, setApplication] = useState<PromotionApplication | null>(null);
   const [playTimeSummary, setPlayTimeSummary] = useState<PlayerPlayTimeSummary | null>(null);
@@ -267,17 +270,30 @@ export default function PromotionDetailPage({
   // mock-storeで見つからなければ /api/content/[id] で直接1件取得
   const mockItem = state.promotions.find((p) => p.id === id);
   useEffect(() => {
+    setLoadError(false);
     if (mockItem) { setDbItem(null); return; }
-    fetch(`/api/content/${id}`)
-      .then((r) => r.ok ? r.json() : null)
+    const controller = new AbortController();
+    setDbItem(undefined);
+    fetch(`/api/content/${id}`, { signal: controller.signal })
+      .then(async (response) => {
+        if (response.status === 404) return null;
+        if (!response.ok) throw new Error("Failed to fetch promotion");
+        const data: Promotion = await response.json();
+        if (!data) throw new Error("Empty promotion response");
+        return data;
+      })
       .then((data: Promotion | null) => {
+        if (controller.signal.aborted) return;
         setDbItem(data
           ? { ...data, imageKey: data.imageKey ?? undefined, sponsorName: data.sponsorName ?? undefined }
           : null
         );
       })
-      .catch(() => setDbItem(null));
-  }, [id, mockItem]);
+      .catch(() => {
+        if (!controller.signal.aborted) setLoadError(true);
+      });
+    return () => controller.abort();
+  }, [id, mockItem, retry]);
 
   useEffect(() => {
     if (!isPlayerLoggedIn) {
@@ -328,9 +344,19 @@ export default function PromotionDetailPage({
     };
   }, [id, isPlayerLoggedIn]);
 
-  // mockItem があればそれを使う。なければAPIで取得したものを使う。undefined=ローディング中
-  const item: Promotion | undefined =
-    mockItem ?? (dbItem === undefined ? undefined : (dbItem ?? undefined));
+  // mockItem があればそれを使う。なければAPIの結果を保持する。undefined=読込中、null=不存在
+  const item: Promotion | null | undefined = mockItem ?? dbItem;
+
+  if (loadError && !mockItem) {
+    return (
+      <div className="min-h-screen" style={{ background: "transparent", color: INK }}>
+        <HeaderBar />
+        <main className="mx-auto w-full max-w-[680px] px-5 py-14 md:px-8 lg:max-w-7xl lg:px-8">
+          <LoadErrorBanner message="読み込みに失敗しました" onRetry={() => setRetry((value) => value + 1)} />
+        </main>
+      </div>
+    );
+  }
 
   if (item === undefined) {
     return (

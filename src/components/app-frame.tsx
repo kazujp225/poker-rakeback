@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { BrandLogo } from "@/components/brand-logo";
 import { usePathname } from "next/navigation";
 import { ADMIN_THEME, INK, PINK, SURFACE_MUTED, headingEn, BORDER, ACCENT } from "@/lib/theme";
@@ -60,6 +60,35 @@ export function AppFrame({
 }: AppFrameProps) {
   const pathname = usePathname();
   const [pendingHref, setPendingHref] = useState<string | null>(null);
+  const mainRef = useRef<HTMLElement>(null);
+  const bottomBarRef = useRef<HTMLDivElement>(null);
+  const isPlayer = logoHref === "/player/home";
+
+  useEffect(() => {
+    if (!isPlayer || variant !== "default") return;
+    const main = mainRef.current;
+    const bar = bottomBarRef.current;
+    if (!main || !bar) return;
+    // Two-row tabs, session status, and safe-area padding must all clear the content.
+    let pendingFrame: number | null = null;
+    const updateInset = () => {
+      pendingFrame = null;
+      const height = `${bar.getBoundingClientRect().height}px`;
+      if (main.style.getPropertyValue("--app-bottom-bar-height") !== height) {
+        main.style.setProperty("--app-bottom-bar-height", height);
+      }
+    };
+    // Apply layout writes outside ResizeObserver's delivery cycle.
+    const observer = new ResizeObserver(() => {
+      if (pendingFrame === null) pendingFrame = window.requestAnimationFrame(updateInset);
+    });
+    observer.observe(bar);
+    updateInset();
+    return () => {
+      observer.disconnect();
+      if (pendingFrame !== null) window.cancelAnimationFrame(pendingFrame);
+    };
+  }, [isPlayer, variant]);
 
   useEffect(() => {
     setPendingHref(null);
@@ -279,11 +308,14 @@ export function AppFrame({
       </header>
 
       {/* max-w-full を併記すると contentWidthClass より後ろのルールになり上限が無効化されるため置かない。 */}
-      <main className={`mx-auto w-full min-w-0 flex-1 pb-28 ${contentWidthClass} ${desktopNav ? "lg:pb-16" : ""}`}>
+      <main
+        ref={mainRef}
+        className={`mx-auto w-full min-w-0 flex-1 pb-28 ${contentWidthClass} ${desktopNav ? "lg:pb-16" : ""} ${isPlayer ? "max-[288px]:pb-[calc(var(--app-bottom-bar-height,112px)+16px)]" : ""}`}
+      >
         {children}
       </main>
 
-      <div data-app-bottom-bar className="fixed bottom-0 left-0 right-0 z-50 flex flex-col pointer-events-none">
+      <div ref={bottomBarRef} data-app-bottom-bar className="fixed bottom-0 left-0 right-0 z-50 flex flex-col pointer-events-none">
         <div className="pointer-events-auto">
           {navStatus}
         </div>
@@ -297,9 +329,10 @@ export function AppFrame({
         >
         {/* px-1: 端のタブのラベルが画面端に密着して切れる寸前に見えるのを防ぐ（左右対称）。 */}
         <div
-          className={`mx-auto grid ${navWidthClass} overflow-x-auto overscroll-x-contain px-1`}
+          className={`mx-auto grid ${navWidthClass} overflow-x-auto overscroll-x-contain px-1 ${isPlayer ? "[--player-nav-columns:3] min-[288px]:[--player-nav-columns:6]" : ""}`}
           /* 等幅を基本にしつつ、長いラベル（JA「マイページ」等）の列だけ内容幅まで広げて省略させない。 */
-          style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(max-content, 1fr))` }}
+          // Six 44px targets need 264px, plus 8px padding and room for longer labels.
+          style={{ gridTemplateColumns: `repeat(${isPlayer ? "var(--player-nav-columns)" : tabs.length}, minmax(max-content, 1fr))` }}
         >
           {tabs.map((t) => {
             const active = isRouteActive(pathname, t.href);
@@ -326,6 +359,8 @@ export function AppFrame({
                 data-pending={pending ? "true" : undefined}
                 className="relative flex min-h-14 min-w-11 touch-manipulation select-none flex-col items-center justify-center px-0.5 py-2 text-center transition-[background-color,opacity] duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset"
                 style={{
+                  // The global grid-child min-width reset overrides layered utilities.
+                  minWidth: isPlayer ? 44 : undefined,
                   borderTop: highlighted ? `2px solid ${ACCENT}` : "2px solid transparent",
                   background: pending ? "rgba(var(--overlay-rgb),0.07)" : undefined,
                   opacity: pending ? 0.72 : undefined,
