@@ -447,7 +447,7 @@ export default function ShopCheckoutPage() {
             <p className="text-[11px] font-black tracking-[0.12em] text-[color:var(--accent-ink)]">
               PLAYER
             </p>
-            <h2 className="mt-2 break-words text-[24px] font-black text-[color:var(--ink)]">
+            <h2 data-no-translate className="mt-2 break-words text-[24px] font-black text-[color:var(--ink)]">
               {player.playerName}
             </h2>
             <div className="mt-5 rounded-[8px] bg-[color:var(--surface-4)] p-4">
@@ -606,7 +606,7 @@ export default function ShopCheckoutPage() {
           <Card className="border-[color:var(--line)] !p-0 overflow-hidden">
             <div className="border-b border-[color:var(--line)] p-4">
               <p className="text-[11px] font-bold text-[color:var(--ink-3)]">プレイヤー</p>
-              <p className="mt-1 text-[18px] font-black text-[color:var(--ink)]">
+              <p data-no-translate className="mt-1 text-[18px] font-black text-[color:var(--ink)]">
                 {player.playerName}
               </p>
             </div>
@@ -713,7 +713,7 @@ export default function ShopCheckoutPage() {
             <dl className="mt-6 space-y-3 rounded-[3px] bg-[color:var(--surface-4)] p-4 text-left">
               <div className="flex items-start justify-between gap-4">
                 <dt className="shrink-0 text-[12px] text-[color:var(--ink-3)]">プレイヤー</dt>
-                <dd className="break-words text-right text-[14px] font-bold text-[color:var(--ink)]">
+                <dd data-no-translate className="break-words text-right text-[14px] font-bold text-[color:var(--ink)]">
                   {receipt.playerName}
                 </dd>
               </div>
@@ -775,7 +775,7 @@ export default function ShopCheckoutPage() {
           <div className="rounded-[3px] bg-[color:var(--surface-4)] p-3">
             <p className="text-[11px] text-[color:var(--ink-3)]">対象決済</p>
             <p className="mt-1 font-bold text-[color:var(--ink)]">
-              {voidTarget?.player.screenName} / {voidTarget?.productName}
+              <span data-no-translate>{voidTarget?.player.screenName}</span> / {voidTarget?.productName}
             </p>
             <p className="mt-1 text-[13px] font-black text-[color:var(--tone-danger-ink)]">
               {voidTarget?.pointsUsed.toLocaleString()}ptを返却
@@ -828,7 +828,7 @@ export default function ShopCheckoutPage() {
       >
         <div className="mb-4 rounded-[3px] bg-[color:var(--surface-4)] p-3">
           <p className="text-[11px] text-[color:var(--ink-3)]">対象プレイヤー</p>
-          <p className="mt-1 text-[16px] font-bold text-[color:var(--ink)]">
+          <p data-no-translate className="mt-1 text-[16px] font-bold text-[color:var(--ink)]">
             {player?.playerName ?? "-"}
           </p>
         </div>
@@ -888,7 +888,7 @@ function CompactPlayerCard({
     <Card className="border-[color:var(--line)] !p-4">
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
-          <p className="truncate text-[15px] font-bold text-[color:var(--ink-1)]">
+          <p data-no-translate className="truncate text-[15px] font-bold text-[color:var(--ink-1)]">
             {player.playerName}
           </p>
           <p className="mt-0.5 text-[12px] text-[color:var(--ink-3)]">
@@ -939,7 +939,7 @@ function RecentPurchases({
                   {purchase.productName}
                 </p>
                 <p className="mt-0.5 truncate text-[11px] text-[color:var(--ink-3)]">
-                  {purchase.player.screenName} ·{" "}
+                  <span data-no-translate>{purchase.player.screenName}</span> ·{" "}
                   {formatDateTime(purchase.purchasedAt)}
                 </p>
               </div>

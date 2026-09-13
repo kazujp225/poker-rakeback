@@ -72,14 +72,16 @@ function login(scenario) {
   const csrfToken = json(csrf)?.csrfToken;
   if (!check(csrf, { "login CSRF issued": (r) => r.status === 200 && typeof csrfToken === "string" && csrfToken.length > 0 }, { scenario })) return false;
   const response = http.post(`${BASE_URL}/api/auth/callback/credentials`, {
-    email: LOGIN_EMAIL, password: LOGIN_PASSWORD, csrfToken, callbackUrl: `${BASE_URL}/`,
+    // Relative root avoids Auth.js rejecting the IP after Next.js normalizes it to localhost.
+    email: LOGIN_EMAIL, password: LOGIN_PASSWORD, csrfToken, callbackUrl: "/",
   }, {
     ...params(scenario),
     headers: { "Content-Type": "application/x-www-form-urlencoded", "X-Auth-Return-Redirect": "1" },
   });
-  if (!check(response, { "login credentials accepted": (r) => r.status === 200 && json(r)?.url === `${BASE_URL}/` }, { scenario })) return false;
+  const callbackUrls = [`${BASE_URL}/`, `${baseMatch[1]}://localhost:${baseMatch[3]}/`];
+  if (!check(response, { "login credentials accepted": (r) => r.status === 200 && callbackUrls.includes(json(r)?.url) }, { scenario })) return false;
   const session = http.get(`${BASE_URL}/api/auth/session`, params(scenario));
-  return check(session, { "login authenticated session": (r) => r.status === 200 && json(r)?.user?.email === LOGIN_EMAIL }, { scenario });
+  return check(session, { "login authenticated session": (r) => r.status === 200 && json(r)?.user?.email === LOGIN_EMAIL && json(r)?.user?.role === "player" && json(r)?.user?.isDemo === false }, { scenario });
 }
 
 export function setup() {

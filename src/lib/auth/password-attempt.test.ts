@@ -1,6 +1,7 @@
 import { CredentialsSignin } from "@auth/core/errors"
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest"
 import {
+  LoginBusyError,
   LoginRateLimitError,
   authenticatePasswordAttempt,
   parseTrustedClientIp,
@@ -29,9 +30,12 @@ function createDatabase(options?: {
   emailFailures?: number
   ipFailures?: number
   identities?: IdentityRow[]
+  tryLock?: (key: string) => boolean
   failAt?: "transaction" | "lock" | "count" | "store"
 }) {
   const queryLog: Array<{ sql: string; values: unknown[] }> = []
+  const heldLocks = new Set<string>()
+  const transactionEnd = vi.fn()
   const create = vi.fn(async () => {
     if (options?.failAt === "store") throw new Error("attempt store unavailable")
     return { id: "attempt-1" }
@@ -41,9 +45,12 @@ function createDatabase(options?: {
     async (strings: TemplateStringsArray, ...values: unknown[]) => {
       const sql = strings.join("?")
       queryLog.push({ sql, values })
-      if (sql.includes("pg_advisory_xact_lock")) {
+      if (sql.includes("pg_try_advisory_xact_lock")) {
         if (options?.failAt === "lock") throw new Error("lock unavailable")
-        return []
+        const key = String(values[0])
+        const acquired = options?.tryLock?.(key) ?? true
+        if (acquired) heldLocks.add(key)
+        return [{ acquired }]
       }
       if (sql.includes("email_failures")) {
         if (options?.failAt === "count") throw new Error("count unavailable")
@@ -58,17 +65,9 @@ function createDatabase(options?: {
       throw new Error(`Unexpected query: ${sql}`)
     },
   )
-  const executeRaw = vi.fn(
-    async (strings: TemplateStringsArray, ...values: unknown[]) => {
-      const sql = strings.join("?")
-      queryLog.push({ sql, values })
-      if (!sql.includes("pg_advisory_xact_lock")) {
-        throw new Error(`Unexpected statement: ${sql}`)
-      }
-      if (options?.failAt === "lock") throw new Error("lock unavailable")
-      return 1
-    },
-  )
+  const executeRaw = vi.fn(async () => {
+    throw new Error("Unexpected executeRaw statement")
+  })
   const transactionClient = {
     $queryRaw: queryRaw,
     $executeRaw: executeRaw,
@@ -83,7 +82,12 @@ function createDatabase(options?: {
       if (options?.failAt === "transaction") {
         throw new Error("transaction unavailable")
       }
-      return callback(transactionClient as unknown as PasswordAttemptTransaction)
+      try {
+        return await callback(transactionClient as unknown as PasswordAttemptTransaction)
+      } finally {
+        heldLocks.clear()
+        transactionEnd()
+      }
     },
   }
 
@@ -93,6 +97,8 @@ function createDatabase(options?: {
     update,
     queryLog,
     transaction,
+    transactionEnd,
+    heldLocks,
   }
 }
 
@@ -122,6 +128,8 @@ function authenticate(
 }
 
 afterEach(() => {
+  vi.restoreAllMocks()
+  vi.useRealTimers()
   vi.unstubAllEnvs()
 })
 
@@ -264,7 +272,7 @@ describe("password attempt serialization and lockout", () => {
     await authenticate(database)
 
     const lockKeys = queryLog
-      .filter(({ sql }) => sql.includes("pg_advisory_xact_lock"))
+      .filter(({ sql }) => sql.includes("pg_try_advisory_xact_lock"))
       .map(({ values }) => values[0])
     expect(lockKeys).toEqual([
       "login:email:person@example.com",
@@ -322,6 +330,95 @@ describe("password attempt serialization and lockout", () => {
       "person@example.com",
       "203.0.113.7",
     ])
+  })
+})
+
+describe("password attempt lock contention", () => {
+  test("部分取得後のbusyはTXを終えてロックを解放し、待機後に一度だけ認証する", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] })
+    const tryLock = vi.fn<(key: string) => boolean>()
+      .mockReturnValueOnce(true)
+      .mockReturnValueOnce(false)
+      .mockReturnValue(true)
+    const { database, create, update, queryLog, transaction, transactionEnd, heldLocks } =
+      createDatabase({ identities: [activeAdmin], tryLock })
+    const comparePassword = vi.fn(async (_password: string, _hash: string) => true)
+    const result = authenticate(database, comparePassword)
+
+    await vi.advanceTimersByTimeAsync(0)
+    expect(transaction).toHaveBeenCalledOnce()
+    expect(transactionEnd).toHaveBeenCalledOnce()
+    expect(heldLocks.size).toBe(0)
+    expect(vi.getTimerCount()).toBe(1)
+    expect(create).not.toHaveBeenCalled()
+    expect(comparePassword).not.toHaveBeenCalled()
+    expect(queryLog.some(({ sql }) => sql.includes("email_failures"))).toBe(false)
+
+    await vi.advanceTimersByTimeAsync(250)
+    await expect(result).resolves.toMatchObject({ id: activeAdmin.id })
+    expect(transaction).toHaveBeenCalledTimes(2)
+    expect(transactionEnd).toHaveBeenCalledTimes(2)
+    expect(heldLocks.size).toBe(0)
+    expect(create).toHaveBeenCalledOnce()
+    expect(update).toHaveBeenCalledOnce()
+    expect(comparePassword).toHaveBeenCalledOnce()
+    expect(tryLock.mock.calls.map(([key]) => key)).toEqual([
+      "login:email:person@example.com",
+      "login:ip:203.0.113.7",
+      "login:email:person@example.com",
+      "login:ip:203.0.113.7",
+    ])
+  })
+
+  test("busy待機は15秒で別errorになり、失敗行と回数制限を作らない", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] })
+    vi.spyOn(Math, "random").mockReturnValue(0)
+    const sleep = vi.spyOn(globalThis, "setTimeout")
+    const { database, create, update, queryLog, transaction, transactionEnd, heldLocks } =
+      createDatabase({ identities: [activeAdmin], tryLock: () => false })
+    const comparePassword = vi.fn(async (_password: string, _hash: string) => true)
+    let settled = false
+    const outcome = authenticate(database, comparePassword).then(
+      (value) => { settled = true; return value },
+      (error: unknown) => { settled = true; return error },
+    )
+
+    await vi.advanceTimersByTimeAsync(14_999)
+    expect(settled).toBe(false)
+    await vi.advanceTimersByTimeAsync(1)
+    const error = await outcome
+    expect(error).toBeInstanceOf(LoginBusyError)
+    expect(error).not.toBeInstanceOf(LoginRateLimitError)
+    expect(transaction.mock.calls.length).toBeGreaterThan(1)
+    expect(transactionEnd).toHaveBeenCalledTimes(transaction.mock.calls.length)
+    expect(heldLocks.size).toBe(0)
+    expect(create).not.toHaveBeenCalled()
+    expect(update).not.toHaveBeenCalled()
+    expect(comparePassword).not.toHaveBeenCalled()
+    expect(queryLog.every(({ sql }) => sql.includes("pg_try_advisory_xact_lock"))).toBe(true)
+    expect(sleep.mock.calls.every(([, delay]) => Number(delay) > 0 && Number(delay) <= 250)).toBe(true)
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  test("両ロック取得中に待機期限を過ぎても比較も失敗行も開始しない", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] })
+    const { database, create, queryLog, transaction, transactionEnd, heldLocks } = createDatabase({
+      identities: [activeAdmin],
+      tryLock: (key) => {
+        if (key.startsWith("login:ip:")) vi.advanceTimersByTime(15_000)
+        return true
+      },
+    })
+    const comparePassword = vi.fn(async (_password: string, _hash: string) => true)
+
+    await expect(authenticate(database, comparePassword)).rejects.toBeInstanceOf(LoginBusyError)
+    expect(transaction).toHaveBeenCalledOnce()
+    expect(transactionEnd).toHaveBeenCalledOnce()
+    expect(heldLocks.size).toBe(0)
+    expect(create).not.toHaveBeenCalled()
+    expect(comparePassword).not.toHaveBeenCalled()
+    expect(queryLog.some(({ sql }) => sql.includes("email_failures"))).toBe(false)
+    expect(vi.getTimerCount()).toBe(0)
   })
 })
 
@@ -442,11 +539,14 @@ describe("bounded password verification", () => {
   test.each(["transaction", "lock", "count", "store"] as const)(
     "%s failureはfail-closeし比較を開始しない",
     async (failAt) => {
-      const { database } = createDatabase({ identities: [activeAdmin], failAt })
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] })
+      const { database, transaction } = createDatabase({ identities: [activeAdmin], failAt })
       const comparePassword = vi.fn(async (_password: string, _hash: string) => true)
 
-      await expect(authenticate(database, comparePassword)).rejects.toThrow()
+      await expect(authenticate(database, comparePassword)).rejects.toThrow(`${failAt === "store" ? "attempt store" : failAt} unavailable`)
 
+      expect(transaction).toHaveBeenCalledOnce()
+      expect(vi.getTimerCount()).toBe(0)
       expect(comparePassword).not.toHaveBeenCalled()
     },
   )

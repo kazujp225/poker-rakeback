@@ -7,6 +7,7 @@ const entry = (ja: string, en: string, zh: string, hk: string, ko: string, alias
 });
 
 export const UI_TRANSLATION_OVERRIDES: readonly UiTranslationEntry[] = [
+  entry("開発用テストログイン", "Development Test Login", "开发测试登录", "開發測試登入", "개발용 테스트 로그인"),
   entry("ログイン", "Log In", "登录", "登入", "로그인", ["login.", "LOG IN.", "LOG IN", "LOGIN"]),
   entry("新規登録", "Sign Up", "注册", "註冊", "회원가입", ["signup.", "SIGN UP", "ENTRY.", "ENTRY"]),
   entry("はじめてですか？", "New Here?", "首次使用？", "首次使用？", "처음이신가요?", ["NEW HERE?"]),

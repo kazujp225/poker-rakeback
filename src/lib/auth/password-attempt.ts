@@ -5,6 +5,8 @@ import type { Role } from "@/lib/types/role"
 import { comparePassword as compareWithNativeBcrypt } from "./native-bcrypt"
 
 const MAX_RECENT_FAILURES = 10
+const MAX_LOCK_WAIT_MS = 15_000
+const MAX_LOCK_RETRY_DELAY_MS = 250
 const MAX_EMAIL_LENGTH = 320
 const MAX_IP_LENGTH = 45
 const DEVELOPMENT_FALLBACK_CLIENT_IP = "127.0.0.1"
@@ -52,9 +54,17 @@ type PasswordAttemptDatabase = {
 type PasswordAttemptResult =
   | { kind: "complete"; user: SessionIdentity | null }
   | { kind: "locked" }
+  | { kind: "busy" }
 
 export class LoginRateLimitError extends CredentialsSignin {
   code = "login_rate_limited"
+}
+
+export class LoginBusyError extends Error {
+  constructor() {
+    super("Login verification is temporarily busy")
+    this.name = "LoginBusyError"
+  }
 }
 
 function validSingleIp(value: string | null | undefined): string | null {
@@ -137,17 +147,25 @@ export async function authenticatePasswordAttempt({
     throw new Error("Trusted login IP is invalid")
   }
 
-  const result = await database.$transaction<PasswordAttemptResult>(async (transaction) => {
+  const lockDeadline = performance.now() + MAX_LOCK_WAIT_MS
+  const tryAttempt = () => database.$transaction<PasswordAttemptResult>(async (transaction) => {
+    if (performance.now() >= lockDeadline) return { kind: "busy" }
     const lockKeys = [
       `login:email:${email}`,
       `login:ip:${clientIp}`,
     ].sort()
 
     for (const lockKey of lockKeys) {
-      await transaction.$executeRaw`
-        SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))
+      const [lock] = await transaction.$queryRaw<Array<{ acquired: boolean }>>`
+        SELECT pg_try_advisory_xact_lock(hashtextextended(${lockKey}, 0)) AS acquired
       `
+      if (!lock || typeof lock.acquired !== "boolean") {
+        throw new Error("Login lock query returned no boolean")
+      }
+      // Returning ends this transaction and releases any previously acquired key.
+      if (!lock.acquired) return { kind: "busy" }
     }
+    if (performance.now() >= lockDeadline) return { kind: "busy" }
 
     const [counts] = await transaction.$queryRaw<
       Array<{ email_failures: number; ip_failures: number }>
@@ -240,6 +258,20 @@ export async function authenticatePasswordAttempt({
     return { kind: "complete", user: toSessionIdentity(candidate) }
   })
 
-  if (result.kind === "locked") throw new LoginRateLimitError()
-  return result.user
+  let retryDelayMs = 25
+  while (true) {
+    if (performance.now() >= lockDeadline) throw new LoginBusyError()
+    const result = await tryAttempt()
+    if (result.kind !== "busy") {
+      if (result.kind === "locked") throw new LoginRateLimitError()
+      return result.user
+    }
+
+    const remainingMs = lockDeadline - performance.now()
+    if (remainingMs <= 0) throw new LoginBusyError()
+    // Wait without a transaction or pool connection; busy retries are not failures.
+    const jitteredDelayMs = Math.ceil(retryDelayMs * (0.5 + Math.random() / 2))
+    await new Promise((resolve) => setTimeout(resolve, Math.min(remainingMs, jitteredDelayMs)))
+    retryDelayMs = Math.min(retryDelayMs * 2, MAX_LOCK_RETRY_DELAY_MS)
+  }
 }

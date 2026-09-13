@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test, vi } from "vitest"
 import { PrismaPg } from "@prisma/adapter-pg"
+import pg from "pg"
 import { PrismaClient } from "@/generated/prisma/client"
 import {
   LoginRateLimitError,
@@ -31,6 +32,20 @@ function getClient() {
     })
   }
   return client
+}
+
+async function withinDeadline<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error(`Timed out after ${timeoutMs} ms`)), timeoutMs)
+      }),
+    ])
+  } finally {
+    clearTimeout(timer)
+  }
 }
 
 beforeAll(() => vi.stubEnv("AUTH_SECRET", "test-password-attempt-postgres-secret-32-bytes"))
@@ -170,4 +185,139 @@ describe.runIf(Boolean(testDatabaseUrl))("I-07 isolated PostgreSQL concurrency",
     expect(planText).toContain("login_attempts_email_createdAt_idx")
     expect(planText).toContain("login_attempts_ip_createdAt_idx")
   })
+
+  test("同じemail/IPの20件の正当な同時ログインは20成功になり失敗行を残さない", async () => {
+    const database = getClient()
+    const email = "concurrent-success@example.com"
+    const ip = "203.0.113.89"
+    await database.player.create({
+      data: {
+        id: "i07-concurrent-success-player",
+        email,
+        passwordHash: "stored-hash",
+        realNameAlpha: "CONCURRENT SUCCESS",
+        dateOfBirth: new Date("1990-01-01T00:00:00.000Z"),
+        screenName: "Concurrent Success",
+        status: "active",
+      },
+    })
+    let compareStarts = 0
+    const results = await Promise.allSettled(
+      Array.from({ length: 20 }, () =>
+        authenticatePasswordAttempt({
+          database,
+          email,
+          password: "valid-password",
+          ip,
+          rejectIdentity: () => false,
+          comparePassword: async () => {
+            compareStarts += 1
+            await new Promise((resolve) => setTimeout(resolve, 10))
+            return true
+          },
+        }),
+      ),
+    )
+
+    for (const result of results) {
+      expect(result).toMatchObject({
+        status: "fulfilled",
+        value: { id: "i07-concurrent-success-player", role: "player" },
+      })
+    }
+    expect(compareStarts).toBe(20)
+    expect(await database.loginAttempt.count({ where: { email, ip } })).toBe(20)
+    expect(await database.loginAttempt.count({ where: { email, ip, success: true } })).toBe(20)
+    expect(await database.loginAttempt.count({ where: { email, ip, success: false } })).toBe(0)
+  }, 20_000)
+
+  test("pool 2でbcryptと同IPの認証待機中でも無関係SELECTが1秒以内に進む", async () => {
+    const pool = new pg.Pool({
+      connectionString: requireIsolatedLocalDatabaseUrl(),
+      max: 2,
+      connectionTimeoutMillis: 5_000,
+    })
+    const database = new PrismaClient({
+      adapter: new PrismaPg(pool, { disposeExternalPool: true }),
+      transactionOptions: { timeout: 15_000, maxWait: 5_000 },
+    })
+    const ip = "203.0.113.90"
+    const emails = ["pool-owner@example.com", "pool-contender@example.com"]
+    let releaseOwner = () => {}
+    const comparisonGate = new Promise<void>((resolve) => { releaseOwner = resolve })
+    let signalOwnerComparing = () => {}
+    const ownerComparing = new Promise<void>((resolve) => { signalOwnerComparing = resolve })
+    const pending: Array<Promise<unknown>> = []
+    let ownerFinished = false
+    const contenderCompare = vi.fn(async () => true)
+
+    try {
+      await database.player.createMany({
+        data: emails.map((email, index) => ({
+          id: `i07-pool-player-${index}`,
+          email,
+          passwordHash: "stored-hash",
+          realNameAlpha: "POOL PLAYER",
+          dateOfBirth: new Date("1990-01-01T00:00:00.000Z"),
+          screenName: `Pool Player ${index}`,
+          status: "active",
+        })),
+      })
+      pending.push(Promise.allSettled([
+        authenticatePasswordAttempt({
+          database,
+          email: emails[0],
+          password: "valid-password",
+          ip,
+          rejectIdentity: () => false,
+          comparePassword: async () => {
+            signalOwnerComparing()
+            await comparisonGate
+            ownerFinished = true
+            return true
+          },
+        }),
+      ]))
+      await withinDeadline(ownerComparing, 5_000)
+      const contenderAcquired = new Promise<void>((resolve) => {
+        pool.once("acquire", () => resolve())
+      })
+      pending.push(Promise.allSettled([
+        authenticatePasswordAttempt({
+          database,
+          email: emails[1],
+          password: "valid-password",
+          ip,
+          rejectIdentity: () => false,
+          comparePassword: contenderCompare,
+        }),
+      ]))
+      // The owner holds one connection. Queue this probe after the contender
+      // takes the second, so a blocking advisory lock would keep it waiting.
+      await withinDeadline(contenderAcquired, 5_000)
+      expect(pool.totalCount).toBe(2)
+      const startedAt = performance.now()
+      const probe = await withinDeadline(pool.query<{ value: number }>("SELECT 1 AS value"), 1_000)
+      expect(probe.rows).toEqual([{ value: 1 }])
+      expect(performance.now() - startedAt).toBeLessThan(1_000)
+      expect(ownerFinished).toBe(false)
+      expect(contenderCompare).not.toHaveBeenCalled()
+
+      releaseOwner()
+      const outcomes = await Promise.all(pending)
+      expect(outcomes).toEqual(emails.map((_, index) => [
+        {
+          status: "fulfilled",
+          value: expect.objectContaining({ id: `i07-pool-player-${index}`, role: "player" }),
+        },
+      ]))
+      expect(contenderCompare).toHaveBeenCalledOnce()
+      expect(await database.loginAttempt.count({ where: { ip, success: true } })).toBe(2)
+      expect(await database.loginAttempt.count({ where: { ip, success: false } })).toBe(0)
+    } finally {
+      releaseOwner()
+      await Promise.all(pending)
+      await database.$disconnect()
+    }
+  }, 20_000)
 })
