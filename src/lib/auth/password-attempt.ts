@@ -232,13 +232,15 @@ export async function authenticatePasswordAttempt({
     if (performance.now() >= lockDeadline) return { kind: "busy" }
 
     const [counts] = await transaction.$queryRaw<
-      Array<{ email_failures: number; ip_failures: number }>
+      Array<{ email_failures: number; ip_failures: number; email_pending: number; ip_pending: number }>
     >`
       SELECT
-        COUNT(*) FILTER (WHERE "email" = ${email})::int AS email_failures,
-        COUNT(*) FILTER (WHERE "ip" = ${clientIp})::int AS ip_failures
+        COUNT(*) FILTER (WHERE "email" = ${email} AND "success" = false AND "pending" = false)::int AS email_failures,
+        COUNT(*) FILTER (WHERE "ip" = ${clientIp} AND "success" = false AND "pending" = false)::int AS ip_failures,
+        COUNT(*) FILTER (WHERE "email" = ${email} AND "pending" = true)::int AS email_pending,
+        COUNT(*) FILTER (WHERE "ip" = ${clientIp} AND "pending" = true)::int AS ip_pending
       FROM "login_attempts"
-      WHERE "success" = false
+      WHERE ("success" = false OR "pending" = true)
         AND "createdAt" > NOW() - INTERVAL '15 minutes'
         AND (
           "email" = ${email}
@@ -250,6 +252,13 @@ export async function authenticatePasswordAttempt({
     const locked =
       Number(counts.email_failures) >= MAX_RECENT_FAILURES ||
       Number(counts.ip_failures) >= MAX_RECENT_FAILURES
+    // Compatibility stage: pending work is capacity, not a confirmed failure.
+    // This version still holds both keys through bcrypt and never creates pending rows.
+    if (!locked && (
+      Number(counts.email_failures) + Number(counts.email_pending) >= MAX_RECENT_FAILURES ||
+      Number(counts.ip_failures) + Number(counts.ip_pending) >= MAX_RECENT_FAILURES
+    )) return { kind: "busy" }
+
     const attempt = await transaction.loginAttempt.create({
       data: { email, ip: clientIp, success: false },
       select: { id: true },

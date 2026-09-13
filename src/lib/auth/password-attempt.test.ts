@@ -29,6 +29,8 @@ type IdentityRow = {
 function createDatabase(options?: {
   emailFailures?: number
   ipFailures?: number
+  emailPending?: number
+  ipPending?: number
   identities?: IdentityRow[]
   tryLock?: (key: string) => boolean
   failAt?: "transaction" | "lock" | "count" | "store"
@@ -58,6 +60,8 @@ function createDatabase(options?: {
           {
             email_failures: options?.emailFailures ?? 0,
             ip_failures: options?.ipFailures ?? 0,
+            email_pending: options?.emailPending ?? 0,
+            ip_pending: options?.ipPending ?? 0,
           },
         ]
       }
@@ -313,7 +317,7 @@ describe("password attempt serialization and lockout", () => {
     expect(comparePassword).not.toHaveBeenCalled()
   })
 
-  test("failure count queryを対象emailまたはIPと15分以内の失敗へ絞る", async () => {
+  test("confirmed failureとpendingを同一snapshotの対象email/IP・15分窓で集計する", async () => {
     const { database, queryLog } = createDatabase({ identities: [activeAdmin] })
 
     await authenticate(database)
@@ -322,14 +326,97 @@ describe("password attempt serialization and lockout", () => {
     expect(countQuery).toBeDefined()
     const whereClause = countQuery?.sql.split('FROM "login_attempts"')[1] ?? ""
     expect(whereClause).toMatch(
-      /WHERE\s+"success" = false\s+AND\s+"createdAt" > NOW\(\) - INTERVAL '15 minutes'\s+AND\s+\(\s*"email" = \?\s+OR\s+"ip" = \?\s*\)/,
+      /WHERE\s+\("success" = false OR "pending" = true\)\s+AND\s+"createdAt" > NOW\(\) - INTERVAL '15 minutes'\s+AND\s+\(\s*"email" = \?\s+OR\s+"ip" = \?\s*\)/,
     )
+    expect(countQuery?.sql).toContain('WHERE "email" = ? AND "success" = false AND "pending" = false')
+    expect(countQuery?.sql).toContain('WHERE "ip" = ? AND "success" = false AND "pending" = false')
+    expect(countQuery?.sql).toContain('WHERE "email" = ? AND "pending" = true')
+    expect(countQuery?.sql).toContain('WHERE "ip" = ? AND "pending" = true')
     expect(countQuery?.values).toEqual([
       "person@example.com",
       "203.0.113.7",
       "person@example.com",
       "203.0.113.7",
+      "person@example.com",
+      "203.0.113.7",
     ])
+  })
+})
+
+describe("pending-aware serial compatibility", () => {
+  test.each(["email", "ip"] as const)("%sの9失敗+1pendingはTX外で待ち、成功確定後だけ1回比較する", async (scope) => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] })
+    const counts = {
+      emailFailures: 9,
+      ipFailures: 9,
+      emailPending: scope === "email" ? 1 : 0,
+      ipPending: scope === "ip" ? 1 : 0,
+      identities: [activeAdmin],
+    }
+    const { database, create, update, queryLog, transactionEnd, heldLocks } = createDatabase(counts)
+    const comparePassword = vi.fn(async (_password: string, _hash: string) => true)
+    const result = authenticate(database, comparePassword)
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(transactionEnd).toHaveBeenCalledOnce()
+    expect(heldLocks.size).toBe(0)
+    expect(create).not.toHaveBeenCalled()
+    expect(comparePassword).not.toHaveBeenCalled()
+    expect(queryLog.some(({ sql }) => sql.includes("UNION ALL"))).toBe(false)
+    counts.emailPending = 0
+    counts.ipPending = 0
+    await vi.advanceTimersByTimeAsync(250)
+
+    await expect(result).resolves.toMatchObject({ id: activeAdmin.id })
+    expect(comparePassword).toHaveBeenCalledOnce()
+    expect(create).toHaveBeenCalledOnce()
+    expect(create).toHaveBeenCalledWith({
+      data: { email: activeAdmin.email, ip: "203.0.113.7", success: false },
+      select: { id: true },
+    })
+    expect(update).toHaveBeenCalledOnce()
+    expect(update).toHaveBeenCalledWith({
+      where: { id: "attempt-1" }, data: { success: true },
+    })
+    expect(heldLocks.size).toBe(0)
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  test("確定失敗10件はpendingがあっても待機にせず従来の拒否行を残す", async () => {
+    const { database, create, transactionEnd } = createDatabase({
+      emailFailures: 10, ipPending: 10,
+    })
+    const comparePassword = vi.fn(async () => true)
+    await expect(authenticate(database, comparePassword)).rejects.toBeInstanceOf(LoginRateLimitError)
+    expect(create).toHaveBeenCalledOnce()
+    expect(transactionEnd).toHaveBeenCalledOnce()
+    expect(comparePassword).not.toHaveBeenCalled()
+  })
+
+  test("pendingだけで満杯のまま15秒経過しても拒否行や比較を作らない", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] })
+    const { database, create, update, queryLog, transaction, transactionEnd, heldLocks } =
+      createDatabase({ emailPending: 10, ipPending: 10, identities: [activeAdmin] })
+    const comparePassword = vi.fn(async () => true)
+    let settled = false
+    const outcome = authenticate(database, comparePassword).catch((error: unknown) => {
+      settled = true
+      return error
+    })
+    await vi.advanceTimersByTimeAsync(14_999)
+    expect(settled).toBe(false)
+    await vi.advanceTimersByTimeAsync(1)
+    const error = await outcome
+    expect(error).toBeInstanceOf(LoginBusyError)
+    expect(error).not.toBeInstanceOf(LoginRateLimitError)
+    expect(transaction.mock.calls.length).toBeGreaterThan(1)
+    expect(transactionEnd).toHaveBeenCalledTimes(transaction.mock.calls.length)
+    expect(heldLocks.size).toBe(0)
+    expect(create).not.toHaveBeenCalled()
+    expect(update).not.toHaveBeenCalled()
+    expect(comparePassword).not.toHaveBeenCalled()
+    expect(queryLog.some(({ sql }) => sql.includes("UNION ALL"))).toBe(false)
+    expect(vi.getTimerCount()).toBe(0)
   })
 })
 

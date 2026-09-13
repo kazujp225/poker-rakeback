@@ -34,6 +34,50 @@ function getClient() {
   return client
 }
 
+type AttemptDatabase = Parameters<typeof authenticatePasswordAttempt>[0]["database"]
+type AttemptTransaction = Parameters<Parameters<AttemptDatabase["$transaction"]>[0]>[0]
+
+function createCompatibilityDatabase() {
+  const pool = new pg.Pool({
+    connectionString: requireIsolatedLocalDatabaseUrl(), max: 2, connectionTimeoutMillis: 5_000,
+  })
+  const database = new PrismaClient({
+    adapter: new PrismaPg(pool, { disposeExternalPool: true }),
+    transactionOptions: { timeout: 15_000, maxWait: 5_000 },
+  })
+  return { pool, database }
+}
+
+function compatibilityPlayer(id: string, email: string) {
+  return {
+    id, email, passwordHash: "stored-hash", realNameAlpha: "COMPATIBILITY PLAYER",
+    dateOfBirth: new Date("1990-01-01T00:00:00.000Z"), screenName: "Compatibility Player", status: "active",
+  }
+}
+
+function observeCompletedCountTransaction(database: PrismaClient) {
+  let signalCountTransactionFinished = () => {}
+  const countTransactionFinished = new Promise<void>((resolve) => { signalCountTransactionFinished = resolve })
+  const observed: AttemptDatabase = {
+    async $transaction<T>(callback: (transaction: AttemptTransaction) => Promise<T>): Promise<T> {
+      let counted = false
+      const result = await database.$transaction(async (transaction) => callback({
+        $queryRaw: async <Result>(strings: TemplateStringsArray, ...values: unknown[]) => {
+          const rows = await transaction.$queryRaw<Result>(strings, ...values)
+          if (strings.join("").includes("email_failures")) counted = true
+          return rows
+        },
+        $executeRaw: (strings, ...values) => transaction.$executeRaw(strings, ...values),
+        loginAttempt: transaction.loginAttempt,
+      }))
+      // Resolve after the real transaction has ended, not at query dispatch.
+      if (counted) signalCountTransactionFinished()
+      return result
+    },
+  }
+  return { database: observed, countTransactionFinished }
+}
+
 async function withinDeadline<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined
   try {
@@ -168,10 +212,12 @@ describe.runIf(Boolean(testDatabaseUrl))("I-07 isolated PostgreSQL concurrency",
       return transaction.$queryRaw<Array<{ "QUERY PLAN": string }>>`
         EXPLAIN (COSTS OFF)
         SELECT
-          COUNT(*) FILTER (WHERE "email" = ${"parallel-0@example.com"})::int,
-          COUNT(*) FILTER (WHERE "ip" = ${"203.0.113.77"})::int
+          COUNT(*) FILTER (WHERE "email" = ${"parallel-0@example.com"} AND "success" = false AND "pending" = false)::int,
+          COUNT(*) FILTER (WHERE "ip" = ${"203.0.113.77"} AND "success" = false AND "pending" = false)::int,
+          COUNT(*) FILTER (WHERE "email" = ${"parallel-0@example.com"} AND "pending" = true)::int,
+          COUNT(*) FILTER (WHERE "ip" = ${"203.0.113.77"} AND "pending" = true)::int
         FROM "login_attempts"
-        WHERE "success" = false
+        WHERE ("success" = false OR "pending" = true)
           AND "createdAt" > NOW() - INTERVAL '15 minutes'
           AND (
             "email" = ${"parallel-0@example.com"}
@@ -393,6 +439,182 @@ describe.runIf(Boolean(testDatabaseUrl))("I-07 isolated PostgreSQL concurrency",
         await lockOwner.query("ROLLBACK").catch(() => undefined)
         lockOwner.release()
       }
+      await Promise.all(pending)
+      await database.$disconnect()
+    }
+  }, 20_000)
+
+  test("旧writer形式の未commit行と両key lockを維持しpending省略はfalseになる", async () => {
+    const { pool, database } = createCompatibilityDatabase()
+    const email = "legacy-compat@example.com"
+    const ip = "203.0.113.101"
+    const comparePassword = vi.fn(async () => true)
+    const pending: Array<Promise<unknown>> = []
+    let legacy: pg.PoolClient | undefined
+    try {
+      await database.player.create({ data: compatibilityPlayer("i07-legacy-compat", email) })
+      // An independent connection models the v0 transaction boundary and omitted
+      // column write. It does not use the process-local queue or pretend to run v2.
+      legacy = await pool.connect()
+      await legacy.query("BEGIN")
+      for (const key of [`login:email:${email}`, `login:ip:${ip}`].sort()) {
+        await legacy.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [key])
+      }
+      const counts = await legacy.query<{ failures: number }>(
+        'SELECT COUNT(*)::int AS failures FROM "login_attempts" WHERE "success" = false AND "createdAt" > NOW() - INTERVAL \'15 minutes\' AND ("email" = $1 OR "ip" = $2)',
+        [email, ip],
+      )
+      expect(counts.rows).toEqual([{ failures: 0 }])
+      const stored = await legacy.query<{ pending: boolean }>(
+        'INSERT INTO "login_attempts" ("id", "email", "ip", "success") VALUES ($1, $2, $3, false) RETURNING "pending"',
+        ["i07-legacy-compat-attempt", email, ip],
+      )
+      expect(stored.rows).toEqual([{ pending: false }])
+      const contenderAcquired = new Promise<void>((resolve) => { pool.once("acquire", () => resolve()) })
+      const outcome = Promise.allSettled([authenticatePasswordAttempt({
+        database, email, ip, password: "valid-password", rejectIdentity: () => false, comparePassword,
+      })])
+      pending.push(outcome)
+      await withinDeadline(contenderAcquired, 5_000)
+      const probe = await withinDeadline(pool.query<{ attempts: number }>(
+        'SELECT COUNT(*)::int AS attempts FROM "login_attempts" WHERE "email" = $1', [email],
+      ), 1_000)
+      expect(probe.rows).toEqual([{ attempts: 0 }])
+      expect(comparePassword).not.toHaveBeenCalled()
+
+      await legacy.query('UPDATE "login_attempts" SET "success" = true WHERE "id" = $1', ["i07-legacy-compat-attempt"])
+      await legacy.query("COMMIT")
+      legacy.release()
+      legacy = undefined
+      expect(await outcome).toMatchObject([{ status: "fulfilled", value: { id: "i07-legacy-compat", role: "player" } }])
+      expect(comparePassword).toHaveBeenCalledOnce()
+      expect(await database.loginAttempt.count({ where: { email } })).toBe(2)
+      expect(await database.loginAttempt.count({ where: { email, success: true, pending: false } })).toBe(2)
+    } finally {
+      if (legacy) {
+        await legacy.query("ROLLBACK").catch(() => undefined)
+        legacy.release()
+      }
+      await Promise.all(pending)
+      await database.$disconnect()
+    }
+  }, 20_000)
+
+  test.each([
+    ["email", true, 102], ["email", false, 103],
+    ["ip", true, 104], ["ip", false, 105],
+  ] as const)("%sの9確定失敗+1pendingはbusyで待ち確定結果%sを反映する", async (scope, successful, suffix) => {
+    const { pool, database } = createCompatibilityDatabase()
+    const email = `pending-boundary-${suffix}@example.com`
+    const ip = `203.0.113.${suffix}`
+    const alternateIp = `198.51.100.${suffix}`
+    const pendingId = `i07-boundary-pending-${suffix}`
+    const where = scope === "email" ? { email } : { ip }
+    const pending: Array<Promise<unknown>> = []
+    const comparePassword = vi.fn(async () => true)
+    try {
+      await database.player.create({ data: compatibilityPlayer(`i07-boundary-player-${suffix}`, email) })
+      await database.loginAttempt.createMany({ data: [
+        ...Array.from({ length: 9 }, (_, index) => ({
+          id: `i07-boundary-failed-${suffix}-${index}`,
+          email: scope === "email" ? email : `boundary-other-${suffix}-${index}@example.com`,
+          ip: scope === "ip" ? ip : alternateIp,
+          success: false,
+        })),
+        { id: pendingId, email: scope === "email" ? email : `pending-other-${suffix}@example.com`,
+          ip: scope === "ip" ? ip : alternateIp, success: false, pending: true },
+        { id: `i07-boundary-prior-success-${suffix}`, email, ip, success: true },
+      ] })
+      const observed = observeCompletedCountTransaction(database)
+      const outcome = Promise.allSettled([authenticatePasswordAttempt({
+        database: observed.database, email, ip, password: "valid-password", rejectIdentity: () => false, comparePassword,
+      })])
+      pending.push(outcome)
+      await withinDeadline(observed.countTransactionFinished, 5_000)
+      expect(comparePassword).not.toHaveBeenCalled()
+      expect(await database.loginAttempt.count({ where })).toBe(11)
+      expect(pool.waitingCount).toBe(0)
+
+      // A future reservation owner can finalize atomically without acquiring
+      // admission keys. This fixture tests that boundary, not a v2 implementation.
+      const finalized = await withinDeadline(database.loginAttempt.updateMany({
+        where: { id: pendingId, pending: true, success: false },
+        data: { pending: false, success: successful },
+      }), 1_000)
+      expect(finalized.count).toBe(1)
+      const results = await outcome
+      if (successful) {
+        expect(results).toMatchObject([{ status: "fulfilled", value: { id: `i07-boundary-player-${suffix}`, role: "player" } }])
+        expect(comparePassword).toHaveBeenCalledOnce()
+      } else {
+        expect(results[0]).toMatchObject({ status: "rejected", reason: expect.any(LoginRateLimitError) })
+        expect(comparePassword).not.toHaveBeenCalled()
+      }
+      expect(await database.loginAttempt.count({ where })).toBe(12)
+      expect(await database.loginAttempt.count({ where: { ...where, success: false } })).toBe(successful ? 9 : 11)
+      expect(await database.loginAttempt.count({ where: { ...where, success: true } })).toBe(successful ? 3 : 1)
+      expect(await database.loginAttempt.count({ where: { ...where, pending: true } })).toBe(0)
+    } finally {
+      await Promise.all(pending)
+      await database.$disconnect()
+    }
+  }, 20_000)
+
+  test("pending10件の待機中とserial比較のkey保持中にもpool 2でfinalizerが進む", async () => {
+    const { pool, database } = createCompatibilityDatabase()
+    const email = "pending-full-finalizer@example.com"
+    const ip = "203.0.113.106"
+    let releaseComparison = () => {}
+    const comparisonGate = new Promise<void>((resolve) => { releaseComparison = resolve })
+    let signalComparing = () => {}
+    const comparing = new Promise<void>((resolve) => { signalComparing = resolve })
+    const pending: Array<Promise<unknown>> = []
+    let compareStarts = 0
+    try {
+      await database.player.create({ data: compatibilityPlayer("i07-full-finalizer-player", email) })
+      await database.loginAttempt.createMany({ data: Array.from({ length: 10 }, (_, index) => ({
+        id: `i07-full-finalizer-${index}`, email, ip, success: false, pending: true,
+      })) })
+      const observed = observeCompletedCountTransaction(database)
+      const outcome = Promise.allSettled([authenticatePasswordAttempt({
+        database: observed.database, email, ip, password: "valid-password", rejectIdentity: () => false,
+        comparePassword: async () => {
+          compareStarts += 1
+          signalComparing()
+          await comparisonGate
+          return true
+        },
+      })])
+      pending.push(outcome)
+      await withinDeadline(observed.countTransactionFinished, 5_000)
+      expect(compareStarts).toBe(0)
+      expect(pool.totalCount).toBe(1)
+      expect(pool.idleCount).toBe(1)
+      expect(pool.waitingCount).toBe(0)
+      expect((await withinDeadline(pool.query<{ value: number }>("SELECT 1 AS value"), 1_000)).rows).toEqual([{ value: 1 }])
+      expect(await database.loginAttempt.count({ where: { email } })).toBe(10)
+
+      expect((await withinDeadline(database.loginAttempt.updateMany({
+        where: { id: "i07-full-finalizer-0", pending: true, success: false },
+        data: { pending: false, success: true },
+      }), 1_000)).count).toBe(1)
+      await withinDeadline(comparing, 5_000)
+      expect(compareStarts).toBe(1)
+      // The serial candidate owns its local FIFO, both advisory keys, and its
+      // uncommitted attempt here. Completing prior pending rows needs none of them.
+      expect((await withinDeadline(database.loginAttempt.updateMany({
+        where: { email, pending: true, success: false },
+        data: { pending: false, success: true },
+      }), 1_000)).count).toBe(9)
+      expect(await database.loginAttempt.count({ where: { email } })).toBe(10)
+      expect(await database.loginAttempt.count({ where: { email, success: true } })).toBe(10)
+      releaseComparison()
+      expect(await outcome).toMatchObject([{ status: "fulfilled", value: { id: "i07-full-finalizer-player", role: "player" } }])
+      expect(await database.loginAttempt.count({ where: { email } })).toBe(11)
+      expect(await database.loginAttempt.count({ where: { email, success: true, pending: false } })).toBe(11)
+      expect(await database.loginAttempt.count({ where: { email, success: false } })).toBe(0)
+    } finally {
+      releaseComparison()
       await Promise.all(pending)
       await database.$disconnect()
     }
