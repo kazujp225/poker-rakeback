@@ -130,10 +130,14 @@ async function collectVisibleJapanese(page: Page) {
   return leftovers;
 }
 
-async function collectRouteIssues(page: Page, routes: string[]) {
+async function collectRouteIssues(page: Page, routes: string[], locale: string) {
   const issues: string[] = [];
   for (const route of routes) {
     await page.goto(route, { waitUntil: "domcontentloaded", timeout: 60_000 });
+    // A hidden first paint has no visible Japanese; inspect only after translation is ready.
+    await expect(page.locator("html")).toHaveAttribute("data-i18n-locale", locale);
+    await expect(page.locator("html")).not.toHaveAttribute("data-i18n-pending");
+    await expect(page.locator("body")).toBeVisible();
     const leftovers = await collectVisibleJapanese(page);
     if (leftovers.length > 0) issues.push(`${route}:\n${leftovers.join("\n")}`);
   }
@@ -143,7 +147,7 @@ async function collectRouteIssues(page: Page, routes: string[]) {
 for (const locale of TRANSLATED_LOCALES) {
   test(`公開画面を${locale}へ切り替えたとき日本語が残らない`, async ({ page }) => {
     await page.addInitScript((nextLocale) => localStorage.setItem("locale", nextLocale), locale);
-    const issues = await collectRouteIssues(page, PUBLIC_ROUTES);
+    const issues = await collectRouteIssues(page, PUBLIC_ROUTES, locale);
     if (issues.length > 0) console.log("PUBLIC_LANGUAGE_ISSUES", locale, JSON.stringify(issues));
     expect(issues.length).toBe(0);
   });
@@ -152,7 +156,7 @@ for (const locale of TRANSLATED_LOCALES) {
     await page.addInitScript((nextLocale) => localStorage.setItem("locale", nextLocale), locale);
     await loginPlayerWithSingleRecovery(page);
 
-    const issues = await collectRouteIssues(page, PLAYER_ROUTES);
+    const issues = await collectRouteIssues(page, PLAYER_ROUTES, locale);
     if (issues.length > 0) console.log("PLAYER_LANGUAGE_ISSUES", locale, JSON.stringify(issues));
     expect(issues.length).toBe(0);
   });
@@ -161,7 +165,7 @@ for (const locale of TRANSLATED_LOCALES) {
     await page.addInitScript((nextLocale) => localStorage.setItem("locale", nextLocale), locale);
     await loginShopStaff(page);
 
-    const issues = await collectRouteIssues(page, SHOP_ROUTES);
+    const issues = await collectRouteIssues(page, SHOP_ROUTES, locale);
     if (issues.length > 0) console.log("SHOP_LANGUAGE_ISSUES", locale, JSON.stringify(issues));
     expect(issues.length).toBe(0);
   });

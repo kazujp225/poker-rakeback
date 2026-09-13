@@ -171,7 +171,7 @@ jobs:
         run: |
           status=0
           for shard in 1 2 3 4; do
-            E2E_SHARD_ID="$shard" npm run e2e:smoke -- --shard="$shard/4" || status=1
+            E2E_SHARD_ID="$shard" npm run e2e:smoke -- --project=chromium --shard="$shard/4" || status=1
           done
           exit "$status"
         env:

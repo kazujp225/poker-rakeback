@@ -91,7 +91,11 @@ test("@smoke 国アーカイブで新規稼働を拒否し、進行中の終了�
       await adminPage.waitForURL("**/admin/dashboard")
       await adminPage.getByRole("link", { name: "その他", exact: true }).click()
       await adminPage.getByRole("link", { name: /プロモ・広告コンテンツ/ }).click()
-      await adminPage.locator(`a[href="/admin/content/${promotionId}/report"]`).click()
+      await expect(adminPage).toHaveURL(/\/admin\/content$/)
+      // 初回のページコンパイルと一覧取得を待ってから操作する。
+      const reportLink = adminPage.locator(`a[href="/admin/content/${promotionId}/report"]`)
+      await expect(reportLink).toBeVisible()
+      await reportLink.click()
       const roomSelect = adminPage.getByLabel("店舗（外地）選択")
       await roomSelect.selectOption({ label: "QA アーカイブ国の店舗" })
       await expect(roomSelect).toHaveValue("QA アーカイブ国の店舗")

@@ -100,7 +100,16 @@ function makeMasterSeam(actor: Actor) {
       },
     },
   };
+  function unexpectedMutationDependency(): never {
+    throw new Error("Master read test must not execute mutation dependencies");
+  }
   const loaded = loadTypeScriptModule(MASTER_ACTION_PATH, {
+    "@/lib/errors": {
+      AppError: unexpectedMutationDependency,
+      userFacingMessage: unexpectedMutationDependency,
+    },
+    "@/lib/sessions/seating-lock": { lockRoomSeating: unexpectedMutationDependency },
+    "@/lib/countries/active-country": { lockActiveCountry: unexpectedMutationDependency },
     zod: { z },
     "@/lib/db": { db },
     "@/lib/auth/require-role": {
@@ -154,7 +163,7 @@ test("TC-ADM-AUTH-01-A: admin succeeds for countries, rooms, and tables after on
     orderBy: { name: "asc" },
   }]);
   expect(seam.roomQueries).toEqual([{
-    where: { status: "active", countryId: "country-1" },
+    where: { status: "active", country: { status: "active" }, countryId: "country-1" },
     include: { country: true },
     orderBy: { name: "asc" },
   }]);

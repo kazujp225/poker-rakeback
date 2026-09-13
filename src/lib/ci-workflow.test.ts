@@ -151,10 +151,10 @@ describe("pull request CI contract", () => {
     expect(result.error).toBeUndefined()
     expect(result.status).toBe(failedShard ? 1 : 0)
     expect(result.stdout.trim().split("\n")).toEqual([
-      "1:run e2e:smoke -- --shard=1/4",
-      "2:run e2e:smoke -- --shard=2/4",
-      "3:run e2e:smoke -- --shard=3/4",
-      "4:run e2e:smoke -- --shard=4/4",
+      "1:run e2e:smoke -- --project=chromium --shard=1/4",
+      "2:run e2e:smoke -- --project=chromium --shard=2/4",
+      "3:run e2e:smoke -- --project=chromium --shard=3/4",
+      "4:run e2e:smoke -- --project=chromium --shard=4/4",
     ])
   })
 

@@ -55,7 +55,12 @@ test('@smoke 会員特典の画像・長いタイトル・残日数は5言語の
   await page.waitForURL('**/player/home')
 
   for (const path of ['/player/home', '/player/profile']) {
-    await page.goto(path, { waitUntil: 'domcontentloaded', timeout: 60_000 })
+    // Login already opened home; reloading would abort its in-flight fixture requests.
+    if (path !== '/player/home') {
+      await page.goto(path, { waitUntil: 'load', timeout: 60_000 })
+    }
+    // Card rendering starts only after the authenticated player frame mounts.
+    await expect(page.getByRole('banner')).toBeVisible()
     const cards = path.endsWith('/home')
       ? page.locator('li > a[href^="/promotions/qa-layout-promo-"]')
       : page.locator('section[aria-labelledby="active-promotions-title"] a')

@@ -101,9 +101,13 @@ test("管理者のプロモ承認一覧で書類画像を一覧表示し拡大�
   await expectImageLoaded(passportButton.locator("img"));
   await passportButton.click();
 
-  const preview = page.getByRole("dialog", { name: /・パスポート$/ });
+  const preview = page.getByRole("dialog", { name: "パスポート", exact: true });
   await expect(preview).toBeVisible();
   await expectImageLoaded(preview.locator("img"));
+  await expect(preview.locator("img")).toHaveAttribute(
+    "src",
+    `/api/promo/document?applicationId=${approvedApplicationId}&type=passport`,
+  );
   expect(requestedUrls).toContain(
     `/api/promo/document?applicationId=${approvedApplicationId}&type=passport`,
   );
