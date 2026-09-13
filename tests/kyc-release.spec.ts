@@ -69,7 +69,7 @@ test('本人確認の全ページ・画像・承認確認・却下理由を画�
   await rejection.getByRole('button', { name: '却下する', exact: true }).click()
   await expect(rejection).toHaveCount(0)
   expect(rejectedReason).toBe('QA: 再提出してください')
-  await page.getByRole('button', { name: '却下', exact: true }).click()
+  await page.getByRole('group', { name: '本人確認の状態で絞り込み' }).getByRole('button', { name: '却下', exact: true }).click()
   await expect(page.getByRole('row').filter({ hasText: 'QA reject' })).toContainText('QA: 再提出してください')
 })
 
