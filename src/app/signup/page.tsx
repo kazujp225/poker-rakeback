@@ -100,7 +100,6 @@ export default function SignupPage() {
   const [hydrated, setHydrated] = useState(false);
   useEffect(() => setHydrated(true), []);
   const router = useRouter();
-  const [verificationEmail, setVerificationEmail] = useState("");
 
   function updateField(key: string, value: string) {
     setValues((prev) => ({ ...prev, [key]: value }));
@@ -113,7 +112,7 @@ export default function SignupPage() {
     }
   }
 
-  async function requestVerification() {
+  async function submitSignup() {
     setServerError("");
 
     const parsed = signupSchema.safeParse(values);
@@ -130,8 +129,8 @@ export default function SignupPage() {
       formData.set("screenName", values.screenName.trim());
       formData.set("password", values.password);
 
-      const { requestPlayerSignupVerification } = await import("@/lib/actions/auth");
-      const result = await requestPlayerSignupVerification(formData);
+      const { registerPlayer } = await import("@/lib/actions/auth");
+      const result = await registerPlayer(formData);
 
       if (!result.success) {
         if (result.fieldErrors) setErrors(result.fieldErrors);
@@ -139,8 +138,9 @@ export default function SignupPage() {
         return;
       }
 
-      setVerificationEmail(result.data.email);
-      toast("認証メールを送信しました", "success");
+      // 登録直後の短時間チケットでログインし、そのままオンボーディングへ進む。
+      const signInResult = await signIn("credentials", { loginTicket: result.loginTicket, redirect: false }).catch(() => null);
+      window.location.href = signInResult && !signInResult.error ? "/onboarding" : "/login";
     } catch {
       setServerError(t("registration_error"));
     } finally {
@@ -150,7 +150,7 @@ export default function SignupPage() {
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
-    await requestVerification();
+    await submitSignup();
   }
 
   return (
@@ -194,56 +194,12 @@ export default function SignupPage() {
             ENTRY.
           </h1>
           <p className="mt-3 text-[13px] leading-7" style={{ color: INK, opacity: 0.72 }}>
-            ハンドルネーム・メールアドレス・ログイン用パスワードを設定します。メール認証が完了するまでアカウントは有効になりません。
+            ハンドルネーム・メールアドレス・ログイン用パスワードを設定します。登録するとすぐにログインできます。
           </p>
         </div>
 
-        {verificationEmail && (
-          <section
-            className="mb-6 rounded-[6px] border p-5 sm:p-6"
-            style={{ borderColor: BORDER, background: "rgba(232,25,44,0.04)" }}
-            aria-live="polite"
-          >
-            <p className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>
-              VERIFY YOUR EMAIL
-            </p>
-            <h2 className="mt-2 text-[22px] font-black">認証メールを確認してください</h2>
-            <p className="mt-3 break-all text-[14px] font-bold">{verificationEmail}</p>
-            <p className="mt-3 text-[13px] leading-6 opacity-70">
-              メール内の認証リンクは30分間有効です。リンクを開くと登録が完了します。
-            </p>
-            {serverError && (
-              <p className="mt-3 text-[12px] font-bold text-[color:var(--tone-danger-ink)]" role="alert">
-                {serverError}
-              </p>
-            )}
-            <div className="mt-5 grid gap-3 sm:grid-cols-2">
-              <button
-                type="button"
-                disabled={!hydrated || loading}
-                onClick={() => void requestVerification()}
-                className="min-h-12 rounded-full border px-5 text-[12px] font-black focus-visible:outline-none focus-visible:ring-2 disabled:opacity-50"
-                style={{ borderColor: BORDER, color: INK }}
-              >
-                {loading ? "送信中..." : "認証メールを再送"}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setVerificationEmail("");
-                  setServerError("");
-                }}
-                className="min-h-12 rounded-full px-5 text-[12px] font-black focus-visible:outline-none focus-visible:ring-2"
-                style={{ background: SURFACE_SECONDARY, color: INK }}
-              >
-                入力内容を修正
-              </button>
-            </div>
-          </section>
-        )}
-
         {/* Stepper */}
-        <div className={verificationEmail ? "hidden" : "mb-6 flex flex-wrap items-center gap-2"}>
+        <div className="mb-6 flex flex-wrap items-center gap-2">
           {[t("step_pre_reg"), t("step_promo"), t("step_card")].map((step, i) => (
             <div key={step} className="flex items-center gap-2">
               {i > 0 && <div className="h-px w-4" style={{ background: "rgba(var(--overlay-rgb),0.05)" }} />}
@@ -262,7 +218,7 @@ export default function SignupPage() {
         </div>
 
         {/* Form Card */}
-        <form onSubmit={onSubmit} noValidate className={verificationEmail ? "hidden" : undefined}>
+        <form onSubmit={onSubmit} noValidate>
           <div
             className="overflow-hidden rounded-[6px] border"
             style={{ borderColor: BORDER, background: "transparent" }}
@@ -340,7 +296,7 @@ export default function SignupPage() {
               className="min-h-12 px-8 inline-flex items-center justify-center rounded-full border text-[11px] font-black tracking-[0.1em] transition-colors focus-visible:outline-none focus-visible:ring-2 disabled:opacity-50"
               style={{ background: ACCENT, color: DARK, borderColor: BORDER }}
             >
-              {loading ? "認証メールを送信中..." : "認証メールを送信"}
+              {loading ? "作成中..." : "アカウントを作成"}
             </button>
           </div>
         </form>

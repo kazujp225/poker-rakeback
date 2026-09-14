@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from "vitest"
 import { Prisma } from "@/generated/prisma/client"
+import { AppError } from "@/lib/errors"
 
 const state = vi.hoisted(() => ({ passwordHash: "old-hash", status: "active" }))
 const hashMock = vi.hoisted(() => vi.fn())
@@ -8,7 +9,9 @@ const updateMock = vi.hoisted(() => vi.fn())
 const updateManyMock = vi.hoisted(() => vi.fn())
 const getUserMock = vi.hoisted(() => vi.fn())
 const getClaimsMock = vi.hoisted(() => vi.fn())
+const createMock = vi.hoisted(() => vi.fn())
 vi.mock("@/lib/auth", () => ({ signIn: vi.fn() }))
+vi.mock("@/lib/auth/email-login-ticket", () => ({ createEmailLoginTicket: vi.fn(() => "login-ticket") }))
 vi.mock("@/lib/auth/require-role", () => ({
   requireAuth: vi.fn(async () => ({ id: "player-1", role: "player" })),
   requireShopStaffForPasswordChange: vi.fn(),
@@ -22,12 +25,57 @@ vi.mock("@/lib/db", () => ({ db: {
     findFirst: vi.fn(async () => ({ passwordHash: state.passwordHash })),
     update: updateMock,
     updateMany: updateManyMock,
+    create: createMock,
   },
   $transaction: transactionMock,
 } }))
 vi.mock("@/lib/supabase-storage", () => ({ getSupabaseAdmin: () => ({ auth: { getUser: getUserMock, getClaims: getClaimsMock } }) }))
 
-import { changePlayerPassword, completePlayerSignup, resetPlayerPasswordWithEmail } from "./auth"
+import { changePlayerPassword, completePlayerSignup, registerPlayer, resetPlayerPasswordWithEmail } from "./auth"
+
+const signupForm = (email = " New@Example.invalid ") => {
+  const value = new FormData()
+  value.set("email", email)
+  value.set("screenName", " new_player ")
+  value.set("password", "password123")
+  return value
+}
+
+describe("メール確認なしの即時登録", () => {
+  beforeEach(() => {
+    transactionMock.mockResolvedValue({ id: "attempt-1" })
+    createMock.mockResolvedValue({ id: "player-new" })
+  })
+
+  test("入力を正規化してプレイヤーを作り、ログインチケットを返す", async () => {
+    expect(await registerPlayer(signupForm())).toEqual({ success: true, loginTicket: "login-ticket" })
+    expect(createMock).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ email: "new@example.invalid", screenName: "new_player", passwordHash: "new-hash", status: "active", registrationStage: "tier1" }),
+    }))
+  })
+
+  test("登録済みアドレスは既存アカウントを変更せずに案内する", async () => {
+    createMock.mockRejectedValue(new Prisma.PrismaClientKnownRequestError("Unique constraint failed", { code: "P2002", clientVersion: "7.10.0" }))
+    expect(await registerPlayer(signupForm())).toMatchObject({ success: false, error: "このメールアドレスは既に登録されています" })
+  })
+
+  test("送信回数の上限に達したら上限の案内を返し、プレイヤーを作らない", async () => {
+    transactionMock.mockRejectedValue(new AppError("認証メールの送信回数が多すぎます。15分後にもう一度お試しください"))
+    expect(await registerPlayer(signupForm())).toEqual({ success: false, error: "認証メールの送信回数が多すぎます。15分後にもう一度お試しください" })
+    expect(createMock).not.toHaveBeenCalled()
+  })
+
+  test("不正な入力はDBに触れない", async () => {
+    expect(await registerPlayer(signupForm("not-an-email"))).toMatchObject({ success: false, fieldErrors: { email: expect.any(String) } })
+    expect(transactionMock).not.toHaveBeenCalled()
+    expect(createMock).not.toHaveBeenCalled()
+  })
+
+  test("DB障害は内部詳細を返さない", async () => {
+    createMock.mockRejectedValue(new Prisma.PrismaClientValidationError("private_database_column_details", { clientVersion: "7.10.0" }))
+    expect(await registerPlayer(signupForm())).toEqual({ success: false, error: "登録に失敗しました" })
+  })
+})
 
 const form = () => {
   const value = new FormData()

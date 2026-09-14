@@ -9,7 +9,7 @@ test("forgot-password does not disclose whether an email is registered", async (
   await expect(page.getByText("登録済みのアドレスの場合にのみメールが届きます。", { exact: false })).toBeVisible();
 });
 
-test("signup requires a password and does not disclose an existing account", async ({ page }) => {
+test("signup requires a password and rejects an existing account", async ({ page }) => {
   test.setTimeout(90_000);
   const sessionReady = page.waitForResponse(
     (response) =>
@@ -27,8 +27,27 @@ test("signup requires a password and does not disclose an existing account", asy
   await expect(page.locator("#signup-passwordConfirmation")).toHaveAttribute("type", "password");
   await page.locator('button[type="submit"]').click();
 
-  await expect(page.getByRole("heading", { name: "認証メールを確認してください" })).toBeVisible();
-  await expect(page.getByText("このメールアドレスは既に登録されています")).toHaveCount(0);
+  await expect(page.getByText("このメールアドレスは既に登録されています").first()).toBeVisible();
+  await expect(page).toHaveURL(/\/signup$/);
+});
+
+test("signup creates the account immediately and continues to onboarding", async ({ page }) => {
+  test.setTimeout(90_000);
+  const sessionReady = page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname === "/api/auth/session" &&
+      response.status() === 200,
+    { timeout: 60_000 },
+  );
+  await page.goto("/signup", { waitUntil: "domcontentloaded" });
+  await sessionReady;
+  await page.locator("#signup-screenName").fill("instant_signup");
+  await page.locator("#signup-email").fill(`instant-${Date.now()}@example.invalid`);
+  await page.locator("#signup-password").fill("password123");
+  await page.locator("#signup-passwordConfirmation").fill("password123");
+  await page.locator('button[type="submit"]').click();
+
+  await expect(page).toHaveURL(/\/onboarding/, { timeout: 60_000 });
 });
 
 test("invalid email callback never exposes the URL token fragment", async ({ page }) => {
