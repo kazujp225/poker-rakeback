@@ -1,6 +1,7 @@
 "use server"
 
 import { z } from "zod"
+import { Prisma } from "@/generated/prisma/client"
 import { signIn } from "@/lib/auth"
 import { createEmailLoginTicket } from "@/lib/auth/email-login-ticket"
 import { comparePassword, hashPassword } from "@/lib/auth/native-bcrypt"
@@ -221,6 +222,56 @@ export async function completePlayerSignup(
       success: false,
       error: userFacingMessage(error, "メール認証に失敗しました"),
     }
+  }
+}
+
+/**
+ * メール確認を挟まずにプレイヤーを作成し、そのままログインできるチケットを返す。
+ * ponytail: メールの所有確認をしない。認証メールの送信基盤（SMTP）を用意したら
+ * requestPlayerSignupVerification の経路へ戻す。
+ */
+export async function registerPlayer(formData: FormData): Promise<ActionResult> {
+  const parsed = signUpSchema.safeParse({
+    email: formData.get("email"),
+    screenName: formData.get("screenName"),
+    password: formData.get("password"),
+  })
+  if (!parsed.success) {
+    return {
+      success: false,
+      error: "入力内容を確認してください",
+      fieldErrors: fieldErrorsFromZod(parsed.error),
+    }
+  }
+
+  const email = parsed.data.email.trim().toLowerCase()
+  const screenName = parsed.data.screenName.trim()
+
+  try {
+    // 同じアドレスへの連続登録はメール送信版と同じ上限（15分に3回）で抑える。
+    await reserveEmailAttempt(email, "signup")
+    const passwordHash = await hashPassword(parsed.data.password, 12)
+    const player = await db.player.create({
+      data: {
+        email,
+        passwordHash,
+        realNameAlpha: "",
+        dateOfBirth: null,
+        screenName,
+        status: "active",
+        registrationStage: "tier1",
+      },
+      select: { id: true },
+    })
+    return { success: true, loginTicket: createEmailLoginTicket({ id: player.id, passwordHash }) }
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+      const message = "このメールアドレスは既に登録されています"
+      return { success: false, error: message, fieldErrors: { email: message } }
+    }
+    if (error instanceof AppError) return { success: false, error: error.message }
+    console.error("[register-player]", error instanceof Error ? error.message : "")
+    return { success: false, error: "登録に失敗しました" }
   }
 }
 

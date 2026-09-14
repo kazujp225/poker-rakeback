@@ -18,6 +18,7 @@ export const UI_TRANSLATION_OVERRIDES: readonly UiTranslationEntry[] = [
   entry("ログインに必要な情報を入力してください", "Enter the information required to log in.", "请输入登录所需信息。", "請輸入登入所需資訊。", "로그인에 필요한 정보를 입력하세요."),
   entry("メール認証", "Email Verification", "邮箱验证", "電子郵箱驗證", "이메일 인증", ["VERIFY YOUR EMAIL"]),
   entry("ハンドルネーム・メールアドレス・ログイン用パスワードを設定します。メール認証が完了するまでアカウントは有効になりません。", "Set your handle name, email address, and login password. Your account will remain inactive until email verification is complete.", "设置昵称、邮箱和登录密码。完成邮箱验证前，账号不会启用。", "設定暱稱、電子郵箱和登入密碼。完成電子郵箱驗證前，帳號不會啟用。", "사용자 이름, 이메일 주소, 로그인 비밀번호를 설정하세요. 이메일 인증이 완료될 때까지 계정은 활성화되지 않습니다."),
+  entry("ハンドルネーム・メールアドレス・ログイン用パスワードを設定します。登録するとすぐにログインできます。", "Set your handle name, email address, and login password. You can log in right after signing up.", "设置昵称、邮箱和登录密码。注册后即可立即登录。", "設定暱稱、電子郵箱和登入密碼。註冊後即可立即登入。", "사용자 이름, 이메일 주소, 로그인 비밀번호를 설정하세요. 가입 후 바로 로그인할 수 있습니다."),
   entry("認証メールを確認してください", "Check Your Verification Email", "请查看验证邮件", "請查看驗證郵件", "인증 이메일을 확인하세요"),
   entry("メール内の認証リンクは30分間有効です。リンクを開くと登録が完了します。", "The verification link is valid for 30 minutes. Open it to complete registration.", "邮件中的验证链接30分钟内有效。打开链接即可完成注册。", "郵件中的驗證連結30分鐘內有效。開啟連結即可完成註冊。", "이메일의 인증 링크는 30분 동안 유효합니다. 링크를 열면 가입이 완료됩니다."),
   entry("認証メールを再送", "Resend Verification Email", "重新发送验证邮件", "重新傳送驗證郵件", "인증 이메일 다시 보내기"),
