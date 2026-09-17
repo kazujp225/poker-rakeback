@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache"
 import { z } from "zod"
+import { Prisma } from "@/generated/prisma/client"
 import { db } from "@/lib/db"
 import { requireRole, requireShopStaff } from "@/lib/auth/require-role"
 import type { ActionResult } from "./types"
@@ -202,5 +203,52 @@ export async function updateStoreProductStatus(
     return { success: true, data: undefined }
   } catch {
     return { success: false, error: "公開状態の変更に失敗しました" }
+  }
+}
+
+const PRODUCT_IN_USE_ERROR = "決済履歴がある商品は削除できません。公開停止してください"
+
+/**
+ * 決済に一度も使われていない自店舗の商品だけを物理削除する。
+ * 決済履歴（point_purchases）は商品を外部キーで参照し、返金時にも商品を使うため、
+ * 使われた商品は消さずに公開停止で一覧から外してもらう。
+ */
+export async function deleteStoreProduct(productId: string): Promise<ActionResult> {
+  const { staff } = await requireActiveProductStaff()
+  const parsedId = productIdSchema.safeParse(productId)
+
+  if (!parsedId.success) {
+    return { success: false, error: validationError(parsedId.error) }
+  }
+
+  try {
+    const result = await db.storeProduct.deleteMany({
+      where: {
+        id: parsedId.data,
+        roomId: staff.roomId,
+        purchases: { none: {} },
+      },
+    })
+
+    if (result.count === 0) {
+      const owned = await db.storeProduct.findFirst({
+        where: { id: parsedId.data, roomId: staff.roomId },
+        select: { id: true },
+      })
+      return {
+        success: false,
+        error: owned ? PRODUCT_IN_USE_ERROR : "商品が見つからないか、削除権限がありません",
+      }
+    }
+
+    revalidatePath("/shop/products")
+    return { success: true, data: undefined }
+  } catch (error) {
+    // 確認と削除の間に決済された場合は外部キー制約で弾かれる。
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2003") {
+      return { success: false, error: PRODUCT_IN_USE_ERROR }
+    }
+    console.error("[store-products] delete failed", error)
+    return { success: false, error: "商品の削除に失敗しました" }
   }
 }

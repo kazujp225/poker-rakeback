@@ -2490,4 +2490,10 @@ export const UI_TRANSLATION_OVERRIDES: readonly UiTranslationEntry[] = [
   entry("期間（セッションの開始日）", "Period (session start date)", "期间（场次开始日期）", "期間（場次開始日期）", "기간(세션 시작일)"),
   entry("期間（開始日）", "Period (start date)", "期间（开始日期）", "期間（開始日期）", "기간(시작일)"),
   entry("期間（終了日）", "Period (end date)", "期间（结束日期）", "期間（結束日期）", "기간(종료일)"),
+  entry("商品を削除しますか？", "Delete this product?", "要删除此商品吗？", "要刪除此商品嗎？", "상품을 삭제하시겠습니까?"),
+  entry("「{value}」を削除します。元に戻せません。決済に使われた商品は削除できないため、公開停止にしてください。", "Delete “{value}”. This cannot be undone. Products used in payments cannot be deleted, so unpublish them instead.", "将删除“{value}”，此操作无法撤销。已用于结算的商品无法删除，请改为下架。", "將刪除「{value}」，此操作無法復原。已用於結帳的商品無法刪除，請改為下架。", "‘{value}’을(를) 삭제합니다. 되돌릴 수 없습니다. 결제에 사용된 상품은 삭제할 수 없으므로 공개 중지하세요."),
+  entry("{value} を削除しました", "Deleted {value}", "已删除 {value}", "已刪除 {value}", "{value}을(를) 삭제했습니다"),
+  entry("決済履歴がある商品は削除できません。公開停止してください", "Products with payment history cannot be deleted. Unpublish them instead.", "有结算记录的商品无法删除，请改为下架。", "有結帳記錄的商品無法刪除，請改為下架。", "결제 이력이 있는 상품은 삭제할 수 없습니다. 공개 중지하세요."),
+  entry("商品が見つからないか、削除権限がありません", "Product not found, or you do not have permission to delete it", "未找到商品，或没有删除权限", "找不到商品，或沒有刪除權限", "상품을 찾을 수 없거나 삭제 권한이 없습니다"),
+  entry("商品の削除に失敗しました", "Failed to delete the product", "删除商品失败", "刪除商品失敗", "상품 삭제에 실패했습니다"),
 ];
