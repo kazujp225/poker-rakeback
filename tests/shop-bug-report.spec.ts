@@ -80,8 +80,8 @@ test("店舗の稼働履歴詳細をDBデータから表示し、日付の前後
   });
   await page.goto("/shop/sessions", { waitUntil: "domcontentloaded", timeout: 60_000 });
 
-  const dateFrom = page.getByLabel("開始日（以降）");
-  const dateTo = page.getByLabel("開始日（以前）");
+  const dateFrom = page.getByLabel("期間（開始日）");
+  const dateTo = page.getByLabel("期間（終了日）");
   await dateFrom.fill("2026-08-20");
   await dateTo.fill("2026-08-10");
   await expect(dateFrom).toHaveValue("2026-08-10");

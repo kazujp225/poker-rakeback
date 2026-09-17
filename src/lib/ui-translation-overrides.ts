@@ -2486,4 +2486,8 @@ export const UI_TRANSLATION_OVERRIDES: readonly UiTranslationEntry[] = [
   entry("件数: {value} 件", "Count: {value}", "件数：{value} 条", "件數：{value} 項", "건수: {value}건"),
   entry("未回答", "Unanswered", "未回复", "未回覆", "미응답"),
   entry("管理者一覧を読み込み中...", "Loading administrators...", "正在加载管理员列表...", "正在載入管理員列表...", "관리자 목록 불러오는 중..."),
+  entry("全期間", "All Time", "全部期间", "全部期間", "전체 기간"),
+  entry("期間（セッションの開始日）", "Period (session start date)", "期间（场次开始日期）", "期間（場次開始日期）", "기간(세션 시작일)"),
+  entry("期間（開始日）", "Period (start date)", "期间（开始日期）", "期間（開始日期）", "기간(시작일)"),
+  entry("期間（終了日）", "Period (end date)", "期间（结束日期）", "期間（結束日期）", "기간(종료일)"),
 ];

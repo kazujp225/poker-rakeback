@@ -59,8 +59,14 @@ test("@smoke 履歴取得失敗を空一覧にせず再試行し、閏日の境�
   await alert.getByRole("button",{name:"再試行",exact:true}).click()
   await expect(page.getByRole("table")).toBeVisible()
   await expect(alert).toHaveCount(0)
-  await page.getByLabel("開始日（以降）",{exact:true}).fill("2024-02-29")
-  await page.getByLabel("開始日（以前）",{exact:true}).fill("2024-02-29")
+  const thisMonth=page.getByRole("button",{name:"今月",exact:true})
+  await thisMonth.click()
+  await expect(thisMonth).toHaveAttribute("aria-pressed","true")
+  await expect(page.getByLabel("期間（開始日）",{exact:true})).toHaveValue(/^\d{4}-\d{2}-01$/)
+  await page.getByRole("button",{name:"全期間",exact:true}).click()
+  await expect(page.getByLabel("期間（開始日）",{exact:true})).toHaveValue("")
+  await page.getByLabel("期間（開始日）",{exact:true}).fill("2024-02-29")
+  await page.getByLabel("期間（終了日）",{exact:true}).fill("2024-02-29")
   await page.getByLabel("ステータス",{exact:true}).selectOption("completed")
   for(const index of [1,2]) await expect(page.getByRole("row").filter({hasText:rows[index].label})).toBeVisible()
   for(const index of [0,3]) await expect(page.getByRole("row").filter({hasText:rows[index].label})).toHaveCount(0)
@@ -73,8 +79,16 @@ test("@smoke 履歴取得失敗を空一覧にせず再試行し、閏日の境�
     expect(invalid.status()).toBe(400)
     expect(await invalid.json()).toHaveProperty("error")
   }
-  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true)
-  for (const control of [page.getByLabel("ステータス",{exact:true}),page.getByLabel("開始日（以降）",{exact:true}),page.getByLabel("開始日（以前）",{exact:true}),page.getByRole("button",{name:"条件クリア",exact:true})]) {
+  for(const width of [320,375,390]) {
+    await page.setViewportSize({width,height:800})
+    for(const label of ["期間（開始日）","期間（終了日）"]) {
+      const box=await page.getByLabel(label,{exact:true}).boundingBox()
+      expect(box).not.toBeNull()
+      expect(box!.x+box!.width).toBeLessThanOrEqual(width)
+    }
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true)
+  }
+  for (const control of [page.getByLabel("ステータス",{exact:true}),page.getByLabel("期間（開始日）",{exact:true}),page.getByLabel("期間（終了日）",{exact:true}),page.getByRole("button",{name:"条件クリア",exact:true})]) {
     await assertClickable(control)
   }
   await page.screenshot({path:testInfo.outputPath("history-filtered.png")})
@@ -105,8 +119,8 @@ test("古い期間の応答が後から届いても現在の履歴を置き換�
   try {
     // 他specが作った新しいセッションで1ページ目(10件)が埋まると対象行が2ページ目に隠れるため、
     // 期間を fixture の範囲に絞って一覧をこのテストの行だけにする。
-    await page.getByLabel("開始日（以前）",{exact:true}).fill("2024-03-31")
-    const from=page.getByLabel("開始日（以降）",{exact:true})
+    await page.getByLabel("期間（終了日）",{exact:true}).fill("2024-03-31")
+    const from=page.getByLabel("期間（開始日）",{exact:true})
     await from.fill("2024-02-29")
     await expect.poll(()=>held).toBeGreaterThan(0)
     await from.fill("2024-03-01")
