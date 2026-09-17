@@ -181,10 +181,35 @@
     margin: 34px 0 44px;
     border: 1px solid var(--line-strong);
     background: var(--surface);
-    padding: 18px 20px;
+    padding: 20px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+    gap: 26px;
+    align-items: start;
+  }
+
+  .access-url, .accounts {
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 7px;
+    min-width: 0;
+  }
+
+  .accounts-table { min-width: 340px; font-size: 13px; }
+  .accounts-table th, .accounts-table td { padding: 9px 12px; }
+  .accounts-table td code {
+    font-family: var(--mono);
+    font-size: 12.5px;
+    color: var(--ink);
+    background: var(--field);
+    border-radius: 3px;
+    padding: 2px 7px;
+    white-space: nowrap;
+  }
+  .accounts-table td.who { font-size: 13px; }
+
+  @media (max-width: 760px) {
+    .access { grid-template-columns: 1fr; gap: 22px; }
   }
 
   .access .k {
@@ -641,12 +666,45 @@
   </header>
 
   <div class="access">
-    <span class="k">アクセス先</span>
-    <span class="v" id="app-base-label">（本番URL未設定）</span>
-    <span class="hint">
-      このガイドに出てくるパス（<span style="font-family:var(--mono)">/player/home</span> など）は、
-      すべて上のURLに続けて開きます。
-    </span>
+    <div class="access-url">
+      <span class="k">アクセス先</span>
+      <span class="v" id="app-base-label">（本番URL未設定）</span>
+      <span class="hint">
+        このガイドに出てくるパス（<span style="font-family:var(--mono)">/player/home</span> など）は、
+        すべて上のURLに続けて開きます。
+      </span>
+    </div>
+
+    <div class="accounts">
+      <span class="k">お試しアカウント</span>
+      <div class="table-scroll" style="border-color:var(--line)">
+        <table class="accounts-table">
+          <thead>
+            <tr><th>役割</th><th>ID（メールアドレス）</th><th>パスワード</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="who" data-role="admin">管理者</td>
+              <td><code>admin@p.test</code></td>
+              <td><code>admin1234</code></td>
+            </tr>
+            <tr>
+              <td class="who" data-role="shop">店舗スタッフ</td>
+              <td><code>shop@p.test</code></td>
+              <td><code>shop1234</code></td>
+            </tr>
+            <tr>
+              <td class="who" data-role="player">プレイヤー</td>
+              <td><code>user@p.test</code></td>
+              <td><code>user1234</code></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <span class="hint">
+        ログイン画面は3つとも同じです。入力したIDから役割が自動判別され、それぞれの画面に入ります。
+      </span>
+    </div>
   </div>
 
   <section style="margin-top:0;">
