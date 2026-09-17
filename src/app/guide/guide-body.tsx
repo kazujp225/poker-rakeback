@@ -264,6 +264,7 @@ export function GuideBody() {
         </div>
         <p className="mt-3 text-[12.5px] leading-6 text-[color:var(--ink-3)]">
           ログイン画面は3つとも同じです。入力したIDから役割が自動判別され、それぞれの画面に入ります。
+          店舗スタッフは1店舗専属なので、ログインするとその店舗のフロア管理画面から始まります。
         </p>
       </div>
 
