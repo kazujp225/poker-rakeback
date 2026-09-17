@@ -6,6 +6,7 @@ import { PageContainer, PageHeader, SectionHeader } from "@/components/ui/page";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { DataTable, EmptyRow, TBody, TD, TH, THead, TR } from "@/components/ui/table";
+import { formatLedgerNoteForDisplay } from "@/lib/points/ledger-note";
 import { StageTag } from "@/components/ui/stage-tag";
 import { StatusTag } from "@/components/ui/status-tag";
 import { toast } from "@/components/ui/toaster";
@@ -1441,11 +1442,11 @@ function PointDetailTable({
             </TD>
             <TD>{entry.roomName ?? "-"}</TD>
             <TD>{pointTypeLabel(entry.entryType)}</TD>
-            <TD className="text-right font-bold tabular-nums text-[color:var(--ink-1)]">
+            <TD className="whitespace-nowrap text-right font-bold tabular-nums text-[color:var(--ink-1)]">
               {entry.pointsDelta.toLocaleString()}pt
             </TD>
             {showPromotionDetails && (
-              <TD className="text-right font-bold tabular-nums text-[color:var(--success-ink)]">
+              <TD className="whitespace-nowrap text-right font-bold tabular-nums text-[color:var(--success-ink)]">
                 {entry.currentBalance.toLocaleString()}pt
               </TD>
             )}
@@ -1465,7 +1466,7 @@ function PointDetailTable({
             )}
             <TD className="whitespace-nowrap">{formatJst(entry.createdAt)}</TD>
             <TD className="whitespace-nowrap">{formatJst(entry.effectiveAt)}</TD>
-            <TD>{entry.note ?? "-"}</TD>
+            <TD className="min-w-[180px]">{formatLedgerNoteForDisplay(entry.note)}</TD>
             <TD className="text-right">
               <div className="flex items-center justify-end gap-2">
                 <PlayerDetailLink playerId={entry.playerId} />
