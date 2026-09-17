@@ -151,3 +151,19 @@ src/
 - **タイムゾーン**: JST表示と店舗ローカル日付の計算が併存する。[time/zoned-date.ts](../src/lib/time/zoned-date.ts) と用途別の処理を確認する。公開期間の判定にはプロセスTZに依存する箇所もあり、一律に置換しない
 - **デプロイ**: [render.yaml](../render.yaml) はmainのcommitを自動デプロイ対象とし、[server.ts](../server.ts) で起動する。実際の管理画面設定・DB接続先・本番反映状況は別途確認が必要
 - **検証**: `npm test` はVitest、PlaywrightはE2E。`lint:hooks` は店舗3ページだけ、`typecheck:qa` は指定QAスクリプトだけ。DB並行性テストには専用環境変数が必要で、未設定のskipを成功に数えない。具体的な範囲は [CI](../.github/workflows/ci.yml) を参照
+
+## お試しアカウント（/guide 掲載分）の用意
+
+使い方ガイド `/guide` に掲載している3アカウントを、対象DBに作成・修復するスクリプト。
+既存データの削除は行わず、upsert のみ。
+
+```bash
+CONFIRM_DEMO_ACCOUNTS=yes npm run accounts:demo
+```
+
+- 本番の環境変数が入った場所（Render のシェル等）で実行する
+- `CONFIRM_DEMO_ACCOUNTS=yes` が無いと実行されない（誤爆防止）
+- 店舗スタッフは `mustChangePassword` を false にするため、初回からそのまま操作できる
+- 所属店舗は既定で最古のポーカールーム。`DEMO_SHOP_ROOM="店舗名"` で指定可能
+- 認証情報は `DEMO_ADMIN_EMAIL` / `DEMO_ADMIN_PASSWORD` などで上書きできる
+- 対象を絞る場合は `DEMO_TARGETS=admin,shop`
