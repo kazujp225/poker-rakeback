@@ -2502,4 +2502,6 @@ export const UI_TRANSLATION_OVERRIDES: readonly UiTranslationEntry[] = [
   entry("金額は1以上の整数で入力してください", "Enter a whole-number amount of 1 or more", "金额请输入1以上的整数", "金額請輸入1以上的整數", "금액은 1 이상의 정수로 입력하세요"),
   entry("レート表示名を入力してください", "Enter the rate name", "请输入盲注级别名称", "請輸入盲注級別名稱", "블라인드 레벨 표시명을 입력하세요"),
   entry("レート（複数追加可）", "Rates (multiple allowed)", "盲注级别（可添加多个）", "盲注級別（可新增多個）", "블라인드 레벨(여러 개 추가 가능)"),
+  entry("反映・承認済み", "Applied & Approved", "已反映・已批准", "已反映・已批准", "반영·승인됨"),
+  entry("却下済み", "Rejected", "已拒绝", "已拒絕", "거절됨"),
 ];
