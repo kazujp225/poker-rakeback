@@ -9,6 +9,7 @@ export const SITE_NAV: SiteNavItem[] = [
   { label: "大会情報", href: "/events" },
   { label: "特集", href: "/features" },
   { label: "会員限定特典", href: "/benefits" },
+  { label: "使い方", href: "/guide" },
 ];
 
 export const SITE_DESCRIPTION =
