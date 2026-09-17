@@ -45,6 +45,9 @@ type QueryTransaction = {
       where: { id: string; success: false; pending: true }
       data: { success: boolean; pending: false }
     }): Promise<{ count: number }>
+    deleteMany(args: {
+      where: { id: string; success: false; pending: true }
+    }): Promise<{ count: number }>
   }
 }
 
@@ -195,10 +198,20 @@ function acquireNativePermit(deadline: number): Promise<() => void> {
   })
 }
 
-async function compareWithNativePermit(compare: () => Promise<boolean>, deadline: number) {
+// "waiting" -> "started" (here) or "abandoned" (comparisonBeforeDeadline).
+// Both transitions are synchronous check-and-set steps on one JS thread, so
+// exactly one wins: an abandoned (uncounted) reservation can never be compared.
+type ComparisonProgress = { state: "waiting" | "started" | "abandoned" }
+
+async function compareWithNativePermit(
+  compare: () => Promise<boolean>,
+  deadline: number,
+  progress: ComparisonProgress,
+) {
   const release = await acquireNativePermit(deadline)
   try {
-    if (performance.now() >= deadline) throw new LoginBusyError()
+    if (progress.state !== "waiting" || performance.now() >= deadline) throw new LoginBusyError()
+    progress.state = "started"
     return await compare()
   } finally {
     // The native operation is not cancellable. An outer authentication timeout
@@ -310,17 +323,29 @@ function transactionOptions(deadline: number) {
   return { maxWait, timeout: remaining - maxWait }
 }
 
-async function comparisonBeforeDeadline(comparison: Promise<boolean>, deadline: number) {
+async function comparisonBeforeDeadline(
+  comparison: Promise<boolean>,
+  progress: ComparisonProgress,
+  deadline: number,
+) {
   let timer: ReturnType<typeof setTimeout> | undefined
   try {
-    if (performance.now() >= deadline) return { expired: true, valid: false }
-    const result = await Promise.race([
-      comparison.then((valid) => ({ expired: false, valid })),
-      new Promise<{ expired: boolean; valid: boolean }>((resolve) => {
-        timer = setTimeout(() => resolve({ expired: true, valid: false }), deadline - performance.now())
-      }),
-    ])
-    return performance.now() >= deadline ? { expired: true, valid: false } : result
+    const result = performance.now() >= deadline
+      ? { expired: true, valid: false }
+      : await Promise.race([
+        comparison.then((valid) => ({ expired: false, valid })),
+        new Promise<{ expired: boolean; valid: boolean }>((resolve) => {
+          timer = setTimeout(() => resolve({ expired: true, valid: false }), deadline - performance.now())
+        }),
+      ])
+    // The race settles without a started comparison only on timeout or permit
+    // expiry. Claim "abandoned" in this same synchronous step (see above), so a
+    // permit granted in a later microtask cannot start compare() anymore.
+    if (progress.state === "waiting") {
+      progress.state = "abandoned"
+      return { started: false, expired: true, valid: false }
+    }
+    return performance.now() >= deadline ? { started: true, expired: true, valid: false } : { started: true, ...result }
   } finally {
     clearTimeout(timer)
   }
@@ -337,6 +362,19 @@ async function finalizeFailure(database: PasswordAttemptDatabase, id: string) {
       data: { pending: false, success: false },
     })
     if (result.count !== 1) throw new Error("Login failure finalization did not update one pending attempt")
+  }, transactionOptions(deadline))
+}
+
+async function releaseReservation(database: PasswordAttemptDatabase, id: string) {
+  // The password was never checked: drop the capacity reservation without
+  // counting it, so global permit saturation cannot lock out other users.
+  const deadline = performance.now() + MAX_FAILURE_FINALIZE_MS
+  await database.$transaction(async (transaction) => {
+    if (performance.now() >= deadline) throw new LoginBusyError()
+    const result = await transaction.loginAttempt.deleteMany({
+      where: { id, pending: true, success: false },
+    })
+    if (result.count !== 1) throw new Error("Login reservation release did not delete one pending attempt")
   }, transactionOptions(deadline))
 }
 
@@ -434,6 +472,7 @@ export async function authenticatePasswordAttempt({
   const releaseLocalLocks: Array<() => void> = []
   let reserved: Extract<PasswordAttemptResult, { kind: "reserved" }> | undefined
   let comparison: Promise<boolean> | undefined
+  const progress: ComparisonProgress = { state: "waiting" }
   try {
     for (const key of lockKeys) {
       releaseLocalLocks.push(await acquireLocalLock(key, lockDeadline))
@@ -451,7 +490,7 @@ export async function authenticatePasswordAttempt({
           comparison = compareWithNativePermit(() => comparePassword(
             password,
             result.eligible && result.candidate ? result.candidate.passwordHash : DUMMY_BCRYPT_HASH,
-          ), lockDeadline).catch(() => false)
+          ), lockDeadline, progress).catch(() => false)
         }
         break
       }
@@ -469,10 +508,14 @@ export async function authenticatePasswordAttempt({
 
   if (!reserved) throw new Error("Login reservation was not confirmed")
   if (!comparison) {
-    await finalizeFailure(database, reserved.id)
+    await releaseReservation(database, reserved.id)
     throw new LoginBusyError()
   }
-  const verified = await comparisonBeforeDeadline(comparison, lockDeadline)
+  const verified = await comparisonBeforeDeadline(comparison, progress, lockDeadline)
+  if (!verified.started) {
+    await releaseReservation(database, reserved.id)
+    throw new LoginBusyError()
+  }
   if (verified.expired || !verified.valid || !reserved.eligible || !reserved.candidate) {
     await finalizeFailure(database, reserved.id)
     if (verified.expired) throw new LoginBusyError()

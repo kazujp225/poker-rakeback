@@ -55,6 +55,12 @@ function createDatabase(options?: {
     attempts.set(args.where.id, { ...row, ...args.data })
     return { count: 1 }
   })
+  const remove = vi.fn(async (args: Parameters<PasswordAttemptTransaction["loginAttempt"]["deleteMany"]>[0]) => {
+    const row = attempts.get(args.where.id)
+    if (!row || !row.pending || row.success) return { count: 0 }
+    attempts.delete(args.where.id)
+    return { count: 1 }
+  })
   const queryRaw = vi.fn(
     async (strings: TemplateStringsArray, ...values: unknown[]) => {
       const sql = strings.join("?")
@@ -118,6 +124,7 @@ function createDatabase(options?: {
             finalized = true
             return result
           },
+          deleteMany: remove,
         },
       }
       try {
@@ -137,6 +144,7 @@ function createDatabase(options?: {
     database,
     create,
     update,
+    remove,
     queryLog,
     transaction,
     transactionEnd,
@@ -976,17 +984,18 @@ describe("reservation, deadline and terminal CAS", () => {
     expect(attempts.get("attempt-1")).toMatchObject({ pending: false, success: false })
   })
 
-  test("late confirmed admission does not begin native comparison", async () => {
+  test("late confirmed admission does not begin native comparison and releases the reservation uncounted", async () => {
     const clock = vi.spyOn(performance, "now").mockReturnValue(0)
-    const { database, create, update, attempts } = createDatabase({
+    const { database, create, update, remove, attempts } = createDatabase({
       identities: [activeAdmin], beforeCommit: ({ createdId }) => { if (createdId) clock.mockReturnValue(15_000) },
     })
     const compare = vi.fn(async () => true)
     await expect(authenticate(database, compare)).rejects.toBeInstanceOf(LoginBusyError)
     expect(compare).not.toHaveBeenCalled()
     expect(create).toHaveBeenCalledOnce()
-    expect(update).toHaveBeenCalledOnce()
-    expect(attempts.get("attempt-1")).toMatchObject({ pending: false, success: false })
+    expect(update).not.toHaveBeenCalled()
+    expect(remove).toHaveBeenCalledOnce()
+    expect(attempts.has("attempt-1")).toBe(false)
   })
 
   test("deadline reached during identity recheck rolls back that decision and finalizes failure", async () => {
@@ -1154,7 +1163,7 @@ describe("process-wide native comparison permits", () => {
     } finally { await work.cleanup() }
   })
 
-  test("expired unstarted work is removed while timed-out native owners retain permits until actual settlement", async () => {
+  test("expired unstarted work is released uncounted while timed-out native owners retain permits until actual settlement", async () => {
     const work = workload(10)
     try {
       for (let id = 0; id < 9; id += 1) work.start(id)
@@ -1171,8 +1180,9 @@ describe("process-wide native comparison permits", () => {
       expect(work.starts).toEqual([0, 1, 2, 3, 4, 5, 6, 7])
       expect(permits().active).toBe(8)
       expect(permits().queue).toHaveLength(1)
-      expect(work.fixtures[8].update).toHaveBeenCalledOnce()
-      expect(work.fixtures[8].attempts.get("attempt-1")).toMatchObject({ pending: false, success: false })
+      expect(work.fixtures[8].update).not.toHaveBeenCalled()
+      expect(work.fixtures[8].remove).toHaveBeenCalledOnce()
+      expect(work.fixtures[8].attempts.has("attempt-1")).toBe(false)
       work.gates[0].release()
       await vi.advanceTimersByTimeAsync(0)
       expect(work.starts).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 9])
@@ -1182,11 +1192,44 @@ describe("process-wide native comparison permits", () => {
       expect(await work.outcomes[9]).toMatchObject([{ status: "fulfilled", value: { id: activeAdmin.id } }])
       await work.cleanup()
       expect(work.maximum()).toBe(8)
-      for (const fixture of work.fixtures.slice(0, 9)) {
+      // Started-but-late comparisons were really checked, so they stay counted.
+      for (const fixture of work.fixtures.slice(0, 8)) {
         expect(fixture.create).toHaveBeenCalledOnce()
         expect(fixture.update).toHaveBeenCalledOnce()
+        expect(fixture.remove).not.toHaveBeenCalled()
         expect(fixture.attempts.get("attempt-1")).toMatchObject({ pending: false, success: false })
       }
+      expect(work.fixtures[8].attempts.has("attempt-1")).toBe(false)
+    } finally { await work.cleanup() }
+  })
+
+  test("saturated permits never turn another user's permit timeouts into counted failures or a lockout", async () => {
+    const work = workload(8)
+    const state = { emailFailures: 0, ipFailures: 0, identities: [activeAdmin] }
+    const victim = createDatabase(state)
+    const compare = vi.fn(async () => true)
+    try {
+      for (let id = 0; id < 8; id += 1) work.start(id)
+      await vi.advanceTimersByTimeAsync(0)
+      expect(permits().active).toBe(8)
+      for (let round = 0; round < 12; round += 1) {
+        const outcome = Promise.allSettled([authenticate(victim.database, compare)])
+        await vi.advanceTimersByTimeAsync(15_000)
+        expect(await outcome).toEqual([{ status: "rejected", reason: expect.any(LoginBusyError) }])
+        const counted = [...victim.attempts.values()].filter((row) => !row.pending && !row.success).length
+        state.emailFailures = counted
+        state.ipFailures = counted
+        expect(counted).toBe(0)
+      }
+      expect(compare).not.toHaveBeenCalled()
+      expect(victim.create).toHaveBeenCalledTimes(12)
+      expect(victim.remove).toHaveBeenCalledTimes(12)
+      expect(victim.update).not.toHaveBeenCalled()
+      expect(victim.attempts.size).toBe(0)
+      expect(permits().active).toBe(8)
+      await work.cleanup()
+      // Capacity is free again and the same email/IP still authenticates.
+      await expect(authenticate(victim.database, compare)).resolves.toMatchObject({ id: activeAdmin.id })
     } finally { await work.cleanup() }
   })
 
@@ -1201,8 +1244,9 @@ describe("process-wide native comparison permits", () => {
     await expect(authenticate(fixture.database, compare)).rejects.toBeInstanceOf(LoginBusyError)
     expect(compare).not.toHaveBeenCalled()
     expect(fixture.create).toHaveBeenCalledOnce()
-    expect(fixture.update).toHaveBeenCalledOnce()
-    expect(fixture.attempts.get("attempt-1")).toMatchObject({ pending: false, success: false })
+    expect(fixture.update).not.toHaveBeenCalled()
+    expect(fixture.remove).toHaveBeenCalledOnce()
+    expect(fixture.attempts.has("attempt-1")).toBe(false)
   })
 
   test.each(["synchronous", "asynchronous"])("%s native rejection releases its permit and terminalizes exactly once", async (kind) => {
