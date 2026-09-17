@@ -35,7 +35,7 @@ test("管理者がその他から店舗別テーブル・レートマスタを�
 
   const rateInput = tableDialog.locator('input[placeholder="例: 1/2 NL"]');
   await rateInput.fill("1/2 NL");
-  await tableDialog.getByRole("button", { name: "追加", exact: true }).first().click();
+  await tableDialog.getByRole("button", { name: "レートを確定", exact: true }).click();
   await expect(rateInput).toHaveValue("");
   await expect(tableDialog.locator("span", { hasText: "1/2 NL" })).toBeVisible();
 });

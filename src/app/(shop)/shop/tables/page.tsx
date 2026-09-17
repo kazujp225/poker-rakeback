@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { StatusTag } from "@/components/ui/status-tag";
 import { DataTable, EmptyRow, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { ConfirmModal, Modal } from "@/components/ui/modal";
-import { FieldLabel, FormRow, Input, Select } from "@/components/ui/input";
+import { FieldHelp, FieldLabel, FormRow, Input, Select } from "@/components/ui/input";
 import { toast } from "@/components/ui/toaster";
 import { cn } from "@/lib/cn";
 import type { RateOption } from "@/generated/prisma/client";
@@ -34,6 +34,27 @@ import {
 type Room = Awaited<ReturnType<typeof getRooms>>[number];
 type PokerTable = Awaited<ReturnType<typeof getTables>>[number];
 
+const SEAT_COUNT_MIN = 2;
+const SEAT_COUNT_MAX = 20;
+const SEAT_COUNT_ERROR = `席数は${SEAT_COUNT_MIN}〜${SEAT_COUNT_MAX}の整数で入力してください`;
+const RATE_AMOUNT_ERROR = "金額は1以上の整数で入力してください";
+
+// 数値入力は文字列のまま持つ。数値 state だと空欄が 0 に戻り、打ち直すと先頭に 0 が残る。
+function parseWholeNumber(value: string): number | null {
+  const trimmed = value.trim();
+  return /^\d+$/.test(trimmed) ? Number(trimmed) : null;
+}
+
+function parseSeatCount(value: string): number | null {
+  const seatCount = parseWholeNumber(value);
+  return seatCount !== null && seatCount >= SEAT_COUNT_MIN && seatCount <= SEAT_COUNT_MAX ? seatCount : null;
+}
+
+function parseRateAmount(value: string): number | null {
+  const amount = parseWholeNumber(value);
+  return amount !== null && amount > 0 && Number.isSafeInteger(amount) ? amount : null;
+}
+
 export default function ShopTablesPage() {
   const { state } = useMockStore();
   const [rooms, setRooms] = useState<Room[]>([]);
@@ -49,7 +70,7 @@ export default function ShopTablesPage() {
   const [archiveTarget, setArchiveTarget] = useState<PokerTable | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<PokerTable | null>(null);
   const [restoreTarget, setRestoreTarget] = useState<PokerTable | null>(null);
-  const [form, setForm] = useState({ name: "", seatCount: 9, rateLabels: [] as string[], rateInput: "" });
+  const [form, setForm] = useState({ name: "", seatCount: "9", rateLabels: [] as string[], rateInput: "" });
 
   // レート用ステート
   const [createRateOpen, setCreateRateOpen] = useState(false);
@@ -57,7 +78,7 @@ export default function ShopTablesPage() {
   const [archiveRateTarget, setArchiveRateTarget] = useState<RateOption | null>(null);
   const [rateForm, setRateForm] = useState({
     label: "",
-    amountMinor: 200,
+    amountMinor: "200",
     currencyCode: "PHP" as RateCurrencyCode,
   });
 
@@ -153,12 +174,12 @@ export default function ShopTablesPage() {
 
   // テーブル操作関数
   function openCreate() {
-    setForm({ name: "", seatCount: 9, rateLabels: [], rateInput: "" });
+    setForm({ name: "", seatCount: "9", rateLabels: [], rateInput: "" });
     setCreateOpen(true);
   }
 
   function openCreateRate() {
-    setRateForm({ label: "", amountMinor: 200, currencyCode: defaultRateCurrency });
+    setRateForm({ label: "", amountMinor: "200", currencyCode: defaultRateCurrency });
     setCreateRateOpen(true);
   }
 
@@ -172,6 +193,14 @@ export default function ShopTablesPage() {
     setForm(f => ({ ...f, rateLabels: [...f.rateLabels, label], rateInput: "" }));
   }
 
+  // 「確定」を押し忘れた入力中のレートも、保存時に確定済みとして扱う。
+  function rateLabelsWithPending() {
+    const pending = form.rateInput.trim();
+    return pending && !form.rateLabels.includes(pending)
+      ? [...form.rateLabels, pending]
+      : form.rateLabels;
+  }
+
   function removeRateLabel(index: number) {
     setForm(f => ({ ...f, rateLabels: f.rateLabels.filter((_, i) => i !== index) }));
   }
@@ -182,21 +211,23 @@ export default function ShopTablesPage() {
       toast("テーブル名を入力してください", "warning");
       return;
     }
-    if (form.seatCount < 2 || form.seatCount > 20) {
-      toast("席数は2〜20の範囲で指定してください", "warning");
+    const seatCount = parseSeatCount(form.seatCount);
+    if (seatCount === null) {
+      toast(SEAT_COUNT_ERROR, "warning");
       return;
     }
-    if (form.rateLabels.length === 0) {
-      toast("レートを追加してください", "warning");
+    const rateLabels = rateLabelsWithPending();
+    if (rateLabels.length === 0) {
+      toast("レートを入力してください", "warning");
       return;
     }
     const maxOrder = tables.reduce((m, t) => Math.max(m, t.sortOrder), 0);
     const result = await createTableWithRateLabel({
       roomId,
       name,
-      seatCount: form.seatCount,
+      seatCount,
       sortOrder: maxOrder + 1,
-      rateLabels: form.rateLabels,
+      rateLabels,
       currencyCode: defaultRateCurrency,
     });
     if (result.success) {
@@ -211,7 +242,7 @@ export default function ShopTablesPage() {
   function openEdit(t: PokerTable) {
     setEditTarget(t);
     const existingLabels = (t as any).rateOptions?.map((r: RateOption) => r.label) ?? (t.rateOption ? [t.rateOption.label] : []);
-    setForm({ name: t.name, seatCount: t.seatCount, rateLabels: existingLabels, rateInput: "" });
+    setForm({ name: t.name, seatCount: String(t.seatCount), rateLabels: existingLabels, rateInput: "" });
   }
 
   async function submitEdit() {
@@ -221,18 +252,20 @@ export default function ShopTablesPage() {
       toast("テーブル名を入力してください", "warning");
       return;
     }
-    if (form.seatCount < 2 || form.seatCount > 20) {
-      toast("席数は2〜20の範囲で指定してください", "warning");
+    const seatCount = parseSeatCount(form.seatCount);
+    if (seatCount === null) {
+      toast(SEAT_COUNT_ERROR, "warning");
       return;
     }
-    if (form.rateLabels.length === 0) {
-      toast("レートを追加してください", "warning");
+    const rateLabels = rateLabelsWithPending();
+    if (rateLabels.length === 0) {
+      toast("レートを入力してください", "warning");
       return;
     }
     const result = await updateTableWithRateLabel(editTarget.id, roomId, {
       name,
-      seatCount: form.seatCount,
-      rateLabels: form.rateLabels,
+      seatCount,
+      rateLabels,
       currencyCode: defaultRateCurrency,
     });
     if (result.success) {
@@ -289,15 +322,16 @@ export default function ShopTablesPage() {
       toast("レート名を入力してください", "warning");
       return;
     }
-    if (rateForm.amountMinor <= 0) {
-      toast("金額を入力してください", "warning");
+    const amountMinor = parseRateAmount(rateForm.amountMinor);
+    if (amountMinor === null) {
+      toast(RATE_AMOUNT_ERROR, "warning");
       return;
     }
     const maxOrder = rateOptions.reduce((m, r) => Math.max(m, r.sortOrder), 0);
     const result = await createRateOption({
       roomId,
       label,
-      amountMinor: rateForm.amountMinor,
+      amountMinor,
       currencyCode: rateForm.currencyCode,
       sortOrder: maxOrder + 1,
     });
@@ -325,7 +359,7 @@ export default function ShopTablesPage() {
   function openEditRate(rate: RateOption) {
     setRateForm({
       label: rate.label,
-      amountMinor: rate.amountMinor,
+      amountMinor: String(rate.amountMinor),
       currencyCode: isRateCurrencyCode(rate.currencyCode) ? rate.currencyCode : defaultRateCurrency,
     });
     setEditRateTarget(rate);
@@ -334,13 +368,18 @@ export default function ShopTablesPage() {
   async function submitEditRate() {
     if (!editRateTarget) return;
     const label = rateForm.label.trim();
-    if (!label || rateForm.amountMinor <= 0) {
-      toast("レート表示名と金額を入力してください", "warning");
+    if (!label) {
+      toast("レート表示名を入力してください", "warning");
+      return;
+    }
+    const amountMinor = parseRateAmount(rateForm.amountMinor);
+    if (amountMinor === null) {
+      toast(RATE_AMOUNT_ERROR, "warning");
       return;
     }
     const result = await updateRateOption(editRateTarget.id, roomId, {
       label,
-      amountMinor: rateForm.amountMinor,
+      amountMinor,
       currencyCode: rateForm.currencyCode,
     });
     if (result.success) {
@@ -562,10 +601,12 @@ export default function ShopTablesPage() {
           <FieldLabel required>席数</FieldLabel>
           <Input
             type="number"
-            min={2}
-            max={20}
+            min={SEAT_COUNT_MIN}
+            max={SEAT_COUNT_MAX}
+            step={1}
+            inputMode="numeric"
             value={form.seatCount}
-            onChange={(e) => setForm((f) => ({ ...f, seatCount: Number(e.target.value) }))}
+            onChange={(e) => setForm((f) => ({ ...f, seatCount: e.target.value }))}
           />
         </FormRow>
         <FormRow>
@@ -578,8 +619,9 @@ export default function ShopTablesPage() {
               placeholder="例: 1/2 NL"
               className="flex-1"
             />
-            <Button type="button" variant="ghost" onClick={addRateLabel}>追加</Button>
+            <Button type="button" variant="ghost" onClick={addRateLabel}>レートを確定</Button>
           </div>
+          <FieldHelp>入力して「レートを確定」を押すと下に並びます。入力中のレートは保存時にも自動で確定します</FieldHelp>
           {form.rateLabels.length > 0 && (
             <div className="flex flex-wrap gap-1.5 mt-2">
               {form.rateLabels.map((label, i) => (
@@ -616,10 +658,12 @@ export default function ShopTablesPage() {
           <FieldLabel required>席数</FieldLabel>
           <Input
             type="number"
-            min={2}
-            max={20}
+            min={SEAT_COUNT_MIN}
+            max={SEAT_COUNT_MAX}
+            step={1}
+            inputMode="numeric"
             value={form.seatCount}
-            onChange={(e) => setForm((f) => ({ ...f, seatCount: Number(e.target.value) }))}
+            onChange={(e) => setForm((f) => ({ ...f, seatCount: e.target.value }))}
           />
         </FormRow>
         <FormRow>
@@ -632,8 +676,9 @@ export default function ShopTablesPage() {
               placeholder="例: 1/2 NL"
               className="flex-1"
             />
-            <Button type="button" variant="ghost" onClick={addRateLabel}>追加</Button>
+            <Button type="button" variant="ghost" onClick={addRateLabel}>レートを確定</Button>
           </div>
+          <FieldHelp>入力して「レートを確定」を押すと下に並びます。入力中のレートは保存時にも自動で確定します</FieldHelp>
           {form.rateLabels.length > 0 && (
             <div className="flex flex-wrap gap-1.5 mt-2">
               {form.rateLabels.map((label, i) => (
@@ -671,8 +716,11 @@ export default function ShopTablesPage() {
           <FieldLabel required>最小通貨単位（金額）</FieldLabel>
           <Input
             type="number"
+            min={1}
+            step={1}
+            inputMode="numeric"
             value={rateForm.amountMinor}
-            onChange={(e) => setRateForm((rf) => ({ ...rf, amountMinor: Number(e.target.value) }))}
+            onChange={(e) => setRateForm((rf) => ({ ...rf, amountMinor: e.target.value }))}
           />
         </FormRow>
         <FormRow>
@@ -720,8 +768,11 @@ export default function ShopTablesPage() {
           <FieldLabel required>最小通貨単位（金額）</FieldLabel>
           <Input
             type="number"
+            min={1}
+            step={1}
+            inputMode="numeric"
             value={rateForm.amountMinor}
-            onChange={(e) => setRateForm((rf) => ({ ...rf, amountMinor: Number(e.target.value) }))}
+            onChange={(e) => setRateForm((rf) => ({ ...rf, amountMinor: e.target.value }))}
           />
         </FormRow>
         <FormRow>

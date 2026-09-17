@@ -2496,4 +2496,10 @@ export const UI_TRANSLATION_OVERRIDES: readonly UiTranslationEntry[] = [
   entry("決済履歴がある商品は削除できません。公開停止してください", "Products with payment history cannot be deleted. Unpublish them instead.", "有结算记录的商品无法删除，请改为下架。", "有結帳記錄的商品無法刪除，請改為下架。", "결제 이력이 있는 상품은 삭제할 수 없습니다. 공개 중지하세요."),
   entry("商品が見つからないか、削除権限がありません", "Product not found, or you do not have permission to delete it", "未找到商品，或没有删除权限", "找不到商品，或沒有刪除權限", "상품을 찾을 수 없거나 삭제 권한이 없습니다"),
   entry("商品の削除に失敗しました", "Failed to delete the product", "删除商品失败", "刪除商品失敗", "상품 삭제에 실패했습니다"),
+  entry("レートを確定", "Confirm Rate", "确认盲注级别", "確認盲注級別", "블라인드 레벨 확정"),
+  entry("入力して「レートを確定」を押すと下に並びます。入力中のレートは保存時にも自動で確定します", "Enter a rate and press “Confirm Rate” to add it below. A rate still being typed is also confirmed automatically when you save.", "输入后点击“确认盲注级别”即可添加到下方。保存时也会自动确认正在输入的盲注级别。", "輸入後點擊「確認盲注級別」即可新增至下方。儲存時也會自動確認正在輸入的盲注級別。", "입력 후 ‘블라인드 레벨 확정’을 누르면 아래에 추가됩니다. 입력 중인 블라인드 레벨은 저장할 때도 자동으로 확정됩니다."),
+  entry("席数は2〜20の整数で入力してください", "Enter a whole number of seats from 2 to 20", "座位数请输入2~20的整数", "座位數請輸入2~20的整數", "좌석 수는 2~20의 정수로 입력하세요"),
+  entry("金額は1以上の整数で入力してください", "Enter a whole-number amount of 1 or more", "金额请输入1以上的整数", "金額請輸入1以上的整數", "금액은 1 이상의 정수로 입력하세요"),
+  entry("レート表示名を入力してください", "Enter the rate name", "请输入盲注级别名称", "請輸入盲注級別名稱", "블라인드 레벨 표시명을 입력하세요"),
+  entry("レート（複数追加可）", "Rates (multiple allowed)", "盲注级别（可添加多个）", "盲注級別（可新增多個）", "블라인드 레벨(여러 개 추가 가능)"),
 ];
