@@ -1,8 +1,19 @@
 // /guide（使い方）ページの掲載内容。
-// 画面キャプチャは public/guide/*.webp（実機の画面をそのまま縮小したもの）。
+//
+// 画像は public/guide/<id>-m.webp（スマホ 720x1611）と <id>-d.webp（PC 1280x860）の対。
+// 実機の画面をそのまま撮ったもので、ページ側の表示切替はこの対を前提にしている。
 // 文言は実際のUI表記に合わせること。ここを直せばページ全体に反映される。
 
-export type Shot = { src: string; alt: string; caption: string };
+export type Role = "all" | "player" | "shop" | "admin";
+
+/** 1画面ぶんの説明。id は public/guide/<id>-m.webp / -d.webp に対応する。 */
+export type ScreenDoc = {
+  id: string;
+  title: string;
+  path: string;
+  summary: string;
+  points: string[];
+};
 
 export type Step = {
   no: string;
@@ -10,16 +21,12 @@ export type Step = {
   body: string;
   fields?: string[];
   paths?: string[];
-  shot: Shot;
+  shotId: string;
+  shotCaption: string;
 };
 
-export type ScreenRow = {
-  role: "all" | "player" | "shop" | "admin";
-  roleLabel: string;
-  screen: string;
-  path: string;
-  use: string;
-};
+export const MOBILE_SIZE = { w: 720, h: 1611 };
+export const DESKTOP_SIZE = { w: 1280, h: 860 };
 
 export const DEMO_ACCOUNTS = [
   { role: "admin" as const, roleLabel: "管理者", email: "admin@p.test", password: "admin1234" },
@@ -59,8 +66,8 @@ export const ROLES = [
     en: "Admin",
     ja: "管理者",
     items: [
-      "特典申込の承認",
-      "ポイント付与の承認",
+      "特典申込・本人確認の承認",
+      "ポイント付与・稼働時間修正の承認",
       "店舗・テーブル・レート管理",
       "換算レート・キャンペーン設計",
       "記事・広告のCMS",
@@ -69,6 +76,10 @@ export const ROLES = [
   },
 ];
 
+// ---------------------------------------------------------------------------
+// プレイヤーの基本フロー
+// ---------------------------------------------------------------------------
+
 export const PLAYER_STEPS: Step[] = [
   {
     no: "01",
@@ -76,7 +87,8 @@ export const PLAYER_STEPS: Step[] = [
     body: "メールアドレスとパスワードを登録します。管理者の承認は不要で、メール認証が終わればすぐログインできます。",
     fields: ["本名（アルファベット大文字・パスポートと同一）", "スクリーンネーム", "メール", "パスワード"],
     paths: ["/signup"],
-    shot: { src: "/guide/signup.webp", alt: "新規登録画面", caption: "新規登録（①仮登録）" },
+    shotId: "signup",
+    shotCaption: "新規登録（①仮登録）",
   },
   {
     no: "02",
@@ -84,22 +96,16 @@ export const PLAYER_STEPS: Step[] = [
     body: "書類をアップロードして申し込みます。管理者が承認すると、対象地域の店舗へ一斉にリクエストが飛びます。そこで受け入れOKを出した店舗だけが、あとの稼働開始画面に選択肢として出てきます。",
     fields: ["パスポート顔写真", "フライトチケット画像", "訪問予定日", "対象の国・地域"],
     paths: ["/player/profile"],
-    shot: {
-      src: "/guide/player-profile.webp",
-      alt: "マイページ。3段階の登録状況が表示されている",
-      caption: "マイページ（②申込・③カード登録）",
-    },
+    shotId: "player-profile",
+    shotCaption: "マイページ（②申込・③カード登録）",
   },
   {
     no: "03",
-    title: "プレイヤーズカード番号を登録する",
-    body: "現地の店舗で発行されたカードの番号を入力します。本人・現地スタッフ・運営のいずれでも入力／編集できるので、現地で代行してもらっても構いません。着席前に済ませます。",
+    title: "本人確認とプレイヤーズカード番号",
+    body: "登録情報の画面で、本人確認（パスポート顔写真ページ＋セルフィー）の提出と、現地で発行されたプレイヤーズカード番号の登録をします。カード番号は本人・現地スタッフ・運営のいずれでも入力／編集できるので、現地で代行してもらっても構いません。着席前に済ませます。",
     paths: ["/player/profile/registration"],
-    shot: {
-      src: "/guide/player-home.webp",
-      alt: "プレイヤーのホーム画面。次の行動と残高が並ぶ",
-      caption: "ホーム。次にやることが上に出る",
-    },
+    shotId: "player-profile-registration",
+    shotCaption: "登録情報。KYCとカード番号をここで",
   },
   {
     no: "04",
@@ -107,55 +113,40 @@ export const PLAYER_STEPS: Step[] = [
     body: "「この期間、この時間帯なら打てる」を登録します。日付の範囲は複数まとめて登録できます。承認済みの店舗にだけ共有されます。",
     fields: ["午前", "午後", "夕方", "夜"],
     paths: ["/player/availability"],
-    shot: {
-      src: "/guide/player-availability.webp",
-      alt: "稼働可能日の登録画面。カレンダーと時間帯の選択",
-      caption: "稼働可能日（予定）の登録",
-    },
+    shotId: "player-availability",
+    shotCaption: "稼働可能日（予定）の登録",
   },
   {
     no: "05",
     title: "稼働を開始する",
     body: "上から順に 特典 → 訪問国 → ポーカールーム → テーブル → レート → 席番号 を選ぶだけです。すべてマスタからの選択式で、キーボード入力は一切ありません。レートは店舗が登録した選択肢から選びます。1日に何回でも開始できますが、同時に進行できる稼働は1つだけです。",
     paths: ["/player/session/start"],
-    shot: {
-      src: "/guide/player-session-start.webp",
-      alt: "稼働開始画面。特典・訪問国・ルーム・テーブル・レート・席番号の選択欄が縦に並ぶ",
-      caption: "稼働開始。全項目が選択式",
-    },
+    shotId: "player-session-start",
+    shotCaption: "稼働開始。全項目が選択式",
   },
   {
     no: "06",
     title: "稼働中の操作",
     body: "経過時間のタイマーが動きます。ここから休憩・復帰・席移動・テーブル移動・終了を記録します。テーブル移動ではレートも一緒に切り替わります。休憩時間は稼働時間から差し引かれます。稼働中はどの画面にいても、画面下部に稼働バー（経過時間・店舗・席番号）が出ます。",
     paths: ["/player/session/active"],
-    shot: {
-      src: "/guide/player-session-active.webp",
-      alt: "稼働中画面。経過タイマーと休憩・移動・終了の操作ボタン",
-      caption: "稼働中。タイマーと各種操作",
-    },
+    shotId: "player-session-active",
+    shotCaption: "稼働中。タイマーと各種操作",
   },
   {
     no: "07",
     title: "ポイントを確認する",
     body: "合計残高・有効期限・通常ポイント・特典ポイント・履歴が並びます。稼働終了直後は「承認待ち」に入り、店舗か管理者の承認後に残高へ反映されます。",
     paths: ["/player/points"],
-    shot: {
-      src: "/guide/player-points.webp",
-      alt: "ポイント画面。合計残高と通常・特典の内訳",
-      caption: "残高・有効期限・種別ごとの内訳",
-    },
+    shotId: "player-points",
+    shotCaption: "残高・有効期限・種別ごとの内訳",
   },
   {
     no: "08",
     title: "ポイントで支払う",
     body: "店舗で宿泊や食事を受け取るときに、決済用のQRコード（または8桁の受付コード）を表示してスタッフに見せます。残高と有効期限のカウントダウンが同じ画面に出ます。",
     paths: ["/player/pay"],
-    shot: {
-      src: "/guide/player-pay.webp",
-      alt: "ポイント支払い画面。残高、QRコード、8桁の受付コードと残り時間",
-      caption: "QR＋8桁コード＋残り時間",
-    },
+    shotId: "player-pay",
+    shotCaption: "QR＋8桁コード＋残り時間",
   },
 ];
 
@@ -192,95 +183,592 @@ export const POINT_TYPES = [
   },
 ];
 
-export const SHOP_SHOTS: Shot[] = [
+// ---------------------------------------------------------------------------
+// 画面カタログ（役割別）
+// ---------------------------------------------------------------------------
+
+export const PLAYER_SCREENS: ScreenDoc[] = [
   {
-    src: "/guide/shop-point-approvals.webp",
-    alt: "店舗のポイント承認画面",
-    caption: "ポイント承認｜自店舗の稼働で発生した承認待ちを、承認または却下します。",
+    id: "player-home",
+    title: "ホーム",
+    path: "/player/home",
+    summary: "ログイン後の最初の画面。いま何をすればいいかが一番上に出ます。",
+    points: [
+      "「予定を確認する」「稼働を開始する」の2ボタンが先頭。稼働中はボタンが稼働画面への導線に変わります。",
+      "次回予定・今月の稼働・保有ポイントの3つをカードで表示。",
+      "注目ニュース、現在募集中の案件（特典）、最近の稼働が下に続きます。",
+      "最下部に「よくある質問・お問い合わせ・各種ガイド・利用規約」のサポート導線。",
+    ],
   },
   {
-    src: "/guide/shop-sessions.webp",
-    alt: "店舗の稼働履歴一覧",
-    caption: "稼働履歴・ログ編集｜タイムラインを表示。時刻やレートの修正、終了忘れの強制終了ができます。",
+    id: "player-availability",
+    title: "稼働可能日（予定）",
+    path: "/player/availability",
+    summary: "「この期間なら打てる」を事前に登録し、承認済みの店舗に共有します。",
+    points: [
+      "日付の範囲で登録し、午前 / 午後 / 夕方 / 夜の時間帯区分を選びます。",
+      "複数の期間をまとめて登録できます。",
+      "登録した予定は、特典申込を承認した店舗だけが見られます。",
+    ],
   },
   {
-    src: "/guide/shop-billing.webp",
-    alt: "店舗の支払金額画面",
-    caption: "支払金額｜運営に支払う金額をプレイヤー別と合計で確認。期間で絞り込めます。",
+    id: "player-session",
+    title: "稼働一覧",
+    path: "/player/session",
+    summary: "進行中の稼働と、これまでの稼働履歴が並びます。",
+    points: [
+      "稼働中は上部に現在のセッション（店舗名）が出て、「稼働画面へ」で操作画面に移動します。",
+      "稼働していないときは「新しい稼働を開始」から開始画面へ。",
+      "過去の稼働は店舗・日時・稼働時間つきでリスト表示されます。",
+    ],
+  },
+  {
+    id: "player-session-start",
+    title: "稼働開始",
+    path: "/player/session/start",
+    summary: "着席時に、どこで何を打つかを選択だけで登録します。",
+    points: [
+      "適用する特典 → 訪問国 → ポーカールーム → テーブル → レート → 席番号 の順に選びます。",
+      "すべて店舗マスタからの選択式。キーボード入力は不要です。",
+      "表示されるのは、特典申込を受け入れた店舗だけです。",
+      "同時に進行できる稼働は1つ。すでに稼働中の場合は稼働画面へ自動で移動します。",
+    ],
+  },
+  {
+    id: "player-session-active",
+    title: "稼働中",
+    path: "/player/session/active",
+    summary: "プレイ中の操作をすべてここから記録します。",
+    points: [
+      "経過時間のタイマーが動き続けます。",
+      "休憩 / 復帰 / 席移動 / テーブル移動 / 終了 を記録。すべてタイムスタンプ付きで残ります。",
+      "テーブル移動では移動先のテーブル・レート・席を選び直します。",
+      "休憩していた時間は、稼働時間から自動的に差し引かれます。",
+    ],
+  },
+  {
+    id: "player-points",
+    title: "ポイント",
+    path: "/player/points",
+    summary: "残高と内訳、有効期限、付与履歴を確認します。",
+    points: [
+      "合計残高と有効期限（最終付与日から1年）を先頭に表示。",
+      "「通常」＝稼働時間やボーナスで獲得したポイント、「特典」＝条件達成後に確定する特典ポイント、と分けて表示されます。",
+      "承認待ちのポイントもここに出ます。店舗か管理者の承認後に残高へ加算されます。",
+      "「QRでポイントを使う」ボタンから支払い画面へ直行できます。",
+    ],
+  },
+  {
+    id: "player-pay",
+    title: "ポイント支払い",
+    path: "/player/pay",
+    summary: "会計時にスタッフへ見せる画面です。",
+    points: [
+      "利用可能残高、決済用QRコード、8桁の受付コード、残り時間が1画面に収まります。",
+      "QR・受付コードは発行から3分で失効。「QRと受付コードを更新」で作り直せます。",
+      "一度決済に使ったコードは再利用できません。",
+      "カメラが使えない店舗端末では、8桁コードを読み上げれば同じ決済ができます。",
+    ],
+  },
+  {
+    id: "player-profile",
+    title: "マイページ",
+    path: "/player/profile",
+    summary: "3段階の登録状況と、特典申込の進み具合を確認します。",
+    points: [
+      "①仮登録情報 / ②特典申込 / ③プレイヤーズカード登録 の状態が段階表示されます。",
+      "特典申込では、パスポート顔写真とフライトチケット画像をアップロードします。",
+      "管理者承認 → 店舗承認 の進行状況がここで見えます。",
+    ],
+  },
+  {
+    id: "player-profile-registration",
+    title: "登録情報",
+    path: "/player/profile/registration",
+    summary: "本人情報・本人確認（KYC）・パスワード・カード番号をまとめて管理します。",
+    points: [
+      "仮登録情報（生年月日・スクリーンネーム・メール・電話番号）の編集。",
+      "本人確認（KYC）：パスポート顔写真ページと本人写真（セルフィー）を提出します。",
+      "利用登録：現地で受け取ったプレイヤーズカード番号を入力します。",
+      "パスワード変更もこの画面から行えます。",
+    ],
+  },
+  {
+    id: "player-profile-password",
+    title: "パスワード変更",
+    path: "/player/profile/change-password",
+    summary: "メール認証を挟んでパスワードを変更します。",
+    points: [
+      "対象アカウントのメールアドレスを入力し、認証メールを送信します。",
+      "メール内のリンクから変更を確定する流れなので、第三者による勝手な変更を防げます。",
+    ],
+  },
+  {
+    id: "player-room",
+    title: "店舗ページ",
+    path: "/player/rooms/[id]",
+    summary: "店舗ごとの詳細と、その店舗で使える特典を見る画面です。",
+    points: [
+      "店舗名と基本情報を表示します。",
+      "「この店舗で参加できる特典」に、その店舗が対象になっているプロモーションが並びます。",
+    ],
   },
 ];
 
-export const ADMIN_OPS_SHOTS: Shot[] = [
+export const SHOP_SCREENS: ScreenDoc[] = [
   {
-    src: "/guide/admin-dashboard.webp",
-    alt: "管理者ダッシュボード。承認キューと本日の稼働",
-    caption: "ダッシュボード｜承認キュー（特典・ポイント・稼働時間修正）と、本日の稼働・ポイントの動き。",
+    id: "shop-dashboard",
+    title: "席マップ（フロア管理）",
+    path: "/shop/dashboard",
+    summary: "店舗スタッフのメイン画面。卓と席の状態をひと目で把握し、その場で操作します。",
+    points: [
+      "上部に「稼働中 / 休憩中 / 空席」の人数サマリ。",
+      "卓タブを切り替えると、その卓の席が実際の並び（円卓）で表示され、席に在席者の頭文字が入ります。",
+      "席をタップすると 休憩 / 復帰 / 席移動 / テーブル移動 / 退出 のメニューが開きます。",
+      "「+ 席を追加」「− 席を減らす」で席数をその場で増減できます。",
+      "すでに人が座っている席を選ぼうとすると、衝突として検知されます。",
+    ],
   },
   {
-    src: "/guide/admin-promo-applications.webp",
-    alt: "管理者の特典申請一覧",
-    caption: "特典申請｜書類を確認して承認。承認すると対象国の店舗へ認証リクエストが一斉配信されます。",
+    id: "shop-checkout",
+    title: "QR会計",
+    path: "/shop/checkout",
+    summary: "プレイヤーのポイントで店舗サービスを決済します。",
+    points: [
+      "上部に 読取 → 確認 → 商品 → 決済 → 完了 の5ステップが常時表示されます。",
+      "「カメラを起動」でQRを読み取るか、QRを撮影した画像からも読み取れます。",
+      "カメラが使えない端末では、8桁の受付コード入力に自動で切り替わります。",
+      "確定すると、購入記録・ポイント減算・在庫減算が同時に確定します。",
+    ],
   },
   {
-    src: "/guide/admin-point-approvals.webp",
-    alt: "管理者のポイント付与承認画面",
-    caption: "ポイント付与｜全店舗の承認待ちを横断で処理。店舗側が滞ったときのバックアップにもなります。",
+    id: "shop-sessions",
+    title: "稼働履歴",
+    path: "/shop/sessions",
+    summary: "自店舗で発生した稼働セッションの一覧です。",
+    points: [
+      "進行中・終了済みのセッションを一覧で確認できます。",
+      "各行から詳細画面に入り、ログの修正や強制終了ができます。",
+    ],
+  },
+  {
+    id: "shop-session-detail",
+    title: "セッション詳細・ログ編集",
+    path: "/shop/sessions/[id]",
+    summary: "1件の稼働を開始から終了まで追い、必要なら修正します。",
+    points: [
+      "稼働情報・プレイヤー情報・タイムラインの3ブロック構成。",
+      "タイムラインには開始・休憩・復帰・席移動・テーブル移動が時刻つきで並びます。",
+      "「このセッションのポイント付与情報」と「このプレイヤーの過去のポイント付与履歴」も同じ画面で確認できます。",
+      "終了を押し忘れたセッションは「強制終了」で閉じられます。",
+    ],
+  },
+  {
+    id: "shop-point-approvals",
+    title: "ポイント承認",
+    path: "/shop/point-approvals",
+    summary: "自店舗の稼働で発生した承認待ちポイントを処理します。",
+    points: [
+      "承認するとプレイヤーの残高に反映されます。却下も可能です。",
+      "承認は店舗スタッフか管理者のどちらか一方でOK（両方は不要）。",
+    ],
+  },
+  {
+    id: "shop-billing",
+    title: "支払金額",
+    path: "/shop/billing",
+    summary: "自店舗が運営に支払う金額を確認します。",
+    points: [
+      "プレイヤー別の内訳と合計を、現地通貨（ペソ等）で表示。",
+      "期間で絞り込めるので、締めのタイミングに合わせて集計できます。",
+      "店舗スタッフに円建てポイントは見えません。見えるのは自店舗の支払金額だけです。",
+    ],
+  },
+  {
+    id: "shop-products",
+    title: "商品管理",
+    path: "/shop/products",
+    summary: "QR会計で販売する商品・サービスを登録します。",
+    points: [
+      "宿泊 / 食事 / その他 の区分で登録します。",
+      "必要ポイントと、必要であれば在庫数を設定できます。",
+      "ここで登録した商品が、QR会計の「商品」ステップに並びます。",
+    ],
+  },
+  {
+    id: "shop-players",
+    title: "プレイヤー",
+    path: "/shop/players",
+    summary: "自店舗に関係するプレイヤーを検索・確認します。",
+    points: [
+      "スクリーンネーム・実名（アルファベット）・プレイヤーズカード・稼働予定・登録ステージ・最終活動を一覧表示。",
+      "プレイヤーズカード番号はこの画面からも保存できるので、現地で代行入力できます。",
+      "「詳細を見る」で個別の情報に入れます。",
+    ],
+  },
+  {
+    id: "shop-promo-approvals",
+    title: "特典来店予定（プロモ認証）",
+    path: "/shop/promo-approvals",
+    summary: "管理者が承認した特典申込を、自店舗で受け入れるか判断します。",
+    points: [
+      "プレイヤー・会員限定特典・訪問予定・提出書類・管理者承認日時が並びます。",
+      "提出書類はパスポート・航空券をその場で開いて確認できます。",
+      "ここで承認した店舗だけが、プレイヤーの稼働開始画面に選択肢として出ます。",
+    ],
+  },
+  {
+    id: "shop-tables",
+    title: "テーブル・レートマスタ",
+    path: "/shop/tables",
+    summary: "自店舗の卓とレートの選択肢を管理します。",
+    points: [
+      "テーブルとレートのタブに分かれています。",
+      "テーブルは表示順・名前・席数・レート・状態を設定し、追加/編集/無効化ができます。",
+      "ここで登録したレートが、プレイヤーの稼働開始画面の選択肢になります。",
+    ],
+  },
+  {
+    id: "shop-more",
+    title: "その他",
+    path: "/shop/more",
+    summary: "ボトムタブに入りきらない画面への入口です。",
+    points: [
+      "プレイヤー / ポイント承認 / 商品管理 / 支払金額 / テーブルマスタ の5項目。",
+      "ログアウトもこの画面から行います。",
+    ],
   },
 ];
 
-export const ADMIN_MASTER_SHOTS: Shot[] = [
+export const ADMIN_GROUPS: { label: string; screens: ScreenDoc[] }[] = [
   {
-    src: "/guide/admin-rooms.webp",
-    alt: "管理者の国・ルーム管理画面",
-    caption: "国・ルーム｜国の下に店舗をぶら下げる親子構造で管理します。テーブルとレートは別画面。",
+    label: "承認 — 日々さわる画面",
+    screens: [
+      {
+        id: "admin-dashboard",
+        title: "ダッシュボード",
+        path: "/admin/dashboard",
+        summary: "未処理の承認と、本日の動きをまとめて確認します。",
+        points: [
+          "承認キューに「プロモ承認待ち」「ポイント承認待ち」「稼働時間修正待ち」の件数が出ます。",
+          "各行の「一覧を見る →」からそれぞれの処理画面へ。",
+          "「本日の稼働」で、稼働中の人数・本日付与予定ポイント・本日のポイント利用が見られます。",
+          "上部の「稼動の強制終了」から、終了忘れのセッション処理にすぐ入れます。",
+        ],
+      },
+      {
+        id: "admin-promo-applications",
+        title: "特典申請",
+        path: "/admin/promo-applications",
+        summary: "プレイヤーからの特典（プロモ）申込を審査します。",
+        points: [
+          "パスポート顔写真とフライトチケット画像を確認して承認/却下します。",
+          "承認すると、対象国の店舗すべてに認証リクエストが自動で一斉配信されます。",
+          "却下の場合は理由を残せます。",
+        ],
+      },
+      {
+        id: "admin-point-approvals",
+        title: "ポイント付与",
+        path: "/admin/point-approvals",
+        summary: "全店舗横断で、承認待ちのポイント付与を処理します。",
+        points: [
+          "店舗スタッフの承認が滞ったときのバックアップとして機能します。",
+          "承認するとプレイヤーの残高に即時反映されます。",
+        ],
+      },
+      {
+        id: "admin-session-corrections",
+        title: "稼働時間修正",
+        path: "/admin/session-corrections",
+        summary: "稼働時間の修正申請を審査します。",
+        points: [
+          "プレイヤー・店舗/テーブル・現在の記録・申請内容・稼働時間の差・申請理由が1行で比較できます。",
+          "承認すると稼働時間が書き換わり、ポイント計算にも反映されます。",
+        ],
+      },
+      {
+        id: "admin-kyc",
+        title: "本人確認（KYC）",
+        path: "/admin/kyc-verifications",
+        summary: "提出された本人確認書類を審査します。",
+        points: [
+          "プレイヤー・本名・生年月日・提出書類・申請日時を確認して承認/却下します。",
+          "承認待ち / 承認済 / 却下 / 全件 でフィルタできます。",
+        ],
+      },
+    ],
   },
   {
-    src: "/guide/admin-content.webp",
-    alt: "管理者のコンテンツCMS画面",
-    caption: "コンテンツ｜トップページの記事・プロモ・広告を投稿します。掲載位置やスポンサー名も設定可能。",
+    label: "運用 — 稼働と決済の把握",
+    screens: [
+      {
+        id: "admin-active-sessions",
+        title: "稼働セッション",
+        path: "/admin/active-sessions",
+        summary: "いま稼働中のプレイヤーを全店舗分まとめて見ます。",
+        points: [
+          "プレイヤー・店舗/テーブル・席・レート・状態・開始時刻・経過時間を一覧表示。",
+          "終了を押し忘れたセッションはここから「強制終了」できます。",
+        ],
+      },
+      {
+        id: "admin-point-purchases",
+        title: "ポイント決済履歴",
+        path: "/admin/point-purchases",
+        summary: "全店舗のQR会計の記録を確認します。",
+        points: [
+          "日時・店舗・プレイヤー・商品・利用ポイント・状態を一覧表示。",
+          "トラブル時の照会や、取消（void）の確認もここから行います。",
+        ],
+      },
+      {
+        id: "admin-movements",
+        title: "テーブル移動履歴",
+        path: "/admin/movements",
+        summary: "テーブル移動を横断で追跡します。",
+        points: [
+          "日時・プレイヤー・店舗・移動元（テーブル/レート）・移動先・操作者を記録。",
+          "検索条件で絞り込みができます。レート変更の追跡にも使えます。",
+        ],
+      },
+      {
+        id: "admin-players",
+        title: "プレイヤー管理",
+        path: "/admin/players",
+        summary: "全プレイヤーを横断で検索・閲覧します。",
+        points: [
+          "スクリーンネーム・本名・メールで検索できます。",
+          "利用店舗・保有ポイント・交換履歴・特典参加履歴・最終利用日が一覧で並びます。",
+        ],
+      },
+      {
+        id: "admin-player-detail",
+        title: "プレイヤー詳細",
+        path: "/admin/players/[id]",
+        summary: "1人のプレイヤーのすべてを見て、手動でポイントを付与できます。",
+        points: [
+          "特典参加履歴・稼働時間サマリー（月別／日別・店舗別で切替）・プレイヤーズカード番号・稼働予定・稼働セッションを集約。",
+          "「通常ポイントを付与」から、付与ポイントと付与理由を入力して残高に直接加算できます。",
+          "ポイント決済履歴もこの画面から確認できます。",
+        ],
+      },
+    ],
   },
   {
-    src: "/guide/top.webp",
-    alt: "トップページ。縦スクロールのニュースサイト型",
-    caption: "トップページ｜ログインしていない人にも公開。集客の入口として使う前提の設計です。",
+    label: "マスタ — 初期設定と運用変更",
+    screens: [
+      {
+        id: "admin-rooms",
+        title: "国・ルーム管理",
+        path: "/admin/rooms",
+        summary: "国の下に店舗をぶら下げる親子構造で管理します。",
+        points: [
+          "国タブを切り替えて、その国のポーカールームを追加・編集します。",
+          "ここで登録した国と店舗が、特典申込や稼働開始の選択肢になります。",
+        ],
+      },
+      {
+        id: "admin-tables",
+        title: "テーブル・レート",
+        path: "/admin/tables",
+        summary: "全店舗の卓とレートの選択肢を管理します。",
+        points: [
+          "「対象店舗」を選んでから、その店舗のテーブル／レートを編集します。",
+          "テーブルは表示順・名前・席数・レート・状態を設定します。",
+          "店舗スタッフも自店舗ぶんは同じ操作ができます。",
+        ],
+      },
+      {
+        id: "admin-shop-staffs",
+        title: "店舗アカウント管理",
+        path: "/admin/shop-staffs",
+        summary: "店舗スタッフのログインアカウントを発行・管理します。",
+        points: [
+          "アカウント名・メール・所属ルームを指定して作成します（1店舗専属）。",
+          "初回パスワードを発行し、必要に応じてリセットできます。",
+          "退職時などはアカウントを停止できます。",
+        ],
+      },
+      {
+        id: "admin-admins",
+        title: "管理者アカウント",
+        path: "/admin/admins",
+        summary: "管理者を追加・管理します。",
+        points: [
+          "氏名・メールで管理者を追加します。",
+          "パスワードの再発行、アカウントの削除ができます。",
+        ],
+      },
+      {
+        id: "admin-exchange-rates",
+        title: "換算レート",
+        path: "/admin/exchange-rates",
+        summary: "現地通貨から円建てポイントへの換算レートを設定します。",
+        points: [
+          "国ごとに現行レートを設定し、変更履歴が残ります。",
+          "実勢レートより低めに設定する運用を想定しています。",
+          "店舗→運営は現地通貨、運営→プレイヤーは円建てポイント、という二層構造をここで橋渡しします。",
+        ],
+      },
+      {
+        id: "admin-store-products",
+        title: "店舗商品",
+        path: "/admin/store-products",
+        summary: "ポイントで購入できる商品を、全店舗横断で確認・調整します。",
+        points: [
+          "店舗ごとにグループ化して表示されます（宿泊・食事・送迎など）。",
+          "各店舗が登録した商品を運営側から確認できます。",
+        ],
+      },
+    ],
+  },
+  {
+    label: "コンテンツ — 集客まわり",
+    screens: [
+      {
+        id: "admin-content",
+        title: "コンテンツ",
+        path: "/admin/content",
+        summary: "トップページに載せる記事・ニュースを投稿します。",
+        points: [
+          "管理画面から直接、記事の作成・編集・公開ができます。",
+          "掲載した記事はトップページや「最新ニュース」に並びます。",
+        ],
+      },
+      {
+        id: "admin-promotions",
+        title: "プロモ・広告",
+        path: "/admin/promotions",
+        summary: "会員限定特典と他社広告を同じCMSで管理します。",
+        points: [
+          "種別（会員限定特典 / 広告）、配置、スポンサー名、表示期間を設定します。",
+          "「全件 / 会員限定特典 / 広告」でフィルタでき、表示順も変更できます。",
+          "ここで作った特典が、プレイヤーの申込対象になります。",
+        ],
+      },
+      {
+        id: "admin-tournaments",
+        title: "大会情報",
+        path: "/admin/tournaments",
+        summary: "海外の大型トーナメント情報を掲載します。",
+        points: [
+          "大会名・開催地・会場・開催期間・Main Event・保証賞金を登録します。",
+          "掲載した情報は公開ページの「注目の海外大会」に並びます。",
+        ],
+      },
+      {
+        id: "admin-campaigns",
+        title: "キャンペーン / ポイントルール",
+        path: "/admin/campaigns",
+        summary: "ポイントの計算ルールをキャンペーン単位で設計します。",
+        points: [
+          "キャンペーンを作り、その下にポイントルールを追加する2階層です。",
+          "ルールにはタイプ（継続付与型 / 達成報酬型）・対象店舗・対象レート・パラメータを設定します。",
+          "継続付与型は稼働時間に比例、達成報酬型は通算時間の閾値達成でボーナス、という考え方です。",
+        ],
+      },
+      {
+        id: "admin-more",
+        title: "その他",
+        path: "/admin/more",
+        summary: "サイドメニューに入りきらない管理画面への入口です。",
+        points: [
+          "ポイント決済履歴 / プレイヤー管理 / 国・ルーム管理 / 店舗アカウント管理 / 管理者アカウント / 換算レート を集約。",
+          "ログアウトもこの画面から行います。",
+        ],
+      },
+    ],
   },
 ];
 
-export const SCREEN_ROWS: ScreenRow[] = [
-  { role: "all", roleLabel: "全員", screen: "トップページ", path: "/", use: "記事・プロモ・広告" },
-  { role: "all", roleLabel: "全員", screen: "ログイン", path: "/login", use: "全ロール共通。役割は自動判別" },
-  { role: "all", roleLabel: "全員", screen: "新規登録", path: "/signup", use: "①仮登録" },
-  { role: "player", roleLabel: "プレイヤー", screen: "ホーム", path: "/player/home", use: "次の行動・残高・募集中の案件" },
-  { role: "player", roleLabel: "プレイヤー", screen: "マイページ", path: "/player/profile", use: "②特典申込・③カード登録" },
-  { role: "player", roleLabel: "プレイヤー", screen: "稼働可能日", path: "/player/availability", use: "日程と時間帯の登録" },
-  { role: "player", roleLabel: "プレイヤー", screen: "稼働", path: "/player/session", use: "進行中の稼働と履歴" },
-  { role: "player", roleLabel: "プレイヤー", screen: "稼働開始", path: "/player/session/start", use: "特典・国・ルーム・卓・レート・席" },
-  { role: "player", roleLabel: "プレイヤー", screen: "ポイント", path: "/player/points", use: "残高・内訳・履歴" },
-  { role: "player", roleLabel: "プレイヤー", screen: "ポイント支払い", path: "/player/pay", use: "決済QR・8桁受付コード" },
-  { role: "shop", roleLabel: "店舗", screen: "QR会計", path: "/shop/checkout", use: "読取から決済確定まで" },
-  { role: "shop", roleLabel: "店舗", screen: "席マップ", path: "/shop/dashboard", use: "卓・席の状態と操作" },
-  { role: "shop", roleLabel: "店舗", screen: "ポイント承認", path: "/shop/point-approvals", use: "自店舗分の承認・却下" },
-  { role: "shop", roleLabel: "店舗", screen: "稼働履歴", path: "/shop/sessions", use: "ログ編集・強制終了" },
-  { role: "shop", roleLabel: "店舗", screen: "支払金額", path: "/shop/billing", use: "プレイヤー別と合計" },
-  { role: "shop", roleLabel: "店舗", screen: "店舗商品", path: "/shop/products", use: "ポイントで買える商品の登録" },
-  { role: "admin", roleLabel: "管理者", screen: "ダッシュボード", path: "/admin/dashboard", use: "承認キューと本日の稼働" },
-  { role: "admin", roleLabel: "管理者", screen: "特典申請", path: "/admin/promo-applications", use: "書類確認と承認" },
-  { role: "admin", roleLabel: "管理者", screen: "ポイント付与", path: "/admin/point-approvals", use: "全店舗横断の承認" },
-  { role: "admin", roleLabel: "管理者", screen: "国・ルーム", path: "/admin/rooms", use: "店舗マスタ" },
-  { role: "admin", roleLabel: "管理者", screen: "テーブル・レート", path: "/admin/tables", use: "卓・席数・レートの選択肢" },
-  { role: "admin", roleLabel: "管理者", screen: "換算レート", path: "/admin/exchange-rates", use: "現地通貨→円建て" },
-  { role: "admin", roleLabel: "管理者", screen: "店舗アカウント", path: "/admin/shop-staffs", use: "作成・初期パスワード発行" },
-  { role: "admin", roleLabel: "管理者", screen: "コンテンツ", path: "/admin/content", use: "記事・ニュースCMS" },
+export const PUBLIC_SCREENS: ScreenDoc[] = [
+  {
+    id: "top",
+    title: "トップページ",
+    path: "/",
+    summary: "ログインしていない人にも公開している、集客の入口です。",
+    points: [
+      "ニュースサイト的な縦スクロール構成。記事・会員限定特典・広告が混在して並びます。",
+      "掲載内容はすべて管理画面のCMSから差し替えられます。",
+    ],
+  },
+  {
+    id: "login",
+    title: "ログイン",
+    path: "/login",
+    summary: "3つの役割に共通のログイン画面です。",
+    points: [
+      "入力したIDから役割（プレイヤー / 店舗スタッフ / 管理者）が自動判別されます。",
+      "役割を選ぶ操作はありません。ログイン後はそれぞれのホーム画面に入ります。",
+      "パスワードを忘れた場合の導線もここにあります。",
+    ],
+  },
+  {
+    id: "signup",
+    title: "新規登録",
+    path: "/signup",
+    summary: "プレイヤーの仮登録（①）を行います。",
+    points: [
+      "本名（アルファベット大文字・パスポートと同一）、スクリーンネーム、メール、パスワードを入力。",
+      "管理者の承認は不要。メール認証が終わればすぐログインできます。",
+    ],
+  },
+  {
+    id: "news",
+    title: "最新ニュース",
+    path: "/news",
+    summary: "海外ポーカーの最新ニュース一覧です。",
+    points: ["管理画面のコンテンツCMSから投稿した記事が並びます。"],
+  },
+  {
+    id: "events",
+    title: "大会情報",
+    path: "/events",
+    summary: "注目の海外大会の一覧です。",
+    points: ["管理画面の「大会情報」で登録したトーナメントが掲載されます。"],
+  },
+  {
+    id: "benefits",
+    title: "会員限定特典",
+    path: "/benefits",
+    summary: "現在申し込める特典の一覧です。",
+    points: [
+      "未ログインでも内容を確認できます。",
+      "「会員登録して申し込む →」から、そのまま登録・申込に進めます。",
+    ],
+  },
+  {
+    id: "features",
+    title: "特集",
+    path: "/features",
+    summary: "特集記事の一覧です。",
+    points: ["コンテンツCMSから投稿した特集記事が並びます。"],
+  },
+  {
+    id: "forgot-password",
+    title: "パスワード再設定",
+    path: "/forgot-password",
+    summary: "ログインできなくなったときの再設定画面です。",
+    points: [
+      "メールアドレスを入力すると、再設定用のメールが届きます。",
+      "メール内のリンクから新しいパスワードを設定します。",
+    ],
+  },
 ];
 
 export const FAQ = [
   {
     q: "アプリのインストールは必要ですか？",
-    a: "不要です。スマホでもPCでも、ブラウザからそのまま使えます。画面はスマホでの操作を前提に作られています。",
+    a: "不要です。スマホでもPCでも、ブラウザからそのまま使えます。プレイヤーと店舗の画面はスマホでの操作を前提に、管理画面はPCでも扱いやすい構成になっています。",
+  },
+  {
+    q: "PCからでも全部の操作ができますか？",
+    a: "できます。管理画面はPCだと左にメニューが常時表示され、一覧も広く見えます。プレイヤー・店舗の画面もPCで開けますが、現場で使う前提なのでスマホ幅に最適化されています。",
   },
   {
     q: "稼働の終了を押し忘れたらどうなりますか？",
-    a: "店舗スタッフまたは管理者が強制終了できます。終了後も時刻やレートは編集できるので、実際の稼働時間に合わせて修正できます。",
+    a: "店舗スタッフまたは管理者が強制終了できます。終了後も時刻やレートは編集できるので、実際の稼働時間に合わせて修正できます。プレイヤー側から稼働時間の修正を申請することもできます。",
   },
   {
     q: "休憩の回数や時間に上限はありますか？",
@@ -297,5 +785,9 @@ export const FAQ = [
   {
     q: "ポイントの残高がプレイヤー同士で見えることはありますか？",
     a: "ありません。プレイヤーが見られるのは自分のポイントのみです。店舗スタッフには円建てポイントは見えず、自店舗の支払金額だけが見えます。",
+  },
+  {
+    q: "店舗スタッフは他店舗のデータも見られますか？",
+    a: "見られません。店舗スタッフは1店舗専属で、自店舗のデータのみアクセスできます。全店舗を横断して見られるのは管理者だけです。",
   },
 ];
