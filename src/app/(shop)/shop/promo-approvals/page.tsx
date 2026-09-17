@@ -9,6 +9,7 @@ import { LoadErrorBanner } from "@/components/ui/load-error-banner";
 import { Modal } from "@/components/ui/modal";
 import { DataTable, EmptyRow, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { formatJst, formatJstDate } from "@/lib/time/format";
+import { DateRange } from "@/components/ui/date-range";
 import {
   DocumentPreviewModal,
   DocumentThumbnail,
@@ -132,8 +133,7 @@ export default function ShopPromoApprovalsPage() {
                 </TD>
                 <TD className="text-[12px]">
                   <div>{row.countryName}</div>
-                  <div className="whitespace-nowrap">{formatJstDate(row.visitStartDate)} 〜</div>
-                  <div className="whitespace-nowrap">{formatJstDate(row.visitEndDate)}</div>
+                  <DateRange start={formatJstDate(row.visitStartDate)} end={formatJstDate(row.visitEndDate)} />
                 </TD>
                 <TD>
                   <div className="flex flex-col gap-1 text-[11px] font-bold">

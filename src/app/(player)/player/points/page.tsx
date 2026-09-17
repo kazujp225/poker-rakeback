@@ -8,6 +8,7 @@ import { INK, headingEn, DARK, ACCENT, PINK } from "@/lib/theme";
 import { StatusPill } from "@/components/ui/status-pill";
 import { LineContactCta } from "@/components/line-contact-cta";
 import { LoadErrorBanner } from "@/components/ui/load-error-banner";
+import { formatLedgerNoteForDisplay } from "@/lib/points/ledger-note";
 
 type PointsSummary = NonNullable<Awaited<ReturnType<typeof getPlayerPointsSummary>>>;
 type PointHistory = Awaited<ReturnType<typeof getPointHistory>>;
@@ -389,9 +390,9 @@ export default function PointsPage() {
                           )}
                           <StatusPill status={e.status} />
                         </div>
-                        {e.note && (
+                        {formatLedgerNoteForDisplay(e.note) !== "-" && (
                           <p className="mt-0.5 text-[11px]" style={{ opacity: 0.7 }}>
-                            {e.note}
+                            {formatLedgerNoteForDisplay(e.note)}
                           </p>
                         )}
                         <p

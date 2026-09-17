@@ -25,6 +25,7 @@ import { FieldLabel, FormRow, Textarea } from "@/components/ui/input";
 import { toast } from "@/components/ui/toaster";
 import { DataTable, EmptyRow, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { MAX_BULK_APPROVAL } from "@/lib/points/approval-limits";
+import { formatLedgerNoteForDisplay } from "@/lib/points/ledger-note";
 
 type FilterKey = AdminPointFilter;
 
@@ -446,7 +447,7 @@ export default function AdminPointApprovalsPage() {
                     {e.status === "rejected" && <StatusTag tone="danger">却下</StatusTag>}
                   </TD>
                   <TD className="min-w-[180px] w-[18%] text-[12px]">
-                    {e.note ?? "-"}
+                    {formatLedgerNoteForDisplay(e.note)}
                   </TD>
                   <TD className="min-w-[150px] whitespace-nowrap text-right">
                     {e.status === "pending" ? (

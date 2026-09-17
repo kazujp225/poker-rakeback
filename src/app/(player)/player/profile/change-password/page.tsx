@@ -127,7 +127,8 @@ export default function PlayerChangePasswordPage() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full min-h-12 rounded-full font-black text-[13px] transition-all disabled:opacity-50"
+              data-allow-wrap="true"
+              className="w-full min-h-12 rounded-full px-4 py-2 text-center font-black text-[13px] leading-5 transition-all disabled:opacity-50"
               style={{ background: ACCENT, color: DARK }}
             >
               {loading ? "送信中..." : "認証メールを送信してパスワードを変更"}

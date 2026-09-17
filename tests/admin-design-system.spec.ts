@@ -86,8 +86,11 @@ for (const width of [375, 412]) {
           <main data-admin-main class="admin-console-main"><div class="admin-console-main-inner">content</div></main>
           <nav data-admin-bottom-nav class="admin-console-bottom-nav">
             <div class="admin-console-bottom-nav-grid">
-              <a class="admin-console-bottom-nav-link" href="/admin/dashboard">ダッシュボード</a>
-              <a class="admin-console-bottom-nav-link" href="/admin/point-approvals">ポイント</a>
+              <a class="admin-console-bottom-nav-link" href="/admin/dashboard"><span class="admin-console-bottom-nav-label">ダッシュボード</span></a>
+              <a class="admin-console-bottom-nav-link" href="/admin/promo-applications"><span class="admin-console-bottom-nav-label">特典認証</span></a>
+              <a class="admin-console-bottom-nav-link" href="/admin/point-approvals"><span class="admin-console-bottom-nav-label">ポイント</span></a>
+              <a class="admin-console-bottom-nav-link" href="/admin/content"><span class="admin-console-bottom-nav-label">コンテンツ</span></a>
+              <a class="admin-console-bottom-nav-link" href="/admin/more"><span class="admin-console-bottom-nav-label">その他</span></a>
             </div>
           </nav>
         </div>
@@ -104,9 +107,20 @@ for (const width of [375, 412]) {
         bottomPadding: getComputedStyle(bottomNav).paddingBottom,
         targetHeights: targets.map((target) => target.getBoundingClientRect().height),
         bodyOverflow: document.documentElement.scrollWidth - window.innerWidth,
+        // 下部タブの文字の左右端。長いラベルだけが端に張り付くと左右の余白が偏る。
+        labelEdges: Array.from(bottomNav.querySelectorAll<HTMLElement>(".admin-console-bottom-nav-label")).map((label) => {
+          const range = document.createRange();
+          range.selectNodeContents(label);
+          const rect = range.getBoundingClientRect();
+          return { left: rect.left, right: rect.right };
+        }),
       };
     });
 
+    const firstLabel = layout.labelEdges[0];
+    const lastLabel = layout.labelEdges[layout.labelEdges.length - 1];
+    expect(firstLabel.left).toBeGreaterThanOrEqual(4);
+    expect(Math.abs(firstLabel.left - (width - lastLabel.right))).toBeLessThanOrEqual(8);
     expect(layout.sidebarDisplay).toBe("none");
     expect(layout.bottomDisplay).not.toBe("none");
     expect(layout.bottomPadding).toBeTruthy();

@@ -192,7 +192,7 @@ export function AppFrame({
         </main>
 
         <nav data-admin-bottom-nav className="admin-console-bottom-nav" aria-label="管理者モバイルメニュー">
-          <div className="admin-console-bottom-nav-grid" style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(max-content, 1fr))` }}>
+          <div className="admin-console-bottom-nav-grid">
             {tabs.map((tab) => {
               const active = isRouteActive(pathname, tab.href);
               // labelEn は英語ロケール以外では label と同じ値になる。

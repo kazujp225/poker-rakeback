@@ -45,6 +45,7 @@ type AvailabilityCopy = {
   targetPeriod: (start: string, end: string) => string;
   shopApprovals: (count: number) => string;
   promoPending: string;
+  pendingBadge: string;
   noActivePromo: string;
   newEntryLabel: string;
   formDescription: string;
@@ -105,6 +106,7 @@ export const AVAILABILITY_COPY: Record<Locale, AvailabilityCopy> = {
     targetPeriod: (start, end) => `対象期間: ${start} 〜 ${end}`,
     shopApprovals: (count) => `店舗承認: ${count}件`,
     promoPending: "特典申込は管理者確認中です。承認後、この画面で適用内容を確認できます。",
+    pendingBadge: "確認中",
     noActivePromo: "現在適用中の会員限定特典はありません。特典申込後、承認された内容がここに表示されます。",
     newEntryLabel: "新規登録",
     formDescription: "登録した予定は、店舗側の来店予定確認と会員限定特典管理に使われます。",
@@ -163,6 +165,7 @@ export const AVAILABILITY_COPY: Record<Locale, AvailabilityCopy> = {
     targetPeriod: (start, end) => `Eligible period: ${start} - ${end}`,
     shopApprovals: (count) => `Room approvals: ${count}`,
     promoPending: "Your promotion application is under admin review. Its details will appear here after approval.",
+    pendingBadge: "Under review",
     noActivePromo: "There is no active promotion. Approved details will appear here after you apply for a promotion.",
     newEntryLabel: "NEW ENTRY",
     formDescription: "Rooms use your schedule to confirm planned visits and manage promotions.",
@@ -221,6 +224,7 @@ export const AVAILABILITY_COPY: Record<Locale, AvailabilityCopy> = {
     targetPeriod: (start, end) => `适用期间：${start} 至 ${end}`,
     shopApprovals: (count) => `店铺批准：${count}家`,
     promoPending: "推广申请正在由管理员审核。批准后可在此页面查看适用内容。",
+    pendingBadge: "审核中",
     noActivePromo: "当前没有适用中的推广活动。提交推广申请并获批后，相关内容会显示在这里。",
     newEntryLabel: "新增日程",
     formDescription: "店铺将使用您登记的日程确认到访计划并管理推广活动。",
@@ -279,6 +283,7 @@ export const AVAILABILITY_COPY: Record<Locale, AvailabilityCopy> = {
     targetPeriod: (start, end) => `適用期間：${start} 至 ${end}`,
     shopApprovals: (count) => `店鋪批准：${count}間`,
     promoPending: "推廣申請正由管理員審核。批准後可在此頁面查看適用內容。",
+    pendingBadge: "審核中",
     noActivePromo: "目前沒有適用中的推廣活動。提交推廣申請並獲批後，相關內容會顯示在這裡。",
     newEntryLabel: "新增日程",
     formDescription: "店鋪將使用您登記的日程確認到訪計劃並管理推廣活動。",
@@ -337,6 +342,7 @@ export const AVAILABILITY_COPY: Record<Locale, AvailabilityCopy> = {
     targetPeriod: (start, end) => `적용 기간: ${start} - ${end}`,
     shopApprovals: (count) => `매장 승인: ${count}곳`,
     promoPending: "프로모션 신청을 관리자가 검토 중입니다. 승인 후 이 화면에서 적용 내용을 확인할 수 있습니다.",
+    pendingBadge: "검토 중",
     noActivePromo: "현재 적용 중인 프로모션이 없습니다. 프로모션 신청이 승인되면 관련 내용이 여기에 표시됩니다.",
     newEntryLabel: "새 일정",
     formDescription: "등록한 일정은 매장의 방문 예정 확인 및 프로모션 관리에 사용됩니다.",

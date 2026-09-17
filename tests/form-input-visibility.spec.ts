@@ -130,8 +130,11 @@ for (const colorScheme of ["light", "dark"] as const) {
     await expect(page.locator("#registration-dob")).toBeVisible()
     await expectVisibleControls(page, `${colorScheme} /player/profile/registration`, 7)
 
+    // 訪問予定の変更フォームは確認中の申込にだけ出る（承認済みはサーバーが変更を受け付けない）
+    await loginAsQaUser(page, e2eEmail(E2E_IDS.player[3]))
+    await page.waitForURL(/\/player\/home/)
     await page.goto("/player/availability")
-    await expect(page.locator("#promo-visit-start")).toBeVisible()
+    await expect(page.locator(`#promo-visit-start-${E2E_IDS.promoApplication[1]}`)).toBeVisible()
     await expectVisibleControls(page, `${colorScheme} /player/availability`, 2)
   })
 }

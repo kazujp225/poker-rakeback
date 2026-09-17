@@ -10,19 +10,18 @@ import { DataTable, EmptyRow, TBody, TD, TH, THead, TR } from "@/components/ui/t
 import { StageTag } from "@/components/ui/stage-tag";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
-import { FieldLabel, FormRow, Textarea, Input, Select } from "@/components/ui/input";
+import { FieldLabel, FormRow, Textarea, Input } from "@/components/ui/input";
 import { getCountryById } from "@/lib/mock-store/selectors";
 import { formatJst, formatJstDate } from "@/lib/time/format";
 import type { RegistrationStage } from "@/lib/mock-store/types";
 import { approvePromoApplication, rejectPromoApplication } from "@/lib/actions/promo-applications";
-import { createUnapprovedPointAllocation } from "@/lib/actions/points";
 import { grantPointsToPlayer } from "@/lib/actions/grant-points";
 import { updateSessionLog } from "@/lib/actions/sessions";
 import { registerPlayerCard } from "@/lib/actions/player-cards";
-import { getAdminContent } from "@/lib/actions/content";
 import { nanoid } from "nanoid";
 import { buildSessionEndUpdates } from "@/lib/points/calculate";
 import { PlayerPlayTimeSummary } from "@/components/player/player-play-time-summary";
+import { DateRange } from "@/components/ui/date-range";
 
 type PlayerDetail = {
   id: string;
@@ -179,16 +178,7 @@ export default function AdminPlayerDetailPage({
   const [rejectPromoTarget, setRejectPromoTarget] = useState<string | null>(null);
 
   const [availabilities, setAvailabilities] = useState<any[]>([]);
-  const [allocations, setAllocations] = useState<any[]>([]);
 
-  // 新規未承認ポイントフォームの状態
-  const [promoOptions, setPromoOptions] = useState<{ id: string; title: string }[]>([]);
-  const [promoIdInput, setPromoIdInput] = useState("");
-  const [totalPointsInput, setTotalPointsInput] = useState("4000");
-  const [requiredHoursInput, setRequiredHoursInput] = useState("40");
-  const [pointsPerHourInput, setPointsPerHourInput] = useState("100");
-  const [formError, setFormError] = useState("");
-  const [formSuccess, setFormSuccess] = useState("");
   const [directPointsInput, setDirectPointsInput] = useState("");
   const [directGrantNote, setDirectGrantNote] = useState("");
   const [directGrantKey, setDirectGrantKey] = useState("");
@@ -320,7 +310,6 @@ export default function AdminPlayerDetailPage({
         if (data.ledger) setLedger(data.ledger);
         if (typeof data.balance === "number") setAvailableBalance(data.balance);
         if (data.availabilities) setAvailabilities(data.availabilities);
-        if (data.allocations) setAllocations(data.allocations);
         if (data.playerCards) setPlayerCards(data.playerCards);
         if (data.exchangeRequests) setExchangeRequests(data.exchangeRequests);
         if (data.pointPurchases) setPointPurchases(data.pointPurchases);
@@ -335,25 +324,6 @@ export default function AdminPlayerDetailPage({
 
   // 未承認ポイントの対象プロモは実在するIDしか受け付けないため、
   // 自由入力ではなくDBのプロモ一覧から選ばせる。
-  useEffect(() => {
-    let aborted = false;
-    getAdminContent("all")
-      .then((items) => {
-        if (aborted) return;
-        setPromoOptions(
-          items
-            .filter((item) => item.kind === "promo" && item.status !== "archived")
-            .map((item) => ({ id: item.id, title: item.title })),
-        );
-      })
-      .catch(() => {
-        if (!aborted) setPromoOptions([]);
-      });
-    return () => {
-      aborted = true;
-    };
-  }, []);
-
   // 店舗一覧はモックストアではなくDBから引く。モックだと本番に存在しない店舗が
   // 並び、カード番号を保存しても外部キーで必ず失敗する。
   useEffect(() => {
@@ -371,59 +341,6 @@ export default function AdminPlayerDetailPage({
       aborted = true;
     };
   }, []);
-
-  // totalPoints と requiredHours が変わったら pointsPerHour を自動計算
-  useEffect(() => {
-    const total = parseInt(totalPointsInput, 10);
-    const hours = parseInt(requiredHoursInput, 10);
-    if (!isNaN(total) && !isNaN(hours) && hours > 0) {
-      setPointsPerHourInput(Math.floor(total / hours).toString());
-    }
-  }, [totalPointsInput, requiredHoursInput]);
-
-  const handleGrantUnapprovedPoints = (e: React.FormEvent) => {
-    e.preventDefault();
-    setFormError("");
-    setFormSuccess("");
-
-    const totalPoints = parseInt(totalPointsInput, 10);
-    const requiredHours = parseInt(requiredHoursInput, 10);
-    const pointsPerHour = parseInt(pointsPerHourInput, 10);
-
-    if (!promoIdInput.trim()) {
-      setFormError("対象のプロモーションを選択してください");
-      return;
-    }
-    if (isNaN(totalPoints) || totalPoints <= 0) {
-      setFormError("付与ポイントは正の整数を入力してください");
-      return;
-    }
-    if (isNaN(requiredHours) || requiredHours <= 0) {
-      setFormError("必要稼働時間は正の整数を入力してください");
-      return;
-    }
-    if (isNaN(pointsPerHour) || pointsPerHour <= 0) {
-      setFormError("時間あたりポイントは正の整数を入力してください");
-      return;
-    }
-
-    startTransition(async () => {
-      const res = await createUnapprovedPointAllocation({
-        playerId: id,
-        promotionId: promoIdInput,
-        totalPoints,
-        requiredHours,
-        pointsPerHour,
-      });
-
-      if (res.success) {
-        setFormSuccess("未承認ポイントを付与しました");
-        fetchData();
-      } else {
-        setFormError(res.error || "付与に失敗しました");
-      }
-    });
-  };
 
   const handleDirectGrant = (e: React.FormEvent) => {
     e.preventDefault();
@@ -688,7 +605,7 @@ export default function AdminPlayerDetailPage({
                     {a.promotionTitle}
                   </TD>
                   <TD>{country?.name ?? a.countryId}</TD>
-                  <TD className="text-[12px]">{formatJstDate(a.visitStartDate)} 〜 {formatJstDate(a.visitEndDate)}</TD>
+                  <TD className="text-[12px]"><DateRange start={formatJstDate(a.visitStartDate)} end={formatJstDate(a.visitEndDate)} /></TD>
                   <TD>
                     {a.adminStatus === "pending" && <StatusTag tone="warning">承認待ち</StatusTag>}
                     {a.adminStatus === "approved" && <StatusTag tone="success">承認済</StatusTag>}
@@ -803,7 +720,7 @@ export default function AdminPlayerDetailPage({
               return (
                 <TR key={a.id}>
                   <TD>{country?.name ?? "-"}</TD>
-                  <TD className="text-[12px]">{formatJstDate(a.startDate)} 〜 {formatJstDate(a.endDate)}</TD>
+                  <TD className="text-[12px]"><DateRange start={formatJstDate(a.startDate)} end={formatJstDate(a.endDate)} /></TD>
                   <TD>
                     <div className="flex flex-wrap gap-1">
                       {(a.timeSlots || []).map((slot: string) => {
@@ -915,119 +832,6 @@ export default function AdminPlayerDetailPage({
           </Button>
         </form>
       </Card>
-
-      {/* 未承認ポイント (事前配布プロモポイント) */}
-      <SectionHeader title="未承認ポイント（事前配布プロモ）" />
-      <div className="grid gap-6 lg:grid-cols-3 mb-8">
-        {/* 一覧テーブル (左側 2カラム) */}
-        <div className="lg:col-span-2">
-          <DataTable>
-            <THead>
-              <TR>
-                <TH>プロモーション</TH>
-                <TH className="text-right">付与pt</TH>
-                <TH className="text-right hidden sm:table-cell">必要時間</TH>
-                <TH className="text-right hidden sm:table-cell">消化時間</TH>
-                <TH className="text-right">残pt</TH>
-                <TH>状態</TH>
-                <TH className="hidden sm:table-cell">登録日</TH>
-              </TR>
-            </THead>
-            <TBody>
-              {allocations.length === 0 && <EmptyRow colSpan={7}>付与済みの未承認ポイントはありません</EmptyRow>}
-              {allocations.map((a) => (
-                <TR key={a.id}>
-                  <TD>
-                    {promoOptions.find((option) => option.id === a.promotionId)?.title ?? (
-                      <span className="font-mono text-[11px] text-[color:var(--ink-3)]">{a.promotionId}</span>
-                    )}
-                  </TD>
-                  <TD className="text-right tabular-nums">{a.totalPoints.toLocaleString()}</TD>
-                  <TD className="text-right tabular-nums hidden sm:table-cell">{a.requiredHours}h</TD>
-                  <TD className="text-right tabular-nums hidden sm:table-cell">{a.completedHours}h</TD>
-                  <TD className="text-right tabular-nums font-bold text-[color:var(--ink-1)]">{a.remainingPoints.toLocaleString()}</TD>
-                  <TD>
-                    {a.status === "active" && <StatusTag tone="info">稼働</StatusTag>}
-                    {a.status === "completed" && <StatusTag tone="success">完了</StatusTag>}
-                    {a.status === "inactive" && <StatusTag tone="danger">停止</StatusTag>}
-                  </TD>
-                  <TD className="hidden sm:table-cell">{formatJstDate(a.createdAt)}</TD>
-                </TR>
-              ))}
-            </TBody>
-          </DataTable>
-        </div>
-
-        {/* 付与フォーム (右側 1カラム) */}
-        <div>
-          <Card>
-            <h3 className="text-[15px] font-bold text-[color:var(--ink)] mb-4">新規ポイント付与</h3>
-            {formError && (
-              <div className="p-3 mb-4 text-[13px] text-[#dc1e32] bg-[#dc1e32]/10 border border-[#dc1e32]/20 rounded">
-                {formError}
-              </div>
-            )}
-            {formSuccess && (
-              <div className="p-3 mb-4 text-[13px] text-[#00772f] bg-[#00772f]/10 border border-[#00772f]/20 rounded">
-                {formSuccess}
-              </div>
-            )}
-            <form onSubmit={handleGrantUnapprovedPoints}>
-              <FormRow>
-                <FieldLabel required>対象プロモーション</FieldLabel>
-                <Select
-                  value={promoIdInput}
-                  onChange={(e) => setPromoIdInput(e.target.value)}
-                  required
-                >
-                  <option value="">
-                    {promoOptions.length === 0 ? "選択できるプロモーションがありません" : "選択してください"}
-                  </option>
-                  {promoOptions.map((option) => (
-                    <option key={option.id} value={option.id}>
-                      {option.title}
-                    </option>
-                  ))}
-                </Select>
-              </FormRow>
-              <FormRow>
-                <FieldLabel required>付与ポイント (pt)</FieldLabel>
-                <Input
-                  type="number"
-                  value={totalPointsInput}
-                  onChange={(e) => setTotalPointsInput(e.target.value)}
-                  placeholder="例: 4000"
-                  required
-                />
-              </FormRow>
-              <FormRow>
-                <FieldLabel required>必要稼働時間 (時間)</FieldLabel>
-                <Input
-                  type="number"
-                  value={requiredHoursInput}
-                  onChange={(e) => setRequiredHoursInput(e.target.value)}
-                  placeholder="例: 40"
-                  required
-                />
-              </FormRow>
-              <FormRow>
-                <FieldLabel required>時間あたりポイント (pt/時間)</FieldLabel>
-                <Input
-                  type="number"
-                  value={pointsPerHourInput}
-                  onChange={(e) => setPointsPerHourInput(e.target.value)}
-                  placeholder="例: 100"
-                  required
-                />
-                <span className="text-[11px] text-[color:var(--ink-4)] mt-1 block">※ 1時間稼働するごとに付与されるポイント数</span>
-              </FormRow>
-              <Button type="submit" className="w-full mt-2" disabled={isPending}>
-                {isPending ? "処理中..." : "ポイントを付与する"}
-              </Button>
-            </form>
-          </Card>
-        </div>
-      </div>
 
       <SectionHeader
         title="ポイント決済履歴"

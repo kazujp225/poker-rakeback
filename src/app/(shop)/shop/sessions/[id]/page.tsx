@@ -11,6 +11,7 @@ import { PageContainer, PageHeader } from "@/components/ui/page";
 import { StatusTag, type StatusTone } from "@/components/ui/status-tag";
 import { toast } from "@/components/ui/toaster";
 import { useI18n } from "@/lib/i18n";
+import { formatLedgerNoteForDisplay } from "@/lib/points/ledger-note";
 
 type PlayerDetail = {
   id: string;
@@ -171,7 +172,7 @@ function LedgerRows({ items, history = false }: { items: PointLedgerItem[]; hist
               <div className="text-[13px] font-bold text-[color:var(--ink-1)]">
                 {item.entryType === "grant" ? (history ? "稼働付与" : "通常プレイ稼働付与") : item.entryType === "grant_bonus" ? "達成ボーナス" : item.entryType === "point2_activate" ? "P2ポイント確定" : item.entryType === "adjust" ? "ポイント調整" : item.entryType}
               </div>
-              <div className="text-[11px] text-[color:var(--ink-4)]">{formatDateTime(item.createdAt)} {item.note ? `／ ${item.note}` : ""}</div>
+              <div className="text-[11px] text-[color:var(--ink-4)]">{formatDateTime(item.createdAt)} {formatLedgerNoteForDisplay(item.note) !== "-" ? `／ ${formatLedgerNoteForDisplay(item.note)}` : ""}</div>
             </div>
             <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
               <span className={`shrink-0 whitespace-nowrap text-[15px] font-bold tabular-nums ${item.pointsDelta < 0 ? "text-[color:var(--danger-ink)]" : "text-[color:var(--info-ink)]"}`}>

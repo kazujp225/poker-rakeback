@@ -10,6 +10,7 @@ import { toast } from "@/components/ui/toaster";
 import { DataTable, EmptyRow, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { formatJst, formatJstDate } from "@/lib/time/format";
 import { getCountries } from "@/lib/actions/master";
+import { DateRange } from "@/components/ui/date-range";
 import {
   createPromoApprovalSingleFlight,
   handleSuccessfulPromoRejection,
@@ -266,7 +267,7 @@ export default function AdminPromoApplicationsPage() {
                     </div>
                   </TD>
                   <TD>{country?.name ?? row.countryId}</TD>
-                  <TD className="text-[12px]">{formatJstDate(row.visitStartDate)}<br />〜 {formatJstDate(row.visitEndDate)}</TD>
+                  <TD className="text-[12px]"><DateRange start={formatJstDate(row.visitStartDate)} end={formatJstDate(row.visitEndDate)} /></TD>
                   <TD>
                     <div className="flex flex-wrap gap-2">
                       <DocumentThumbnail
