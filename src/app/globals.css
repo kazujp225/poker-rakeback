@@ -435,6 +435,30 @@ svg {
   }
 }
 
+/* iOS Safari の日付・時刻入力は既定の見た目のまま width:100% を無視して値の幅まで広がり、
+   スマホでフォームの枠からはみ出す。iOS だけ既定の見た目を外して親の幅に収め、値は左寄せに戻す。 */
+input[type="date"],
+input[type="datetime-local"],
+input[type="time"],
+input[type="month"] {
+  min-width: 0;
+  max-width: 100%;
+}
+
+@supports (-webkit-touch-callout: none) {
+  input[type="date"],
+  input[type="datetime-local"],
+  input[type="time"],
+  input[type="month"] {
+    -webkit-appearance: none;
+    appearance: none;
+  }
+
+  input::-webkit-date-and-time-value {
+    text-align: left;
+  }
+}
+
 /* 未チェックのチェックボックス枠は WebKit で約1.5:1と薄い。両エンジンで 3:1 以上の輪郭を足す（focus の outline は残す）。 */
 input[type="checkbox"]:not(:checked):not(:focus-visible) {
   outline: 1px solid var(--ink-3);
