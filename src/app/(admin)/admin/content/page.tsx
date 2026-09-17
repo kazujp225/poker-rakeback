@@ -1561,7 +1561,11 @@ export default function AdminContentPage() {
                     : placementLabel(sections, item.placement)}
                 </TD>
                 <TD className="hidden md:table-cell text-[12px] tabular-nums">
-                  <DateRange start={formatDate(item.displayStart)} end={formatDate(item.displayEnd)} />
+                  {item.displayStart || item.displayEnd ? (
+                    <DateRange start={formatDate(item.displayStart)} end={formatDate(item.displayEnd)} />
+                  ) : (
+                    "-"
+                  )}
                 </TD>
                 <TD className="hidden sm:table-cell tabular-nums text-center">{item.sortOrder}</TD>
                 <TD>
