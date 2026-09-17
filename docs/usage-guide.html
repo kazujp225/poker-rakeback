@@ -1,0 +1,1050 @@
+<title>POKER BANANA 操作ガイド</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600&family=Zen+Kaku+Gothic+New:wght@400;500;700&family=Roboto+Mono:wght@400;500&display=swap">
+
+<style>
+  :root {
+    --ground: #0B0E11;
+    --surface: #14171C;
+    --surface-2: #1A1E24;
+    --field: #22262E;
+    --line: rgba(255, 248, 246, 0.11);
+    --line-strong: rgba(255, 248, 246, 0.2);
+    --ink: #FFF8F6;
+    --ink-2: #E5E7EB;
+    --ink-3: #9CA3AF;
+    --ink-4: #6F7680;
+    --accent: #E8192C;
+    --accent-soft: rgba(232, 25, 44, 0.14);
+    --player: #E8192C;
+    --shop: #93B5FF;
+    --admin: #4ADE80;
+    --seat-active: #3B82F6;
+    --seat-break: #EF4444;
+
+    --display: 'Oswald', 'Zen Kaku Gothic New', 'Hiragino Kaku Gothic ProN', sans-serif;
+    --body: 'Zen Kaku Gothic New', 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', sans-serif;
+    --mono: 'Roboto Mono', ui-monospace, 'SFMono-Regular', monospace;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background: var(--ground);
+    color: var(--ink);
+    font-family: var(--body);
+    font-size: 15px;
+    line-height: 1.85;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .wrap {
+    max-width: 880px;
+    margin: 0 auto;
+    padding-left: 20px;
+    padding-right: 20px;
+    padding-block: 0 80px;
+  }
+
+  /* ---------- eyebrow / headings ---------- */
+
+  .eyebrow {
+    font-family: var(--display);
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: var(--ink-4);
+    margin: 0;
+  }
+
+  h1 {
+    font-family: var(--display);
+    font-weight: 600;
+    font-size: clamp(34px, 8vw, 58px);
+    line-height: 1.04;
+    letter-spacing: 0.01em;
+    margin: 12px 0 0;
+    text-wrap: balance;
+  }
+
+  h2 {
+    font-family: var(--display);
+    font-weight: 600;
+    font-size: clamp(21px, 4.4vw, 27px);
+    line-height: 1.3;
+    letter-spacing: 0.01em;
+    margin: 0;
+    text-wrap: balance;
+  }
+
+  h3 {
+    font-family: var(--body);
+    font-weight: 700;
+    font-size: 16px;
+    line-height: 1.5;
+    margin: 0;
+    text-wrap: balance;
+  }
+
+  p { margin: 0; }
+
+  section { margin-top: 68px; }
+
+  .sec-head {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding-bottom: 18px;
+    border-bottom: 1px solid var(--line);
+    margin-bottom: 28px;
+  }
+
+  .sec-head p.lead {
+    color: var(--ink-3);
+    font-size: 14px;
+    max-width: 62ch;
+    margin-top: 4px;
+  }
+
+  /* ---------- hero ---------- */
+
+  header.hero {
+    padding-block: 64px 4px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    font-family: var(--display);
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0.26em;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+
+  .brand::before {
+    content: "";
+    width: 22px;
+    height: 2px;
+    background: var(--accent);
+  }
+
+  .hero .tagline {
+    margin-top: 22px;
+    font-size: 16px;
+    line-height: 1.9;
+    color: var(--ink-2);
+    max-width: 58ch;
+  }
+
+  .hero-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin: 30px 0 46px;
+  }
+
+  .role-chip {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 8px;
+    padding: 7px 14px 7px 12px;
+    border: 1px solid var(--line-strong);
+    border-radius: 999px;
+    font-size: 13px;
+    color: var(--ink-2);
+  }
+
+  .role-chip i {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: currentColor;
+    align-self: center;
+  }
+
+  .role-chip.player { color: var(--player); border-color: rgba(232, 25, 44, 0.45); }
+  .role-chip.shop { color: var(--shop); border-color: rgba(147, 181, 255, 0.4); }
+  .role-chip.admin { color: var(--admin); border-color: rgba(74, 222, 128, 0.35); }
+  .role-chip b { color: var(--ink); font-weight: 500; }
+
+  /* ---------- role lanes ---------- */
+
+  .roles {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1px;
+    background: var(--line);
+    border: 1px solid var(--line);
+  }
+
+  .role {
+    background: var(--surface);
+    padding: 24px 20px 26px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .role-title {
+    font-family: var(--display);
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+  }
+
+  .role[data-role="player"] .role-title { color: var(--player); }
+  .role[data-role="shop"] .role-title { color: var(--shop); }
+  .role[data-role="admin"] .role-title { color: var(--admin); }
+
+  .role ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    font-size: 13.5px;
+    line-height: 1.7;
+    color: var(--ink-3);
+  }
+
+  .role li { padding-left: 15px; position: relative; }
+
+  .role li::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 10px;
+    width: 6px;
+    height: 1px;
+    background: var(--ink-4);
+  }
+
+  /* ---------- numbered steps ---------- */
+
+  .steps {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+  }
+
+  .step {
+    display: grid;
+    grid-template-columns: 62px 1fr;
+    gap: 20px;
+    padding: 26px 0;
+    border-top: 1px solid var(--line);
+  }
+
+  .step:last-child { border-bottom: 1px solid var(--line); }
+
+  .step-num {
+    font-family: var(--display);
+    font-size: 40px;
+    font-weight: 400;
+    line-height: 1;
+    color: var(--accent);
+    font-variant-numeric: tabular-nums;
+    padding-top: 2px;
+  }
+
+  .step-body {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  .step-body p { color: var(--ink-3); font-size: 14px; }
+  .step-body p strong { color: var(--ink-2); font-weight: 500; }
+
+  .path {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--ink-3);
+    background: var(--field);
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    padding: 2px 7px;
+    white-space: nowrap;
+  }
+
+  .paths { display: flex; flex-wrap: wrap; gap: 6px; }
+
+  .fields {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 2px;
+  }
+
+  .field-tag {
+    font-size: 12px;
+    color: var(--ink-3);
+    border: 1px dashed var(--line-strong);
+    border-radius: 3px;
+    padding: 2px 9px;
+  }
+
+  /* ---------- callout ---------- */
+
+  .note {
+    border-left: 2px solid var(--accent);
+    background: var(--accent-soft);
+    padding: 14px 16px;
+    font-size: 13.5px;
+    line-height: 1.8;
+    color: var(--ink-2);
+  }
+
+  .note b { color: var(--ink); font-weight: 700; }
+
+  .note.calm {
+    border-left-color: var(--shop);
+    background: rgba(147, 181, 255, 0.09);
+  }
+
+  /* ---------- checkout relay ---------- */
+
+  .relay {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 1px;
+    background: var(--line);
+    border: 1px solid var(--line);
+  }
+
+  .relay-step {
+    background: var(--surface);
+    padding: 20px 16px 22px;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+  }
+
+  .relay-actor {
+    font-family: var(--display);
+    font-size: 10.5px;
+    font-weight: 500;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+  }
+
+  .relay-step[data-actor="player"] .relay-actor { color: var(--player); }
+  .relay-step[data-actor="shop"] .relay-actor { color: var(--shop); }
+
+  .relay-step h3 { font-size: 14.5px; }
+  .relay-step p { font-size: 13px; color: var(--ink-3); line-height: 1.7; }
+
+  /* ---------- point types ---------- */
+
+  .compare {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+
+  .point-card {
+    border: 1px solid var(--line);
+    background: var(--surface);
+    padding: 22px 20px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .point-card .kind {
+    font-family: var(--display);
+    font-size: 11px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--ink-4);
+  }
+
+  .point-card dl {
+    margin: 0;
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 8px 16px;
+    font-size: 13.5px;
+    align-items: baseline;
+  }
+
+  .point-card dt { color: var(--ink-4); white-space: nowrap; }
+  .point-card dd { margin: 0; color: var(--ink-2); line-height: 1.7; }
+
+  /* ---------- flow strip ---------- */
+
+  .flow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    font-size: 13.5px;
+    color: var(--ink-2);
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    padding: 16px 18px;
+  }
+
+  .flow span.node {
+    padding: 4px 11px;
+    border: 1px solid var(--line-strong);
+    border-radius: 3px;
+    white-space: nowrap;
+  }
+
+  .flow span.arrow { color: var(--accent); font-family: var(--mono); }
+
+  /* ---------- seat legend ---------- */
+
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 22px;
+    font-size: 13.5px;
+    color: var(--ink-2);
+  }
+
+  .legend div { display: flex; align-items: center; gap: 9px; }
+
+  .swatch {
+    width: 26px;
+    height: 26px;
+    border-radius: 5px;
+    border: 1px solid var(--line-strong);
+    flex: none;
+  }
+
+  .swatch.active { background: rgba(59, 130, 246, 0.2); border-color: rgba(59, 130, 246, 0.6); }
+  .swatch.brk { background: rgba(239, 68, 68, 0.2); border-color: rgba(239, 68, 68, 0.6); }
+  .swatch.empty { background: transparent; }
+
+  /* ---------- feature list ---------- */
+
+  .features {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 1px;
+    background: var(--line);
+    border: 1px solid var(--line);
+  }
+
+  .feature {
+    background: var(--surface);
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+
+  .feature h3 { font-size: 14.5px; }
+  .feature p { font-size: 13px; color: var(--ink-3); line-height: 1.7; }
+
+  .group-label {
+    font-family: var(--display);
+    font-size: 11px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--ink-4);
+    margin: 30px 0 12px;
+  }
+
+  /* ---------- table ---------- */
+
+  .table-scroll {
+    overflow-x: auto;
+    border: 1px solid var(--line);
+  }
+
+  table {
+    border-collapse: collapse;
+    width: 100%;
+    min-width: 560px;
+    font-size: 13.5px;
+  }
+
+  th, td {
+    text-align: left;
+    padding: 11px 14px;
+    border-bottom: 1px solid var(--line);
+    vertical-align: top;
+  }
+
+  thead th {
+    background: var(--field);
+    font-family: var(--display);
+    font-weight: 500;
+    font-size: 11px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+    white-space: nowrap;
+  }
+
+  tbody tr:last-child td { border-bottom: none; }
+  td.who { white-space: nowrap; font-weight: 500; }
+  td.who[data-role="player"] { color: var(--player); }
+  td.who[data-role="shop"] { color: var(--shop); }
+  td.who[data-role="admin"] { color: var(--admin); }
+  td.who[data-role="all"] { color: var(--ink-4); }
+  td code { font-family: var(--mono); font-size: 12px; color: var(--ink-3); white-space: nowrap; }
+
+  /* ---------- faq ---------- */
+
+  .faq {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+  }
+
+  .qa {
+    border-top: 1px solid var(--line);
+    padding: 20px 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .qa:last-child { border-bottom: 1px solid var(--line); }
+
+  .qa h3 { font-size: 15px; }
+  .qa h3::before {
+    content: "Q. ";
+    font-family: var(--display);
+    color: var(--accent);
+    letter-spacing: 0.06em;
+  }
+  .qa p { font-size: 13.5px; color: var(--ink-3); }
+
+  footer {
+    margin-top: 72px;
+    padding-top: 24px;
+    border-top: 1px solid var(--line);
+    font-size: 12.5px;
+    color: var(--ink-4);
+    line-height: 1.9;
+  }
+
+  @media (max-width: 720px) {
+    .roles, .relay, .features, .compare { grid-template-columns: 1fr; }
+    .compare { gap: 1px; background: var(--line); border: 1px solid var(--line); }
+    .compare .point-card { border: none; }
+    .step { grid-template-columns: 44px 1fr; gap: 14px; }
+    .step-num { font-size: 30px; }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    a { transition: color 120ms ease; }
+  }
+</style>
+
+<div class="wrap">
+
+  <header class="hero">
+    <span class="brand">Poker Banana</span>
+    <h1>稼働管理・ポイント報酬システム<br>操作ガイド</h1>
+    <p class="tagline">
+      海外ポーカールームでのプレイ（稼働）を記録し、稼働時間に応じたポイントを自動計算。
+      たまったポイントは、その場でQRを見せるだけで宿泊・食事などの店舗サービスに使えます。
+      スマホのブラウザだけで完結し、アプリのインストールは不要です。
+    </p>
+
+    <div class="hero-meta">
+      <span class="role-chip player"><i></i><b>プレイヤー</b>／ 稼働を記録して使う</span>
+      <span class="role-chip shop"><i></i><b>店舗スタッフ</b>／ 現場を回す</span>
+      <span class="role-chip admin"><i></i><b>管理者</b>／ 全体を運営する</span>
+    </div>
+  </header>
+
+  <section>
+    <div class="sec-head">
+      <p class="eyebrow">01 — Roles</p>
+      <h2>3つの役割</h2>
+      <p class="lead">
+        ログイン画面は全員共通です。IDとパスワードを入れると、システムが役割を自動判別して、
+        その人に必要な画面だけを表示します。役割を選ぶ操作はありません。
+      </p>
+    </div>
+
+    <div class="roles">
+      <div class="role" data-role="player">
+        <p class="role-title">Player</p>
+        <h3>プレイヤー</h3>
+        <ul>
+          <li>登録・プロモ申込</li>
+          <li>稼働可能日の登録</li>
+          <li>稼働の開始／休憩／終了</li>
+          <li>ポイント残高・履歴の確認</li>
+          <li>QRでポイント決済</li>
+        </ul>
+      </div>
+      <div class="role" data-role="shop">
+        <p class="role-title">Shop Staff</p>
+        <h3>店舗スタッフ</h3>
+        <ul>
+          <li>席マップで稼働中を把握</li>
+          <li>QR会計（ポイント決済）</li>
+          <li>ポイント付与の承認</li>
+          <li>稼働ログの修正・強制終了</li>
+          <li>自店舗の支払金額の確認</li>
+        </ul>
+      </div>
+      <div class="role" data-role="admin">
+        <p class="role-title">Admin</p>
+        <h3>管理者</h3>
+        <ul>
+          <li>プロモ申込の承認</li>
+          <li>ポイント付与の承認</li>
+          <li>店舗・テーブル・レート管理</li>
+          <li>換算レート・キャンペーン設計</li>
+          <li>プロモ／広告／記事のCMS</li>
+        </ul>
+      </div>
+    </div>
+
+    <p class="note calm" style="margin-top:20px;">
+      <b>店舗スタッフは1店舗専属です。</b>
+      自店舗のデータしか見えません。複数店舗を横断して見られるのは管理者だけです。
+    </p>
+  </section>
+
+  <section>
+    <div class="sec-head">
+      <p class="eyebrow">02 — Player Flow</p>
+      <h2>プレイヤーの使い方</h2>
+      <p class="lead">
+        登録から実際にポイントを使うまでの流れです。①〜③の登録は段階制で、
+        先に進むほどできることが増えます。仮登録だけでもログインして情報は見られます。
+      </p>
+    </div>
+
+    <div class="steps">
+
+      <div class="step">
+        <div class="step-num">01</div>
+        <div class="step-body">
+          <h3>仮登録してログインする</h3>
+          <p>メールアドレスとパスワードを登録します。<strong>管理者の承認は不要</strong>で、メール認証が終わればすぐログインできます。</p>
+          <div class="fields">
+            <span class="field-tag">本名（アルファベット大文字・パスポートと同一）</span>
+            <span class="field-tag">スクリーンネーム</span>
+            <span class="field-tag">メール</span>
+            <span class="field-tag">パスワード</span>
+          </div>
+          <div class="paths"><span class="path">/signup</span><span class="path">/login</span></div>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="step-num">02</div>
+        <div class="step-body">
+          <h3>プロモ申込（特典を使う場合）</h3>
+          <p>書類をアップロードして申し込みます。<strong>管理者が承認すると、対象地域の店舗へ一斉にリクエストが飛びます。</strong>そこで受け入れOKを出した店舗だけが、あとの稼働開始画面に選択肢として出てきます。</p>
+          <div class="fields">
+            <span class="field-tag">パスポート顔写真</span>
+            <span class="field-tag">フライトチケット画像</span>
+            <span class="field-tag">訪問予定日</span>
+            <span class="field-tag">対象の国・地域</span>
+          </div>
+          <div class="paths"><span class="path">/player/profile</span></div>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="step-num">03</div>
+        <div class="step-body">
+          <h3>プレイヤーズカード番号を登録する</h3>
+          <p>現地の店舗で発行されたカードの番号を入力します。<strong>本人・現地スタッフ・運営のいずれでも入力／編集できる</strong>ので、現地で代行してもらっても構いません。着席前に済ませます。</p>
+          <div class="paths"><span class="path">/player/profile/registration</span></div>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="step-num">04</div>
+        <div class="step-body">
+          <h3>稼働可能日を登録する</h3>
+          <p>「この期間、この時間帯なら打てる」を登録します。日付の範囲は複数まとめて登録できます。承認済みの店舗にだけ共有されます。</p>
+          <div class="fields">
+            <span class="field-tag">午前</span>
+            <span class="field-tag">午後</span>
+            <span class="field-tag">夕方</span>
+            <span class="field-tag">夜</span>
+          </div>
+          <div class="paths"><span class="path">/player/availability</span></div>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="step-num">05</div>
+        <div class="step-body">
+          <h3>稼働を開始する</h3>
+          <p>国 → ルーム → テーブル → レート → 席の順に選ぶだけです。<strong>すべてマスタからの選択式で、キーボード入力は一切ありません。</strong>レートは店舗が登録した選択肢から選びます。1日に何回でも開始できますが、同時に進行できる稼働は1つだけです。</p>
+          <div class="paths"><span class="path">/player/session/start</span></div>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="step-num">06</div>
+        <div class="step-body">
+          <h3>稼働中の操作</h3>
+          <p>画面には経過時間のタイマーが出ます。ここから<strong>休憩・復帰・席移動・テーブル移動・終了</strong>を記録します。テーブル移動ではレートも一緒に切り替わります。<strong>休憩時間は稼働時間から差し引かれます。</strong></p>
+          <div class="paths"><span class="path">/player/session/active</span></div>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="step-num">07</div>
+        <div class="step-body">
+          <h3>ポイントを確認する</h3>
+          <p>残高・承認待ちのポイント・有効期限・付与履歴が並びます。稼働終了直後は「承認待ち」に入り、店舗か管理者の承認後に残高へ反映されます。</p>
+          <div class="paths"><span class="path">/player/points</span></div>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="step-num">08</div>
+        <div class="step-body">
+          <h3>ポイントで支払う</h3>
+          <p>店舗で宿泊や食事を受け取るときに、決済用のQRコード（または8桁の受付コード）を表示してスタッフに見せます。次の章がその流れです。</p>
+          <div class="paths"><span class="path">/player/pay</span></div>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head">
+      <p class="eyebrow">03 — Checkout</p>
+      <h2>QRポイント決済の流れ</h2>
+      <p class="lead">
+        プレイヤーとスタッフが向かい合って、1分かからずに終わる想定の流れです。
+        申請や後日精算はありません。確定した瞬間にポイント残高と在庫が同時に減ります。
+      </p>
+    </div>
+
+    <div class="relay">
+      <div class="relay-step" data-actor="player">
+        <p class="relay-actor">Player</p>
+        <h3>コードを出す</h3>
+        <p>ポイント支払い画面でQRコードを表示。カメラが使えない場合は8桁の受付コードを読み上げても構いません。</p>
+      </div>
+      <div class="relay-step" data-actor="shop">
+        <p class="relay-actor">Shop Staff</p>
+        <h3>読み取る</h3>
+        <p>QR会計画面のカメラで読み取るか、8桁コードを入力します。</p>
+      </div>
+      <div class="relay-step" data-actor="shop">
+        <p class="relay-actor">Shop Staff</p>
+        <h3>内容を確認する</h3>
+        <p>プレイヤー名・現在の残高・購入する商品・決済後の残高が並びます。ここで商品を選びます。</p>
+      </div>
+      <div class="relay-step" data-actor="shop">
+        <p class="relay-actor">Shop Staff</p>
+        <h3>確定する</h3>
+        <p>購入の記録・ポイント減算・在庫の減算が同時に確定します。プレイヤー側の残高もその場で更新されます。</p>
+      </div>
+    </div>
+
+    <p class="note" style="margin-top:20px;">
+      <b>QR・受付コードは発行から3分で失効し、一度決済すると再利用できません。</b>
+      通信のやり直しや二度押しがあっても二重決済にならないよう、決済処理はまとめて1件として記録されます。
+      残高不足・在庫切れの場合はその場でエラーになり、決済は成立しません。
+    </p>
+
+    <p class="group-label">商品の登録</p>
+    <p style="color:var(--ink-3); font-size:14px; max-width:62ch;">
+      支払い対象になる商品は、店舗ごとに「宿泊 / 食事 / その他」の区分で登録します。
+      必要ポイントと、必要なら在庫数も設定できます。
+    </p>
+    <div class="paths" style="margin-top:12px;">
+      <span class="path">/shop/products</span>
+      <span class="path">/admin/store-products</span>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head">
+      <p class="eyebrow">04 — Points</p>
+      <h2>ポイントの仕組み</h2>
+      <p class="lead">
+        ポイントは2種類あります。通常は稼働時間に応じて後から貯まるもの、
+        未承認ポイントはプロモーションで先に配られ、条件を達成して初めて使えるようになるものです。
+      </p>
+    </div>
+
+    <div class="compare">
+      <div class="point-card">
+        <p class="kind">Standard</p>
+        <h3>通常ポイント</h3>
+        <dl>
+          <dt>貯まり方</dt>
+          <dd>稼働時間に比例して自動計算（例：1時間で10pt）</dd>
+          <dt>ボーナス</dt>
+          <dd>通算稼働時間の条件達成で加算（例：通算50時間で500pt）</dd>
+          <dt>集計期間</dt>
+          <dd>プロモ申込日から30日間で1クール。月末締めではありません</dd>
+          <dt>レート</dt>
+          <dd>全プレイヤー共通</dd>
+        </dl>
+      </div>
+      <div class="point-card">
+        <p class="kind">Pre-issued</p>
+        <h3>未承認ポイント</h3>
+        <dl>
+          <dt>貯まり方</dt>
+          <dd>プロモーションで事前に配布。ミッション達成で使えるようになります</dd>
+          <dt>使い方</dt>
+          <dd>先に商品（宿泊など）を選び、その達成条件の稼働時間をクリアする形</dd>
+          <dt>消化量</dt>
+          <dd>1時間あたりの消化ポイントは商品ごとに異なります</dd>
+          <dt>注意</dt>
+          <dd>未承認ポイントの消化中は、通常ポイントは貯まりません（達成後に再開）</dd>
+        </dl>
+      </div>
+    </div>
+
+    <p class="group-label">付与から利用まで</p>
+    <div class="flow">
+      <span class="node">稼働終了</span>
+      <span class="arrow">→</span>
+      <span class="node">ポイント自動計算</span>
+      <span class="arrow">→</span>
+      <span class="node">店舗 または 管理者が承認</span>
+      <span class="arrow">→</span>
+      <span class="node">残高に反映</span>
+      <span class="arrow">→</span>
+      <span class="node">QRで利用</span>
+    </div>
+
+    <p class="note" style="margin-top:20px;">
+      承認は<b>店舗スタッフか管理者のどちらか一方でOK</b>です（両方は不要）。
+      ポイントの有効期限は<b>最後にポイントが付いた日から1年</b>で、新しく付与があるたびに期限は延びます。
+    </p>
+
+    <p class="group-label">通貨の扱い</p>
+    <div class="features">
+      <div class="feature">
+        <h3>店舗 → 運営</h3>
+        <p>現地通貨（ペソ等）で集計します。店舗スタッフには自店舗の支払金額だけが見えます。</p>
+      </div>
+      <div class="feature">
+        <h3>運営 → プレイヤー</h3>
+        <p>円建ての統一ポイントで表示します。国ごとの換算レートは管理者が設定し、履歴も残ります。</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head">
+      <p class="eyebrow">05 — Shop</p>
+      <h2>店舗スタッフの使い方</h2>
+      <p class="lead">
+        現場でスマホを持ったまま操作する前提の画面です。中心になるのは席マップとQR会計の2つです。
+      </p>
+    </div>
+
+    <p class="group-label">席マップの見方</p>
+    <p style="color:var(--ink-3); font-size:14px; max-width:62ch; margin-bottom:16px;">
+      卓ごとのタブを切り替えると、各席の状態が色で並びます。席をタップすると
+      休憩 / 復帰 / 席移動 / テーブル移動 / 退出 の操作メニューが開きます。
+      すでに人が座っている席を選ぼうとすると、衝突として検知されます。
+    </p>
+    <div class="legend">
+      <div><span class="swatch active"></span>着席中（プレイ中）</div>
+      <div><span class="swatch brk"></span>休憩中</div>
+      <div><span class="swatch empty"></span>空席</div>
+    </div>
+
+    <p class="group-label">主な画面</p>
+    <div class="features">
+      <div class="feature">
+        <h3>QR会計</h3>
+        <p>プレイヤーのQR／8桁コードを読み取り、ポイント決済を確定します。</p>
+      </div>
+      <div class="feature">
+        <h3>席マップ</h3>
+        <p>自店舗の卓と席の状態を一覧。タップで状態を切り替えます。</p>
+      </div>
+      <div class="feature">
+        <h3>ポイント承認</h3>
+        <p>自店舗の稼働で発生した承認待ちポイントを、承認または却下します。</p>
+      </div>
+      <div class="feature">
+        <h3>稼働履歴・ログ編集</h3>
+        <p>セッションのタイムラインを表示。時刻やレートの修正、終了忘れの強制終了ができます。</p>
+      </div>
+      <div class="feature">
+        <h3>プロモ認証</h3>
+        <p>管理者が承認済みのプロモ申込について、自店舗で受け入れるかを判断します。</p>
+      </div>
+      <div class="feature">
+        <h3>支払金額</h3>
+        <p>運営に支払う金額を、プレイヤー別と合計で確認。期間で絞り込めます。</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head">
+      <p class="eyebrow">06 — Admin</p>
+      <h2>管理者の使い方</h2>
+      <p class="lead">
+        全店舗を横断して運営する画面です。日々触るのは承認系、初期設定で触るのがマスタ系です。
+      </p>
+    </div>
+
+    <p class="group-label">承認 / Approvals</p>
+    <div class="features">
+      <div class="feature">
+        <h3>プロモ申請</h3>
+        <p>書類を確認して承認。承認すると対象国の店舗へ認証リクエストが一斉に配信されます。</p>
+      </div>
+      <div class="feature">
+        <h3>ポイント付与</h3>
+        <p>全店舗の承認待ちを横断で処理。店舗側の承認が滞ったときのバックアップにもなります。</p>
+      </div>
+      <div class="feature">
+        <h3>稼働時間修正</h3>
+        <p>時間の修正申請を確認し、反映します。</p>
+      </div>
+      <div class="feature">
+        <h3>稼働セッション</h3>
+        <p>いま稼働中のプレイヤーを全店舗分まとめて確認。強制終了もできます。</p>
+      </div>
+    </div>
+
+    <p class="group-label">マスタ / Master</p>
+    <div class="features">
+      <div class="feature">
+        <h3>国・ルーム</h3>
+        <p>国の下に店舗をぶら下げる親子構造で管理します。</p>
+      </div>
+      <div class="feature">
+        <h3>テーブル・レート</h3>
+        <p>卓と席数、稼働開始画面に出るレートの選択肢を登録します。</p>
+      </div>
+      <div class="feature">
+        <h3>店舗アカウント</h3>
+        <p>店舗スタッフのアカウントを作成し、初期パスワードを発行します（1店舗専属）。</p>
+      </div>
+      <div class="feature">
+        <h3>換算レート</h3>
+        <p>国別の現地通貨→円建てポイントの換算レート。現行値と変更履歴を管理します。</p>
+      </div>
+    </div>
+
+    <p class="group-label">コンテンツ / Content</p>
+    <div class="features">
+      <div class="feature">
+        <h3>プロモーション・広告</h3>
+        <p>自社プロモと他社広告を同じCMSで管理。掲載位置やスポンサー名も設定できます。</p>
+      </div>
+      <div class="feature">
+        <h3>ニュース・大会情報</h3>
+        <p>トップページに並ぶ記事や大型トーナメントの情報を投稿します。</p>
+      </div>
+      <div class="feature">
+        <h3>キャンペーン</h3>
+        <p>ポイントルール（継続付与型・達成報酬型）をキャンペーン単位で設計します。</p>
+      </div>
+      <div class="feature">
+        <h3>店舗商品</h3>
+        <p>ポイントで購入できる商品を、全店舗横断で確認・調整します。</p>
+      </div>
+    </div>
+
+    <p class="note calm" style="margin-top:20px;">
+      トップページの記事・プロモ・広告は<b>ログインしていない人にも公開されます。</b>
+      集客の入口として使う前提の設計です。
+    </p>
+  </section>
+
+  <section>
+    <div class="sec-head">
+      <p class="eyebrow">07 — Screens</p>
+      <h2>画面一覧</h2>
+      <p class="lead">説明や動作確認のときに、直接開くためのURL一覧です。</p>
+    </div>
+
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr><th>役割</th><th>画面</th><th>URL</th><th>用途</th></tr>
+        </thead>
+        <tbody>
+          <tr><td class="who" data-role="all">全員</td><td>トップページ</td><td><code>/</code></td><td>プロモ・広告・ニュース</td></tr>
+          <tr><td class="who" data-role="all">全員</td><td>ログイン</td><td><code>/login</code></td><td>全ロール共通。役割は自動判別</td></tr>
+          <tr><td class="who" data-role="all">全員</td><td>新規登録</td><td><code>/signup</code></td><td>①仮登録</td></tr>
+          <tr><td class="who" data-role="player">プレイヤー</td><td>ホーム</td><td><code>/player/home</code></td><td>次の行動・残高・募集中の案件</td></tr>
+          <tr><td class="who" data-role="player">プレイヤー</td><td>マイページ</td><td><code>/player/profile</code></td><td>②プロモ申込・③カード登録</td></tr>
+          <tr><td class="who" data-role="player">プレイヤー</td><td>稼働可能日</td><td><code>/player/availability</code></td><td>日程と時間帯の登録</td></tr>
+          <tr><td class="who" data-role="player">プレイヤー</td><td>稼働</td><td><code>/player/session</code></td><td>進行中の稼働と履歴</td></tr>
+          <tr><td class="who" data-role="player">プレイヤー</td><td>稼働開始</td><td><code>/player/session/start</code></td><td>ルーム・卓・レート・席の選択</td></tr>
+          <tr><td class="who" data-role="player">プレイヤー</td><td>ポイント</td><td><code>/player/points</code></td><td>残高・承認待ち・履歴</td></tr>
+          <tr><td class="who" data-role="player">プレイヤー</td><td>ポイント支払い</td><td><code>/player/pay</code></td><td>決済QR・8桁受付コード</td></tr>
+          <tr><td class="who" data-role="shop">店舗</td><td>QR会計</td><td><code>/shop/checkout</code></td><td>読取から決済確定まで</td></tr>
+          <tr><td class="who" data-role="shop">店舗</td><td>席マップ</td><td><code>/shop/dashboard</code></td><td>卓・席の状態と操作</td></tr>
+          <tr><td class="who" data-role="shop">店舗</td><td>ポイント承認</td><td><code>/shop/point-approvals</code></td><td>自店舗分の承認・却下</td></tr>
+          <tr><td class="who" data-role="shop">店舗</td><td>稼働履歴</td><td><code>/shop/sessions</code></td><td>ログ編集・強制終了</td></tr>
+          <tr><td class="who" data-role="shop">店舗</td><td>支払金額</td><td><code>/shop/billing</code></td><td>プレイヤー別と合計</td></tr>
+          <tr><td class="who" data-role="admin">管理者</td><td>ダッシュボード</td><td><code>/admin/dashboard</code></td><td>稼働中・承認待ちのサマリ</td></tr>
+          <tr><td class="who" data-role="admin">管理者</td><td>プロモ申請</td><td><code>/admin/promo-applications</code></td><td>書類確認と承認</td></tr>
+          <tr><td class="who" data-role="admin">管理者</td><td>ポイント付与</td><td><code>/admin/point-approvals</code></td><td>全店舗横断の承認</td></tr>
+          <tr><td class="who" data-role="admin">管理者</td><td>国・ルーム</td><td><code>/admin/rooms</code></td><td>店舗マスタ</td></tr>
+          <tr><td class="who" data-role="admin">管理者</td><td>換算レート</td><td><code>/admin/exchange-rates</code></td><td>現地通貨→円建て</td></tr>
+          <tr><td class="who" data-role="admin">管理者</td><td>コンテンツ</td><td><code>/admin/content</code></td><td>記事・ニュースCMS</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head">
+      <p class="eyebrow">08 — FAQ</p>
+      <h2>よくある質問</h2>
+    </div>
+
+    <div class="faq">
+      <div class="qa">
+        <h3>アプリのインストールは必要ですか？</h3>
+        <p>不要です。スマホでもPCでも、ブラウザからそのまま使えます。画面はスマホでの操作を前提に作られています。</p>
+      </div>
+      <div class="qa">
+        <h3>稼働の終了を押し忘れたらどうなりますか？</h3>
+        <p>店舗スタッフまたは管理者が強制終了できます。終了後も時刻やレートは編集できるので、実際の稼働時間に合わせて修正できます。</p>
+      </div>
+      <div class="qa">
+        <h3>休憩の回数や時間に上限はありますか？</h3>
+        <p>システム上の上限は設けていません。長すぎる場合は店舗側が退出操作でコントロールする運用です。休憩の時間は稼働時間から除外されます。</p>
+      </div>
+      <div class="qa">
+        <h3>どの店舗でもプレイできますか？</h3>
+        <p>プレイヤーは特定の店舗に所属しません。ただし稼働開始画面に出てくるのは、プロモ申込を受け入れた店舗だけです。</p>
+      </div>
+      <div class="qa">
+        <h3>QRを読み取れないときは？</h3>
+        <p>プレイヤー側に表示される8桁の受付コードを、スタッフが手入力しても同じ決済ができます。こちらも3分で失効します。</p>
+      </div>
+      <div class="qa">
+        <h3>ポイントの残高がプレイヤー同士で見えることはありますか？</h3>
+        <p>ありません。プレイヤーが見られるのは自分のポイントのみです。店舗スタッフには円建てポイントは見えず、自店舗の支払金額だけが見えます。</p>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    ポーカー稼働管理・ポイント報酬システム 操作ガイド<br>
+    本ガイドは現行のMVP機能を対象としています。多言語対応・LINE連携・ネイティブアプリ化は今後の対応範囲です。
+  </footer>
+
+</div>
