@@ -272,7 +272,8 @@ function ContentForm({
             <FieldLabel required htmlFor={placementId}>表示枠（掲載する位置）</FieldLabel>
             <button
               type="button"
-              className="text-[11px] font-bold text-[color:var(--ink-3)] underline underline-offset-2 hover:text-[color:var(--ink-1)]"
+              data-allow-wrap="true"
+              className="shrink text-right text-[11px] font-bold text-[color:var(--ink-3)] underline underline-offset-2 hover:text-[color:var(--ink-1)]"
               onClick={onManageSections}
             >
               枠を編集・追加
@@ -649,7 +650,8 @@ function ContentForm({
               <FieldLabel>カテゴリー</FieldLabel>
               <button
                 type="button"
-                className="text-[11px] font-bold text-[color:var(--ink-3)] underline underline-offset-2 hover:text-[color:var(--ink-1)]"
+                data-allow-wrap="true"
+                className="shrink text-right text-[11px] font-bold text-[color:var(--ink-3)] underline underline-offset-2 hover:text-[color:var(--ink-1)]"
                 onClick={onManageCategories}
               >
                 カテゴリーを編集・追加

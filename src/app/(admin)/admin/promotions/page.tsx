@@ -221,7 +221,7 @@ export default function AdminPromotionsPage() {
         title="プロモ・広告コンテンツ"
         description="自社プロモーションと広告枠を1画面で管理します（種別で区別）"
         actions={
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <Button
               size="sm"
               variant={filter === "all" ? "primary" : "secondary"}

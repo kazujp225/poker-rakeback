@@ -156,10 +156,10 @@ export function ActivePromotionProgress({
                   <p className="mt-0.5 text-[20px] font-black tabular-nums" style={{ color: PINK }}>
                     {formatDuration(currentPlayMinutes)}
                   </p>
-                  {/* flex-wrap させると英語で「+40」と「pt」が別行に割れるため折り返さない。 */}
-                  <div className="mt-1 inline-flex flex-nowrap items-center gap-1 whitespace-nowrap rounded px-2 py-0.5 text-[11px] font-black" style={{ background: ACCENT, color: DARK }}>
-                    <span>獲得見込み:</span>
-                    <span>+{currentPoints.toLocaleString()} pt</span>
+                  {/* 狭い画面では見出しと金額の間で折り返す。「+40 pt」は1語として割らない。 */}
+                  <div className="mt-1 inline-flex max-w-full flex-wrap items-center gap-x-1 rounded px-2 py-0.5 text-[11px] font-black" style={{ background: ACCENT, color: DARK }}>
+                    <span className="whitespace-nowrap">獲得見込み:</span>
+                    <span className="whitespace-nowrap">+{currentPoints.toLocaleString()} pt</span>
                   </div>
                 </div>
 
@@ -168,9 +168,9 @@ export function ActivePromotionProgress({
                   <p className="mt-0.5 text-[20px] font-black tabular-nums">
                     {formatDuration(promotion.totalMinutes)}
                   </p>
-                  <div className="mt-1 inline-flex flex-nowrap items-center gap-1 whitespace-nowrap rounded px-2 py-0.5 text-[11px] font-bold text-[color:var(--info-ink)]" style={{ background: "rgba(147, 181, 255, 0.15)" }}>
-                    <span>累計見込み:</span>
-                    <span>+{totalPoints.toLocaleString()} pt</span>
+                  <div className="mt-1 inline-flex max-w-full flex-wrap items-center gap-x-1 rounded px-2 py-0.5 text-[11px] font-bold text-[color:var(--info-ink)]" style={{ background: "rgba(147, 181, 255, 0.15)" }}>
+                    <span className="whitespace-nowrap">累計見込み:</span>
+                    <span className="whitespace-nowrap">+{totalPoints.toLocaleString()} pt</span>
                   </div>
                 </div>
               </div>

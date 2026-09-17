@@ -154,7 +154,7 @@ export default function ShopPointApprovalsPage() {
         description="自店舗セッションに紐づくポイント付与の確認・承認・過去履歴の参照を行います"
         actions={
           activeTab === "pending" ? (
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <Button
                 size="sm"
                 variant="ghost"
