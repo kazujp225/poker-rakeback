@@ -232,3 +232,113 @@ describe("startSession backdate guards", () => {
     })
   })
 })
+
+describe("startSession player backdate (startedMinutesAgo)", () => {
+  const minutesBefore = (minutes: number) => new Date(serverNow.getTime() - minutes * 60 * 1000)
+
+  test("playerは申告した分数だけサーバ時刻から遡って開始し、タイムラインに申告を残す", async () => {
+    await expect(
+      startSession({ ...baseInput, startedMinutesAgo: 10 }),
+    ).resolves.toEqual({ success: true, data: { sessionId: "session-1" } })
+
+    expect(txMock.session.create).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ startedAt: minutesBefore(10) }) }),
+    )
+    expect(txMock.sessionEvent.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          occurredAt: minutesBefore(10),
+          note: "プレイヤーが開始時刻を申告（開始操作の10分前）",
+        }),
+      }),
+    )
+  })
+
+  test("端末時計のstartedAtではなく分数だけを使う", async () => {
+    await startSession({
+      ...baseInput,
+      startedAt: minutesBefore(45).toISOString(),
+      startedMinutesAgo: 5,
+    })
+
+    expect(txMock.session.create).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ startedAt: minutesBefore(5) }) }),
+    )
+  })
+
+  test("60分ちょうどまでは遡れる", async () => {
+    await expect(
+      startSession({ ...baseInput, startedMinutesAgo: 60 }),
+    ).resolves.toEqual({ success: true, data: { sessionId: "session-1" } })
+    expect(txMock.session.create).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ startedAt: minutesBefore(60) }) }),
+    )
+  })
+
+  test.each([61, -1, 1.5])("範囲外や整数でない分数は拒否する: %s", async (startedMinutesAgo) => {
+    await expect(
+      startSession({ ...baseInput, startedMinutesAgo }),
+    ).resolves.toEqual({ success: false, error: "入力内容を確認してください" })
+    expect(dbMock.$transaction).not.toHaveBeenCalled()
+  })
+
+  test("0分（今すぐ）は申告メモを残さない", async () => {
+    await startSession({ ...baseInput, startedMinutesAgo: 0 })
+
+    const eventData = txMock.sessionEvent.create.mock.calls[0][0].data
+    expect(eventData.occurredAt).toEqual(serverNow)
+    expect(eventData).not.toHaveProperty("note")
+  })
+
+  test("遡った時間帯に同じ席を別のplayerが使っていたら拒否する", async () => {
+    txMock.session.findFirst.mockImplementation(async ({ where }: any) => {
+      if (where.playerId?.not) return { id: "session-other" }
+      return null
+    })
+
+    await expect(
+      startSession({ ...baseInput, startedMinutesAgo: 20 }),
+    ).resolves.toEqual({
+      success: false,
+      error: "指定した開始時刻以降に、この席は別のプレイヤーが使用していました。開始時刻を見直してください",
+    })
+    expect(txMock.session.create).not.toHaveBeenCalled()
+    expect(txMock.session.findFirst).toHaveBeenCalledWith({
+      where: {
+        playerId: { not: "player-1" },
+        OR: [
+          { currentTableId: "table-1", currentSeatNo: 3, endedAt: { gt: minutesBefore(20) } },
+          { events: { some: { tableId: "table-1", seatNo: 3, occurredAt: { gt: minutesBefore(20) } } } },
+        ],
+      },
+      select: { id: true },
+    })
+  })
+
+  test("今すぐ開始では席の履歴検査をしない", async () => {
+    await startSession(baseInput)
+
+    for (const [args] of txMock.session.findFirst.mock.calls) {
+      expect(args.where.playerId?.not).toBeUndefined()
+    }
+  })
+
+  test("遡った開始時刻で自分の過去の稼働との重複を検査する", async () => {
+    await startSession({ ...baseInput, startedMinutesAgo: 30 })
+
+    expect(txMock.session.findFirst).toHaveBeenCalledWith({
+      where: { playerId: "player-1", endedAt: { gt: minutesBefore(30) } },
+      select: { id: true },
+    })
+  })
+
+  test("adminにはstartedMinutesAgoを適用しない", async () => {
+    requireAuthMock.mockResolvedValue(admin)
+
+    await startSession({ ...baseInput, playerId: "player-1", startedMinutesAgo: 30 })
+
+    expect(txMock.session.create).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ startedAt: serverNow }) }),
+    )
+  })
+})
