@@ -311,8 +311,8 @@ describe("startSession player backdate (startedMinutesAgo)", () => {
     expect(txMock.session.create).not.toHaveBeenCalled()
     expect(txMock.session.findMany).toHaveBeenCalledWith({
       where: {
+        roomId: "room-1",
         playerId: { not: "player-1" },
-        startedAt: { lt: serverNow },
         OR: [{ endedAt: null }, { endedAt: { gt: minutesBefore(20) } }],
         events: { some: { tableId: "table-1" } },
       },

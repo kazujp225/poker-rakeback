@@ -546,8 +546,9 @@ export async function startSession(
         // 席移動で離れた席も対象にするため、このテーブルに着席したことのある稼働の履歴から判定する。
         const seatCandidates = await tx.session.findMany({
           where: {
+            // テーブルはルームに属するので、ルームで絞って既存の索引を使う。
+            roomId,
             playerId: { not: playerId },
-            startedAt: { lt: serverNow },
             OR: [{ endedAt: null }, { endedAt: { gt: effectiveStartedAt } }],
             events: { some: { tableId } },
           },
