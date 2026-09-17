@@ -13,3 +13,38 @@ export function startTimeOptions(nowMs: number, limit = PLAYER_BACKDATE_LIMIT_MI
     return { minutesAgo, label: `${hh}:${mm}（${minutesAgo}分前）` }
   })
 }
+
+export type SeatHistoryEvent = {
+  eventType: string
+  occurredAt: Date
+  tableId: string | null
+  seatNo: number | null
+}
+
+const SEATING_EVENTS = new Set(["start", "seat_change", "transfer"])
+const CLOSING_EVENTS = new Set(["end", "force_end"])
+
+/**
+ * 1セッションのイベント列から、指定の席に `since` より後の時刻に座っていたかを判定する。
+ * 席移動イベントは移動先しか記録しないため、各着席イベントから次の着席・終了イベントまでを
+ * その席の滞在区間とみなして組み立てる（席情報を持たないログ編集用イベントは無視する）。
+ */
+export function sessionUsedSeatSince(
+  events: readonly SeatHistoryEvent[],
+  endedAt: Date | null,
+  seat: { tableId: string; seatNo: number },
+  since: Date,
+): boolean {
+  const ordered = [...events].sort((a, b) => a.occurredAt.getTime() - b.occurredAt.getTime())
+  let onTargetSeat = false
+  for (const event of ordered) {
+    const seating = SEATING_EVENTS.has(event.eventType) && event.tableId !== null && event.seatNo !== null
+    const closing = CLOSING_EVENTS.has(event.eventType)
+    if (!seating && !closing) continue
+    // 対象の席を離れた時刻が since より後なら、since 以降もその席に座っていた。
+    if (onTargetSeat && event.occurredAt > since) return true
+    onTargetSeat = seating && event.tableId === seat.tableId && event.seatNo === seat.seatNo
+  }
+  // 最後まで対象の席にいた場合は、まだ稼働中か since より後に終了していれば重なる。
+  return onTargetSeat && (endedAt === null || endedAt > since)
+}

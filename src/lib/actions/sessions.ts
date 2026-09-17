@@ -30,7 +30,7 @@ import {
 import { lockRoomSeating } from "@/lib/sessions/seating-lock"
 import { lockActiveCountry } from "@/lib/countries/active-country"
 import { AppError, userFacingMessage } from "@/lib/errors"
-import { PLAYER_BACKDATE_LIMIT_MINUTES } from "@/lib/sessions/start-backdate"
+import { PLAYER_BACKDATE_LIMIT_MINUTES, sessionUsedSeatSince } from "@/lib/sessions/start-backdate"
 
 type SessionActor = Awaited<ReturnType<typeof requireAuth>>
 
@@ -543,16 +543,25 @@ export async function startSession(
 
       if (effectiveStartedAt < serverNow) {
         // 遡った時間帯に同じ席を別のプレイヤーが使っていたら、二重の稼働になるため拒否する。
-        const usedMeanwhile = await tx.session.findFirst({
+        // 席移動で離れた席も対象にするため、このテーブルに着席したことのある稼働の履歴から判定する。
+        const seatCandidates = await tx.session.findMany({
           where: {
             playerId: { not: playerId },
-            OR: [
-              { currentTableId: tableId, currentSeatNo: seatNo, endedAt: { gt: effectiveStartedAt } },
-              { events: { some: { tableId, seatNo, occurredAt: { gt: effectiveStartedAt } } } },
-            ],
+            startedAt: { lt: serverNow },
+            OR: [{ endedAt: null }, { endedAt: { gt: effectiveStartedAt } }],
+            events: { some: { tableId } },
           },
-          select: { id: true },
+          select: {
+            endedAt: true,
+            events: {
+              select: { eventType: true, occurredAt: true, tableId: true, seatNo: true },
+              orderBy: { occurredAt: "asc" },
+            },
+          },
         })
+        const usedMeanwhile = seatCandidates.some((candidate) =>
+          sessionUsedSeatSince(candidate.events, candidate.endedAt, { tableId, seatNo }, effectiveStartedAt),
+        )
         if (usedMeanwhile) {
           throw new AppError("指定した開始時刻以降に、この席は別のプレイヤーが使用していました。開始時刻を見直してください")
         }

@@ -7,7 +7,7 @@ const txMock = vi.hoisted(() => ({
   $executeRaw: vi.fn(),
   admin: { findFirst: vi.fn() },
   player: { findFirst: vi.fn() },
-  session: { findFirst: vi.fn(), create: vi.fn() },
+  session: { findFirst: vi.fn(), findMany: vi.fn(), create: vi.fn() },
   sessionEvent: { create: vi.fn() },
   pokerTable: { findFirst: vi.fn() },
   promoApplication: { findMany: vi.fn() },
@@ -50,6 +50,7 @@ beforeEach(() => {
   txMock.player.findFirst.mockResolvedValue({ id: "player-1" })
   txMock.admin.findFirst.mockResolvedValue({ id: "admin-1" })
   txMock.session.findFirst.mockResolvedValue(null)
+  txMock.session.findMany.mockResolvedValue([])
   txMock.session.create.mockResolvedValue({ id: "session-1" })
   txMock.pokerTable.findFirst.mockResolvedValue({
     id: "table-1",
@@ -290,11 +291,16 @@ describe("startSession player backdate (startedMinutesAgo)", () => {
     expect(eventData).not.toHaveProperty("note")
   })
 
-  test("遡った時間帯に同じ席を別のplayerが使っていたら拒否する", async () => {
-    txMock.session.findFirst.mockImplementation(async ({ where }: any) => {
-      if (where.playerId?.not) return { id: "session-other" }
-      return null
-    })
+  test("遡った時間帯に同じ席を別のplayerが使っていたら拒否する（席移動で離れた場合も含む）", async () => {
+    txMock.session.findMany.mockResolvedValue([
+      {
+        endedAt: null,
+        events: [
+          { eventType: "start", occurredAt: minutesBefore(40), tableId: "table-1", seatNo: 3 },
+          { eventType: "seat_change", occurredAt: minutesBefore(5), tableId: "table-1", seatNo: 5 },
+        ],
+      },
+    ])
 
     await expect(
       startSession({ ...baseInput, startedMinutesAgo: 20 }),
@@ -303,24 +309,43 @@ describe("startSession player backdate (startedMinutesAgo)", () => {
       error: "指定した開始時刻以降に、この席は別のプレイヤーが使用していました。開始時刻を見直してください",
     })
     expect(txMock.session.create).not.toHaveBeenCalled()
-    expect(txMock.session.findFirst).toHaveBeenCalledWith({
+    expect(txMock.session.findMany).toHaveBeenCalledWith({
       where: {
         playerId: { not: "player-1" },
-        OR: [
-          { currentTableId: "table-1", currentSeatNo: 3, endedAt: { gt: minutesBefore(20) } },
-          { events: { some: { tableId: "table-1", seatNo: 3, occurredAt: { gt: minutesBefore(20) } } } },
+        startedAt: { lt: serverNow },
+        OR: [{ endedAt: null }, { endedAt: { gt: minutesBefore(20) } }],
+        events: { some: { tableId: "table-1" } },
+      },
+      select: {
+        endedAt: true,
+        events: {
+          select: { eventType: true, occurredAt: true, tableId: true, seatNo: true },
+          orderBy: { occurredAt: "asc" },
+        },
+      },
+    })
+  })
+
+  test("遡る前に別のplayerが同じ席を離れていれば開始できる", async () => {
+    txMock.session.findMany.mockResolvedValue([
+      {
+        endedAt: minutesBefore(25),
+        events: [
+          { eventType: "start", occurredAt: minutesBefore(50), tableId: "table-1", seatNo: 3 },
+          { eventType: "end", occurredAt: minutesBefore(25), tableId: null, seatNo: null },
         ],
       },
-      select: { id: true },
-    })
+    ])
+
+    await expect(
+      startSession({ ...baseInput, startedMinutesAgo: 20 }),
+    ).resolves.toEqual({ success: true, data: { sessionId: "session-1" } })
   })
 
   test("今すぐ開始では席の履歴検査をしない", async () => {
     await startSession(baseInput)
 
-    for (const [args] of txMock.session.findFirst.mock.calls) {
-      expect(args.where.playerId?.not).toBeUndefined()
-    }
+    expect(txMock.session.findMany).not.toHaveBeenCalled()
   })
 
   test("遡った開始時刻で自分の過去の稼働との重複を検査する", async () => {
