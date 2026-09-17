@@ -20,6 +20,7 @@ import type {
   AdminPointSummary,
 } from "@/lib/points/admin-point-page";
 import { approvePromoApplication } from "@/lib/actions/promo-applications";
+import { DateRange } from "@/components/ui/date-range";
 import {
   getAdminActiveSessions,
   type AdminSessionCorrectionRequest,
@@ -1035,9 +1036,8 @@ function PromotionParticipantList({
               <TD className="max-w-[240px] font-bold text-[color:var(--ink-1)]">
                 {application.promotionVenue ?? promotion.venue}
               </TD>
-              <TD className="whitespace-nowrap">
-                {formatJstDate(application.visitStartDate)}〜
-                {formatJstDate(application.visitEndDate)}
+              <TD>
+                <DateRange start={formatJstDate(application.visitStartDate)} end={formatJstDate(application.visitEndDate)} />
               </TD>
               <TD className="whitespace-nowrap">{formatJst(application.createdAt)}</TD>
               <TD className="text-right">
@@ -1377,8 +1377,8 @@ function PromoDetailTable({
             <TD className="max-w-[240px] font-bold text-[color:var(--ink-1)]">
               {promo.promotionVenue ?? "会場未設定"}
             </TD>
-            <TD className="whitespace-nowrap">
-              {formatJstDate(promo.visitStartDate)}〜{formatJstDate(promo.visitEndDate)}
+            <TD>
+              <DateRange start={formatJstDate(promo.visitStartDate)} end={formatJstDate(promo.visitEndDate)} />
             </TD>
             <TD className="whitespace-nowrap">{formatJst(promo.createdAt)}</TD>
             <TD>{promoStatusTag(promo.adminStatus)}</TD>

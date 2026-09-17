@@ -44,6 +44,7 @@ import { FieldLabel, FormRow, Input, Select, Textarea } from "@/components/ui/in
 import { ImagePicker, uploadImageFile } from "@/components/ui/image-picker";
 import { toast } from "@/components/ui/toaster";
 import { DataTable, EmptyRow, TBody, TD, TH, THead, TR } from "@/components/ui/table";
+import { DateRange } from "@/components/ui/date-range";
 
 // 数値入力。編集中は入力文字列をそのまま保持し、空にもできる（type="number"＋数値stateだと
 // 「0が残って直接入力できない/50に上げるのにボタン連打」になる問題を解消）。
@@ -1560,7 +1561,7 @@ export default function AdminContentPage() {
                     : placementLabel(sections, item.placement)}
                 </TD>
                 <TD className="hidden md:table-cell text-[12px] tabular-nums">
-                  {formatDate(item.displayStart)} 〜 {formatDate(item.displayEnd)}
+                  <DateRange start={formatDate(item.displayStart)} end={formatDate(item.displayEnd)} />
                 </TD>
                 <TD className="hidden sm:table-cell tabular-nums text-center">{item.sortOrder}</TD>
                 <TD>

@@ -23,6 +23,7 @@ import { getAdminContent } from "@/lib/actions/content";
 import { nanoid } from "nanoid";
 import { buildSessionEndUpdates } from "@/lib/points/calculate";
 import { PlayerPlayTimeSummary } from "@/components/player/player-play-time-summary";
+import { DateRange } from "@/components/ui/date-range";
 
 type PlayerDetail = {
   id: string;
@@ -688,7 +689,7 @@ export default function AdminPlayerDetailPage({
                     {a.promotionTitle}
                   </TD>
                   <TD>{country?.name ?? a.countryId}</TD>
-                  <TD className="text-[12px]">{formatJstDate(a.visitStartDate)} 〜 {formatJstDate(a.visitEndDate)}</TD>
+                  <TD className="text-[12px]"><DateRange start={formatJstDate(a.visitStartDate)} end={formatJstDate(a.visitEndDate)} /></TD>
                   <TD>
                     {a.adminStatus === "pending" && <StatusTag tone="warning">承認待ち</StatusTag>}
                     {a.adminStatus === "approved" && <StatusTag tone="success">承認済</StatusTag>}
@@ -803,7 +804,7 @@ export default function AdminPlayerDetailPage({
               return (
                 <TR key={a.id}>
                   <TD>{country?.name ?? "-"}</TD>
-                  <TD className="text-[12px]">{formatJstDate(a.startDate)} 〜 {formatJstDate(a.endDate)}</TD>
+                  <TD className="text-[12px]"><DateRange start={formatJstDate(a.startDate)} end={formatJstDate(a.endDate)} /></TD>
                   <TD>
                     <div className="flex flex-wrap gap-1">
                       {(a.timeSlots || []).map((slot: string) => {
