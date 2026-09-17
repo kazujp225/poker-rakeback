@@ -53,19 +53,20 @@ export function PlayerFavoritePromotions() {
 
   return (
     <section className="mb-6 rounded-[6px] border p-5" style={{ borderColor: BORDER, background: "transparent" }}>
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <p className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>
-            FAVORITES
-          </p>
-          <h2 className="mt-1 text-[20px] font-black">お気に入りの特典</h2>
-          <p className="mt-1 text-[12px] leading-5 opacity-60">
-            気になる特典を保存して、あとで申し込めます。
-          </p>
+      <div>
+        <p className="text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>
+          FAVORITES
+        </p>
+        {/* 狭い画面でもリンクが説明文の下へ回り込まないよう、見出しと同じ行に固定する */}
+        <div className="mt-1 flex items-center justify-between gap-3">
+          <h2 className="min-w-0 text-[20px] font-black">お気に入りの特典</h2>
+          <Link href="/player/home" className="inline-flex min-h-11 shrink-0 items-center whitespace-nowrap text-[12px] font-black" style={{ color: PINK }}>
+            特典を探す
+          </Link>
         </div>
-        <Link href="/player/home" className="inline-flex min-h-11 items-center text-[12px] font-black" style={{ color: PINK }}>
-          特典を探す
-        </Link>
+        <p className="mt-1 text-[12px] leading-5 opacity-60">
+          気になる特典を保存して、あとで申し込めます。
+        </p>
       </div>
 
       {loadError ? (
