@@ -10,6 +10,7 @@ import { toast } from "@/components/ui/toaster";
 import { updateMyPromoApplicationSchedule } from "@/lib/actions/promo-applications";
 import { LineContactCta } from "@/components/line-contact-cta";
 import { fetchJson } from "@/lib/api/fetch-json";
+import { dateKey, FALLBACK_TIMEZONE } from "@/lib/time/zoned-date";
 import {
   AVAILABILITY_COPY,
   formatAvailabilityDate,
@@ -149,7 +150,8 @@ export default function AvailabilityPage() {
   }
 
   // 承認済みは訪問期間が終わっていないものを、確認中はすべてを開始日順に出す。
-  const today = new Date().toISOString().slice(0, 10);
+  // 訪問期間は日本時間の暦日で持つため、UTC の日付で比べると朝9時まで前日扱いになる。
+  const today = dateKey(Date.now(), FALLBACK_TIMEZONE);
   const byVisitStart = (a: PromoApplicationView, b: PromoApplicationView) => a.visitStartDate.localeCompare(b.visitStartDate);
   const approvedApplications = promoApplications
     .filter((application) => application.adminStatus === "approved" && application.visitEndDate >= today)
