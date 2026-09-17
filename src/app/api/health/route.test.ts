@@ -35,7 +35,7 @@ describe("health deployment evidence", () => {
     expect(await response.json()).toEqual({
       status: "ok",
       migration: "20260913000000_login_attempt_pending_compat",
-      authProtocol: "pending-aware-serial-v1",
+      authProtocol: "pending-reservation-v2",
       revision,
     });
     expect(queryRaw).toHaveBeenCalledTimes(2);
@@ -49,7 +49,7 @@ describe("health deployment evidence", () => {
     expect(response.status).toBe(200);
     expect(response.headers.get("Cache-Control")).toBe("no-store");
     expect(await response.json()).toEqual({
-      status: "ok", migration: null, authProtocol: "pending-aware-serial-v1", revision: null,
+      status: "ok", migration: null, authProtocol: "pending-reservation-v2", revision: null,
     });
   });
 

@@ -24,7 +24,7 @@ export async function GET() {
       {
         status: "ok",
         migration: rows[0]?.migration_name ?? null,
-        authProtocol: "pending-aware-serial-v1",
+        authProtocol: "pending-reservation-v2",
         revision,
       },
       { headers: { "Cache-Control": "no-store" } },

@@ -33,16 +33,34 @@ function createDatabase(options?: {
   ipPending?: number
   identities?: IdentityRow[]
   tryLock?: (key: string) => boolean
-  failAt?: "transaction" | "lock" | "count" | "store"
+  failAt?: "transaction" | "lock" | "count" | "store" | "finalize" | "admissionCommit" | "finalizeCommit"
+  casMiss?: boolean
+  onIdentityQuery?: () => void
+  beforeCommit?: (state: { createdId?: string; finalized: boolean }) => Promise<void> | void
 }) {
   const queryLog: Array<{ sql: string; values: unknown[] }> = []
   const heldLocks = new Set<string>()
   const transactionEnd = vi.fn()
-  const create = vi.fn(async () => {
+  const attempts = new Map<string, { email: string; ip: string | null; success: boolean; pending: boolean }>()
+  const create = vi.fn(async (args: Parameters<PasswordAttemptTransaction["loginAttempt"]["create"]>[0]) => {
     if (options?.failAt === "store") throw new Error("attempt store unavailable")
-    return { id: "attempt-1" }
+    const id = `attempt-${attempts.size + 1}`
+    attempts.set(id, { ...args.data })
+    return { id }
   })
-  const update = vi.fn(async () => ({ id: "attempt-1" }))
+  const update = vi.fn(async (args: Parameters<PasswordAttemptTransaction["loginAttempt"]["updateMany"]>[0]) => {
+    if (options?.failAt === "finalize") throw new Error("finalize unavailable")
+    const row = attempts.get(args.where.id)
+    if (options?.casMiss || !row || !row.pending || row.success) return { count: 0 }
+    attempts.set(args.where.id, { ...row, ...args.data })
+    return { count: 1 }
+  })
+  const remove = vi.fn(async (args: Parameters<PasswordAttemptTransaction["loginAttempt"]["deleteMany"]>[0]) => {
+    const row = attempts.get(args.where.id)
+    if (!row || !row.pending || row.success) return { count: 0 }
+    attempts.delete(args.where.id)
+    return { count: 1 }
+  })
   const queryRaw = vi.fn(
     async (strings: TemplateStringsArray, ...values: unknown[]) => {
       const sql = strings.join("?")
@@ -65,31 +83,58 @@ function createDatabase(options?: {
           },
         ]
       }
-      if (sql.includes("UNION ALL")) return options?.identities ?? []
+      if (sql.includes("UNION ALL")) {
+        options?.onIdentityQuery?.()
+        return options?.identities ?? []
+      }
       throw new Error(`Unexpected query: ${sql}`)
     },
   )
   const executeRaw = vi.fn(async () => {
     throw new Error("Unexpected executeRaw statement")
   })
-  const transactionClient = {
-    $queryRaw: queryRaw,
-    $executeRaw: executeRaw,
-    loginAttempt: { create, update },
-  }
   const transaction = vi.fn()
   const database: PasswordAttemptDatabase = {
     async $transaction<T>(
       callback: (transaction: PasswordAttemptTransaction) => Promise<T>,
+      transactionOptions?: { maxWait: number; timeout: number },
     ) {
-      transaction()
-      if (options?.failAt === "transaction") {
-        throw new Error("transaction unavailable")
+      transaction(transactionOptions)
+      if (options?.failAt === "transaction") throw new Error("transaction unavailable")
+      const ownedKeys = new Set<string>()
+      let createdId: string | undefined
+      let finalized = false
+      const transactionClient = {
+        $queryRaw: async <Result>(strings: TemplateStringsArray, ...values: unknown[]) => {
+          const result = await queryRaw(strings, ...values)
+          if (strings.join("").includes("pg_try_advisory_xact_lock") && heldLocks.has(String(values[0]))) {
+            ownedKeys.add(String(values[0]))
+          }
+          return result as unknown as Result
+        },
+        $executeRaw: executeRaw,
+        loginAttempt: {
+          create: async (args: Parameters<typeof create>[0]) => {
+            const result = await create(args)
+            createdId = result.id
+            return result
+          },
+          updateMany: async (args: Parameters<typeof update>[0]) => {
+            const result = await update(args)
+            finalized = true
+            return result
+          },
+          deleteMany: remove,
+        },
       }
       try {
-        return await callback(transactionClient as unknown as PasswordAttemptTransaction)
+        const result = await callback(transactionClient)
+        await options?.beforeCommit?.({ createdId, finalized })
+        if (createdId && options?.failAt === "admissionCommit") throw new Error("admission commit uncertain")
+        if (finalized && options?.failAt === "finalizeCommit") throw new Error("finalize commit uncertain")
+        return result
       } finally {
-        heldLocks.clear()
+        for (const key of ownedKeys) heldLocks.delete(key)
         transactionEnd()
       }
     },
@@ -99,10 +144,12 @@ function createDatabase(options?: {
     database,
     create,
     update,
+    remove,
     queryLog,
     transaction,
     transactionEnd,
     heldLocks,
+    attempts,
   }
 }
 
@@ -234,10 +281,15 @@ describe("password attempt serialization and lockout", () => {
         email: "person@example.com",
         ip: "203.0.113.7",
         success: false,
+        pending: true,
       },
       select: { id: true },
     })
-    expect(update).not.toHaveBeenCalled()
+    expect(update).toHaveBeenCalledOnce()
+    expect(update).toHaveBeenCalledWith({
+      where: { id: "attempt-1", pending: true, success: false },
+      data: { pending: false, success: false },
+    })
     expect(queryLog.filter(({ sql }) => sql.includes("UNION ALL"))).toHaveLength(1)
   })
 
@@ -371,12 +423,12 @@ describe("pending-aware serial compatibility", () => {
     expect(comparePassword).toHaveBeenCalledOnce()
     expect(create).toHaveBeenCalledOnce()
     expect(create).toHaveBeenCalledWith({
-      data: { email: activeAdmin.email, ip: "203.0.113.7", success: false },
+      data: { email: activeAdmin.email, ip: "203.0.113.7", success: false, pending: true },
       select: { id: true },
     })
     expect(update).toHaveBeenCalledOnce()
     expect(update).toHaveBeenCalledWith({
-      where: { id: "attempt-1" }, data: { success: true },
+      where: { id: "attempt-1", pending: true, success: false }, data: { success: true, pending: false },
     })
     expect(heldLocks.size).toBe(0)
     expect(vi.getTimerCount()).toBe(0)
@@ -443,8 +495,8 @@ describe("password attempt lock contention", () => {
 
     await vi.advanceTimersByTimeAsync(250)
     await expect(result).resolves.toMatchObject({ id: activeAdmin.id })
-    expect(transaction).toHaveBeenCalledTimes(2)
-    expect(transactionEnd).toHaveBeenCalledTimes(2)
+    expect(transaction).toHaveBeenCalledTimes(3)
+    expect(transactionEnd).toHaveBeenCalledTimes(3)
     expect(heldLocks.size).toBe(0)
     expect(create).toHaveBeenCalledOnce()
     expect(update).toHaveBeenCalledOnce()
@@ -515,7 +567,7 @@ function deferredComparison() {
   return { promise, release }
 }
 
-describe("process-local password lock FIFO", () => {
+describe("process-local admission FIFO", () => {
   afterEach(() => {
     const queues = (globalThis as unknown as {
       [key: symbol]: Map<string, unknown[]> | undefined
@@ -523,120 +575,99 @@ describe("process-local password lock FIFO", () => {
     expect(queues?.size).toBe(0)
   })
 
-  test("待機中はTXを開始せず、owner解放時の新着も既存waiterを追い越さない", async () => {
+  test("予約commitを待つownerの後へ新着を並べ比較開始順を保持する", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] })
-    const { database, transaction, create, update } = createDatabase({ identities: [activeAdmin] })
     const firstGate = deferredComparison()
     const secondGate = deferredComparison()
+    const { database, transaction, create, update } = createDatabase({
+      identities: [activeAdmin],
+      beforeCommit: ({ createdId }) => createdId === "attempt-1" ? firstGate.promise :
+        createdId === "attempt-2" ? secondGate.promise : undefined,
+    })
     const starts: string[] = []
-    const start = (name: string, gate?: ReturnType<typeof deferredComparison>) =>
-      authenticate(database, vi.fn(async () => {
-        starts.push(name)
-        await gate?.promise
-        return true
-      }))
-    const first = start("A", firstGate)
+    const start = (name: string) => authenticate(database, vi.fn(async () => { starts.push(name); return true }))
+    const first = start("A")
     const outcomes: Array<Promise<unknown[]>> = [Promise.allSettled([first])]
     try {
       await vi.advanceTimersByTimeAsync(0)
-      outcomes.push(Promise.allSettled([start("B", secondGate), start("C")]))
+      outcomes.push(Promise.allSettled([start("B"), start("C")]))
       await vi.advanceTimersByTimeAsync(0)
-      expect(starts).toEqual(["A"])
+      expect(starts).toEqual([])
       expect(transaction).toHaveBeenCalledOnce()
-
       outcomes.push(Promise.allSettled([first.then(() => start("D"))]))
       firstGate.release()
       await vi.advanceTimersByTimeAsync(0)
-      expect(starts).toEqual(["A", "B"])
-      expect(transaction).toHaveBeenCalledTimes(2)
+      expect(starts).toEqual(["A"])
+      expect(create).toHaveBeenCalledTimes(2)
       secondGate.release()
       await vi.advanceTimersByTimeAsync(0)
       const results = (await Promise.all(outcomes)).flat()
       expect(results).toHaveLength(4)
-      for (const result of results) {
-        expect(result).toMatchObject({ status: "fulfilled", value: { id: activeAdmin.id } })
-      }
+      for (const result of results) expect(result).toMatchObject({ status: "fulfilled", value: { id: activeAdmin.id } })
       expect(starts).toEqual(["A", "B", "C", "D"])
       expect(create).toHaveBeenCalledTimes(4)
       expect(update).toHaveBeenCalledTimes(4)
       expect(vi.getTimerCount()).toBe(0)
     } finally {
-      firstGate.release()
-      secondGate.release()
+      firstGate.release(); secondGate.release()
       await vi.advanceTimersByTimeAsync(0)
       await Promise.all(outcomes)
     }
   })
 
-  test("第2key待ちの期限切れは第1keyを解放し、別IPの要求が進む", async () => {
+  test("第2key待ちの期限切れは第1keyを解放し別IPの予約を妨げない", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] })
-    const { database, transaction, create, update } = createDatabase({ identities: [activeAdmin] })
     const gate = deferredComparison()
-    const owner = authenticate(database, vi.fn(async () => {
-      await gate.promise
-      return true
-    }), { email: "owner@example.com" })
-    const ownerOutcome = Promise.allSettled([owner])
-    const waitingCompare = vi.fn(async () => true)
-    let waitingOutcome: ReturnType<typeof Promise.allSettled> | undefined
+    const { database, transaction, create } = createDatabase({
+      identities: [activeAdmin], beforeCommit: ({ createdId }) => createdId === "attempt-1" ? gate.promise : undefined,
+    })
+    const owner = Promise.allSettled([authenticate(database, vi.fn(async () => true), { email: "owner@example.com" })])
+    const pending: Array<Promise<unknown>> = [owner]
+    const compare = vi.fn(async () => true)
     try {
       await vi.advanceTimersByTimeAsync(0)
-      waitingOutcome = Promise.allSettled([authenticate(database, waitingCompare)])
+      const waiting = Promise.allSettled([authenticate(database, compare)])
+      pending.push(waiting)
       await vi.advanceTimersByTimeAsync(15_000)
-      expect(await waitingOutcome).toEqual([
-        { status: "rejected", reason: expect.any(LoginBusyError) },
-      ])
-      expect(waitingCompare).not.toHaveBeenCalled()
+      expect(await waiting).toEqual([{ status: "rejected", reason: expect.any(LoginBusyError) }])
+      expect(compare).not.toHaveBeenCalled()
       expect(transaction).toHaveBeenCalledOnce()
       expect(create).toHaveBeenCalledOnce()
-
       await expect(authenticate(database, vi.fn(async () => true), { ip: "203.0.113.8" }))
         .resolves.toMatchObject({ id: activeAdmin.id })
-      expect(transaction).toHaveBeenCalledTimes(2)
       expect(create).toHaveBeenCalledTimes(2)
-      expect(update).toHaveBeenCalledOnce()
       expect(vi.getTimerCount()).toBe(0)
     } finally {
       gate.release()
       await vi.advanceTimersByTimeAsync(0)
-      await ownerOutcome
-      await waitingOutcome
+      await Promise.all(pending)
     }
   })
 
-  test("期限切れの中間waiterを除去してもownerを解放せず、残る後続は順に進む", async () => {
+  test("期限切れの中間waiterを除去して後続予約を順に進める", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] })
-    const { database, transaction, create } = createDatabase({ identities: [activeAdmin] })
     const gate = deferredComparison()
-    const owner = authenticate(database, vi.fn(async () => {
-      await gate.promise
-      return true
-    }))
-    const ownerOutcome = Promise.allSettled([owner])
+    const { database, transaction, create } = createDatabase({
+      identities: [activeAdmin], beforeCommit: ({ createdId }) => createdId === "attempt-1" ? gate.promise : undefined,
+    })
+    const pending: Array<Promise<unknown>> = [Promise.allSettled([authenticate(database, vi.fn(async () => true))])]
     const expiredCompare = vi.fn(async () => true)
     const laterCompare = vi.fn(async () => true)
-    const pending: Array<Promise<unknown>> = [ownerOutcome]
     try {
       await vi.advanceTimersByTimeAsync(0)
-      const expiredOutcome = Promise.allSettled([authenticate(database, expiredCompare)])
-      pending.push(expiredOutcome)
+      const expired = Promise.allSettled([authenticate(database, expiredCompare)])
+      pending.push(expired)
       await vi.advanceTimersByTimeAsync(1_000)
-      const laterOutcome = Promise.allSettled([authenticate(database, laterCompare)])
-      pending.push(laterOutcome)
+      const later = Promise.allSettled([authenticate(database, laterCompare)])
+      pending.push(later)
       await vi.advanceTimersByTimeAsync(14_000)
-      expect(await expiredOutcome).toEqual([
-        { status: "rejected", reason: expect.any(LoginBusyError) },
-      ])
+      expect(await expired).toEqual([{ status: "rejected", reason: expect.any(LoginBusyError) }])
       expect(expiredCompare).not.toHaveBeenCalled()
       expect(laterCompare).not.toHaveBeenCalled()
       expect(transaction).toHaveBeenCalledOnce()
-      expect(create).toHaveBeenCalledOnce()
-
       gate.release()
       await vi.advanceTimersByTimeAsync(0)
-      expect(await laterOutcome).toMatchObject([
-        { status: "fulfilled", value: { id: activeAdmin.id } },
-      ])
+      expect(await later).toMatchObject([{ status: "fulfilled", value: { id: activeAdmin.id } }])
       expect(laterCompare).toHaveBeenCalledOnce()
       expect(create).toHaveBeenCalledTimes(2)
       expect(vi.getTimerCount()).toBe(0)
@@ -647,56 +678,42 @@ describe("process-local password lock FIFO", () => {
     }
   })
 
-  test("DB例外でownerを解放し、同じkeysの次の認証を妨げない", async () => {
+  test("DB例外でownerを解放し同じkeysの次の認証を妨げない", async () => {
     const unavailable = createDatabase({ identities: [activeAdmin], failAt: "count" })
     await expect(authenticate(unavailable.database)).rejects.toThrow("count unavailable")
     const recovered = createDatabase({ identities: [activeAdmin] })
-
-    await expect(authenticate(recovered.database, vi.fn(async () => true)))
-      .resolves.toMatchObject({ id: activeAdmin.id })
+    await expect(authenticate(recovered.database, vi.fn(async () => true))).resolves.toMatchObject({ id: activeAdmin.id })
     expect(unavailable.transaction).toHaveBeenCalledOnce()
     expect(unavailable.create).not.toHaveBeenCalled()
-    expect(recovered.transaction).toHaveBeenCalledOnce()
+    expect(recovered.transaction).toHaveBeenCalledTimes(2)
     expect(recovered.create).toHaveBeenCalledOnce()
     expect(recovered.update).toHaveBeenCalledOnce()
   })
 
-  test("module再読込後も同じプロセスのFIFO queueを共有する", async () => {
+  test("module再読込後も予約待ちのFIFO queueを共有する", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] })
-    const { database, transaction } = createDatabase({ identities: [activeAdmin] })
     const gate = deferredComparison()
-    const owner = authenticate(database, vi.fn(async () => {
-      await gate.promise
-      return true
-    }))
-    const pending: Array<Promise<unknown>> = [Promise.allSettled([owner])]
-    const reloadedCompare = vi.fn(async () => true)
+    const { database, transaction } = createDatabase({
+      identities: [activeAdmin], beforeCommit: ({ createdId }) => createdId === "attempt-1" ? gate.promise : undefined,
+    })
+    const pending: Array<Promise<unknown>> = [Promise.allSettled([authenticate(database, vi.fn(async () => true))])]
+    const compare = vi.fn(async () => true)
     try {
       await vi.advanceTimersByTimeAsync(0)
       vi.resetModules()
       const reloaded = await import("./password-attempt")
-      const reloadedOutcome = Promise.allSettled([
-        reloaded.authenticatePasswordAttempt({
-          database,
-          email: activeAdmin.email,
-          password: "password",
-          ip: "203.0.113.7",
-          comparePassword: reloadedCompare,
-          rejectIdentity: () => false,
-        }),
-      ])
-      pending.push(reloadedOutcome)
+      const next = Promise.allSettled([reloaded.authenticatePasswordAttempt({
+        database, email: activeAdmin.email, password: "password", ip: "203.0.113.7", comparePassword: compare, rejectIdentity: () => false,
+      })])
+      pending.push(next)
       await vi.advanceTimersByTimeAsync(0)
       expect(transaction).toHaveBeenCalledOnce()
-      expect(reloadedCompare).not.toHaveBeenCalled()
-
+      expect(compare).not.toHaveBeenCalled()
       gate.release()
       await vi.advanceTimersByTimeAsync(0)
-      expect(await reloadedOutcome).toMatchObject([
-        { status: "fulfilled", value: { id: activeAdmin.id } },
-      ])
-      expect(transaction).toHaveBeenCalledTimes(2)
-      expect(reloadedCompare).toHaveBeenCalledOnce()
+      expect(await next).toMatchObject([{ status: "fulfilled", value: { id: activeAdmin.id } }])
+      expect(transaction).toHaveBeenCalledTimes(4)
+      expect(compare).toHaveBeenCalledOnce()
       expect(vi.getTimerCount()).toBe(0)
     } finally {
       gate.release()
@@ -787,8 +804,8 @@ describe("bounded password verification", () => {
     expect(comparePassword).toHaveBeenCalledOnce()
     expect(comparePassword).toHaveBeenCalledWith("password", passwordHash)
     expect(update).toHaveBeenCalledWith({
-      where: { id: "attempt-1" },
-      data: { success: true },
+      where: { id: "attempt-1", pending: true, success: false },
+      data: { success: true, pending: false },
     })
   })
 
@@ -817,7 +834,11 @@ describe("bounded password verification", () => {
 
     await expect(authenticate(database, comparePassword)).resolves.toBeNull()
 
-    expect(update).not.toHaveBeenCalled()
+    expect(update).toHaveBeenCalledOnce()
+    expect(update).toHaveBeenCalledWith({
+      where: { id: "attempt-1", pending: true, success: false },
+      data: { pending: false, success: false },
+    })
   })
 
   test.each(["transaction", "lock", "count", "store"] as const)(
@@ -834,4 +855,411 @@ describe("bounded password verification", () => {
       expect(comparePassword).not.toHaveBeenCalled()
     },
   )
+})
+
+describe("reservation, deadline and terminal CAS", () => {
+  beforeEach(() => vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] }))
+  afterEach(() => {
+    const queues = (globalThis as unknown as {
+      [key: symbol]: Map<string, unknown[]> | undefined
+    })[Symbol.for("poker-rakeback.password-lock-queues.v1")]
+    expect(queues?.size).toBe(0)
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  test("confirmed reservation releases its transaction and keys before another same-key comparison", async () => {
+    const gate = deferredComparison()
+    const { database, transactionEnd, heldLocks, attempts, create, update } = createDatabase({ identities: [activeAdmin] })
+    const firstCompare = vi.fn(async () => { await gate.promise; return true })
+    const first = Promise.allSettled([authenticate(database, firstCompare)])
+    try {
+      await vi.advanceTimersByTimeAsync(0)
+      expect(firstCompare).toHaveBeenCalledOnce()
+      expect(transactionEnd).toHaveBeenCalledOnce()
+      expect(heldLocks.size).toBe(0)
+      expect(attempts.get("attempt-1")).toMatchObject({ pending: true, success: false })
+      const secondCompare = vi.fn(async () => true)
+      await expect(authenticate(database, secondCompare)).resolves.toMatchObject({ id: activeAdmin.id })
+      expect(secondCompare).toHaveBeenCalledOnce()
+      expect(attempts.get("attempt-1")).toMatchObject({ pending: true, success: false })
+      expect(attempts.get("attempt-2")).toMatchObject({ pending: false, success: true })
+      gate.release()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(await first).toMatchObject([{ status: "fulfilled", value: { id: activeAdmin.id } }])
+      expect(create).toHaveBeenCalledTimes(2)
+      expect(update).toHaveBeenCalledTimes(2)
+      expect(attempts.get("attempt-1")).toMatchObject({ pending: false, success: true })
+    } finally {
+      gate.release()
+      await vi.advanceTimersByTimeAsync(0)
+      await first
+    }
+  })
+
+  test("uncertain reservation commit denies without comparing or creating a replacement", async () => {
+    const { database, create, update, transaction, attempts } = createDatabase({ identities: [activeAdmin], failAt: "admissionCommit" })
+    const compare = vi.fn(async () => true)
+    await expect(authenticate(database, compare)).rejects.toThrow("admission commit uncertain")
+    expect(transaction).toHaveBeenCalledOnce()
+    expect(create).toHaveBeenCalledOnce()
+    expect(compare).not.toHaveBeenCalled()
+    expect(update).not.toHaveBeenCalled()
+    expect(attempts.get("attempt-1")).toMatchObject({ pending: true, success: false })
+  })
+
+  test("uncertain successful commit denies without reverting success or reserving again", async () => {
+    const { database, create, update, transaction, attempts } = createDatabase({ identities: [activeAdmin], failAt: "finalizeCommit" })
+    const compare = vi.fn(async () => true)
+    await expect(authenticate(database, compare)).rejects.toThrow("finalize commit uncertain")
+    expect(compare).toHaveBeenCalledOnce()
+    expect(create).toHaveBeenCalledOnce()
+    expect(transaction).toHaveBeenCalledTimes(2)
+    expect(update).toHaveBeenCalledOnce()
+    expect(attempts.get("attempt-1")).toMatchObject({ pending: false, success: true })
+  })
+
+  test.each([true, false])("DB finalization error after comparison=%s leaves pending without retry", async (valid) => {
+    const { database, create, update, transaction, attempts } = createDatabase({ identities: [activeAdmin], failAt: "finalize" })
+    const compare = vi.fn(async () => valid)
+    await expect(authenticate(database, compare)).rejects.toThrow("finalize unavailable")
+    expect(compare).toHaveBeenCalledOnce()
+    expect(create).toHaveBeenCalledOnce()
+    expect(transaction).toHaveBeenCalledTimes(2)
+    expect(update).toHaveBeenCalledOnce()
+    expect(attempts.get("attempt-1")).toMatchObject({ pending: true, success: false })
+  })
+
+  test.each([true, false])("missing terminal CAS after comparison=%s cannot authorize or retry", async (valid) => {
+    const { database, create, update, transaction, attempts } = createDatabase({ identities: [activeAdmin], casMiss: true })
+    await expect(authenticate(database, vi.fn(async () => valid))).rejects.toThrow(/finalization did not update one pending attempt/)
+    expect(transaction).toHaveBeenCalledTimes(2)
+    expect(create).toHaveBeenCalledOnce()
+    expect(update).toHaveBeenCalledOnce()
+    expect(attempts.get("attempt-1")).toMatchObject({ pending: true, success: false })
+  })
+
+  test("comparator rejection becomes one terminal failure", async () => {
+    const { database, create, update, attempts } = createDatabase({ identities: [activeAdmin] })
+    const compare = vi.fn(async () => { throw new Error("native comparison failed") })
+    await expect(authenticate(database, compare)).resolves.toBeNull()
+    expect(compare).toHaveBeenCalledOnce()
+    expect(create).toHaveBeenCalledOnce()
+    expect(update).toHaveBeenCalledOnce()
+    expect(attempts.get("attempt-1")).toMatchObject({ pending: false, success: false })
+  })
+
+  test("late native true cannot resurrect the deadline failure", async () => {
+    const gate = deferredComparison()
+    const { database, create, update, attempts } = createDatabase({ identities: [activeAdmin] })
+    const compare = vi.fn(async () => { await gate.promise; return true })
+    const outcome = Promise.allSettled([authenticate(database, compare)])
+    try {
+      await vi.advanceTimersByTimeAsync(15_000)
+      expect(await outcome).toEqual([{ status: "rejected", reason: expect.any(LoginBusyError) }])
+      expect(attempts.get("attempt-1")).toMatchObject({ pending: false, success: false })
+      expect(compare).toHaveBeenCalledOnce()
+      expect(create).toHaveBeenCalledOnce()
+      expect(update).toHaveBeenCalledOnce()
+      gate.release()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(update).toHaveBeenCalledOnce()
+      expect(attempts.get("attempt-1")).toMatchObject({ pending: false, success: false })
+    } finally {
+      gate.release()
+      await vi.advanceTimersByTimeAsync(0)
+      await outcome
+    }
+  })
+
+  test.each([1, 1.9])("only%sms remaining before success TX terminalizes failure without calling that TX", async (remaining) => {
+    const clock = vi.spyOn(performance, "now").mockReturnValue(0)
+    const { database, create, update, transaction, queryLog, attempts } = createDatabase({ identities: [activeAdmin] })
+    const compare = vi.fn(async () => { clock.mockReturnValue(15_000 - remaining); return true })
+    await expect(authenticate(database, compare)).rejects.toBeInstanceOf(LoginBusyError)
+    expect(compare).toHaveBeenCalledOnce()
+    expect(create).toHaveBeenCalledOnce()
+    expect(update).toHaveBeenCalledOnce()
+    expect(transaction).toHaveBeenCalledTimes(2)
+    expect(queryLog.filter(({ sql }) => sql.includes("UNION ALL"))).toHaveLength(1)
+    expect(attempts.get("attempt-1")).toMatchObject({ pending: false, success: false })
+  })
+
+  test("late confirmed admission does not begin native comparison and releases the reservation uncounted", async () => {
+    const clock = vi.spyOn(performance, "now").mockReturnValue(0)
+    const { database, create, update, remove, attempts } = createDatabase({
+      identities: [activeAdmin], beforeCommit: ({ createdId }) => { if (createdId) clock.mockReturnValue(15_000) },
+    })
+    const compare = vi.fn(async () => true)
+    await expect(authenticate(database, compare)).rejects.toBeInstanceOf(LoginBusyError)
+    expect(compare).not.toHaveBeenCalled()
+    expect(create).toHaveBeenCalledOnce()
+    expect(update).not.toHaveBeenCalled()
+    expect(remove).toHaveBeenCalledOnce()
+    expect(attempts.has("attempt-1")).toBe(false)
+  })
+
+  test("deadline reached during identity recheck rolls back that decision and finalizes failure", async () => {
+    const clock = vi.spyOn(performance, "now").mockReturnValue(0)
+    let lookups = 0
+    const { database, create, update, transaction, attempts } = createDatabase({
+      identities: [activeAdmin], onIdentityQuery: () => { if (++lookups === 2) clock.mockReturnValue(15_000) },
+    })
+    await expect(authenticate(database, vi.fn(async () => true))).rejects.toBeInstanceOf(LoginBusyError)
+    expect(create).toHaveBeenCalledOnce()
+    expect(update).toHaveBeenCalledOnce()
+    expect(transaction).toHaveBeenCalledTimes(3)
+    expect(attempts.get("attempt-1")).toMatchObject({ pending: false, success: false })
+  })
+
+  test("admission time consumes the same15second native verification deadline", async () => {
+    const gate = deferredComparison()
+    const { database, transaction, attempts } = createDatabase({
+      identities: [activeAdmin], beforeCommit: ({ createdId }) => { if (createdId) vi.advanceTimersByTime(5_000) },
+    })
+    let settled = false
+    const outcome = authenticate(database, vi.fn(async () => { await gate.promise; return true })).catch((error: unknown) => {
+      settled = true
+      return error
+    })
+    try {
+      await vi.advanceTimersByTimeAsync(0)
+      expect(performance.now()).toBe(5_000)
+      await vi.advanceTimersByTimeAsync(9_999)
+      expect(settled).toBe(false)
+      await vi.advanceTimersByTimeAsync(1)
+      expect(await outcome).toBeInstanceOf(LoginBusyError)
+      expect(attempts.get("attempt-1")).toMatchObject({ pending: false, success: false })
+      const budgets = transaction.mock.calls.map(([options]) => options.maxWait + options.timeout)
+      expect(budgets).toEqual([15_000, 5_000])
+    } finally {
+      gate.release()
+      await vi.advanceTimersByTimeAsync(0)
+      await outcome
+    }
+  })
+
+  test("late successful commit ACK cannot return a session or restore counted failure", async () => {
+    const clock = vi.spyOn(performance, "now").mockReturnValue(0)
+    const { database, create, update, attempts } = createDatabase({
+      identities: [activeAdmin], beforeCommit: ({ finalized }) => { if (finalized) clock.mockReturnValue(15_000) },
+    })
+    await expect(authenticate(database, vi.fn(async () => true))).rejects.toBeInstanceOf(LoginBusyError)
+    expect(create).toHaveBeenCalledOnce()
+    expect(update).toHaveBeenCalledOnce()
+    expect(attempts.get("attempt-1")).toMatchObject({ pending: false, success: true })
+  })
+
+  test.each([
+    ["deleted", []],
+    ["duplicate", [activeAdmin, { ...activeAdmin, id: "another" }]],
+    ["identity", [{ ...activeAdmin, id: "replaced" }]],
+    ["hash", [{ ...activeAdmin, passwordHash: "changed-hash" }]],
+    ["status", [{ ...activeAdmin, status: "suspended" }]],
+    ["scope", [{ ...activeAdmin, scopeId: "another-room" }]],
+    ["role", [{ ...activeAdmin, role: "player" as const }]],
+  ])("%s changed during native comparison is a terminal failure", async (_name, current) => {
+    const options = { identities: [activeAdmin] as IdentityRow[] }
+    const { database, update, attempts } = createDatabase(options)
+    const compare = vi.fn(async () => { options.identities = current; return true })
+    await expect(authenticate(database, compare)).resolves.toBeNull()
+    expect(compare).toHaveBeenCalledOnce()
+    expect(update).toHaveBeenCalledOnce()
+    expect(attempts.get("attempt-1")).toMatchObject({ pending: false, success: false })
+  })
+
+  test("confirmed limit audit row remains nonpending and never starts comparison", async () => {
+    const { database, create, update, attempts } = createDatabase({ ipFailures: 10, emailPending: 10 })
+    const compare = vi.fn(async () => true)
+    await expect(authenticate(database, compare)).rejects.toBeInstanceOf(LoginRateLimitError)
+    expect(compare).not.toHaveBeenCalled()
+    expect(create).toHaveBeenCalledOnce()
+    expect(update).not.toHaveBeenCalled()
+    expect(attempts.get("attempt-1")).toMatchObject({ pending: false, success: false })
+  })
+})
+
+describe("process-wide native comparison permits", () => {
+  beforeEach(() => vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] }))
+  const permits = () => (globalThis as unknown as {
+    [key: symbol]: { active: number; queue: unknown[] }
+  })[Symbol.for("poker-rakeback.password-native-permits.v1")]
+  afterEach(() => {
+    expect(permits()).toEqual({ active: 0, queue: [] })
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  function workload(size: number) {
+    const gates = Array.from({ length: size }, () => deferredComparison())
+    const fixtures = Array.from({ length: size }, (_, id) => createDatabase({
+      identities: [{ ...activeAdmin, email: `native-${id}@example.com` }],
+    }))
+    const starts: number[] = []
+    const outcomes: Array<Promise<unknown[]>> = []
+    let active = 0
+    let maximum = 0
+    const start = (id: number, authenticateAttempt = authenticatePasswordAttempt) => {
+      const result = Promise.allSettled([authenticateAttempt({
+        database: fixtures[id].database, email: `native-${id}@example.com`,
+        ip: `203.0.113.${id + 1}`, password: "test-password", rejectIdentity: () => false,
+        comparePassword: async () => {
+          starts.push(id)
+          active += 1
+          maximum = Math.max(maximum, active)
+          try { await gates[id].promise; return true }
+          finally { active -= 1 }
+        },
+      })])
+      outcomes.push(result)
+      return result
+    }
+    const cleanup = async () => {
+      for (const gate of gates) gate.release()
+      await vi.advanceTimersByTimeAsync(0)
+      await Promise.all(outcomes)
+    }
+    return { gates, fixtures, starts, outcomes, start, cleanup, maximum: () => maximum }
+  }
+
+  test("eight distinct-key native owners share a FIFO across module reloads and do not admit barging arrivals", async () => {
+    const work = workload(11)
+    try {
+      for (let id = 0; id < 8; id += 1) work.start(id)
+      await vi.advanceTimersByTimeAsync(0)
+      expect(work.starts).toEqual([0, 1, 2, 3, 4, 5, 6, 7])
+      vi.resetModules()
+      const reloaded = await import("./password-attempt")
+      work.start(8, reloaded.authenticatePasswordAttempt)
+      work.start(9)
+      await vi.advanceTimersByTimeAsync(0)
+      expect(permits().active).toBe(8)
+      expect(permits().queue).toHaveLength(2)
+      for (const id of [8, 9]) {
+        expect(work.fixtures[id].transactionEnd).toHaveBeenCalledOnce()
+        expect(work.fixtures[id].heldLocks.size).toBe(0)
+        expect(work.fixtures[id].attempts.get("attempt-1")).toMatchObject({ pending: true, success: false })
+      }
+      work.gates[0].release()
+      await work.outcomes[0]
+      work.start(10) // This request arrives after the first owner has completed.
+      await vi.advanceTimersByTimeAsync(0)
+      expect(work.starts).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8])
+      expect(permits().queue).toHaveLength(2)
+      work.gates[8].release()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(work.starts.at(-1)).toBe(9)
+      work.gates[9].release()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(work.starts.at(-1)).toBe(10)
+      await work.cleanup()
+      expect(work.maximum()).toBe(8)
+      for (const outcome of work.outcomes) {
+        expect(await outcome).toMatchObject([{ status: "fulfilled", value: { id: activeAdmin.id } }])
+      }
+      for (const fixture of work.fixtures) {
+        expect(fixture.create).toHaveBeenCalledOnce()
+        expect(fixture.update).toHaveBeenCalledOnce()
+        expect(fixture.attempts.get("attempt-1")).toMatchObject({ pending: false, success: true })
+      }
+    } finally { await work.cleanup() }
+  })
+
+  test("expired unstarted work is released uncounted while timed-out native owners retain permits until actual settlement", async () => {
+    const work = workload(10)
+    try {
+      for (let id = 0; id < 9; id += 1) work.start(id)
+      await vi.advanceTimersByTimeAsync(0)
+      expect(work.starts).toHaveLength(8)
+      await vi.advanceTimersByTimeAsync(1_000)
+      work.start(9)
+      await vi.advanceTimersByTimeAsync(0)
+      expect(permits().queue).toHaveLength(2)
+      await vi.advanceTimersByTimeAsync(14_000)
+      for (const outcome of work.outcomes.slice(0, 9)) {
+        expect(await outcome).toMatchObject([{ status: "rejected", reason: { name: "LoginBusyError" } }])
+      }
+      expect(work.starts).toEqual([0, 1, 2, 3, 4, 5, 6, 7])
+      expect(permits().active).toBe(8)
+      expect(permits().queue).toHaveLength(1)
+      expect(work.fixtures[8].update).not.toHaveBeenCalled()
+      expect(work.fixtures[8].remove).toHaveBeenCalledOnce()
+      expect(work.fixtures[8].attempts.has("attempt-1")).toBe(false)
+      work.gates[0].release()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(work.starts).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 9])
+      expect(permits().active).toBe(8)
+      work.gates[9].release()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(await work.outcomes[9]).toMatchObject([{ status: "fulfilled", value: { id: activeAdmin.id } }])
+      await work.cleanup()
+      expect(work.maximum()).toBe(8)
+      // Started-but-late comparisons were really checked, so they stay counted.
+      for (const fixture of work.fixtures.slice(0, 8)) {
+        expect(fixture.create).toHaveBeenCalledOnce()
+        expect(fixture.update).toHaveBeenCalledOnce()
+        expect(fixture.remove).not.toHaveBeenCalled()
+        expect(fixture.attempts.get("attempt-1")).toMatchObject({ pending: false, success: false })
+      }
+      expect(work.fixtures[8].attempts.has("attempt-1")).toBe(false)
+    } finally { await work.cleanup() }
+  })
+
+  test("saturated permits never turn another user's permit timeouts into counted failures or a lockout", async () => {
+    const work = workload(8)
+    const state = { emailFailures: 0, ipFailures: 0, identities: [activeAdmin] }
+    const victim = createDatabase(state)
+    const compare = vi.fn(async () => true)
+    try {
+      for (let id = 0; id < 8; id += 1) work.start(id)
+      await vi.advanceTimersByTimeAsync(0)
+      expect(permits().active).toBe(8)
+      for (let round = 0; round < 12; round += 1) {
+        const outcome = Promise.allSettled([authenticate(victim.database, compare)])
+        await vi.advanceTimersByTimeAsync(15_000)
+        expect(await outcome).toEqual([{ status: "rejected", reason: expect.any(LoginBusyError) }])
+        const counted = [...victim.attempts.values()].filter((row) => !row.pending && !row.success).length
+        state.emailFailures = counted
+        state.ipFailures = counted
+        expect(counted).toBe(0)
+      }
+      expect(compare).not.toHaveBeenCalled()
+      expect(victim.create).toHaveBeenCalledTimes(12)
+      expect(victim.remove).toHaveBeenCalledTimes(12)
+      expect(victim.update).not.toHaveBeenCalled()
+      expect(victim.attempts.size).toBe(0)
+      expect(permits().active).toBe(8)
+      await work.cleanup()
+      // Capacity is free again and the same email/IP still authenticates.
+      await expect(authenticate(victim.database, compare)).resolves.toMatchObject({ id: activeAdmin.id })
+    } finally { await work.cleanup() }
+  })
+
+  test("a granted permit rechecks the deadline before calling the native function", async () => {
+    let now = 0
+    vi.spyOn(performance, "now").mockImplementation(() => {
+      if (permits().active > 0) now = 15_000
+      return now
+    })
+    const fixture = createDatabase({ identities: [activeAdmin] })
+    const compare = vi.fn(async () => true)
+    await expect(authenticate(fixture.database, compare)).rejects.toBeInstanceOf(LoginBusyError)
+    expect(compare).not.toHaveBeenCalled()
+    expect(fixture.create).toHaveBeenCalledOnce()
+    expect(fixture.update).not.toHaveBeenCalled()
+    expect(fixture.remove).toHaveBeenCalledOnce()
+    expect(fixture.attempts.has("attempt-1")).toBe(false)
+  })
+
+  test.each(["synchronous", "asynchronous"])("%s native rejection releases its permit and terminalizes exactly once", async (kind) => {
+    const fixture = createDatabase({ identities: [activeAdmin] })
+    const compare = vi.fn((): Promise<boolean> => {
+      if (kind === "synchronous") throw new Error("native failure")
+      return Promise.reject(new Error("native failure"))
+    })
+    await expect(authenticate(fixture.database, compare)).resolves.toBeNull()
+    expect(compare).toHaveBeenCalledOnce()
+    expect(fixture.create).toHaveBeenCalledOnce()
+    expect(fixture.update).toHaveBeenCalledOnce()
+    expect(fixture.attempts.get("attempt-1")).toMatchObject({ pending: false, success: false })
+    expect(permits()).toEqual({ active: 0, queue: [] })
+  })
 })

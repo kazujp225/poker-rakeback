@@ -17,6 +17,9 @@ const parseTrustedClientIpMock = vi.hoisted(() => vi.fn())
 const LoginRateLimitErrorMock = vi.hoisted(
   () => class LoginRateLimitError extends Error {},
 )
+const LoginBusyErrorMock = vi.hoisted(
+  () => class LoginBusyError extends Error {},
+)
 const getUserMock = vi.hoisted(() => vi.fn())
 const getClaimsMock = vi.hoisted(() => vi.fn())
 const dbMock = vi.hoisted(() => ({
@@ -41,6 +44,7 @@ vi.mock("@/lib/auth/password-attempt", () => ({
   authenticatePasswordAttempt: authenticatePasswordAttemptMock,
   parseTrustedClientIp: parseTrustedClientIpMock,
   LoginRateLimitError: LoginRateLimitErrorMock,
+  LoginBusyError: LoginBusyErrorMock,
 }))
 
 type CredentialsAuthorize = (
@@ -276,15 +280,30 @@ describe("Credentials authorize demo identity guard", () => {
 })
 
 describe("Credentials authorize database users", () => {
-  test("DB例外時に認証ユーザーへフォールバックしない", async () => {
+  test("DB例外時に認証ユーザーへフォールバックせず、資格情報なしで記録する", async () => {
     const authorize = await loadAuthorize("production", "false")
-    authenticatePasswordAttemptMock.mockRejectedValue(
-      new Error("database unavailable"),
-    )
+    const error = new Error("database unavailable")
+    authenticatePasswordAttemptMock.mockRejectedValue(error)
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {})
 
     await expect(
       authorize({ email: "normal@example.com", password: "password" })
     ).resolves.toBeNull()
+    expect(consoleError).toHaveBeenCalledWith("[auth.credentials] unexpected error", error)
+    expect(JSON.stringify(consoleError.mock.calls)).not.toMatch(/normal@example\.com|"password"/)
+    consoleError.mockRestore()
+  })
+
+  test("LoginBusyErrorは記録せずnullを返す", async () => {
+    const authorize = await loadAuthorize("production", "false")
+    authenticatePasswordAttemptMock.mockRejectedValue(new LoginBusyErrorMock())
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {})
+
+    await expect(
+      authorize({ email: "normal@example.com", password: "password" })
+    ).resolves.toBeNull()
+    expect(consoleError).not.toHaveBeenCalled()
+    consoleError.mockRestore()
   })
 
   test.each([

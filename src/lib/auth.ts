@@ -7,6 +7,7 @@ import { readEmailLoginTicket } from "@/lib/auth/email-login-ticket"
 import { isCurrentCredentialSession } from "@/lib/auth/live-session"
 import {
   authenticatePasswordAttempt,
+  LoginBusyError,
   LoginRateLimitError,
   parseTrustedClientIp,
 } from "@/lib/auth/password-attempt"
@@ -217,6 +218,10 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           })
         } catch (error) {
           if (error instanceof LoginRateLimitError) throw error
+          // 高負荷時の LoginBusyError は想定内なので記録しない。email/password は出さない。
+          if (!(error instanceof LoginBusyError)) {
+            console.error("[auth.credentials] unexpected error", error)
+          }
           // DB障害時はデモ認証へフォールバックしない（fail closed / 監査 I-02）。
           return null
         }
