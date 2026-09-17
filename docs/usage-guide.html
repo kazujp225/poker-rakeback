@@ -671,7 +671,7 @@
       <span class="v" id="app-base-label">（本番URL未設定）</span>
       <span class="hint">
         このガイドに出てくるパス（<span style="font-family:var(--mono)">/player/home</span> など）は、
-        すべて上のURLに続けて開きます。
+        クリックすると上のURLで開きます。ログインが必要な画面は、未ログインだとログイン画面に移ります。
       </span>
     </div>
 
@@ -1241,7 +1241,7 @@
 
 <script>
   // 本番URLを1か所だけ書き換えれば、ページ内の全パスがそのURLに追従します。
-  var APP_BASE = "";
+  var APP_BASE = "https://poker-rakeback.onrender.com";
 
   (function () {
     var base = APP_BASE.replace(/\/+$/, "");
