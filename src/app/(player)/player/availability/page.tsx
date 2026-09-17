@@ -39,13 +39,12 @@ export default function AvailabilityPage() {
   const copy = AVAILABILITY_COPY[locale];
 
   const [countries, setCountries] = useState<Country[]>([]);
-  const [promoApplication, setPromoApplication] = useState<PromoApplicationView | null>(null);
+  const [promoApplications, setPromoApplications] = useState<PromoApplicationView[]>([]);
   const [promoAllocations, setPromoAllocations] = useState<ActivePromoAllocation[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [loadFailed, setLoadFailed] = useState(false);
-  const [editStartDate, setEditStartDate] = useState("");
-  const [editEndDate, setEditEndDate] = useState("");
-  const [isSavingSchedule, setIsSavingSchedule] = useState(false);
+  const [scheduleEdits, setScheduleEdits] = useState<Record<string, { start: string; end: string }>>({});
+  const [savingScheduleId, setSavingScheduleId] = useState<string | null>(null);
 
   const playerId = sessionData?.user?.id ?? "";
 
@@ -54,7 +53,7 @@ export default function AvailabilityPage() {
     const [countriesResult, allocationsResult, promoResult] = await Promise.allSettled([
       getActiveCountries(),
       getMyUnapprovedAllocations(),
-      fetchJson<{ application?: unknown }>("/api/promo/me"),
+      fetchJson<{ applications?: PromoApplicationView[] }>("/api/promo/me"),
     ]);
 
     if (countriesResult.status === "fulfilled") {
@@ -64,7 +63,9 @@ export default function AvailabilityPage() {
       setPromoAllocations(allocationsResult.value.filter((allocation) => allocation.status === "active"));
     }
     if (promoResult.status === "fulfilled") {
-      setPromoApplication((promoResult.value as { application?: never })?.application ?? null);
+      // 申込は複数ありうる。最新1件だけを見ると、後から申し込んだ確認中の特典で
+      // 承認済みの特典が隠れてしまうため、一覧をそのまま保持する。
+      setPromoApplications(promoResult.value?.applications ?? []);
     }
 
     const failed = [countriesResult, allocationsResult, promoResult]
@@ -89,31 +90,39 @@ export default function AvailabilityPage() {
   }, [fetchData]);
 
   useEffect(() => {
-    if (!promoApplication) return;
-    setEditStartDate(promoApplication.visitStartDate);
-    setEditEndDate(promoApplication.visitEndDate);
-  }, [promoApplication]);
+    setScheduleEdits(Object.fromEntries(
+      promoApplications
+        .filter((application) => application.adminStatus === "pending")
+        .map((application) => [application.id, { start: application.visitStartDate, end: application.visitEndDate }]),
+    ));
+  }, [promoApplications]);
 
-  async function savePromotionSchedule(event: React.FormEvent) {
+  async function savePromotionSchedule(event: React.FormEvent, applicationId: string) {
     event.preventDefault();
-    if (!promoApplication) return;
-    setIsSavingSchedule(true);
+    const edit = scheduleEdits[applicationId];
+    if (!edit || savingScheduleId) return;
+    setSavingScheduleId(applicationId);
     const result = await updateMyPromoApplicationSchedule({
-      applicationId: promoApplication.id,
-      visitStartDate: editStartDate,
-      visitEndDate: editEndDate,
+      applicationId,
+      visitStartDate: edit.start,
+      visitEndDate: edit.end,
     });
-    setIsSavingSchedule(false);
+    setSavingScheduleId(null);
     if (!result.success) {
       toast(result.error, "danger");
       return;
     }
-    setPromoApplication((current) => current ? {
-      ...current,
-      visitStartDate: editStartDate,
-      visitEndDate: editEndDate,
-    } : current);
+    setPromoApplications((current) => current.map((application) => application.id === applicationId
+      ? { ...application, visitStartDate: edit.start, visitEndDate: edit.end }
+      : application));
     toast(copy.updateSuccess, "success");
+  }
+
+  function updateScheduleEdit(applicationId: string, field: "start" | "end", value: string) {
+    setScheduleEdits((current) => ({
+      ...current,
+      [applicationId]: { ...(current[applicationId] ?? { start: "", end: "" }), [field]: value },
+    }));
   }
 
   if (status === "loading" || isLoading) {
@@ -139,9 +148,20 @@ export default function AvailabilityPage() {
     );
   }
 
-  const applicationCountry = promoApplication
-    ? countries.find((c) => c.id === promoApplication.countryId)
-    : null;
+  // 承認済みは訪問期間が終わっていないものを、確認中はすべてを開始日順に出す。
+  const today = new Date().toISOString().slice(0, 10);
+  const byVisitStart = (a: PromoApplicationView, b: PromoApplicationView) => a.visitStartDate.localeCompare(b.visitStartDate);
+  const approvedApplications = promoApplications
+    .filter((application) => application.adminStatus === "approved" && application.visitEndDate >= today)
+    .sort(byVisitStart);
+  const pendingApplications = promoApplications
+    .filter((application) => application.adminStatus === "pending")
+    .sort(byVisitStart);
+  const hasActivePromo = promoAllocations.length > 0 || approvedApplications.length > 0;
+  const countryNameOf = (application: PromoApplicationView) => {
+    const country = countries.find((c) => c.id === application.countryId);
+    return country ? getLocalizedCountryName(country, locale) : null;
+  };
 
   return (
     <div className="min-h-screen" style={{ background: "var(--canvas)", color: INK }}>
@@ -194,14 +214,15 @@ export default function AvailabilityPage() {
               className="rounded-full border px-3 py-1 text-[10px] font-black"
               style={{
                 borderColor: `${BORDER}99`,
-                color: promoAllocations.length > 0 || promoApplication?.adminStatus === "approved" ? "var(--tone-success-ink)" : `color-mix(in srgb, var(--ink) 70%, transparent)`,
+                color: hasActivePromo ? "var(--tone-success-ink)" : `color-mix(in srgb, var(--ink) 70%, transparent)`,
               }}
             >
-              {promoAllocations.length > 0 || promoApplication?.adminStatus === "approved" ? copy.active : copy.inactive}
+              {hasActivePromo ? copy.active : copy.inactive}
             </span>
           </div>
 
-          {promoAllocations.length > 0 ? (
+          <div className="space-y-3">
+          {promoAllocations.length > 0 && (
             <div className="space-y-3">
               {promoAllocations.map((promo) => {
                 const completed = Math.min(promo.completedHours, promo.requiredHours);
@@ -229,15 +250,17 @@ export default function AvailabilityPage() {
                 );
               })}
             </div>
-          ) : promoApplication?.adminStatus === "approved" ? (
-            <div className="rounded-[4px] border p-4" style={{ borderColor: `${BORDER}77`, background: "rgba(var(--overlay-rgb),0.02)" }}>
+          )}
+
+          {approvedApplications.map((application) => (
+            <div key={application.id} data-approved-application className="rounded-[4px] border p-4" style={{ borderColor: `${BORDER}77`, background: "rgba(var(--overlay-rgb),0.02)" }}>
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <span className="inline-block rounded px-2 py-0.5 text-[10px] font-black text-[color:var(--tone-success-ink)] border border-[color:var(--tone-success-ink)]/30 mb-1.5" style={{ background: "rgba(158,240,183,0.1)" }}>
                     適用中
                   </span>
                   <h3 className="text-[16px] font-black text-[color:var(--ink-1)]">
-                    {promoApplication.promotionTitle || (applicationCountry ? getLocalizedCountryName(applicationCountry, locale) : copy.approvedPromoApplication)}
+                    {application.promotionTitle || (countryNameOf(application) ?? copy.approvedPromoApplication)}
                   </h3>
                 </div>
               </div>
@@ -246,49 +269,69 @@ export default function AvailabilityPage() {
                 <div className="flex items-center gap-2">
                   <span className="text-[11px] font-bold opacity-70 shrink-0"><span aria-hidden="true">📍 </span>{copy.venueLabel}</span>
                   <span className="font-black text-[color:var(--info-ink)]">
-                    {promoApplication.promotionVenue || (applicationCountry ? getLocalizedCountryName(applicationCountry, locale) : "全店舗")}
+                    {application.promotionVenue || (countryNameOf(application) ?? "全店舗")}
                   </span>
                 </div>
                 <div className="flex items-center gap-2">
                   <span className="text-[11px] font-bold opacity-70 shrink-0"><span aria-hidden="true">📅 </span>訪問予定期間:</span>
                   <span className="font-bold">
                     {copy.targetPeriod(
-                      formatAvailabilityDate(promoApplication.visitStartDate, locale),
-                      formatAvailabilityDate(promoApplication.visitEndDate, locale),
+                      formatAvailabilityDate(application.visitStartDate, locale),
+                      formatAvailabilityDate(application.visitEndDate, locale),
                     )}
                   </span>
                 </div>
               </div>
 
-              {promoApplication.promotionSummary && (
+              {application.promotionSummary && (
                 <div className="mt-2 text-[12px] leading-5 opacity-80">
                   <p className="font-bold text-[color:var(--ink-1)] mb-0.5">【概要】</p>
-                  <p className="whitespace-pre-wrap">{promoApplication.promotionSummary}</p>
+                  <p className="whitespace-pre-wrap">{application.promotionSummary}</p>
                 </div>
               )}
 
-              {promoApplication.promotionBody && (
+              {application.promotionBody && (
                 <details className="mt-2 text-[12px] leading-5 cursor-pointer">
                   <summary className="font-bold text-[color:var(--pink-ink)] hover:underline">▶ 詳細情報を見る</summary>
                   <p className="mt-2 whitespace-pre-wrap rounded border p-2.5 text-[11px] leading-5" style={{ borderColor: `${BORDER}44`, background: "rgba(0,0,0,0.2)" }}>
-                    {promoApplication.promotionBody}
+                    {application.promotionBody}
                   </p>
                 </details>
               )}
             </div>
-          ) : promoApplication?.adminStatus === "pending" ? (
-            <p className="text-[13px] leading-6" style={{ opacity: 0.62 }}>
-              {copy.promoPending}
-            </p>
-          ) : (
+          ))}
+
+          {pendingApplications.map((application) => (
+            <div key={application.id} data-pending-application className="rounded-[4px] border border-dashed p-4" style={{ borderColor: `${BORDER}77` }}>
+              <span className="inline-block rounded px-2 py-0.5 text-[10px] font-black mb-1.5 border" style={{ borderColor: `${BORDER}55`, color: "var(--tone-warning-ink)" }}>
+                {copy.pendingBadge}
+              </span>
+              <h3 className="text-[15px] font-black text-[color:var(--ink-1)]">
+                {application.promotionTitle || (countryNameOf(application) ?? copy.approvedPromoApplication)}
+              </h3>
+              <p className="mt-1 text-[12px] font-bold">
+                {copy.targetPeriod(
+                  formatAvailabilityDate(application.visitStartDate, locale),
+                  formatAvailabilityDate(application.visitEndDate, locale),
+                )}
+              </p>
+              <p className="mt-2 text-[12px] leading-5" style={{ opacity: 0.62 }}>
+                {copy.promoPending}
+              </p>
+            </div>
+          ))}
+
+          {!hasActivePromo && pendingApplications.length === 0 && (
             <p className="text-[13px] leading-6" style={{ opacity: 0.62 }}>
               {copy.noActivePromo}
             </p>
           )}
+          </div>
 
-          {promoApplication && ["pending", "approved"].includes(promoApplication.adminStatus) && (
+          {pendingApplications.map((application) => (
             <form
-              onSubmit={savePromotionSchedule}
+              key={application.id}
+              onSubmit={(event) => savePromotionSchedule(event, application.id)}
               className="mt-5 border-t pt-5"
               style={{ borderColor: `${BORDER}66` }}
             >
@@ -297,34 +340,35 @@ export default function AvailabilityPage() {
                   CHANGE SCHEDULE
                 </p>
                 <h3 className="mt-1 text-[15px] font-black">訪問予定を変更</h3>
+                <p className="mt-1 text-[12px] font-bold">{application.promotionTitle}</p>
                 <p className="mt-1 text-[12px] leading-5 opacity-70">
                   変更内容は適用中特典と店舗の訪問予定に反映されます。
                 </p>
               </div>
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
-                  <label htmlFor="promo-visit-start" className="mb-1.5 block text-[11px] font-bold">
+                  <label htmlFor={`promo-visit-start-${application.id}`} className="mb-1.5 block text-[11px] font-bold">
                     {copy.startDate}
                   </label>
                   <input
-                    id="promo-visit-start"
+                    id={`promo-visit-start-${application.id}`}
                     type="date"
-                    value={editStartDate}
-                    onChange={(event) => setEditStartDate(event.target.value)}
+                    value={scheduleEdits[application.id]?.start ?? ""}
+                    onChange={(event) => updateScheduleEdit(application.id, "start", event.target.value)}
                     className={inputCls}
                     required
                   />
                 </div>
                 <div>
-                  <label htmlFor="promo-visit-end" className="mb-1.5 block text-[11px] font-bold">
+                  <label htmlFor={`promo-visit-end-${application.id}`} className="mb-1.5 block text-[11px] font-bold">
                     {copy.endDate}
                   </label>
                   <input
-                    id="promo-visit-end"
+                    id={`promo-visit-end-${application.id}`}
                     type="date"
-                    min={editStartDate}
-                    value={editEndDate}
-                    onChange={(event) => setEditEndDate(event.target.value)}
+                    min={scheduleEdits[application.id]?.start}
+                    value={scheduleEdits[application.id]?.end ?? ""}
+                    onChange={(event) => updateScheduleEdit(application.id, "end", event.target.value)}
                     className={inputCls}
                     required
                   />
@@ -332,14 +376,14 @@ export default function AvailabilityPage() {
               </div>
               <button
                 type="submit"
-                disabled={isSavingSchedule || !editStartDate || !editEndDate}
+                disabled={savingScheduleId !== null || !scheduleEdits[application.id]?.start || !scheduleEdits[application.id]?.end}
                 className="mt-4 min-h-11 rounded-full px-6 text-[13px] font-black disabled:opacity-50"
                 style={{ background: ACCENT, color: DARK }}
               >
-                {isSavingSchedule ? copy.submitting : copy.save}
+                {savingScheduleId === application.id ? copy.submitting : copy.save}
               </button>
             </form>
-          )}
+          ))}
         </div>
 
         {/* LINE お問い合わせ */}
