@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { LanguageMenu } from "@/components/language-menu";
 import { ThemeMenu } from "@/components/theme-menu";
-import { SITE_NAV } from "@/components/top/site-nav";
+import { visibleSiteNav } from "@/components/top/site-nav";
 import { BrandLogo } from "@/components/brand-logo";
 import { useAuth } from "@/lib/hooks/use-auth";
 
@@ -28,6 +28,7 @@ export function SiteHeader() {
   const { user, isAuthenticated, signOut } = useAuth();
   const isLoggedIn = isAuthenticated && !!user;
   const userRole = user?.role;
+  const navItems = visibleSiteNav(userRole);
 
   const isCurrent = (href: string) => {
     const path = href.split("?")[0];
@@ -52,7 +53,7 @@ export function SiteHeader() {
           className="ml-3 hidden min-w-0 flex-1 items-center gap-0.5 overflow-x-auto xl:flex lg:ml-4 lg:gap-1"
           aria-label="サイトメニュー"
         >
-          {SITE_NAV.map((item) => (
+          {navItems.map((item) => (
             <Link
               key={item.label}
               href={item.href}
@@ -127,7 +128,7 @@ export function SiteHeader() {
           style={{ borderColor: BORDER }}
           aria-label="サイトメニュー"
         >
-          {SITE_NAV.map((item) => (
+          {navItems.map((item) => (
             <Link
               key={item.label}
               href={item.href}

@@ -5,7 +5,8 @@ import { isTrustedAuthRequest, resolveAuthOrigin } from "@/lib/auth-origin"
 
 // ニュースサイトとして公開する画面。ログイン不要で閲覧できる。
 // /benefits は会員限定特典の一覧で、閲覧は誰でも可能。申し込み時にログインを求める。
-const PUBLIC_PATHS = ["/", "/login", "/signup", "/forgot-password", "/auth", "/promotions", "/estimate", "/api/auth", "/api/content", "/api/diagnose", "/api/health", "/reference", "/news", "/events", "/features", "/benefits", "/onboarding", "/design-selector", "/system-map", "/terms", "/privacy", "/guide"]
+// /guide は運用手順をまとめた内部向け資料。公開せず、管理者と店舗アカウントだけに限定する。
+const PUBLIC_PATHS = ["/", "/login", "/signup", "/forgot-password", "/auth", "/promotions", "/estimate", "/api/auth", "/api/content", "/api/diagnose", "/api/health", "/reference", "/news", "/events", "/features", "/benefits", "/onboarding", "/design-selector", "/system-map", "/terms", "/privacy"]
 
 function isExactOrChild(pathname: string, prefix: string): boolean {
   return pathname === prefix || pathname.startsWith(prefix + "/")
@@ -15,7 +16,7 @@ function isPublic(pathname: string): boolean {
   return PUBLIC_PATHS.some((path) => isExactOrChild(pathname, path))
 }
 
-import type { Role } from "@/lib/types/role"
+import { canViewGuide, type Role } from "@/lib/types/role"
 
 const ROLE_PREFIX_MAP: Record<string, Role> = {
   "/player": "player",
@@ -75,6 +76,15 @@ const authorizeRequest = auth((req) => {
           )
         }
       }
+    }
+
+    // 使い方ガイドは管理者・店舗アカウント専用。
+    // それ以外のロール(プレイヤー)はトップページへ戻す。
+    if (isExactOrChild(pathname, "/guide") && !canViewGuide(userRole)) {
+      return NextResponse.redirect(
+        trustedRedirectUrl(authOrigin, "/"),
+        { status: 302 },
+      )
     }
 
     // 店舗ポイント設定はコンテンツ管理(プロモ単位)へ一本化済み。

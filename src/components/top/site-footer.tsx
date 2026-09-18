@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { OFFICIAL_LINE_URL } from "@/lib/line";
-import { OFFICIAL_X_URL, SITE_DESCRIPTION, SITE_NAV } from "@/components/top/site-nav";
+import { OFFICIAL_X_URL, SITE_DESCRIPTION, visibleSiteNav } from "@/components/top/site-nav";
 import { BrandLogo } from "@/components/brand-logo";
 
 // 公開サイトの共通フッター。
@@ -28,7 +28,8 @@ export function SiteFooter() {
 
         <nav className="mt-8 flex flex-wrap justify-center gap-2" aria-label="フッターメニュー">
           {[
-            ...SITE_NAV,
+            // フッターはログイン状態を持たないため、公開メニューだけを並べる。
+            ...visibleSiteNav(),
             { label: "新規登録", href: "/signup" },
             { label: "ログイン", href: "/login" },
           ].map((item) => (

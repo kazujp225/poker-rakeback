@@ -249,6 +249,35 @@ describe("middleware fail-closed boundaries", () => {
     expect(locationPath(response)).toBe("/login?callbackUrl=%2Freference-private")
   })
 
+  test("未ログインの/guideはログインへ誘導する", async () => {
+    const response = await runMiddleware(request("/guide"))
+
+    expect(response.status).toBe(302)
+    expect(locationPath(response)).toBe("/login?callbackUrl=%2Fguide")
+  })
+
+  test.each(["/guide", "/guide/player"])(
+    "playerロールは%sを閲覧できない",
+    async (pathname) => {
+      const response = await runMiddleware(request(pathname, { role: "player" }))
+
+      expect(response.status).toBe(302)
+      expect(locationPath(response)).toBe("/")
+    },
+  )
+
+  test.each(["admin", "shop_staff"])("%sロールは/guideを閲覧できる", async (role) => {
+    const response = await runMiddleware(request("/guide", { role }))
+
+    expect(isNext(response)).toBe(true)
+  })
+
+  test("guide lookalikeはguide制限を適用しない", async () => {
+    const response = await runMiddleware(request("/guide-extra", { role: "player" }))
+
+    expect(isNext(response)).toBe(true)
+  })
+
   test("role prefix lookalikeはrole制限を適用しない", async () => {
     const response = await runMiddleware(request("/player-extra", { role: "shop_staff" }))
 
