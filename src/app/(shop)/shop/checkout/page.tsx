@@ -531,6 +531,7 @@ export default function ShopCheckoutPage() {
                     type="button"
                     onClick={() => chooseProduct(product)}
                     disabled={disabled}
+                    data-allow-wrap="true"
                     className="w-full rounded-[8px] border border-[color:var(--line)] bg-transparent p-4 text-left transition-colors hover:border-[color:var(--accent)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--accent)] disabled:cursor-not-allowed disabled:opacity-55"
                     aria-label={`${product.name}、${product.pricePoints.toLocaleString()}ポイント${
                       outOfStock

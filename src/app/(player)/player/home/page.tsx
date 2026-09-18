@@ -809,7 +809,7 @@ const SUPPORT_ITEMS = [
     icon: IconBook,
     title: "各種ガイド",
     subtitle: "Guides",
-    href: "/#how-it-works",
+    href: "/guide",
   },
   {
     icon: IconFile,

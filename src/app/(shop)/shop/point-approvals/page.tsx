@@ -19,6 +19,7 @@ import {
   rejectPoints,
 } from "@/lib/actions/points";
 import { getShopPointApprovalsData } from "@/lib/actions/shop-point-approvals";
+import { formatLedgerNoteForDisplay } from "@/lib/points/ledger-note";
 
 type PendingEntry = Awaited<ReturnType<typeof getPendingPoints>>[number];
 type HistoryEntry = Awaited<ReturnType<typeof getApprovedPointHistory>>[number];
@@ -153,7 +154,7 @@ export default function ShopPointApprovalsPage() {
         description="自店舗セッションに紐づくポイント付与の確認・承認・過去履歴の参照を行います"
         actions={
           activeTab === "pending" ? (
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <Button
                 size="sm"
                 variant="ghost"
@@ -314,7 +315,7 @@ export default function ShopPointApprovalsPage() {
                   <TD className="text-right tabular-nums font-bold text-[color:var(--info-ink)]">
                     +{e.pointsDelta.toLocaleString()} pt
                   </TD>
-                  <TD className="text-[12px] text-[color:var(--ink-3)]">{e.note ?? "-"}</TD>
+                  <TD className="text-[12px] text-[color:var(--ink-3)]">{formatLedgerNoteForDisplay(e.note)}</TD>
                   <TD className="text-[12px] tabular-nums">{formatJst(new Date(e.createdAt).toISOString())}</TD>
                   <TD>
                     {e.status === "applied" ? (

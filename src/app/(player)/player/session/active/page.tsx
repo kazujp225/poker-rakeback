@@ -16,6 +16,7 @@ import {
 import { DARK, INK, PINK, SURFACE_MUTED, headingEn, BORDER, inputCls, TEXT_SECONDARY, ACCENT } from "@/lib/theme";
 import { toast } from "@/components/ui/toaster";
 import { ConfirmModal, Modal } from "@/components/ui/modal";
+import { normalizeNumberInput } from "@/components/ui/input";
 import { ActivePromotionProgress } from "@/components/player/active-promotion-progress";
 import { useI18n } from "@/lib/i18n";
 
@@ -488,7 +489,10 @@ function SeatMoveModal({
           max={10}
           className={inputCls}
           value={seat}
-          onChange={(e) => setSeat(Number(e.target.value))}
+          onChange={(e) => {
+            normalizeNumberInput(e.currentTarget);
+            setSeat(Number(e.target.value));
+          }}
         />
       </div>
     </Modal>
@@ -643,7 +647,10 @@ function TransferModal({
             max={10}
             className={inputCls}
             value={seat}
-            onChange={(e) => setSeat(Number(e.target.value))}
+            onChange={(e) => {
+              normalizeNumberInput(e.currentTarget);
+              setSeat(Number(e.target.value));
+            }}
           />
         </div>
       </div>

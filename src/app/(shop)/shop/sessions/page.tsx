@@ -11,6 +11,7 @@ import { DataTable, EmptyRow, TBody, TD, TH, THead, TR } from "@/components/ui/t
 import { Input, Select } from "@/components/ui/input";
 import { formatJst, formatMinutes } from "@/lib/time/format";
 import { fetchJson } from "@/lib/api/fetch-json";
+import { addDays, dateKey } from "@/lib/time/zoned-date";
 import { LoadErrorBanner } from "@/components/ui/load-error-banner";
 
 type SessionRow = {
@@ -35,6 +36,32 @@ const statusLabel: Record<string, string> = {
   active: "稼働中", on_break: "休憩中", completed: "完了", force_closed: "強制終了",
 };
 
+type PeriodPreset = "all" | "this_month" | "last_month";
+
+const PERIOD_PRESETS: ReadonlyArray<readonly [PeriodPreset, string]> = [
+  ["all", "全期間"],
+  ["this_month", "今月"],
+  ["last_month", "先月"],
+];
+
+// 一覧 API は日付を日本時間の暦日として扱うため、月の範囲も日本時間で決める。
+const PERIOD_TIMEZONE = "Asia/Tokyo";
+
+function monthStart(value: string): string {
+  return `${value.slice(0, 8)}01`;
+}
+
+function presetRange(preset: PeriodPreset): { from: string; to: string } {
+  if (preset === "all") return { from: "", to: "" };
+  const thisMonthStart = monthStart(dateKey(Date.now(), PERIOD_TIMEZONE));
+  if (preset === "this_month") {
+    const nextMonthStart = monthStart(addDays(thisMonthStart, 31));
+    return { from: thisMonthStart, to: addDays(nextMonthStart, -1) };
+  }
+  const lastMonthEnd = addDays(thisMonthStart, -1);
+  return { from: monthStart(lastMonthEnd), to: lastMonthEnd };
+}
+
 export default function ShopSessionsPage() {
   const { data: sessionData, status } = useSession();
   const [retry, setRetry] = useState(0);
@@ -52,6 +79,17 @@ export default function ShopSessionsPage() {
     setDateTo(value);
     if (value && dateFrom && value < dateFrom) setDateFrom(value);
   }
+
+  function applyPreset(preset: PeriodPreset) {
+    const range = presetRange(preset);
+    setDateFrom(range.from);
+    setDateTo(range.to);
+  }
+
+  const activePreset = PERIOD_PRESETS.find(([preset]) => {
+    const range = presetRange(preset);
+    return range.from === dateFrom && range.to === dateTo;
+  })?.[0];
 
   const params = new URLSearchParams();
   if (statusFilter !== "all") params.set("status", statusFilter);
@@ -91,8 +129,8 @@ export default function ShopSessionsPage() {
       <PageHeader title="稼働履歴" description="自店舗で発生したセッションの一覧。詳細から稼働情報とタイムラインを確認できます" />
 
       <Card className="mb-5 border-[color:var(--line)] bg-[color:var(--surface-1)] !p-4 sm:!p-5">
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
-          <div>
+        <div className="grid grid-cols-1 items-end gap-4 md:grid-cols-[minmax(0,12rem)_minmax(0,1fr)_auto]">
+          <div className="min-w-0">
             <label className="block text-[12px] font-bold text-[color:var(--ink-3)] mb-1">ステータス</label>
             <Select aria-label="ステータス" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
               <option value="all">全て</option>
@@ -102,28 +140,50 @@ export default function ShopSessionsPage() {
               <option value="force_closed">強制終了</option>
             </Select>
           </div>
+          <fieldset className="min-w-0">
+            <legend className="mb-1 text-[12px] font-bold text-[color:var(--ink-3)]">期間（セッションの開始日）</legend>
+            <div className="mb-2 flex flex-wrap gap-2">
+              {PERIOD_PRESETS.map(([preset, label]) => (
+                <Button
+                  key={preset}
+                  size="sm"
+                  variant={activePreset === preset ? "primary" : "secondary"}
+                  aria-pressed={activePreset === preset}
+                  onClick={() => applyPreset(preset)}
+                >
+                  {label}
+                </Button>
+              ))}
+            </div>
+            {/* スマホでは日付欄を縦に並べ、1 欄の幅を確保する（横並びだと 320px で値が欠ける）。 */}
+            <div className="grid grid-cols-1 items-end gap-2 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
+              <div className="min-w-0">
+                <label htmlFor="session-period-from" className="mb-1 block text-[11px] text-[color:var(--ink-4)]">開始日</label>
+                <Input
+                  id="session-period-from"
+                  type="date"
+                  value={dateFrom}
+                  max={dateTo || undefined}
+                  onChange={(e) => changeDateFrom(e.target.value)}
+                  aria-label="期間（開始日）"
+                />
+              </div>
+              <span aria-hidden="true" className="hidden h-11 items-center text-[color:var(--ink-3)] sm:flex">〜</span>
+              <div className="min-w-0">
+                <label htmlFor="session-period-to" className="mb-1 block text-[11px] text-[color:var(--ink-4)]">終了日</label>
+                <Input
+                  id="session-period-to"
+                  type="date"
+                  value={dateTo}
+                  min={dateFrom || undefined}
+                  onChange={(e) => changeDateTo(e.target.value)}
+                  aria-label="期間（終了日）"
+                />
+              </div>
+            </div>
+          </fieldset>
           <div>
-            <label className="block text-[12px] font-bold text-[color:var(--ink-3)] mb-1">開始日（以降）</label>
-            <Input
-              type="date"
-              value={dateFrom}
-              max={dateTo || undefined}
-              onChange={(e) => changeDateFrom(e.target.value)}
-              aria-label="開始日（以降）"
-            />
-          </div>
-          <div>
-            <label className="block text-[12px] font-bold text-[color:var(--ink-3)] mb-1">開始日（以前）</label>
-            <Input
-              type="date"
-              value={dateTo}
-              min={dateFrom || undefined}
-              onChange={(e) => changeDateTo(e.target.value)}
-              aria-label="開始日（以前）"
-            />
-          </div>
-          <div>
-            <Button variant="ghost" onClick={() => { setStatusFilter("all"); setDateFrom(""); setDateTo(""); }}>
+            <Button variant="ghost" onClick={() => { setStatusFilter("all"); applyPreset("all"); }}>
               条件クリア
             </Button>
           </div>

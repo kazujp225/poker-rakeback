@@ -6,9 +6,30 @@ import { cn } from "@/lib/cn";
 const inputBase =
   "w-full h-11 px-3 text-ellipsis text-[16px] text-[color:var(--ink-1)] placeholder-[#8c8989] bg-[color:var(--surface-4)] rounded-[8px] border border-[color:var(--surface-5)] focus:outline-none focus:border-[color:var(--accent)] focus:ring-1 focus:ring-[color:var(--accent)] disabled:bg-[color:var(--surface-5)] disabled:cursor-not-allowed";
 
+/**
+ * 数値入力の先頭の余分な 0（"05" など）を消す。
+ * 数値 state では空欄が即 0 に戻り、続けて打つと "05" になる。React は "05" と 5 を同値とみなして
+ * 表示を直さないため、onChange の前に DOM の値を正規化する。"0" / "0.5" / "-0" はそのまま。
+ */
+export function normalizeNumberInput(input: Pick<HTMLInputElement, "type" | "value">) {
+  if (input.type !== "number") return;
+  const normalized = input.value.replace(/^(-?)0+(?=\d)/, "$1");
+  if (normalized !== input.value) input.value = normalized;
+}
+
 export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(
-  function Input({ className, ...props }, ref) {
-    return <input ref={ref} className={cn(inputBase, className)} {...props} />;
+  function Input({ className, onChange, ...props }, ref) {
+    return (
+      <input
+        ref={ref}
+        className={cn(inputBase, className)}
+        onChange={(event) => {
+          normalizeNumberInput(event.currentTarget);
+          onChange?.(event);
+        }}
+        {...props}
+      />
+    );
   }
 );
 

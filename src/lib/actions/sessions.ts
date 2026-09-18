@@ -30,6 +30,7 @@ import {
 import { lockRoomSeating } from "@/lib/sessions/seating-lock"
 import { lockActiveCountry } from "@/lib/countries/active-country"
 import { AppError, userFacingMessage } from "@/lib/errors"
+import { PLAYER_BACKDATE_LIMIT_MINUTES, sessionUsedSeatSince } from "@/lib/sessions/start-backdate"
 
 type SessionActor = Awaited<ReturnType<typeof requireAuth>>
 
@@ -375,6 +376,8 @@ const startSessionSchema = z.object({
   tableId: z.string().min(1),
   seatNo: zSeatNo,
   startedAt: z.string().datetime(),
+  // プレイヤーは端末時計を使わず「何分前に開始したか」だけを申告する。
+  startedMinutesAgo: z.number().int().min(0).max(PLAYER_BACKDATE_LIMIT_MINUTES).optional(),
   playerId: z.string().min(1).optional(),
 })
 
@@ -391,7 +394,7 @@ export async function startSession(
     return { success: false, error: "入力内容を確認してください" }
   }
 
-  const { roomId, tableId, seatNo, startedAt, playerId: inputPlayerId } = parsed.data
+  const { roomId, tableId, seatNo, startedAt, startedMinutesAgo, playerId: inputPlayerId } = parsed.data
 
   let playerId: string
   const requestedStartedAt = new Date(startedAt)
@@ -399,10 +402,15 @@ export async function startSession(
     return { success: false, error: "入力内容を確認してください" }
   }
 
-  // プレイヤーが申告する開始時刻は一切信用しない（バックデートによるポイント水増しを封じる）。
-  // 業務上のバックデートは管理者のみ、過去 ADMIN_BACKDATE_LIMIT_MINUTES 以内に限る。
+  // プレイヤーが送る開始時刻（端末時計）は信用しない。遡りはサーバー時刻から
+  // PLAYER_BACKDATE_LIMIT_MINUTES 分以内の申告だけを認め、ポイント水増しの幅を抑える。
+  // 業務上のより長いバックデートは管理者のみ、過去 ADMIN_BACKDATE_LIMIT_MINUTES 以内に限る。
   const serverNow = new Date()
   let effectiveStartedAt = serverNow
+  const playerBackdateMinutes = user.role === "player" ? (startedMinutesAgo ?? 0) : 0
+  if (playerBackdateMinutes > 0) {
+    effectiveStartedAt = new Date(serverNow.getTime() - playerBackdateMinutes * 60 * 1000)
+  }
   if (user.role === "admin") {
     const minAllowedMs = serverNow.getTime() - ADMIN_BACKDATE_LIMIT_MINUTES * 60 * 1000
     if (
@@ -533,6 +541,33 @@ export async function startSession(
         throw new AppError("この席は別のプレイヤーが使用中です。席をタップして押し忘れ報告を送ってください")
       }
 
+      if (effectiveStartedAt < serverNow) {
+        // 遡った時間帯に同じ席を別のプレイヤーが使っていたら、二重の稼働になるため拒否する。
+        // 席移動で離れた席も対象にするため、このテーブルに着席したことのある稼働の履歴から判定する。
+        const seatCandidates = await tx.session.findMany({
+          where: {
+            // テーブルはルームに属するので、ルームで絞って既存の索引を使う。
+            roomId,
+            playerId: { not: playerId },
+            OR: [{ endedAt: null }, { endedAt: { gt: effectiveStartedAt } }],
+            events: { some: { tableId } },
+          },
+          select: {
+            endedAt: true,
+            events: {
+              select: { eventType: true, occurredAt: true, tableId: true, seatNo: true },
+              orderBy: { occurredAt: "asc" },
+            },
+          },
+        })
+        const usedMeanwhile = seatCandidates.some((candidate) =>
+          sessionUsedSeatSince(candidate.events, candidate.endedAt, { tableId, seatNo }, effectiveStartedAt),
+        )
+        if (usedMeanwhile) {
+          throw new AppError("指定した開始時刻以降に、この席は別のプレイヤーが使用していました。開始時刻を見直してください")
+        }
+      }
+
       const newSession = await tx.session.create({
         data: {
           playerId,
@@ -559,6 +594,9 @@ export async function startSession(
           seatNo,
           performedByActorType: user.role === "admin" ? "admin" : "player",
           performedByActorId: user.id,
+          ...(playerBackdateMinutes > 0
+            ? { note: `プレイヤーが開始時刻を申告（開始操作の${playerBackdateMinutes}分前）` }
+            : {}),
         },
       })
 

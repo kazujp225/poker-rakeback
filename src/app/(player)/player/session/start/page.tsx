@@ -17,6 +17,7 @@ import { SeatMap } from "@/components/ui/seat-map";
 import { toast } from "@/components/ui/toaster";
 import { Modal } from "@/components/ui/modal";
 import { fetchJson } from "@/lib/api/fetch-json";
+import { startTimeOptions, type StartTimeOption } from "@/lib/sessions/start-backdate";
 
 type Room = Awaited<ReturnType<typeof getApprovedRoomsForPlayer>>[number];
 type Table = Awaited<ReturnType<typeof getTablesForRoom>>[number];
@@ -58,6 +59,8 @@ export default function SessionStartPage() {
 
   // 稼働開始ダイアログ & 時間調整
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [startedMinutesAgo, setStartedMinutesAgo] = useState(0);
+  const [startOptions, setStartOptions] = useState<StartTimeOption[]>([]);
 
   // 選択状態
   const [countryId, setCountryId] = useState("");
@@ -273,6 +276,8 @@ export default function SessionStartPage() {
       return;
     }
     if (!startCheckRequired) setStartError("");
+    setStartedMinutesAgo(0);
+    setStartOptions(startTimeOptions(Date.now()));
     setConfirmOpen(true);
   }
 
@@ -305,8 +310,8 @@ export default function SessionStartPage() {
       }
       if (!roomId || !selectedTable || seatNo === null || tablesLoading || tablesError) return;
       setStartError("");
-      // 開始時刻はサーバー側の現在時刻で確定される（申告値は信用しない）。
-      const result = await startSession({ roomId, tableId, seatNo, startedAt: new Date().toISOString() });
+      // 開始時刻はサーバー側の現在時刻から「何分前か」で確定する（端末時計は使わない）。
+      const result = await startSession({ roomId, tableId, seatNo, startedAt: new Date().toISOString(), startedMinutesAgo });
       if (result.success) {
         setConfirmOpen(false);
         toast("稼働を開始しました", "success");
@@ -621,13 +626,21 @@ export default function SessionStartPage() {
           </div>
 
           <div className="border-t pt-3" style={{ borderColor: `${BORDER}44` }}>
-            <div className="rounded border p-3 text-center" style={{ borderColor: `${BORDER}66`, background: "var(--surface-5)" }}>
-              <div className="text-[10px] font-bold text-[color:var(--ink-2)]">稼働開始時刻</div>
-              <div className="text-[22px] font-black text-[color:var(--info-ink)] tabular-nums mt-0.5">
-                開始ボタンを押した時刻
-              </div>
+            <div className="rounded border p-3" style={{ borderColor: `${BORDER}66`, background: "var(--surface-5)" }}>
+              <label htmlFor="session-start-time" className="block text-[10px] font-bold text-[color:var(--ink-2)]">稼働開始時刻</label>
+              <select
+                id="session-start-time"
+                className={inputCls + " appearance-none mt-1 text-[15px] font-bold tabular-nums"}
+                disabled={isSubmitting || startCheckRequired}
+                value={startedMinutesAgo}
+                onChange={(e) => setStartedMinutesAgo(Number(e.target.value))}
+              >
+                {startOptions.map((option) => (
+                  <option key={option.minutesAgo} value={option.minutesAgo}>{option.label}</option>
+                ))}
+              </select>
               <p className="mt-2 text-[11px] text-[color:var(--ink-2)]">
-                開始時刻はサーバー側で記録されます。ずれがある場合は店舗スタッフへお申し出ください。
+                開始の操作を忘れていた場合は、1時間前までの実際の開始時刻を選べます。時刻は開始ボタンを押した時点から数えてサーバーで記録します。それより前の修正は店舗スタッフへお申し出ください。
               </p>
             </div>
           </div>

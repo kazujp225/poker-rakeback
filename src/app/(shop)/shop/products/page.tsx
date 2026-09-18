@@ -17,6 +17,7 @@ import { StatusTag } from "@/components/ui/status-tag";
 import { toast } from "@/components/ui/toaster";
 import {
   createStoreProduct,
+  deleteStoreProduct,
   getStoreProducts,
   updateStoreProduct,
   updateStoreProductStatus,
@@ -71,6 +72,7 @@ export default function ShopProductsPage() {
     product: StoreProduct;
     nextStatus: ProductStatus;
   } | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<StoreProduct | null>(null);
 
   const loadProducts = useCallback(async () => {
     setIsLoading(true);
@@ -222,6 +224,24 @@ export default function ShopProductsPage() {
     }
   }
 
+  async function removeProduct() {
+    if (!deleteTarget) return;
+    const product = deleteTarget;
+    setDeleteTarget(null);
+
+    try {
+      const result = await deleteStoreProduct(product.id);
+      if (!result.success) {
+        toast(result.error, "danger");
+        return;
+      }
+      toast(`${product.name} を削除しました`, "success");
+      await loadProducts();
+    } catch (error) {
+      toast(error instanceof Error ? error.message : "商品の削除に失敗しました", "danger");
+    }
+  }
+
   return (
     <PageContainer>
       <PageHeader
@@ -349,11 +369,11 @@ export default function ShopProductsPage() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 border-t border-[color:var(--line)]">
+                <div className="grid grid-cols-3 border-t border-[color:var(--line)]">
                   <Button
                     type="button"
                     variant="ghost"
-                    className="rounded-none border-r border-[color:var(--line)]"
+                    className="min-w-0 rounded-none border-r border-[color:var(--line)] px-2"
                     onClick={() => openEdit(product)}
                   >
                     編集
@@ -361,7 +381,7 @@ export default function ShopProductsPage() {
                   <Button
                     type="button"
                     variant={active ? "ghost" : "secondary"}
-                    className="rounded-none border-0"
+                    className="min-w-0 rounded-none border-r border-[color:var(--line)] px-2"
                     onClick={() =>
                       setStatusTarget({
                         product,
@@ -370,6 +390,14 @@ export default function ShopProductsPage() {
                     }
                   >
                     {active ? "公開を停止" : "再公開"}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    className="min-w-0 rounded-none border-0 px-2 text-[color:var(--danger-ink)]"
+                    onClick={() => setDeleteTarget(product)}
+                  >
+                    削除
                   </Button>
                 </div>
               </Card>
@@ -540,6 +568,16 @@ export default function ShopProductsPage() {
         confirmVariant={
           statusTarget?.nextStatus === "active" ? "primary" : "danger"
         }
+      />
+
+      <ConfirmModal
+        open={deleteTarget !== null}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={removeProduct}
+        title="商品を削除しますか？"
+        description={`「${deleteTarget?.name ?? ""}」を削除します。元に戻せません。決済に使われた商品は削除できないため、公開停止にしてください。`}
+        confirmLabel="削除する"
+        confirmVariant="danger"
       />
     </PageContainer>
   );

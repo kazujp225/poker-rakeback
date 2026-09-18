@@ -59,3 +59,7 @@ content-backup-*.json
 # release sweep (Playwright read-only page sweep)
 tests/release/.auth/
 tests/artifacts/release-sweep/
+
+# 本番データ修復スクリプトのバックアップ（個人情報を含むためコミット対象外）
+repair-backup-*.json
+storage-cleanup-backup-*.json
