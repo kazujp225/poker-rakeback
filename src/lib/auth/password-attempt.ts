@@ -300,6 +300,9 @@ export async function authenticatePasswordAttempt({
           "status"
         FROM "players"
         WHERE "email" = ${email}
+          -- 管理者作成の代行型プレイヤーはログイン不可（パスワード未設定）。
+          AND "accountType" = 'self'
+          AND "passwordHash" IS NOT NULL
       ) AS identities
       LIMIT 2
     `

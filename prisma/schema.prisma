@@ -97,8 +97,12 @@ model RateOption {
 
 model Player {
   id                String    @id @default(cuid())
-  email             String    @unique
-  passwordHash      String
+  // 本人登録型(self)はメール必須。管理者作成の代行型(managed)はメール/パスワード未設定を許容する。
+  // NULL は複数許容されるため @unique は本人登録型の重複防止として引き続き機能する。
+  email             String?   @unique
+  passwordHash      String?
+  // self: 本人が登録・ログインし自分で操作する / managed: 管理者が作成し代行操作する（ログイン不可）
+  accountType       String    @default("self")
   realNameAlpha     String // パスポート同一、大文字
   // 未設定は NULL。18歳以上の CHECK は 20260828170000_player_dob_date のSQLが正本。
   dateOfBirth       DateTime? @db.Date

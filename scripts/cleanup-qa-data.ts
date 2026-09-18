@@ -29,7 +29,7 @@ export type CleanupQaDataOptions = {
   createClient?: (databaseUrl: string) => PrismaClient
 }
 
-type IdentifiedRow = { id: string; email?: string }
+type IdentifiedRow = { id: string; email?: string | null }
 type RunScopedRows = Record<keyof QaEntityIds, IdentifiedRow[]>
 type QaReadClient = Pick<Prisma.TransactionClient, keyof QaEntityIds>
 

@@ -1577,7 +1577,7 @@ export type AdminSessionCorrectionRequest = {
     id: string
     screenName: string
     realNameAlpha: string
-    email: string
+    email: string | null
   }
   room: {
     id: string
