@@ -109,14 +109,6 @@ function IconMail({ size = 26 }: { size?: number }) {
   );
 }
 
-function IconBook({ size = 26 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="var(--pb-gold, #f1c400)" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2ZM22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7Z" />
-    </svg>
-  );
-}
-
 function IconFile({ size = 26 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="var(--pb-gold, #f1c400)" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -804,12 +796,6 @@ const SUPPORT_ITEMS = [
     title: "お問い合わせ",
     subtitle: "Contact",
     href: OFFICIAL_LINE_URL,
-  },
-  {
-    icon: IconBook,
-    title: "各種ガイド",
-    subtitle: "Guides",
-    href: "/guide",
   },
   {
     icon: IconFile,
