@@ -293,13 +293,6 @@ const contentSchema = z.object({
       message: "対象店舗を1店舗以上選択してください",
     })
   }
-  if (value.kind === "promo" && !value.pointGrant) {
-    context.addIssue({
-      code: "custom",
-      path: ["pointGrant"],
-      message: "会員限定特典のポイント付与設定を入力してください",
-    })
-  }
 })
 
 type ContentInput = z.infer<typeof contentSchema>
@@ -613,6 +606,49 @@ export async function deleteContent(id: string): Promise<ActionResult> {
     return { success: true, data: undefined }
   } catch (e) {
     return { success: false, error: actionErrorMessage("content.deleteContent", e, "削除に失敗しました", { allowPlainError: true }) }
+  }
+}
+
+// 終了済みコンテンツの完全削除。申込・未承認ポイント・ポイント付与の履歴が
+// 1件でもあれば孤児データや履歴の欠落になるため拒否し、終了一覧に残す。
+export async function purgeContent(id: string): Promise<ActionResult> {
+  await requireAdmin()
+  try {
+    return await db.$transaction(async (tx): Promise<ActionResult> => {
+      // 確認〜削除の間に再公開・申込が割り込むと申込の promotionId が SetNull で
+      // 孤児化するため、行をロックして状態変更と申込（FK参照）をブロックする。
+      await tx.$queryRaw`SELECT id FROM content_items WHERE id = ${id} FOR UPDATE`
+      const item = await tx.contentItem.findUnique({
+        where: { id },
+        select: {
+          status: true,
+          pointCampaign: { select: { id: true } },
+          _count: { select: { promoApplications: true, pointAllocations: true } },
+        },
+      })
+      if (!item) return { success: false, error: "対象のコンテンツが見つかりません" }
+      if (item.status !== "archived") {
+        return { success: false, error: "公開終了したコンテンツのみ削除できます" }
+      }
+      const campaignId = item.pointCampaign?.id
+      const ledgerCount = campaignId
+        ? await tx.pointLedgerEntry.count({ where: { relatedRule: { campaignId } } })
+        : 0
+      if (item._count.promoApplications > 0 || item._count.pointAllocations > 0 || ledgerCount > 0) {
+        return { success: false, error: "申込またはポイントの履歴があるため削除できません" }
+      }
+      if (campaignId) {
+        await tx.pointRule.deleteMany({ where: { campaignId } })
+        await tx.campaign.delete({ where: { id: campaignId } })
+      }
+      // お気に入りは onDelete: Cascade で一緒に消える
+      await tx.contentItem.delete({ where: { id } })
+      return { success: true, data: undefined }
+    })
+  } catch (e) {
+    return { success: false, error: actionErrorMessage("content.purgeContent", e, "削除に失敗しました", { allowPlainError: true }) }
+  } finally {
+    revalidatePublishedContent(id)
   }
 }
 
