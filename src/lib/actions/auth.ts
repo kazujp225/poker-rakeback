@@ -255,6 +255,7 @@ export async function registerPlayer(formData: FormData): Promise<ActionResult> 
       data: {
         email,
         passwordHash,
+        accountType: "self",
         realNameAlpha: "",
         dateOfBirth: null,
         screenName,
@@ -543,7 +544,8 @@ export async function changePlayerPassword(formData: FormData): Promise<ActionRe
     where: { id: user.id, status: "active" },
     select: { passwordHash: true },
   })
-  if (!player) {
+  if (!player || !player.passwordHash) {
+    // 代行型（パスワード未設定）はパスワード変更の対象外。
     return { success: false, error: "プレイヤーが見つかりません" }
   }
 

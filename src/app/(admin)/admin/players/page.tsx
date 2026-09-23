@@ -1,20 +1,25 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useState, useTransition } from "react";
 import { PageContainer, PageHeader } from "@/components/ui/page";
-import { Input } from "@/components/ui/input";
+import { Input, FieldLabel, FormRow } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { Modal } from "@/components/ui/modal";
 import { StatusTag } from "@/components/ui/status-tag";
 import { DataTable, EmptyRow, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { formatJst } from "@/lib/time/format";
 import { fetchJson } from "@/lib/api/fetch-json";
 import { LoadErrorBanner } from "@/components/ui/load-error-banner";
+import { createManagedPlayer } from "@/lib/actions/admin-players";
 
 type PlayerRow = {
   id: string;
   screenName: string;
   realNameAlpha: string;
-  email: string;
+  email: string | null;
+  accountType: string;
   status: string;
   registrationStage: string;
   usedStores: string[];
@@ -25,8 +30,21 @@ type PlayerRow = {
   createdAt: string;
 };
 
+const EMPTY_CREATE_FORM = {
+  screenName: "",
+  realNameAlpha: "",
+  email: "",
+  phone: "",
+  dateOfBirth: "",
+};
+
 export default function AdminPlayersPage() {
+  const router = useRouter();
   const [q, setQ] = useState("");
+  const [createOpen, setCreateOpen] = useState(false);
+  const [createForm, setCreateForm] = useState(EMPTY_CREATE_FORM);
+  const [createError, setCreateError] = useState<string | null>(null);
+  const [isCreating, startCreate] = useTransition();
   // 入力そのままで叩くと1文字ごとにリクエストが飛ぶため、確定値を別に持つ。
   const [appliedKeyword, setAppliedKeyword] = useState("");
   const [players, setPlayers] = useState<PlayerRow[]>([]);
@@ -63,18 +81,49 @@ export default function AdminPlayersPage() {
     return () => window.clearTimeout(timer);
   }, [q]);
 
+  const openCreate = () => {
+    setCreateForm(EMPTY_CREATE_FORM);
+    setCreateError(null);
+    setCreateOpen(true);
+  };
+
+  const handleCreate = () => {
+    setCreateError(null);
+    startCreate(async () => {
+      const res = await createManagedPlayer({
+        screenName: createForm.screenName,
+        realNameAlpha: createForm.realNameAlpha,
+        email: createForm.email,
+        phone: createForm.phone,
+        dateOfBirth: createForm.dateOfBirth,
+      });
+      if (res.success) {
+        setCreateOpen(false);
+        // 作成後はそのまま代行操作へ進めるよう詳細ページへ遷移する。
+        router.push(`/admin/players/${res.data.playerId}`);
+      } else {
+        setCreateError(res.error);
+      }
+    });
+  };
+
   return (
     <PageContainer>
       <PageHeader
         title="プレイヤー管理"
         description="全プレイヤー横断で検索・詳細を閲覧します"
         actions={
-          <div className="w-full md:w-80">
-            <Input
-              placeholder="スクリーンネーム・本名・メールで検索"
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-            />
+          <div className="flex w-full flex-col gap-2 md:w-auto md:flex-row md:items-center">
+            <div className="w-full md:w-80">
+              <Input
+                placeholder="スクリーンネーム・本名・メールで検索"
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+              />
+            </div>
+            <Button onClick={openCreate} className="whitespace-nowrap">
+              ＋ プレイヤー作成
+            </Button>
           </div>
         }
       />
@@ -117,10 +166,17 @@ export default function AdminPlayersPage() {
             {players.map((p) => (
               <TR key={p.id}>
                 <TD>
-                  <div className="font-bold text-[color:var(--ink-1)]">{p.realNameAlpha}</div>
+                  <div className="flex items-center gap-2">
+                    <span className="font-bold text-[color:var(--ink-1)]">
+                      {p.realNameAlpha || p.screenName}
+                    </span>
+                    {p.accountType === "managed" && (
+                      <StatusTag tone="info">代行</StatusTag>
+                    )}
+                  </div>
                   <div className="text-[11px] text-[color:var(--ink-4)]">{p.screenName}</div>
                 </TD>
-                <TD className="text-[12px]">{p.email}</TD>
+                <TD className="text-[12px]">{p.email ?? "-"}</TD>
                 <TD>
                   {p.usedStores.length > 0 ? (
                     <div className="flex flex-wrap gap-1">
@@ -151,6 +207,72 @@ export default function AdminPlayersPage() {
           </TBody>
         </DataTable>
       )}
+
+      <Modal
+        open={createOpen}
+        onClose={() => setCreateOpen(false)}
+        title="プレイヤーを作成（代行型）"
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setCreateOpen(false)} disabled={isCreating}>
+              キャンセル
+            </Button>
+            <Button onClick={handleCreate} disabled={isCreating}>
+              {isCreating ? "作成中..." : "作成する"}
+            </Button>
+          </>
+        }
+      >
+        <p className="mb-3 text-[12px] text-[color:var(--ink-4)]">
+          本人のログインを必要としない代行型プレイヤーを作成します。メール・生年月日は任意です。
+        </p>
+        {createError && (
+          <div className="mb-3 rounded-md bg-[color:var(--tone-danger-bg)] px-3 py-2 text-[12px] text-[color:var(--tone-danger-ink)]">
+            {createError}
+          </div>
+        )}
+        <FormRow>
+          <FieldLabel required>スクリーンネーム</FieldLabel>
+          <Input
+            value={createForm.screenName}
+            onChange={(e) => setCreateForm((f) => ({ ...f, screenName: e.target.value }))}
+            placeholder="表示名（2〜30文字）"
+          />
+        </FormRow>
+        <FormRow>
+          <FieldLabel>本名（英字・パスポート表記）</FieldLabel>
+          <Input
+            value={createForm.realNameAlpha}
+            onChange={(e) => setCreateForm((f) => ({ ...f, realNameAlpha: e.target.value }))}
+            placeholder="TARO YAMADA"
+          />
+        </FormRow>
+        <FormRow>
+          <FieldLabel>メールアドレス（任意）</FieldLabel>
+          <Input
+            type="email"
+            value={createForm.email}
+            onChange={(e) => setCreateForm((f) => ({ ...f, email: e.target.value }))}
+            placeholder="未入力可"
+          />
+        </FormRow>
+        <FormRow>
+          <FieldLabel>電話番号（任意）</FieldLabel>
+          <Input
+            value={createForm.phone}
+            onChange={(e) => setCreateForm((f) => ({ ...f, phone: e.target.value }))}
+            placeholder="未入力可"
+          />
+        </FormRow>
+        <FormRow>
+          <FieldLabel>生年月日（任意）</FieldLabel>
+          <Input
+            type="date"
+            value={createForm.dateOfBirth}
+            onChange={(e) => setCreateForm((f) => ({ ...f, dateOfBirth: e.target.value }))}
+          />
+        </FormRow>
+      </Modal>
     </PageContainer>
   );
 }

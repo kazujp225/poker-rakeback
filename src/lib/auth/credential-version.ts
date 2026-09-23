@@ -2,7 +2,9 @@ import { createHmac, timingSafeEqual } from "node:crypto"
 import { resolveAuthSecret } from "./secret"
 import type { Role } from "@/lib/types/role"
 
-type CredentialIdentity = { id: string; role: Role; passwordHash: string }
+// passwordHash は管理者作成の代行型プレイヤーで null になり得る。
+// その場合は下の各関数がログイン不可（照合失敗）として扱う。
+type CredentialIdentity = { id: string; role: Role; passwordHash: string | null }
 
 /** パスワードハッシュ自体をJWTやクライアントのsessionへ渡さない。 */
 export function createCredentialVersion(identity: CredentialIdentity): string {

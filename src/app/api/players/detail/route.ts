@@ -19,6 +19,7 @@ export async function GET(req: NextRequest) {
       select: {
         id: true,
         email: true,
+        accountType: true,
         realNameAlpha: true,
         screenName: true,
         dateOfBirth: true,

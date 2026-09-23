@@ -40,7 +40,7 @@ const SLOT_LABEL: Record<TimeSlot, string> = {
 
 type PlayerRow = {
   id: string;
-  email: string;
+  email: string | null;
   realNameAlpha: string;
   screenName: string;
   status: string;
@@ -121,7 +121,7 @@ export default function ShopPlayersPage() {
     const q = query.trim().toLowerCase();
     if (!q) return dbPlayers;
     return dbPlayers.filter((p) =>
-      [p.screenName, p.realNameAlpha, p.email].some((v) => v.toLowerCase().includes(q))
+      [p.screenName, p.realNameAlpha, p.email].some((v) => (v ?? "").toLowerCase().includes(q))
     );
   }, [dbPlayers, query]);
 
@@ -183,7 +183,7 @@ export default function ShopPlayersPage() {
                     <div className="font-bold text-[color:var(--ink-1)]">{p.screenName}</div>
                     <div className="text-[11px] text-[color:var(--ink-4)]">{p.realNameAlpha}</div>
                   </TD>
-                  <TD>{p.email}</TD>
+                  <TD>{p.email ?? "—"}</TD>
                   <TD>
                     <ShopPlayerCardCell
                       playerId={p.id}
@@ -259,7 +259,7 @@ export default function ShopPlayersPage() {
               </div>
               <div>
                 <dt className="text-[10px] font-bold text-[color:var(--ink-4)]">メールアドレス</dt>
-                <dd className="mt-1 break-words text-[color:var(--ink-1)]">{detailPlayer.email}</dd>
+                <dd className="mt-1 break-words text-[color:var(--ink-1)]">{detailPlayer.email ?? "—"}</dd>
               </div>
             </dl>
             <PlayerPlayTimeSummary playerId={detailPlayer.id} />

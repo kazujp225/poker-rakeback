@@ -15,7 +15,7 @@ export type AdminPointEntry = {
   id: string;
   playerId: string;
   playerName: string;
-  playerEmail: string;
+  playerEmail: string | null;
   roomName: string | null;
   sessionId: string | null;
   sessionStartedAt: string | null;

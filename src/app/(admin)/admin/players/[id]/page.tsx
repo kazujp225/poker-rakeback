@@ -17,6 +17,7 @@ import type { RegistrationStage } from "@/lib/mock-store/types";
 import { approvePromoApplication, rejectPromoApplication } from "@/lib/actions/promo-applications";
 import { grantPointsToPlayer } from "@/lib/actions/grant-points";
 import { updateSessionLog } from "@/lib/actions/sessions";
+import { AdminSessionControl } from "./admin-session-control";
 import { registerPlayerCard } from "@/lib/actions/player-cards";
 import { nanoid } from "nanoid";
 import { buildSessionEndUpdates } from "@/lib/points/calculate";
@@ -454,7 +455,7 @@ export default function AdminPlayerDetailPage({
     <PageContainer>
       <PageHeader
         title={player.screenName}
-        description={`${player.realNameAlpha} / ${player.email}`}
+        description={[player.realNameAlpha, player.email].filter(Boolean).join(" / ")}
         actions={
           <Link href="/admin/players" className="text-[color:var(--info-ink)] text-[13px] font-bold hover:underline">
             ← 一覧へ戻る
@@ -481,7 +482,7 @@ export default function AdminPlayerDetailPage({
           </div>
           <div>
             <dt className="text-[11px] font-bold text-[color:var(--ink-4)]">メールアドレス</dt>
-            <dd className="mt-1 break-all text-[13px] text-[color:var(--ink-1)]">{player.email}</dd>
+            <dd className="mt-1 break-all text-[13px] text-[color:var(--ink-1)]">{player.email ?? "-"}</dd>
           </div>
           <div>
             <dt className="text-[11px] font-bold text-[color:var(--ink-4)]">利用店舗</dt>
@@ -739,6 +740,11 @@ export default function AdminPlayerDetailPage({
             })}
           </TBody>
         </DataTable>
+      </div>
+
+      {/* 管理者による稼働代行操作 */}
+      <div className="mb-8">
+        <AdminSessionControl playerId={id} />
       </div>
 
       {/* Sessions */}
