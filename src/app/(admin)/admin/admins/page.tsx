@@ -9,7 +9,7 @@ import { FieldLabel, FormRow, Input } from "@/components/ui/input";
 import { toast } from "@/components/ui/toaster";
 import { Alert } from "@/components/ui/alert";
 import { DataTable, EmptyRow, TBody, TD, TH, THead, TR } from "@/components/ui/table";
-import { createAdmin, getAdmins, resetAdminPassword, deleteAdmin } from "@/lib/actions/admin-users";
+import { createAdmin, getAdmins, resetAdminPassword, setAdminPassword, deleteAdmin } from "@/lib/actions/admin-users";
 
 type AdminRow = {
   id: string;
@@ -32,6 +32,9 @@ export default function AdminAdminsPage() {
   const canOperate = !loading && !isLoading && !loadError;
   const [generated, setGenerated] = useState<{ name: string; password: string } | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<AdminRow | null>(null);
+  const [passwordTarget, setPasswordTarget] = useState<AdminRow | null>(null);
+  const [newPassword, setNewPassword] = useState("");
+  const [newPasswordConfirmation, setNewPasswordConfirmation] = useState("");
 
   const loadData = useCallback(async () => {
     const version = ++loadVersion.current;
@@ -103,6 +106,42 @@ export default function AdminAdminsPage() {
     }
   }
 
+  function openPasswordChange(admin: AdminRow) {
+    setNewPassword("");
+    setNewPasswordConfirmation("");
+    setPasswordTarget(admin);
+  }
+
+  async function handleSetPassword() {
+    if (!passwordTarget || processingRef.current || !canOperate) return;
+    if (newPassword.length < 6) {
+      toast("パスワードは6文字以上で入力してください", "warning");
+      return;
+    }
+    if (newPassword !== newPasswordConfirmation) {
+      toast("パスワードが一致しません", "warning");
+      return;
+    }
+    processingRef.current = true;
+    setLoading(true);
+    try {
+      const result = await setAdminPassword(passwordTarget.id, { newPassword, newPasswordConfirmation });
+      if (!result.success) {
+        toast(result.error, "danger");
+        return;
+      }
+      toast(`${passwordTarget.name} のパスワードを変更しました`, "success");
+      setPasswordTarget(null);
+    } catch {
+      toast("パスワード変更の結果を確認できませんでした。変更されている可能性があります。", "danger");
+    } finally {
+      setNewPassword("");
+      setNewPasswordConfirmation("");
+      processingRef.current = false;
+      setLoading(false);
+    }
+  }
+
   async function handleDelete() {
     if (!deleteTarget || processingRef.current || !canOperate) return;
     processingRef.current = true;
@@ -135,7 +174,7 @@ export default function AdminAdminsPage() {
     <PageContainer>
       <PageHeader
         title="管理者アカウント"
-        description="管理者の作成・パスワードリセット・削除"
+        description="管理者の作成・パスワードの変更とリセット・削除"
         actions={<Button onClick={() => setAddOpen(true)} disabled={!canOperate}>＋ 管理者を追加</Button>}
       />
 
@@ -203,6 +242,15 @@ export default function AdminAdminsPage() {
                   </Button>
                   <Button
                     size="sm"
+                    variant="secondary"
+                    className="whitespace-nowrap"
+                    onClick={() => openPasswordChange(a)}
+                    disabled={!canOperate}
+                  >
+                    PW変更
+                  </Button>
+                  <Button
+                    size="sm"
                     variant="danger"
                     className="whitespace-nowrap"
                     onClick={() => setDeleteTarget(a)}
@@ -239,6 +287,33 @@ export default function AdminAdminsPage() {
         <FormRow>
           <FieldLabel required>メール</FieldLabel>
           <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="admin@example.com" />
+        </FormRow>
+      </Modal>
+
+      {/* パスワード変更モーダル */}
+      <Modal
+        open={!!passwordTarget}
+        onClose={() => setPasswordTarget(null)}
+        title="パスワードを変更"
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setPasswordTarget(null)}>キャンセル</Button>
+            <Button onClick={handleSetPassword} disabled={!canOperate}>
+              {loading ? "変更中..." : "変更する"}
+            </Button>
+          </>
+        }
+      >
+        <p className="mb-3 text-[13px] text-[color:var(--ink-3)]">
+          {passwordTarget?.name}（{passwordTarget?.email}）のパスワードを変更します。
+        </p>
+        <FormRow>
+          <FieldLabel required>新しいパスワード（6文字以上）</FieldLabel>
+          <Input type="password" autoComplete="new-password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} />
+        </FormRow>
+        <FormRow>
+          <FieldLabel required>新しいパスワード（確認）</FieldLabel>
+          <Input type="password" autoComplete="new-password" value={newPasswordConfirmation} onChange={(e) => setNewPasswordConfirmation(e.target.value)} />
         </FormRow>
       </Modal>
 

@@ -6,7 +6,7 @@ import { Prisma } from "@/generated/prisma/client";
 import { hashPassword } from "@/lib/auth/native-bcrypt";
 import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth/require-role";
-import { zEmail } from "@/lib/validations/common";
+import { zEmail, zPassword } from "@/lib/validations/common";
 import type { ActionResult } from "./types";
 
 const createAdminSchema = z.object({
@@ -124,5 +124,34 @@ export async function resetAdminPassword(
     return { success: true, data: { newPassword } };
   } catch {
     return { success: false, error: "パスワードのリセットに失敗しました" };
+  }
+}
+
+const setAdminPasswordSchema = z
+  .object({
+    newPassword: zPassword,
+    newPasswordConfirmation: z.string().min(1, "確認用パスワードを入力してください"),
+  })
+  .refine((value) => value.newPassword === value.newPasswordConfirmation, {
+    message: "パスワードが一致しません",
+  });
+
+// 管理者が指定したパスワードに変更する（PW再発行のランダム値ではなく任意の値）。
+export async function setAdminPassword(
+  id: string,
+  input: z.infer<typeof setAdminPasswordSchema>,
+): Promise<ActionResult> {
+  await requireAdmin();
+  const parsed = setAdminPasswordSchema.safeParse(input);
+  if (!parsed.success) {
+    return { success: false, error: parsed.error.issues[0]?.message ?? "入力内容を確認してください" };
+  }
+  try {
+    const passwordHash = await hashPassword(parsed.data.newPassword, 12);
+    const updated = await db.admin.updateMany({ where: { id }, data: { passwordHash } });
+    if (updated.count !== 1) return { success: false, error: "対象の管理者が見つかりません" };
+    return { success: true, data: undefined };
+  } catch {
+    return { success: false, error: "パスワードの変更に失敗しました" };
   }
 }
