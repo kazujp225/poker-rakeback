@@ -46,7 +46,7 @@ import { ImagePicker, uploadImageFile } from "@/components/ui/image-picker";
 import { toast } from "@/components/ui/toaster";
 import { DataTable, EmptyRow, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { DateRange } from "@/components/ui/date-range";
-import { articleKindForPlacement } from "@/lib/news";
+import { articlePlacement } from "@/lib/news";
 
 // 数値入力。編集中は入力文字列をそのまま保持し、空にもできる（type="number"＋数値stateだと
 // 「0が残って直接入力できない/50に上げるのにボタン連打」になる問題を解消）。
@@ -297,19 +297,20 @@ function ContentForm({
               // 枠に合わない種別が残らないよう寄せる。
               // トップページ枠は記事(ニュース/特集)、マイページ枠は特典/広告。
               const kind: FormValues["kind"] = top
-                ? (articleKindForPlacement(placement) ?? (isCategorized(values.kind) ? values.kind : "news"))
+                ? (isCategorized(values.kind) ? values.kind : "news")
                 : (isCategorized(values.kind) ? "promo" : values.kind);
-              onChange({ ...values, placement, kind, category: top ? values.category : "" });
+              onChange({
+                ...values,
+                // トップページ記事の枠は種別と注目チェックから決める
+                placement: top ? articlePlacement(kind as "news" | "feature", false) : placement,
+                kind,
+                category: top ? values.category : "",
+              });
             }}
           >
             <optgroup label="トップページ">
-              {activeSections
-                .filter((section) => TOP_PAGE_SECTION_KEYS.includes(section.key))
-                .map((section) => (
-                  <option key={section.key} value={section.key}>
-                    {section.label}
-                  </option>
-                ))}
+              {/* 掲載先（海外ポーカーニュース/特集）は種別、注目ニュースはチェックで選ぶ */}
+              <option value={isTopSlot ? values.placement : "latest_news"}>記事（ニュース・特集）</option>
             </optgroup>
             <optgroup label="マイページ">
               {activeSections
@@ -324,25 +325,31 @@ function ContentForm({
               <option value={values.placement}>{placementLabel(sections, values.placement)}</option>
             )}
           </Select>
-          {values.placement === FEATURED_NEWS_KEY && (
+          {isTopSlot && (
             <p className="mt-1 text-[11px] text-[color:var(--ink-3)]">
-              トップページ上部の大きい枠に固定表示されます。複数ある場合は公開日が新しいものが使われます。種別が「ニュース」なら注目枠と特集欄の両方に、「特集」なら特集欄だけに表示されます。
+              種別「ニュース」は海外ポーカー最新ニュース、「特集」は特集欄に載ります。自社サービスの案内は「特集」にしてください。
             </p>
           )}
         </FormRow>
 
-      {/* 種別 + ステータス */}
+      {/* 種別 + ステータス（トップページ記事は種別の下に注目ニュースのチェック） */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <FormRow>
           <FieldLabel required>種別</FieldLabel>
           <Select
             value={values.kind}
-            // トップページ枠では種別は枠で決まる（公開側が種別で振り分けるため）
-            disabled={isTopSlot && articleKindForPlacement(values.placement) !== null}
             onChange={(e) => {
               const kind = e.target.value as FormValues["kind"];
-              // 分類を持たない種別に切り替えたらカテゴリーは外す
-              onChange({ ...values, kind, category: isCategorized(kind) ? values.category : "" });
+              onChange({
+                ...values,
+                kind,
+                // トップページ記事は種別に合わせて掲載先の枠を切り替える（注目チェックは保つ）
+                placement: isTopSlot
+                  ? articlePlacement(kind as "news" | "feature", values.placement === FEATURED_NEWS_KEY)
+                  : values.placement,
+                // 分類を持たない種別に切り替えたらカテゴリーは外す
+                category: isCategorized(kind) ? values.category : "",
+              });
             }}
           >
             {isTopSlot ? (
@@ -367,6 +374,25 @@ function ContentForm({
           </Select>
         </FormRow>
       </div>
+
+      {isTopSlot && (
+        <label className="flex items-start gap-2 text-[13px]">
+          <input
+            type="checkbox"
+            className="mt-1"
+            checked={values.placement === FEATURED_NEWS_KEY}
+            onChange={(e) =>
+              set("placement", articlePlacement(values.kind as "news" | "feature", e.target.checked))
+            }
+          />
+          <span>
+            <span className="font-bold">注目ニュースにも表示する</span>
+            <span className="block text-[11px] text-[color:var(--ink-3)]">
+              トップ上部の大きい枠に表示されます（{values.kind === "feature" ? "特集欄" : "海外ポーカー最新ニュース"}にも載ったまま）。複数ある場合は公開日が新しいものが使われます。
+            </span>
+          </span>
+        </label>
+      )}
 
       {/* タイトル */}
       <FormRow>

@@ -9,7 +9,7 @@ import { Prisma } from "@/generated/prisma/client"
 import type { ActionResult } from "./types"
 import { FALLBACK_SECTION_KEY } from "@/lib/content-sections"
 import { dateKey, FALLBACK_TIMEZONE } from "@/lib/time/zoned-date"
-import { articleKindForPlacement } from "@/lib/news"
+import { articlePlacement, FEATURED_NEWS_KEY, TOP_ARTICLE_PLACEMENTS } from "@/lib/news"
 
 // ---------------------------------------------------------------------------
 // Types
@@ -294,7 +294,13 @@ const contentSchema = z.object({
       message: "対象店舗を1店舗以上選択してください",
     })
   }
-}).transform((value) => ({ ...value, kind: articleKindForPlacement(value.placement) ?? value.kind }))
+}).transform((value) => {
+  // トップページ記事は種別で掲載先が決まり、注目ニュースは表示枠で表す。
+  // 種別と表示枠が食い違った保存（特集なのに特集枠以外など）を防ぐ。
+  if (!TOP_ARTICLE_PLACEMENTS.includes(value.placement)) return value
+  const kind = value.kind === "feature" ? "feature" : "news"
+  return { ...value, kind, placement: articlePlacement(kind, value.placement === FEATURED_NEWS_KEY) }
+})
 
 type ContentInput = z.infer<typeof contentSchema>
 

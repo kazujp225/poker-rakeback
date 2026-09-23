@@ -64,14 +64,16 @@ export const ALL_CATEGORY_KEY = "all"
 export const FEATURED_NEWS_KEY = "featured_news"
 
 /**
- * トップページ枠に対応する記事の種別。公開側は種別で振り分けるため、
- * 枠と種別を食い違わせない（特集・ガイド枠の記事がニュース一覧に出る等）。
- * 注目ニュース枠は種別を選べる（特集にすると注目枠には入らず特集欄に出る）ため null。
+ * トップページ記事の表示枠。掲載先の一覧は種別で決まり（ニュース→海外ポーカーニュース、
+ * 特集→特集欄）、注目ニュースは種別と独立したフラグとして表示枠に持たせる。
+ * ponytail: 注目フラグを表示枠で表しているため枠の値は3つだけ。記事が他の枠にも
+ * 同時に載る必要が出たら content_items に isFeatured 列を足して分離する。
  */
-export function articleKindForPlacement(placement: string): "news" | "feature" | null {
-  if (placement === "features_guides") return "feature"
-  if (placement === "latest_news") return "news"
-  return null
+export const TOP_ARTICLE_PLACEMENTS = ["latest_news", "features_guides", FEATURED_NEWS_KEY]
+
+export function articlePlacement(kind: "news" | "feature", featured: boolean): string {
+  if (featured) return FEATURED_NEWS_KEY
+  return kind === "feature" ? "features_guides" : "latest_news"
 }
 
 /** 記事画像が未設定のときに使う代替画像 */

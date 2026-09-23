@@ -15,10 +15,12 @@ export default async function TopPage() {
     getNewsCategories(),
   ]);
 
-  // 注目ニュース: 管理画面で表示枠「注目ニュース」に割り当てた記事を優先し、
-  // 無ければ最新1件を使う。残りを横の最新記事リストに回す。
-  // 注目枠はニュースのみ。注目ニュース枠でも種別が特集なら特集欄にだけ出す。
-  const pinned = news.find((a) => a.placement === FEATURED_NEWS_KEY);
+  // 注目ニュース: 無ければ最新ニュース1件を使う。残りを横の最新記事リストに回す。
+  // 注目ニュースにチェックした記事（ニュース・特集どちらも）から公開日が新しいもの。
+  // 記事は種別ごとの一覧（海外ポーカーニュース / 特集）にも載ったままにする。
+  const pinned = [...news, ...features]
+    .filter((a) => a.placement === FEATURED_NEWS_KEY)
+    .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt))[0];
   const featured = pinned ?? news[0] ?? null;
   const rest = news.filter((a) => a.id !== featured?.id);
 
@@ -26,8 +28,7 @@ export default async function TopPage() {
     <NewsLanding
       featured={featured}
       latestSide={rest.slice(0, 3)}
-      // 注目枠に固定した記事は「海外ポーカー最新ニュース」の一覧に重複させない
-      news={pinned ? news.filter((a) => a.id !== pinned.id) : news}
+      news={news}
       features={features}
       tournaments={tournaments}
       categories={categories}
