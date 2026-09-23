@@ -1616,6 +1616,9 @@ export default function AdminContentPage() {
                   {isCategorized(item.kind)
                     ? categories.find((c) => c.key === item.category)?.label ?? "未分類"
                     : placementLabel(sections, item.placement)}
+                  {item.placement === FEATURED_NEWS_KEY && (
+                    <span className="ml-1 whitespace-nowrap font-bold text-[color:var(--pink-ink)]">・注目</span>
+                  )}
                 </TD>
                 <TD className="hidden md:table-cell text-[12px] tabular-nums">
                   {item.displayStart || item.displayEnd ? (
