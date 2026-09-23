@@ -7,6 +7,7 @@ import { z } from "zod"
 import type { ActionResult } from "./types"
 import {
   DEFAULT_NEWS_CATEGORIES,
+  FEATURED_NEWS_KEY,
   type NewsArticle,
   type NewsCategory,
 } from "@/lib/news"
@@ -209,7 +210,10 @@ function publishedWhere(kind: "news" | "feature") {
   const endOfToday = new Date()
   endOfToday.setHours(23, 59, 59, 999)
   return {
-    kind,
+    // 特集には、注目ニュース枠に置いたニュースも並べる（トップの注目枠と特集欄の両方に出す）
+    ...(kind === "feature"
+      ? { OR: [{ kind: "feature" }, { kind: "news", placement: FEATURED_NEWS_KEY }] }
+      : { kind }),
     status: "active",
     AND: [
       { OR: [{ displayStart: null }, { displayStart: { lte: endOfToday } }] },
