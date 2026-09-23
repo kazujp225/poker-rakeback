@@ -46,6 +46,7 @@ import { ImagePicker, uploadImageFile } from "@/components/ui/image-picker";
 import { toast } from "@/components/ui/toaster";
 import { DataTable, EmptyRow, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { DateRange } from "@/components/ui/date-range";
+import { articleKindForPlacement } from "@/lib/news";
 
 // 数値入力。編集中は入力文字列をそのまま保持し、空にもできる（type="number"＋数値stateだと
 // 「0が残って直接入力できない/50に上げるのにボタン連打」になる問題を解消）。
@@ -296,7 +297,7 @@ function ContentForm({
               // 枠に合わない種別が残らないよう寄せる。
               // トップページ枠は記事(ニュース/特集)、マイページ枠は特典/広告。
               const kind: FormValues["kind"] = top
-                ? (isCategorized(values.kind) ? values.kind : "news")
+                ? (articleKindForPlacement(placement) ?? "news")
                 : (isCategorized(values.kind) ? "promo" : values.kind);
               onChange({ ...values, placement, kind, category: top ? values.category : "" });
             }}
@@ -336,6 +337,8 @@ function ContentForm({
           <FieldLabel required>種別</FieldLabel>
           <Select
             value={values.kind}
+            // トップページ枠では種別は枠で決まる（公開側が種別で振り分けるため）
+            disabled={isTopSlot}
             onChange={(e) => {
               const kind = e.target.value as FormValues["kind"];
               // 分類を持たない種別に切り替えたらカテゴリーは外す
