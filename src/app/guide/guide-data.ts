@@ -32,6 +32,8 @@ export type Step = {
   fields?: string[];
   paths?: string[];
   shotId: string;
+  /** 画像の代替テキストに使う画面の名前。 */
+  shotAlt: string;
   shotCaption: string;
 };
 
@@ -101,6 +103,7 @@ export const PLAYER_STEPS: Step[] = [
     fields: ["ハンドルネーム", "メールアドレス", "パスワード（6文字以上）", "パスワード（確認）"],
     paths: ["/signup"],
     shotId: "signup",
+    shotAlt: "新規登録",
     shotCaption: "新規登録の画面です。上の「1. 仮登録 → 2. 特典申込 → 3. 利用登録」が、登録の進み具合を表します。",
   },
   {
@@ -115,6 +118,7 @@ export const PLAYER_STEPS: Step[] = [
     fields: ["本名（パスポート表記）", "訪問予定国", "訪問開始日", "訪問終了日", "パスポート顔写真", "航空券画像"],
     paths: ["/promotions/[id]", "/player/promotions/[id]/apply"],
     shotId: "promotion-detail",
+    shotAlt: "会員限定特典の詳細ページ",
     shotCaption: "会員限定特典の詳しいページです。画面の下に固定された「ENTRY / 特典に申し込む」から申込に進みます。",
   },
   {
@@ -126,6 +130,7 @@ export const PLAYER_STEPS: Step[] = [
     ],
     paths: ["/player/profile/registration"],
     shotId: "player-profile-registration",
+    shotAlt: "登録情報",
     shotCaption: "登録情報の画面です。上から「仮登録情報」「本人確認（KYC）」「パスワード変更」「利用登録（プレイヤーズカード番号）」の順に並びます。",
   },
   {
@@ -137,6 +142,7 @@ export const PLAYER_STEPS: Step[] = [
     ],
     paths: ["/player/availability"],
     shotId: "player-availability",
+    shotAlt: "訪問予定",
     shotCaption: "訪問予定の画面です。「適用中の会員限定特典」に、特典ごとの訪問予定期間が出ます。",
   },
   {
@@ -156,6 +162,7 @@ export const PLAYER_STEPS: Step[] = [
     ],
     paths: ["/player/session/start"],
     shotId: "player-session-start",
+    shotAlt: "稼働開始",
     shotCaption: "稼働開始の画面です。「適用する特典」を選ぶと、その下の「会場」が自動で入ります。",
   },
   {
@@ -176,6 +183,7 @@ export const PLAYER_STEPS: Step[] = [
     ],
     paths: ["/player/session/active"],
     shotId: "player-session-active",
+    shotAlt: "稼働中（稼働していないとき）",
     shotCaption: "稼働していないときに稼働中の画面を開いた状態です。「稼働を開始する」から開始の画面へ移れます。",
   },
   {
@@ -187,6 +195,7 @@ export const PLAYER_STEPS: Step[] = [
     ],
     paths: ["/player/points"],
     shotId: "player-points",
+    shotAlt: "ポイント",
     shotCaption: "ポイントの画面です。いちばん上の「合計残高」の下に有効期限が出ます。",
   },
   {
@@ -199,6 +208,7 @@ export const PLAYER_STEPS: Step[] = [
     ],
     paths: ["/player/pay"],
     shotId: "player-pay",
+    shotAlt: "ポイントを使う",
     shotCaption: "支払いの画面です。QRコードの下に「受付コード」と「有効期限」の残り時間が並びます。",
   },
 ];
@@ -255,6 +265,7 @@ export const SHOP_DAY_STEPS: Step[] = [
     ],
     paths: ["/shop/dashboard"],
     shotId: "shop-dashboard",
+    shotAlt: "フロア管理",
     shotCaption: "フロア管理の画面です。上の3つの数字（稼働中・休憩中・空席）と、テーブルの切り替えに注目してください。",
   },
   {
@@ -275,6 +286,7 @@ export const SHOP_DAY_STEPS: Step[] = [
     ],
     paths: ["/shop/promo-approvals"],
     shotId: "shop-promo-detail",
+    shotAlt: "来店予定プレイヤー詳細",
     shotCaption: "「詳細を見る」で開く来店予定プレイヤー詳細です。いちばん下に、閲覧専用であることが書かれています。",
   },
   {
@@ -297,6 +309,7 @@ export const SHOP_DAY_STEPS: Step[] = [
     ],
     paths: ["/shop/players"],
     shotId: "shop-players",
+    shotAlt: "プレイヤー（店舗スタッフ）",
     shotCaption: "プレイヤーの画面です。「プレイヤーズカード」の入力欄と、その横の「保存」ボタンに注目してください。",
   },
   {
@@ -311,7 +324,7 @@ export const SHOP_DAY_STEPS: Step[] = [
       "退出：「退出（強制終了）」を押し、「セッションを強制終了しますか？」で「退出（強制終了）」を押します。",
     ],
     after: [
-      "休憩・復帰・移動・退出は、プレイヤーの稼働中の画面と稼働履歴にもそのまま記録されます。",
+      "休憩・復帰・移動・退出は時刻つきで記録され、店舗の「セッション詳細」のタイムラインで確かめられます。プレイヤーの稼働の履歴には、終わったあとの稼働時間・休憩時間と、開始・終了の時刻が出ます。",
       "退出すると、その人の稼働は今の時刻で終わり、稼働時間が確定します。稼働に応じたポイントは承認待ちとして作られます。",
     ],
     cautions: [
@@ -322,6 +335,7 @@ export const SHOP_DAY_STEPS: Step[] = [
     ],
     paths: ["/shop/dashboard"],
     shotId: "shop-dashboard",
+    shotAlt: "フロア管理",
     shotCaption: "フロア管理の席の図です。丸い席を押すと操作の小窓が開きます。「＋ 席を追加」「− 席を減らす」もこの画面にあります。",
   },
   {
@@ -344,6 +358,7 @@ export const SHOP_DAY_STEPS: Step[] = [
     ],
     paths: ["/shop/sessions", "/shop/sessions/[id]"],
     shotId: "shop-session-detail",
+    shotAlt: "セッション詳細",
     shotCaption: "セッション詳細の画面です。稼働中・休憩中のときだけ、右上に「強制終了」ボタンが出ます（画像は完了した稼働なので出ていません）。",
   },
   {
@@ -368,6 +383,7 @@ export const SHOP_DAY_STEPS: Step[] = [
     ],
     paths: ["/shop/point-approvals"],
     shotId: "shop-point-history",
+    shotAlt: "ポイント承認（過去の履歴）",
     shotCaption: "ポイント承認の「過去の履歴」タブです。ステータスの「反映・承認済み」「却下済み」で、処理の結果を確かめられます。",
   },
   {
@@ -395,6 +411,7 @@ export const SHOP_DAY_STEPS: Step[] = [
     ],
     paths: ["/shop/checkout"],
     shotId: "shop-checkout-code",
+    shotAlt: "QR会計（受付コードで確認）",
     shotCaption: "QR会計の画面の下にある「受付コードで確認」です。パソコン版の画像は、カメラが許可されていないときの表示も写っています。",
   },
   {
@@ -417,6 +434,7 @@ export const SHOP_DAY_STEPS: Step[] = [
     fields: ["商品・サービス名", "説明", "カテゴリ", "価格（pt）", "在庫数", "表示順", "公開状態"],
     paths: ["/shop/products"],
     shotId: "shop-products",
+    shotAlt: "商品管理",
     shotCaption: "商品管理の画面です。商品ごとに「公開中」の印と、「編集」「公開を停止」「削除」のボタンが並びます。",
   },
   {
@@ -436,6 +454,7 @@ export const SHOP_DAY_STEPS: Step[] = [
     ],
     paths: ["/shop/billing"],
     shotId: "shop-billing",
+    shotAlt: "支払金額",
     shotCaption: "支払金額の画面です。金額の後ろの「PHP」のような通貨の名前と、いちばん下の「合計」に注目してください。",
   },
 ];
@@ -460,6 +479,7 @@ export const ADMIN_DAY_STEPS: Step[] = [
     ],
     paths: ["/admin/dashboard"],
     shotId: "admin-dashboard",
+    shotAlt: "ダッシュボード",
     shotCaption: "ダッシュボードです。「承認キュー」の3つの数字と、右上の「稼動の強制終了」に注目してください。",
   },
   {
@@ -483,6 +503,7 @@ export const ADMIN_DAY_STEPS: Step[] = [
     ],
     paths: ["/admin/promo-applications"],
     shotId: "admin-promo-applications",
+    shotAlt: "プロモ申込承認",
     shotCaption: "プロモ申込承認の画面です。「承認待ち」「承認済」「却下」「全件」の切り替えで、申込を絞り込みます。",
   },
   {
@@ -491,7 +512,7 @@ export const ADMIN_DAY_STEPS: Step[] = [
     body: "プレイヤーが登録情報の画面から出したパスポートの顔写真ページと本人写真を審査します。パソコンの左のメニューには本人確認の項目が無いため、スマホの下のメニューの「その他」から「本人確認審査」を開きます。パソコンでは、画面の住所に /admin/kyc-verifications を入れて開きます。",
     howTo: [
       "「承認待ち」を選び、申請の一覧を出します。",
-      "「提出書類」の「パスポート」「本人写真」を押して、本名と生年月日が合っているか確かめます。",
+      "「提出書類」の「パスポート」を押して、本名と生年月日が合っているか確かめます。本人写真が提出されているときは「本人写真」も押して確かめます（本人写真は任意です）。",
       "問題が無ければ「承認」を押し、「本人確認を承認しますか？」で「承認する」を押します。",
       "却下するときは「却下」を押し、「却下理由（任意）」を書いて「却下する」を押します。",
     ],
@@ -504,6 +525,7 @@ export const ADMIN_DAY_STEPS: Step[] = [
     ],
     paths: ["/admin/more", "/admin/kyc-verifications"],
     shotId: "admin-kyc",
+    shotAlt: "本人確認",
     shotCaption: "本人確認の画面です。「承認待ち」「承認済」「却下」「全件」で絞り込み、行の「承認」「却下」で審査します。",
   },
   {
@@ -526,6 +548,7 @@ export const ADMIN_DAY_STEPS: Step[] = [
     ],
     paths: ["/admin/point-approvals"],
     shotId: "admin-point-approvals",
+    shotAlt: "ポイント付与承認",
     shotCaption: "ポイント付与承認の画面です。行ごとの「承認」「却下」と、上の絞り込み（承認待ち・確定・却下・全件）に注目してください。",
   },
   {
@@ -548,6 +571,7 @@ export const ADMIN_DAY_STEPS: Step[] = [
     ],
     paths: ["/admin/session-corrections"],
     shotId: "admin-session-corrections",
+    shotAlt: "稼働時間修正申請",
     shotCaption: "稼働時間修正申請の画面です。「現在の記録」と「申請内容」を見比べ、「内容を確認して承認」から承認します。",
   },
   {
@@ -569,6 +593,7 @@ export const ADMIN_DAY_STEPS: Step[] = [
     ],
     paths: ["/admin/active-sessions"],
     shotId: "admin-active-sessions",
+    shotAlt: "稼動の強制終了",
     shotCaption: "稼動の強制終了の画面です。赤い帯の注意書きと、検索欄に注目してください（画像は稼働中の人がいないときの表示です）。",
   },
   {
@@ -591,6 +616,7 @@ export const ADMIN_DAY_STEPS: Step[] = [
     ],
     paths: ["/admin/point-purchases"],
     shotId: "admin-point-purchases",
+    shotAlt: "ポイント決済履歴",
     shotCaption: "ポイント決済履歴の画面です。行の「状態」と、「取消・返却」のボタンに注目してください。",
   },
   {
@@ -616,6 +642,7 @@ export const ADMIN_DAY_STEPS: Step[] = [
     ],
     paths: ["/admin/content"],
     shotId: "admin-content",
+    shotAlt: "コンテンツ管理",
     shotCaption: "コンテンツ管理の画面です。上の種別と状態の切り替え、「表示枠を管理」「+ 新規作成」に注目してください。",
   },
   {
@@ -639,6 +666,7 @@ export const ADMIN_DAY_STEPS: Step[] = [
     ],
     paths: ["/admin/campaigns", "/admin/content"],
     shotId: "admin-campaigns",
+    shotAlt: "キャンペーン / ポイントルール",
     shotCaption: "キャンペーン / ポイントルールの画面です。黄色い枠の「ここで作成したルールは、ポイント付与には使われません。」に注目してください。",
   },
 ];

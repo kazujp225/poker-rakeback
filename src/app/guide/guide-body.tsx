@@ -123,6 +123,9 @@ function normalize(text: string): string {
 // カタカナの語を壊さないよう、ひらがなの助詞と記号だけで分ける。
 const PARTICLES = /[のをはがにでとへや、。・]/;
 
+// 本文に添えた画面の住所（/admin/... など）は検索の対象にしない。
+const PATH_LIKE = /\/[A-Za-z][A-Za-z0-9\-_\/\[\]]*/g;
+
 type Matcher = (text: string) => boolean;
 
 /**
@@ -136,7 +139,7 @@ function buildMatcher(query: string, splitParticles: boolean): Matcher | null {
     splitParticles ? term.split(PARTICLES).map(normalize).filter(Boolean) : [normalize(term)],
   );
   return (text) => {
-    const haystack = normalize(text);
+    const haystack = normalize(text.replace(PATH_LIKE, " "));
     return prepared.every((parts) => parts.length > 0 && parts.every((part) => haystack.includes(part)));
   };
 }
@@ -178,7 +181,7 @@ function findSections(match: Matcher | null) {
   ].join(" ");
   const adminGroups = ADMIN_GROUPS.map((g) => ({
     ...g,
-    screens: pick(match, "adminScreens", g.screens, screenText),
+    screens: match?.(g.label) ? g.screens : pick(match, "adminScreens", g.screens, screenText),
   })).filter((g) => g.screens.length > 0);
 
   return {
@@ -390,7 +393,7 @@ function StepList({ steps, view, ink }: { steps: Step[]; view: View; ink: string
               view === "d" ? "lg:col-start-3" : "max-w-[300px] sm:col-start-3 sm:max-w-none"
             }`}
           >
-            <Shot id={s.shotId} view={view} alt={`${s.title}の画面`} caption={s.shotCaption} />
+            <Shot id={s.shotId} view={view} alt={`${s.shotAlt}の画面`} caption={s.shotCaption} />
           </div>
         </article>
       ))}
