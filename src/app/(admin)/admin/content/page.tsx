@@ -16,6 +16,7 @@ import {
   updateContent,
   setContentStatus,
   deleteContent,
+  purgeContent,
   type ContentItem,
   type PromotionPointGrant,
 } from "@/lib/actions/content";
@@ -1247,6 +1248,7 @@ export default function AdminContentPage() {
   const [editTarget, setEditTarget] = useState<ContentItem | null>(null);
   const [unpublishTarget, setUnpublishTarget] = useState<ContentItem | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<ContentItem | null>(null);
+  const [purgeTarget, setPurgeTarget] = useState<ContentItem | null>(null);
 
   // フォーム
   const [formValues, setFormValues] = useState<FormValues>(EMPTY_FORM);
@@ -1455,6 +1457,20 @@ export default function AdminContentPage() {
     });
   }
 
+  function handlePurge() {
+    if (!purgeTarget) return;
+    startTransition(async () => {
+      const result = await purgeContent(purgeTarget.id);
+      if (result.success) {
+        toast("削除しました", "info");
+        setPurgeTarget(null);
+        await fetchItems();
+      } else {
+        toast(result.error ?? "削除に失敗しました", "danger");
+      }
+    });
+  }
+
   return (
     <PageContainer>
       <PageHeader
@@ -1631,14 +1647,25 @@ export default function AdminContentPage() {
                     >
                       編集
                     </button>
-                    <button
-                      className="rounded px-2 py-1 text-[11px] font-bold transition-colors hover:bg-[color:var(--tone-danger-bg)] disabled:opacity-40"
-                      style={{ background: "transparent", color: "var(--danger-ink)" }}
-                      disabled={isPending || item.status === "archived"}
-                      onClick={() => setDeleteTarget(item)}
-                    >
-                      公開終了
-                    </button>
+                    {item.status === "archived" ? (
+                      <button
+                        className="rounded px-2 py-1 text-[11px] font-bold transition-colors hover:bg-[color:var(--tone-danger-bg)] disabled:opacity-40"
+                        style={{ background: "transparent", color: "var(--danger-ink)" }}
+                        disabled={isPending}
+                        onClick={() => setPurgeTarget(item)}
+                      >
+                        削除
+                      </button>
+                    ) : (
+                      <button
+                        className="rounded px-2 py-1 text-[11px] font-bold transition-colors hover:bg-[color:var(--tone-danger-bg)] disabled:opacity-40"
+                        style={{ background: "transparent", color: "var(--danger-ink)" }}
+                        disabled={isPending}
+                        onClick={() => setDeleteTarget(item)}
+                      >
+                        公開終了
+                      </button>
+                    )}
                   </div>
                 </TD>
               </TR>
@@ -1741,6 +1768,17 @@ export default function AdminContentPage() {
         title="コンテンツの公開を終了しますか？"
         description={`「${deleteTarget?.title ?? ""}」の公開を終了します。申込・ポイントの履歴は保持され、終了一覧から確認できます。`}
         confirmLabel="公開を終了する"
+        confirmVariant="danger"
+      />
+
+      {/* ─── 完全削除確認モーダル（終了済みのみ） ─────────────────────── */}
+      <ConfirmModal
+        open={purgeTarget !== null}
+        onClose={() => setPurgeTarget(null)}
+        onConfirm={handlePurge}
+        title="コンテンツを削除しますか？"
+        description={`「${purgeTarget?.title ?? ""}」を完全に削除します。元に戻せません。申込やポイントの履歴があるものは削除できません。`}
+        confirmLabel="削除する"
         confirmVariant="danger"
       />
 

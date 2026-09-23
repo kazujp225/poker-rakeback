@@ -66,3 +66,62 @@ describe("deleteContent", () => {
     })
   })
 })
+
+describe("purgeContent", () => {
+  const tx = {
+    contentItem: { findUnique: vi.fn(), delete: vi.fn() },
+    pointLedgerEntry: { count: vi.fn() },
+    pointRule: { deleteMany: vi.fn() },
+    campaign: { delete: vi.fn() },
+  }
+
+  async function purge(id: string) {
+    const { db } = await import("@/lib/db")
+    ;(db as unknown as { $transaction: unknown }).$transaction = (fn: (t: typeof tx) => unknown) => fn(tx)
+    const { purgeContent } = await import("@/lib/actions/content")
+    return purgeContent(id)
+  }
+
+  function row(status: string, apps = 0, allocs = 0, campaign: { id: string } | null = { id: "camp-1" }) {
+    return { status, pointCampaign: campaign, _count: { promoApplications: apps, pointAllocations: allocs } }
+  }
+
+  beforeEach(() => {
+    tx.pointLedgerEntry.count.mockResolvedValue(0)
+  })
+
+  test("終了済みで履歴がなければキャンペーンごと物理削除する", async () => {
+    tx.contentItem.findUnique.mockResolvedValue(row("archived"))
+
+    await expect(purge("content-1")).resolves.toEqual({ success: true, data: undefined })
+    expect(tx.pointRule.deleteMany).toHaveBeenCalledWith({ where: { campaignId: "camp-1" } })
+    expect(tx.campaign.delete).toHaveBeenCalledWith({ where: { id: "camp-1" } })
+    expect(tx.contentItem.delete).toHaveBeenCalledWith({ where: { id: "content-1" } })
+  })
+
+  test("終了済み以外は削除しない", async () => {
+    tx.contentItem.findUnique.mockResolvedValue(row("active"))
+
+    await expect(purge("content-1")).resolves.toMatchObject({ success: false })
+    expect(tx.contentItem.delete).not.toHaveBeenCalled()
+  })
+
+  test.each([
+    ["申込", row("archived", 1)],
+    ["未承認ポイント", row("archived", 0, 1)],
+  ])("%sがあれば削除しない", async (_label, r) => {
+    tx.contentItem.findUnique.mockResolvedValue(r)
+
+    await expect(purge("content-1")).resolves.toMatchObject({ success: false })
+    expect(tx.contentItem.delete).not.toHaveBeenCalled()
+  })
+
+  test("ポイント付与履歴があれば削除しない", async () => {
+    tx.contentItem.findUnique.mockResolvedValue(row("archived"))
+    tx.pointLedgerEntry.count.mockResolvedValue(3)
+
+    await expect(purge("content-1")).resolves.toMatchObject({ success: false })
+    expect(tx.campaign.delete).not.toHaveBeenCalled()
+    expect(tx.contentItem.delete).not.toHaveBeenCalled()
+  })
+})
