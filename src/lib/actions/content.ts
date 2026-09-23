@@ -615,6 +615,9 @@ export async function purgeContent(id: string): Promise<ActionResult> {
   await requireAdmin()
   try {
     return await db.$transaction(async (tx): Promise<ActionResult> => {
+      // 確認〜削除の間に再公開・申込が割り込むと申込の promotionId が SetNull で
+      // 孤児化するため、行をロックして状態変更と申込（FK参照）をブロックする。
+      await tx.$queryRaw`SELECT id FROM content_items WHERE id = ${id} FOR UPDATE`
       const item = await tx.contentItem.findUnique({
         where: { id },
         select: {

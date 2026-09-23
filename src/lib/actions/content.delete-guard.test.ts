@@ -69,6 +69,7 @@ describe("deleteContent", () => {
 
 describe("purgeContent", () => {
   const tx = {
+    $queryRaw: vi.fn(),
     contentItem: { findUnique: vi.fn(), delete: vi.fn() },
     pointLedgerEntry: { count: vi.fn() },
     pointRule: { deleteMany: vi.fn() },
