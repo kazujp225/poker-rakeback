@@ -26,7 +26,8 @@ export default async function TopPage() {
     <NewsLanding
       featured={featured}
       latestSide={rest.slice(0, 3)}
-      news={news}
+      // 注目枠に固定した記事は「海外ポーカー最新ニュース」の一覧に重複させない
+      news={pinned ? news.filter((a) => a.id !== pinned.id) : news}
       features={features}
       tournaments={tournaments}
       categories={categories}
