@@ -17,7 +17,7 @@ export type KycRecord = {
   player: {
     screenName: string;
     realNameAlpha: string;
-    email: string;
+    email: string | null;
     dateOfBirth: Date | string | null;
   };
 };
@@ -35,7 +35,7 @@ function toRecord(row: {
   player: {
     screenName: string;
     realNameAlpha: string;
-    email: string;
+    email: string | null;
     dateOfBirth: Date | string | null;
   };
 }): KycRecord {

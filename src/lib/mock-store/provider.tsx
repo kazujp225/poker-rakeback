@@ -241,7 +241,8 @@ export function MockStoreProvider({ children }: { children: React.ReactNode }) {
             const exists = prev.players.some((p) => p.id === profile.id);
             const playerData = {
               id: profile.id,
-              email: profile.email,
+              // 代行型はメール未設定になり得るが、ログイン中の本人プレイヤーは常にメールを持つ。
+              email: profile.email ?? "",
               realNameAlpha: profile.realNameAlpha,
               dateOfBirth: profile.dateOfBirth,
               screenName: profile.screenName,

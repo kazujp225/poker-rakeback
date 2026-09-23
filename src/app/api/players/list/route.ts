@@ -40,6 +40,7 @@ export async function GET(request: NextRequest) {
         email: true,
         realNameAlpha: true,
         screenName: true,
+        accountType: true,
         status: true,
         registrationStage: true,
         lastActiveAt: true,
@@ -124,6 +125,7 @@ export async function GET(request: NextRequest) {
         email: p.email,
         realNameAlpha: p.realNameAlpha,
         screenName: p.screenName,
+        accountType: p.accountType,
         status: p.status,
         registrationStage: p.registrationStage,
         usedStores: [

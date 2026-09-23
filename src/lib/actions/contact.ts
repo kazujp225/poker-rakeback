@@ -96,7 +96,7 @@ export async function submitPlayerContact(
     const inquiry = await db.contactInquiry.create({
       data: {
         name: player.screenName,
-        email: player.email,
+        email: player.email ?? "",
         subject: `[プレイヤー] ${parsed.data.subject}`,
         message: parsed.data.message,
       },

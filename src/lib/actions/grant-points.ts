@@ -226,7 +226,7 @@ export async function grantPointsToPlayer(
  * 管理者用: プレイヤーをメールまたはスクリーンネームで検索
  */
 export async function searchPlayersForGrant(query: string): Promise<
-  { id: string; email: string; screenName: string }[]
+  { id: string; email: string | null; screenName: string }[]
 > {
   await requireAdmin();
   const q = query.trim();
