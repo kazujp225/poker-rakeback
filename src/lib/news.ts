@@ -66,7 +66,7 @@ export const FEATURED_NEWS_KEY = "featured_news"
 /**
  * トップページ枠に対応する記事の種別。公開側は種別で振り分けるため、
  * 枠と種別を食い違わせない（特集・ガイド枠の記事がニュース一覧に出る等）。
- * 注目ニュース枠はニュース・特集のどちらも置ける（特集は特集欄にも残る）ため null。
+ * 注目ニュース枠は種別を選べる（特集にすると注目枠には入らず特集欄に出る）ため null。
  */
 export function articleKindForPlacement(placement: string): "news" | "feature" | null {
   if (placement === "features_guides") return "feature"

@@ -326,7 +326,7 @@ function ContentForm({
           </Select>
           {values.placement === FEATURED_NEWS_KEY && (
             <p className="mt-1 text-[11px] text-[color:var(--ink-3)]">
-              トップページ上部の大きい枠に固定表示されます。複数ある場合は公開日が新しいものが使われます。種別を「特集」にすると、特集欄にも表示されたままになります。
+              トップページ上部の大きい枠に固定表示されます。複数ある場合は公開日が新しいものが使われます。種別を「特集」にすると注目枠には入らず、特集欄に表示されます。
             </p>
           )}
         </FormRow>
