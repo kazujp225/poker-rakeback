@@ -63,6 +63,17 @@ export const ALL_CATEGORY_KEY = "all"
 /** トップページの大きい枠に固定する表示枠のキー */
 export const FEATURED_NEWS_KEY = "featured_news"
 
+/**
+ * トップページ枠に対応する記事の種別。公開側は種別で振り分けるため、
+ * 枠と種別を食い違わせない（特集・ガイド枠の記事がニュース一覧に出る等）。
+ * トップページ枠でなければ null。
+ */
+export function articleKindForPlacement(placement: string): "news" | "feature" | null {
+  if (placement === "features_guides") return "feature"
+  if (placement === "latest_news" || placement === FEATURED_NEWS_KEY) return "news"
+  return null
+}
+
 /** 記事画像が未設定のときに使う代替画像 */
 export const NEWS_FALLBACK_IMAGE = "/images/poker_hero_bg.png"
 

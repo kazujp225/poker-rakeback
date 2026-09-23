@@ -9,6 +9,7 @@ import { Prisma } from "@/generated/prisma/client"
 import type { ActionResult } from "./types"
 import { FALLBACK_SECTION_KEY } from "@/lib/content-sections"
 import { dateKey, FALLBACK_TIMEZONE } from "@/lib/time/zoned-date"
+import { articleKindForPlacement } from "@/lib/news"
 
 // ---------------------------------------------------------------------------
 // Types
@@ -293,7 +294,7 @@ const contentSchema = z.object({
       message: "対象店舗を1店舗以上選択してください",
     })
   }
-})
+}).transform((value) => ({ ...value, kind: articleKindForPlacement(value.placement) ?? value.kind }))
 
 type ContentInput = z.infer<typeof contentSchema>
 
