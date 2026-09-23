@@ -179,7 +179,8 @@ type FormValues = {
   // 選択済み店舗の表示名(id→名前)。アーカイブ済みで店舗一覧に出ない店舗も
   // 編集画面に表示して外せるようにするために持つ。保存時はzodが無視する。
   targetRoomNames: Record<string, string>;
-  pointGrant: PromotionPointGrant;
+  // null = ポイント付与なし
+  pointGrant: PromotionPointGrant | null;
 };
 
 const EMPTY_FORM: FormValues = {
@@ -221,7 +222,11 @@ function itemToForm(item: ContentItem): FormValues {
     targetRoomNames: Object.fromEntries(
       item.targetRoomIds.map((id, index) => [id, item.targetRoomNames[index] ?? id]),
     ),
-    pointGrant: item.pointGrant ?? { type: "continuous", pointsPerHour: 10, tiers: [{ minHours: 0, intervalMinutes: 60, points: 10 }] },
+    // 既存の付与なしプロモは付与なしのまま編集できるようにする。
+    // ad→promo の種類変更で開いた時のため、プロモ以外は従来の初期値を入れておく。
+    pointGrant: item.kind === "promo"
+      ? item.pointGrant
+      : { type: "continuous", pointsPerHour: 10, tiers: [{ minHours: 0, intervalMinutes: 60, points: 10 }] },
   };
 }
 
@@ -483,28 +488,31 @@ function ContentForm({
               <FormRow>
                 <FieldLabel required>付与方式</FieldLabel>
                 <Select
-                  value={values.pointGrant.type}
+                  value={values.pointGrant?.type ?? "none"}
                   onChange={(event) => {
-                    const type = event.target.value as PromotionPointGrant["type"];
+                    const type = event.target.value as PromotionPointGrant["type"] | "none";
                     set(
                       "pointGrant",
-                      type === "continuous"
+                      type === "none"
+                        ? null
+                        : type === "continuous"
                         ? { type: "continuous", pointsPerHour: 10, tiers: [{ minHours: 0, intervalMinutes: 60, points: 10 }] }
                         : { type: "achievement", requiredHours: 10, bonusPoints: 500, tiers: [{ requiredHours: 10, bonusPoints: 500 }] },
                     );
                   }}
                 >
+                  <option value="none">付与しない</option>
                   <option value="continuous">稼働時間に応じて付与</option>
                   <option value="achievement">必要時間の達成時に一括付与</option>
                 </Select>
               </FormRow>
 
-              {values.pointGrant.type === "continuous" ? (
+              {values.pointGrant === null ? null : values.pointGrant.type === "continuous" ? (
                 <div className="sm:col-span-2 space-y-3">
                   <div className="flex items-center justify-between gap-3">
                     <FieldLabel required>累進付与条件</FieldLabel>
                     <Button type="button" size="sm" variant="secondary" onClick={() => {
-                      const tiers = values.pointGrant.type === "continuous" ? values.pointGrant.tiers ?? [] : [];
+                      const tiers = values.pointGrant?.type === "continuous" ? values.pointGrant.tiers ?? [] : [];
                       const last = tiers[tiers.length - 1];
                       set("pointGrant", { type: "continuous", pointsPerHour: (values.pointGrant as Extract<PromotionPointGrant, { type: "continuous" }>).pointsPerHour, tiers: [...tiers, { minHours: (last?.minHours ?? 0) + 1, intervalMinutes: 10, points: last?.points ?? 10 }] });
                     }}>＋ 条件を追加</Button>
@@ -593,7 +601,9 @@ function ContentForm({
 
             <div className="mt-3 rounded-[2px] bg-[#00000066] px-3 py-2 text-[12px] font-bold text-[#F9A8D4]">
               付与内容：
-              {values.pointGrant.type === "continuous"
+              {values.pointGrant === null
+                ? "なし（申込・承認はできますが、ポイントは付与されません）"
+                : values.pointGrant.type === "continuous"
                 ? (values.pointGrant.tiers ?? [{ minHours: 0, intervalMinutes: 60, points: values.pointGrant.pointsPerHour }]).map((tier, i) => <span key={i}>{i > 0 ? " / " : ""}{`${tier.minHours}時間達成後、${tier.intervalMinutes}分ごとに${tier.points}pt`}</span>)
                 : (values.pointGrant.tiers ?? [{ requiredHours: values.pointGrant.requiredHours, bonusPoints: values.pointGrant.bonusPoints }]).map((t, i) => <span key={i}>{i > 0 ? " / " : ""}{`累計${t.requiredHours || 0}時間で${t.bonusPoints || 0}pt`}</span>)}
             </div>
@@ -1347,7 +1357,7 @@ export default function AdminContentPage() {
         return false;
       }
     }
-    if (values.kind === "promo") {
+    if (values.kind === "promo" && values.pointGrant) {
       if (values.pointGrant.type === "continuous" && values.pointGrant.pointsPerHour <= 0) {
         toast("1時間あたりの付与ポイントを1以上で入力してください", "warning");
         return false;

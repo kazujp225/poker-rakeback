@@ -293,13 +293,6 @@ const contentSchema = z.object({
       message: "対象店舗を1店舗以上選択してください",
     })
   }
-  if (value.kind === "promo" && !value.pointGrant) {
-    context.addIssue({
-      code: "custom",
-      path: ["pointGrant"],
-      message: "会員限定特典のポイント付与設定を入力してください",
-    })
-  }
 })
 
 type ContentInput = z.infer<typeof contentSchema>
