@@ -297,7 +297,7 @@ function ContentForm({
               // 枠に合わない種別が残らないよう寄せる。
               // トップページ枠は記事(ニュース/特集)、マイページ枠は特典/広告。
               const kind: FormValues["kind"] = top
-                ? (articleKindForPlacement(placement) ?? "news")
+                ? (articleKindForPlacement(placement) ?? (isCategorized(values.kind) ? values.kind : "news"))
                 : (isCategorized(values.kind) ? "promo" : values.kind);
               onChange({ ...values, placement, kind, category: top ? values.category : "" });
             }}
@@ -326,7 +326,7 @@ function ContentForm({
           </Select>
           {values.placement === FEATURED_NEWS_KEY && (
             <p className="mt-1 text-[11px] text-[color:var(--ink-3)]">
-              トップページ上部の大きい枠に固定表示されます。複数ある場合は公開日が新しいものが使われます。
+              トップページ上部の大きい枠に固定表示されます。複数ある場合は公開日が新しいものが使われます。種別を「特集」にすると、特集欄にも表示されたままになります。
             </p>
           )}
         </FormRow>
@@ -338,7 +338,7 @@ function ContentForm({
           <Select
             value={values.kind}
             // トップページ枠では種別は枠で決まる（公開側が種別で振り分けるため）
-            disabled={isTopSlot}
+            disabled={isTopSlot && articleKindForPlacement(values.placement) !== null}
             onChange={(e) => {
               const kind = e.target.value as FormValues["kind"];
               // 分類を持たない種別に切り替えたらカテゴリーは外す

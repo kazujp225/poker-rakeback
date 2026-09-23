@@ -17,7 +17,10 @@ export default async function TopPage() {
 
   // 注目ニュース: 管理画面で表示枠「注目ニュース」に割り当てた記事を優先し、
   // 無ければ最新1件を使う。残りを横の最新記事リストに回す。
-  const pinned = news.find((a) => a.placement === FEATURED_NEWS_KEY);
+  // 特集記事も注目枠に置ける（特集欄にも残る）。両方から公開日が新しいものを選ぶ。
+  const pinned = [...news, ...features]
+    .filter((a) => a.placement === FEATURED_NEWS_KEY)
+    .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt))[0];
   const featured = pinned ?? news[0] ?? null;
   const rest = news.filter((a) => a.id !== featured?.id);
 
