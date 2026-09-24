@@ -129,6 +129,14 @@ describe("pull request CI contract", () => {
     expect(workflow).not.toContain("PW_SKIP_SERVER")
   })
 
+  test("gives the schema job headroom beyond its usual 33-35 minute run", () => {
+    // 35分の上限では成功する回でも途中で打ち切られ、main の CI が cancelled になっていた。
+    const parsed = parse(workflow) as {
+      jobs: { schema: { "timeout-minutes": number } }
+    }
+    expect(parsed.jobs.schema["timeout-minutes"]).toBeGreaterThanOrEqual(50)
+  })
+
   test.each(["", "1", "2", "3", "4"])("runs every smoke shard and retains failure from shard %s", (failedShard) => {
     const parsed = parse(workflow) as {
       jobs: { schema: { steps: { name: string; run?: string }[] } }

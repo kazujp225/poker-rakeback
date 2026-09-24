@@ -72,7 +72,10 @@ jobs:
 
   schema:
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    # The four sequential smoke shards alone take about 30 minutes and the
+    # whole job about 33-35. Keep headroom so a slow runner or one failing
+    # shard still finishes and uploads its diagnostics instead of being cancelled.
+    timeout-minutes: 50
     services:
       postgres:
         image: postgres:16-alpine@sha256:cf78e76683b9ca8c5733cbbdce6c9262b45b6767934dd0a95e671f9a0fc20685
