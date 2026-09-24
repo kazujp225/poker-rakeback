@@ -284,27 +284,30 @@ export async function createTableWithRateLabel(
   if (labels.length === 0) return { success: false, error: "レートを入力してください" }
 
   try {
-    const resolved = await resolveTableRates(
-      db,
-      parsed.data.roomId,
-      labels,
-      parsed.data.rateAmounts,
-      parsed.data.currencyCode,
-    )
-    if (!resolved.ok) return { success: false, error: resolved.error }
-    const rateIds = resolved.rateIds
+    // 新しいレートとテーブルは同じトランザクションで作る。テーブル作成が失敗したら、レートも残さない。
+    return await db.$transaction(async (tx): Promise<ActionResult<{ id: string }>> => {
+      const resolved = await resolveTableRates(
+        tx,
+        parsed.data.roomId,
+        labels,
+        parsed.data.rateAmounts,
+        parsed.data.currencyCode,
+      )
+      if (!resolved.ok) return { success: false, error: resolved.error }
+      const rateIds = resolved.rateIds
 
-    const table = await db.pokerTable.create({
-      data: {
-        roomId: parsed.data.roomId,
-        name: parsed.data.name,
-        seatCount: parsed.data.seatCount,
-        sortOrder: parsed.data.sortOrder,
-        rateOptionId: rateIds[0],
-        rateOptions: { connect: rateIds.map(id => ({ id })) },
-      },
+      const table = await tx.pokerTable.create({
+        data: {
+          roomId: parsed.data.roomId,
+          name: parsed.data.name,
+          seatCount: parsed.data.seatCount,
+          sortOrder: parsed.data.sortOrder,
+          rateOptionId: rateIds[0],
+          rateOptions: { connect: rateIds.map(id => ({ id })) },
+        },
+      })
+      return { success: true, data: { id: table.id } }
     })
-    return { success: true, data: { id: table.id } }
   } catch {
     return { success: false, error: "テーブルの作成に失敗しました" }
   }

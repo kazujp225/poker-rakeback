@@ -46,8 +46,9 @@ for (const role of ["admin", "shop"] as const) {
     const create = page.getByRole("dialog", { name: "テーブル追加" })
     await create.getByPlaceholder("例: Table 4").fill(name)
     await create.locator('input[type="number"]').fill("3")
-    // 新しいレートは金額も入れる（金額0のレートは作らない）。役割ごとに別のレート名にして毎回新規にする。
-    await create.getByPlaceholder("例: 1/2 NL").fill(`QA seat rate ${randomUUID().slice(0, 6)}`)
+    // 新しいレートは金額も入れる（金額0のレートは作らない）。役割ごとに別のレート名にして毎回新規にし、最後に消す。
+    const rateLabel = `QA seat rate ${randomUUID().slice(0, 6)}`
+    await create.getByPlaceholder("例: 1/2 NL").fill(rateLabel)
     await create.getByLabel("新しいレートの金額（最小通貨単位）").fill("200")
     await create.getByRole("button", { name: "レートを確定", exact: true }).click()
     await create.getByRole("button", { name: "追加", exact: true }).click()
@@ -98,6 +99,7 @@ for (const role of ["admin", "shop"] as const) {
     await page.getByRole("dialog", { name: "テーブルを完全に削除しますか？" }).getByRole("button", { name: "完全に削除", exact: true }).click()
     await expect(row).toHaveCount(0)
     expect(await queryE2eDatabase('SELECT id FROM poker_tables WHERE id = $1', [table.id])).toEqual([])
+    await queryE2eDatabase('DELETE FROM rate_options WHERE "roomId" = $1 AND label = $2', ["qa-e2e-room", rateLabel])
     expect(errors).toEqual([])
     expect(network.unexpectedHosts).toEqual([])
   })

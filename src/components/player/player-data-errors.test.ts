@@ -92,7 +92,7 @@ const storeState = vi.hoisted(() => ({
   current: {
     auth: { role: "player", playerId: "player-1" },
     players: [{ id: "player-1", screenName: "Alice", registrationStage: "tier1", lastActiveAt: null }],
-    promoApplications: [],
+    promoApplications: [] as Array<{ id: string; playerId: string; adminStatus: string }>,
   },
 }))
 
@@ -307,6 +307,39 @@ describe("player data fetch errors", () => {
     await render(() => PlayerAccountOverview())
     const none = textContent(await render(() => PlayerAccountOverview()))
     expect(none).toContain("稼働できるポーカールームがありません")
+  })
+
+  test("account next action prefers startable rooms over another pending application", async () => {
+    storeState.current = {
+      ...storeState.current,
+      players: [{ id: "player-1", screenName: "Alice", registrationStage: "tier2_approved", lastActiveAt: null }],
+      promoApplications: [{ id: "app-pending", playerId: "player-1", adminStatus: "pending" }],
+    }
+    pointsSummaryMock.mockResolvedValue(null)
+    approvedRoomsMock.mockResolvedValue([{ id: "room-1" }, { id: "room-2" }])
+
+    await render(() => PlayerAccountOverview())
+    const text = textContent(await render(() => PlayerAccountOverview()))
+    expect(text).toContain("稼働開始できます")
+    expect(text).not.toContain("管理者が書類を確認中")
+  })
+
+  test("account room lookup failure is not shown as ready or as zero rooms", async () => {
+    storeState.current = {
+      ...storeState.current,
+      players: [{ id: "player-1", screenName: "Alice", registrationStage: "tier2_approved", lastActiveAt: null }],
+      promoApplications: [],
+    }
+    pointsSummaryMock.mockResolvedValue(null)
+    approvedRoomsMock.mockRejectedValue(new Error("db unavailable"))
+
+    await render(() => PlayerAccountOverview())
+    const text = textContent(await render(() => PlayerAccountOverview()))
+    expect(text).toContain("稼働できる店舗を取得できませんでした")
+    expect(text).toContain("再試行")
+    expect(text).not.toContain("稼働開始できます")
+    expect(text).not.toContain("稼働できるポーカールームがありません")
+    expect(text).not.toContain("db unavailable")
   })
 
   test("play-time treats a successful zero as real data", async () => {

@@ -279,8 +279,9 @@ export default function ShopTablesPage() {
               <span key={label} className="inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[12px] font-bold" style={{ borderColor: "rgba(var(--overlay-rgb),0.15)", background: "rgba(var(--overlay-rgb),0.06)" }}>
                 {label}
                 {form.rateAmounts[label] !== undefined && (
+                  // 訳の置き換えが1つの文として当たるよう、1つの文字列で描く。
                   <span className="font-normal opacity-70">
-                    （新規 {form.rateAmounts[label].toLocaleString()} {defaultRateCurrency}）
+                    {`（新規 ${form.rateAmounts[label].toLocaleString()} ${defaultRateCurrency}）`}
                   </span>
                 )}
                 <button type="button" onClick={() => removeRateLabel(i)} aria-label={`${label} を外す`} className="ml-0.5 text-[14px] opacity-50 hover:opacity-100">×</button>
