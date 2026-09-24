@@ -51,6 +51,9 @@ async function interactive(button: Locator) {
 }
 async function openOperation(page: Page, fixture: Fixture, operation: Operation) {
   await page.goto('/admin/rooms')
+  // 一覧は画面表示後にサーバーアクションで読み込む。CIでは10秒の操作待ちを超えることがあるため、
+  // 他のテストと同じく読み込み完了（国追加ボタンが押せる状態）を expect の待ち時間で確かめてから押す。
+  await expect(addCountry(page)).toBeEnabled()
   await countryTab(page, fixture).click()
   if (operation === 'country') await countryTab(page, fixture).locator('..').getByTitle('国をアーカイブ').click()
   else await roomRow(page, fixture).getByRole('button', { name: operation === 'image' ? '画像' : '無効化', exact: true }).click()
