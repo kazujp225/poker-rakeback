@@ -23,3 +23,12 @@ export function sanitizeSameOriginPath(raw: string | null | undefined): string |
     return null
   }
 }
+
+/**
+ * 新規登録・初期設定のあとに戻る先。
+ * 「会員登録して申し込む」から来たときは next= の特典ページへ戻し、
+ * 安全な同一オリジンの相対パスでなければホームへ進める。
+ */
+export function signupReturnPath(search: string, fallback = "/player/home"): string {
+  return sanitizeSameOriginPath(new URLSearchParams(search).get("next")) ?? fallback
+}

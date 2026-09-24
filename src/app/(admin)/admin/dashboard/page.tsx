@@ -776,7 +776,7 @@ export default function AdminDashboardPage() {
               href="/admin/promo-applications"
               className="whitespace-nowrap text-[13px] font-bold text-[color:var(--info-ink)] hover:underline"
             >
-              プロモ申込承認画面へ →
+              特典申請の画面へ →
             </Link>
             <Button variant="secondary" onClick={() => setSelectedPromotionKey(null)}>
               閉じる

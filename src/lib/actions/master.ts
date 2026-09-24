@@ -189,6 +189,57 @@ const tableRateLabelsSchema = z.array(tableRateLabelSchema).min(1).max(20)
 const tableRateNameSchema = z.string().trim().min(1).max(100)
 const tableRateSeatCountSchema = z.number().int().min(2).max(20)
 const tableRateCurrencySchema = z.enum(RATE_CURRENCY_CODES)
+// 新しく作るレートの金額（最小通貨単位）。レート名 → 金額。
+const tableRateAmountsSchema = z.record(z.string(), z.number().int().positive())
+
+type RateLookupClient = Pick<Prisma.TransactionClient, "rateOption">
+
+/**
+ * レート名から、テーブルに付けるレートを解決する。
+ * 登録済みのレートはそのまま使い、無いレートは金額つきで作る。
+ * 金額の無い新しいレートがあれば、何も書き込まずにエラーを返す（金額0のレートを作らない）。
+ */
+async function resolveTableRates(
+  client: RateLookupClient,
+  roomId: string,
+  labels: string[],
+  amounts: Record<string, number> | undefined,
+  currencyCode: string | undefined,
+): Promise<{ ok: true; rateIds: string[] } | { ok: false; error: string }> {
+  const found: { label: string; id: string | null }[] = []
+  for (const label of labels) {
+    const rate = await client.rateOption.findFirst({
+      where: { roomId, label, status: "active" },
+      select: { id: true },
+    })
+    found.push({ label, id: rate?.id ?? null })
+  }
+  const missingAmount = found.find((rate) => rate.id === null && !amounts?.[rate.label])
+  if (missingAmount) {
+    return { ok: false, error: `新しいレート「${missingAmount.label}」の金額を入力してください` }
+  }
+
+  const rateIds: string[] = []
+  for (const rate of found) {
+    if (rate.id) {
+      rateIds.push(rate.id)
+      continue
+    }
+    const maxOrder = await client.rateOption.count({ where: { roomId } })
+    const created = await client.rateOption.create({
+      data: {
+        roomId,
+        label: rate.label,
+        amountMinor: amounts![rate.label],
+        currencyCode: currencyCode ?? "PHP",
+        sortOrder: maxOrder,
+      },
+      select: { id: true },
+    })
+    rateIds.push(created.id)
+  }
+  return { ok: true, rateIds }
+}
 
 const createTableWithRateLabelSchema = z.object({
   roomId: z.string().min(1),
@@ -197,6 +248,7 @@ const createTableWithRateLabelSchema = z.object({
   sortOrder: z.number().int().min(0).max(9999),
   rateLabel: tableRateLabelSchema.optional(),
   rateLabels: tableRateLabelsSchema.optional(),
+  rateAmounts: tableRateAmountsSchema.optional(),
   currencyCode: tableRateCurrencySchema.optional(),
 })
 
@@ -206,6 +258,7 @@ const updateTableWithRateLabelSchema = z.object({
   seatCount: tableRateSeatCountSchema.optional(),
   rateLabel: tableRateLabelSchema.optional(),
   rateLabels: tableRateLabelsSchema.optional(),
+  rateAmounts: tableRateAmountsSchema.optional(),
   currencyCode: tableRateCurrencySchema.optional(),
 }).refine(
   ({ name, seatCount, rateLabel, rateLabels }) =>
@@ -220,7 +273,7 @@ const updateTableWithRateLabelSchema = z.object({
  * 既存のRateOptionがあれば再利用、なければ自動作成する。
  */
 export async function createTableWithRateLabel(
-  input: { roomId: string; name: string; seatCount: number; sortOrder: number; rateLabel?: string; rateLabels?: string[]; currencyCode?: string },
+  input: { roomId: string; name: string; seatCount: number; sortOrder: number; rateLabel?: string; rateLabels?: string[]; rateAmounts?: Record<string, number>; currencyCode?: string },
 ): Promise<ActionResult<{ id: string }>> {
   await requireShopContext(input.roomId)
   const parsed = createTableWithRateLabelSchema.safeParse(input)
@@ -231,27 +284,15 @@ export async function createTableWithRateLabel(
   if (labels.length === 0) return { success: false, error: "レートを入力してください" }
 
   try {
-    const rateIds: string[] = []
-    for (const label of labels) {
-      let rate = await db.rateOption.findFirst({
-        where: { roomId: parsed.data.roomId, label, status: "active" },
-        select: { id: true },
-      })
-      if (!rate) {
-        const maxOrder = await db.rateOption.count({ where: { roomId: parsed.data.roomId } })
-        rate = await db.rateOption.create({
-          data: {
-            roomId: parsed.data.roomId,
-            label,
-            amountMinor: 0,
-            currencyCode: parsed.data.currencyCode ?? "PHP",
-            sortOrder: maxOrder,
-          },
-          select: { id: true },
-        })
-      }
-      rateIds.push(rate.id)
-    }
+    const resolved = await resolveTableRates(
+      db,
+      parsed.data.roomId,
+      labels,
+      parsed.data.rateAmounts,
+      parsed.data.currencyCode,
+    )
+    if (!resolved.ok) return { success: false, error: resolved.error }
+    const rateIds = resolved.rateIds
 
     const table = await db.pokerTable.create({
       data: {
@@ -295,7 +336,7 @@ async function assertTableSeatingChange(
 export async function updateTableWithRateLabel(
   id: string,
   roomId: string,
-  input: { name?: string; seatCount?: number; rateLabel?: string; rateLabels?: string[]; currencyCode?: string },
+  input: { name?: string; seatCount?: number; rateLabel?: string; rateLabels?: string[]; rateAmounts?: Record<string, number>; currencyCode?: string },
 ): Promise<ActionResult> {
   await requireShopContext(roomId)
   const parsed = updateTableWithRateLabelSchema.safeParse({ ...input, roomId })
@@ -314,27 +355,15 @@ export async function updateTableWithRateLabel(
 
       const labels = parsed.data.rateLabels ?? (parsed.data.rateLabel ? [parsed.data.rateLabel] : [])
 
-      const rateIds: string[] = []
-      for (const label of labels) {
-        let rate = await tx.rateOption.findFirst({
-          where: { roomId: parsed.data.roomId, label, status: "active" },
-          select: { id: true },
-        })
-        if (!rate) {
-          const maxOrder = await tx.rateOption.count({ where: { roomId: parsed.data.roomId } })
-          rate = await tx.rateOption.create({
-            data: {
-              roomId: parsed.data.roomId,
-              label,
-              amountMinor: 0,
-              currencyCode: parsed.data.currencyCode ?? "PHP",
-              sortOrder: maxOrder,
-            },
-            select: { id: true },
-          })
-        }
-        rateIds.push(rate.id)
-      }
+      const resolved = await resolveTableRates(
+        tx,
+        parsed.data.roomId,
+        labels,
+        parsed.data.rateAmounts,
+        parsed.data.currencyCode,
+      )
+      if (!resolved.ok) return { success: false, error: resolved.error }
+      const rateIds = resolved.rateIds
 
       await tx.pokerTable.update({
         where: { id, roomId: parsed.data.roomId },

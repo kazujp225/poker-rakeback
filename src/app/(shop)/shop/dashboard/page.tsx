@@ -401,7 +401,7 @@ export default function ShopDashboardPage() {
                     variant="secondary"
                     className="min-h-11"
                     onClick={() => setRemoveSeatOpen(true)}
-                    disabled={selectedTable.seatCount <= 1 || isLastSeatOccupied}
+                    disabled={selectedTable.seatCount <= 2 || isLastSeatOccupied}
                     title={
                       isLastSeatOccupied
                         ? `席 #${lastSeatNo} は使用中のため減らせません`
@@ -556,7 +556,7 @@ export default function ShopDashboardPage() {
               disabled={
                 isPending ||
                 !selectedTable ||
-                selectedTable.seatCount <= 1 ||
+                selectedTable.seatCount <= 2 ||
                 isLastSeatOccupied
               }
             >
@@ -645,7 +645,7 @@ export default function ShopDashboardPage() {
                   終了押し忘れ・席重複の報告があります
                 </p>
                 <p className="mt-1 text-[11px] text-[color:var(--ink-2)]">
-                  次のプレイヤーがこの席で開始できません。本人の退席を確認し、押し忘れの場合は「強制退出」で席を解放してください。
+                  次のプレイヤーがこの席で開始できません。本人の退席を確認し、押し忘れの場合は「退出（強制終了）」で席を解放してください。
                 </p>
               </div>
             )}

@@ -26,16 +26,6 @@ function daysUntil(dateStr: string): number {
   return Math.ceil((target.getTime() - now.getTime()) / (24 * 3600 * 1000));
 }
 
-function getTimeSlotLabel(slot: string): string {
-  const labels: Record<string, string> = {
-    morning: "午前",
-    afternoon: "午後",
-    evening: "夕方",
-    night: "夜",
-  };
-  return labels[slot] ?? slot;
-}
-
 function formatPlayTime(minutes: number): string {
   const h = Math.floor(minutes / 60);
   const m = minutes % 60;
@@ -263,31 +253,16 @@ function PlayerHero({
 }
 
 function PlayerHeroActions({
-  nextAvailability,
   monthlyPlayMinutes,
   monthlySessionCount,
   pointsBalance,
   pointsError,
 }: {
-  nextAvailability: { startDate: string; timeSlot: string } | null;
   monthlyPlayMinutes: number;
   monthlySessionCount: number;
   pointsBalance: number | null;
   pointsError: boolean;
 }) {
-  const nextDateDisplay = nextAvailability
-    ? (() => {
-        const d = new Date(nextAvailability.startDate + "T00:00:00");
-        return `${d.getMonth() + 1}.${d.getDate()}`;
-      })()
-    : "--";
-  const nextDayOfWeek = nextAvailability
-    ? (() => {
-        const d = new Date(nextAvailability.startDate + "T00:00:00");
-        return ["日", "月", "火", "水", "木", "金", "土"][d.getDay()];
-      })()
-    : null;
-
   return (
     <div className="flex flex-col flex-wrap gap-4 py-5 lg:flex-row lg:items-center lg:justify-between">
       <div className="flex flex-wrap gap-3">
@@ -326,47 +301,12 @@ function PlayerHeroActions({
               minHeight: 98,
             }}
           >
-            <div className="grid grid-cols-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_max-content]">
-              {/* Next Schedule */}
-              <Link
-                href="/player/availability"
-                className="px-4 py-4 transition-colors duration-150 hover:bg-white/5 lg:px-5"
-              >
-                <p
-                  className="text-[11px] font-bold"
-                  style={{
-                    color: "rgba(255,255,255,0.50)",
-                    letterSpacing: "0.12em",
-                  }}
-                >
-                  次回予定
-                </p>
-                <p
-                  className="mt-2 text-[26px] font-bold tabular-nums"
-                  style={{
-                    color: "#fff",
-                    fontVariantNumeric: "tabular-nums",
-                  }}
-                >
-                  {nextDateDisplay}
-                  {nextDayOfWeek && (
-                    <span className="ml-1 text-[13px] font-normal" style={{ color: "rgba(255,255,255,0.50)" }}>
-                      {nextDayOfWeek}
-                    </span>
-                  )}
-                </p>
-                {nextAvailability && (
-                  <p className="mt-0.5 text-[11px]" style={{ color: "rgba(255,255,255,0.60)" }}>
-                    {getTimeSlotLabel(nextAvailability.timeSlot)}
-                  </p>
-                )}
-              </Link>
-
+            {/* 稼働可能日を登録する画面が無いため「次回予定」は出さない（常に空欄になるため）。 */}
+            <div className="grid grid-cols-[minmax(0,1fr)_max-content]">
               {/* This Month */}
               <Link
                 href="/player/session"
-                className="border-l px-4 py-4 transition-colors duration-150 hover:bg-white/5 lg:px-5"
-                style={{ borderColor: "rgba(255,255,255,0.08)" }}
+                className="px-4 py-4 transition-colors duration-150 hover:bg-white/5 lg:px-5"
               >
                 <p
                   className="text-[11px] font-bold"
@@ -401,7 +341,7 @@ function PlayerHeroActions({
               {/* Points */}
               <Link
                 href="/player/points"
-                className="col-span-2 border-t px-4 py-4 transition-colors duration-150 hover:bg-white/5 sm:col-span-1 sm:border-t-0 sm:border-l lg:px-5"
+                className="border-l px-4 py-4 transition-colors duration-150 hover:bg-white/5 lg:px-5"
                 style={{ borderColor: "rgba(255,255,255,0.08)" }}
               >
                 <p
@@ -1224,7 +1164,6 @@ export default function PlayerHomePage() {
       {/* ─── CTAs + Status (overlapping hero bottom) ─── */}
       <div className="relative z-10 mx-auto max-w-[1468px] mt-0 px-5 sm:-mt-24 lg:-mt-36 lg:px-6">
         <PlayerHeroActions
-          nextAvailability={nextAvailability}
           monthlyPlayMinutes={monthlyPlayMinutes}
           monthlySessionCount={monthlySessionCount}
           pointsBalance={pointsBalance}

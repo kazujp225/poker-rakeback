@@ -150,7 +150,7 @@ describe.skipIf(!databaseUrl)("テーブルと稼働座席の実DB整合性", ()
       await query(args)
       throw new Error("private database failure details")
     } } } }) as unknown as PrismaClient
-    expect(await updateTableWithRateLabel(fixture.table.id, fixture.room.id, { seatCount: 4, rateLabel: label })).toEqual({ success: false, error: "テーブルの更新に失敗しました" })
+    expect(await updateTableWithRateLabel(fixture.table.id, fixture.room.id, { seatCount: 4, rateLabel: label, rateAmounts: { [label]: 200 } })).toEqual({ success: false, error: "テーブルの更新に失敗しました" })
     expect(await client.rateOption.count({ where: { roomId: fixture.room.id, label } })).toBe(0)
     expect((await client.pokerTable.findUniqueOrThrow({ where: { id: fixture.table.id } })).seatCount).toBe(3)
   })

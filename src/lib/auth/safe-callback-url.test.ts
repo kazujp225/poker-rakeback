@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest"
-import { sanitizeSameOriginPath } from "./safe-callback-url"
+import { sanitizeSameOriginPath, signupReturnPath } from "./safe-callback-url"
 
 const TRUSTED_ORIGIN = "https://poker.example"
 const NORMALIZATION_ESCAPE_CALLBACKS = [
@@ -124,4 +124,18 @@ describe("sanitizeSameOriginPath", () => {
       expect(new URL(result, TRUSTED_ORIGIN).origin).toBe(TRUSTED_ORIGIN)
     },
   )
+})
+
+describe("signupReturnPath", () => {
+  test("特典ページから来たときは、その特典ページへ戻す", () => {
+    expect(signupReturnPath("?next=/promotions/abc123")).toBe("/promotions/abc123")
+    expect(signupReturnPath("?next=%2Fpromotions%2Fabc123")).toBe("/promotions/abc123")
+  })
+
+  test("next が無い、または外部への移動になるときはホームへ", () => {
+    expect(signupReturnPath("")).toBe("/player/home")
+    expect(signupReturnPath("?next=//evil.example/")).toBe("/player/home")
+    expect(signupReturnPath("?next=https://evil.example/")).toBe("/player/home")
+    expect(signupReturnPath("?next=/\\evil.example")).toBe("/player/home")
+  })
 })

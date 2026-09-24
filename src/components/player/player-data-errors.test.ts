@@ -85,6 +85,7 @@ const hookHarness = vi.hoisted(() => {
 
 const fetchMock = vi.hoisted(() => vi.fn())
 const pointsSummaryMock = vi.hoisted(() => vi.fn())
+const approvedRoomsMock = vi.hoisted(() => vi.fn(async (_playerId: string) => [] as Array<{ id: string }>))
 const setIntervalMock = vi.hoisted(() => vi.fn((_callback: () => void, _delay: number) => 1))
 const clearIntervalMock = vi.hoisted(() => vi.fn())
 const storeState = vi.hoisted(() => ({
@@ -107,11 +108,11 @@ vi.mock("react", async () => {
 })
 vi.mock("next/link", () => ({ default: "a" }))
 vi.mock("@/lib/actions/points", () => ({ getPlayerPointsSummary: pointsSummaryMock }))
+vi.mock("@/lib/actions/sessions", () => ({ getApprovedRoomsForPlayer: approvedRoomsMock }))
 vi.mock("@/lib/mock-store/provider", () => ({ useMockStore: () => ({ state: storeState.current }) }))
 vi.mock("@/lib/mock-store/selectors", () => ({
   formatJst: () => "-",
   getActiveSessionOfPlayer: () => undefined,
-  getApprovedRoomsForPlayer: () => [],
   getPendingPointsOfPlayer: () => 4321,
   getPlayerBalance: () => 987654,
   getRoomById: () => undefined,
@@ -285,6 +286,27 @@ describe("player data fetch errors", () => {
     expect(text).toContain("再読み込み")
     expect(text).not.toContain("987,654")
     expect(text).not.toContain("4,321")
+  })
+
+  test("account next action counts admin-approved target rooms, not shop approvals", async () => {
+    storeState.current = {
+      ...storeState.current,
+      players: [{ id: "player-1", screenName: "Alice", registrationStage: "tier2_approved", lastActiveAt: null }],
+    }
+    pointsSummaryMock.mockResolvedValue(null)
+
+    approvedRoomsMock.mockResolvedValue([{ id: "room-1" }])
+    await render(() => PlayerAccountOverview())
+    const ready = textContent(await render(() => PlayerAccountOverview()))
+    expect(approvedRoomsMock).toHaveBeenCalledWith("player-1")
+    expect(ready).toContain("稼働開始できます")
+    expect(ready).not.toContain("認証待ち")
+
+    hookHarness.reset()
+    approvedRoomsMock.mockResolvedValue([])
+    await render(() => PlayerAccountOverview())
+    const none = textContent(await render(() => PlayerAccountOverview()))
+    expect(none).toContain("稼働できるポーカールームがありません")
   })
 
   test("play-time treats a successful zero as real data", async () => {

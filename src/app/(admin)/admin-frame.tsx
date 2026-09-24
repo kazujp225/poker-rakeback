@@ -20,7 +20,8 @@ const ADMIN_NAVIGATION = [
   {
     label: "Approvals",
     items: [
-      { href: "/admin/promo-applications", label: "プロモ申請" },
+      { href: "/admin/promo-applications", label: "特典申請" },
+      { href: "/admin/kyc-verifications", label: "本人確認" },
       { href: "/admin/point-approvals", label: "ポイント付与" },
       { href: "/admin/session-corrections", label: "稼働時間修正" },
     ],
@@ -51,7 +52,6 @@ const ADMIN_NAVIGATION = [
       { href: "/admin/content", label: "コンテンツ" },
       { href: "/admin/tournaments", label: "大会情報" },
       { href: "/admin/campaigns", label: "キャンペーン" },
-      { href: "/admin/promotions", label: "プロモーション" },
     ],
   },
 ] as const satisfies readonly AdminNavGroup[];

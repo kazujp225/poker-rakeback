@@ -21,7 +21,7 @@ test("@smoke ジャーニーC: QA管理者がプロモ申込とポイントを�
   await expect(page.getByRole("heading", { name: "ダッシュボード" })).toBeVisible()
 
   await page.goto("/admin/promo-applications")
-  await expect(page.getByRole("heading", { name: "プロモ申込承認" })).toBeVisible()
+  await expect(page.getByRole("heading", { name: "特典申請" })).toBeVisible()
   const pendingPromoRow = page.getByRole("row").filter({
     has: page.getByRole("button", { name: "承認", exact: true }),
   }).first()

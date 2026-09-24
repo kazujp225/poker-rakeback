@@ -35,6 +35,9 @@ test("管理者がその他から店舗別テーブル・レートマスタを�
 
   const rateInput = tableDialog.locator('input[placeholder="例: 1/2 NL"]');
   await rateInput.fill("1/2 NL");
+  // 未登録のレート名なら金額の欄が出るので、金額も入れてから確定する。
+  const amountInput = tableDialog.getByLabel("新しいレートの金額（最小通貨単位）");
+  if (await amountInput.count()) await amountInput.fill("200");
   await tableDialog.getByRole("button", { name: "レートを確定", exact: true }).click();
   await expect(rateInput).toHaveValue("");
   await expect(tableDialog.locator("span", { hasText: "1/2 NL" })).toBeVisible();

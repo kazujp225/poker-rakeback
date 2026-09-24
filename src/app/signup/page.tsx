@@ -14,6 +14,7 @@ import {
 } from "@/lib/validations/common";
 import { DARK, INK, PINK, SURFACE_MUTED, headingEn, BORDER, SURFACE_SECONDARY, ACCENT } from "@/lib/theme";
 import { useI18n } from "@/lib/i18n";
+import { sanitizeSameOriginPath } from "@/lib/auth/safe-callback-url";
 import { LanguageMenu } from "@/components/language-menu";
 import { ThemeMenu } from "@/components/theme-menu";
 
@@ -139,8 +140,11 @@ export default function SignupPage() {
       }
 
       // 登録直後の短時間チケットでログインし、そのままオンボーディングへ進む。
+      // 特典ページから来たときは、オンボーディングのあとにその特典へ戻れるよう next を引き継ぐ。
       const signInResult = await signIn("credentials", { loginTicket: result.loginTicket, redirect: false }).catch(() => null);
-      window.location.href = signInResult && !signInResult.error ? "/onboarding" : "/login";
+      const next = sanitizeSameOriginPath(new URLSearchParams(window.location.search).get("next"));
+      const onboardingPath = next ? `/onboarding?next=${encodeURIComponent(next)}` : "/onboarding";
+      window.location.href = signInResult && !signInResult.error ? onboardingPath : "/login";
     } catch {
       setServerError(t("registration_error"));
     } finally {

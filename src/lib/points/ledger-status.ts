@@ -13,3 +13,9 @@ export const REVIEWED_LEDGER_STATUSES = [
 ] as const;
 
 export type ConfirmedLedgerStatus = (typeof CONFIRMED_LEDGER_STATUSES)[number];
+
+/**
+ * 店舗・管理者が承認・却下できる付与の種類。
+ * 承認画面の一覧と、店舗の「その他」の承認待ち件数で同じ条件を使う。
+ */
+export const APPROVABLE_ENTRY_TYPES: string[] = ["grant", "grant_bonus", "point2_activate"];

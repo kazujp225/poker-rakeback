@@ -4,14 +4,11 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { PlayerActivePromotions } from "@/components/player/player-active-promotions";
 import { getPlayerPointsSummary } from "@/lib/actions/points";
+import { getApprovedRoomsForPlayer } from "@/lib/actions/sessions";
 import { useI18n } from "@/lib/i18n";
 import { OFFICIAL_LINE_URL } from "@/lib/line";
 import { useMockStore } from "@/lib/mock-store/provider";
-import {
-  getActiveSessionOfPlayer,
-  getApprovedRoomsForPlayer,
-  getRoomById,
-} from "@/lib/mock-store/selectors";
+import { getActiveSessionOfPlayer, getRoomById } from "@/lib/mock-store/selectors";
 import { formatJst } from "@/lib/time/format";
 import { BORDER, DARK, INK, PINK, SURFACE_MUTED, headingEn, ACCENT } from "@/lib/theme";
 
@@ -62,10 +59,30 @@ export function PlayerAccountOverview() {
     };
   }, [loadPoints, playerId]);
 
+  // 稼働を始められる店舗は、稼働開始の画面と同じく、管理者が承認した特典の対象店舗で数える。
+  const [roomsState, setRoomsState] = useState<{ ownerId: string; count: number | null }>({
+    ownerId: playerId,
+    count: null,
+  });
+  useEffect(() => {
+    if (!playerId) return;
+    let cancelled = false;
+    getApprovedRoomsForPlayer(playerId)
+      .then((rooms) => {
+        if (!cancelled) setRoomsState({ ownerId: playerId, count: rooms.length });
+      })
+      .catch(() => {
+        if (!cancelled) setRoomsState({ ownerId: playerId, count: null });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [playerId]);
+
   if (!playerId || !player) return null;
 
   const active = getActiveSessionOfPlayer(state, playerId);
-  const approvedRooms = getApprovedRoomsForPlayer(state, playerId);
+  const approvedRoomCount = roomsState.ownerId === playerId ? roomsState.count : null;
   const pendingApplication = state.promoApplications.find(
     (application) =>
       application.playerId === playerId && application.adminStatus === "pending",
@@ -160,27 +177,27 @@ export function PlayerAccountOverview() {
             : locale === "ko"
               ? "보통 영업일 기준 1~2일 내에 완료됩니다."
               : "通常1〜2営業日ほどで承認されます。";
-  } else if (approvedRooms.length === 0) {
+  } else if (approvedRoomCount === 0) {
     nextTitle =
       locale === "en"
-        ? "Waiting for Room Approval"
+        ? "No Rooms Available Yet"
         : locale === "zh"
-          ? "等待店铺验证"
+          ? "暂无可开始活动的店铺"
           : locale === "hk"
-            ? "等待店鋪驗證"
+            ? "暫無可開始活動的店鋪"
             : locale === "ko"
-              ? "매장 승인 대기 중"
-              : "対象ポーカールームの認証待ち";
+              ? "세션을 시작할 수 있는 매장이 없습니다"
+              : "稼働できるポーカールームがありません";
     nextBody =
       locale === "en"
-        ? "Once at least one room approves, you can start a session."
+        ? "Once an admin approves your benefit application, you can start sessions at its target rooms."
         : locale === "zh"
-          ? "至少有一家店铺通过后即可开始活跃。"
+          ? "管理员批准您的特典申请后，即可在对象店铺开始活动。"
           : locale === "hk"
-            ? "至少有一家店鋪通過後即可開始活躍。"
+            ? "管理員批准您的特典申請後，即可在對象店鋪開始活動。"
             : locale === "ko"
-              ? "1개 매장 이상 인증 시 세션을 시작할 수 있습니다."
-              : "1ルーム以上承認されると稼働開始できます。";
+              ? "관리자가 특전 신청을 승인하면 대상 매장에서 세션을 시작할 수 있습니다."
+              : "特典の申込が管理者に承認されると、その特典の対象店舗で稼働を始められます。";
   } else {
     nextTitle =
       locale === "en"
@@ -326,7 +343,7 @@ export function PlayerAccountOverview() {
                     : "ポーカールーム"}
           </div>
           <p className="mt-2 text-[28px] font-black tabular-nums">
-            {approvedRooms.length}
+            {approvedRoomCount ?? "-"}
             {/* ロケール別に確定済みの助数詞。DOM翻訳ブリッジに再変換させない。 */}
             <span className="text-[13px] font-bold" style={{ opacity: 0.7 }} data-no-translate>
               {locale === "en"

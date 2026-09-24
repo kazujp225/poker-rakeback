@@ -16,6 +16,13 @@ import {
   type PromoDocumentPreview,
 } from "@/components/promo/document-preview";
 
+// セッション詳細と同じく、アカウント状態は日本語で見せる。
+const PLAYER_STATUS_LABEL: Record<string, string> = {
+  active: "有効",
+  suspended: "停止中",
+  deleted: "削除済み",
+};
+
 type ApprovalRow = {
   id: string;
   promotionTitle: string;
@@ -207,7 +214,7 @@ export default function ShopPromoApprovalsPage() {
                     detailTarget.playerIdentityVerified ? "確認済み" : "未完了",
                   ],
                   ["プレイヤーID", detailTarget.playerId],
-                  ["アカウント状態", detailTarget.playerStatus],
+                  ["アカウント状態", PLAYER_STATUS_LABEL[detailTarget.playerStatus] ?? detailTarget.playerStatus],
                   ["登録日時", formatJst(detailTarget.playerCreatedAt)],
                   ["最終利用日時", detailTarget.playerLastActiveAt ? formatJst(detailTarget.playerLastActiveAt) : "-"],
                   ["申込日時", formatJst(detailTarget.appliedAt)],
