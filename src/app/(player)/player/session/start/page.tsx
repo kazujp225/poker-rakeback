@@ -705,7 +705,7 @@ export default function SessionStartPage() {
           <div className="space-y-3 text-[13px]">
             <p>この席は現在の自分の稼働で使用しています。</p>
             <p className="text-[color:var(--ink-3)]">
-              終了を押し忘れていた場合は、稼働画面から実際の終了時刻を申請すると席が解放されます。
+              終了を押し忘れていた場合は、稼働画面で「稼働を終了する」を押すと席が解放されます。終了時刻の誤りは店舗スタッフまたは運営へご連絡ください。
             </p>
           </div>
         ) : (

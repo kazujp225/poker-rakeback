@@ -3,12 +3,10 @@ import { expect, test } from '@playwright/test'
 import { E2E_IDS, blockExternalBrowserRequests, e2eEmail, loginAsQaUser, queryE2eDatabase } from './e2e-helpers'
 
 for (const balance of [5_000, 2_147_483_647]) {
-  test(`@smoke ホームの残高${balance}と予定・稼働回数が狭い画面でも読める`, async ({ page }, testInfo) => {
+  test(`@smoke ホームの残高${balance}と稼働回数が狭い画面でも読める`, async ({ page }, testInfo) => {
     const playerId = `qa-home-stats-${randomUUID()}`
     await queryE2eDatabase('INSERT INTO players (id,email,"screenName","realNameAlpha","passwordHash","registrationStage","updatedAt") SELECT $1,$2,$3,$4,"passwordHash",$5,NOW() FROM players WHERE id=$6', [playerId,e2eEmail(playerId),'QA home stats','QA PLAYER','tier3',E2E_IDS.player[0]])
     await queryE2eDatabase('INSERT INTO point_ledger_entries (id,"playerId","entryType","pointsDelta","balanceAfter",status,"effectiveAt","expiresAt","updatedAt") VALUES ($1,$2,$3,$4,$4,$5,NOW(),NOW()+INTERVAL \'1 day\',NOW())', [randomUUID(),playerId,'grant',balance,'applied'])
-    const nextDate = `${new Date().getUTCFullYear() + 1}-12-31`
-    await queryE2eDatabase('INSERT INTO player_availabilities (id,"playerId","countryId","startDate","endDate","timeSlots","updatedAt") SELECT $1,$2,"countryId",$3,$3,ARRAY[\'morning\'],NOW() FROM poker_rooms WHERE id=$4', [randomUUID(),playerId,nextDate,'qa-e2e-room'])
     await queryE2eDatabase('INSERT INTO sessions (id,"playerId","roomId",status,"startedAt","endedAt","totalPlayMinutes","totalBreakMinutes","updatedAt") SELECT $1 || n::text,$1,$2,\'completed\',date_trunc(\'month\',NOW() AT TIME ZONE \'UTC\'),date_trunc(\'month\',NOW() AT TIME ZONE \'UTC\')+INTERVAL \'1 minute\',1,0,NOW() FROM generate_series(1,12) AS n', [playerId,'qa-e2e-room'])
     await blockExternalBrowserRequests(page)
     await page.route('https://fonts.googleapis.com/**', route => route.fulfill({ contentType: 'text/css', body: '' }))
@@ -23,14 +21,14 @@ for (const balance of [5_000, 2_147_483_647]) {
       await page.reload()
       await expect(page.locator('html')).toHaveAttribute('lang',locale)
       const points = page.getByRole('link',{name: locale === 'ja' ? /保有ポイント/ : /^Points /})
-      const schedule = page.getByRole('link',{name: locale === 'ja' ? /次回予定/ : /^Next Schedule /})
+      // 稼働可能日を登録する画面が無いため、ホームに「次回予定」は出さない。
+      await expect(page.getByRole('link',{name: locale === 'ja' ? /次回予定/ : /^Next Schedule /})).toHaveCount(0)
       const sessions = page.getByRole('link',{name: locale === 'ja' ? /今月の稼働/ : /^This Month /})
       await expect(points.locator('p').nth(1)).toHaveText(balance.toLocaleString('en-US'))
-      await expect(schedule.locator('p').nth(1)).toContainText('12.31')
       await expect(sessions.locator('p').nth(1)).toContainText('12')
       for (const width of [320,375,639,640,768,1024,1440]) {
         await page.setViewportSize({width,height:950})
-        for (const card of [points,schedule,sessions]) {
+        for (const card of [points,sessions]) {
           // The numeric text itself must occupy one line, remain inside its card,
           // and be fully visible, even if adjacent labels or units wrap.
           const value = card.locator('p').nth(1)
@@ -54,7 +52,7 @@ for (const balance of [5_000, 2_147_483_647]) {
         if (width === 320 || width === 1440) await page.screenshot({path:testInfo.outputPath(`home-stats-${balance}-${locale}-${width}.png`),fullPage:true})
       }
       await page.setViewportSize({width:320,height:950})
-      for (const [card,path] of [[schedule,'/player/availability'],[sessions,'/player/session'],[points,'/player/points']] as const) {
+      for (const [card,path] of [[sessions,'/player/session'],[points,'/player/points']] as const) {
         await card.scrollIntoViewIfNeeded()
         await expect.poll(() => card.evaluate(element => {
           const rect = element.getBoundingClientRect()
@@ -63,10 +61,6 @@ for (const balance of [5_000, 2_147_483_647]) {
         await card.click()
         await expect(page).toHaveURL(new RegExp(`${path}$`))
         // Wait for this destination's data, not unrelated background traffic.
-        if (path === '/player/availability') {
-          await expect(page.getByRole('heading', { level: 1, name: locale === 'ja' ? '訪問予定' : 'Availability.' })).toBeVisible()
-          await expect(page.getByRole('main').getByRole('alert')).toHaveCount(0)
-        }
         if (path === '/player/session') {
           await expect(page.locator('p').filter({ hasText: /^QA E2E Room$/ })).toHaveCount(12)
           await expect(page.getByRole('main').getByRole('alert')).toHaveCount(0)

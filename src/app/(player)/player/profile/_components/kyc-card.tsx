@@ -127,7 +127,7 @@ export function KycCard({
       </div>
       <h3 className="text-[18px] font-bold mb-1">本人確認（KYC）</h3>
       <p className="text-[13px] opacity-70 mb-4">
-        パスポートの顔写真ページと本人写真を提出してください。特典申込の前に本人確認が必要です。
+        パスポートの顔写真ページを提出してください。本人写真（セルフィー）は任意です。
       </p>
 
       {effectiveStatus?.status === "approved" && (

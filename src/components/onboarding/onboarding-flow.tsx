@@ -6,6 +6,7 @@ import { BrandLogo } from "@/components/brand-logo";
 import { useRouter } from "next/navigation";
 import { useMockStore } from "@/lib/mock-store/provider";
 import { submitPlayerSurvey } from "@/lib/actions/players";
+import { signupReturnPath } from "@/lib/auth/safe-callback-url";
 
 const BUYIN_OPTIONS = [
   "30,000 未満",
@@ -745,7 +746,7 @@ export function OnboardingFlow() {
 
   // 「あとで設定する」で固定初期値を回答済みとして保存しない。
   const handleSkip = () => {
-    router.push("/player/home");
+    router.push(signupReturnPath(window.location.search));
   };
 
   const handleFinish = async () => {
@@ -786,7 +787,7 @@ export function OnboardingFlow() {
       return;
     }
     setIsSubmitting(false);
-    router.push("/player/home");
+    router.push(signupReturnPath(window.location.search));
   };
 
   const currentProgress = step === 1 ? 0 : step < 5 ? Math.round((step / 5) * 100) : 100;

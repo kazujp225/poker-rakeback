@@ -42,7 +42,8 @@ export async function GET() {
             id: true,
             screenName: true,
             realNameAlpha: true,
-            registrationStage: true,
+            // 本人確認は審査で承認された記録があるかで判定する（登録段階とは別物）。
+            kycVerifications: { where: { status: "approved" }, select: { id: true }, take: 1 },
             status: true,
             lastActiveAt: true,
             createdAt: true,
@@ -150,7 +151,7 @@ export async function GET() {
           screenName: app.player.screenName,
           realNameAlpha: app.player.realNameAlpha,
           // 生年月日・メール・電話は店舗へ返さない。本人確認の可否だけを渡す。
-          identityVerified: app.player.registrationStage === "tier2_approved",
+          identityVerified: app.player.kycVerifications.length > 0,
           status: app.player.status,
           lastActiveAt: app.player.lastActiveAt,
           createdAt: app.player.createdAt,

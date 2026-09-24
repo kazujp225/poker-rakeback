@@ -23,7 +23,7 @@ import { MAX_BULK_APPROVAL } from "@/lib/points/approval-limits"
 import { userFacingMessage } from "@/lib/errors"
 import { assertPointBalanceRange } from "@/lib/points/balance-limits"
 import { calculatePlayerBalanceDetail } from "@/lib/points/balance"
-import { CONFIRMED_LEDGER_STATUSES, REVIEWED_LEDGER_STATUSES } from "@/lib/points/ledger-status"
+import { APPROVABLE_ENTRY_TYPES, CONFIRMED_LEDGER_STATUSES, REVIEWED_LEDGER_STATUSES } from "@/lib/points/ledger-status"
 
 // ---------------------------------------------------------------------------
 // Player Balance
@@ -160,7 +160,6 @@ export async function getAdminPointSummary(): Promise<AdminPointSummary> {
 
 // 後方互換 — shop側の getPendingPoints はそのまま残す
 // 承認フローを通す台帳エントリ種別。ミッション完了ポイントも承認を経て残高へ入る。
-const APPROVABLE_ENTRY_TYPES = ["grant", "grant_bonus", "point2_activate"]
 
 
 /**

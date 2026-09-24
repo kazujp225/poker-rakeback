@@ -116,6 +116,18 @@ export default function AdminExchangeRatesPage() {
         actions={<Button onClick={() => setAddOpen(true)} disabled={isLoading || !!loadError || isProcessing || activeCountries.length === 0}>＋ 新規レート設定</Button>}
       />
 
+      <div
+        role="note"
+        className="mb-4 rounded-[3px] border border-[color:var(--tone-warning-line)] bg-[color:var(--tone-warning-bg)] px-4 py-3"
+      >
+        <p className="text-[13px] font-bold text-[color:var(--tone-warning-ink)]">
+          現在の稼働ポイントの計算には、この換算レートは使われていません。
+        </p>
+        <p className="mt-1 text-[12px] text-[color:var(--ink-3)]">
+          稼働で付くポイントは、会員限定特典ごとの付与方式（コンテンツ管理で設定）で決まります。
+        </p>
+      </div>
+
       {loadError ? (
         <Card role="alert">
           <p className="text-[14px] text-[color:var(--ink-2)]">{loadError}</p>

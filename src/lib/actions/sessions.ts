@@ -2039,8 +2039,9 @@ export async function removeSeatFromTable(
       if (!table) {
         throw new AppError("テーブルが見つかりません")
       }
-      if (table.seatCount <= 1) {
-        throw new AppError("減らせる席数は最低1席までです")
+      // テーブルマスタの席数（2〜20席）と下限を揃える。
+      if (table.seatCount <= 2) {
+        throw new AppError("減らせる席数は最低2席までです")
       }
 
       const occupiedLastSeat = await tx.session.findFirst({

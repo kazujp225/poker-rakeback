@@ -38,6 +38,8 @@ test("店舗: レートを確定せずに追加しても入力中のレートで
 
   // 「レートを確定」を押さずに送信する
   await create.getByPlaceholder("例: 1/2 NL").fill(rateLabel)
+  // 新しいレートは金額も入れる（金額0のレートは作らない）。
+  await create.getByLabel("新しいレートの金額（最小通貨単位）").fill("200")
   await create.getByRole("button", { name: "追加", exact: true }).click()
   await expect(create).toHaveCount(0)
 

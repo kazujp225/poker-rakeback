@@ -54,7 +54,7 @@ function row(overrides: Record<string, unknown> = {}) {
       id: "player-1",
       screenName: "screen",
       realNameAlpha: "Real Name",
-      registrationStage: "tier2_approved",
+      kycVerifications: [{ id: "kyc-approved-1" }],
       status: "active",
       lastActiveAt: null,
       createdAt: new Date("2026-01-01T00:00:00.000Z"),
@@ -224,6 +224,35 @@ describe("GET /api/promo/shop-list scope boundary", () => {
     expect(JSON.parse(body).records[0].application.passportImageUrl).toBe(
       "/api/promo/document?applicationId=application-1&type=passport",
     )
+  })
+
+  test("本人確認は承認済みの審査があるかで判定し、登録段階には左右されない", async () => {
+    applicationFindManyMock.mockResolvedValue([
+      row({ id: "application-verified" }),
+      row({
+        id: "application-unverified",
+        player: { ...row().player, id: "player-2", kycVerifications: [] },
+      }),
+    ])
+
+    const response = await GET()
+    const payload = await response.json() as {
+      records: Array<{ id: string; application: { player: { identityVerified: boolean } } }>
+    }
+
+    expect(payload.records.map((record) => [record.id, record.application.player.identityVerified])).toEqual([
+      ["application-verified", true],
+      ["application-unverified", false],
+    ])
+    expect(applicationFindManyMock).toHaveBeenCalledWith(expect.objectContaining({
+      include: expect.objectContaining({
+        player: expect.objectContaining({
+          select: expect.objectContaining({
+            kycVerifications: { where: { status: "approved" }, select: { id: true }, take: 1 },
+          }),
+        }),
+      }),
+    }))
   })
 
   test("レスポンスをprivate no-storeにする", async () => {

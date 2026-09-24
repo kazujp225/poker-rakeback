@@ -16,7 +16,7 @@ vi.mock("@/lib/auth/require-role", () => ({
   requireShopContext: vi.fn(async () => ({ id: bridge.adminId, role: "admin" })),
   requireRole: vi.fn(async () => ({ id: bridge.adminId, role: "admin" })),
 }))
-import { archiveTable, deleteTable, updateTable, updateTableWithRateLabel } from "./master"
+import { archiveTable, createTableWithRateLabel, deleteTable, updateTable, updateTableWithRateLabel } from "./master"
 import { addSeatToTable, changeSeat, endSession, forceEndSession, pauseSession, resumeSession, getPlayerSessionHistory, removeSeatFromTable, startSession } from "./sessions"
 
 const databaseUrl = process.env.TABLE_TEST_DATABASE_URL
@@ -150,9 +150,28 @@ describe.skipIf(!databaseUrl)("テーブルと稼働座席の実DB整合性", ()
       await query(args)
       throw new Error("private database failure details")
     } } } }) as unknown as PrismaClient
-    expect(await updateTableWithRateLabel(fixture.table.id, fixture.room.id, { seatCount: 4, rateLabel: label })).toEqual({ success: false, error: "テーブルの更新に失敗しました" })
+    expect(await updateTableWithRateLabel(fixture.table.id, fixture.room.id, { seatCount: 4, rateLabel: label, rateAmounts: { [label]: 200 } })).toEqual({ success: false, error: "テーブルの更新に失敗しました" })
     expect(await client.rateOption.count({ where: { roomId: fixture.room.id, label } })).toBe(0)
     expect((await client.pokerTable.findUniqueOrThrow({ where: { id: fixture.table.id } })).seatCount).toBe(3)
+  })
+
+  test("新しいレートを作った後でテーブル作成が失敗しても、レートを残さない", async () => {
+    const label = `qa-${randomUUID().slice(0, 8)}`
+    const name = `qa-create-${randomUUID().slice(0, 8)}`
+    bridge.client = client.$extends({ query: { pokerTable: { async create({ args, query }) {
+      await query(args)
+      throw new Error("private database failure details")
+    } } } }) as unknown as PrismaClient
+    expect(await createTableWithRateLabel({
+      roomId: fixture.room.id,
+      name,
+      seatCount: 4,
+      sortOrder: 99,
+      rateLabels: [label],
+      rateAmounts: { [label]: 200 },
+    })).toEqual({ success: false, error: "テーブルの作成に失敗しました" })
+    expect(await client.rateOption.count({ where: { roomId: fixture.room.id, label } })).toBe(0)
+    expect(await client.pokerTable.count({ where: { roomId: fixture.room.id, name } })).toBe(0)
   })
 
   const closeRaces = ["end", "forceEnd"].flatMap(close => ["pause", "resume"].map(transition => ({ close, transition })))

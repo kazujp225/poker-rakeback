@@ -264,6 +264,7 @@ describe("updateTableWithRateLabel room scope", () => {
       updateTableWithRateLabel("table-own", "room-a", {
         ...updateInput,
         rateLabel: "ignored-fallback",
+        rateAmounts: { "200/400": 500 },
       }),
     ).resolves.toEqual({ success: true, data: undefined })
 
@@ -280,7 +281,7 @@ describe("updateTableWithRateLabel room scope", () => {
       data: {
         roomId: "room-a",
         label: "200/400",
-        amountMinor: 0,
+        amountMinor: 500,
         currencyCode: "PHP",
         sortOrder: 1,
       },
@@ -297,6 +298,26 @@ describe("updateTableWithRateLabel room scope", () => {
         },
       },
     })
+  })
+
+  test("金額の無い新しいレートは作らず、何も書き込まずにエラーを返す", async () => {
+    dbMock.rateOption.findFirst
+      .mockResolvedValueOnce({ id: "rate-existing" })
+      .mockResolvedValueOnce(null)
+
+    await expect(
+      updateTableWithRateLabel("table-own", "room-a", updateInput),
+    ).resolves.toEqual({ success: false, error: "新しいレート「200/400」の金額を入力してください" })
+    expect(dbMock.rateOption.create).not.toHaveBeenCalled()
+    expect(dbMock.pokerTable.update).not.toHaveBeenCalled()
+
+    dbMock.rateOption.findFirst.mockReset().mockResolvedValue(null)
+    await expect(createTableWithRateLabel(createInput)).resolves.toEqual({
+      success: false,
+      error: "新しいレート「100/200」の金額を入力してください",
+    })
+    expect(dbMock.rateOption.create).not.toHaveBeenCalled()
+    expect(dbMock.pokerTable.create).not.toHaveBeenCalled()
   })
 
   test("legacy singular rateLabelだけでもtrim後にscoped lookupとwriteを行う", async () => {

@@ -100,14 +100,14 @@ export default function ProfilePage() {
         <h2 className="text-[18px] font-bold mb-1">{t("availability")}</h2>
         <p className="text-[13px] opacity-70 mb-4">
           {locale === "en"
-            ? "Register your play schedule dates and time slots"
+            ? "Check the planned visits for your member benefits"
             : locale === "zh"
-              ? "登记您的活跃期间与时间段"
+              ? "查看已申请优惠的到访计划"
               : locale === "hk"
-                ? "登記您的活躍期間與時間段"
+                ? "查看已申請優惠的到訪計劃"
                 : locale === "ko"
-                  ? "플레이 예정 기간 및 시간대 등록"
-                  : "プレイ予定の期間と時間帯を登録"}
+                  ? "신청한 혜택의 방문 예정 확인"
+                  : "申し込んだ特典の訪問予定を確認"}
         </p>
         <Link
           href="/player/availability"
@@ -115,14 +115,14 @@ export default function ProfilePage() {
           style={{ borderColor: BORDER, background: "transparent", color: INK }}
         >
           {locale === "en"
-            ? "Manage Availability"
+            ? "View Planned Visits"
             : locale === "zh"
-              ? "管理活跃日程"
+              ? "查看到访计划"
               : locale === "hk"
-                ? "管理活躍日程"
+                ? "查看到訪計劃"
                 : locale === "ko"
-                  ? "일정 관리하기"
-                  : "稼働可能日を管理する"}
+                  ? "방문 예정 보기"
+                  : "訪問予定を見る"}
         </Link>
       </div>
 

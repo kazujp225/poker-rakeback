@@ -14,8 +14,8 @@ import { Card } from "@/components/ui/card";
 import { Modal } from "@/components/ui/modal";
 import { PlayerPlayTimeSummary } from "@/components/player/player-play-time-summary";
 import { getRoomById } from "@/lib/mock-store/selectors";
-import { formatJst, formatJstDate } from "@/lib/time/format";
-import type { RegistrationStage, TimeSlot } from "@/lib/mock-store/types";
+import { formatJst } from "@/lib/time/format";
+import type { RegistrationStage } from "@/lib/mock-store/types";
 
 const stageTone: Record<RegistrationStage, "neutral" | "info" | "success" | "warning"> = {
   tier1: "neutral",
@@ -29,13 +29,6 @@ const stageLabel: Record<RegistrationStage, string> = {
   tier2_applied: "Tier2 申請中",
   tier2_approved: "登録完了",
   tier3: "登録完了",
-};
-
-const SLOT_LABEL: Record<TimeSlot, string> = {
-  morning: "午前",
-  afternoon: "午後",
-  evening: "夜間",
-  night: "深夜",
 };
 
 type PlayerRow = {
@@ -59,15 +52,10 @@ export default function ShopPlayersPage() {
   const roomId = isShopStaff ? auth.roomId : "";
   const [query, setQuery] = useState("");
   const [dbPlayers, setDbPlayers] = useState<PlayerRow[]>([]);
-  const [availabilities, setAvailabilities] = useState<any[]>([]);
   const [playerCards, setPlayerCards] = useState<any[]>([]);
   const [detailPlayer, setDetailPlayer] = useState<PlayerRow | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [shopRoom, setShopRoom] = useState<{ id: string; name: string; countryId: string } | null>(null);
-
-  // 国フィルタは seed ではなくサーバーが返す自店舗情報を使う。
-  const shopCountryId = shopRoom?.countryId;
 
   const fetchData = useCallback(() => {
     setLoading(true);
@@ -75,7 +63,6 @@ export default function ShopPlayersPage() {
     type ShopListPage = {
       room?: { id: string; name: string; countryId: string };
       players?: typeof dbPlayers;
-      availabilities?: typeof availabilities;
       playerCards?: typeof playerCards;
       nextCursor?: string | null;
     };
@@ -96,10 +83,7 @@ export default function ShopPlayersPage() {
     };
     loadAllPages()
       .then((pages) => {
-        const room = pages[0]?.room;
-        if (room) setShopRoom(room);
         setDbPlayers(pages.flatMap((page) => page?.players ?? []));
-        setAvailabilities(pages.flatMap((page) => page?.availabilities ?? []));
         setPlayerCards(pages.flatMap((page) => page?.playerCards ?? []));
       })
       .catch((error: unknown) => {
@@ -156,8 +140,8 @@ export default function ShopPlayersPage() {
             <TR>
               <TH>スクリーンネーム</TH>
               <TH>実名 (アルファベット)</TH>
+              <TH>メールアドレス</TH>
               <TH>プレイヤーズカード</TH>
-              <TH>稼働予定</TH>
               <TH>登録ステージ</TH>
               <TH>最終活動</TH>
               <TH className="text-right">操作</TH>
@@ -168,21 +152,14 @@ export default function ShopPlayersPage() {
               <EmptyRow colSpan={7}>該当するプレイヤーがいません</EmptyRow>
             )}
             {filtered.map((p) => {
-              const avails = availabilities
-                .filter((a) => a.playerId === p.id && (!shopCountryId || a.countryId === shopCountryId))
-                .sort((a, b) => (a.startDate > b.startDate ? -1 : 1));
-              // JST基準の「今日」で判定する（他の日付表示(formatJstDate)と揃える）。
-              // UTC日付のままだとJST 00:00-08:59に1日ずれて既に終了した予定が残ってしまう。
-              const todayJstDate = new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
-              const upcoming = avails.filter((a) => a.endDate >= todayJstDate);
               const stage = p.registrationStage as RegistrationStage;
               const card = playerCards.find((c) => c.playerId === p.id);
               return (
                 <TR key={p.id}>
                   <TD>
                     <div className="font-bold text-[color:var(--ink-1)]">{p.screenName}</div>
-                    <div className="text-[11px] text-[color:var(--ink-4)]">{p.realNameAlpha}</div>
                   </TD>
+                  <TD>{p.realNameAlpha || "—"}</TD>
                   <TD>{p.email ?? "—"}</TD>
                   <TD>
                     <ShopPlayerCardCell
@@ -191,31 +168,6 @@ export default function ShopPlayersPage() {
                       card={card}
                       onSaveSuccess={fetchData}
                     />
-                  </TD>
-                  <TD>
-                    {upcoming.length === 0 ? (
-                      <span className="text-[12px] text-[color:var(--ink-4)]">-</span>
-                    ) : (
-                      <div className="space-y-1.5">
-                        {upcoming.slice(0, 2).map((a) => (
-                          <div key={a.id} className="text-[11px] flex items-center flex-wrap gap-1">
-                            <span className="text-[color:var(--ink-1)] shrink-0">
-                              {formatJstDate(a.startDate)}〜{formatJstDate(a.endDate)}
-                            </span>
-                            <div className="flex flex-wrap gap-1">
-                              {(a.timeSlots || []).map((slot: string) => (
-                                <StatusTag key={slot} tone="info">
-                                  {SLOT_LABEL[slot as TimeSlot] ?? slot}
-                                </StatusTag>
-                              ))}
-                            </div>
-                          </div>
-                        ))}
-                        {upcoming.length > 2 && (
-                          <span className="text-[11px] text-[color:var(--ink-4)] block">{`他${upcoming.length - 2}件`}</span>
-                        )}
-                      </div>
-                    )}
                   </TD>
                   <TD>
                     <StatusTag tone={stageTone[stage] ?? "neutral"}>

@@ -165,7 +165,7 @@ export default function AdminPromoApplicationsPage() {
   return (
     <PageContainer className="max-sm:[&_.data-table-shell+div_select]:h-11 max-sm:[&_.data-table-shell+div_button]:h-11">
       <PageHeader
-        title="プロモ申込承認"
+        title="特典申請"
         description="提出された書類を確認し、プロモ申込を承認・却下します"
       />
 
