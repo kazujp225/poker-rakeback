@@ -154,13 +154,10 @@ test("日本語表示は公開本文の先頭空白や改行を変更しない",
   }
 })
 
-test("テーブルの小窓で新しいレートを作るときの文言を英語に訳す", () => {
+test("テーブルの小窓で未登録のレートを知らせる文言を英語に訳す", () => {
   const translate = compileTranslator("en", {})
-  expect(translate("新しいレートの金額（最小通貨単位）")).toBe("Amount for the new rate (minor unit)")
-  expect(translate("金額（PHP）")).toBe("Amount (PHP)")
+  expect(translate("レート「1/2 NL」は未登録です。先に「レート」タブで金額と一緒に登録してください"))
+    .toBe("The rate \"1/2 NL\" is not registered. Register it with its amount in the \"Rate\" tab first.")
   expect(translate("新しいレート「1/2 NL」の金額を入力してください")).toBe("Enter the amount for the new rate \"1/2 NL\"")
-  expect(translate("（新規 200 PHP）")).toBe("(new 200 PHP)")
   expect(translate("1/2 NL を外す")).toBe("Remove 1/2 NL")
-  expect(translate("登録済みのレート名はそのまま使えます。新しいレートは金額（最小通貨単位）も入れてください。入力中のレートは保存時にも自動で確定します"))
-    .toBe("Registered rate names can be used as they are. For a new rate, also enter its amount (minor unit). A rate being typed is confirmed automatically when you save.")
 })

@@ -22,6 +22,9 @@ test("店舗: レートを確定せずに追加しても入力中のレートで
   await blockExternalBrowserRequests(page)
   await disableDevelopmentReloads(page)
 
+  // 小窓では登録済みのレートだけを使える。先に金額つきで登録しておく。
+  await queryE2eDatabase('INSERT INTO rate_options (id,"roomId",label,"amountMinor","currencyCode") VALUES ($1,$2,$3,$4,$5)', [`qa-auto-rate-${randomUUID()}`, "qa-e2e-room", rateLabel, 200, "PHP"])
+
   await loginAsQaUser(page, e2eEmail(E2E_IDS.shopStaff[0]))
   await page.waitForURL(/\/shop\/dashboard/)
   await page.goto("/shop/tables")
@@ -38,8 +41,6 @@ test("店舗: レートを確定せずに追加しても入力中のレートで
 
   // 「レートを確定」を押さずに送信する
   await create.getByPlaceholder("例: 1/2 NL").fill(rateLabel)
-  // 新しいレートは金額も入れる（金額0のレートは作らない）。
-  await create.getByLabel("新しいレートの金額（最小通貨単位）").fill("200")
   await create.getByRole("button", { name: "追加", exact: true }).click()
   await expect(create).toHaveCount(0)
 

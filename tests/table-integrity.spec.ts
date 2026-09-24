@@ -11,6 +11,9 @@ for (const role of ["admin", "shop"] as const) {
     const playerId = `qa-seat-player-${randomUUID()}`
     const sessionId = `qa-seat-session-${randomUUID()}`
     const actorId = role === "admin" ? E2E_IDS.admin[0] : E2E_IDS.shopStaff[0]
+    // 小窓では登録済みのレートだけを使える。役割ごとに別のレート名を金額つきで登録し、最後に消す。
+    const rateLabel = `QA seat rate ${randomUUID().slice(0, 6)}`
+    await queryE2eDatabase('INSERT INTO rate_options (id,"roomId",label,"amountMinor","currencyCode") VALUES ($1,$2,$3,$4,$5)', [`qa-seat-rate-${randomUUID()}`, "qa-e2e-room", rateLabel, 200, "PHP"])
     const otherTab = await page.context().newPage()
     await blockExternalBrowserRequests(otherTab)
     await disableDevelopmentReloads(otherTab)
@@ -46,10 +49,7 @@ for (const role of ["admin", "shop"] as const) {
     const create = page.getByRole("dialog", { name: "テーブル追加" })
     await create.getByPlaceholder("例: Table 4").fill(name)
     await create.locator('input[type="number"]').fill("3")
-    // 新しいレートは金額も入れる（金額0のレートは作らない）。役割ごとに別のレート名にして毎回新規にし、最後に消す。
-    const rateLabel = `QA seat rate ${randomUUID().slice(0, 6)}`
     await create.getByPlaceholder("例: 1/2 NL").fill(rateLabel)
-    await create.getByLabel("新しいレートの金額（最小通貨単位）").fill("200")
     await create.getByRole("button", { name: "レートを確定", exact: true }).click()
     await create.getByRole("button", { name: "追加", exact: true }).click()
     await expect(create).toHaveCount(0)

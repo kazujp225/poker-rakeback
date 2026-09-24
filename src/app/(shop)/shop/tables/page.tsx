@@ -70,7 +70,7 @@ export default function ShopTablesPage() {
   const [archiveTarget, setArchiveTarget] = useState<PokerTable | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<PokerTable | null>(null);
   const [restoreTarget, setRestoreTarget] = useState<PokerTable | null>(null);
-  const [form, setForm] = useState({ name: "", seatCount: "9", rateLabels: [] as string[], rateInput: "", rateAmountInput: "", rateAmounts: {} as Record<string, number> });
+  const [form, setForm] = useState({ name: "", seatCount: "9", rateLabels: [] as string[], rateInput: "" });
 
   // レート用ステート
   const [createRateOpen, setCreateRateOpen] = useState(false);
@@ -170,20 +170,24 @@ export default function ShopTablesPage() {
     return [...rateOptions].sort((a, b) => a.sortOrder - b.sortOrder);
   }, [rateOptions]);
 
-  // 登録済みのレート名。これ以外の名前は新しいレートとして金額も入れてもらう（金額0のレートを作らない）。
+  // 登録済みのレート名。未登録の名前は「レート」タブで金額と一緒に登録してから使う（金額0のレートを作らない）。
   const knownRateLabels = useMemo(() => new Set(rateOptions.map((rate) => rate.label)), [rateOptions]);
 
   if (!isShopStaff && !isAdmin) return null;
 
   // テーブル操作関数
   function openCreate() {
-    setForm({ name: "", seatCount: "9", rateLabels: [], rateInput: "", rateAmountInput: "", rateAmounts: {} });
+    setForm({ name: "", seatCount: "9", rateLabels: [], rateInput: "" });
     setCreateOpen(true);
   }
 
   function openCreateRate() {
     setRateForm({ label: "", amountMinor: "200", currencyCode: defaultRateCurrency });
     setCreateRateOpen(true);
+  }
+
+  function warnUnknownRate(label: string) {
+    toast(`レート「${label}」は未登録です。先に「レート」タブで金額と一緒に登録してください`, "warning");
   }
 
   function addRateLabel() {
@@ -194,96 +198,48 @@ export default function ShopTablesPage() {
       return;
     }
     if (!knownRateLabels.has(label)) {
-      const amount = parseRateAmount(form.rateAmountInput);
-      if (amount === null) {
-        toast(`新しいレート「${label}」の金額を入力してください`, "warning");
-        return;
-      }
-      setForm(f => ({
-        ...f,
-        rateLabels: [...f.rateLabels, label],
-        rateAmounts: { ...f.rateAmounts, [label]: amount },
-        rateInput: "",
-        rateAmountInput: "",
-      }));
+      warnUnknownRate(label);
       return;
     }
-    setForm(f => ({ ...f, rateLabels: [...f.rateLabels, label], rateInput: "", rateAmountInput: "" }));
+    setForm(f => ({ ...f, rateLabels: [...f.rateLabels, label], rateInput: "" }));
   }
 
   // 「確定」を押し忘れた入力中のレートも、保存時に確定済みとして扱う。
-  // 新しいレートで金額が無ければ、保存せずに知らせる。
-  function collectRates(): { labels: string[]; amounts: Record<string, number> } | null {
+  // 未登録のレートなら、保存せずに知らせる。
+  function rateLabelsWithPending(): string[] | null {
     const pending = form.rateInput.trim();
-    if (!pending || form.rateLabels.includes(pending)) {
-      return { labels: form.rateLabels, amounts: form.rateAmounts };
-    }
-    if (knownRateLabels.has(pending)) {
-      return { labels: [...form.rateLabels, pending], amounts: form.rateAmounts };
-    }
-    const amount = parseRateAmount(form.rateAmountInput);
-    if (amount === null) {
-      toast(`新しいレート「${pending}」の金額を入力してください`, "warning");
+    if (!pending || form.rateLabels.includes(pending)) return form.rateLabels;
+    if (!knownRateLabels.has(pending)) {
+      warnUnknownRate(pending);
       return null;
     }
-    return { labels: [...form.rateLabels, pending], amounts: { ...form.rateAmounts, [pending]: amount } };
+    return [...form.rateLabels, pending];
   }
 
   function removeRateLabel(index: number) {
-    setForm(f => {
-      const removed = f.rateLabels[index];
-      const rateAmounts = { ...f.rateAmounts };
-      delete rateAmounts[removed];
-      return { ...f, rateLabels: f.rateLabels.filter((_, i) => i !== index), rateAmounts };
-    });
+    setForm(f => ({ ...f, rateLabels: f.rateLabels.filter((_, i) => i !== index) }));
   }
-
-  const pendingRateLabel = form.rateInput.trim();
-  const isNewPendingRate = pendingRateLabel !== "" && !knownRateLabels.has(pendingRateLabel);
 
   function renderRateField() {
     return (
       <FormRow>
         <FieldLabel required>レート（複数追加可）</FieldLabel>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex gap-2">
           <Input
             value={form.rateInput}
             onChange={(e) => setForm((f) => ({ ...f, rateInput: e.target.value }))}
             onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addRateLabel(); } }}
             placeholder="例: 1/2 NL"
-            aria-label="レート名"
-            className="min-w-0 flex-1"
+            className="flex-1"
           />
-          {isNewPendingRate && (
-            <Input
-              type="number"
-              min={1}
-              step={1}
-              inputMode="numeric"
-              value={form.rateAmountInput}
-              onChange={(e) => setForm((f) => ({ ...f, rateAmountInput: e.target.value }))}
-              onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addRateLabel(); } }}
-              placeholder={`金額（${defaultRateCurrency}）`}
-              aria-label="新しいレートの金額（最小通貨単位）"
-              className="w-36"
-            />
-          )}
           <Button type="button" variant="ghost" onClick={addRateLabel}>レートを確定</Button>
         </div>
-        <FieldHelp>
-          登録済みのレート名はそのまま使えます。新しいレートは金額（最小通貨単位）も入れてください。入力中のレートは保存時にも自動で確定します
-        </FieldHelp>
+        <FieldHelp>入力して「レートを確定」を押すと下に並びます。入力中のレートは保存時にも自動で確定します</FieldHelp>
         {form.rateLabels.length > 0 && (
           <div className="flex flex-wrap gap-1.5 mt-2">
             {form.rateLabels.map((label, i) => (
               <span key={label} className="inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[12px] font-bold" style={{ borderColor: "rgba(var(--overlay-rgb),0.15)", background: "rgba(var(--overlay-rgb),0.06)" }}>
                 {label}
-                {form.rateAmounts[label] !== undefined && (
-                  // 訳の置き換えが1つの文として当たるよう、1つの文字列で描く。
-                  <span className="font-normal opacity-70">
-                    {`（新規 ${form.rateAmounts[label].toLocaleString()} ${defaultRateCurrency}）`}
-                  </span>
-                )}
                 <button type="button" onClick={() => removeRateLabel(i)} aria-label={`${label} を外す`} className="ml-0.5 text-[14px] opacity-50 hover:opacity-100">×</button>
               </span>
             ))}
@@ -304,9 +260,9 @@ export default function ShopTablesPage() {
       toast(SEAT_COUNT_ERROR, "warning");
       return;
     }
-    const rates = collectRates();
-    if (!rates) return;
-    if (rates.labels.length === 0) {
+    const rateLabels = rateLabelsWithPending();
+    if (!rateLabels) return;
+    if (rateLabels.length === 0) {
       toast("レートを入力してください", "warning");
       return;
     }
@@ -316,8 +272,7 @@ export default function ShopTablesPage() {
       name,
       seatCount,
       sortOrder: maxOrder + 1,
-      rateLabels: rates.labels,
-      rateAmounts: rates.amounts,
+      rateLabels,
       currencyCode: defaultRateCurrency,
     });
     if (result.success) {
@@ -332,7 +287,7 @@ export default function ShopTablesPage() {
   function openEdit(t: PokerTable) {
     setEditTarget(t);
     const existingLabels = (t as any).rateOptions?.map((r: RateOption) => r.label) ?? (t.rateOption ? [t.rateOption.label] : []);
-    setForm({ name: t.name, seatCount: String(t.seatCount), rateLabels: existingLabels, rateInput: "", rateAmountInput: "", rateAmounts: {} });
+    setForm({ name: t.name, seatCount: String(t.seatCount), rateLabels: existingLabels, rateInput: "" });
   }
 
   async function submitEdit() {
@@ -347,17 +302,16 @@ export default function ShopTablesPage() {
       toast(SEAT_COUNT_ERROR, "warning");
       return;
     }
-    const rates = collectRates();
-    if (!rates) return;
-    if (rates.labels.length === 0) {
+    const rateLabels = rateLabelsWithPending();
+    if (!rateLabels) return;
+    if (rateLabels.length === 0) {
       toast("レートを入力してください", "warning");
       return;
     }
     const result = await updateTableWithRateLabel(editTarget.id, roomId, {
       name,
       seatCount,
-      rateLabels: rates.labels,
-      rateAmounts: rates.amounts,
+      rateLabels,
       currencyCode: defaultRateCurrency,
     });
     if (result.success) {
