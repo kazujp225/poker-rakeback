@@ -28,8 +28,6 @@ import {
 import {
   isRateCurrencyCode,
   RATE_CURRENCIES,
-  rateCurrencyLabel,
-  rateStakePresets,
   type RateCurrencyCode,
 } from "@/lib/constants/rate-currencies";
 
@@ -248,70 +246,6 @@ export default function ShopTablesPage() {
           </div>
         )}
       </FormRow>
-    );
-  }
-
-  // レート追加・編集の小窓の中身。通貨を先に選び、その通貨でよく使うレートはボタンで選べる。
-  function renderRateFormFields() {
-    const presets = rateStakePresets(rateForm.currencyCode);
-    return (
-      <>
-        <FormRow>
-          <FieldLabel required>通貨</FieldLabel>
-          <Select
-            aria-label="通貨"
-            value={rateForm.currencyCode}
-            onChange={(e) => {
-              const currencyCode = e.target.value;
-              if (isRateCurrencyCode(currencyCode)) {
-                setRateForm((current) => ({ ...current, currencyCode }));
-              }
-            }}
-          >
-            {RATE_CURRENCIES.map((currency) => (
-              <option key={currency.code} value={currency.code}>
-                {rateCurrencyLabel(currency.code)}
-              </option>
-            ))}
-          </Select>
-        </FormRow>
-        <FormRow>
-          <FieldLabel required>レート表示名</FieldLabel>
-          <Input
-            value={rateForm.label}
-            onChange={(e) => setRateForm((rf) => ({ ...rf, label: e.target.value }))}
-            placeholder={presets.length >= 2 ? `例: ${presets[0]}, ${presets[1]}` : "例: 1/2, 2/5"}
-          />
-          {presets.length > 0 && (
-            <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label={`${rateCurrencyLabel(rateForm.currencyCode)}のレート`}>
-              {presets.map((stake) => (
-                <Button
-                  key={stake}
-                  type="button"
-                  size="sm"
-                  variant={rateForm.label === stake ? "primary" : "secondary"}
-                  aria-pressed={rateForm.label === stake}
-                  onClick={() => setRateForm((rf) => ({ ...rf, label: stake }))}
-                >
-                  {stake}
-                </Button>
-              ))}
-            </div>
-          )}
-          <FieldHelp>ボタンで選ぶか、レート名を入力してください</FieldHelp>
-        </FormRow>
-        <FormRow>
-          <FieldLabel required>{`金額（最小通貨単位・${rateForm.currencyCode}）`}</FieldLabel>
-          <Input
-            type="number"
-            min={1}
-            step={1}
-            inputMode="numeric"
-            value={rateForm.amountMinor}
-            onChange={(e) => setRateForm((rf) => ({ ...rf, amountMinor: e.target.value }))}
-          />
-        </FormRow>
-      </>
     );
   }
 
@@ -664,7 +598,7 @@ export default function ShopTablesPage() {
                 <TD className="tabular-nums">{r.sortOrder}</TD>
                 <TD className="font-bold text-[color:var(--ink-1)]">{r.label}</TD>
                 <TD className="tabular-nums">{r.amountMinor}</TD>
-                <TD>{rateCurrencyLabel(r.currencyCode)}</TD>
+                <TD>{r.currencyCode}</TD>
                 <TD>
                   {r.status === "active" ? (
                     <StatusTag tone="success">有効</StatusTag>
@@ -770,7 +704,44 @@ export default function ShopTablesPage() {
           </>
         }
       >
-        {renderRateFormFields()}
+        <FormRow>
+          <FieldLabel required>レート表示名</FieldLabel>
+          <Input
+            value={rateForm.label}
+            onChange={(e) => setRateForm((rf) => ({ ...rf, label: e.target.value }))}
+            placeholder="例: 1/2 PHP, 2/5 PHP"
+          />
+        </FormRow>
+        <FormRow>
+          <FieldLabel required>最小通貨単位（金額）</FieldLabel>
+          <Input
+            type="number"
+            min={1}
+            step={1}
+            inputMode="numeric"
+            value={rateForm.amountMinor}
+            onChange={(e) => setRateForm((rf) => ({ ...rf, amountMinor: e.target.value }))}
+          />
+        </FormRow>
+        <FormRow>
+          <FieldLabel required>通貨コード</FieldLabel>
+          <Select
+            aria-label="通貨コード"
+            value={rateForm.currencyCode}
+            onChange={(e) => {
+              const currencyCode = e.target.value;
+              if (isRateCurrencyCode(currencyCode)) {
+                setRateForm((current) => ({ ...current, currencyCode }));
+              }
+            }}
+          >
+            {RATE_CURRENCIES.map((currency) => (
+              <option key={currency.code} value={currency.code}>
+                {currency.countryName}（{currency.code}）
+              </option>
+            ))}
+          </Select>
+        </FormRow>
       </Modal>
 
       {/* レート編集モーダル */}
@@ -785,7 +756,44 @@ export default function ShopTablesPage() {
           </>
         }
       >
-        {renderRateFormFields()}
+        <FormRow>
+          <FieldLabel required>レート表示名</FieldLabel>
+          <Input
+            value={rateForm.label}
+            onChange={(e) => setRateForm((rf) => ({ ...rf, label: e.target.value }))}
+            placeholder="例: 1/2 PHP, 2/5 PHP"
+          />
+        </FormRow>
+        <FormRow>
+          <FieldLabel required>最小通貨単位（金額）</FieldLabel>
+          <Input
+            type="number"
+            min={1}
+            step={1}
+            inputMode="numeric"
+            value={rateForm.amountMinor}
+            onChange={(e) => setRateForm((rf) => ({ ...rf, amountMinor: e.target.value }))}
+          />
+        </FormRow>
+        <FormRow>
+          <FieldLabel required>通貨コード</FieldLabel>
+          <Select
+            aria-label="通貨コード"
+            value={rateForm.currencyCode}
+            onChange={(e) => {
+              const currencyCode = e.target.value;
+              if (isRateCurrencyCode(currencyCode)) {
+                setRateForm((current) => ({ ...current, currencyCode }));
+              }
+            }}
+          >
+            {RATE_CURRENCIES.map((currency) => (
+              <option key={currency.code} value={currency.code}>
+                {currency.countryName}（{currency.code}）
+              </option>
+            ))}
+          </Select>
+        </FormRow>
       </Modal>
 
       {/* アーカイブ確認モーダル */}
