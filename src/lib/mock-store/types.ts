@@ -58,7 +58,7 @@ export type Player = {
   registrationStage: RegistrationStage;
   lastActiveAt?: string;
   createdAt: string;
-  favoriteBuyinRanges?: string[]; // よく遊ぶレート（例: PHP 25/50）
+  favoriteBuyinRanges?: string[]; // よく参加する参加費
   frequentRegions?: string[];     // よく行く地域
   onboardingCompleted?: boolean;  // チュートリアル・アンケート完了フラグ
 };

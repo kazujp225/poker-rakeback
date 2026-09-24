@@ -8,12 +8,12 @@ import { useMockStore } from "@/lib/mock-store/provider";
 import { submitPlayerSurvey } from "@/lib/actions/players";
 import { signupReturnPath } from "@/lib/auth/safe-callback-url";
 
-// よく遊ぶポーカーのレート（ブラインド）。通貨ごとに専用のレートを出す。
-// 保存する値は「PHP 25/50」のように通貨コードつきにし、店舗・管理画面でも通貨が分かるようにする。
-const STAKE_OPTIONS = [
-  { currencyLabel: "フィリピンペソ（PHP）", code: "PHP", stakes: ["25/50", "50/100", "100/200", "200/400", "500/1,000"] },
-  { currencyLabel: "台湾ドル（TWD）", code: "TWD", stakes: ["50/100", "100/200", "200/400", "500/1,000", "1,000/2,000"] },
-] as const;
+const BUYIN_OPTIONS = [
+  "30,000 未満",
+  "30,000 - 70,000",
+  "70,000 - 100,000",
+  "100,000 以上",
+];
 
 const REGION_OPTIONS = [
   "ソウル",
@@ -727,7 +727,7 @@ export function OnboardingFlow() {
   const router = useRouter();
   const { state, setState } = useMockStore();
   const [step, setStep] = useState<number>(1);
-  const [selectedBuyins, setSelectedBuyins] = useState<string[]>([]);
+  const [selectedBuyins, setSelectedBuyins] = useState<string[]>(["30,000 - 70,000"]);
   const [selectedRegions, setSelectedRegions] = useState<string[]>(["ソウル", "マカオ"]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -948,38 +948,30 @@ export function OnboardingFlow() {
               </p>
             </div>
 
-            {/* Q1: よく遊ぶレート（通貨ごと） */}
+            {/* Q1: よく参加する参加費 */}
             <div className="space-y-3">
               <label className="text-xs font-black text-[#D1D5DB] block">
-                よく遊ぶレート（ペソ / 台湾ドル）
+                よく参加する参加費（NT$ / 円）
               </label>
-              {STAKE_OPTIONS.map((currency) => (
-                <div key={currency.code} className="space-y-2">
-                  <p className="text-[11px] font-bold text-[#9CA3AF]">{currency.currencyLabel}</p>
-                  <div className="grid grid-cols-3 gap-2">
-                    {currency.stakes.map((stake) => {
-                      const value = `${currency.code} ${stake}`;
-                      const isSelected = selectedBuyins.includes(value);
-                      return (
-                        <button
-                          key={value}
-                          type="button"
-                          aria-pressed={isSelected}
-                          aria-label={value}
-                          onClick={() => toggleBuyin(value)}
-                          className={`rounded-full border px-3 py-3 text-xs font-bold transition-all text-center tabular-nums ${
-                            isSelected
-                              ? "border-yellow-400 bg-yellow-400/20 text-yellow-300 shadow-md shadow-yellow-400/10"
-                              : "border-white/10 bg-white/5 text-[#9CA3AF] hover:border-white/20 hover:text-white"
-                          }`}
-                        >
-                          {stake}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              ))}
+              <div className="grid grid-cols-2 gap-2">
+                {BUYIN_OPTIONS.map((opt) => {
+                  const isSelected = selectedBuyins.includes(opt);
+                  return (
+                    <button
+                      key={opt}
+                      type="button"
+                      onClick={() => toggleBuyin(opt)}
+                      className={`rounded-full border px-4 py-3 text-xs font-bold transition-all text-center ${
+                        isSelected
+                          ? "border-yellow-400 bg-yellow-400/20 text-yellow-300 shadow-md shadow-yellow-400/10"
+                          : "border-white/10 bg-white/5 text-[#9CA3AF] hover:border-white/20 hover:text-white"
+                      }`}
+                    >
+                      {opt}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
             {/* Q2: よく行く地域 */}

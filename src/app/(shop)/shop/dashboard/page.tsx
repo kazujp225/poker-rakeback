@@ -616,7 +616,7 @@ export default function ShopDashboardPage() {
               </div>
               <div className="space-y-1.5 text-[11px]">
                 <div className="flex justify-between items-center gap-2">
-                  <span className="text-[color:var(--ink-3)] shrink-0">よく遊ぶレート:</span>
+                  <span className="text-[color:var(--ink-3)] shrink-0">よく参加するバイイン:</span>
                   {picked.session.favoriteBuyinRanges.length > 0 ? (
                     <span className="font-bold text-[color:var(--accent-ink)] bg-yellow-500/10 px-2 py-0.5 rounded text-right">
                       {picked.session.favoriteBuyinRanges.join(", ")}

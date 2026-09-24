@@ -527,7 +527,7 @@ export default function AdminPlayerDetailPage({
             <dt className="text-[11px] font-black text-[color:var(--accent-ink)] mb-2">📋 初期アンケート結果（プレイ傾向・好み）</dt>
             <dd className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
               <div className="bg-[color:rgba(var(--overlay-rgb),0.05)] p-3 rounded-xl border border-[color:rgba(var(--overlay-rgb),0.1)]">
-                <span className="text-[color:var(--ink-3)] block font-bold mb-1.5">よく遊ぶレート</span>
+                <span className="text-[color:var(--ink-3)] block font-bold mb-1.5">よく参加するバイイン帯</span>
                 <div className="flex flex-wrap gap-1.5">
                   {surveyBuyinRanges.length === 0 ? (
                     <span className="text-[11px] text-[color:var(--ink-3)]">未回答</span>
