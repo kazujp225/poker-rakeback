@@ -300,21 +300,38 @@ describe("updateTableWithRateLabel room scope", () => {
     })
   })
 
-  test("金額の無い新しいレートは作らず、何も書き込まずにエラーを返す", async () => {
+  test("金額の指定が無い新しいレートは、レート名の「/」の右側の数字を金額にして作る", async () => {
     dbMock.rateOption.findFirst
       .mockResolvedValueOnce({ id: "rate-existing" })
       .mockResolvedValueOnce(null)
 
     await expect(
       updateTableWithRateLabel("table-own", "room-a", updateInput),
-    ).resolves.toEqual({ success: false, error: "新しいレート「200/400」の金額を入力してください" })
+    ).resolves.toEqual({ success: true, data: undefined })
+    expect(dbMock.rateOption.create).toHaveBeenCalledWith({
+      data: {
+        roomId: "room-a",
+        label: "200/400",
+        amountMinor: 400,
+        currencyCode: "PHP",
+        sortOrder: 1,
+      },
+      select: { id: true },
+    })
+  })
+
+  test("金額を決められない新しいレートは作らず、何も書き込まずにエラーを返す", async () => {
+    dbMock.rateOption.findFirst.mockResolvedValue(null)
+
+    await expect(
+      updateTableWithRateLabel("table-own", "room-a", { ...updateInput, rateLabels: ["100/200", "NL Hold'em"] }),
+    ).resolves.toEqual({ success: false, error: "レート「NL Hold'em」は「25/50」のように数字で入力してください" })
     expect(dbMock.rateOption.create).not.toHaveBeenCalled()
     expect(dbMock.pokerTable.update).not.toHaveBeenCalled()
 
-    dbMock.rateOption.findFirst.mockReset().mockResolvedValue(null)
-    await expect(createTableWithRateLabel(createInput)).resolves.toEqual({
+    await expect(createTableWithRateLabel({ ...createInput, rateLabels: ["High Stakes"] })).resolves.toEqual({
       success: false,
-      error: "新しいレート「100/200」の金額を入力してください",
+      error: "レート「High Stakes」は「25/50」のように数字で入力してください",
     })
     expect(dbMock.rateOption.create).not.toHaveBeenCalled()
     expect(dbMock.pokerTable.create).not.toHaveBeenCalled()

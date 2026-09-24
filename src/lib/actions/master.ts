@@ -1,6 +1,7 @@
 "use server"
 
 import { z } from "zod"
+import { amountFromRateLabel } from "@/lib/tables/rate-label-amount"
 import type { Prisma } from "@/generated/prisma/client"
 import { AppError, userFacingMessage } from "@/lib/errors"
 import { lockRoomSeating } from "@/lib/sessions/seating-lock"
@@ -197,7 +198,8 @@ type RateLookupClient = Pick<Prisma.TransactionClient, "rateOption">
 /**
  * レート名から、テーブルに付けるレートを解決する。
  * 登録済みのレートはそのまま使い、無いレートは金額つきで作る。
- * 金額の無い新しいレートがあれば、何も書き込まずにエラーを返す（金額0のレートを作らない）。
+ * 金額の指定が無ければ、レート名の「/」の右側の数字（25/50 なら 50）を金額にする。
+ * 金額を決められない新しいレートがあれば、何も書き込まずにエラーを返す（金額0のレートを作らない）。
  */
 async function resolveTableRates(
   client: RateLookupClient,
@@ -214,9 +216,14 @@ async function resolveTableRates(
     })
     found.push({ label, id: rate?.id ?? null })
   }
-  const missingAmount = found.find((rate) => rate.id === null && !amounts?.[rate.label])
-  if (missingAmount) {
-    return { ok: false, error: `新しいレート「${missingAmount.label}」の金額を入力してください` }
+  const newAmounts: Record<string, number> = {}
+  for (const rate of found) {
+    if (rate.id) continue
+    const amount = amounts?.[rate.label] ?? amountFromRateLabel(rate.label)
+    if (!amount) {
+      return { ok: false, error: `レート「${rate.label}」は「25/50」のように数字で入力してください` }
+    }
+    newAmounts[rate.label] = amount
   }
 
   const rateIds: string[] = []
@@ -230,7 +237,7 @@ async function resolveTableRates(
       data: {
         roomId,
         label: rate.label,
-        amountMinor: amounts![rate.label],
+        amountMinor: newAmounts[rate.label],
         currencyCode: currencyCode ?? "PHP",
         sortOrder: maxOrder,
       },

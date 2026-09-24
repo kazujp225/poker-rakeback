@@ -154,10 +154,10 @@ test("日本語表示は公開本文の先頭空白や改行を変更しない",
   }
 })
 
-test("テーブルの小窓で未登録のレートを知らせる文言を英語に訳す", () => {
+test("テーブルの小窓でレートの書き方を知らせる文言を英語に訳す", () => {
   const translate = compileTranslator("en", {})
-  expect(translate("レート「1/2 NL」は未登録です。先に「レート」タブで金額と一緒に登録してください"))
-    .toBe("The rate \"1/2 NL\" is not registered. Register it with its amount in the \"Rate\" tab first.")
+  expect(translate("レート「High Stakes」は「25/50」のように数字で入力してください"))
+    .toBe("Enter the rate \"High Stakes\" as numbers, like \"25/50\"")
   expect(translate("新しいレート「1/2 NL」の金額を入力してください")).toBe("Enter the amount for the new rate \"1/2 NL\"")
   expect(translate("1/2 NL を外す")).toBe("Remove 1/2 NL")
 })

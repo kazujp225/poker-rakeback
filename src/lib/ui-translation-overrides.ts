@@ -1765,7 +1765,7 @@ export const UI_TRANSLATION_OVERRIDES: readonly UiTranslationEntry[] = [
   entry("追加できる席数は最大20席です", "A table can have at most 20 seats", "最多可添加至20个座位", "最多可新增至20個座位", "좌석은 최대 20석까지 추가할 수 있습니다"),
   entry("席の追加に失敗しました", "Failed to add a seat", "添加座位失败", "新增座位失敗", "좌석 추가에 실패했습니다"),
   entry("新しいレート「{value}」の金額を入力してください", "Enter the amount for the new rate \"{value}\"", "请输入新费率「{value}」的金额", "請輸入新費率「{value}」的金額", "새 레이트 「{value}」의 금액을 입력해 주세요"),
-  entry("レート「{value}」は未登録です。先に「レート」タブで金額と一緒に登録してください", "The rate \"{value}\" is not registered. Register it with its amount in the \"Rate\" tab first.", "盲注级别「{value}」尚未登记。请先在“盲注级别”标签中连同金额一起登记。", "盲注級別「{value}」尚未登記。請先在「盲注級別」分頁中連同金額一起登記。", "블라인드 레벨 「{value}」은(는) 등록되지 않았습니다. 먼저 「블라인드 레벨」 탭에서 금액과 함께 등록해 주세요."),
+  entry("レート「{value}」は「25/50」のように数字で入力してください", "Enter the rate \"{value}\" as numbers, like \"25/50\"", "请像「25/50」这样用数字输入盲注级别「{value}」", "請像「25/50」這樣用數字輸入盲注級別「{value}」", "블라인드 레벨 「{value}」은(는) 「25/50」처럼 숫자로 입력해 주세요"),
   entry("{value} を外す", "Remove {value}", "移除 {value}", "移除 {value}", "{value} 제거"),
   entry("現在の稼働ポイントの計算には、この換算レートは使われていません。", "These exchange rates are not currently used to calculate session points.", "当前的活动积分计算不使用此换算汇率。", "目前的活動積分計算不使用此換算匯率。", "현재 세션 포인트 계산에는 이 환산 환율이 사용되지 않습니다."),
   entry("稼働で付くポイントは、会員限定特典ごとの付与方式（コンテンツ管理で設定）で決まります。", "Session points are determined by each member benefit's award method (set in Content Management).", "活动积分由各会员限定优惠活动的发放方式决定（在内容管理中设置）。", "活動積分由各會員限定優惠活動的發放方式決定（在內容管理中設定）。", "세션 포인트는 회원 전용 혜택별 지급 방식(콘텐츠 관리에서 설정)에 따라 결정됩니다."),

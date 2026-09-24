@@ -45,11 +45,16 @@ test("管理者がその他から店舗別テーブル・レートマスタを�
   await expect(rateInput).toHaveValue("");
   await expect(tableDialog.locator("span", { hasText: "1/2 NL" })).toBeVisible();
 
-  // 未登録のレートは確定せず、「レート」タブでの登録を促す（金額0のレートを作らない）。
-  const newLabel = `QA ${Date.now().toString(36)}`;
+  // 未登録のレートも 25/50 の形なら、そのまま書いて確定できる（金額は「/」の右側の数字で自動で作る）。
+  const newLabel = `${Date.now() % 1000 + 1}/${(Date.now() % 1000 + 1) * 2}`;
   await rateInput.fill(newLabel);
   await confirmRate.click();
-  await expect(rateInput).toHaveValue(newLabel);
-  await expect(tableDialog.locator("span", { hasText: newLabel })).toHaveCount(0);
-  await expect(page.getByText(`レート「${newLabel}」は未登録です。先に「レート」タブで金額と一緒に登録してください`)).toBeVisible();
+  await expect(rateInput).toHaveValue("");
+  await expect(tableDialog.locator("span", { hasText: newLabel })).toBeVisible();
+
+  // 数字が読めない名前は確定せず、書き方を知らせる（金額0のレートを作らない）。
+  await rateInput.fill("High Stakes");
+  await confirmRate.click();
+  await expect(rateInput).toHaveValue("High Stakes");
+  await expect(page.getByText("レート「High Stakes」は「25/50」のように数字で入力してください")).toBeVisible();
 });

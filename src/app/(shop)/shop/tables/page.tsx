@@ -11,6 +11,7 @@ import { ConfirmModal, Modal } from "@/components/ui/modal";
 import { FieldHelp, FieldLabel, FormRow, Input, Select } from "@/components/ui/input";
 import { toast } from "@/components/ui/toaster";
 import { cn } from "@/lib/cn";
+import { amountFromRateLabel } from "@/lib/tables/rate-label-amount";
 import type { RateOption } from "@/generated/prisma/client";
 import {
   getRooms,
@@ -170,7 +171,7 @@ export default function ShopTablesPage() {
     return [...rateOptions].sort((a, b) => a.sortOrder - b.sortOrder);
   }, [rateOptions]);
 
-  // 登録済みのレート名。未登録の名前は「レート」タブで金額と一緒に登録してから使う（金額0のレートを作らない）。
+  // 登録済みのレート名。未登録の名前は、保存時に「/」の右側の数字を金額にして自動で作る。
   const knownRateLabels = useMemo(() => new Set(rateOptions.map((rate) => rate.label)), [rateOptions]);
 
   if (!isShopStaff && !isAdmin) return null;
@@ -186,8 +187,11 @@ export default function ShopTablesPage() {
     setCreateRateOpen(true);
   }
 
-  function warnUnknownRate(label: string) {
-    toast(`レート「${label}」は未登録です。先に「レート」タブで金額と一緒に登録してください`, "warning");
+  // 新しいレートは 25/50 の形で書いてもらう。金額を決められない名前で金額0のレートを作らない。
+  function isUsableRateLabel(label: string) {
+    if (knownRateLabels.has(label) || amountFromRateLabel(label) !== null) return true;
+    toast(`レート「${label}」は「25/50」のように数字で入力してください`, "warning");
+    return false;
   }
 
   function addRateLabel() {
@@ -197,22 +201,16 @@ export default function ShopTablesPage() {
       toast("同じレートが既に追加されています", "warning");
       return;
     }
-    if (!knownRateLabels.has(label)) {
-      warnUnknownRate(label);
-      return;
-    }
+    if (!isUsableRateLabel(label)) return;
     setForm(f => ({ ...f, rateLabels: [...f.rateLabels, label], rateInput: "" }));
   }
 
   // 「確定」を押し忘れた入力中のレートも、保存時に確定済みとして扱う。
-  // 未登録のレートなら、保存せずに知らせる。
+  // 金額を決められないレート名なら、保存せずに知らせる。
   function rateLabelsWithPending(): string[] | null {
     const pending = form.rateInput.trim();
     if (!pending || form.rateLabels.includes(pending)) return form.rateLabels;
-    if (!knownRateLabels.has(pending)) {
-      warnUnknownRate(pending);
-      return null;
-    }
+    if (!isUsableRateLabel(pending)) return null;
     return [...form.rateLabels, pending];
   }
 
