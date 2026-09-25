@@ -22,7 +22,6 @@ import {
   archiveTable,
   deleteTable,
   getRateOptions,
-  createRateOption,
   updateRateOption,
   archiveRateOption,
 } from "@/lib/actions/master";
@@ -74,7 +73,6 @@ export default function ShopTablesPage() {
   const [form, setForm] = useState({ name: "", seatCount: "9", rateLabels: [] as string[], rateInput: "" });
 
   // レート用ステート
-  const [createRateOpen, setCreateRateOpen] = useState(false);
   const [editRateTarget, setEditRateTarget] = useState<RateOption | null>(null);
   const [archiveRateTarget, setArchiveRateTarget] = useState<RateOption | null>(null);
   const [rateForm, setRateForm] = useState({
@@ -180,11 +178,6 @@ export default function ShopTablesPage() {
   function openCreate() {
     setForm({ name: "", seatCount: "9", rateLabels: [], rateInput: "" });
     setCreateOpen(true);
-  }
-
-  function openCreateRate() {
-    setRateForm({ label: "", amountMinor: "200", currencyCode: defaultRateCurrency });
-    setCreateRateOpen(true);
   }
 
   // 新しいレートは 25/50 の形で書いてもらう。金額を決められない名前で金額0のレートを作らない。
@@ -360,34 +353,6 @@ export default function ShopTablesPage() {
   }
 
   // レート操作関数
-  async function submitCreateRate() {
-    const label = rateForm.label.trim();
-    if (!label) {
-      toast("レート名を入力してください", "warning");
-      return;
-    }
-    const amountMinor = parseRateAmount(rateForm.amountMinor);
-    if (amountMinor === null) {
-      toast(RATE_AMOUNT_ERROR, "warning");
-      return;
-    }
-    const maxOrder = rateOptions.reduce((m, r) => Math.max(m, r.sortOrder), 0);
-    const result = await createRateOption({
-      roomId,
-      label,
-      amountMinor,
-      currencyCode: rateForm.currencyCode,
-      sortOrder: maxOrder + 1,
-    });
-    if (result.success) {
-      toast("レートを追加しました", "success");
-      setCreateRateOpen(false);
-      await loadData();
-    } else {
-      toast(result.error || "レート追加に失敗しました", "danger");
-    }
-  }
-
   async function submitArchiveRate() {
     if (!archiveRateTarget) return;
     const result = await archiveRateOption(archiveRateTarget.id, roomId);
@@ -445,11 +410,7 @@ export default function ShopTablesPage() {
             <Button size="sm" onClick={openCreate} disabled={!roomId}>
               ＋ テーブル追加
             </Button>
-          ) : (
-            <Button size="sm" onClick={openCreateRate} disabled={!roomId}>
-              ＋ レート追加
-            </Button>
-          )
+          ) : undefined
         }
       />
 
@@ -483,7 +444,6 @@ export default function ShopTablesPage() {
                 setEditTarget(null);
                 setArchiveTarget(null);
                 setRestoreTarget(null);
-                setCreateRateOpen(false);
                 setEditRateTarget(null);
                 setArchiveRateTarget(null);
               }}
@@ -688,58 +648,6 @@ export default function ShopTablesPage() {
           />
         </FormRow>
         {renderRateField()}
-      </Modal>
-
-      {/* レート追加モーダル */}
-      <Modal
-        open={createRateOpen}
-        onClose={() => setCreateRateOpen(false)}
-        title="レート追加"
-        footer={
-          <>
-            <Button variant="ghost" onClick={() => setCreateRateOpen(false)}>キャンセル</Button>
-            <Button onClick={submitCreateRate}>追加</Button>
-          </>
-        }
-      >
-        <FormRow>
-          <FieldLabel required>レート表示名</FieldLabel>
-          <Input
-            value={rateForm.label}
-            onChange={(e) => setRateForm((rf) => ({ ...rf, label: e.target.value }))}
-            placeholder="例: 1/2 PHP, 2/5 PHP"
-          />
-        </FormRow>
-        <FormRow>
-          <FieldLabel required>最小通貨単位（金額）</FieldLabel>
-          <Input
-            type="number"
-            min={1}
-            step={1}
-            inputMode="numeric"
-            value={rateForm.amountMinor}
-            onChange={(e) => setRateForm((rf) => ({ ...rf, amountMinor: e.target.value }))}
-          />
-        </FormRow>
-        <FormRow>
-          <FieldLabel required>通貨コード</FieldLabel>
-          <Select
-            aria-label="通貨コード"
-            value={rateForm.currencyCode}
-            onChange={(e) => {
-              const currencyCode = e.target.value;
-              if (isRateCurrencyCode(currencyCode)) {
-                setRateForm((current) => ({ ...current, currencyCode }));
-              }
-            }}
-          >
-            {RATE_CURRENCIES.map((currency) => (
-              <option key={currency.code} value={currency.code}>
-                {currency.countryName}（{currency.code}）
-              </option>
-            ))}
-          </Select>
-        </FormRow>
       </Modal>
 
       {/* レート編集モーダル */}
