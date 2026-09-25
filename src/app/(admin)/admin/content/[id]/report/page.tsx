@@ -38,6 +38,9 @@ export default function PromoReportPage({ params }: { params: Promise<{ id: stri
   const [selectedRoomName, setSelectedRoomName] = useState<string>("all");
   const [selectedMonth, setSelectedMonth] = useState<string>("all");
   const [selectedDay, setSelectedDay] = useState<string>("all");
+  // ダウンロード範囲（月単位）。"all" は端を指定しない。
+  const [downloadFrom, setDownloadFrom] = useState<string>("all");
+  const [downloadTo, setDownloadTo] = useState<string>("all");
   const [sortBy, setSortBy] = useState<"room" | "date" | "name" | "playTime">("room");
   const [loading, setLoading] = useState(true);
 
@@ -127,6 +130,35 @@ export default function PromoReportPage({ params }: { params: Promise<{ id: stri
         acc[r.name] = { name: r.name, hours: cur.hours + r.playTime, reward: cur.reward + r.reward };
         return acc;
       }, {})).sort((a, b) => b.hours - a.hours);
+  const handleDownload = () => {
+    const rows = promoRecords
+      .filter((r) => selectedRoomName === "all" || r.roomName === selectedRoomName)
+      .filter((r) => (downloadFrom === "all" || r.month >= downloadFrom) && (downloadTo === "all" || r.month <= downloadTo))
+      .slice()
+      .sort((a, b) => a.month.localeCompare(b.month) || a.date.localeCompare(b.date) || a.startTime.localeCompare(b.startTime));
+    if (rows.length === 0) {
+      toast("指定した範囲にデータがありません", "warning");
+      return;
+    }
+    const escape = (v: string | number) => {
+      const t = String(v);
+      return /[",\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
+    };
+    const lines = [
+      ["年月", "日付", "名前", "開始時間", "終了時間", "プレイ時間(切捨て)", "報酬", "店舗", "備考"],
+      ...rows.map((r) => [r.month, r.date, r.name, r.startTime, r.endTime, Math.floor(r.playTime), r.reward, r.roomName, r.note ?? ""]),
+    ].map((row) => row.map(escape).join(","));
+    // Excel で文字化けしないよう BOM を付ける。
+    const blob = new Blob(["\uFEFF" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    const range = downloadFrom === "all" && downloadTo === "all" ? "全期間" : `${downloadFrom === "all" ? "" : downloadFrom}〜${downloadTo === "all" ? "" : downloadTo}`;
+    a.download = `${promo.title}_${range}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   // アーカイブされた国・店舗の履歴も引き続き絞り込めるようにする。
   const roomNames = [...new Set([...rooms.map((room) => room.name), ...records.map((record) => record.roomName)])]
     .sort((a, b) => a.localeCompare(b, "ja"));
@@ -409,6 +441,34 @@ export default function PromoReportPage({ params }: { params: Promise<{ id: stri
               <option key={d} value={d}>{d}</option>
             ))}
           </Select>
+        </div>
+
+        <div className="flex w-full flex-wrap items-end gap-2">
+          <div className="w-full sm:w-40">
+            <label htmlFor="download-from" className="block text-[11px] font-bold text-[color:var(--ink-3)] mb-1 uppercase tracking-wider">
+              ダウンロード 開始月
+            </label>
+            <Select id="download-from" value={downloadFrom} onChange={(e) => setDownloadFrom(e.target.value)}>
+              <option value="all">最初から</option>
+              {[...months].reverse().map((m) => (
+                <option key={m} value={m}>{m.replace("-", "年")}月</option>
+              ))}
+            </Select>
+          </div>
+          <div className="w-full sm:w-40">
+            <label htmlFor="download-to" className="block text-[11px] font-bold text-[color:var(--ink-3)] mb-1 uppercase tracking-wider">
+              終了月
+            </label>
+            <Select id="download-to" value={downloadTo} onChange={(e) => setDownloadTo(e.target.value)}>
+              <option value="all">最後まで</option>
+              {[...months].reverse().map((m) => (
+                <option key={m} value={m}>{m.replace("-", "年")}月</option>
+              ))}
+            </Select>
+          </div>
+          <Button size="sm" variant="secondary" onClick={handleDownload}>
+            CSVダウンロード
+          </Button>
         </div>
 
         <div className="w-full sm:w-64">
