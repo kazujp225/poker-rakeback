@@ -112,6 +112,17 @@ export async function reactivateStaff(id: string): Promise<ActionResult> {
   }
 }
 
+export async function deleteStaff(id: string): Promise<ActionResult> {
+  await requireAdmin()
+  try {
+    const deleted = await db.shopStaff.deleteMany({ where: { id } })
+    if (deleted.count !== 1) return { success: false, error: "対象のアカウントが見つかりません" }
+    return { success: true, data: undefined }
+  } catch {
+    return { success: false, error: "アカウントの削除に失敗しました" }
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Reset Password
 // ---------------------------------------------------------------------------

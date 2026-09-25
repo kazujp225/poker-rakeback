@@ -11,6 +11,7 @@ import { Alert } from "@/components/ui/alert";
 import { DataTable, EmptyRow, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import {
   createShopStaff,
+  deleteStaff,
   getShopStaffs,
   reactivateStaff,
   resetStaffPassword,
@@ -61,6 +62,7 @@ export default function AdminShopStaffsPage() {
   } | null>(null);
   const [busyStaffId, setBusyStaffId] = useState<string | null>(null);
   const [resetTarget, setResetTarget] = useState<StaffRow | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<StaffRow | null>(null);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -154,6 +156,23 @@ export default function AdminShopStaffsPage() {
         return;
       }
       toast(staff.status === "active" ? "アカウントを停止しました" : "アカウントを再開しました", "success");
+      await loader.load(true).catch(() => undefined);
+    } finally {
+      if (mountedRef.current) setBusyStaffId(null);
+    }
+  }
+
+  async function handleDelete(staff: StaffRow) {
+    setBusyStaffId(staff.id);
+    try {
+      const result = await deleteStaff(staff.id);
+      if (!mountedRef.current) return;
+      if (!result.success) {
+        toast(result.error, "danger");
+        return;
+      }
+      setDeleteTarget(null);
+      toast("アカウントを削除しました", "success");
       await loader.load(true).catch(() => undefined);
     } finally {
       if (mountedRef.current) setBusyStaffId(null);
@@ -282,12 +301,44 @@ export default function AdminShopStaffsPage() {
                   >
                     {s.status === "active" ? "停止" : "再開"}
                   </Button>
+                  <Button
+                    size="sm"
+                    variant="danger"
+                    disabled={busyStaffId === s.id}
+                    onClick={() => setDeleteTarget(s)}
+                  >
+                    削除
+                  </Button>
                 </div>
               </TD>
             </TR>
           ))}
         </TBody>
       </DataTable>
+
+      <Modal
+        open={deleteTarget !== null}
+        onClose={() => setDeleteTarget(null)}
+        title="アカウントを削除しますか？"
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setDeleteTarget(null)}>
+              キャンセル
+            </Button>
+            <Button
+              variant="danger"
+              disabled={busyStaffId !== null}
+              onClick={() => deleteTarget && void handleDelete(deleteTarget)}
+            >
+              {busyStaffId ? "削除中..." : "削除する"}
+            </Button>
+          </>
+        }
+      >
+        <p className="text-[13px] text-[color:var(--ink-2)]">
+          {deleteTarget?.name}（{deleteTarget?.email}）を削除します。この操作は取り消せません。
+        </p>
+      </Modal>
 
       <Modal
         open={resetTarget !== null}
