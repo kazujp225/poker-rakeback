@@ -67,6 +67,13 @@ export function addDays(value: string, days: number) {
   return `${shifted.getUTCFullYear()}-${String(shifted.getUTCMonth() + 1).padStart(2, "0")}-${String(shifted.getUTCDate()).padStart(2, "0")}`;
 }
 
+/** YYYY-MM-DD に月数を足した YYYY-MM-DD を返す。月末日が無い月は翌月へ繰り越す（1/31 + 1か月 = 3/3 など）。 */
+export function addMonths(value: string, months: number) {
+  const [year, month, day] = value.split("-").map(Number);
+  const shifted = new Date(Date.UTC(year, month - 1 + months, day));
+  return `${shifted.getUTCFullYear()}-${String(shifted.getUTCMonth() + 1).padStart(2, "0")}-${String(shifted.getUTCDate()).padStart(2, "0")}`;
+}
+
 const midnightCache = new Map<string, number>();
 
 /** 店舗ローカル日付の 00:00 を UTC ミリ秒で返す。 */

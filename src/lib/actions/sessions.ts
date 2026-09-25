@@ -21,7 +21,7 @@ import {
   calculateSessionMinutes,
   type SessionTimelineEvent,
 } from "@/lib/sessions/session-minutes"
-import { addDays, dateKey, zonedMidnightUtc, FALLBACK_TIMEZONE } from "@/lib/time/zoned-date"
+import { addDays, addMonths, dateKey, zonedMidnightUtc, FALLBACK_TIMEZONE } from "@/lib/time/zoned-date"
 import { withSerializableRetry } from "@/lib/db/serializable-retry"
 import {
   MAX_SESSION_MINUTES,
@@ -978,9 +978,12 @@ async function applySessionPoints(
     const visitStart = new Date(
       zonedMidnightUtc(application.visitStartDate, applicationTimezone),
     )
-    // 終端は翌日0:00の直前まで（lt ではなく lte を使うため 1ms 手前）。
+    // 累計は訪問開始日から1か月まで。終端は翌日0:00の直前まで（lt ではなく lte を使うため 1ms 手前）。
+    // 別の訪問は別の申込なので、累計と付与済みの記録は申込ごとに0から始まる。
+    const aggregationEndDate = [application.visitEndDate, addDays(addMonths(application.visitStartDate, 1), -1)]
+      .sort()[0]
     const visitEnd = new Date(
-      zonedMidnightUtc(addDays(application.visitEndDate, 1), applicationTimezone) - 1,
+      zonedMidnightUtc(addDays(aggregationEndDate, 1), applicationTimezone) - 1,
     )
     const sessionsInApplication = await tx.session.findMany({
       where: {
