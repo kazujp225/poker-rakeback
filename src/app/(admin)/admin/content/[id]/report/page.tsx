@@ -12,6 +12,7 @@ import { toast } from "@/components/ui/toaster";
 
 interface ReportRecord {
   date: string;
+  month: string;
   name: string;
   startTime: string;
   endTime: string;
@@ -34,6 +35,7 @@ export default function PromoReportPage({ params }: { params: Promise<{ id: stri
   const [promo, setPromo] = useState<ContentItem | null>(null);
   const [rooms, setRoomsList] = useState<{ id: string; name: string }[]>([]);
   const [selectedRoomName, setSelectedRoomName] = useState<string>("all");
+  const [selectedMonth, setSelectedMonth] = useState<string>("all");
   const [sortBy, setSortBy] = useState<"room" | "date" | "name" | "playTime">("room");
   const [loading, setLoading] = useState(true);
 
@@ -60,6 +62,7 @@ export default function PromoReportPage({ params }: { params: Promise<{ id: stri
         const reportData = await getPromoReportData(id);
         const formattedRecords: ReportRecord[] = reportData.records.map((r) => ({
           date: r.date,
+          month: r.month,
           name: r.name,
           startTime: r.startTime,
           endTime: r.endTime,
@@ -113,7 +116,16 @@ export default function PromoReportPage({ params }: { params: Promise<{ id: stri
     );
   }
 
-  const records = promoRecords;
+  const months = [...new Set(promoRecords.map((r) => r.month))].sort().reverse();
+  const records = selectedMonth === "all" ? promoRecords : promoRecords.filter((r) => r.month === selectedMonth);
+  // 月を選んだ時のプレイヤー別集計はその月の記録から作る（レポート外セッションの達成ボーナスは含まない）。
+  const playerSummaries: PlayerSummary[] = selectedMonth === "all"
+    ? dbPlayerSummaries
+    : Object.values(records.reduce<Record<string, PlayerSummary>>((acc, r) => {
+        const cur = acc[r.name] ?? { name: r.name, hours: 0, reward: 0 };
+        acc[r.name] = { name: r.name, hours: cur.hours + r.playTime, reward: cur.reward + r.reward };
+        return acc;
+      }, {})).sort((a, b) => b.hours - a.hours);
   // アーカイブされた国・店舗の履歴も引き続き絞り込めるようにする。
   const roomNames = [...new Set([...rooms.map((room) => room.name), ...records.map((record) => record.roomName)])]
     .sort((a, b) => a.localeCompare(b, "ja"));
@@ -218,7 +230,7 @@ export default function PromoReportPage({ params }: { params: Promise<{ id: stri
   const getPlayerCellContent = (rowNum: number, colChar: string) => {
     // 1. 個人の詳細履歴を表示中
     if (selectedPlayerForDetail) {
-      const details = promoRecords.filter(r => r.name === selectedPlayerForDetail);
+      const details = records.filter(r => r.name === selectedPlayerForDetail);
       if (["A", "B", "C", "D", "E", "F", "G"].includes(colChar)) {
         if (rowNum === 1) {
           const headers: Record<string, string> = {
@@ -258,10 +270,10 @@ export default function PromoReportPage({ params }: { params: Promise<{ id: stri
       }
 
       // 「総計」行の判定
-      const isTotalRow = rowNum === dbPlayerSummaries.length + 2;
+      const isTotalRow = rowNum === playerSummaries.length + 2;
       if (isTotalRow) {
-        const totalHours = dbPlayerSummaries.reduce((sum, p) => sum + p.hours, 0);
-        const totalRakeback = dbPlayerSummaries.reduce((sum, p) => sum + p.reward, 0);
+        const totalHours = playerSummaries.reduce((sum, p) => sum + p.hours, 0);
+        const totalRakeback = playerSummaries.reduce((sum, p) => sum + p.reward, 0);
         switch (colChar) {
           case "A": return { text: "総計", isHeader: false, isBold: true, isTotal: true };
           case "B": return { text: totalHours.toFixed(2), isHeader: false, align: "right", isMono: true, isBold: true, isTotal: true };
@@ -270,7 +282,7 @@ export default function PromoReportPage({ params }: { params: Promise<{ id: stri
         }
       }
 
-      const pSummary = dbPlayerSummaries[rowNum - 2];
+      const pSummary = playerSummaries[rowNum - 2];
       if (!pSummary) return { text: "", isHeader: false };
 
       switch (colChar) {
@@ -354,6 +366,25 @@ export default function PromoReportPage({ params }: { params: Promise<{ id: stri
             <option value="all">全店舗表示</option>
             {roomNames.map((name) => (
               <option key={name} value={name}>{name}</option>
+            ))}
+          </Select>
+        </div>
+
+        <div className="w-full sm:w-64">
+          <label htmlFor="report-month" className="block text-[11px] font-bold text-[color:var(--ink-3)] mb-1 uppercase tracking-wider">
+            月
+          </label>
+          <Select
+            id="report-month"
+            value={selectedMonth}
+            onChange={(e) => {
+              setSelectedMonth(e.target.value);
+              setActiveCell(null);
+            }}
+          >
+            <option value="all">全期間</option>
+            {months.map((m) => (
+              <option key={m} value={m}>{m.replace("-", "年")}月</option>
             ))}
           </Select>
         </div>
@@ -575,8 +606,8 @@ export default function PromoReportPage({ params }: { params: Promise<{ id: stri
                 <tbody>
                   {Array.from({
                     length: selectedPlayerForDetail
-                      ? Math.max(promoRecords.filter(r => r.name === selectedPlayerForDetail).length + 3, 25)
-                      : Math.max(dbPlayerSummaries.length + 5, 25)
+                      ? Math.max(records.filter(r => r.name === selectedPlayerForDetail).length + 3, 25)
+                      : Math.max(playerSummaries.length + 5, 25)
                   }).map((_, rIdx) => {
                     const rowNum = rIdx + 1;
                     return (

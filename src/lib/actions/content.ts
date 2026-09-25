@@ -674,6 +674,8 @@ export async function getContentItem(id: string): Promise<ContentItem | null> {
 
 export type PromoReportRecord = {
   date: string
+  // 月ごとの絞り込み用（YYYY-MM）。date は年を持たないため別に返す。
+  month: string
   name: string
   startTime: string
   endTime: string
@@ -829,6 +831,7 @@ export async function getPromoReportData(
 
     return {
       date: formatDateStr(s.startedAt),
+      month: `${s.startedAt.getFullYear()}-${String(s.startedAt.getMonth() + 1).padStart(2, "0")}`,
       name,
       startTime: formatTime(s.startedAt),
       endTime: s.endedAt ? formatTime(s.endedAt) : "-",
