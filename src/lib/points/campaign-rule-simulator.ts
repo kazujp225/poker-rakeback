@@ -154,13 +154,19 @@ export function earnedAchievementRewards(
   const safeMinutes = Math.max(0, finiteNumber(playMinutes));
   const rewards: EarnedAchievementReward[] = [];
 
+  // 各段階の額は「その時間に達成したら合計でもらえる額」。段階ごとに付与するのは
+  // 前の段階との差額だけにし、合計が到達した一番上の段階の額になるようにする。
+  let grantedSoFar = 0;
   for (const milestone of normalizeAchievementMilestones(params)) {
     const thresholdMinutes = Math.round(milestone.thresholdHours * 60);
     if (safeMinutes < thresholdMinutes) continue;
+    const points = Math.max(0, milestone.points - grantedSoFar);
+    grantedSoFar = Math.max(grantedSoFar, milestone.points);
+    if (points === 0) continue;
     rewards.push({
       key: `milestone:${thresholdMinutes}`,
       label: `${formatHours(milestone.thresholdHours)}時間到達`,
-      points: milestone.points,
+      points,
     });
   }
 
