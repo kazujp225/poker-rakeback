@@ -28,6 +28,7 @@ interface PlayerSummary {
   hours: number;
   reward: number;
 }
+const REWARD_PER_HOUR = 300;
 const spreadsheetCols = ["", "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L"];
 
 export default function PromoReportPage({ params }: { params: Promise<{ id: string }> }) {
@@ -49,7 +50,6 @@ export default function PromoReportPage({ params }: { params: Promise<{ id: stri
 
   // DBからフェッチする動的データ用のステート
   const [promoRecords, setPromoRecords] = useState<ReportRecord[]>([]);
-  const [dbPlayerSummaries, setDbPlayerSummaries] = useState<PlayerSummary[]>([]);
 
   useEffect(() => {
     async function loadData() {
@@ -68,12 +68,12 @@ export default function PromoReportPage({ params }: { params: Promise<{ id: stri
           startTime: r.startTime,
           endTime: r.endTime,
           playTime: r.playTime,
-          reward: r.reward,
+          // 報酬はプレイ時間（1時間未満切り捨て）× 300 で出す。
+          reward: Math.floor(r.playTime) * REWARD_PER_HOUR,
           roomName: r.roomName,
           note: r.note || undefined,
         }));
         setPromoRecords(formattedRecords);
-        setDbPlayerSummaries(reportData.playerSummaries);
       } catch (err) {
         console.error(err);
         toast("データの読み込みに失敗しました", "warning");
@@ -122,10 +122,7 @@ export default function PromoReportPage({ params }: { params: Promise<{ id: stri
   // date は年を持たない（MM/DD）ので、日の選択は月を選んだ時だけ出す。
   const days = selectedMonth === "all" ? [] : [...new Set(monthRecords.map((r) => r.date))].sort();
   const records = selectedDay === "all" ? monthRecords : monthRecords.filter((r) => r.date === selectedDay);
-  // 月を選んだ時のプレイヤー別集計はその月の記録から作る（レポート外セッションの達成ボーナスは含まない）。
-  const playerSummaries: PlayerSummary[] = selectedMonth === "all" && selectedDay === "all"
-    ? dbPlayerSummaries
-    : Object.values(records.reduce<Record<string, PlayerSummary>>((acc, r) => {
+  const playerSummaries: PlayerSummary[] = Object.values(records.reduce<Record<string, PlayerSummary>>((acc, r) => {
         const cur = acc[r.name] ?? { name: r.name, hours: 0, reward: 0 };
         acc[r.name] = { name: r.name, hours: cur.hours + r.playTime, reward: cur.reward + r.reward };
         return acc;
@@ -183,7 +180,7 @@ export default function PromoReportPage({ params }: { params: Promise<{ id: stri
       const record = filteredRecords[rowNum - 2];
       if (!record) return { text: "", isHeader: false };
 
-      const rewardValue = record.reward > 0 ? record.reward : Math.round(record.playTime * 1000);
+      const rewardValue = record.reward;
 
       switch (colChar) {
         case "A": return { text: record.date, isHeader: false, align: "left", isMono: true };
@@ -246,7 +243,7 @@ export default function PromoReportPage({ params }: { params: Promise<{ id: stri
         const record = details[rowNum - 2];
         if (!record) return { text: "", isHeader: false };
 
-        const rewardValue = record.reward > 0 ? record.reward : Math.round(record.playTime * 1000);
+        const rewardValue = record.reward;
 
         switch (colChar) {
           case "A": return { text: record.date, isHeader: false, align: "left", isMono: true };
