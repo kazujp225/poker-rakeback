@@ -85,30 +85,21 @@ export function simulateContinuousRule(
   const breakdown: string[] = [];
   const specialRewards: string[] = [];
 
-  tiers.forEach((tier, index) => {
-    const startMinutes = tier.minHours * 60;
-    const nextTier = tiers[index + 1];
-    const nextStartMinutes = nextTier ? nextTier.minHours * 60 : safeMinutes;
-    const tierMinutes = Math.max(
-      0,
-      Math.min(safeMinutes, nextStartMinutes) - startMinutes,
-    );
-    if (tier.specialReward && safeMinutes >= startMinutes) {
+  // 到達した一番上の段階の単価を、0分からの稼働時間すべてに掛ける。
+  // 例: 1h〜50pt / 6h〜100pt なら 5h=250pt、6h=600pt（段階ごとの積み上げではない）。
+  for (const tier of tiers) {
+    if (tier.specialReward && safeMinutes >= tier.minHours * 60) {
       specialRewards.push(`${formatHours(tier.minHours)}時間到達: ${tier.specialReward}`);
     }
-    if (tierMinutes <= 0) return;
-
-    const intervals = Math.floor(tierMinutes / tier.intervalMinutes);
-    const points = intervals * tier.points;
-    totalPoints += points;
-    const rangeLabel = tiers[index + 1]
-      ? `${formatHours(tier.minHours)}〜${formatHours(tiers[index + 1].minHours)}時間`
-      : `${formatHours(tier.minHours)}時間以上`;
+  }
+  const reached = tiers.filter((tier) => safeMinutes >= tier.minHours * 60).at(-1);
+  if (reached) {
+    const intervals = Math.floor(safeMinutes / reached.intervalMinutes);
+    totalPoints = intervals * reached.points;
     breakdown.push(
-      `${rangeLabel}: ${intervals}回 × ${tier.points.toLocaleString()}pt = ${points.toLocaleString()}pt`,
+      `${formatHours(reached.minHours)}時間以上: ${intervals}回 × ${reached.points.toLocaleString()}pt = ${totalPoints.toLocaleString()}pt`,
     );
-
-  });
+  }
 
   return { totalPoints, breakdown, specialRewards };
 }
