@@ -36,6 +36,7 @@ export default function PromoReportPage({ params }: { params: Promise<{ id: stri
   const [rooms, setRoomsList] = useState<{ id: string; name: string }[]>([]);
   const [selectedRoomName, setSelectedRoomName] = useState<string>("all");
   const [selectedMonth, setSelectedMonth] = useState<string>("all");
+  const [selectedDay, setSelectedDay] = useState<string>("all");
   const [sortBy, setSortBy] = useState<"room" | "date" | "name" | "playTime">("room");
   const [loading, setLoading] = useState(true);
 
@@ -117,9 +118,12 @@ export default function PromoReportPage({ params }: { params: Promise<{ id: stri
   }
 
   const months = [...new Set(promoRecords.map((r) => r.month))].sort().reverse();
-  const records = selectedMonth === "all" ? promoRecords : promoRecords.filter((r) => r.month === selectedMonth);
+  const monthRecords = selectedMonth === "all" ? promoRecords : promoRecords.filter((r) => r.month === selectedMonth);
+  // date は年を持たない（MM/DD）ので、日の選択は月を選んだ時だけ出す。
+  const days = selectedMonth === "all" ? [] : [...new Set(monthRecords.map((r) => r.date))].sort();
+  const records = selectedDay === "all" ? monthRecords : monthRecords.filter((r) => r.date === selectedDay);
   // 月を選んだ時のプレイヤー別集計はその月の記録から作る（レポート外セッションの達成ボーナスは含まない）。
-  const playerSummaries: PlayerSummary[] = selectedMonth === "all"
+  const playerSummaries: PlayerSummary[] = selectedMonth === "all" && selectedDay === "all"
     ? dbPlayerSummaries
     : Object.values(records.reduce<Record<string, PlayerSummary>>((acc, r) => {
         const cur = acc[r.name] ?? { name: r.name, hours: 0, reward: 0 };
@@ -379,12 +383,33 @@ export default function PromoReportPage({ params }: { params: Promise<{ id: stri
             value={selectedMonth}
             onChange={(e) => {
               setSelectedMonth(e.target.value);
+              setSelectedDay("all");
               setActiveCell(null);
             }}
           >
             <option value="all">全期間</option>
             {months.map((m) => (
               <option key={m} value={m}>{m.replace("-", "年")}月</option>
+            ))}
+          </Select>
+        </div>
+
+        <div className="w-full sm:w-64">
+          <label htmlFor="report-day" className="block text-[11px] font-bold text-[color:var(--ink-3)] mb-1 uppercase tracking-wider">
+            日
+          </label>
+          <Select
+            id="report-day"
+            value={selectedDay}
+            disabled={selectedMonth === "all"}
+            onChange={(e) => {
+              setSelectedDay(e.target.value);
+              setActiveCell(null);
+            }}
+          >
+            <option value="all">{selectedMonth === "all" ? "先に月を選択" : "全日"}</option>
+            {days.map((d) => (
+              <option key={d} value={d}>{d}</option>
             ))}
           </Select>
         </div>
