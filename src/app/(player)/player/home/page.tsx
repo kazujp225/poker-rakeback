@@ -10,8 +10,6 @@ import { useI18n } from "@/lib/i18n";
 import { OFFICIAL_LINE_URL } from "@/lib/line";
 import {
   getActiveSessionOfPlayer,
-  isPlayerOnMission,
-  getActiveMissionsForPlayer,
 } from "@/lib/mock-store/selectors";
 import type { Promotion } from "@/lib/mock-store/types";
 
@@ -825,111 +823,6 @@ function PlayerBottomCta() {
 }
 
 /* ────────────────────────────────────────────────────────── */
-/*  Active Mission Banner (preserved from original)           */
-/* ────────────────────────────────────────────────────────── */
-
-function ActiveMissionBanner({ playerId }: { playerId: string }) {
-  const { state } = useMockStore();
-
-  if (!isPlayerOnMission(state, playerId)) return null;
-
-  const activeMissions = getActiveMissionsForPlayer(state, playerId);
-  const mission = activeMissions[0];
-  if (!mission) return null;
-
-  const promoApp = state.promoApplications.find(
-    (a) =>
-      a.playerId === playerId &&
-      (a.adminStatus === "approved" || a.adminStatus === "pending")
-  );
-  if (promoApp?.visitEndDate) {
-    const todayStr = new Date().toISOString().slice(0, 10);
-    if (promoApp.visitEndDate < todayStr) return null;
-  }
-
-  return (
-    <div
-      className="mb-4 rounded-[6px] border p-4"
-      style={{
-        borderColor: "#dc1e3230",
-        background: "rgba(220, 30, 50, 0.05)",
-      }}
-    >
-      <div
-        className="mb-2 text-[10px] font-bold"
-        style={{ color: "#E8192C", letterSpacing: "0.18em" }}
-      >
-        ACTIVE BENEFIT MISSION
-      </div>
-      <h2
-        className="text-[16px] font-bold"
-        style={{ color: "var(--pb-text)" }}
-      >
-        {mission.promotionId}
-      </h2>
-      <p className="mt-1 text-[12px]" style={{ color: "var(--pb-text-muted)" }}>
-        本会員限定特典の条件達成まで、通常のプレイポイントは一時的にお休みとなります。
-      </p>
-
-      <div className="mt-3 grid grid-cols-2 gap-3">
-        <div>
-          <p
-            className="mb-0.5 text-[10px] font-bold"
-            style={{ color: "var(--pb-text-muted)", letterSpacing: "0.1em" }}
-          >
-            ミッション残高
-          </p>
-          <p
-            className="text-[18px] font-bold tabular-nums"
-            style={{ color: "var(--pb-text)" }}
-          >
-            {mission.remainingPoints.toLocaleString()} /{" "}
-            {mission.totalPoints.toLocaleString()} pt
-          </p>
-        </div>
-        <div>
-          <p
-            className="mb-0.5 text-[10px] font-bold"
-            style={{ color: "var(--pb-text-muted)", letterSpacing: "0.1em" }}
-          >
-            消化時間
-          </p>
-          <p
-            className="text-[18px] font-bold tabular-nums"
-            style={{ color: "var(--pb-text)" }}
-          >
-            {mission.completedHours} / {mission.requiredHours}{" "}
-            時間
-          </p>
-        </div>
-      </div>
-
-      {/* Progress bar */}
-      <div
-        className="mt-3 h-2 w-full overflow-hidden rounded-full"
-        style={{ background: "var(--pb-surface-raised)" }}
-      >
-        <div
-          className="h-2 rounded-full"
-          style={{
-            background: "#E8192C",
-            width: `${Math.min(100, (mission.completedHours / mission.requiredHours) * 100)}%`,
-          }}
-        />
-      </div>
-      <p
-        className="mt-1 text-right text-[10px] tabular-nums"
-        style={{ color: "var(--pb-text-muted)" }}
-      >
-        {`${Math.round(
-          (mission.completedHours / mission.requiredHours) * 100
-        )}% 達成`}
-      </p>
-    </div>
-  );
-}
-
-/* ────────────────────────────────────────────────────────── */
 /*  Warning Banner (end-date warnings)                        */
 /* ────────────────────────────────────────────────────────── */
 
@@ -1177,8 +1070,6 @@ export default function PlayerHomePage() {
         style={{ background: "var(--pb-bg, #030609)" }}
       >
 
-        {/* Active Mission Banner */}
-        <ActiveMissionBanner playerId={playerId} />
 
         {/* ─── 3-Column Dashboard Grid ─── */}
         <div className="pb-dashboard-grid">
