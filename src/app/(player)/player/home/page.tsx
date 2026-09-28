@@ -517,7 +517,7 @@ function OpenOpportunitiesPanel({ promotions }: { promotions: Promotion[] }) {
   const promos = promotions.filter((p) => p.kind === "promo").slice(0, 3);
 
   return (
-    <DashboardCard className="flex flex-col">
+    <DashboardCard className="flex flex-col max-md:order-first">
       <CardHeader
         icon={<IconCrown />}
         title="提携店舗特典"
