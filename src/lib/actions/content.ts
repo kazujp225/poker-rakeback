@@ -8,7 +8,7 @@ import { z } from "zod"
 import { Prisma } from "@/generated/prisma/client"
 import type { ActionResult } from "./types"
 import { FALLBACK_SECTION_KEY } from "@/lib/content-sections"
-import { dateKey, FALLBACK_TIMEZONE } from "@/lib/time/zoned-date"
+import { dateKey, FALLBACK_TIMEZONE, localParts } from "@/lib/time/zoned-date"
 import { articlePlacement, FEATURED_NEWS_KEY, TOP_ARTICLE_PLACEMENTS } from "@/lib/news"
 
 // ---------------------------------------------------------------------------
@@ -814,12 +814,8 @@ export async function getPromoReportData(
   })
 
   // 3. データ整形（稼働時間とプロモ条件に合わせた付与ポイント・報酬計算）
-  const formatTime = (d: Date) => {
-    return d.toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit", hour12: false })
-  }
-  const formatDateStr = (d: Date) => {
-    return `${String(d.getMonth() + 1).padStart(2, "0")}/${String(d.getDate()).padStart(2, "0")}`
-  }
+  // 日付・時刻は店舗の国のタイムゾーンで出す（サーバーのTZに依存させない）。
+  const pad2 = (value: number) => String(value).padStart(2, "0")
 
   const records: PromoReportRecord[] = sessions.map((s) => {
     const ledgerSum = s.ledger.reduce((sum, entry) => sum + entry.pointsDelta, 0)
@@ -828,13 +824,16 @@ export async function getPromoReportData(
     const reward = ledgerSum > 0 ? ledgerSum : Math.round(playTimeHours * hourlyRate)
     const note = s.ledger[0]?.note ?? null
     const name = s.player.realNameAlpha || s.player.screenName
+    const roomTimezone = s.room?.country?.timezone ?? FALLBACK_TIMEZONE
+    const started = localParts(s.startedAt.getTime(), roomTimezone)
+    const ended = s.endedAt ? localParts(s.endedAt.getTime(), roomTimezone) : null
 
     return {
-      date: formatDateStr(s.startedAt),
-      month: `${s.startedAt.getFullYear()}-${String(s.startedAt.getMonth() + 1).padStart(2, "0")}`,
+      date: `${pad2(started.month)}/${pad2(started.day)}`,
+      month: `${started.year}-${pad2(started.month)}`,
       name,
-      startTime: formatTime(s.startedAt),
-      endTime: s.endedAt ? formatTime(s.endedAt) : "-",
+      startTime: `${pad2(started.hour)}:${pad2(started.minute)}`,
+      endTime: ended ? `${pad2(ended.hour)}:${pad2(ended.minute)}` : "-",
       playTime: playTimeHours,
       reward,
       roomName: s.room.name,
