@@ -520,14 +520,14 @@ function OpenOpportunitiesPanel({ promotions }: { promotions: Promotion[] }) {
     <DashboardCard className="flex flex-col">
       <CardHeader
         icon={<IconCrown />}
-        title="現在募集中の案件"
+        title="提携店舗特典"
         actionLabel="すべて見る"
         actionHref="/benefits"
       />
       <div className="flex flex-1 flex-col px-4 py-3">
         {promos.length === 0 ? (
           <p className="py-8 text-center text-[13px]" style={{ color: "var(--pb-text-muted)" }}>
-            現在募集中の案件はありません
+            提携店舗特典はありません
           </p>
         ) : (
           <ul className="flex flex-col gap-2">
