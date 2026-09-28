@@ -144,12 +144,11 @@ export function ActivePromotionProgress({
       <div className="divide-y" style={{ borderColor: BORDER }}>
         {promotions.map((promotion) => {
           const currentPoints = estimatePoints(currentPlayMinutes);
-          const totalPoints = estimatePoints(promotion.totalMinutes);
 
           return (
             <div key={promotion.applicationId} className="px-5 py-4">
               <p className="text-[14px] font-black">{promotion.promotionTitle}</p>
-              <div className="mt-3 grid grid-cols-2 gap-3">
+              <div className="mt-3">
                 <div className="rounded border p-2.5" style={{ borderColor: `color-mix(in srgb, var(--accent) 27%, transparent)`, background: "rgba(232, 25, 44, 0.08)" }}>
                   {/* opacity で薄めるとコントラスト比が 4.5 を割るため、ink トークンで落とす。 */}
                   <p className="text-[9px] font-black tracking-[0.14em] text-[color:var(--ink-2)]">今回の稼働</p>
@@ -163,16 +162,6 @@ export function ActivePromotionProgress({
                   </div>
                 </div>
 
-                <div className="rounded border p-2.5" style={{ borderColor: `${BORDER}66`, background: "rgba(var(--overlay-rgb),0.02)" }}>
-                  <p className="text-[9px] font-black tracking-[0.14em] text-[color:var(--ink-2)]">特典期間の累計</p>
-                  <p className="mt-0.5 text-[20px] font-black tabular-nums">
-                    {formatDuration(promotion.totalMinutes)}
-                  </p>
-                  <div className="mt-1 inline-flex max-w-full flex-wrap items-center gap-x-1 rounded px-2 py-0.5 text-[11px] font-bold text-[color:var(--info-ink)]" style={{ background: "rgba(147, 181, 255, 0.15)" }}>
-                    <span className="whitespace-nowrap">累計見込み:</span>
-                    <span className="whitespace-nowrap">+{totalPoints.toLocaleString()} pt</span>
-                  </div>
-                </div>
               </div>
             </div>
           );
