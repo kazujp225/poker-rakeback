@@ -322,6 +322,7 @@ export default function AdminDashboardPage() {
   const [selectedPromotionKey, setSelectedPromotionKey] = useState<string | null>(null);
   const [promoParticipantFilter, setPromoParticipantFilter] =
     useState<PromoParticipantFilter>("all");
+  const [promoStatusFilter, setPromoStatusFilter] = useState<PromoStatusFilter>("all");
   const [approvalTarget, setApprovalTarget] = useState<ApprovalTarget | null>(null);
   const [dashboardErrors, setDashboardErrors] = useState<DashboardSourceKey[]>([]);
   const [loading, setLoading] = useState(true);
@@ -624,11 +625,29 @@ export default function AdminDashboardPage() {
           登録済みのプロモーションはありません
         </div>
       ) : (
+        <>
+        <div className="mb-3 flex flex-wrap gap-2">
+          {PROMO_STATUS_FILTERS.map((item) => (
+            <Button
+              key={item.key}
+              size="sm"
+              variant={promoStatusFilter === item.key ? "primary" : "secondary"}
+              onClick={() => setPromoStatusFilter(item.key)}
+            >
+              {item.label}{" "}
+              {item.key === "all"
+                ? promotionSummaries.length
+                : promotionSummaries.filter((promotion) => promotion.contentStatus === item.key).length}
+            </Button>
+          ))}
+        </div>
         <div
           data-ui="promotion-summary-surface"
           className="mb-8 border border-[color:var(--line-strong)] bg-[color:var(--surface-1)] px-4"
         >
-          {promotionSummaries.map((promotion) => (
+          {promotionSummaries
+            .filter((promotion) => promoStatusFilter === "all" || promotion.contentStatus === promoStatusFilter)
+            .map((promotion) => (
             <PromotionSummaryCard
               key={promotion.key}
               promotion={promotion}
@@ -639,6 +658,7 @@ export default function AdminDashboardPage() {
             />
           ))}
         </div>
+        </>
       )}
 
       <SectionHeader title="最近の登録プレイヤー" description="直近5件" />
@@ -903,6 +923,16 @@ function PromotionSummaryCard({
     </section>
   );
 }
+
+type PromoStatusFilter = "all" | PromotionSummary["contentStatus"];
+
+const PROMO_STATUS_FILTERS: Array<{ key: PromoStatusFilter; label: string }> = [
+  { key: "all", label: "すべて" },
+  { key: "active", label: "公開中" },
+  { key: "draft", label: "下書き" },
+  { key: "archived", label: "終了" },
+  { key: "legacy", label: "従来データ" },
+];
 
 const PROMO_FILTERS: Array<{ key: PromoParticipantFilter; label: string }> = [
   { key: "all", label: "全申込" },
