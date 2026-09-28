@@ -2096,8 +2096,6 @@ export const UI_TRANSLATION_OVERRIDES: readonly UiTranslationEntry[] = [
   entry("100,000 以上", "100,000 or More", "100,000 及以上", "100,000 或以上", "100,000 이상"),
   entry("済州", "Jeju", "济州", "濟州", "제주"),
   entry("マカオ", "Macau", "澳门", "澳門", "마카오"),
-  entry("セブ", "Cebu", "宿务", "宿霧", "세부"),
-  entry("クアラルンプール", "Kuala Lumpur", "吉隆坡", "吉隆坡", "쿠알라룸푸르"),
   entry("カンボジア", "Cambodia", "柬埔寨", "柬埔寨", "캄보디아"),
   entry("取得する情報", "Information We Collect", "我们收集的信息", "我們收集的資料", "수집하는 정보"),
   entry("メールアドレス、表示名、本名、生年月日、電話番号、パスポート・航空券画像、プレイヤーズカード番号、来店予定、稼働・ポイント・特典利用履歴、お問い合わせ内容、セキュリティ上必要なアクセス記録を取得します。", "We collect your email address, display name, legal name, date of birth, phone number, passport and flight-ticket images, player card number, planned visits, play, points and reward-use history, inquiry details, and access logs required for security.", "我们会收集您的电子邮箱、显示名称、真实姓名、出生日期、电话号码、护照和机票图片、玩家卡号、到店计划、游戏、积分及礼遇使用记录、咨询内容，以及安全所需的访问记录。", "我們會收集你的電郵地址、顯示名稱、真實姓名、出生日期、電話號碼、護照及機票圖片、玩家卡號、到店計劃、遊玩、積分及禮遇使用記錄、查詢內容，以及保安所需的存取記錄。", "이메일 주소, 표시 이름, 실명, 생년월일, 전화번호, 여권·항공권 이미지, 플레이어 카드 번호, 방문 예정, 플레이·포인트·혜택 이용 내역, 문의 내용 및 보안에 필요한 접속 기록을 수집합니다."),
