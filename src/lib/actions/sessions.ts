@@ -1194,6 +1194,92 @@ function decodeSessionCorrectionNote(note: string | null | undefined) {
   }
 }
 
+function encodeSessionCorrectionNote(input: z.infer<typeof sessionCorrectionNoteSchema>) {
+  return `${SESSION_CORRECTION_NOTE_PREFIX}${JSON.stringify(input)}`
+}
+
+const sessionCorrectionRequestSchema = z.object({
+  sessionId: z.string().min(1),
+  startedAt: z.string().datetime(),
+  endedAt: z.string().datetime(),
+  totalBreakMinutes: z.number().int().nonnegative(),
+  reason: z.string().trim().max(500).optional(),
+})
+
+// プレイヤーが終了済みの稼働の開始・休憩・終了時刻の修正を申請する。
+// 時刻とポイントは管理者の「稼働時間修正」で承認した時に書き換わる。
+export async function requestSessionCorrection(
+  input: z.infer<typeof sessionCorrectionRequestSchema>,
+): Promise<ActionResult> {
+  const user = await requireAuth()
+  if (user.role !== "player") {
+    return { success: false, error: "プレイヤーのみ申請できます" }
+  }
+  const parsed = sessionCorrectionRequestSchema.safeParse(input)
+  if (!parsed.success) {
+    return { success: false, error: "開始・休憩・終了時刻を確認してください" }
+  }
+
+  const startedAt = new Date(parsed.data.startedAt)
+  const endedAt = new Date(parsed.data.endedAt)
+  if (endedAt > new Date()) {
+    return { success: false, error: "終了時刻は現在時刻以前にしてください" }
+  }
+  if (startedAt > endedAt) {
+    return { success: false, error: "開始時刻は終了時刻以前にしてください" }
+  }
+  const totalPlayMinutes =
+    Math.floor((endedAt.getTime() - startedAt.getTime()) / 60_000) - parsed.data.totalBreakMinutes
+  if (totalPlayMinutes < 0) {
+    return { success: false, error: "休憩時間は開始から終了までの時間以内にしてください" }
+  }
+  const spanError = validateSessionSpan({
+    startedAt,
+    endedAt,
+    totalPlayMinutes,
+    totalBreakMinutes: parsed.data.totalBreakMinutes,
+  })
+  if (spanError) return { success: false, error: spanError }
+
+  try {
+    await db.$transaction(async (tx) => {
+      const session = await tx.session.findUnique({
+        where: { id: parsed.data.sessionId },
+        include: { events: { where: { eventType: "end_request" }, select: { id: true } } },
+      })
+      if (!session || session.playerId !== user.id) throw new Error("稼働が見つかりません")
+      if (!["completed", "force_closed"].includes(session.status)) {
+        throw new Error("終了した稼働だけ修正を申請できます")
+      }
+      if (session.events.length > 0) {
+        throw new Error("この稼働の修正はすでに申請中です")
+      }
+
+      await tx.sessionEvent.create({
+        data: {
+          sessionId: session.id,
+          eventType: "end_request",
+          occurredAt: endedAt,
+          performedByActorType: "player",
+          performedByActorId: user.id,
+          note: encodeSessionCorrectionNote({
+            startedAt: startedAt.toISOString(),
+            totalBreakMinutes: parsed.data.totalBreakMinutes,
+            reason: parsed.data.reason || "開始・休憩・終了時刻の修正依頼",
+            originalStartedAt: session.startedAt.toISOString(),
+            originalEndedAt: session.endedAt?.toISOString() ?? null,
+            originalPlayMinutes: session.totalPlayMinutes ?? 0,
+            originalBreakMinutes: session.totalBreakMinutes ?? 0,
+          }),
+        },
+      })
+    })
+    return { success: true, data: undefined }
+  } catch (error) {
+    return { success: false, error: error instanceof Error ? error.message : "修正申請に失敗しました" }
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Force End (admin/shop_staff)
 // ---------------------------------------------------------------------------

@@ -8,8 +8,11 @@ import { Button } from "@/components/ui/button";
 import {
   getActiveSession,
   getPlayerSessionHistory,
+  requestSessionCorrection,
 } from "@/lib/actions/sessions";
-import { INK, PINK, SURFACE_MUTED, headingEn, BORDER, DARK, ACCENT } from "@/lib/theme";
+import { INK, PINK, SURFACE_MUTED, headingEn, BORDER, DARK, ACCENT, inputCls } from "@/lib/theme";
+import { Modal } from "@/components/ui/modal";
+import { toast } from "@/components/ui/toaster";
 import { LineContactCta } from "@/components/line-contact-cta";
 import { useI18n } from "@/lib/i18n";
 
@@ -34,6 +37,19 @@ function formatMinutes(m: number) {
   return h > 0 ? `${h}時間${min}分` : `${min}分`;
 }
 
+// 表示は formatJst（JST固定）なので、入力欄も端末TZではなくJSTで扱う。
+const JST_OFFSET_MS = 9 * 60 * 60 * 1000;
+
+function isoToJstInput(iso: string | Date) {
+  const jst = new Date(new Date(iso).getTime() + JST_OFFSET_MS);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${jst.getUTCFullYear()}-${pad(jst.getUTCMonth() + 1)}-${pad(jst.getUTCDate())}T${pad(jst.getUTCHours())}:${pad(jst.getUTCMinutes())}`;
+}
+
+function jstInputToIso(value: string) {
+  return new Date(`${value}:00+09:00`).toISOString();
+}
+
 export default function SessionIndexPage() {
   const { t } = useI18n();
   const { data: sessionData, status } = useSession();
@@ -45,6 +61,45 @@ export default function SessionIndexPage() {
   const [historyError, setHistoryError] = useState(false);
   const [loadedPlayerId, setLoadedPlayerId] = useState("");
   const [retry, setRetry] = useState(0);
+  const [correctionTarget, setCorrectionTarget] = useState<SessionHistory[number] | null>(null);
+  const [requestedStartAt, setRequestedStartAt] = useState("");
+  const [requestedEndAt, setRequestedEndAt] = useState("");
+  const [requestedBreakMinutes, setRequestedBreakMinutes] = useState(0);
+  const [correctionReason, setCorrectionReason] = useState("");
+  const [isSubmittingCorrection, setIsSubmittingCorrection] = useState(false);
+
+  function openCorrectionRequest(session: SessionHistory[number]) {
+    setCorrectionTarget(session);
+    setRequestedStartAt(isoToJstInput(session.startedAt));
+    setRequestedEndAt(isoToJstInput(session.endedAt ?? new Date()));
+    setRequestedBreakMinutes(session.totalBreakMinutes ?? 0);
+    setCorrectionReason("");
+  }
+
+  async function submitCorrectionRequest() {
+    if (!correctionTarget || !requestedStartAt || !requestedEndAt) return;
+    setIsSubmittingCorrection(true);
+    try {
+      const result = await requestSessionCorrection({
+        sessionId: correctionTarget.id,
+        startedAt: jstInputToIso(requestedStartAt),
+        endedAt: jstInputToIso(requestedEndAt),
+        totalBreakMinutes: requestedBreakMinutes,
+        reason: correctionReason,
+      });
+      if (!result.success) {
+        toast(result.error ?? "修正申請に失敗しました", "danger");
+        return;
+      }
+      setCorrectionTarget(null);
+      toast("稼働時間の修正を申請しました", "success");
+      setHistory(await getPlayerSessionHistory(playerId, 20));
+    } catch {
+      toast("修正申請に失敗しました。通信環境を確認してもう一度お試しください", "danger");
+    } finally {
+      setIsSubmittingCorrection(false);
+    }
+  }
 
   useEffect(() => {
     if (status !== "authenticated" || !playerId) return;
@@ -204,9 +259,14 @@ export default function SessionIndexPage() {
                   開始 {formatJst(s.startedAt)} ／ 終了 {s.endedAt ? formatJst(s.endedAt) : "-"}
                 </div>
                 {!s.events[0] && (
-                  <span className="text-[11px]" style={{ color: INK, opacity: 0.7 }}>
-                    時刻の誤りは店舗スタッフまたは運営へご連絡ください
-                  </span>
+                  <button
+                    type="button"
+                    onClick={() => openCorrectionRequest(s)}
+                    className="inline-flex min-h-9 items-center rounded-full border px-3 text-[12px] font-bold"
+                    style={{ borderColor: "rgba(250, 204, 21, 0.4)", color: "#FACC15", background: "rgba(250, 204, 21, 0.08)" }}
+                  >
+                    稼働時間の修正を申請する
+                  </button>
                 )}
               </div>
 
@@ -242,6 +302,95 @@ export default function SessionIndexPage() {
       <div className="mt-6">
         <LineContactCta />
       </div>
+
+      <Modal
+        open={correctionTarget !== null}
+        onClose={() => {
+          if (!isSubmittingCorrection) setCorrectionTarget(null);
+        }}
+        title="稼働時間の修正を申請"
+        footer={
+          <>
+            <button
+              type="button"
+              className="rounded-full border px-5 py-2 text-[13px] font-bold"
+              style={{ borderColor: BORDER, background: "transparent", color: INK }}
+              onClick={() => setCorrectionTarget(null)}
+              disabled={isSubmittingCorrection}
+            >
+              キャンセル
+            </button>
+            <button
+              type="button"
+              className="rounded-full border px-5 py-2 text-[13px] font-bold disabled:opacity-50"
+              style={{ borderColor: BORDER, background: PINK, color: DARK }}
+              onClick={submitCorrectionRequest}
+              disabled={isSubmittingCorrection || !requestedStartAt || !requestedEndAt}
+            >
+              {isSubmittingCorrection ? "申請中..." : "申請する"}
+            </button>
+          </>
+        }
+      >
+        {correctionTarget && (
+          <div className="space-y-4">
+            <div className="rounded-[4px] border px-4 py-3 text-[12px]" style={{ borderColor: BORDER }}>
+              <p className="font-bold">{correctionTarget.room?.name}</p>
+              <p className="mt-1" style={{ opacity: 0.7 }}>
+                現在: 開始 {formatJst(correctionTarget.startedAt)} ／ 休憩 {formatMinutes(correctionTarget.totalBreakMinutes ?? 0)} ／ 終了 {correctionTarget.endedAt ? formatJst(correctionTarget.endedAt) : "-"}
+              </p>
+              <p className="mt-1" style={{ opacity: 0.7 }}>時刻は日本時間で入力してください。管理者が承認すると反映されます。</p>
+            </div>
+            <label className="block">
+              <span className="mb-2 block text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>修正後の開始時刻</span>
+              <input
+                type="datetime-local"
+                value={requestedStartAt}
+                max={requestedEndAt || undefined}
+                onChange={(event) => setRequestedStartAt(event.target.value)}
+                className={inputCls}
+                style={{ borderColor: BORDER, background: "transparent", color: INK }}
+              />
+            </label>
+            <label className="block">
+              <span className="mb-2 block text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>修正後の休憩時間（合計・分）</span>
+              <input
+                type="number"
+                inputMode="numeric"
+                min={0}
+                step={1}
+                value={requestedBreakMinutes}
+                onChange={(event) => setRequestedBreakMinutes(Math.max(0, Math.floor(Number(event.target.value) || 0)))}
+                className={inputCls}
+                style={{ borderColor: BORDER, background: "transparent", color: INK }}
+              />
+            </label>
+            <label className="block">
+              <span className="mb-2 block text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>修正後の終了時刻</span>
+              <input
+                type="datetime-local"
+                value={requestedEndAt}
+                min={requestedStartAt || undefined}
+                onChange={(event) => setRequestedEndAt(event.target.value)}
+                className={inputCls}
+                style={{ borderColor: BORDER, background: "transparent", color: INK }}
+              />
+            </label>
+            <label className="block">
+              <span className="mb-2 block text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>申請理由（任意）</span>
+              <textarea
+                value={correctionReason}
+                onChange={(event) => setCorrectionReason(event.target.value)}
+                maxLength={500}
+                rows={3}
+                placeholder="例: 終了ボタンを押し忘れました"
+                className={inputCls}
+                style={{ borderColor: BORDER, background: "transparent", color: INK }}
+              />
+            </label>
+          </div>
+        )}
+      </Modal>
 
     </div>
   );
