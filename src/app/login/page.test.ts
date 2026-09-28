@@ -80,7 +80,15 @@ beforeEach(() => {
 
 function setLocation(href: string) {
   Object.defineProperty(globalThis, "window", {
-    value: { location: { href, search: new URL(href).search } },
+    value: {
+      location: {
+        href,
+        search: new URL(href).search,
+        replace(url: string) {
+          this.href = url
+        },
+      },
+    },
     configurable: true,
     writable: true,
   })

@@ -131,7 +131,8 @@ function LoginPageInner() {
     // WebKitはpagehideより先に旧ページのfetchを中断するため、遷移前に同期を停止する。
     prepareForNavigation();
     toast(locale === "en" ? "Logged in successfully" : "ログインしました", "success");
-    window.location.href = redirectTo;
+    // replace でログイン画面を履歴に残さない。戻るでログイン画面に戻り、ログアウトしたように見えるのを防ぐ。
+    window.location.replace(redirectTo);
   }
 
   function quickSignIn(demoEmail: string) {
