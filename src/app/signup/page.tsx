@@ -88,6 +88,7 @@ export default function SignupPage() {
       ? null
       : alreadyHaveAccountKicker;
 
+  const [visiblePasswords, setVisiblePasswords] = useState<Partial<Record<FieldConfig["key"], boolean>>>({});
   const [values, setValues] = useState({
     screenName: "",
     email: "",
@@ -244,6 +245,8 @@ export default function SignupPage() {
                 const isFocused = focusedField === field.key;
                 const placeholder = field.placeholderKey ? t(field.placeholderKey) : (field.placeholderStatic ?? "");
                 const help = field.helpKey ? t(field.helpKey) : undefined;
+                const isPassword = field.type === "password";
+                const showPassword = isPassword && Boolean(visiblePasswords[field.key]);
 
                 return (
                   <div key={field.key} className="mt-4 first:mt-2">
@@ -252,10 +255,11 @@ export default function SignupPage() {
                         {field.labelEn}
                       </span>
                     </label>
+                    <div className="relative">
                     <input
                       disabled={!hydrated}
                       id={`signup-${field.key}`}
-                      type={field.type ?? "text"}
+                      type={showPassword ? "text" : (field.type ?? "text")}
                       autoComplete={field.autoComplete}
                       value={values[field.key]}
                       onChange={(e) => updateField(field.key, field.transform ? field.transform(e.target.value) : e.target.value)}
@@ -265,13 +269,35 @@ export default function SignupPage() {
                       required
                       aria-invalid={hasError}
                       aria-describedby={hasError ? `${field.key}-error` : undefined}
-                      className="w-full rounded-[3px] border px-4 py-3 text-[15px] font-bold outline-none transition-colors"
+                      className={`w-full rounded-[3px] border px-4 py-3 text-[15px] font-bold outline-none transition-colors${isPassword ? " pr-14" : ""}`}
                       style={{
                         borderColor: hasError ? "#dc1e32" : isFocused ? ACCENT : "rgba(var(--overlay-rgb),0.05)",
                         background: hasError ? "rgba(220,30,50,0.08)" : isFocused ? "rgba(232,25,44,0.04)" : "color-mix(in srgb, var(--surface-3) 60%, transparent)",
                         color: INK,
                       }}
                     />
+                    {isPassword && (
+                      <button
+                        type="button"
+                        onClick={() => setVisiblePasswords((current) => ({ ...current, [field.key]: !current[field.key] }))}
+                        aria-label={showPassword ? "入力内容を隠す" : "入力内容を表示"}
+                        aria-pressed={showPassword}
+                        className="absolute inset-y-0 right-1 flex min-w-11 items-center justify-center rounded focus-visible:outline-none focus-visible:ring-2"
+                        style={{ color: INK, opacity: 0.65 }}
+                      >
+                        {showPassword ? (
+                          <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2">
+                            <path d="M3 3l18 18M10.6 10.7a2 2 0 002.7 2.7M9.9 4.2A10.8 10.8 0 0112 4c5.5 0 9 6 9 6a17.7 17.7 0 01-2.1 2.8M6.6 6.6C4.3 8.2 3 10 3 10s3.5 6 9 6a9.7 9.7 0 004.1-.9" />
+                          </svg>
+                        ) : (
+                          <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2">
+                            <path d="M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6z" />
+                            <circle cx="12" cy="12" r="2.5" />
+                          </svg>
+                        )}
+                      </button>
+                    )}
+                    </div>
                     {hasError && (
                       <p id={`${field.key}-error`} className="mt-1 text-[11px] font-bold" style={{ color: "#dc1e32" }}>
                         {errors[field.key]}
