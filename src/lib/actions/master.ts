@@ -146,6 +146,22 @@ export async function archiveRoom(id: string): Promise<ActionResult> {
   }
 }
 
+// 稼働・購入・スタッフなどの記録が無い店舗だけ消す。記録がある店舗は外部キー制約で失敗するので無効化を促す。
+export async function deleteRoom(id: string): Promise<ActionResult> {
+  await requireAdmin()
+  try {
+    await db.$transaction(async (tx) => {
+      await tx.pokerTable.deleteMany({ where: { roomId: id } })
+      await tx.rateOption.deleteMany({ where: { roomId: id } })
+      await tx.storeProduct.deleteMany({ where: { roomId: id } })
+      await tx.pokerRoom.delete({ where: { id } })
+    })
+    return { success: true, data: undefined }
+  } catch {
+    return { success: false, error: "稼働や購入などの記録があるため削除できません。無効化してください" }
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Tables
 // ---------------------------------------------------------------------------

@@ -11,7 +11,7 @@ import { ImagePicker } from "@/components/ui/image-picker";
 import { toast } from "@/components/ui/toaster";
 import { DataTable, EmptyRow, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { cn } from "@/lib/cn";
-import { createRoom, updateRoom, getRooms, archiveRoom as archiveRoomAction, getCountries, createCountry, archiveCountry } from "@/lib/actions/master";
+import { createRoom, updateRoom, getRooms, archiveRoom as archiveRoomAction, deleteRoom, getCountries, createCountry, archiveCountry } from "@/lib/actions/master";
 
 type Country = Awaited<ReturnType<typeof getCountries>>[number];
 type Room = Awaited<ReturnType<typeof getRooms>>[number];
@@ -26,6 +26,7 @@ export default function AdminRoomsPage() {
   const [newImageUrl, setNewImageUrl] = useState("");
   const [uploadingNewImage, setUploadingNewImage] = useState(false);
   const [archiveTarget, setArchiveTarget] = useState<Room | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<Room | null>(null);
   const [imageTarget, setImageTarget] = useState<Room | null>(null);
   const [editImageUrl, setEditImageUrl] = useState("");
   const [uploadingEditImage, setUploadingEditImage] = useState(false);
@@ -146,6 +147,18 @@ export default function AdminRoomsPage() {
     }
   }
 
+  async function handleDelete(room: Room) {
+    try {
+      const result = await deleteRoom(room.id);
+      if (!result.success) { toast(result.error, "warning"); return; }
+      toast(`${room.name} を削除しました`, "info");
+      setDeleteTarget(null);
+      await loadAll();
+    } catch {
+      toast("ルームの削除に失敗しました", "danger");
+    }
+  }
+
   const currentCountryName = countries.find((c) => c.id === selectedCountry)?.name ?? "-";
   const filteredRooms = rooms.filter((r) => r.countryId === selectedCountry);
 
@@ -237,6 +250,9 @@ export default function AdminRoomsPage() {
                   </Button>
                   <Button size="sm" variant="secondary" onClick={() => setArchiveTarget(r)} title="無効化">
                     無効化
+                  </Button>
+                  <Button size="sm" variant="danger" onClick={() => setDeleteTarget(r)} title="削除">
+                    削除
                   </Button>
                 </div>
               </TD>
@@ -344,6 +360,16 @@ export default function AdminRoomsPage() {
         title="ルームをアーカイブしますか？"
         description={`${archiveTarget?.name ?? ""} をアーカイブします。新規セッション等の選択肢から除外されます。`}
         confirmLabel="アーカイブ"
+        confirmVariant="danger"
+      />
+
+      <ConfirmModal
+        open={deleteTarget !== null}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={() => deleteTarget && handleDelete(deleteTarget)}
+        title="ルームを削除しますか？"
+        description={`${deleteTarget?.name ?? ""} を完全に削除します。元に戻せません。稼働や購入などの記録がある店舗は削除できないので、無効化してください。`}
+        confirmLabel="削除"
         confirmVariant="danger"
       />
 
