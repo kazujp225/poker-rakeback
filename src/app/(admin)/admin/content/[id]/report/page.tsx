@@ -17,6 +17,7 @@ interface ReportRecord {
   startTime: string;
   endTime: string;
   playTime: number;
+  buyinCount: number;
   reward: number;
   roomName: string;
   note?: string;
@@ -71,8 +72,9 @@ export default function PromoReportPage({ params }: { params: Promise<{ id: stri
           startTime: r.startTime,
           endTime: r.endTime,
           playTime: r.playTime,
-          // 報酬はプレイ時間（1時間未満切り捨て）× 300 で出す。
-          reward: Math.floor(r.playTime) * REWARD_PER_HOUR,
+          buyinCount: r.buyinCount,
+          // 時限式は承認時の台帳ポイント、従来型はプレイ時間（切り捨て）× 300。
+          reward: p?.pointGrant?.type === "per_buyin" ? r.reward : Math.floor(r.playTime) * REWARD_PER_HOUR,
           roomName: r.roomName,
           note: r.note || undefined,
         }));
@@ -145,8 +147,8 @@ export default function PromoReportPage({ params }: { params: Promise<{ id: stri
       return /[",\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
     };
     const lines = [
-      ["年月", "日付", "名前", "開始時間", "終了時間", "プレイ時間(切捨て)", "報酬", "店舗", "備考"],
-      ...rows.map((r) => [r.month, r.date, r.name, r.startTime, r.endTime, Math.floor(r.playTime), r.reward, r.roomName, r.note ?? ""]),
+      ["年月", "日付", "名前", "開始時間", "終了時間", "プレイ時間(切捨て)", "報酬", "店舗", "備考", "承認済みバイイン数"],
+      ...rows.map((r) => [r.month, r.date, r.name, r.startTime, r.endTime, Math.floor(r.playTime), r.reward, r.roomName, r.note ?? "", r.buyinCount]),
     ].map((row) => row.map(escape).join(","));
     // Excel で文字化けしないよう BOM を付ける。
     const blob = new Blob(["\uFEFF" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
@@ -201,10 +203,10 @@ export default function PromoReportPage({ params }: { params: Promise<{ id: stri
 
   // ─── スプレッドシート：プロモ別レポートのセル内容生成 ───
   const getPromoCellContent = (rowNum: number, colChar: string) => {
-    if (["A", "B", "C", "D", "E", "F", "G"].includes(colChar)) {
+    if (["A", "B", "C", "D", "E", "F", "G", "H"].includes(colChar)) {
       if (rowNum === 1) {
         const headers: Record<string, string> = {
-          A: "日付", B: "名前", C: "開始時間", D: "終了時間", E: "プレイ時間(切捨て)", F: "報酬", G: "備考欄"
+          A: "日付", B: "名前", C: "開始時間", D: "終了時間", E: "プレイ時間(切捨て)", F: "報酬", G: "備考欄", H: "承認済みバイイン数"
         };
         return { text: headers[colChar], isHeader: true };
       }
@@ -221,12 +223,11 @@ export default function PromoReportPage({ params }: { params: Promise<{ id: stri
         case "D": return { text: record.endTime, isHeader: false, align: "center", isMono: true };
         case "E": return { text: record.playTime.toFixed(2), isHeader: false, align: "right", isMono: true };
         case "F": return { text: rewardValue.toLocaleString(), isHeader: false, align: "right", isMono: true, isGreen: rewardValue > 0 };
+        case "H": return { text: String(record.buyinCount), isHeader: false, align: "right", isMono: true };
         case "G": return { text: record.roomName, isHeader: false, align: "left", color: "text-[color:var(--ink-3)]" };
         default: return { text: "", isHeader: false };
       }
     }
-
-    if (colChar === "H") return { text: "", isHeader: false };
 
     if (["I", "J", "K", "L"].includes(colChar)) {
       if (rowNum === 1) return { text: "", isHeader: false };
@@ -264,10 +265,10 @@ export default function PromoReportPage({ params }: { params: Promise<{ id: stri
     // 1. 個人の詳細履歴を表示中
     if (selectedPlayerForDetail) {
       const details = records.filter(r => r.name === selectedPlayerForDetail);
-      if (["A", "B", "C", "D", "E", "F", "G"].includes(colChar)) {
+      if (["A", "B", "C", "D", "E", "F", "G", "H"].includes(colChar)) {
         if (rowNum === 1) {
           const headers: Record<string, string> = {
-            A: "日付", B: "名前", C: "開始時間", D: "終了時間", E: "プレイ時間(切捨て)", F: "報酬", G: "備考欄"
+            A: "日付", B: "名前", C: "開始時間", D: "終了時間", E: "プレイ時間(切捨て)", F: "報酬", G: "備考欄", H: "承認済みバイイン数"
           };
           return { text: headers[colChar], isHeader: true };
         }
@@ -284,6 +285,7 @@ export default function PromoReportPage({ params }: { params: Promise<{ id: stri
           case "D": return { text: record.endTime, isHeader: false, align: "center", isMono: true };
           case "E": return { text: record.playTime.toFixed(2), isHeader: false, align: "right", isMono: true };
           case "F": return { text: rewardValue.toLocaleString(), isHeader: false, align: "right", isMono: true, isGreen: rewardValue > 0 };
+          case "H": return { text: String(record.buyinCount), isHeader: false, align: "right", isMono: true };
           case "G": return { text: record.note || record.roomName, isHeader: false, align: "left", color: "text-[color:var(--ink-3)]" };
           default: return { text: "", isHeader: false };
         }
@@ -510,11 +512,12 @@ export default function PromoReportPage({ params }: { params: Promise<{ id: stri
                     <TH className="w-24 text-right">プレイ時間</TH>
                     <TH className="w-24 text-right">報酬</TH>
                     <TH>店舗・備考</TH>
+                    <TH className="text-right">承認済みバイイン数</TH>
                   </TR>
                 </THead>
                 <TBody>
                   {filteredRecords.length === 0 ? (
-                    <EmptyRow colSpan={7}>該当する稼働データはありません</EmptyRow>
+                    <EmptyRow colSpan={8}>該当する稼働データはありません</EmptyRow>
                   ) : (
                     filteredRecords.map((r, i) => (
                       <TR key={i} className={r.note === "注目" ? "bg-[#ff007f]/5" : ""}>
@@ -524,7 +527,7 @@ export default function PromoReportPage({ params }: { params: Promise<{ id: stri
                         <TD className="text-center font-mono text-[12px]">{r.endTime}</TD>
                         <TD className="text-right font-mono text-[13px]">{r.playTime.toFixed(2)}h</TD>
                         <TD className="text-right font-bold text-[13px] text-[color:var(--pink-ink)]">
-                          ¥{r.reward.toLocaleString()}
+                          {promo.pointGrant?.type === "per_buyin" ? `${r.reward.toLocaleString()} pt` : `¥${r.reward.toLocaleString()}`}
                         </TD>
                         <TD className="text-[11px] text-[color:var(--ink-3)]">
                           <div className="flex items-center gap-1.5">
@@ -536,6 +539,7 @@ export default function PromoReportPage({ params }: { params: Promise<{ id: stri
                             <span>{r.roomName}</span>
                           </div>
                         </TD>
+                        <TD className="text-right tabular-nums">{r.buyinCount}</TD>
                       </TR>
                     ))
                   )}
@@ -566,7 +570,7 @@ export default function PromoReportPage({ params }: { params: Promise<{ id: stri
                       <TD className="font-bold text-[13px]">{stat.name}</TD>
                       <TD className="text-right font-mono text-[13px]">{stat.totalPlayTime.toFixed(2)}h</TD>
                       <TD className="text-right font-black text-[13px] text-[color:var(--pink-ink)]">
-                        ¥{stat.totalReward.toLocaleString()}
+                        {promo.pointGrant?.type === "per_buyin" ? `${stat.totalReward.toLocaleString()} pt` : `¥${stat.totalReward.toLocaleString()}`}
                       </TD>
                     </TR>
                   ))
@@ -589,7 +593,7 @@ export default function PromoReportPage({ params }: { params: Promise<{ id: stri
                 <col className="w-32" />
                 <col className="w-24" />
                 <col className="w-48" />
-                <col className="w-8" />
+                <col className="w-32" />
                 <col className="w-24" />
                 <col className="w-40" />
                 <col className="w-32" />
@@ -676,11 +680,12 @@ export default function PromoReportPage({ params }: { params: Promise<{ id: stri
                   <col className="w-48" />
                   <col className="w-48" />
                   <col className="w-64" />
+                  {selectedPlayerForDetail && <col className="w-32" />}
                 </colgroup>
                 <thead>
                   <tr className="bg-[color:var(--tone-info-bg)] h-6 text-center select-none text-[color:var(--ink-3)] font-normal">
                     <th className="border border-[color:var(--line-strong)] bg-[color:var(--tone-info-bg)]"></th>
-                    {spreadsheetCols.slice(1, selectedPlayerForDetail ? 8 : 4).map((col, idx) => (
+                    {spreadsheetCols.slice(1, selectedPlayerForDetail ? 9 : 4).map((col, idx) => (
                       <th key={idx} className="border border-[color:var(--line-strong)] font-normal text-[11px]">{col}</th>
                     ))}
                   </tr>
@@ -695,7 +700,7 @@ export default function PromoReportPage({ params }: { params: Promise<{ id: stri
                     return (
                       <tr key={rIdx} className="h-7 hover:bg-[#182130]/60 transition-colors">
                         <td className="border border-[color:var(--line-strong)] bg-[color:var(--tone-info-bg)] text-center select-none text-[color:var(--ink-3)] text-[11px] font-normal font-mono">{rowNum}</td>
-                        {spreadsheetCols.slice(1, selectedPlayerForDetail ? 8 : 4).map((colChar, cIdx) => {
+                        {spreadsheetCols.slice(1, selectedPlayerForDetail ? 9 : 4).map((colChar, cIdx) => {
                           const cellColIndex = cIdx + 1;
                           const cell = getPlayerCellContent(rowNum, colChar);
                           const isActive = activeCell?.row === rowNum && activeCell?.col === cellColIndex;

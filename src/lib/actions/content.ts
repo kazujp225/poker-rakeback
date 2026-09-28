@@ -40,11 +40,16 @@ export type ContentItem = {
   updatedAt: string
 }
 
+export type ContinuousTier = { minHours: number; intervalMinutes: number; points: number }
+
+// rateLabel が空文字の行は「その他のレート／全レート共通」として、どのレート指定にも当たらない時に使う。
 export type PromotionPointGrant =
+  | { type: "per_buyin"; rates: { rateLabel: string; pointsPerBuyin: number }[] }
   | {
       type: "continuous"
       pointsPerHour: number
-      tiers?: { minHours: number; intervalMinutes: number; points: number }[]
+      tiers?: ContinuousTier[]
+      rateTiers?: { rateLabel: string; tiers: ContinuousTier[] }[]
     }
   | {
       type: "achievement"
@@ -81,6 +86,7 @@ type ContentRow = {
       type: string
       params: unknown
       status: string
+      targetRateLabels?: string[]
     }>
   } | null
 }
@@ -92,9 +98,30 @@ function numericParam(params: unknown, key: string) {
   return Number.isFinite(number) ? number : 0
 }
 
+function ruleRateLabel(rule: { targetRateLabels?: string[] }) {
+  return rule.targetRateLabels?.[0]?.trim() ?? ""
+}
+
+function continuousTiersFromParams(params: unknown): ContinuousTier[] {
+  const p = (params ?? {}) as Record<string, unknown>
+  if (Array.isArray(p.tiers)) return p.tiers as ContinuousTier[]
+  const intervalMinutes = numericParam(params, "minutesPerPoint")
+  const points = numericParam(params, "pointsPerUnit")
+  return intervalMinutes > 0 && points > 0 ? [{ minHours: 0, intervalMinutes, points }] : []
+}
+
 function pointGrantFromRow(row: ContentRow): PromotionPointGrant | null {
-  const rule = row.pointCampaign?.rules.find((item) => item.status === "active")
+  const activeRules = row.pointCampaign?.rules.filter((item) => item.status === "active") ?? []
+  // 共通（レート指定なし）の条件を先頭に読む。
+  const rule = activeRules.find((item) => !ruleRateLabel(item)) ?? activeRules[0]
   if (!rule) return null
+  if (rule.type === "per_buyin") {
+    const rates = activeRules
+      .filter((item) => item.type === "per_buyin")
+      .map((item) => ({ rateLabel: ruleRateLabel(item), pointsPerBuyin: numericParam(item.params, "pointsPerBuyin") }))
+      .filter((item) => item.pointsPerBuyin > 0)
+    return rates.length > 0 ? { type: "per_buyin", rates } : null
+  }
   if (rule.type === "achievement") {
     // 複数マイルストーン(params.milestones)を優先して読み取る
     const p = (rule.params ?? {}) as Record<string, unknown>
@@ -119,15 +146,23 @@ function pointGrantFromRow(row: ContentRow): PromotionPointGrant | null {
       ? { type: "achievement", requiredHours, bonusPoints, tiers: [{ requiredHours, bonusPoints }] }
       : null
   }
-  const intervalMinutes = numericParam(rule.params, "minutesPerPoint")
-  const pointsPerUnit = numericParam(rule.params, "pointsPerUnit")
-  if (intervalMinutes <= 0 || pointsPerUnit <= 0) return null
+  const continuousRules = activeRules.filter((item) => item.type === "continuous")
+  const common = continuousRules.find((item) => !ruleRateLabel(item))
+  const rateTiers = continuousRules
+    .filter((item) => ruleRateLabel(item))
+    .map((item) => ({ rateLabel: ruleRateLabel(item), tiers: continuousTiersFromParams(item.params) }))
+    .filter((item) => item.tiers.length > 0)
+  const intervalMinutes = common ? numericParam(common.params, "minutesPerPoint") : 0
+  const pointsPerUnit = common ? numericParam(common.params, "pointsPerUnit") : 0
+  const hasCommon = intervalMinutes > 0 && pointsPerUnit > 0
+  if (!hasCommon && rateTiers.length === 0) return null
   return {
     type: "continuous",
-    pointsPerHour: Math.round((60 / intervalMinutes) * pointsPerUnit),
-    tiers: Array.isArray((rule.params as Record<string, unknown>)?.tiers)
-      ? (rule.params as Record<string, unknown>).tiers as { minHours: number; intervalMinutes: number; points: number }[]
+    pointsPerHour: hasCommon ? Math.round((60 / intervalMinutes) * pointsPerUnit) : 0,
+    tiers: common && Array.isArray((common.params as Record<string, unknown>)?.tiers)
+      ? (common.params as Record<string, unknown>).tiers as ContinuousTier[]
       : undefined,
+    ...(rateTiers.length > 0 ? { rateTiers } : {}),
   }
 }
 
@@ -231,15 +266,34 @@ export async function getAdminContent(
 // Admin: 新規作成
 // ---------------------------------------------------------------------------
 
+const rateLabelSchema = z.string().trim().max(40)
+const continuousTiersSchema = z.array(z.object({
+  minHours: z.number().min(0).max(10_000),
+  intervalMinutes: z.number().int().min(1).max(10_000),
+  points: z.number().int().min(1).max(100_000_000),
+})).min(1).max(20)
+
+function uniqueRateLabels(rows: { rateLabel: string }[]) {
+  const labels = rows.map((row) => row.rateLabel.trim())
+  return new Set(labels).size === labels.length
+}
+
 const promotionPointGrantSchema = z.discriminatedUnion("type", [
   z.object({
+    type: z.literal("per_buyin"),
+    rates: z.array(z.object({
+      rateLabel: rateLabelSchema,
+      pointsPerBuyin: z.number().int().min(1).max(1_000_000),
+    })).min(1).max(50).refine(uniqueRateLabels, "同じレートが複数あります"),
+  }),
+  z.object({
     type: z.literal("continuous"),
-    pointsPerHour: z.number().int().min(1).max(1_000_000),
-    tiers: z.array(z.object({
-      minHours: z.number().min(0).max(10_000),
-      intervalMinutes: z.number().int().min(1).max(10_000),
-      points: z.number().int().min(1).max(100_000_000),
-    })).min(1).max(20).optional(),
+    pointsPerHour: z.number().int().min(0).max(1_000_000),
+    tiers: continuousTiersSchema.optional(),
+    rateTiers: z.array(z.object({
+      rateLabel: z.string().trim().min(1, "レートを入力してください").max(40),
+      tiers: continuousTiersSchema,
+    })).max(50).refine(uniqueRateLabels, "同じレートが複数あります").optional(),
   }),
   z.object({
     type: z.literal("achievement"),
@@ -359,8 +413,41 @@ function campaignStatusForContent(status: ContentInput["status"]) {
   return "draft" as const
 }
 
-function pointRuleData(pointGrant: PromotionPointGrant) {
-  if (pointGrant.type === "achievement") {
+function continuousRuleParams(tiers: ContinuousTier[]) {
+  return {
+    minutesPerPoint: tiers[0]?.intervalMinutes ?? 60,
+    pointsPerUnit: tiers[0]?.points ?? 0,
+    tiers,
+  } satisfies Prisma.InputJsonValue
+}
+
+// 付与方式1つを、レートごとの PointRule 行（rateLabel="" は共通）に展開する。
+function pointRulesData(pointGrant: PromotionPointGrant): { type: string; rateLabel: string; params: Prisma.InputJsonValue }[] {
+  if (pointGrant.type === "per_buyin") {
+    return pointGrant.rates.map((rate) => ({
+      type: "per_buyin",
+      rateLabel: rate.rateLabel.trim(),
+      params: { pointsPerBuyin: rate.pointsPerBuyin },
+    }))
+  }
+  if (pointGrant.type === "continuous") {
+    const commonTiers = pointGrant.tiers ?? (pointGrant.pointsPerHour > 0
+      ? [{ minHours: 0, intervalMinutes: 60, points: pointGrant.pointsPerHour }]
+      : [])
+    return [
+      ...(commonTiers.length > 0 ? [{ type: "continuous", rateLabel: "", params: continuousRuleParams(commonTiers) }] : []),
+      ...(pointGrant.rateTiers ?? []).map((group) => ({
+        type: "continuous",
+        rateLabel: group.rateLabel.trim(),
+        params: continuousRuleParams(group.tiers),
+      })),
+    ]
+  }
+  return [{ rateLabel: "", ...pointRuleData(pointGrant) }]
+}
+
+function pointRuleData(pointGrant: Extract<PromotionPointGrant, { type: "achievement" }>) {
+  {
     const tiers = pointGrant.tiers?.length
       ? pointGrant.tiers
       : [{ requiredHours: pointGrant.requiredHours, bonusPoints: pointGrant.bonusPoints }]
@@ -374,14 +461,6 @@ function pointRuleData(pointGrant: PromotionPointGrant) {
         milestones: tiers.map((t) => ({ thresholdHours: t.requiredHours, points: t.bonusPoints })),
       } satisfies Prisma.InputJsonValue,
     }
-  }
-  return {
-    type: "continuous" as const,
-    params: {
-      minutesPerPoint: pointGrant.tiers?.[0]?.intervalMinutes ?? 60,
-      pointsPerUnit: pointGrant.tiers?.[0]?.points ?? pointGrant.pointsPerHour,
-      tiers: pointGrant.tiers ?? [{ minHours: 0, intervalMinutes: 60, points: pointGrant.pointsPerHour }],
-    } satisfies Prisma.InputJsonValue,
   }
 }
 
@@ -427,7 +506,7 @@ export async function createContent(
       })
 
       if (d.kind === "promo" && d.pointGrant) {
-        const rule = pointRuleData(d.pointGrant)
+        const rules = pointRulesData(d.pointGrant)
         const dates = campaignDates(d)
         await tx.campaign.create({
           data: {
@@ -437,11 +516,13 @@ export async function createContent(
             ...dates,
             status: campaignStatusForContent(d.status),
             rules: {
-              create: {
+              create: rules.map((rule) => ({
                 type: rule.type,
+                targetRateLabels: rule.rateLabel ? [rule.rateLabel] : [],
+                targetRateLabel: rule.rateLabel || null,
                 params: rule.params,
                 status: "active",
-              },
+              })),
             },
           },
         })
@@ -521,29 +602,33 @@ export async function updateContent(
               },
             })
 
-        const nextRule = pointRuleData(d.pointGrant)
-        const activeRule = existingCampaign?.rules.find((rule) => rule.status === "active")
-        if (activeRule) {
-          await tx.pointRule.update({
-            where: { id: activeRule.id },
-            data: {
-              type: nextRule.type,
-              targetRoomId: null,
-              targetRateLabel: null,
-              targetRateLabels: [],
-              params: nextRule.params,
-              status: "active",
-            },
-          })
-        } else {
-          await tx.pointRule.create({
-            data: {
-              campaignId: campaign.id,
-              type: nextRule.type,
-              params: nextRule.params,
-              status: "active",
-            },
-          })
+        // 既存の条件はレートで照合して同じIDのまま更新する。IDを作り直すと、
+        // 条件IDに紐づく達成ボーナスなどが二重に付与されるおそれがある。
+        const nextRules = pointRulesData(d.pointGrant)
+        const activeRules = existingCampaign?.rules.filter((rule) => rule.status === "active") ?? []
+        const reused = new Set<string>()
+        for (const nextRule of nextRules) {
+          const current =
+            activeRules.find((rule) => !reused.has(rule.id) && rule.type === nextRule.type && ruleRateLabel(rule) === nextRule.rateLabel) ??
+            activeRules.find((rule) => !reused.has(rule.id) && ruleRateLabel(rule) === nextRule.rateLabel && !nextRules.some((other) => other.type === rule.type && other.rateLabel === ruleRateLabel(rule)))
+          const data = {
+            type: nextRule.type,
+            targetRoomId: null,
+            targetRateLabel: nextRule.rateLabel || null,
+            targetRateLabels: nextRule.rateLabel ? [nextRule.rateLabel] : [],
+            params: nextRule.params,
+            status: "active",
+          }
+          if (current) {
+            reused.add(current.id)
+            await tx.pointRule.update({ where: { id: current.id }, data })
+          } else {
+            await tx.pointRule.create({ data: { campaignId: campaign.id, ...data } })
+          }
+        }
+        const removedRuleIds = activeRules.filter((rule) => !reused.has(rule.id)).map((rule) => rule.id)
+        if (removedRuleIds.length > 0) {
+          await tx.pointRule.updateMany({ where: { id: { in: removedRuleIds } }, data: { status: "inactive" } })
         }
       } else if (existingCampaign) {
         await tx.campaign.update({
@@ -680,6 +765,7 @@ export type PromoReportRecord = {
   startTime: string
   endTime: string
   playTime: number
+  buyinCount: number
   reward: number
   roomName: string
   note: string | null
@@ -726,9 +812,10 @@ export async function getPromoReportData(
   }
 
   // プロモ条件の時給ポイントを継続型ルールの実パラメータ（minutesPerPoint / pointsPerUnit）から算出（デフォルト1000pt/時間）
-  let hourlyRate = 1000
+  const isTimed = rules.some((rule) => rule.status === "active" && rule.type === "per_buyin")
+  let hourlyRate = isTimed ? 0 : 1000
   for (const rule of rules) {
-    if (rule.type === "continuous" && rule.params && typeof rule.params === "object") {
+    if (!isTimed && rule.type === "continuous" && rule.params && typeof rule.params === "object") {
       const paramsObj = rule.params as Record<string, unknown>
       const minutesPerPoint = paramsObj.minutesPerPoint
       const pointsPerUnit = paramsObj.pointsPerUnit
@@ -791,6 +878,7 @@ export async function getPromoReportData(
         },
       },
       room: { select: { name: true, country: { select: { timezone: true } } } },
+      _count: { select: { buyins: { where: { status: "approved" } } } },
       ledger: {
         where: {
           ...(ruleIds.length ? { relatedRuleId: { in: ruleIds } } : {}),
@@ -835,6 +923,7 @@ export async function getPromoReportData(
       startTime: `${pad2(started.hour)}:${pad2(started.minute)}`,
       endTime: ended ? `${pad2(ended.hour)}:${pad2(ended.minute)}` : "-",
       playTime: playTimeHours,
+      buyinCount: s._count?.buyins ?? 0,
       reward,
       roomName: s.room.name,
       note,

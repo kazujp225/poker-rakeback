@@ -24,6 +24,7 @@ const ADMIN_NAVIGATION = [
       { href: "/admin/kyc-verifications", label: "本人確認" },
       { href: "/admin/point-approvals", label: "ポイント付与" },
       { href: "/admin/session-corrections", label: "稼働時間修正" },
+      { href: "/admin/session-buyins", label: "バイイン申請" },
     ],
   },
   {

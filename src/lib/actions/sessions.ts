@@ -2,12 +2,14 @@
 
 import { z } from "zod"
 import { db } from "@/lib/db"
+import type { Prisma } from "@/generated/prisma/client"
 import { requireAdmin, requireAuth, requireRole, requireShopStaff, requireShopContext } from "@/lib/auth/require-role"
 import { zSeatNo } from "@/lib/validations/common"
 import { isRealIsoDate } from "@/lib/validations/date-range"
 import type { ActionResult } from "./types"
 import { calculateSessionPointsV2 } from "@/lib/points/calculate"
 import { calculatePlayerBalance, lockPlayerBalance } from "@/lib/points/balance"
+import { assertPointBalanceRange } from "@/lib/points/balance-limits"
 import {
   calculateRatePlaySegments,
   dropLeadingPlayMinutes,
@@ -706,6 +708,70 @@ export async function resumeSession(sessionId: string): Promise<ActionResult> {
 // End Session
 // ---------------------------------------------------------------------------
 
+// 稼働終了時とバイイン承認時で、申込・訪問期間・店舗の適用条件を共有する。
+async function eligibleSessionPromotions(
+  tx: Prisma.TransactionClient,
+  playerId: string,
+  session: {
+    startedAt: Date
+    roomId: string
+    room: { countryId: string; country?: { timezone: string } | null }
+  },
+) {
+  // 2. この稼働日に有効な、承認済みプロモ申込だけをロードする。
+  // 店舗や従来の共通キャンペーンだけを根拠にポイントを付与しない。
+  // プロモ・キャンペーンの期間判定は店舗ローカル日付で行う（UTC固定にしない）。
+  const roomTimezone = session.room?.country?.timezone ?? FALLBACK_TIMEZONE
+  const sessionDate = dateKey(session.startedAt.getTime(), roomTimezone)
+  const promoApplications = await tx.promoApplication.findMany({
+    where: {
+      playerId,
+      adminStatus: "approved",
+      promotionId: { not: null },
+      visitStartDate: { lte: sessionDate },
+      visitEndDate: { gte: sessionDate },
+    },
+    include: {
+      promotion: {
+        include: {
+          pointCampaign: {
+            include: {
+              rules: {
+                where: { status: "active" },
+                orderBy: { createdAt: "desc" },
+              },
+            },
+          },
+        },
+      },
+    },
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+  })
+  return Array.from(
+    promoApplications.reduce((byPromotion: Map<string, any>, application: any) => {
+      const promotion = application.promotion
+      const campaign = promotion?.pointCampaign
+      const appliesToRoom =
+        (promotion?.targetAllRooms
+          ? application.countryId === session.room.countryId
+          : promotion?.targetRoomIds.includes(session.roomId))
+      const appliesToDate =
+        campaign && campaign.startDate <= sessionDate && campaign.endDate >= sessionDate
+      if (
+        promotion?.kind === "promo" &&
+        promotion.status === "active" &&
+        campaign?.status === "active" &&
+        appliesToRoom &&
+        appliesToDate &&
+        !byPromotion.has(promotion.id)
+      ) {
+        byPromotion.set(promotion.id, { application, promotion, campaign })
+      }
+      return byPromotion
+    }, new Map<string, any>()).values(),
+  )
+}
+
 async function applySessionPoints(
   tx: any,
   playerId: string,
@@ -746,58 +812,7 @@ async function applySessionPoints(
     orderBy: { createdAt: "asc" },
   })
 
-  // 2. この稼働日に有効な、承認済みプロモ申込だけをロードする。
-  // 店舗や従来の共通キャンペーンだけを根拠にポイントを付与しない。
-  // プロモ・キャンペーンの期間判定は店舗ローカル日付で行う（UTC固定にしない）。
-  const roomTimezone = session.room?.country?.timezone ?? FALLBACK_TIMEZONE
-  const sessionDate = dateKey(session.startedAt.getTime(), roomTimezone)
-  const promoApplications = await tx.promoApplication.findMany({
-    where: {
-      playerId,
-      adminStatus: "approved",
-      promotionId: { not: null },
-      visitStartDate: { lte: sessionDate },
-      visitEndDate: { gte: sessionDate },
-    },
-    include: {
-      promotion: {
-        include: {
-          pointCampaign: {
-            include: {
-              rules: {
-                where: { status: "active" },
-                orderBy: { createdAt: "desc" },
-              },
-            },
-          },
-        },
-      },
-    },
-    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-  })
-  const eligiblePromotions = Array.from(
-    promoApplications.reduce((byPromotion: Map<string, any>, application: any) => {
-      const promotion = application.promotion
-      const campaign = promotion?.pointCampaign
-      const appliesToRoom =
-        (promotion?.targetAllRooms
-          ? application.countryId === session.room.countryId
-          : promotion?.targetRoomIds.includes(session.roomId))
-      const appliesToDate =
-        campaign && campaign.startDate <= sessionDate && campaign.endDate >= sessionDate
-      if (
-        promotion?.kind === "promo" &&
-        promotion.status === "active" &&
-        campaign?.status === "active" &&
-        appliesToRoom &&
-        appliesToDate &&
-        !byPromotion.has(promotion.id)
-      ) {
-        byPromotion.set(promotion.id, { application, promotion, campaign })
-      }
-      return byPromotion
-    }, new Map<string, any>()).values(),
-  )
+  const eligiblePromotions = await eligibleSessionPromotions(tx, playerId, session)
   const promotionRules = eligiblePromotions.flatMap((eligible: any) =>
     eligible.campaign.rules.map((rule: any) => ({ ...eligible, rule })),
   )
@@ -2603,6 +2618,7 @@ export async function updateSessionLog(
           id: true,
           playerId: true,
           entryType: true,
+          idempotencyKey: true,
           pointsDelta: true,
           expiresAt: true,
           status: true,
@@ -2732,6 +2748,7 @@ export async function updateSessionLog(
         const ordinaryCredits = linkedCredits.filter(
           (entry: any) =>
             entry.entryType === "grant" &&
+            !entry.idempotencyKey?.startsWith("sys:buyin:") &&
             ["pending", "approved", "applied"].includes(entry.status),
         )
         const confirmedOrdinaryEntries = ordinaryCredits.filter((entry: any) =>
@@ -3120,3 +3137,154 @@ export async function getShopBillingSummary(
     totalAmountMinor: rows.reduce((sum, row) => sum + row.totalAmountMinor, 0),
   }
 }
+
+const buyinIdSchema = z.string().trim().min(1).max(191)
+const reviewBuyinSchema = z.object({
+  buyinId: buyinIdSchema,
+  status: z.enum(["approved", "rejected"]),
+})
+const buyinPointsSchema = z.object({
+  pointsPerBuyin: z.number().int().min(1).max(1_000_000),
+})
+
+export async function requestSessionBuyin(sessionId: string): Promise<ActionResult> {
+  const user = await requireAuth()
+  if (user.role !== "player") return { success: false, error: "この操作の権限がありません" }
+  const parsed = buyinIdSchema.safeParse(sessionId)
+  if (!parsed.success) return { success: false, error: "入力内容を確認してください" }
+  try {
+    await db.$transaction(async (tx) => {
+      // 同時タップとセッション終了・レート変更を直列化してから現在値を読む。
+      await tx.$queryRaw`SELECT "id" FROM "sessions" WHERE "id" = ${parsed.data} FOR UPDATE`
+      const session = await tx.session.findUnique({ where: { id: parsed.data } })
+      if (!session || session.playerId !== user.id || !["active", "on_break"].includes(session.status)) {
+        throw new AppError("稼働中の自分のセッションでのみバイインを申請できます")
+      }
+      const now = new Date()
+      const recent = await tx.sessionBuyin.findFirst({
+        where: { sessionId: session.id, occurredAt: { gt: new Date(now.getTime() - 60_000) } },
+        select: { id: true },
+      })
+      if (recent) throw new AppError("前回のバイイン申請から1分以上あけてください")
+      await tx.sessionBuyin.create({
+        data: {
+          sessionId: session.id,
+          playerId: user.id,
+          occurredAt: now,
+          rateLabel: session.currentRateLabel,
+          rateAmountMinor: session.currentRateAmountMinor,
+          currencyCode: session.currentCurrencyCode,
+          status: "pending",
+        },
+      })
+    })
+    return { success: true, data: undefined }
+  } catch (e) {
+    return { success: false, error: userFacingMessage(e, "バイイン申請に失敗しました") }
+  }
+}
+
+export async function reviewSessionBuyin(input: {
+  buyinId: string
+  status: "approved" | "rejected"
+}): Promise<ActionResult> {
+  const admin = await requireAdmin()
+  const parsed = reviewBuyinSchema.safeParse(input)
+  if (!parsed.success) return { success: false, error: "入力内容を確認してください" }
+  try {
+    await withSerializableRetry(() => db.$transaction(async (tx) => {
+      const buyin = await tx.sessionBuyin.findUnique({
+        where: { id: parsed.data.buyinId },
+        include: { session: { include: { room: { include: { country: { select: { timezone: true } } } } } } },
+      })
+      if (!buyin || buyin.playerId !== buyin.session.playerId) {
+        throw new AppError("バイイン申請が見つかりません")
+      }
+      await lockPlayerBalance(tx, buyin.playerId)
+      const now = new Date()
+      // 状態遷移を獲得できた処理だけが付与する。台帳作成失敗時は承認もロールバック。
+      const updated = await tx.sessionBuyin.updateMany({
+        where: { id: buyin.id, status: "pending" },
+        data: { status: parsed.data.status, reviewedByAdminId: admin.id, reviewedAt: now },
+      })
+      if (updated.count === 0) {
+        const current = await tx.sessionBuyin.findUnique({ where: { id: buyin.id } })
+        if (current?.status === parsed.data.status) return
+        throw new AppError("このバイイン申請は処理済みです")
+      }
+      if (parsed.data.status === "rejected") return
+      const promotions = await eligibleSessionPromotions(tx, buyin.playerId, buyin.session)
+      let balance = await calculatePlayerBalance(tx, buyin.playerId, now)
+      for (const { application, promotion, campaign } of promotions) {
+        const rule = selectRateScopedRule(
+          campaign.rules.filter((rule: { type: string }) => rule.type === "per_buyin"),
+          buyin.session.roomId,
+          buyin.rateLabel,
+        )
+        if (!rule) continue
+        const params = buyinPointsSchema.safeParse(rule.params)
+        if (!params.success) throw new AppError("バイインの付与ポイント設定を確認してください")
+        const points = params.data.pointsPerBuyin
+        balance += points
+        assertPointBalanceRange(balance)
+        await tx.pointLedgerEntry.create({
+          data: {
+            playerId: buyin.playerId,
+            entryType: "grant",
+            pointsDelta: points,
+            balanceAfter: balance,
+            relatedSessionId: buyin.sessionId,
+            relatedRuleId: rule.id,
+            idempotencyKey: `sys:buyin:${buyin.id}:${promotion.id}`,
+            status: "applied",
+            approvedByActorType: "admin",
+            approvedByActorId: admin.id,
+            approvedAt: now,
+            effectiveAt: now,
+            expiresAt: new Date(now.getTime() + 365 * 24 * 60 * 60 * 1000),
+            sourceRoomId: buyin.session.roomId,
+            sourceAmountMinor: points,
+            appliedExchangeRate: 1,
+            note: `会員限定特典「${promotion.title}」のバイインポイント ${ledgerMarker("application", application.id)} ${ledgerMarker("buyin", buyin.id)}`,
+          },
+        })
+      }
+    }, { isolationLevel: "Serializable" }))
+    return { success: true, data: undefined }
+  } catch (e) {
+    return { success: false, error: userFacingMessage(e, "バイイン申請の審査に失敗しました") }
+  }
+}
+
+export async function getAdminSessionBuyins() {
+  await requireAdmin()
+  const rows = await db.sessionBuyin.findMany({
+    include: {
+      session: {
+        include: {
+          player: { select: { screenName: true, realNameAlpha: true, email: true } },
+          room: { select: { name: true, country: { select: { timezone: true } } } },
+          _count: { select: { buyins: { where: { status: { in: ["pending", "approved"] } } } } },
+        },
+      },
+    },
+    // 未処理をすべて先に表示する。処理済みは直近のものを表示する。
+    orderBy: [{ reviewedAt: { sort: "desc", nulls: "first" } }, { createdAt: "desc" }],
+    take: 1000,
+  })
+  return rows.map((row) => ({
+    id: row.id,
+    player: row.session.player,
+    roomName: row.session.room.name,
+    timezone: row.session.room.country.timezone,
+    startedAt: row.session.startedAt.toISOString(),
+    occurredAt: row.occurredAt.toISOString(),
+    rateLabel: row.rateLabel,
+    rateAmountMinor: row.rateAmountMinor,
+    currencyCode: row.currencyCode,
+    status: row.status,
+    buyinCount: row.session._count.buyins,
+  }))
+}
+
+export type AdminSessionBuyin = Awaited<ReturnType<typeof getAdminSessionBuyins>>[number]

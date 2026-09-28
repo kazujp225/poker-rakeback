@@ -8,6 +8,7 @@ import {
   getActiveSessionWithDetails,
   pauseSession,
   resumeSession,
+  requestSessionBuyin,
   changeSeat,
   endSession,
   getTablesForRoom,
@@ -355,6 +356,15 @@ export default function ActiveSessionPage() {
 
         {/* Action buttons */}
         <div className="space-y-3 max-w-[520px] mx-auto mb-8">
+          <button
+            type="button"
+            className="w-full rounded-full border-2 px-6 py-4 text-[15px] font-bold transition-opacity hover:opacity-80 disabled:opacity-50"
+            style={{ borderColor: BORDER, background: SURFACE_MUTED, color: INK }}
+            disabled={isActing || !["active", "on_break"].includes(session.status)}
+            onClick={() => void runAction(() => requestSessionBuyin(session.id), "バイインを申請しました。管理者の承認をお待ちください")}
+          >
+            バイインした
+          </button>
           {isBreak ? (
             <button
               className="w-full rounded-full border-2 px-6 py-4 text-[15px] font-bold transition-opacity hover:opacity-80 disabled:opacity-50"

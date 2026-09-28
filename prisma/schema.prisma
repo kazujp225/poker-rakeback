@@ -226,6 +226,7 @@ model Session {
   player       Player             @relation(fields: [playerId], references: [id])
   room         PokerRoom          @relation(fields: [roomId], references: [id])
   currentTable PokerTable?        @relation("CurrentTable", fields: [currentTableId], references: [id])
+  buyins       SessionBuyin[]
   events       SessionEvent[]
   ledger       PointLedgerEntry[]
 
@@ -239,6 +240,26 @@ model Session {
   @@index([status, startedAt])
   @@index([roomId, startedAt(sort: Desc)])
   @@map("sessions")
+}
+
+model SessionBuyin {
+  id                String   @id @default(cuid())
+  sessionId         String
+  playerId          String
+  occurredAt        DateTime
+  rateLabel         String?
+  rateAmountMinor   Int?
+  currencyCode      String?  @db.VarChar(3)
+  status            String   @default("pending") // pending | approved | rejected
+  reviewedByAdminId String?
+  reviewedAt        DateTime?
+  createdAt         DateTime @default(now())
+
+  session Session @relation(fields: [sessionId], references: [id])
+
+  @@index([sessionId])
+  @@index([status, createdAt])
+  @@map("session_buyins")
 }
 
 model SessionEvent {
@@ -289,7 +310,7 @@ model Campaign {
 model PointRule {
   id               String   @id @default(cuid())
   campaignId       String
-  type             String // continuous | achievement
+  type             String // continuous | achievement | per_buyin
   targetRoomId     String?
   targetRateLabel  String? // legacy compatibility: first selected rate
   targetRateLabels String[] @default([])

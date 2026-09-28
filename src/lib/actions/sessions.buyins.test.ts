@@ -1,0 +1,167 @@
+import { afterEach, expect, test, vi } from "vitest"
+
+const requireAdminMock = vi.hoisted(() => vi.fn())
+const lockPlayerBalanceMock = vi.hoisted(() => vi.fn())
+const calculatePlayerBalanceMock = vi.hoisted(() => vi.fn())
+const txMock = vi.hoisted(() => ({
+  sessionBuyin: { findUnique: vi.fn(), updateMany: vi.fn() },
+  promoApplication: { findMany: vi.fn() },
+  pointLedgerEntry: { create: vi.fn() },
+}))
+const dbMock = vi.hoisted(() => ({ $transaction: vi.fn() }))
+
+vi.mock("@/lib/db", () => ({ db: dbMock }))
+vi.mock("@/lib/auth/require-role", () => ({
+  requireAdmin: requireAdminMock,
+  requireAuth: vi.fn(),
+  requireRole: vi.fn(),
+  requireShopStaff: vi.fn(),
+  requireShopContext: vi.fn(),
+}))
+vi.mock("@/lib/points/balance", () => ({
+  lockPlayerBalance: lockPlayerBalanceMock,
+  calculatePlayerBalance: calculatePlayerBalanceMock,
+}))
+
+import { reviewSessionBuyin } from "@/lib/actions/sessions"
+
+afterEach(() => { vi.useRealTimers() })
+
+test("同じバイインを2回承認しても設定ポイントを承認時に1回だけ確定する", async () => {
+  vi.resetAllMocks()
+  vi.useFakeTimers()
+  const now = new Date("2026-09-28T12:00:00.000Z")
+  vi.setSystemTime(now)
+  requireAdminMock.mockResolvedValue({ id: "admin-1", role: "admin" })
+  calculatePlayerBalanceMock.mockResolvedValue(100)
+  const buyin = {
+    id: "buyin-1",
+    sessionId: "session-1",
+    playerId: "player-1",
+    status: "pending",
+    occurredAt: new Date("2026-09-27T16:30:00.000Z"),
+    rateLabel: "10/20",
+    session: {
+      id: "session-1",
+      playerId: "player-1",
+      roomId: "room-1",
+      // UTCでは前日だが、店舗現地時間では訪問初日のセッション。
+      startedAt: new Date("2026-09-27T16:00:00.000Z"),
+      room: { countryId: "taiwan", country: { timezone: "Asia/Taipei" } },
+    },
+  }
+  txMock.sessionBuyin.findUnique.mockImplementation(async () => ({ ...buyin }))
+  txMock.sessionBuyin.updateMany.mockImplementation(async ({ where, data }) => {
+    if (buyin.status !== where.status) return { count: 0 }
+    buyin.status = data.status
+    return { count: 1 }
+  })
+  const application = {
+    id: "application-1",
+    countryId: "taiwan",
+    promotion: {
+      id: "promo-1",
+      kind: "promo",
+      title: "時限式キャッシュ",
+      status: "active",
+      targetAllRooms: false,
+      targetRoomIds: ["room-1"],
+      pointCampaign: {
+        status: "active",
+        startDate: "2026-09-28",
+        endDate: "2026-09-30",
+        rules: [{ id: "rule-1", type: "per_buyin", params: { pointsPerBuyin: 250 } }],
+      },
+    },
+  }
+  // 重複した申込が返っても、同一プロモの付与は1回だけ。
+  txMock.promoApplication.findMany.mockResolvedValue([application, { ...application, id: "application-2" }])
+  dbMock.$transaction.mockImplementation(async (operation: (tx: typeof txMock) => Promise<unknown>) => operation(txMock))
+
+  await expect(reviewSessionBuyin({ buyinId: buyin.id, status: "approved" })).resolves.toEqual({ success: true, data: undefined })
+  await expect(reviewSessionBuyin({ buyinId: buyin.id, status: "approved" })).resolves.toEqual({ success: true, data: undefined })
+
+  expect(requireAdminMock).toHaveBeenCalledTimes(2)
+  expect(txMock.sessionBuyin.updateMany).toHaveBeenCalledWith({
+    where: { id: "buyin-1", status: "pending" },
+    data: { status: "approved", reviewedByAdminId: "admin-1", reviewedAt: now },
+  })
+  expect(txMock.promoApplication.findMany).toHaveBeenCalledTimes(1)
+  expect(txMock.promoApplication.findMany).toHaveBeenCalledWith(expect.objectContaining({
+    where: {
+      playerId: "player-1", adminStatus: "approved", promotionId: { not: null },
+      visitStartDate: { lte: "2026-09-28" }, visitEndDate: { gte: "2026-09-28" },
+    },
+  }))
+  expect(txMock.pointLedgerEntry.create).toHaveBeenCalledTimes(1)
+  expect(txMock.pointLedgerEntry.create).toHaveBeenCalledWith({ data: expect.objectContaining({
+    playerId: "player-1",
+    entryType: "grant",
+    pointsDelta: 250,
+    balanceAfter: 350,
+    relatedSessionId: "session-1",
+    relatedRuleId: "rule-1",
+    idempotencyKey: "sys:buyin:buyin-1:promo-1",
+    status: "applied",
+    approvedByActorId: "admin-1",
+    approvedAt: now,
+    effectiveAt: now,
+  }) })
+  expect(dbMock.$transaction).toHaveBeenCalledWith(expect.any(Function), { isolationLevel: "Serializable" })
+})
+
+test.each([
+  ["33000", 200, "rule-33000"],
+  ["6600", 50, "rule-6600"],
+  [" 2-5 ", 25, "rule-2-5"],
+  ["55000", 10, "rule-other"],
+])("バイインのレート %s には、そのレートの設定 %ipt を付与する（無ければその他のレート）", async (rateLabel, points, ruleId) => {
+  vi.resetAllMocks()
+  requireAdminMock.mockResolvedValue({ id: "admin-1", role: "admin" })
+  calculatePlayerBalanceMock.mockResolvedValue(0)
+  const buyin = {
+    id: "buyin-rate",
+    sessionId: "session-1",
+    playerId: "player-1",
+    status: "pending",
+    occurredAt: new Date("2026-09-28T03:00:00.000Z"),
+    rateLabel,
+    session: {
+      id: "session-1",
+      playerId: "player-1",
+      roomId: "room-1",
+      startedAt: new Date("2026-09-28T02:00:00.000Z"),
+      room: { countryId: "taiwan", country: { timezone: "Asia/Taipei" } },
+    },
+  }
+  txMock.sessionBuyin.findUnique.mockResolvedValue(buyin)
+  txMock.sessionBuyin.updateMany.mockResolvedValue({ count: 1 })
+  txMock.promoApplication.findMany.mockResolvedValue([{
+    id: "application-1",
+    countryId: "taiwan",
+    promotion: {
+      id: "promo-1",
+      kind: "promo",
+      title: "winwin 時限式",
+      status: "active",
+      targetAllRooms: true,
+      targetRoomIds: [],
+      pointCampaign: {
+        status: "active",
+        startDate: "2026-09-01",
+        endDate: "2026-09-30",
+        rules: [
+          { id: "rule-other", type: "per_buyin", targetRateLabels: [], params: { pointsPerBuyin: 10 } },
+          { id: "rule-33000", type: "per_buyin", targetRateLabels: ["33000"], params: { pointsPerBuyin: 200 } },
+          { id: "rule-6600", type: "per_buyin", targetRateLabels: ["6600"], params: { pointsPerBuyin: 50 } },
+          { id: "rule-2-5", type: "per_buyin", targetRateLabels: ["2-5"], params: { pointsPerBuyin: 25 } },
+        ],
+      },
+    },
+  }])
+  dbMock.$transaction.mockImplementation(async (operation: (tx: typeof txMock) => Promise<unknown>) => operation(txMock))
+
+  await expect(reviewSessionBuyin({ buyinId: buyin.id, status: "approved" })).resolves.toEqual({ success: true, data: undefined })
+  expect(txMock.pointLedgerEntry.create).toHaveBeenCalledTimes(1)
+  expect(txMock.pointLedgerEntry.create).toHaveBeenCalledWith({ data: expect.objectContaining({ pointsDelta: points, relatedRuleId: ruleId }) })
+})

@@ -19,6 +19,7 @@ import {
   purgeContent,
   type ContentItem,
   type PromotionPointGrant,
+  type ContinuousTier,
 } from "@/lib/actions/content";
 import {
   getAdminContentSections,
@@ -524,6 +525,8 @@ function ContentForm({
                       "pointGrant",
                       type === "none"
                         ? null
+                        : type === "per_buyin"
+                        ? { type: "per_buyin", rates: [{ rateLabel: "", pointsPerBuyin: 50 }] }
                         : type === "continuous"
                         ? { type: "continuous", pointsPerHour: 10, tiers: [{ minHours: 0, intervalMinutes: 60, points: 10 }] }
                         : { type: "achievement", requiredHours: 10, bonusPoints: 500, tiers: [{ requiredHours: 10, bonusPoints: 500 }] },
@@ -531,40 +534,92 @@ function ContentForm({
                   }}
                 >
                   <option value="none">付与しない</option>
+                  <option value="per_buyin">時限式（バイインごとに付与）</option>
                   <option value="continuous">稼働時間に応じて付与</option>
                   <option value="achievement">必要時間の達成時に一括付与</option>
                 </Select>
               </FormRow>
 
-              {values.pointGrant === null ? null : values.pointGrant.type === "continuous" ? (
-                <div className="sm:col-span-2 space-y-3">
-                  <div className="flex items-center justify-between gap-3">
-                    <FieldLabel required>累進付与条件</FieldLabel>
-                    <Button type="button" size="sm" variant="secondary" onClick={() => {
-                      const tiers = values.pointGrant?.type === "continuous" ? values.pointGrant.tiers ?? [] : [];
-                      const last = tiers[tiers.length - 1];
-                      set("pointGrant", { type: "continuous", pointsPerHour: (values.pointGrant as Extract<PromotionPointGrant, { type: "continuous" }>).pointsPerHour, tiers: [...tiers, { minHours: (last?.minHours ?? 0) + 1, intervalMinutes: 10, points: last?.points ?? 10 }] });
-                    }}>＋ 条件を追加</Button>
-                  </div>
-                  {(values.pointGrant.tiers ?? [{ minHours: 0, intervalMinutes: 60, points: values.pointGrant.pointsPerHour }]).map((tier, index, tiers) => (
-                    <div key={index} className="grid grid-cols-[1fr_1fr_1fr_auto] gap-2 rounded-[2px] border border-[#ffffff1a] p-2">
-                      <NumberField value={tier.minHours} ariaLabel="到達時間" onChange={(n) => {
-                        const next = tiers.map((item, i) => i === index ? { ...item, minHours: n } : item);
-                        set("pointGrant", { type: "continuous", pointsPerHour: (values.pointGrant as Extract<PromotionPointGrant, { type: "continuous" }>).pointsPerHour, tiers: next });
-                      }} />
-                      <NumberField value={tier.intervalMinutes} ariaLabel="付与間隔（分）" onChange={(n) => {
-                        const next = tiers.map((item, i) => i === index ? { ...item, intervalMinutes: n } : item);
-                        set("pointGrant", { type: "continuous", pointsPerHour: (values.pointGrant as Extract<PromotionPointGrant, { type: "continuous" }>).pointsPerHour, tiers: next });
-                      }} />
-                      <NumberField value={tier.points} ariaLabel="付与ポイント" onChange={(n) => {
-                        const next = tiers.map((item, i) => i === index ? { ...item, points: n } : item);
-                        set("pointGrant", { type: "continuous", pointsPerHour: (values.pointGrant as Extract<PromotionPointGrant, { type: "continuous" }>).pointsPerHour, tiers: next });
-                      }} />
-                      <Button type="button" size="sm" variant="ghost" disabled={tiers.length === 1} onClick={() => set("pointGrant", { type: "continuous", pointsPerHour: (values.pointGrant as Extract<PromotionPointGrant, { type: "continuous" }>).pointsPerHour, tiers: tiers.filter((_, i) => i !== index) })}>×</Button>
+              {values.pointGrant === null ? null : values.pointGrant.type === "per_buyin" ? (
+                (() => {
+                  const rates = values.pointGrant.rates;
+                  const commit = (next: typeof rates) => set("pointGrant", { type: "per_buyin", rates: next });
+                  return (
+                    <div className="sm:col-span-2 space-y-3">
+                      <div className="flex items-center justify-between gap-3">
+                        <FieldLabel required>レートごとの付与ポイント</FieldLabel>
+                        <Button type="button" size="sm" variant="secondary" onClick={() => commit([...rates, { rateLabel: "", pointsPerBuyin: rates[rates.length - 1]?.pointsPerBuyin ?? 50 }])}>＋ レートを追加</Button>
+                      </div>
+                      {rates.map((rate, index) => (
+                        <div key={index} className="grid grid-cols-[1fr_1fr_auto] gap-2 rounded-[2px] border border-[#ffffff1a] p-2">
+                          <Input
+                            aria-label="レート"
+                            placeholder="例: 33000 / 2-5（空欄はその他のレート）"
+                            maxLength={40}
+                            value={rate.rateLabel}
+                            onChange={(event) => commit(rates.map((item, i) => i === index ? { ...item, rateLabel: event.target.value } : item))}
+                          />
+                          <NumberField value={rate.pointsPerBuyin} ariaLabel="1バイインにつきpt" onChange={(n) => commit(rates.map((item, i) => i === index ? { ...item, pointsPerBuyin: n } : item))} />
+                          <Button type="button" size="sm" variant="ghost" disabled={rates.length === 1} onClick={() => commit(rates.filter((_, i) => i !== index))}>×</Button>
+                        </div>
+                      ))}
+                      <div className="grid grid-cols-2 text-[10px] text-[color:var(--ink-3)]"><span>レート（テーブルのレートと同じ表記で入力。空欄はその他のレート）</span><span>1バイインにつき pt</span></div>
                     </div>
-                  ))}
-                  <div className="grid grid-cols-3 text-[10px] text-[color:var(--ink-3)]"><span>時間到達後</span><span>分ごとに</span><span>pt付与</span></div>
-                </div>
+                  );
+                })()
+              ) : values.pointGrant.type === "continuous" ? (
+                (() => {
+                  const grant = values.pointGrant;
+                  const commonTiers = grant.tiers ?? [{ minHours: 0, intervalMinutes: 60, points: grant.pointsPerHour }];
+                  const rateTiers = grant.rateTiers ?? [];
+                  const commit = (tiers: ContinuousTier[], nextRateTiers: typeof rateTiers) =>
+                    set("pointGrant", {
+                      type: "continuous",
+                      pointsPerHour: tiers[0] ? Math.round((60 / Math.max(1, tiers[0].intervalMinutes)) * tiers[0].points) : 0,
+                      tiers,
+                      rateTiers: nextRateTiers,
+                    });
+                  const tierEditor = (tiers: ContinuousTier[], onChange: (next: ContinuousTier[]) => void) => (
+                    <>
+                      {tiers.map((tier, index) => (
+                        <div key={index} className="grid grid-cols-[1fr_1fr_1fr_auto] gap-2 rounded-[2px] border border-[#ffffff1a] p-2">
+                          <NumberField value={tier.minHours} ariaLabel="到達時間" onChange={(n) => onChange(tiers.map((item, i) => i === index ? { ...item, minHours: n } : item))} />
+                          <NumberField value={tier.intervalMinutes} ariaLabel="付与間隔（分）" onChange={(n) => onChange(tiers.map((item, i) => i === index ? { ...item, intervalMinutes: n } : item))} />
+                          <NumberField value={tier.points} ariaLabel="付与ポイント" onChange={(n) => onChange(tiers.map((item, i) => i === index ? { ...item, points: n } : item))} />
+                          <Button type="button" size="sm" variant="ghost" disabled={tiers.length === 1} onClick={() => onChange(tiers.filter((_, i) => i !== index))}>×</Button>
+                        </div>
+                      ))}
+                      <Button type="button" size="sm" variant="secondary" onClick={() => {
+                        const last = tiers[tiers.length - 1];
+                        onChange([...tiers, { minHours: (last?.minHours ?? 0) + 1, intervalMinutes: 10, points: last?.points ?? 10 }]);
+                      }}>＋ 条件を追加</Button>
+                      <div className="grid grid-cols-3 text-[10px] text-[color:var(--ink-3)]"><span>時間到達後</span><span>分ごとに</span><span>pt付与</span></div>
+                    </>
+                  );
+                  return (
+                    <div className="sm:col-span-2 space-y-3">
+                      <FieldLabel required>累進付与条件（全レート共通）</FieldLabel>
+                      {tierEditor(commonTiers, (next) => commit(next, rateTiers))}
+                      {rateTiers.map((group, groupIndex) => (
+                        <div key={groupIndex} className="space-y-2 rounded-[2px] border border-[#F9A8D466] p-2">
+                          <div className="flex items-center gap-2">
+                            <Input
+                              aria-label="レート"
+                              placeholder="例: 2-5 / 33000"
+                              maxLength={40}
+                              value={group.rateLabel}
+                              onChange={(event) => commit(commonTiers, rateTiers.map((item, i) => i === groupIndex ? { ...item, rateLabel: event.target.value } : item))}
+                            />
+                            <span className="shrink-0 text-[11px] text-[color:var(--ink-3)]">のレートだけ</span>
+                            <Button type="button" size="sm" variant="ghost" onClick={() => commit(commonTiers, rateTiers.filter((_, i) => i !== groupIndex))}>×</Button>
+                          </div>
+                          {tierEditor(group.tiers, (next) => commit(commonTiers, rateTiers.map((item, i) => i === groupIndex ? { ...item, tiers: next } : item)))}
+                        </div>
+                      ))}
+                      <Button type="button" size="sm" variant="secondary" onClick={() => commit(commonTiers, [...rateTiers, { rateLabel: "", tiers: [{ minHours: 0, intervalMinutes: 60, points: 10 }] }])}>＋ レート別の条件を追加</Button>
+                    </div>
+                  );
+                })()
               ) : (
                 (() => {
                   const grant = values.pointGrant as Extract<PromotionPointGrant, { type: "achievement" }>;
@@ -632,8 +687,13 @@ function ContentForm({
               付与内容：
               {values.pointGrant === null
                 ? "なし（申込・承認はできますが、ポイントは付与されません）"
+                : values.pointGrant.type === "per_buyin"
+                ? values.pointGrant.rates.map((rate, i) => <span key={i}>{i > 0 ? " / " : ""}{`${rate.rateLabel.trim() || "その他のレート"}: 1バイインにつき${rate.pointsPerBuyin}pt`}</span>)
                 : values.pointGrant.type === "continuous"
-                ? (values.pointGrant.tiers ?? [{ minHours: 0, intervalMinutes: 60, points: values.pointGrant.pointsPerHour }]).map((tier, i) => <span key={i}>{i > 0 ? " / " : ""}{`${tier.minHours}時間達成後、${tier.intervalMinutes}分ごとに${tier.points}pt`}</span>)
+                ? [
+                    ...(values.pointGrant.tiers ?? [{ minHours: 0, intervalMinutes: 60, points: values.pointGrant.pointsPerHour }]).map((tier) => `${tier.minHours}時間達成後、${tier.intervalMinutes}分ごとに${tier.points}pt`),
+                    ...(values.pointGrant.rateTiers ?? []).map((group) => `${group.rateLabel.trim() || "（レート未入力）"}: ${group.tiers.map((tier) => `${tier.minHours}時間達成後、${tier.intervalMinutes}分ごとに${tier.points}pt`).join("・")}`),
+                  ].map((text, i) => <span key={i}>{i > 0 ? " / " : ""}{text}</span>)
                 : (values.pointGrant.tiers ?? [{ requiredHours: values.pointGrant.requiredHours, bonusPoints: values.pointGrant.bonusPoints }]).map((t, i) => <span key={i}>{i > 0 ? " / " : ""}{`累計${t.requiredHours || 0}時間で${t.bonusPoints || 0}pt`}</span>)}
             </div>
           </div>
@@ -1387,6 +1447,25 @@ export default function AdminContentPage() {
       }
     }
     if (values.kind === "promo" && values.pointGrant) {
+      if (values.pointGrant.type === "per_buyin") {
+        const rates = values.pointGrant.rates;
+        if (rates.some((rate) => !Number.isInteger(rate.pointsPerBuyin) || rate.pointsPerBuyin < 1 || rate.pointsPerBuyin > 1_000_000)) {
+          toast("1バイインのポイントは1〜1000000の整数で入力してください", "warning");
+          return false;
+        }
+        const labels = rates.map((rate) => rate.rateLabel.trim());
+        if (new Set(labels).size !== labels.length) {
+          toast("同じレートが複数あります", "warning");
+          return false;
+        }
+      }
+      if (values.pointGrant.type === "continuous") {
+        const labels = (values.pointGrant.rateTiers ?? []).map((group) => group.rateLabel.trim());
+        if (labels.some((label) => !label) || new Set(labels).size !== labels.length) {
+          toast("レート別の条件のレートを重複なく入力してください", "warning");
+          return false;
+        }
+      }
       if (values.pointGrant.type === "continuous" && values.pointGrant.pointsPerHour <= 0) {
         toast("1時間あたりの付与ポイントを1以上で入力してください", "warning");
         return false;
@@ -1607,6 +1686,8 @@ export default function AdminContentPage() {
                   <span className="text-[11px] font-bold text-[color:var(--pink-ink)]">
                     {item.kind === "ad" || !item.pointGrant
                       ? "-"
+                      : item.pointGrant.type === "per_buyin"
+                        ? `時限式 ${item.pointGrant.rates.length}レート`
                       : item.pointGrant.type === "continuous"
                         ? `1時間ごと ${item.pointGrant.pointsPerHour}pt`
                         : `${item.pointGrant.requiredHours}時間達成 ${item.pointGrant.bonusPoints}pt`}
