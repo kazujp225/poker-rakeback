@@ -290,10 +290,8 @@ const adminProductTargetSchema = z.discriminatedUnion("target", [
 
 export type AdminStoreProductTarget = z.infer<typeof adminProductTargetSchema>
 
-function revalidateProductPages() {
-  revalidatePath("/shop/products")
-  revalidatePath("/admin/store-products")
-}
+// 管理・店舗の商品画面はクライアント側で読み直すため、管理者の操作では revalidatePath を呼ばない。
+// 呼ぶと表示中の画面全体がサーバーから再取得され、読み直しと二重になる。
 
 export async function adminCreateStoreProducts(
   target: AdminStoreProductTarget,
@@ -313,7 +311,7 @@ export async function adminCreateStoreProducts(
   const roomIds = parsedTarget.data.target === "selected" ? [...new Set(parsedTarget.data.roomIds)] : null
 
   try {
-    const result = await db.$transaction(async (tx): Promise<ActionResult<{ count: number }>> => {
+    return await db.$transaction(async (tx): Promise<ActionResult<{ count: number }>> => {
       const rooms = await tx.pokerRoom.findMany({
         where: { status: "active", ...(roomIds ? { id: { in: roomIds } } : {}) },
         select: { id: true },
@@ -341,8 +339,6 @@ export async function adminCreateStoreProducts(
       })
       return { success: true, data: { count: created.count } }
     })
-    if (result.success) revalidateProductPages()
-    return result
   } catch (error) {
     console.error("[store-products] admin create failed", error)
     return { success: false, error: "商品の追加に失敗しました" }
@@ -381,7 +377,6 @@ export async function adminUpdateStoreProduct(
     if (result.count === 0) {
       return { success: false, error: "商品が見つかりません" }
     }
-    revalidateProductPages()
     return { success: true, data: undefined }
   } catch {
     return { success: false, error: "商品の更新に失敗しました" }
@@ -411,7 +406,6 @@ export async function adminUpdateStoreProductStatus(
     if (result.count === 0) {
       return { success: false, error: "商品が見つかりません" }
     }
-    revalidateProductPages()
     return { success: true, data: undefined }
   } catch {
     return { success: false, error: "公開状態の変更に失敗しました" }
@@ -438,7 +432,6 @@ export async function adminDeleteStoreProduct(
       where: { id: parsedId.data, purchases: { none: {} } },
     })
     if (removed.count > 0) {
-      revalidateProductPages()
       return { success: true, data: { mode: "deleted" } }
     }
   } catch (error) {
@@ -457,7 +450,6 @@ export async function adminDeleteStoreProduct(
     if (hidden.count === 0) {
       return { success: false, error: "商品が見つかりません" }
     }
-    revalidateProductPages()
     return { success: true, data: { mode: "hidden" } }
   } catch (error) {
     console.error("[store-products] admin soft delete failed", error)

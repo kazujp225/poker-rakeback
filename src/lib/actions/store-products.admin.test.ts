@@ -66,7 +66,7 @@ describe("adminCreateStoreProducts", () => {
     const { data } = mocks.productCreateMany.mock.calls[0][0]
     expect(data.map((row: { roomId: string }) => row.roomId)).toEqual(["room-1", "room-2"])
     expect(data[0]).toMatchObject({ name: "朝食ビュッフェ", pricePoints: 3000, description: null, createdByStaffId: "admin-1" })
-    expect(mocks.revalidatePath).toHaveBeenCalledWith("/admin/store-products")
+    expect(mocks.revalidatePath).not.toHaveBeenCalled()
   })
 
   test("店舗を選ぶと、選んだ有効な店舗だけに作る", async () => {

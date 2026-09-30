@@ -11,8 +11,10 @@ for (const role of ["admin", "shop"] as const) {
     const playerId = `qa-seat-player-${randomUUID()}`
     const sessionId = `qa-seat-session-${randomUUID()}`
     const actorId = role === "admin" ? E2E_IDS.admin[0] : E2E_IDS.shopStaff[0]
-    // 小窓では登録済みのレートだけを使える。役割ごとに別のレート名を金額つきで登録し、最後に消す。
-    const rateLabel = `QA seat rate ${randomUUID().slice(0, 6)}`
+    // 役割ごとに別のレート名を金額つきで登録し、最後に消す。店舗を切り替えた直後でレートの読み込みが
+    // 終わっていなくても確定できるよう、実際の使い方と同じ「25/50」の形の名前にする。
+    const smallBlind = 100_000 + Math.floor(Math.random() * 800_000)
+    const rateLabel = `${smallBlind}/${smallBlind * 2}`
     await queryE2eDatabase('INSERT INTO rate_options (id,"roomId",label,"amountMinor","currencyCode") VALUES ($1,$2,$3,$4,$5)', [`qa-seat-rate-${randomUUID()}`, "qa-e2e-room", rateLabel, 200, "PHP"])
     const otherTab = await page.context().newPage()
     await blockExternalBrowserRequests(otherTab)
