@@ -2354,7 +2354,7 @@ export const UI_TRANSLATION_OVERRIDES: readonly UiTranslationEntry[] = [
   entry("新規プロモーション", "New Promotion", "新推广活动", "新推廣活動", "새 프로모션"),
   entry("{value}（複製）", "{value} (Copy)", "{value}（副本）", "{value}（副本）", "{value} (사본)"),
   entry("すべて見る", "View All", "查看全部", "查看全部", "전체 보기"),
-  entry("案件一覧へ", "View All Opportunities", "前往项目列表", "前往項目列表", "안건 목록으로"),
+  entry("提携店舗特典一覧へ", "View All Partner Store Benefits", "前往合作门店优惠列表", "前往合作門店優惠列表", "제휴 매장 혜택 목록으로"),
   entry("最近の稼働", "Recent Play", "最近游戏", "最近遊戲", "최근 플레이"),
   entry("稼働履歴へ", "View Play History", "前往游戏记录", "前往遊戲紀錄", "플레이 이력으로"),
   entry("サポート & サービス", "Support & Services", "支持与服务", "支援與服務", "지원 & 서비스"),

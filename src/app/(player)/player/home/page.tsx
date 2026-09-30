@@ -618,7 +618,7 @@ function OpenOpportunitiesPanel({ promotions }: { promotions: Promotion[] }) {
             className="group flex min-h-6 items-center gap-1 text-[11px] font-bold transition-colors duration-150"
             style={{ color: "var(--pb-gold, #f1c400)" }}
           >
-            案件一覧へ
+            提携店舗特典一覧へ
           </Link>
         </div>
       </div>

@@ -42,7 +42,7 @@ for (const width of [320, 1440]) {
     await loginAsQaUser(page, e2eEmail(E2E_IDS.player[1]))
     await page.waitForURL(/\/player\/home/, { waitUntil: 'commit' })
     await expect(page.getByRole('link', { name: 'すべて見る', exact: true })).toHaveCount(2)
-    for (const [label, target, index] of [['ニュース一覧へ', '/news', 0], ['案件一覧へ', '/benefits', 0], ['すべて見る', '/benefits', 0], ['すべて見る', '/player/session', 1]] as const) {
+    for (const [label, target, index] of [['ニュース一覧へ', '/news', 0], ['提携店舗特典一覧へ', '/benefits', 0], ['すべて見る', '/benefits', 0], ['すべて見る', '/player/session', 1]] as const) {
       await page.goto('/player/home', { waitUntil: 'domcontentloaded' })
       const link = page.getByRole('link', { name: label, exact: true }).nth(index)
       await expect(link).toHaveAttribute('href', target)
