@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { PlayerPlayTimeSummary, PlayTimePromoSummary } from "@/lib/sessions/play-time-summary";
+import { simulateContinuousRule } from "@/lib/points/campaign-rule-simulator";
 import { BORDER, DARK, PINK, SURFACE_MUTED, ACCENT } from "@/lib/theme";
 
 function formatDuration(value: number) {
@@ -12,10 +13,11 @@ function formatDuration(value: number) {
   return hours > 0 ? `${hours}時間${minutes > 0 ? `${minutes}分` : ""}` : `${minutes}分`;
 }
 
-function estimatePoints(minutes: number) {
-  // 10分につき10pt計算（標準的なポイント還元率）
-  const safeMinutes = Math.max(0, Math.floor(minutes));
-  return Math.floor(safeMinutes / 10) * 10;
+// 今の稼働時間で付与される稼働ポイント。特典に設定された条件（今のレートの累進条件）で計算する。
+// 稼働時間で付与する設定が無い特典（バイインごとの付与など）は null。
+function estimatePoints(promotion: PlayTimePromoSummary, minutes: number) {
+  const params = promotion.activeGrant?.continuousParams;
+  return params ? simulateContinuousRule(minutes, params).totalPoints : null;
 }
 
 export function ActivePromotionProgress({
@@ -66,7 +68,8 @@ export function ActivePromotionProgress({
       if (inFlightRequest.current !== token || generation !== requestGeneration.current || currentOwner.current !== ownerId) return;
       setPromotionState({
         ownerId,
-        data: data.promotions.filter((promotion) => promotion.includesActive),
+        // 終了済みの特典など、この稼働でポイントが付かないものは「反映中」に出さない。
+        data: data.promotions.filter((promotion) => promotion.includesActive && promotion.activeGrant?.eligible !== false),
         error: "",
         loading: false,
       });
@@ -143,7 +146,7 @@ export function ActivePromotionProgress({
 
       <div className="divide-y" style={{ borderColor: BORDER }}>
         {promotions.map((promotion) => {
-          const currentPoints = estimatePoints(currentPlayMinutes);
+          const currentPoints = estimatePoints(promotion, currentPlayMinutes);
 
           return (
             <div key={promotion.applicationId} className="px-5 py-4">
@@ -156,10 +159,12 @@ export function ActivePromotionProgress({
                     {formatDuration(currentPlayMinutes)}
                   </p>
                   {/* 狭い画面では見出しと金額の間で折り返す。「+40 pt」は1語として割らない。 */}
-                  <div className="mt-1 inline-flex max-w-full flex-wrap items-center gap-x-1 rounded px-2 py-0.5 text-[11px] font-black" style={{ background: ACCENT, color: DARK }}>
-                    <span className="whitespace-nowrap">獲得見込み:</span>
-                    <span className="whitespace-nowrap">+{currentPoints.toLocaleString()} pt</span>
-                  </div>
+                  {currentPoints !== null && (
+                    <div className="mt-1 inline-flex max-w-full flex-wrap items-center gap-x-1 rounded px-2 py-0.5 text-[11px] font-black" style={{ background: ACCENT, color: DARK }}>
+                      <span className="whitespace-nowrap">獲得見込み:</span>
+                      <span className="whitespace-nowrap">+{currentPoints.toLocaleString()} pt</span>
+                    </div>
+                  )}
                 </div>
 
               </div>

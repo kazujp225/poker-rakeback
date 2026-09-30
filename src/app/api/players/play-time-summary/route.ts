@@ -3,6 +3,8 @@ import { AuthError, requireRole } from "@/lib/auth/require-role";
 import { db } from "@/lib/db";
 import { promoApplicationScopeWhere } from "@/lib/promo/shop-scope";
 import { buildPlayerPlayTimeSummary } from "@/lib/sessions/play-time-summary";
+import { selectRateScopedRule } from "@/lib/points/rate-segments";
+import { dateKey } from "@/lib/time/zoned-date";
 
 // 集計対象は直近90日・最大50セッション。ポーリング経路のため上限を設ける。
 const PLAY_TIME_WINDOW_MS = 90 * 24 * 60 * 60 * 1000;
@@ -106,8 +108,21 @@ export async function GET(request: NextRequest) {
           promotion: {
             select: {
               title: true,
+              kind: true,
+              status: true,
               targetAllRooms: true,
               targetRoomIds: true,
+              pointCampaign: {
+                select: {
+                  status: true,
+                  startDate: true,
+                  endDate: true,
+                  rules: {
+                    where: { status: "active" },
+                    orderBy: { createdAt: "desc" },
+                  },
+                },
+              },
             },
           },
         },
@@ -243,6 +258,41 @@ export async function GET(request: NextRequest) {
       now: new Date(),
       scopeRoomId: scopeRoom?.id,
     });
+
+    // 稼働中のセッションについて、各特典が実際にポイント付与の対象かを付ける。
+    // 判定は稼働終了時の付与（sessions.ts の eligibleSessionPromotions）と同じ条件:
+    // 公開中の特典・有効なキャンペーン・店舗の現地日付が訪問期間とキャンペーン期間の内側・対象店舗。
+    const activeSession = scopedSessions.find(
+      (session) => session.status === "active" || session.status === "on_break",
+    );
+    if (activeSession) {
+      const sessionDate = dateKey(activeSession.startedAt.getTime(), activeSession.room.country.timezone);
+      const applicationById = new Map(applications.map((application) => [application.id, application]));
+      for (const promo of summary.promotions) {
+        const application = applicationById.get(promo.applicationId);
+        const promotion = application?.promotion;
+        const campaign = promotion?.pointCampaign;
+        const eligible = Boolean(
+          application && promotion && campaign &&
+          promotion.kind === "promo" &&
+          promotion.status === "active" &&
+          campaign.status === "active" &&
+          campaign.startDate <= sessionDate && campaign.endDate >= sessionDate &&
+          application.visitStartDate <= sessionDate && application.visitEndDate >= sessionDate &&
+          (promotion.targetAllRooms
+            ? application.countryId === activeSession.room.countryId
+            : promotion.targetRoomIds.includes(activeSession.roomId)),
+        );
+        const rule = eligible
+          ? selectRateScopedRule(
+              campaign!.rules.filter((item) => item.type === "continuous"),
+              activeSession.roomId,
+              activeSession.currentRateLabel,
+            )
+          : null;
+        promo.activeGrant = { eligible, continuousParams: rule?.params ?? null };
+      }
+    }
 
     return NextResponse.json(summary, {
       headers: { "Cache-Control": "private, no-store" },

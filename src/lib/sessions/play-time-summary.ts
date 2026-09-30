@@ -60,6 +60,9 @@ export type PlayTimePromoSummary = {
   includesActive: boolean;
   monthly: PlayTimeMonthlySummary[];
   daily: PlayTimeDailySummary[];
+  // 稼働中のセッションがある時だけ付く。その稼働がこの特典のポイント付与の対象か、
+  // 対象なら今のレートに適用される稼働ポイントの設定（無ければ null）。
+  activeGrant?: { eligible: boolean; continuousParams: unknown | null };
 };
 
 export type PlayTimeOverallSummary = Pick<

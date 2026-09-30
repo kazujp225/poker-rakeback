@@ -385,3 +385,66 @@ describe("GET /api/players/play-time-summary response", () => {
     expect(await response.json()).toEqual(summary)
   })
 })
+
+describe("GET /api/players/play-time-summary 稼働中の特典", () => {
+  const tiers = (perHour: number) => ({
+    minutesPerPoint: 60,
+    pointsPerUnit: perHour,
+    tiers: [
+      { minHours: 1, intervalMinutes: 60, points: perHour },
+      { minHours: 6, intervalMinutes: 60, points: perHour * 2 },
+      { minHours: 8, intervalMinutes: 60, points: perHour * 3 },
+    ],
+  })
+  const application = (id: string, status: string, rules: unknown[]) => ({
+    id,
+    promotionId: `promo-${id}`,
+    countryId: "country-1",
+    visitStartDate: "2026-09-30",
+    visitEndDate: "2026-10-03",
+    promotion: {
+      title: id,
+      kind: "promo",
+      status,
+      targetAllRooms: false,
+      targetRoomIds: ["room-1"],
+      pointCampaign: { status: "active", startDate: "2026-09-23", endDate: "2026-12-31", rules },
+    },
+  })
+
+  test("稼働中のレートに合う設定を付け、終了済みの特典は付与対象外にする", async () => {
+    dbMock.session.findMany.mockResolvedValue([{
+      ...ownRoomSession,
+      status: "active",
+      startedAt: new Date("2026-09-30T10:45:00.000Z"),
+      endedAt: null,
+      currentRateLabel: "50/100",
+    }])
+    dbMock.promoApplication.findMany.mockResolvedValue([
+      application("masters", "active", [
+        { id: "rule-common", type: "continuous", targetRateLabels: [], params: { tiers: [{ minHours: 100, intervalMinutes: 60, points: 1 }] } },
+        { id: "rule-25-50", type: "continuous", targetRateLabels: ["25/50"], params: tiers(25) },
+        { id: "rule-50-100", type: "continuous", targetRateLabels: ["50/100"], params: tiers(50) },
+      ]),
+      application("archived", "archived", [
+        { id: "rule-old", type: "continuous", targetRateLabels: [], params: tiers(50) },
+      ]),
+      application("buyin-only", "active", [
+        { id: "rule-buyin", type: "per_buyin", targetRateLabels: ["50/100"], params: { pointsPerBuyin: 200 } },
+      ]),
+    ])
+    buildSummaryMock.mockReturnValue({
+      playerId: "player-1",
+      promotions: [{ applicationId: "masters" }, { applicationId: "archived" }, { applicationId: "buyin-only" }],
+    })
+
+    const response = await GET(makeRequest("player-1"))
+    const body = await response.json()
+
+    expect(body.promotions).toEqual([
+      { applicationId: "masters", activeGrant: { eligible: true, continuousParams: tiers(50) } },
+      { applicationId: "archived", activeGrant: { eligible: false, continuousParams: null } },
+      { applicationId: "buyin-only", activeGrant: { eligible: true, continuousParams: null } },
+    ])
+  })
+})
