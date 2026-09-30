@@ -1452,9 +1452,6 @@ export async function changeSeat(
   input: z.infer<typeof seatChangeSchema>,
 ): Promise<ActionResult> {
   const user = await requireAuth()
-  if (user.role === "player") {
-    return { success: false, error: "席・テーブル・レートの変更は店舗スタッフのみ行えます" }
-  }
   const parsed = seatChangeSchema.safeParse(input)
   if (!parsed.success) {
     return { success: false, error: "入力内容を確認してください" }
@@ -1483,10 +1480,21 @@ export async function changeSeat(
           status: "active",
           room: { status: "active" },
         },
+        include: { rateOption: true, rateOptions: { where: { status: "active" } } },
       })
       if (!table) throw new AppError("選択したテーブルが見つかりません")
       if (seatNo > table.seatCount) {
         throw new AppError("選択した席番号がテーブルの席数を超えています")
+      }
+      // プレイヤー自身の変更では、移動先テーブルに割り当て済みのレートしか選べない。
+      // レートでポイントが変わるため、店舗のどのレートでも名乗れる状態にはしない。
+      if (user.role === "player") {
+        const nextRateLabel = rateLabel ?? session.currentRateLabel
+        const nextRateAmount = rateAmountMinor ?? session.currentRateAmountMinor
+        const tableRates = [...table.rateOptions, ...(table.rateOption?.status === "active" ? [table.rateOption] : [])]
+        if (!tableRates.some((rate) => rate.label === nextRateLabel && rate.amountMinor === nextRateAmount)) {
+          throw new AppError("選択したレートはこのテーブルで使えません。レートを選び直してください")
+        }
       }
       const occupied = await tx.session.findFirst({
         where: {
@@ -1692,18 +1700,37 @@ export async function getActiveSessionWithDetails(playerId: string) {
     if (!staff) throw new Error("店舗アカウントが無効です")
   }
 
-  return db.session.findFirst({
+  const session = await db.session.findFirst({
     where: {
       playerId,
       status: { in: ["active", "on_break"] },
       ...(user.role === "shop_staff" ? { roomId: user.scopeId } : {}),
     },
     include: {
-      room: true,
+      room: { include: { country: { select: { timezone: true } } } },
       currentTable: true,
       events: { orderBy: { occurredAt: "asc" } },
     },
   })
+  if (!session) return null
+  return { ...session, buyinEnabled: await sessionAcceptsBuyins(db as unknown as Prisma.TransactionClient, session) }
+}
+
+/**
+ * この稼働でバイインを申請できるか。今のレートにバイインで付与する特典（時限式キャッシュ）が
+ * 当たる時だけ true。稼働時間で付与する特典だけの稼働では、バイインの申請は不要。
+ */
+async function sessionAcceptsBuyins(
+  tx: Prisma.TransactionClient,
+  session: { playerId: string; currentRateLabel: string | null } & Parameters<typeof eligibleSessionPromotions>[2],
+) {
+  try {
+    const grants = await buyinGrants(tx, { playerId: session.playerId, rateLabel: session.currentRateLabel, session })
+    return grants.length > 0
+  } catch {
+    // 付与ポイントの設定不備は承認画面で気づけるよう、申請は受け付ける。
+    return true
+  }
 }
 
 export async function getAdminActiveSessions() {
@@ -3215,18 +3242,28 @@ async function buyinGrants(
   return grants
 }
 
-export async function requestSessionBuyin(sessionId: string): Promise<ActionResult> {
+// 1回の申請で数えるバイインの数（シングル=1 〜 4倍=4）。
+const buyinCountSchema = z.number().int().min(1).max(4)
+
+export async function requestSessionBuyin(sessionId: string, count = 1): Promise<ActionResult> {
   const user = await requireAuth()
   if (user.role !== "player") return { success: false, error: "この操作の権限がありません" }
   const parsed = buyinIdSchema.safeParse(sessionId)
-  if (!parsed.success) return { success: false, error: "入力内容を確認してください" }
+  const parsedCount = buyinCountSchema.safeParse(count)
+  if (!parsed.success || !parsedCount.success) return { success: false, error: "入力内容を確認してください" }
   try {
     await db.$transaction(async (tx) => {
       // 同時タップとセッション終了・レート変更を直列化してから現在値を読む。
       await tx.$queryRaw`SELECT "id" FROM "sessions" WHERE "id" = ${parsed.data} FOR UPDATE`
-      const session = await tx.session.findUnique({ where: { id: parsed.data } })
+      const session = await tx.session.findUnique({
+        where: { id: parsed.data },
+        include: { room: { include: { country: { select: { timezone: true } } } } },
+      })
       if (!session || session.playerId !== user.id || !["active", "on_break"].includes(session.status)) {
         throw new AppError("稼働中の自分のセッションでのみバイインを申請できます")
+      }
+      if (!(await sessionAcceptsBuyins(tx, session))) {
+        throw new AppError("この稼働はバイイン申請の対象ではありません")
       }
       const now = new Date()
       const recent = await tx.sessionBuyin.findFirst({
@@ -3234,17 +3271,20 @@ export async function requestSessionBuyin(sessionId: string): Promise<ActionResu
         select: { id: true },
       })
       if (recent) throw new AppError("前回のバイイン申請から1分以上あけてください")
-      await tx.sessionBuyin.create({
-        data: {
-          sessionId: session.id,
-          playerId: user.id,
-          occurredAt: now,
-          rateLabel: session.currentRateLabel,
-          rateAmountMinor: session.currentRateAmountMinor,
-          currencyCode: session.currentCurrencyCode,
-          status: "pending",
-        },
-      })
+      // 2倍以上は、その数だけバイインの申請を作る（承認は1件ずつ、付与も1件ごと）。
+      for (let index = 0; index < parsedCount.data; index += 1) {
+        await tx.sessionBuyin.create({
+          data: {
+            sessionId: session.id,
+            playerId: user.id,
+            occurredAt: now,
+            rateLabel: session.currentRateLabel,
+            rateAmountMinor: session.currentRateAmountMinor,
+            currencyCode: session.currentCurrencyCode,
+            status: "pending",
+          },
+        })
+      }
     })
     return { success: true, data: undefined }
   } catch (e) {

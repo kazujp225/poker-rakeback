@@ -3,8 +3,11 @@ import { afterEach, expect, test, vi } from "vitest"
 const requireAdminMock = vi.hoisted(() => vi.fn())
 const lockPlayerBalanceMock = vi.hoisted(() => vi.fn())
 const calculatePlayerBalanceMock = vi.hoisted(() => vi.fn())
+const requireAuthMock = vi.hoisted(() => vi.fn())
 const txMock = vi.hoisted(() => ({
-  sessionBuyin: { findUnique: vi.fn(), updateMany: vi.fn() },
+  $queryRaw: vi.fn(),
+  session: { findUnique: vi.fn() },
+  sessionBuyin: { findUnique: vi.fn(), updateMany: vi.fn(), findFirst: vi.fn(), create: vi.fn() },
   promoApplication: { findMany: vi.fn() },
   pointLedgerEntry: { create: vi.fn() },
 }))
@@ -18,7 +21,7 @@ const dbMock = vi.hoisted(() => ({
 vi.mock("@/lib/db", () => ({ db: dbMock }))
 vi.mock("@/lib/auth/require-role", () => ({
   requireAdmin: requireAdminMock,
-  requireAuth: vi.fn(),
+  requireAuth: requireAuthMock,
   requireRole: vi.fn(),
   requireShopStaff: vi.fn(),
   requireShopContext: vi.fn(),
@@ -28,7 +31,7 @@ vi.mock("@/lib/points/balance", () => ({
   calculatePlayerBalance: calculatePlayerBalanceMock,
 }))
 
-import { getAdminSessionBuyins, reviewSessionBuyin } from "@/lib/actions/sessions"
+import { getAdminSessionBuyins, requestSessionBuyin, reviewSessionBuyin } from "@/lib/actions/sessions"
 
 afterEach(() => { vi.useRealTimers() })
 
@@ -214,4 +217,77 @@ test("一覧には、承認待ちは承認で付与されるポイント、承�
     ["buyin-approved", 200],
     ["buyin-rejected", 0],
   ])
+})
+
+test.each([
+  ["33000", true],
+  ["50/100", false],
+])("バイイン申請は、今のレート %s にバイインの特典が当たる時だけ受け付ける (%s)", async (rateLabel, accepted) => {
+  vi.resetAllMocks()
+  requireAuthMock.mockResolvedValue({ id: "player-1", role: "player" })
+  txMock.session.findUnique.mockResolvedValue({
+    id: "session-1", playerId: "player-1", status: "active", roomId: "room-1",
+    startedAt: new Date("2026-09-30T02:00:00.000Z"),
+    currentRateLabel: rateLabel, currentRateAmountMinor: 100, currentCurrencyCode: "TWD",
+    room: { countryId: "taiwan", country: { timezone: "Asia/Taipei" } },
+  })
+  txMock.sessionBuyin.findFirst.mockResolvedValue(null)
+  txMock.promoApplication.findMany.mockResolvedValue([{
+    id: "application-1",
+    countryId: "taiwan",
+    promotion: {
+      id: "promo-1", kind: "promo", title: "winwin 時限式", status: "active", targetAllRooms: false, targetRoomIds: ["room-1"],
+      pointCampaign: {
+        status: "active", startDate: "2026-09-01", endDate: "2026-12-31",
+        rules: [
+          { id: "rule-33000", type: "per_buyin", targetRateLabels: ["33000"], params: { pointsPerBuyin: 200 } },
+          { id: "rule-hourly", type: "continuous", targetRateLabels: [], params: { minutesPerPoint: 60, pointsPerUnit: 50 } },
+        ],
+      },
+    },
+  }])
+  dbMock.$transaction.mockImplementation(async (operation: (tx: typeof txMock) => Promise<unknown>) => operation(txMock))
+
+  const result = await requestSessionBuyin("session-1")
+
+  if (accepted) {
+    expect(result).toEqual({ success: true, data: undefined })
+    expect(txMock.sessionBuyin.create).toHaveBeenCalledWith({ data: expect.objectContaining({ sessionId: "session-1", rateLabel: "33000", status: "pending" }) })
+  } else {
+    expect(result).toEqual({ success: false, error: "この稼働はバイイン申請の対象ではありません" })
+    expect(txMock.sessionBuyin.create).not.toHaveBeenCalled()
+  }
+})
+
+test.each([
+  [3, true, 3],
+  [5, false, 0],
+  [0, false, 0],
+])("バイインの数 %i は %s（作る申請は %i 件）", async (count, accepted, created) => {
+  vi.resetAllMocks()
+  requireAuthMock.mockResolvedValue({ id: "player-1", role: "player" })
+  txMock.session.findUnique.mockResolvedValue({
+    id: "session-1", playerId: "player-1", status: "active", roomId: "room-1",
+    startedAt: new Date("2026-09-30T02:00:00.000Z"),
+    currentRateLabel: "33000", currentRateAmountMinor: 33000, currentCurrencyCode: "TWD",
+    room: { countryId: "taiwan", country: { timezone: "Asia/Taipei" } },
+  })
+  txMock.sessionBuyin.findFirst.mockResolvedValue(null)
+  txMock.promoApplication.findMany.mockResolvedValue([{
+    id: "application-1",
+    countryId: "taiwan",
+    promotion: {
+      id: "promo-1", kind: "promo", title: "winwin 時限式", status: "active", targetAllRooms: false, targetRoomIds: ["room-1"],
+      pointCampaign: {
+        status: "active", startDate: "2026-09-01", endDate: "2026-12-31",
+        rules: [{ id: "rule-33000", type: "per_buyin", targetRateLabels: ["33000"], params: { pointsPerBuyin: 200 } }],
+      },
+    },
+  }])
+  dbMock.$transaction.mockImplementation(async (operation: (tx: typeof txMock) => Promise<unknown>) => operation(txMock))
+
+  const result = await requestSessionBuyin("session-1", count)
+
+  expect(result.success).toBe(accepted)
+  expect(txMock.sessionBuyin.create).toHaveBeenCalledTimes(created)
 })

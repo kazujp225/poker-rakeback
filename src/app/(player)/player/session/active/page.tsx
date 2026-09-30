@@ -12,7 +12,6 @@ import {
   changeSeat,
   endSession,
   getTablesForRoom,
-  getRateOptionsForRoom,
 } from "@/lib/actions/sessions";
 import { DARK, INK, PINK, SURFACE_MUTED, headingEn, BORDER, inputCls, TEXT_SECONDARY, ACCENT } from "@/lib/theme";
 import { toast } from "@/components/ui/toaster";
@@ -23,7 +22,7 @@ import { useI18n } from "@/lib/i18n";
 
 type ActiveSession = NonNullable<Awaited<ReturnType<typeof getActiveSessionWithDetails>>>;
 type Table = Awaited<ReturnType<typeof getTablesForRoom>>[number];
-type RateOption = Awaited<ReturnType<typeof getRateOptionsForRoom>>[number];
+type RateOption = Table["rateOptions"][number];
 
 function formatJst(d: Date | string) {
   if (!d) return "-";
@@ -109,6 +108,14 @@ function computePlayMs(events: ActiveSession["events"], now: number): { playMs: 
   return { playMs, breakMs };
 }
 
+// バイインの数の選択肢。サーバー側の上限（1〜4）と揃える。
+const BUYIN_COUNTS = [
+  { count: 1, label: "シングル" },
+  { count: 2, label: "2倍" },
+  { count: 3, label: "3倍" },
+  { count: 4, label: "4倍" },
+];
+
 export default function ActiveSessionPage() {
   const { t } = useI18n();
   const router = useRouter();
@@ -123,8 +130,9 @@ export default function ActiveSessionPage() {
   const [isActing, setIsActing] = useState(false);
 
   const [transferOpen, setTransferOpen] = useState(false);
-  const [seatMoveOpen, setSeatMoveOpen] = useState(false);
   const [endOpen, setEndOpen] = useState(false);
+  const [buyinOpen, setBuyinOpen] = useState(false);
+  const [buyinCount, setBuyinCount] = useState(1);
 
   const playerId = status === "authenticated" && sessionData?.user?.role === "player" ? sessionData.user.id : "";
 
@@ -256,12 +264,6 @@ export default function ActiveSessionPage() {
     await runAction(() => resumeSession(session.id), "プレイを再開しました");
   }
 
-  async function onSeatChange(newSeat: number) {
-    if (!session) return;
-    await runAction(() => changeSeat({ sessionId: session.id, tableId: session.currentTableId!, seatNo: newSeat }), "席を移動しました");
-    setSeatMoveOpen(false);
-  }
-
   async function onTransfer(
     newTableId: string,
     newRateLabel: string,
@@ -277,7 +279,7 @@ export default function ActiveSessionPage() {
       rateLabel: newRateLabel,
       rateAmountMinor: newRateAmount,
       currencyCode: newCurrencyCode,
-    }), "テーブル移動を記録しました");
+    }), "テーブル・レート・席の変更を記録しました");
     setTransferOpen(false);
   }
 
@@ -356,15 +358,21 @@ export default function ActiveSessionPage() {
 
         {/* Action buttons */}
         <div className="space-y-3 max-w-[520px] mx-auto mb-8">
-          <button
-            type="button"
-            className="w-full rounded-full border-2 px-6 py-4 text-[15px] font-bold transition-opacity hover:opacity-80 disabled:opacity-50"
-            style={{ borderColor: BORDER, background: SURFACE_MUTED, color: INK }}
-            disabled={isActing || !["active", "on_break"].includes(session.status)}
-            onClick={() => void runAction(() => requestSessionBuyin(session.id), "バイインを申請しました。管理者の承認をお待ちください")}
-          >
-            バイインした
-          </button>
+          {/* バイインで付与する特典（時限式キャッシュ）の稼働だけに出す。稼働時間で付与する特典では不要。 */}
+          {session.buyinEnabled && (
+            <button
+              type="button"
+              className="w-full rounded-full border-2 px-6 py-4 text-[15px] font-bold transition-opacity hover:opacity-80 disabled:opacity-50"
+              style={{ borderColor: BORDER, background: SURFACE_MUTED, color: INK }}
+              disabled={isActing || !["active", "on_break"].includes(session.status)}
+              onClick={() => {
+                setBuyinCount(1);
+                setBuyinOpen(true);
+              }}
+            >
+              新しいバイイン
+            </button>
+          )}
           {isBreak ? (
             <button
               className="w-full rounded-full border-2 px-6 py-4 text-[15px] font-bold transition-opacity hover:opacity-80 disabled:opacity-50"
@@ -384,12 +392,15 @@ export default function ActiveSessionPage() {
               休憩にする
             </button>
           )}
-          <p
-            className="rounded-[4px] border px-4 py-3 text-center text-[12px] leading-5 opacity-70"
-            style={{ borderColor: BORDER }}
+          <button
+            type="button"
+            className="w-full rounded-full border-2 px-6 py-4 text-[15px] font-bold transition-opacity hover:opacity-80 disabled:opacity-50"
+            style={{ borderColor: BORDER, background: SURFACE_MUTED, color: INK }}
+            onClick={() => setTransferOpen(true)}
+            disabled={isActing}
           >
-            席・テーブル・レートの変更は店舗スタッフへお申し付けください。
-          </p>
+            テーブル・レート・席を変更する
+          </button>
           <button
             className="w-full rounded-full border-2 px-6 py-4 text-[15px] font-bold transition-opacity hover:opacity-80 disabled:opacity-50"
             style={{ borderColor: "#c62828", background: "transparent", color: "#c62828" }}
@@ -439,6 +450,67 @@ export default function ActiveSessionPage() {
         </div>
       </div>
 
+      <TransferModal
+        open={transferOpen}
+        onClose={() => setTransferOpen(false)}
+        roomId={session.roomId}
+        currentTableId={session.currentTableId ?? undefined}
+        currentRateLabel={session.currentRateLabel ?? undefined}
+        currentRateAmount={session.currentRateAmountMinor ?? undefined}
+        currentSeat={session.currentSeatNo ?? undefined}
+        onSubmit={onTransfer}
+      />
+
+      <Modal
+        open={buyinOpen}
+        onClose={() => setBuyinOpen(false)}
+        title="新しいバイイン"
+        footer={
+          <>
+            <button
+              className="rounded-full border px-5 py-2 text-[13px] font-bold transition-opacity hover:opacity-80"
+              style={{ borderColor: BORDER, background: "transparent", color: INK }}
+              onClick={() => setBuyinOpen(false)}
+            >
+              キャンセル
+            </button>
+            <button
+              className="rounded-full border px-5 py-2 text-[13px] font-bold transition-opacity hover:opacity-80 disabled:opacity-50"
+              style={{ borderColor: BORDER, background: ACCENT, color: DARK }}
+              disabled={isActing}
+              onClick={() => {
+                setBuyinOpen(false);
+                void runAction(
+                  () => requestSessionBuyin(session.id, buyinCount),
+                  "バイインを申請しました。管理者の承認をお待ちください",
+                );
+              }}
+            >
+              申請する
+            </button>
+          </>
+        }
+      >
+        <p className="mb-3 text-[12px] leading-5 opacity-80">バイインの数を選んでください。</p>
+        <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="バイインの数">
+          {BUYIN_COUNTS.map((option) => (
+            <button
+              key={option.count}
+              type="button"
+              role="radio"
+              aria-checked={buyinCount === option.count}
+              className="rounded-[6px] border-2 px-4 py-4 text-[15px] font-bold transition-opacity hover:opacity-80"
+              style={buyinCount === option.count
+                ? { borderColor: ACCENT, background: ACCENT, color: DARK }
+                : { borderColor: BORDER, background: "transparent", color: INK }}
+              onClick={() => setBuyinCount(option.count)}
+            >
+              {option.label}
+            </button>
+          ))}
+        </div>
+      </Modal>
+
       <ConfirmModal
         open={endOpen}
         onClose={() => setEndOpen(false)}
@@ -454,61 +526,6 @@ export default function ActiveSessionPage() {
 
 // ---- Sub components ----
 
-function SeatMoveModal({
-  open, onClose, current, onSubmit,
-}: {
-  open: boolean;
-  onClose: () => void;
-  current: number;
-  onSubmit: (seat: number) => void;
-}) {
-  const [seat, setSeat] = useState(current);
-  useEffect(() => setSeat(current), [current, open]);
-
-  return (
-    <Modal
-      open={open}
-      onClose={onClose}
-      title="席を移動"
-      footer={
-        <>
-          <button
-            className="rounded-full border px-5 py-2 text-[13px] font-bold transition-opacity hover:opacity-80"
-            style={{ borderColor: BORDER, background: "transparent", color: INK }}
-            onClick={onClose}
-          >
-            キャンセル
-          </button>
-          <button
-            className="rounded-full border px-5 py-2 text-[13px] font-bold transition-opacity hover:opacity-80"
-            style={{ borderColor: BORDER, background: ACCENT, color: DARK }}
-            onClick={() => onSubmit(seat)}
-          >
-            確定
-          </button>
-        </>
-      }
-    >
-      <div className="mb-1">
-        <label className="text-[10px] font-black tracking-[0.18em] mb-2 block" style={{ color: PINK }}>
-          新しい席番号
-        </label>
-        <input
-          type="number"
-          min={1}
-          max={10}
-          className={inputCls}
-          value={seat}
-          onChange={(e) => {
-            normalizeNumberInput(e.currentTarget);
-            setSeat(Number(e.target.value));
-          }}
-        />
-      </div>
-    </Modal>
-  );
-}
-
 function TransferModal({
   open,
   onClose,
@@ -516,6 +533,7 @@ function TransferModal({
   currentTableId,
   currentRateLabel,
   currentRateAmount,
+  currentSeat,
   onSubmit,
 }: {
   open: boolean;
@@ -524,6 +542,7 @@ function TransferModal({
   currentTableId?: string;
   currentRateLabel?: string;
   currentRateAmount?: number;
+  currentSeat?: number;
   onSubmit: (
     tableId: string,
     rateLabel: string,
@@ -533,42 +552,55 @@ function TransferModal({
   ) => void;
 }) {
   const [tables, setTables] = useState<Table[]>([]);
-  const [rateOptions, setRateOptions] = useState<RateOption[]>([]);
   const [tableId, setTableId] = useState(currentTableId ?? "");
   const [rateOptionId, setRateOptionId] = useState("");
-  const [seat, setSeat] = useState(1);
+  const [seat, setSeat] = useState(currentSeat ?? 1);
+  const [loadError, setLoadError] = useState(false);
+
+  // 選べるレートは、そのテーブルに割り当て済みのものだけ（サーバー側でも同じ条件で確認する）。
+  const ratesOf = (table: Table | undefined): RateOption[] => {
+    if (!table) return [];
+    const assigned = table.rateOptions.filter((rate) => rate.status === "active");
+    if (assigned.length > 0) return assigned;
+    return table.rateOption?.status === "active" ? [table.rateOption] : [];
+  };
 
   useEffect(() => {
     if (!open) return;
-    Promise.all([
-      getTablesForRoom(roomId),
-      getRateOptionsForRoom(roomId),
-    ]).then(([nextTables, nextRateOptions]) => {
-      setTables(nextTables);
-      setRateOptions(nextRateOptions);
-      setTableId(currentTableId ?? nextTables[0]?.id ?? "");
-      const currentRate = nextRateOptions.find(
-        (rate) =>
-          rate.label === currentRateLabel &&
-          rate.amountMinor === currentRateAmount,
-      );
-      setRateOptionId(currentRate?.id ?? nextRateOptions[0]?.id ?? "");
-    });
-  }, [
-    open,
-    roomId,
-    currentTableId,
-    currentRateLabel,
-    currentRateAmount,
-  ]);
+    let cancelled = false;
+    setLoadError(false);
+    getTablesForRoom(roomId)
+      .then((nextTables) => {
+        if (cancelled) return;
+        setTables(nextTables);
+        const table = nextTables.find((item) => item.id === currentTableId) ?? nextTables[0];
+        setTableId(table?.id ?? "");
+        const rates = ratesOf(table);
+        const currentRate = rates.find(
+          (rate) => rate.label === currentRateLabel && rate.amountMinor === currentRateAmount,
+        );
+        setRateOptionId(currentRate?.id ?? (rates.length === 1 ? rates[0].id : ""));
+        setSeat(currentSeat ?? 1);
+      })
+      .catch(() => {
+        if (!cancelled) setLoadError(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, roomId, currentTableId, currentRateLabel, currentRateAmount, currentSeat]);
 
-  const selectedRate = rateOptions.find((rate) => rate.id === rateOptionId);
+  const selectedTable = tables.find((table) => table.id === tableId);
+  const rates = ratesOf(selectedTable);
+  const selectedRate = rates.find((rate) => rate.id === rateOptionId);
+  const seatCount = selectedTable?.seatCount ?? 10;
+  const canSubmit = Boolean(selectedTable && selectedRate && seat >= 1 && seat <= seatCount);
 
   return (
     <Modal
       open={open}
       onClose={onClose}
-      title="テーブル移動"
+      title="テーブル・レート・席を変更"
       footer={
         <>
           <button
@@ -579,18 +611,12 @@ function TransferModal({
             キャンセル
           </button>
           <button
-            className="rounded-full border px-5 py-2 text-[13px] font-bold transition-opacity hover:opacity-80"
+            className="rounded-full border px-5 py-2 text-[13px] font-bold transition-opacity hover:opacity-80 disabled:opacity-50"
             style={{ borderColor: BORDER, background: ACCENT, color: DARK }}
-            disabled={!tableId || !selectedRate || seat < 1}
+            disabled={!canSubmit}
             onClick={() => {
               if (!selectedRate) return;
-              onSubmit(
-                tableId,
-                selectedRate.label,
-                selectedRate.amountMinor,
-                selectedRate.currencyCode,
-                seat,
-              );
+              onSubmit(tableId, selectedRate.label, selectedRate.amountMinor, selectedRate.currencyCode, seat);
             }}
           >
             確定
@@ -599,62 +625,58 @@ function TransferModal({
       }
     >
       <div className="space-y-4">
+        {loadError && (
+          <p role="alert" className="text-[12px] font-bold text-[color:var(--tone-danger-ink)]">
+            テーブルを読み込めませんでした。閉じてもう一度開いてください。
+          </p>
+        )}
         <div>
-          <label className="text-[10px] font-black tracking-[0.18em] mb-2 block" style={{ color: PINK }}>
-            移動先テーブル <span className="text-[#c62828]">*</span>
+          <label htmlFor="transfer-table" className="text-[10px] font-black tracking-[0.18em] mb-2 block" style={{ color: PINK }}>
+            テーブル <span className="text-[#c62828]">*</span>
           </label>
           <select
+            id="transfer-table"
             className={inputCls + " appearance-none"}
             value={tableId}
-            onChange={(e) => setTableId(e.target.value)}
+            onChange={(e) => {
+              const next = tables.find((table) => table.id === e.target.value);
+              const nextRates = ratesOf(next);
+              setTableId(e.target.value);
+              // 移動先にも今のレートがあれば引き継ぎ、無ければ選び直してもらう。
+              const same = nextRates.find((rate) => rate.label === selectedRate?.label && rate.amountMinor === selectedRate?.amountMinor);
+              setRateOptionId(same?.id ?? (nextRates.length === 1 ? nextRates[0].id : ""));
+            }}
           >
-            {tables.map((t) => (
-              <option key={t.id} value={t.id}>{t.name}</option>
+            {tables.map((table) => (
+              <option key={table.id} value={table.id}>{table.name}</option>
             ))}
           </select>
         </div>
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <label className="text-[10px] font-black tracking-[0.18em] mb-2 block" style={{ color: PINK }}>
-              レート名 <span className="text-[#c62828]">*</span>
-            </label>
-            <select
-              className={inputCls + " appearance-none"}
-              value={rateOptionId}
-              onChange={(e) => setRateOptionId(e.target.value)}
-            >
-              <option value="">選択してください</option>
-              {rateOptions.map((rate) => (
-                <option key={rate.id} value={rate.id}>{rate.label}</option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label className="text-[10px] font-black tracking-[0.18em] mb-2 block" style={{ color: PINK }}>
-              基準額（最小単位） <span className="text-[#c62828]">*</span>
-            </label>
-            <select
-              className={inputCls + " appearance-none"}
-              value={rateOptionId}
-              onChange={(e) => setRateOptionId(e.target.value)}
-            >
-              <option value="">選択してください</option>
-              {rateOptions.map((rate) => (
-                <option key={rate.id} value={rate.id}>
-                  {rate.amountMinor}
-                </option>
-              ))}
-            </select>
-          </div>
+        <div>
+          <label htmlFor="transfer-rate" className="text-[10px] font-black tracking-[0.18em] mb-2 block" style={{ color: PINK }}>
+            レート <span className="text-[#c62828]">*</span>
+          </label>
+          <select
+            id="transfer-rate"
+            className={inputCls + " appearance-none"}
+            value={rateOptionId}
+            onChange={(e) => setRateOptionId(e.target.value)}
+          >
+            <option value="">レートを選択してください</option>
+            {rates.map((rate) => (
+              <option key={rate.id} value={rate.id}>{rate.label}</option>
+            ))}
+          </select>
         </div>
         <div>
-          <label className="text-[10px] font-black tracking-[0.18em] mb-2 block" style={{ color: PINK }}>
-            席番号 <span className="text-[#c62828]">*</span>
+          <label htmlFor="transfer-seat" className="text-[10px] font-black tracking-[0.18em] mb-2 block" style={{ color: PINK }}>
+            席番号（1〜{seatCount}） <span className="text-[#c62828]">*</span>
           </label>
           <input
+            id="transfer-seat"
             type="number"
             min={1}
-            max={10}
+            max={seatCount}
             className={inputCls}
             value={seat}
             onChange={(e) => {

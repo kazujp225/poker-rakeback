@@ -66,7 +66,7 @@ export function SessionBuyinRequests({ pendingOnly = false }: { pendingOnly?: bo
         <StatusTag tone="warning">{`承認待ち ${pendingCount}件`}</StatusTag>
         <Button variant="secondary" disabled={loading || isPending} onClick={() => void loadRequests()}>再取得</Button>
       </div>
-      <p className="mb-3 text-[12px] text-[color:var(--ink-3)]">時刻は店舗の現地時間、バイイン数は承認待ち・承認済みの合計です。付与ポイントは、承認待ちなら承認した時に付与される数です。</p>
+      <p className="mb-3 text-[12px] text-[color:var(--ink-3)]">時刻は店舗の現地時間、バイイン数は承認待ち・承認済みの合計です。付与ポイントは、承認待ちなら承認した時に付与される数です。「承認しても 0pt」は、対象の特典申込か、そのレートの設定が無い申請です。</p>
       {loading && requests.length === 0 && !loadError ? <p>読み込み中...</p> : (
         <DataTable paginated stickyActions>
           <THead>
@@ -91,13 +91,13 @@ export function SessionBuyinRequests({ pendingOnly = false }: { pendingOnly?: bo
                 <TD className="tabular-nums">{row.buyinCount}</TD>
                 <TD className="tabular-nums">
                   {row.status === "rejected" ? "-" : row.points === null ? (
-                    <span className="text-[color:var(--danger-ink)]">付与ポイントの設定を確認してください</span>
+                    <span className="whitespace-nowrap text-[color:var(--danger-ink)]" title="付与ポイントの設定を確認してください">設定を確認</span>
                   ) : row.status === "approved" ? (
-                    <span className="font-bold">{`+${row.points.toLocaleString()}pt 付与済み`}</span>
+                    <span className="whitespace-nowrap font-bold">{`+${row.points.toLocaleString()}pt 付与済み`}</span>
                   ) : row.points > 0 ? (
-                    <span className="font-bold">{`承認で +${row.points.toLocaleString()}pt`}</span>
+                    <span className="whitespace-nowrap font-bold">{`承認で +${row.points.toLocaleString()}pt`}</span>
                   ) : (
-                    <span className="text-[color:var(--danger-ink)]">承認しても 0pt（対象の特典申込かレートの設定がありません）</span>
+                    <span className="whitespace-nowrap text-[color:var(--danger-ink)]" title="対象の特典申込か、このレートの設定がありません">承認しても 0pt</span>
                   )}
                 </TD>
                 <TD><StatusTag tone={row.status === "pending" ? "warning" : row.status === "approved" ? "success" : "danger"}>
