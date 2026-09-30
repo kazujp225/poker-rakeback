@@ -9,6 +9,7 @@ const txMock = vi.hoisted(() => ({
   player: { findFirst: vi.fn() },
   session: { findFirst: vi.fn(), findMany: vi.fn(), create: vi.fn() },
   sessionEvent: { create: vi.fn() },
+  sessionBuyin: { create: vi.fn() },
   pokerTable: { findFirst: vi.fn() },
   promoApplication: { findMany: vi.fn() },
 }))
@@ -55,13 +56,18 @@ beforeEach(() => {
   txMock.pokerTable.findFirst.mockResolvedValue({
     id: "table-1",
     seatCount: 9,
-    room: { countryId: "JP" },
+    room: { countryId: "JP", country: { timezone: "Asia/Tokyo" } },
     rateOption: {
+      id: "rate-default",
       status: "active",
       label: "1/2",
       amountMinor: 200,
       currencyCode: "JPY",
     },
+    rateOptions: [
+      { id: "rate-default", status: "active", label: "1/2", amountMinor: 200, currencyCode: "JPY" },
+      { id: "rate-high", status: "active", label: "5/10", amountMinor: 1000, currencyCode: "JPY" },
+    ],
   })
   txMock.promoApplication.findMany.mockResolvedValue([
     { id: "app-1", countryId: "JP", promotion: { targetAllRooms: true, targetRoomIds: [] } },
@@ -365,5 +371,88 @@ describe("startSession player backdate (startedMinutesAgo)", () => {
     expect(txMock.session.create).toHaveBeenCalledWith(
       expect.objectContaining({ data: expect.objectContaining({ startedAt: serverNow }) }),
     )
+  })
+})
+
+describe("startSession のレート選択", () => {
+  test("選んだレートで開始し、テーブルの既定レートで上書きしない", async () => {
+    await expect(startSession({ ...baseInput, rateOptionId: "rate-high" })).resolves.toEqual({
+      success: true,
+      data: { sessionId: "session-1" },
+    })
+    expect(txMock.session.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ currentRateLabel: "5/10", currentRateAmountMinor: 1000, currentCurrencyCode: "JPY" }),
+    })
+  })
+
+  test("レートを指定しなければテーブルの既定レートで開始する", async () => {
+    await startSession(baseInput)
+    expect(txMock.session.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ currentRateLabel: "1/2", currentRateAmountMinor: 200 }),
+    })
+  })
+
+  test("このテーブルに無いレートでは開始できない", async () => {
+    await expect(startSession({ ...baseInput, rateOptionId: "rate-other-table" })).resolves.toEqual({
+      success: false,
+      error: "選択したレートはこのテーブルで使えません。レートを選び直してください",
+    })
+    expect(txMock.session.create).not.toHaveBeenCalled()
+  })
+})
+
+describe("startSession の1回目のバイイン", () => {
+  const buyinPromoApplication = {
+    id: "app-1",
+    countryId: "JP",
+    promotion: {
+      id: "promo-1",
+      kind: "promo",
+      title: "時限式キャッシュ",
+      status: "active",
+      targetAllRooms: true,
+      targetRoomIds: [],
+      pointCampaign: {
+        status: "active",
+        startDate: "2026-08-01",
+        endDate: "2026-12-31",
+        rules: [{ id: "rule-high", type: "per_buyin", targetRateLabels: ["5/10"], params: { pointsPerBuyin: 150 } }],
+      },
+    },
+  }
+
+  test("バイインでポイントが付く特典の対象なら、開始と同時に選んだレートのバイイン申請を作る", async () => {
+    txMock.promoApplication.findMany.mockResolvedValue([buyinPromoApplication])
+
+    await expect(startSession({ ...baseInput, rateOptionId: "rate-high" })).resolves.toEqual({
+      success: true,
+      data: { sessionId: "session-1" },
+    })
+    expect(txMock.sessionBuyin.create).toHaveBeenCalledTimes(1)
+    expect(txMock.sessionBuyin.create).toHaveBeenCalledWith({
+      data: {
+        sessionId: "session-1",
+        playerId: "player-1",
+        occurredAt: serverNow,
+        rateLabel: "5/10",
+        rateAmountMinor: 1000,
+        currencyCode: "JPY",
+        status: "pending",
+      },
+    })
+  })
+
+  test("選んだレートにバイインの設定が無ければ、申請を作らない", async () => {
+    txMock.promoApplication.findMany.mockResolvedValue([buyinPromoApplication])
+
+    await startSession({ ...baseInput, rateOptionId: "rate-default" })
+    expect(txMock.session.create).toHaveBeenCalled()
+    expect(txMock.sessionBuyin.create).not.toHaveBeenCalled()
+  })
+
+  test("バイインの特典が無い稼働では、申請を作らない", async () => {
+    await startSession(baseInput)
+    expect(txMock.session.create).toHaveBeenCalled()
+    expect(txMock.sessionBuyin.create).not.toHaveBeenCalled()
   })
 })

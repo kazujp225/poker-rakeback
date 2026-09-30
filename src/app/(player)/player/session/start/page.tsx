@@ -311,7 +311,7 @@ export default function SessionStartPage() {
       if (!roomId || !selectedTable || seatNo === null || tablesLoading || tablesError) return;
       setStartError("");
       // 開始時刻はサーバー側の現在時刻から「何分前か」で確定する（端末時計は使わない）。
-      const result = await startSession({ roomId, tableId, seatNo, startedAt: new Date().toISOString(), startedMinutesAgo });
+      const result = await startSession({ roomId, tableId, seatNo, startedAt: new Date().toISOString(), startedMinutesAgo, rateOptionId: selectedRate?.id });
       if (result.success) {
         setConfirmOpen(false);
         toast("稼働を開始しました", "success");

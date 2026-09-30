@@ -8,7 +8,12 @@ const txMock = vi.hoisted(() => ({
   promoApplication: { findMany: vi.fn() },
   pointLedgerEntry: { create: vi.fn() },
 }))
-const dbMock = vi.hoisted(() => ({ $transaction: vi.fn() }))
+const dbMock = vi.hoisted(() => ({
+  $transaction: vi.fn(),
+  sessionBuyin: { findMany: vi.fn() },
+  promoApplication: { findMany: vi.fn() },
+  pointLedgerEntry: { findMany: vi.fn() },
+}))
 
 vi.mock("@/lib/db", () => ({ db: dbMock }))
 vi.mock("@/lib/auth/require-role", () => ({
@@ -23,7 +28,7 @@ vi.mock("@/lib/points/balance", () => ({
   calculatePlayerBalance: calculatePlayerBalanceMock,
 }))
 
-import { reviewSessionBuyin } from "@/lib/actions/sessions"
+import { getAdminSessionBuyins, reviewSessionBuyin } from "@/lib/actions/sessions"
 
 afterEach(() => { vi.useRealTimers() })
 
@@ -164,4 +169,49 @@ test.each([
   await expect(reviewSessionBuyin({ buyinId: buyin.id, status: "approved" })).resolves.toEqual({ success: true, data: undefined })
   expect(txMock.pointLedgerEntry.create).toHaveBeenCalledTimes(1)
   expect(txMock.pointLedgerEntry.create).toHaveBeenCalledWith({ data: expect.objectContaining({ pointsDelta: points, relatedRuleId: ruleId }) })
+})
+
+test("一覧には、承認待ちは承認で付与されるポイント、承認済みは付与済みのポイントを出す", async () => {
+  vi.resetAllMocks()
+  requireAdminMock.mockResolvedValue({ id: "admin-1", role: "admin" })
+  const session = {
+    id: "session-1",
+    playerId: "player-1",
+    roomId: "room-1",
+    startedAt: new Date("2026-09-30T02:00:00.000Z"),
+    player: { screenName: "Kenya", realNameAlpha: null, email: "player@example.com" },
+    room: { name: "Win Win Poker", countryId: "taiwan", country: { timezone: "Asia/Taipei" } },
+    _count: { buyins: 1 },
+  }
+  const row = (id: string, status: string, rateLabel: string) => ({
+    id, status, rateLabel, sessionId: "session-1", playerId: "player-1",
+    occurredAt: new Date("2026-09-30T02:10:00.000Z"), rateAmountMinor: 33000, currencyCode: "TWD", session,
+  })
+  dbMock.sessionBuyin.findMany.mockResolvedValue([
+    row("buyin-pending", "pending", "33000"),
+    row("buyin-no-rule", "pending", "55000"),
+    row("buyin-approved", "approved", "33000"),
+    row("buyin-rejected", "rejected", "33000"),
+  ])
+  dbMock.promoApplication.findMany.mockResolvedValue([{
+    id: "application-1",
+    countryId: "taiwan",
+    promotion: {
+      id: "promo-1", kind: "promo", title: "winwin 時限式", status: "active", targetAllRooms: false, targetRoomIds: ["room-1"],
+      pointCampaign: {
+        status: "active", startDate: "2026-09-01", endDate: "2026-12-31",
+        rules: [{ id: "rule-33000", type: "per_buyin", targetRateLabels: ["33000"], params: { pointsPerBuyin: 200 } }],
+      },
+    },
+  }])
+  dbMock.pointLedgerEntry.findMany.mockResolvedValue([{ idempotencyKey: "sys:buyin:buyin-approved:promo-1", pointsDelta: 200 }])
+
+  const result = await getAdminSessionBuyins()
+
+  expect(result.map((item) => [item.id, item.points])).toEqual([
+    ["buyin-pending", 200],
+    ["buyin-no-rule", 0],
+    ["buyin-approved", 200],
+    ["buyin-rejected", 0],
+  ])
 })

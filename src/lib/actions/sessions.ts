@@ -381,6 +381,8 @@ const startSessionSchema = z.object({
   // プレイヤーは端末時計を使わず「何分前に開始したか」だけを申告する。
   startedMinutesAgo: z.number().int().min(0).max(PLAYER_BACKDATE_LIMIT_MINUTES).optional(),
   playerId: z.string().min(1).optional(),
+  // 複数レートのテーブルで選んだレート。未指定ならテーブルの既定レートを使う。
+  rateOptionId: z.string().min(1).max(191).optional(),
 })
 
 export async function startSession(
@@ -396,7 +398,7 @@ export async function startSession(
     return { success: false, error: "入力内容を確認してください" }
   }
 
-  const { roomId, tableId, seatNo, startedAt, startedMinutesAgo, playerId: inputPlayerId } = parsed.data
+  const { roomId, tableId, seatNo, startedAt, startedMinutesAgo, playerId: inputPlayerId, rateOptionId } = parsed.data
 
   let playerId: string
   const requestedStartedAt = new Date(startedAt)
@@ -486,20 +488,30 @@ export async function startSession(
           room: { status: "active" },
         },
         include: {
-          room: { select: { countryId: true } },
+          room: { select: { countryId: true, country: { select: { timezone: true } } } },
           rateOption: true,
+          rateOptions: { where: { status: "active" } },
         },
       })
       if (!table) {
         throw new AppError("選択したテーブルが見つかりません")
       }
       await lockActiveCountry(tx, table.room.countryId)
-      if (!table.rateOption || table.rateOption.status !== "active") {
+      // 選んだレートは、このテーブルに割り当て済みの有効なレートに限る。
+      // 既定レートで代用すると、バイインや稼働のポイントが別レートの設定で計算される。
+      const tableRates = [...table.rateOptions, ...(table.rateOption ? [table.rateOption] : [])]
+      const rateOption = rateOptionId
+        ? tableRates.find((rate) => rate.id === rateOptionId)
+        : table.rateOption
+      if (rateOptionId && !rateOption) {
+        throw new AppError("選択したレートはこのテーブルで使えません。レートを選び直してください")
+      }
+      if (!rateOption || rateOption.status !== "active") {
         throw new AppError("このテーブルの固定レートが未設定です。店舗スタッフへ確認してください")
       }
-      const rateLabel = table.rateOption.label
-      const rateAmountMinor = table.rateOption.amountMinor
-      const currencyCode = table.rateOption.currencyCode
+      const rateLabel = rateOption.label
+      const rateAmountMinor = rateOption.amountMinor
+      const currencyCode = rateOption.currencyCode
       if (user.role === "player") {
         const approvals = await tx.promoApplication.findMany({
           where: {
@@ -601,6 +613,34 @@ export async function startSession(
             : {}),
         },
       })
+
+      // 稼働開始は1回目のバイイン。バイインでポイントが付く特典の対象なら、その分の申請を自動で作る。
+      // 対象外の稼働（稼働時間で付与する特典など）では、承認しても0ptの申請を増やさない。
+      let startsWithBuyin: boolean
+      try {
+        const grants = await buyinGrants(tx, {
+          playerId,
+          rateLabel,
+          session: { startedAt: effectiveStartedAt, roomId, room: table.room },
+        })
+        startsWithBuyin = grants.length > 0
+      } catch {
+        // 付与ポイントの設定不備は承認画面で気づけるよう、申請は作って稼働開始は止めない。
+        startsWithBuyin = true
+      }
+      if (startsWithBuyin) {
+        await tx.sessionBuyin.create({
+          data: {
+            sessionId: newSession.id,
+            playerId,
+            occurredAt: effectiveStartedAt,
+            rateLabel,
+            rateAmountMinor,
+            currencyCode,
+            status: "pending",
+          },
+        })
+      }
 
       return newSession
     })
@@ -3147,6 +3187,34 @@ const buyinPointsSchema = z.object({
   pointsPerBuyin: z.number().int().min(1).max(1_000_000),
 })
 
+/**
+ * バイイン1件を承認した時に付与する内容（対象プロモごとに1件）。
+ * 承認処理と、管理画面の「承認で付与されるポイント」の表示で同じ判定を使う。
+ */
+async function buyinGrants(
+  tx: Prisma.TransactionClient,
+  buyin: {
+    playerId: string
+    rateLabel: string | null
+    session: Parameters<typeof eligibleSessionPromotions>[2]
+  },
+) {
+  const promotions = await eligibleSessionPromotions(tx, buyin.playerId, buyin.session)
+  const grants: { application: { id: string }; promotion: { id: string; title: string }; rule: { id: string }; points: number }[] = []
+  for (const { application, promotion, campaign } of promotions) {
+    const rule = selectRateScopedRule(
+      campaign.rules.filter((rule: { type: string }) => rule.type === "per_buyin"),
+      buyin.session.roomId,
+      buyin.rateLabel,
+    )
+    if (!rule) continue
+    const params = buyinPointsSchema.safeParse(rule.params)
+    if (!params.success) throw new AppError("バイインの付与ポイント設定を確認してください")
+    grants.push({ application, promotion, rule, points: params.data.pointsPerBuyin })
+  }
+  return grants
+}
+
 export async function requestSessionBuyin(sessionId: string): Promise<ActionResult> {
   const user = await requireAuth()
   if (user.role !== "player") return { success: false, error: "この操作の権限がありません" }
@@ -3213,18 +3281,9 @@ export async function reviewSessionBuyin(input: {
         throw new AppError("このバイイン申請は処理済みです")
       }
       if (parsed.data.status === "rejected") return
-      const promotions = await eligibleSessionPromotions(tx, buyin.playerId, buyin.session)
+      const grants = await buyinGrants(tx, buyin)
       let balance = await calculatePlayerBalance(tx, buyin.playerId, now)
-      for (const { application, promotion, campaign } of promotions) {
-        const rule = selectRateScopedRule(
-          campaign.rules.filter((rule: { type: string }) => rule.type === "per_buyin"),
-          buyin.session.roomId,
-          buyin.rateLabel,
-        )
-        if (!rule) continue
-        const params = buyinPointsSchema.safeParse(rule.params)
-        if (!params.success) throw new AppError("バイインの付与ポイント設定を確認してください")
-        const points = params.data.pointsPerBuyin
+      for (const { application, promotion, rule, points } of grants) {
         balance += points
         assertPointBalanceRange(balance)
         await tx.pointLedgerEntry.create({
@@ -3263,7 +3322,7 @@ export async function getAdminSessionBuyins() {
       session: {
         include: {
           player: { select: { screenName: true, realNameAlpha: true, email: true } },
-          room: { select: { name: true, country: { select: { timezone: true } } } },
+          room: { select: { name: true, countryId: true, country: { select: { timezone: true } } } },
           _count: { select: { buyins: { where: { status: { in: ["pending", "approved"] } } } } },
         },
       },
@@ -3272,7 +3331,33 @@ export async function getAdminSessionBuyins() {
     orderBy: [{ reviewedAt: { sort: "desc", nulls: "first" } }, { createdAt: "desc" }],
     take: 1000,
   })
+  // 承認待ちは「承認すると付与されるポイント」、承認済みは実際に付与したポイントを出す。
+  // 承認待ちの見込みは承認処理と同じ判定で、対象の特典申込やレートの設定が無ければ 0。
+  const expected = new Map<string, number | null>()
+  for (const row of rows) {
+    if (row.status !== "pending") continue
+    try {
+      const grants = await buyinGrants(db as unknown as Prisma.TransactionClient, row)
+      expected.set(row.id, grants.reduce((sum, grant) => sum + grant.points, 0))
+    } catch {
+      expected.set(row.id, null)
+    }
+  }
+  const approvedSessionIds = [...new Set(rows.filter((row) => row.status === "approved").map((row) => row.sessionId))]
+  const granted = new Map<string, number>()
+  if (approvedSessionIds.length > 0) {
+    const entries = await db.pointLedgerEntry.findMany({
+      where: { relatedSessionId: { in: approvedSessionIds }, idempotencyKey: { startsWith: "sys:buyin:" } },
+      select: { idempotencyKey: true, pointsDelta: true },
+    })
+    for (const entry of entries) {
+      const buyinId = entry.idempotencyKey?.split(":")[2]
+      if (buyinId) granted.set(buyinId, (granted.get(buyinId) ?? 0) + entry.pointsDelta)
+    }
+  }
   return rows.map((row) => ({
+    // 承認待ち: 承認時の付与見込み（null は設定エラーで計算できない）。承認済み: 付与済み。却下: 0。
+    points: row.status === "pending" ? expected.get(row.id) ?? null : row.status === "approved" ? granted.get(row.id) ?? 0 : 0,
     id: row.id,
     player: row.session.player,
     roomName: row.session.room.name,

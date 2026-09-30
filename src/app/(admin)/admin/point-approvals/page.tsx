@@ -18,6 +18,7 @@ import {
   type AdminPointPollingController,
 } from "@/lib/admin/point-approval-polling";
 import { PageContainer, PageHeader, SectionHeader } from "@/components/ui/page";
+import { SessionBuyinRequests } from "@/components/promo/session-buyin-requests";
 import { Button } from "@/components/ui/button";
 import { StatusTag } from "@/components/ui/status-tag";
 import { Modal } from "@/components/ui/modal";
@@ -283,6 +284,8 @@ export default function AdminPointApprovalsPage() {
           </Button>
         </div>
       )}
+
+      <SessionBuyinRequests pendingOnly />
 
       <SectionHeader
         title="付与申請キュー"
