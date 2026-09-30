@@ -109,6 +109,29 @@ test("既存の稼働時間プロモを編集しても共通条件のIDは変わ
   expect(txMock.pointRule.updateMany).not.toHaveBeenCalled()
 })
 
+test("全レート共通の条件を外すと、共通条件は無効になりレート別の条件だけが残る", async () => {
+  txMock.campaign.findUnique.mockResolvedValue({
+    id: "campaign-1",
+    rules: [{ id: "rule-common", type: "continuous", status: "active", targetRateLabels: [], params: { minutesPerPoint: 60, pointsPerUnit: 10 } }],
+  })
+
+  const result = await updateContent("promo-1", {
+    ...base,
+    pointGrant: {
+      type: "continuous",
+      pointsPerHour: 0,
+      rateTiers: [{ rateLabel: "2-5", tiers: [{ minHours: 0, intervalMinutes: 60, points: 200 }] }],
+    },
+  } as ContentInput)
+
+  expect(result).toEqual({ success: true, data: undefined })
+  expect(txMock.pointRule.create).toHaveBeenCalledTimes(1)
+  expect(txMock.pointRule.create).toHaveBeenCalledWith({
+    data: expect.objectContaining({ type: "continuous", targetRateLabels: ["2-5"] }),
+  })
+  expect(txMock.pointRule.updateMany).toHaveBeenCalledWith({ where: { id: { in: ["rule-common"] } }, data: { status: "inactive" } })
+})
+
 test("同じレートを2回入力すると保存しない", async () => {
   const result = await updateContent("promo-1", {
     ...base,
