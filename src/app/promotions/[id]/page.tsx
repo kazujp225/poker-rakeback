@@ -16,6 +16,7 @@ import type { Promotion } from "@/lib/mock-store/types";
 import { submitContact } from "@/lib/actions/contact";
 import { LanguageMenu } from "@/components/language-menu";
 import { ThemeMenu } from "@/components/theme-menu";
+import { BrandLogo } from "@/components/brand-logo";
 import type { PlayerPlayTimeSummary, PlayTimePromoSummary } from "@/lib/sessions/play-time-summary";
 import { LineContactCta } from "@/components/line-contact-cta";
 import { LoadErrorBanner } from "@/components/ui/load-error-banner";
@@ -737,9 +738,7 @@ function HeaderBar({ invert = false, backHref = "/" }: { invert?: boolean; backH
           className="flex items-center gap-2 font-franklin italic font-black text-[18px]"
           style={{ color: INK, letterSpacing: "-0.02em" }}
         >
-          <span className="ants-bob inline-block w-[26px] h-[26px] relative">
-            <Image src="/antscr/m-ant01.png" alt="" fill className="object-contain" />
-          </span>
+          <BrandLogo size={28} />
           banana
         </Link>
         <div className="flex items-center gap-3">
