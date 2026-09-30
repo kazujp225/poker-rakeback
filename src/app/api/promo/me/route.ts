@@ -9,7 +9,20 @@ export async function GET(req: NextRequest) {
   try {
     const user = await requirePlayer();
     const promotionId = req.nextUrl.searchParams.get("promotionId");
-    const [apps, allocations] = await Promise.all([
+    const today = new Date().toISOString().slice(0, 10);
+    const [reusable, apps, allocations] = await Promise.all([
+      // 申込フォーム用: 別の特典で提出済みの書類（訪問期間がまだ終わっていない直近の申込）。
+      promotionId
+        ? db.promoApplication.findFirst({
+            where: {
+              playerId: user.id,
+              adminStatus: { in: ["pending", "approved"] },
+              visitEndDate: { gte: today },
+            },
+            select: { id: true, countryId: true, visitStartDate: true, visitEndDate: true },
+            orderBy: { createdAt: "desc" },
+          })
+        : null,
       db.promoApplication.findMany({
         where: {
           playerId: user.id,
@@ -123,6 +136,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({
       application: applications[0] ?? null,
       applications,
+      reusableDocuments: reusable,
     });
   } catch (error) {
     return apiErrorResponse("api/promo/me", error);

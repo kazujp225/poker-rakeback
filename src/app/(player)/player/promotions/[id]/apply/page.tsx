@@ -21,6 +21,14 @@ type ExistingApplication = {
   adminStatus: "pending" | "approved";
 };
 
+// 別の特典の申込で提出済みの書類。同じ訪問国なら、画像を出し直さずに使い回せる。
+type ReusableDocuments = {
+  id: string;
+  countryId: string;
+  visitStartDate: string;
+  visitEndDate: string;
+};
+
 function findPromotionCountryId(
   promotion: Promotion,
   rooms: Array<{ id: string; name: string; countryId: string; status: string }>,
@@ -53,6 +61,8 @@ export default function PromotionApplyPage({
   const { state } = useMockStore();
   const [promotion, setPromotion] = useState<Promotion | null | undefined>(undefined);
   const [existing, setExisting] = useState<ExistingApplication | null | undefined>(undefined);
+  const [reusable, setReusable] = useState<ReusableDocuments | null>(null);
+  const [reuseDocuments, setReuseDocuments] = useState(true);
   const [loadFailed, setLoadFailed] = useState(false);
   const [countryId, setCountryId] = useState("");
   // 訪問予定国はDBの実データから引く。モックストアのシード定数を使うと、
@@ -111,10 +121,11 @@ export default function PromotionApplyPage({
         return response.json();
       }),
     ])
-      .then(([promoData, applicationData]: [Promotion | null, { application?: ExistingApplication | null }]) => {
+      .then(([promoData, applicationData]: [Promotion | null, { application?: ExistingApplication | null; reusableDocuments?: ReusableDocuments | null }]) => {
         if (cancelled) return;
         setPromotion(promoData?.kind === "promo" ? promoData : null);
         setExisting(applicationData?.application ?? null);
+        setReusable(applicationData?.reusableDocuments ?? null);
       })
       .catch((error: unknown) => {
         if (cancelled) return;
@@ -139,6 +150,33 @@ export default function PromotionApplyPage({
     setCountryId(firstTargetCountryId ?? inferredCountryId ?? firstCountryId ?? "");
   }, [countries, countryId, promotion, state.rooms]);
 
+  // 提出済みの書類は、同じ訪問国の申込でだけ使い回せる（サーバー側でも同じ条件で確認する）。
+  const reuse = reuseDocuments && reusable?.countryId === countryId ? reusable : null;
+
+  async function submitApplication(formData: FormData) {
+    setSubmitting(true);
+    try {
+      const response = await fetch("/api/promo/submit", {
+        method: "POST",
+        body: formData,
+      });
+      const data = (await response.json().catch(() => null)) as
+        | { success?: boolean; error?: string }
+        | null;
+
+      if (!response.ok || !data?.success) {
+        toast(data?.error ?? `申込に失敗しました (${response.status})`, "danger");
+        return;
+      }
+
+      setSuccessOpen(true);
+    } catch (error) {
+      toast(error instanceof Error ? error.message : "通信エラー", "danger");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
 
@@ -148,6 +186,15 @@ export default function PromotionApplyPage({
 
     if (!parsedRealName.success) {
       toast(parsedRealName.error.issues[0]?.message ?? "本名を確認してください", "danger");
+      return;
+    }
+    if (reuse) {
+      const formData = new FormData();
+      formData.append("promotionId", id);
+      formData.append("realName", parsedRealName.data);
+      formData.append("countryId", countryId);
+      formData.append("reuseApplicationId", reuse.id);
+      await submitApplication(formData);
       return;
     }
     if (!countryId || !visitStart || !visitEnd || !passportFile || !flightFile) {
@@ -179,36 +226,15 @@ export default function PromotionApplyPage({
       }
     }
 
-    setSubmitting(true);
-    try {
-      const formData = new FormData();
-      formData.append("promotionId", id);
-      formData.append("realName", parsedRealName.data);
-      formData.append("countryId", countryId);
-      formData.append("visitStartDate", visitStart);
-      formData.append("visitEndDate", visitEnd);
-      formData.append("passport", passportFile);
-      formData.append("flight", flightFile);
-
-      const response = await fetch("/api/promo/submit", {
-        method: "POST",
-        body: formData,
-      });
-      const data = (await response.json().catch(() => null)) as
-        | { success?: boolean; error?: string }
-        | null;
-
-      if (!response.ok || !data?.success) {
-        toast(data?.error ?? `申込に失敗しました (${response.status})`, "danger");
-        return;
-      }
-
-      setSuccessOpen(true);
-    } catch (error) {
-      toast(error instanceof Error ? error.message : "通信エラー", "danger");
-    } finally {
-      setSubmitting(false);
-    }
+    const formData = new FormData();
+    formData.append("promotionId", id);
+    formData.append("realName", parsedRealName.data);
+    formData.append("countryId", countryId);
+    formData.append("visitStartDate", visitStart);
+    formData.append("visitEndDate", visitEnd);
+    formData.append("passport", passportFile);
+    formData.append("flight", flightFile);
+    await submitApplication(formData);
   }
 
   function closeSuccessDialog() {
@@ -370,6 +396,28 @@ export default function PromotionApplyPage({
           </select>
         </div>
 
+        {reusable?.countryId === countryId && (
+          <label
+            className="flex cursor-pointer items-start gap-3 rounded-[4px] border-2 px-4 py-4 text-[13px] leading-6"
+            style={{ borderColor: reuseDocuments ? ACCENT : "var(--surface-5)" }}
+          >
+            <input
+              type="checkbox"
+              className="mt-1 h-5 w-5 shrink-0"
+              checked={reuseDocuments}
+              onChange={(event) => setReuseDocuments(event.target.checked)}
+            />
+            <span>
+              <span className="block font-black">提出済みのパスポートと航空券を使う</span>
+              <span className="block opacity-80">
+                訪問予定: {reusable.visitStartDate} 〜 {reusable.visitEndDate}（前回の申込と同じ期間で申し込みます）
+              </span>
+              <span className="block text-[11px] opacity-70">期間や書類が違う場合は、チェックを外して入力してください。</span>
+            </span>
+          </label>
+        )}
+
+        {!reuse && (<>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
             <label htmlFor="promo-entry-start" className="mb-2 block text-[10px] font-black tracking-[0.16em]" style={{ color: PINK }}>
@@ -430,6 +478,7 @@ export default function PromotionApplyPage({
           </div>
           <p className="mt-1 text-[11px] opacity-70">JPEG / PNG / WebP、最大10MB</p>
         </div>
+        </>)}
 
         <button
           type="submit"

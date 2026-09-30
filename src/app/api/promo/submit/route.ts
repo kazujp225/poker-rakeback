@@ -40,10 +40,39 @@ export async function POST(req: NextRequest) {
     const realName = formData.get("realName") as string;
     const promotionId = formData.get("promotionId");
     const countryId = formData.get("countryId");
-    const visitStartDate = formData.get("visitStartDate");
-    const visitEndDate = formData.get("visitEndDate");
+    let visitStartDate = formData.get("visitStartDate");
+    let visitEndDate = formData.get("visitEndDate");
     const passportFile = formData.get("passport");
     const flightFile = formData.get("flight");
+    const reuseApplicationId = formData.get("reuseApplicationId");
+    const todayString = new Date().toISOString().slice(0, 10);
+
+    // 同じ渡航（同じ訪問国・同じ期間）で別の特典に申し込む時は、提出済みの書類を使い回せる。
+    // 使い回せるのは本人の、審査中か承認済みで、訪問期間がまだ終わっていない申込だけ。
+    // 期間は元の申込のものをそのまま使う（書類と期間の組み合わせを変えさせない）。
+    const reuseSource =
+      typeof reuseApplicationId === "string" && reuseApplicationId.trim() && reuseApplicationId.length <= 128
+        ? await db.promoApplication.findFirst({
+            where: {
+              id: reuseApplicationId.trim(),
+              playerId,
+              countryId: typeof countryId === "string" ? countryId : "",
+              adminStatus: { in: ["pending", "approved"] },
+              visitEndDate: { gte: todayString },
+            },
+            select: { passportImageKey: true, flightTicketImageKey: true, visitStartDate: true, visitEndDate: true },
+          })
+        : null;
+    if (reuseApplicationId && !reuseSource) {
+      return NextResponse.json(
+        { error: "提出済みの書類を利用できません。パスポートと航空券の画像を提出してください" },
+        { status: 400 },
+      );
+    }
+    if (reuseSource) {
+      visitStartDate = reuseSource.visitStartDate;
+      visitEndDate = reuseSource.visitEndDate;
+    }
 
     const parsedRealName = zAlphaUpper.safeParse(realName);
     if (!parsedRealName.success) {
@@ -69,18 +98,19 @@ export async function POST(req: NextRequest) {
         { status: 400 },
       );
     }
-    const todayString = new Date().toISOString().slice(0, 10);
-    if (visitStartDate < todayString) {
+    // 書類を使い回す時は、元の申込の期間（渡航中で開始日が過去のこともある）をそのまま使う。
+    if (!reuseSource && visitStartDate < todayString) {
       return NextResponse.json(
         { error: "訪問予定日は今日以降を指定してください" },
         { status: 400 },
       );
     }
     if (
-      !(passportFile instanceof File) ||
-      passportFile.size === 0 ||
-      !(flightFile instanceof File) ||
-      flightFile.size === 0
+      !reuseSource &&
+      (!(passportFile instanceof File) ||
+        passportFile.size === 0 ||
+        !(flightFile instanceof File) ||
+        flightFile.size === 0)
     ) {
       return NextResponse.json({ error: "パスポートとフライトチケットの画像は必須です" }, { status: 400 });
     }
@@ -145,18 +175,20 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const passport = await normalizeImageFile(passportFile);
-    const flight = await normalizeImageFile(flightFile);
     const uid = nanoid(12);
     const supabase = getSupabaseAdmin();
+    const extensionOf = (key: string) => /\.([a-z0-9]+)$/i.exec(key)?.[1] ?? "jpg";
+    // 使い回す時も申込ごとに画像を複製する。片方の申込の画像を消しても、もう片方が壊れない。
+    const passport = reuseSource ? null : await normalizeImageFile(passportFile as File);
+    const flight = reuseSource ? null : await normalizeImageFile(flightFile as File);
 
     // Upload passport
-    const passportKey = `promo/${playerId}/${uid}-passport.${passport.extension}`;
-    const { error: pErr } = await uploadWithCleanup(passportKey, () => supabase.storage
-      .from(KYC_BUCKET)
-      .upload(passportKey, passport.buffer, {
-        contentType: passport.contentType,
-      }));
+    const passportKey = `promo/${playerId}/${uid}-passport.${passport?.extension ?? extensionOf(reuseSource!.passportImageKey)}`;
+    const { error: pErr } = await uploadWithCleanup(passportKey, async () => passport
+      ? supabase.storage.from(KYC_BUCKET).upload(passportKey, passport.buffer, {
+          contentType: passport.contentType,
+        })
+      : supabase.storage.from(KYC_BUCKET).copy(reuseSource!.passportImageKey, passportKey));
     if (pErr) {
       if (isSupabaseTimeoutError(pErr)) {
         return NextResponse.json(
@@ -168,12 +200,12 @@ export async function POST(req: NextRequest) {
     }
 
     // Upload flight ticket
-    const flightKey = `promo/${playerId}/${uid}-flight.${flight.extension}`;
-    const { error: fErr } = await uploadWithCleanup(flightKey, () => supabase.storage
-      .from(KYC_BUCKET)
-      .upload(flightKey, flight.buffer, {
-        contentType: flight.contentType,
-      })).catch(async (error: unknown) => {
+    const flightKey = `promo/${playerId}/${uid}-flight.${flight?.extension ?? extensionOf(reuseSource!.flightTicketImageKey)}`;
+    const { error: fErr } = await uploadWithCleanup(flightKey, async () => flight
+      ? supabase.storage.from(KYC_BUCKET).upload(flightKey, flight.buffer, {
+          contentType: flight.contentType,
+        })
+      : supabase.storage.from(KYC_BUCKET).copy(reuseSource!.flightTicketImageKey, flightKey)).catch(async (error: unknown) => {
         await removeStorageObjects([passportKey]);
         throw error;
       });
