@@ -102,18 +102,44 @@ describe("adminCreateStoreProducts", () => {
 describe("adminUpdateStoreProductStatus / adminDeleteStoreProduct", () => {
   test("どの店舗の商品でも公開状態を変えられる", async () => {
     await expect(adminUpdateStoreProductStatus("product-1", "archived")).resolves.toEqual({ success: true, data: undefined })
-    expect(mocks.productUpdateMany).toHaveBeenCalledWith({ where: { id: "product-1" }, data: { status: "archived" } })
+    expect(mocks.productUpdateMany).toHaveBeenCalledWith({
+      where: { id: "product-1", status: { not: "deleted" } },
+      data: { status: "archived" },
+    })
   })
 
-  test("決済履歴が無い商品だけを削除し、ある商品は公開停止を案内する", async () => {
-    await expect(adminDeleteStoreProduct("product-1")).resolves.toEqual({ success: true, data: undefined })
+  test("決済履歴が無い商品は物理削除する", async () => {
+    await expect(adminDeleteStoreProduct("product-1")).resolves.toEqual({ success: true, data: { mode: "deleted" } })
     expect(mocks.productDeleteMany).toHaveBeenCalledWith({ where: { id: "product-1", purchases: { none: {} } } })
+    expect(mocks.productUpdateMany).not.toHaveBeenCalled()
+  })
 
+  test("決済履歴がある商品は、履歴を残したまま削除済みにして一覧から外す", async () => {
     mocks.productDeleteMany.mockResolvedValue({ count: 0 })
-    mocks.productFindFirst.mockResolvedValue({ id: "product-1" })
-    await expect(adminDeleteStoreProduct("product-1")).resolves.toEqual({
-      success: false,
-      error: "決済履歴がある商品は削除できません。公開停止してください",
+    await expect(adminDeleteStoreProduct("product-1")).resolves.toEqual({ success: true, data: { mode: "hidden" } })
+    expect(mocks.productUpdateMany).toHaveBeenCalledWith({
+      where: { id: "product-1", status: { not: "deleted" } },
+      data: { status: "deleted" },
     })
+  })
+
+  test("見つからない商品や削除済みの商品はエラーにする", async () => {
+    mocks.productDeleteMany.mockResolvedValue({ count: 0 })
+    mocks.productUpdateMany.mockResolvedValue({ count: 0 })
+    await expect(adminDeleteStoreProduct("missing")).resolves.toEqual({ success: false, error: "商品が見つかりません" })
+  })
+})
+
+describe("要見積りの商品", () => {
+  test("要見積りは価格0で作り、固定価格は1pt以上が必要", async () => {
+    mocks.roomFindMany.mockResolvedValue([{ id: "room-1" }])
+    await expect(
+      adminCreateStoreProducts({ target: "all" }, { ...input, priceType: "quote", pricePoints: 999 }),
+    ).resolves.toEqual({ success: true, data: { count: 1 } })
+    expect(mocks.productCreateMany.mock.calls[0][0].data[0]).toMatchObject({ priceType: "quote", pricePoints: 0 })
+
+    await expect(
+      adminCreateStoreProducts({ target: "all" }, { ...input, priceType: "fixed", pricePoints: 0 }),
+    ).resolves.toEqual({ success: false, error: "価格は1ポイント以上で入力してください" })
   })
 })

@@ -28,11 +28,13 @@ type Product = Awaited<ReturnType<typeof getStoreProducts>>[number];
 type Room = Awaited<ReturnType<typeof getRooms>>[number];
 type ProductCategory = "lodging" | "meal" | "other";
 type ProductStatus = "active" | "archived";
+type PriceType = "fixed" | "quote";
 type TargetMode = "all" | "selected";
 
 type ProductFormState = {
   name: string;
   description: string;
+  priceType: PriceType;
   pricePoints: string;
   stockQuantity: string;
   category: ProductCategory;
@@ -43,6 +45,7 @@ type ProductFormState = {
 const EMPTY_FORM: ProductFormState = {
   name: "",
   description: "",
+  priceType: "fixed",
   pricePoints: "1000",
   stockQuantity: "",
   category: "meal",
@@ -129,7 +132,8 @@ export default function AdminStoreProductsPage() {
     setForm({
       name: product.name,
       description: product.description ?? "",
-      pricePoints: String(product.pricePoints),
+      priceType: product.priceType === "quote" ? "quote" : "fixed",
+      pricePoints: product.priceType === "quote" ? "" : String(product.pricePoints),
       stockQuantity: product.stockQuantity === null ? "" : String(product.stockQuantity),
       category: product.category as ProductCategory,
       status: product.status as ProductStatus,
@@ -159,7 +163,7 @@ export default function AdminStoreProductsPage() {
       toast("商品名を入力してください", "warning");
       return;
     }
-    if (form.pricePoints.trim() === "" || !Number.isInteger(pricePoints) || pricePoints < 1) {
+    if (form.priceType === "fixed" && (form.pricePoints.trim() === "" || !Number.isInteger(pricePoints) || pricePoints < 1)) {
       toast("価格は1以上の整数で入力してください", "warning");
       return;
     }
@@ -179,7 +183,8 @@ export default function AdminStoreProductsPage() {
     const input = {
       name: form.name.trim(),
       description: form.description.trim() || undefined,
-      pricePoints,
+      priceType: form.priceType,
+      pricePoints: form.priceType === "quote" ? 0 : pricePoints,
       stockQuantity,
       category: form.category,
       status: form.status,
@@ -248,7 +253,12 @@ export default function AdminStoreProductsPage() {
         toast(result.error, "danger");
         return;
       }
-      toast(`${product.name} を削除しました`, "success");
+      toast(
+        result.data.mode === "hidden"
+          ? `${product.name} を削除しました（決済履歴は残しています）`
+          : `${product.name} を削除しました`,
+        "success",
+      );
       await load();
     } catch (error) {
       toast(error instanceof Error ? error.message : "商品の削除に失敗しました", "danger");
@@ -336,10 +346,14 @@ export default function AdminStoreProductsPage() {
                           <span className="text-[11px] text-[color:var(--ink-4)]">
                             在庫 {product.stockQuantity === null ? "無制限" : product.stockQuantity}
                           </span>
-                          <span className="text-[18px] font-bold tabular-nums text-[color:var(--ink-1)]">
-                            {product.pricePoints.toLocaleString()}
-                            <span className="ml-1 text-[10px] text-[color:var(--ink-4)]">pt</span>
-                          </span>
+                          {product.priceType === "quote" ? (
+                            <span className="text-[15px] font-bold text-[color:var(--ink-1)]">要見積り</span>
+                          ) : (
+                            <span className="text-[18px] font-bold tabular-nums text-[color:var(--ink-1)]">
+                              {product.pricePoints.toLocaleString()}
+                              <span className="ml-1 text-[10px] text-[color:var(--ink-4)]">pt</span>
+                            </span>
+                          )}
                         </div>
                       </div>
                       <div className="grid grid-cols-3 border-t border-[color:var(--line)]">
@@ -484,17 +498,41 @@ export default function AdminStoreProductsPage() {
           </FormRow>
 
           <FormRow>
-            <FieldLabel required>価格（pt）</FieldLabel>
-            <Input
-              type="number"
-              min={1}
-              step={1}
-              inputMode="numeric"
-              value={form.pricePoints}
-              onChange={(event) => setForm((current) => ({ ...current, pricePoints: event.target.value }))}
+            <FieldLabel required>価格の決め方</FieldLabel>
+            <Select
+              aria-label="価格の決め方"
+              value={form.priceType}
+              onChange={(event) =>
+                setForm((current) => ({ ...current, priceType: event.target.value as PriceType }))
+              }
               disabled={isSaving}
-            />
+            >
+              <option value="fixed">価格を決める</option>
+              <option value="quote">要見積り（要相談）</option>
+            </Select>
           </FormRow>
+
+          {form.priceType === "fixed" ? (
+            <FormRow>
+              <FieldLabel required>価格（pt）</FieldLabel>
+              <Input
+                type="number"
+                min={1}
+                step={1}
+                inputMode="numeric"
+                value={form.pricePoints}
+                onChange={(event) => setForm((current) => ({ ...current, pricePoints: event.target.value }))}
+                disabled={isSaving}
+              />
+            </FormRow>
+          ) : (
+            <FormRow>
+              <FieldLabel>価格</FieldLabel>
+              <FieldHelp>
+                プレイヤーには「要見積り」と表示されます。希望日などを相談して決めた金額を、QR会計のときに店舗が入力します
+              </FieldHelp>
+            </FormRow>
+          )}
 
           <FormRow>
             <FieldLabel>在庫数</FieldLabel>
@@ -561,7 +599,7 @@ export default function AdminStoreProductsPage() {
         onClose={() => setDeleteTarget(null)}
         onConfirm={removeProduct}
         title="商品を削除しますか？"
-        description={`${deleteTarget?.room.name ?? ""}の「${deleteTarget?.name ?? ""}」を削除します。元に戻せません。決済に使われた商品は削除できないため、公開停止にしてください。`}
+        description={`${deleteTarget?.room.name ?? ""}の「${deleteTarget?.name ?? ""}」を削除します。元に戻せません。決済に使われた商品は、決済履歴を残したまま一覧とQR会計から消えます。`}
         confirmLabel="削除する"
         confirmVariant="danger"
       />

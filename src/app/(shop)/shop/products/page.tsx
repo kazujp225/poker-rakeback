@@ -26,11 +26,13 @@ import {
 type StoreProduct = Awaited<ReturnType<typeof getStoreProducts>>[number];
 type ProductCategory = "lodging" | "meal" | "other";
 type ProductStatus = "active" | "archived";
+type PriceType = "fixed" | "quote";
 type StatusFilter = "all" | ProductStatus;
 
 type ProductFormState = {
   name: string;
   description: string;
+  priceType: PriceType;
   pricePoints: string;
   stockQuantity: string;
   category: ProductCategory;
@@ -41,6 +43,7 @@ type ProductFormState = {
 const EMPTY_FORM: ProductFormState = {
   name: "",
   description: "",
+  priceType: "fixed",
   pricePoints: "1000",
   stockQuantity: "",
   category: "meal",
@@ -122,7 +125,8 @@ export default function ShopProductsPage() {
     setForm({
       name: product.name,
       description: product.description ?? "",
-      pricePoints: String(product.pricePoints),
+      priceType: product.priceType === "quote" ? "quote" : "fixed",
+      pricePoints: product.priceType === "quote" ? "" : String(product.pricePoints),
       stockQuantity:
         product.stockQuantity === null ? "" : String(product.stockQuantity),
       category: product.category as ProductCategory,
@@ -149,7 +153,7 @@ export default function ShopProductsPage() {
       toast("商品名を入力してください", "warning");
       return;
     }
-    if (!Number.isInteger(pricePoints) || pricePoints < 1) {
+    if (form.priceType === "fixed" && (form.pricePoints.trim() === "" || !Number.isInteger(pricePoints) || pricePoints < 1)) {
       toast("価格は1以上の整数で入力してください", "warning");
       return;
     }
@@ -170,7 +174,8 @@ export default function ShopProductsPage() {
       const input = {
         name: form.name.trim(),
         description: form.description.trim() || undefined,
-        pricePoints,
+        priceType: form.priceType,
+        pricePoints: form.priceType === "quote" ? 0 : pricePoints,
         stockQuantity,
         category: form.category,
         status: form.status,
@@ -341,10 +346,16 @@ export default function ShopProductsPage() {
                       )}
                     </div>
                     <div className="shrink-0 whitespace-nowrap text-right">
-                      <span className="text-[22px] font-black tabular-nums text-[color:var(--ink)]">
-                        {product.pricePoints.toLocaleString()}
-                      </span>
-                      <span className="ml-0.5 text-[11px] font-bold text-[color:var(--ink-3)]">pt</span>
+                      {product.priceType === "quote" ? (
+                        <span className="text-[16px] font-black text-[color:var(--ink)]">要見積り</span>
+                      ) : (
+                        <>
+                          <span className="text-[22px] font-black tabular-nums text-[color:var(--ink)]">
+                            {product.pricePoints.toLocaleString()}
+                          </span>
+                          <span className="ml-0.5 text-[11px] font-bold text-[color:var(--ink-3)]">pt</span>
+                        </>
+                      )}
                     </div>
                   </div>
 
@@ -472,22 +483,47 @@ export default function ShopProductsPage() {
           </FormRow>
 
           <FormRow>
-            <FieldLabel required>価格（pt）</FieldLabel>
-            <Input
-              type="number"
-              min={1}
-              step={1}
-              inputMode="numeric"
-              value={form.pricePoints}
+            <FieldLabel required>価格の決め方</FieldLabel>
+            <Select
+              aria-label="価格の決め方"
+              value={form.priceType}
               onChange={(event) =>
                 setForm((current) => ({
                   ...current,
-                  pricePoints: event.target.value,
+                  priceType: event.target.value as PriceType,
                 }))
               }
               disabled={isSaving}
-            />
+            >
+              <option value="fixed">価格を決める</option>
+              <option value="quote">要見積り（要相談）</option>
+            </Select>
           </FormRow>
+
+          {form.priceType === "fixed" ? (
+            <FormRow>
+              <FieldLabel required>価格（pt）</FieldLabel>
+              <Input
+                type="number"
+                min={1}
+                step={1}
+                inputMode="numeric"
+                value={form.pricePoints}
+                onChange={(event) =>
+                  setForm((current) => ({
+                    ...current,
+                    pricePoints: event.target.value,
+                  }))
+                }
+                disabled={isSaving}
+              />
+            </FormRow>
+          ) : (
+            <FormRow>
+              <FieldLabel>価格</FieldLabel>
+              <FieldHelp>QR会計のときに、相談して決めた金額（pt）を入力します</FieldHelp>
+            </FormRow>
+          )}
 
           <FormRow>
             <FieldLabel>在庫数</FieldLabel>

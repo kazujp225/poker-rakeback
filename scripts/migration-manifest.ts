@@ -121,6 +121,8 @@ export const expectedMigrationChecksums = {
     "15d364cde16850e46cd87ba35af5d4ee8d42264e91c258f8f63d113ad3413375",
   "20260928090000_session_buyins":
     "31ad938600f14b87fccd509b155489787b04ad5d7a5c9a303055be7ff700835d",
+  "20260930120000_store_product_quote_pricing":
+    "a7131cddbb7082a182307a7578e61d1b6603dea0cb24467781640a622b7bd4c3",
 } as const;
 
 export type VerifiedMigration = {

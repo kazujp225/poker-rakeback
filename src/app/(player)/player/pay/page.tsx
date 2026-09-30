@@ -20,6 +20,7 @@ type Wallet = {
     name: string;
     description: string | null;
     pricePoints: number;
+    priceType: string;
     category: string;
     stockQuantity: number | null;
     room: {
@@ -588,8 +589,10 @@ export default function PlayerPayPage() {
                   <div className="space-y-2 lg:grid lg:grid-cols-[repeat(auto-fit,minmax(300px,1fr))] lg:gap-2 lg:space-y-0">
                     {products.map((product) => {
                       const soldOut = product.stockQuantity === 0;
+                      // 要見積りの商品は金額が決まっていないため、残高不足を出さない。
+                      const isQuote = product.priceType === "quote";
                       const insufficient =
-                        !soldOut && currentBalance < product.pricePoints;
+                        !soldOut && !isQuote && currentBalance < product.pricePoints;
                       return (
                         <article
                           key={product.id}
@@ -632,12 +635,19 @@ export default function PlayerPayPage() {
                               </p>
                             )}
                           </div>
-                          <p className="shrink-0 text-right text-[17px] font-black tabular-nums">
-                            {product.pricePoints.toLocaleString()}
-                            <span className="ml-1 text-[10px] opacity-70">
-                              pt
-                            </span>
-                          </p>
+                          {isQuote ? (
+                            <div className="shrink-0 text-right">
+                              <p className="text-[14px] font-black">要見積り</p>
+                              <p className="mt-0.5 text-[10px] opacity-70">希望日などを店舗にご相談ください</p>
+                            </div>
+                          ) : (
+                            <p className="shrink-0 text-right text-[17px] font-black tabular-nums">
+                              {product.pricePoints.toLocaleString()}
+                              <span className="ml-1 text-[10px] opacity-70">
+                                pt
+                              </span>
+                            </p>
+                          )}
                         </article>
                       );
                     })}

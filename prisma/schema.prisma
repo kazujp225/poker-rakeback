@@ -733,10 +733,11 @@ model StoreProduct {
   roomId           String
   name             String
   description      String?
-  pricePoints      Int
+  pricePoints      Int // priceType=quote のときは 0（金額は決済時に店舗が入力する）
+  priceType        String   @default("fixed") // fixed | quote（要見積り）
   category         String // lodging | meal | other
   stockQuantity    Int? // null = 在庫数を管理しない
-  status           String   @default("active") // active | archived
+  status           String   @default("active") // active | archived | deleted（決済履歴があるため論理削除）
   sortOrder        Int      @default(0)
   createdByStaffId String
   createdAt        DateTime @default(now())

@@ -270,6 +270,7 @@ export async function getPlayerWallet() {
         name: true,
         description: true,
         pricePoints: true,
+        priceType: true,
         category: true,
         stockQuantity: true,
         room: { select: { id: true, name: true } },
@@ -769,13 +770,21 @@ export async function grantPointsFromPaymentCode(
 const purchaseSchema = z.object({
   paymentCode: paymentCodeSchema,
   productId: z.string().min(1).max(100),
-  expectedPricePoints: z.number().int().positive(),
+  // 固定価格の商品は表示中の価格、要見積り（quote）の商品は店舗が入力した見積り額。
+  expectedPricePoints: z.number().int().positive().max(100_000_000),
   idempotencyKey: CLIENT_IDEMPOTENCY_KEY,
 });
 
-function purchaseRequestHash(roomId: string, tokenId: string, productId: string) {
+function purchaseRequestHash(
+  roomId: string,
+  tokenId: string,
+  productId: string,
+  quotedPoints?: number,
+) {
+  // 要見積りの商品は金額も決済内容の一部なので、同じ決済キーで別の金額を送れないようにする。
+  const base = `${roomId}\u0000${tokenId}\u0000${productId}`;
   return createHash("sha256")
-    .update(`${roomId}\u0000${tokenId}\u0000${productId}`)
+    .update(quotedPoints === undefined ? base : `${base}\u0000quote:${quotedPoints}`)
     .digest("hex");
 }
 
@@ -827,10 +836,16 @@ export async function completePointPurchase(
     if (!requestToken) {
       return { success: false, error: "QRコードまたは受付コードが正しくありません" };
     }
+    const requestProduct = await db.storeProduct.findUnique({
+      where: { id: parsed.data.productId },
+      select: { priceType: true },
+    });
+    const isQuote = requestProduct?.priceType === "quote";
     const requestHash = purchaseRequestHash(
       staff.roomId,
       requestToken.id,
       parsed.data.productId,
+      isQuote ? parsed.data.expectedPricePoints : undefined,
     );
     const prior = await db.pointPurchase.findUnique({
       where: { idempotencyKey: parsed.data.idempotencyKey },
@@ -914,7 +929,12 @@ export async function completePointPurchase(
             if (product.status !== "active") {
               throw new AppError("この商品は現在販売されていません");
             }
-            if (product.pricePoints !== parsed.data.expectedPricePoints) {
+            if ((product.priceType === "quote") !== isQuote) {
+              throw new AppError("商品価格が変更されました。商品を選び直してください");
+            }
+            // 要見積りの商品は、店舗が入力した見積り額で決済する。
+            const price = isQuote ? parsed.data.expectedPricePoints : product.pricePoints;
+            if (!isQuote && product.pricePoints !== parsed.data.expectedPricePoints) {
               throw new AppError("商品価格が変更されました。商品を選び直してください");
             }
             if (product.stockQuantity !== null && product.stockQuantity <= 0) {
@@ -925,10 +945,10 @@ export async function completePointPurchase(
             const now = new Date();
             validateUsableToken(token, now);
             const balance = await calculatePlayerBalance(tx, token.playerId, now);
-            if (balance < product.pricePoints) {
+            if (balance < price) {
               throw new AppError(
                 `ポイントが不足しています（不足 ${(
-                  product.pricePoints - balance
+                  price - balance
                 ).toLocaleString()}pt）`,
               );
             }
@@ -983,7 +1003,7 @@ export async function completePointPurchase(
                 roomId: staff.roomId,
                 productName: product.name,
                 productCategory: product.category,
-                pointsUsed: product.pricePoints,
+                pointsUsed: price,
                 status: "completed",
                 paymentNonce: token.id,
                 idempotencyKey: parsed.data.idempotencyKey,
@@ -995,13 +1015,13 @@ export async function completePointPurchase(
               },
             });
 
-            const balanceAfter = balance - product.pricePoints;
+            const balanceAfter = balance - price;
             assertPointBalanceRange(balanceAfter);
             await tx.pointLedgerEntry.create({
               data: {
                 playerId: token.playerId,
                 entryType: "purchase",
-                pointsDelta: -product.pricePoints,
+                pointsDelta: -price,
                 balanceAfter,
                 relatedPurchaseId: purchase.id,
                 status: "applied",

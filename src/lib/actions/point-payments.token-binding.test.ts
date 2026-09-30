@@ -11,6 +11,7 @@ vi.mock("@/lib/auth/require-role", () => ({
 vi.mock("@/lib/db", () => ({ db: {
   shopStaff: { findFirst: vi.fn(async () => ({ id: "staff-1", roomId: "room-1" })) },
   paymentQrToken: { findUnique: mocks.token },
+  storeProduct: { findUnique: vi.fn(async () => ({ priceType: "fixed" })) },
   pointLedgerEntry: { findUnique: mocks.ledger },
   pointPurchase: { findUnique: mocks.purchase },
   $transaction: mocks.transaction,

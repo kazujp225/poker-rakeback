@@ -9,14 +9,21 @@ import type { ActionResult } from "./types"
 
 const productCategorySchema = z.enum(["lodging", "meal", "other"])
 const productStatusSchema = z.enum(["active", "archived"])
+const productPriceTypeSchema = z.enum(["fixed", "quote"])
+
+// 決済履歴があるため物理削除できない商品は、この状態にして一覧・決済から外す（論理削除）。
+const DELETED_STATUS = "deleted"
+const NOT_DELETED = { status: { not: DELETED_STATUS } }
 
 const storeProductSchema = z.object({
   name: z.string().trim().min(1, "商品名を入力してください").max(120, "商品名は120文字以内で入力してください"),
   description: z.string().trim().max(500, "説明は500文字以内で入力してください").optional(),
+  // 要見積り（quote）の商品は価格を持たず、決済時に店舗が金額を入力する。
+  priceType: productPriceTypeSchema.default("fixed"),
   pricePoints: z
     .number()
     .int("価格は整数で入力してください")
-    .min(1, "価格は1ポイント以上で入力してください")
+    .min(0, "価格は1ポイント以上で入力してください")
     .max(100_000_000, "価格は1億ポイント以下で入力してください"),
   stockQuantity: z
     .number()
@@ -31,11 +38,18 @@ const storeProductSchema = z.object({
     .int("表示順は整数で入力してください")
     .min(0, "表示順は0以上で入力してください")
     .max(9_999, "表示順は9999以下で入力してください"),
+}).transform((product, ctx) => {
+  if (product.priceType === "quote") return { ...product, pricePoints: 0 }
+  if (product.pricePoints < 1) {
+    ctx.addIssue({ code: "custom", message: "価格は1ポイント以上で入力してください", path: ["pricePoints"] })
+    return z.NEVER
+  }
+  return product
 })
 
 const productIdSchema = z.string().trim().min(1, "商品IDが不正です").max(128, "商品IDが不正です")
 
-export type StoreProductInput = z.infer<typeof storeProductSchema>
+export type StoreProductInput = z.input<typeof storeProductSchema>
 
 function validationError(error: z.ZodError): string {
   return error.issues[0]?.message ?? "入力内容を確認してください"
@@ -77,7 +91,7 @@ export async function getStoreProducts() {
   }
 
   return db.storeProduct.findMany({
-    where: user.role === "shop_staff" ? { roomId: user.scopeId } : undefined,
+    where: user.role === "shop_staff" ? { roomId: user.scopeId, ...NOT_DELETED } : NOT_DELETED,
     include: {
       room: {
         select: {
@@ -112,6 +126,7 @@ export async function createStoreProduct(
         name: parsed.data.name,
         description: parsed.data.description || null,
         pricePoints: parsed.data.pricePoints,
+        priceType: parsed.data.priceType,
         stockQuantity: parsed.data.stockQuantity,
         category: parsed.data.category,
         status: parsed.data.status,
@@ -146,11 +161,13 @@ export async function updateStoreProduct(
       where: {
         id: parsedId.data,
         roomId: staff.roomId,
+        ...NOT_DELETED,
       },
       data: {
         name: parsed.data.name,
         description: parsed.data.description || null,
         pricePoints: parsed.data.pricePoints,
+        priceType: parsed.data.priceType,
         stockQuantity: parsed.data.stockQuantity,
         category: parsed.data.category,
         status: parsed.data.status,
@@ -189,6 +206,7 @@ export async function updateStoreProductStatus(
       where: {
         id: parsedId.data,
         roomId: staff.roomId,
+        ...NOT_DELETED,
       },
       data: {
         status: parsedStatus.data,
@@ -314,6 +332,7 @@ export async function adminCreateStoreProducts(
           name: parsed.data.name,
           description: parsed.data.description || null,
           pricePoints: parsed.data.pricePoints,
+          priceType: parsed.data.priceType,
           stockQuantity: parsed.data.stockQuantity,
           category: parsed.data.category,
           status: parsed.data.status,
@@ -347,11 +366,12 @@ export async function adminUpdateStoreProduct(
 
   try {
     const result = await db.storeProduct.updateMany({
-      where: { id: parsedId.data },
+      where: { id: parsedId.data, ...NOT_DELETED },
       data: {
         name: parsed.data.name,
         description: parsed.data.description || null,
         pricePoints: parsed.data.pricePoints,
+        priceType: parsed.data.priceType,
         stockQuantity: parsed.data.stockQuantity,
         category: parsed.data.category,
         status: parsed.data.status,
@@ -385,7 +405,7 @@ export async function adminUpdateStoreProductStatus(
 
   try {
     const result = await db.storeProduct.updateMany({
-      where: { id: parsedId.data },
+      where: { id: parsedId.data, ...NOT_DELETED },
       data: { status: parsedStatus.data },
     })
     if (result.count === 0) {
@@ -398,8 +418,14 @@ export async function adminUpdateStoreProductStatus(
   }
 }
 
-/** 決済に一度も使われていない商品だけを物理削除する（店舗側の削除と同じ条件）。 */
-export async function adminDeleteStoreProduct(productId: string): Promise<ActionResult> {
+/**
+ * 管理者の削除。決済に一度も使われていない商品は物理削除する。
+ * 決済履歴がある商品は、履歴と返金に商品が必要なため行は残し、削除済み（論理削除）にして
+ * 管理・店舗の一覧、QR会計、プレイヤーの商品一覧から外す。
+ */
+export async function adminDeleteStoreProduct(
+  productId: string,
+): Promise<ActionResult<{ mode: "deleted" | "hidden" }>> {
   await requireAdmin()
   const parsedId = productIdSchema.safeParse(productId)
 
@@ -408,23 +434,33 @@ export async function adminDeleteStoreProduct(productId: string): Promise<Action
   }
 
   try {
-    const result = await db.storeProduct.deleteMany({
+    const removed = await db.storeProduct.deleteMany({
       where: { id: parsedId.data, purchases: { none: {} } },
     })
-    if (result.count === 0) {
-      const exists = await db.storeProduct.findFirst({
-        where: { id: parsedId.data },
-        select: { id: true },
-      })
-      return { success: false, error: exists ? PRODUCT_IN_USE_ERROR : "商品が見つかりません" }
+    if (removed.count > 0) {
+      revalidateProductPages()
+      return { success: true, data: { mode: "deleted" } }
+    }
+  } catch (error) {
+    // 確認と削除の間に決済された場合は外部キー制約で弾かれる。下の論理削除に進む。
+    if (!(error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2003")) {
+      console.error("[store-products] admin delete failed", error)
+      return { success: false, error: "商品の削除に失敗しました" }
+    }
+  }
+
+  try {
+    const hidden = await db.storeProduct.updateMany({
+      where: { id: parsedId.data, ...NOT_DELETED },
+      data: { status: DELETED_STATUS },
+    })
+    if (hidden.count === 0) {
+      return { success: false, error: "商品が見つかりません" }
     }
     revalidateProductPages()
-    return { success: true, data: undefined }
+    return { success: true, data: { mode: "hidden" } }
   } catch (error) {
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2003") {
-      return { success: false, error: PRODUCT_IN_USE_ERROR }
-    }
-    console.error("[store-products] admin delete failed", error)
+    console.error("[store-products] admin soft delete failed", error)
     return { success: false, error: "商品の削除に失敗しました" }
   }
 }

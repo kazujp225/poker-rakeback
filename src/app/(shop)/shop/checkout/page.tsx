@@ -30,6 +30,17 @@ type PurchaseReceipt = Extract<
   { success: true }
 >["data"];
 type StoreProduct = Awaited<ReturnType<typeof getStoreProducts>>[number];
+
+function isQuoteProduct(product: StoreProduct) {
+  return product.priceType === "quote";
+}
+
+function parseQuotePoints(value: string): number | null {
+  const trimmed = value.trim();
+  if (!/^\d+$/.test(trimmed)) return null;
+  const points = Number(trimmed);
+  return points >= 1 && points <= 100_000_000 ? points : null;
+}
 type RecentPurchase = Extract<
   Awaited<ReturnType<typeof getShopRecentPurchases>>,
   { success: true }
@@ -83,6 +94,8 @@ export default function ShopCheckoutPage() {
   const [recentPurchases, setRecentPurchases] = useState<RecentPurchase[]>([]);
   const [selectedProduct, setSelectedProduct] = useState<StoreProduct | null>(null);
   const [idempotencyKey, setIdempotencyKey] = useState("");
+  // 要見積りの商品で、プレイヤーと決めた見積り額（pt）。
+  const [quotePointsInput, setQuotePointsInput] = useState("");
   const [receipt, setReceipt] = useState<PurchaseReceipt | null>(null);
   const [lookupError, setLookupError] = useState<string | null>(null);
   const [paymentError, setPaymentError] = useState<string | null>(null);
@@ -184,9 +197,10 @@ export default function ShopCheckoutPage() {
   function chooseProduct(product: StoreProduct) {
     if (!player || product.status !== "active") return;
     if (product.stockQuantity !== null && product.stockQuantity <= 0) return;
-    if (player.balance < product.pricePoints) return;
+    if (!isQuoteProduct(product) && player.balance < product.pricePoints) return;
 
     setSelectedProduct(product);
+    setQuotePointsInput("");
     setIdempotencyKey(globalThis.crypto.randomUUID());
     setPaymentError(null);
     setStage("confirm");
@@ -198,7 +212,8 @@ export default function ShopCheckoutPage() {
       !selectedProduct ||
       !paymentCode ||
       !idempotencyKey ||
-      isCompleting
+      isCompleting ||
+      selectedPrice === null
     ) {
       return;
     }
@@ -209,7 +224,7 @@ export default function ShopCheckoutPage() {
       const result = await completePointPurchase({
         paymentCode,
         productId: selectedProduct.id,
-        expectedPricePoints: selectedProduct.pricePoints,
+        expectedPricePoints: selectedPrice,
         idempotencyKey,
       });
 
@@ -236,6 +251,7 @@ export default function ShopCheckoutPage() {
     setPaymentCode("");
     setPlayer(null);
     setSelectedProduct(null);
+    setQuotePointsInput("");
     setIdempotencyKey("");
     setReceipt(null);
     setLookupError(null);
@@ -312,10 +328,16 @@ export default function ShopCheckoutPage() {
     await loadShopData();
   }
 
+  // 固定価格の商品は商品の価格、要見積りの商品は入力した見積り額（未入力・不正なら null）。
+  const selectedPrice = selectedProduct
+    ? isQuoteProduct(selectedProduct)
+      ? parseQuotePoints(quotePointsInput)
+      : selectedProduct.pricePoints
+    : null;
+  const quoteExceedsBalance =
+    player !== null && selectedPrice !== null && selectedPrice > player.balance;
   const balanceAfter =
-    player && selectedProduct
-      ? player.balance - selectedProduct.pricePoints
-      : null;
+    player && selectedPrice !== null ? player.balance - selectedPrice : null;
 
   return (
     <PageContainer>
@@ -522,7 +544,8 @@ export default function ShopCheckoutPage() {
               {activeProducts.map((product) => {
                 const outOfStock =
                   product.stockQuantity !== null && product.stockQuantity <= 0;
-                const insufficient = player.balance < product.pricePoints;
+                const isQuote = isQuoteProduct(product);
+                const insufficient = !isQuote && player.balance < product.pricePoints;
                 const disabled = outOfStock || insufficient;
 
                 return (
@@ -533,7 +556,7 @@ export default function ShopCheckoutPage() {
                     disabled={disabled}
                     data-allow-wrap="true"
                     className="w-full rounded-[8px] border border-[color:var(--line)] bg-transparent p-4 text-left transition-colors hover:border-[color:var(--accent)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--accent)] disabled:cursor-not-allowed disabled:opacity-55"
-                    aria-label={`${product.name}、${product.pricePoints.toLocaleString()}ポイント${
+                    aria-label={`${product.name}、${isQuote ? "要見積り" : `${product.pricePoints.toLocaleString()}ポイント`}${
                       outOfStock
                         ? "、在庫切れ"
                         : insufficient
@@ -563,12 +586,19 @@ export default function ShopCheckoutPage() {
                           </p>
                         )}
                       </div>
-                      <div className="shrink-0 text-right">
-                        <p className="text-[21px] font-black tabular-nums text-[color:var(--ink)]">
-                          {product.pricePoints.toLocaleString()}
-                        </p>
-                        <p className="text-[11px] font-bold text-[color:var(--ink-3)]">pt</p>
-                      </div>
+                      {isQuote ? (
+                        <div className="shrink-0 text-right">
+                          <p className="text-[15px] font-black text-[color:var(--ink)]">要見積り</p>
+                          <p className="text-[11px] font-bold text-[color:var(--ink-3)]">金額は次の画面で入力</p>
+                        </div>
+                      ) : (
+                        <div className="shrink-0 text-right">
+                          <p className="text-[21px] font-black tabular-nums text-[color:var(--ink)]">
+                            {product.pricePoints.toLocaleString()}
+                          </p>
+                          <p className="text-[11px] font-bold text-[color:var(--ink-3)]">pt</p>
+                        </div>
+                      )}
                     </div>
                     <div className="mt-3 flex items-center justify-between border-t border-[color:var(--line)] pt-3 text-[11px]">
                       <span className="text-[color:var(--ink-3)]">
@@ -624,10 +654,41 @@ export default function ShopCheckoutPage() {
                   {player.balance.toLocaleString()} pt
                 </dd>
               </div>
+              {isQuoteProduct(selectedProduct) && (
+                <div>
+                  <label htmlFor="quote-points" className="text-[13px] font-bold text-[color:var(--ink-1)]">
+                    お見積り額（pt）
+                  </label>
+                  <Input
+                    id="quote-points"
+                    type="number"
+                    min={1}
+                    step={1}
+                    inputMode="numeric"
+                    value={quotePointsInput}
+                    onChange={(event) => {
+                      setQuotePointsInput(event.target.value);
+                      setIdempotencyKey(globalThis.crypto.randomUUID());
+                      setPaymentError(null);
+                    }}
+                    placeholder="プレイヤーと決めたポイント数"
+                    disabled={isCompleting}
+                    className="mt-1"
+                  />
+                  <p className="mt-1 text-[11px] text-[color:var(--ink-3)]">
+                    希望日や内容をプレイヤーと相談して決めた金額を、ポイントで入力してください
+                  </p>
+                  {quoteExceedsBalance && (
+                    <p className="mt-1 text-[12px] font-bold text-[color:var(--tone-danger-ink)]">
+                      {`ポイントが不足しています（不足 ${((selectedPrice ?? 0) - player.balance).toLocaleString()}pt）`}
+                    </p>
+                  )}
+                </div>
+              )}
               <div className="flex items-center justify-between gap-3">
                 <dt className="text-[13px] text-[color:var(--ink-3)]">お支払い</dt>
                 <dd className="text-[20px] font-black tabular-nums text-[color:var(--accent-ink)]">
-                  -{selectedProduct.pricePoints.toLocaleString()} pt
+                  {selectedPrice === null ? "- pt" : `-${selectedPrice.toLocaleString()} pt`}
                 </dd>
               </div>
               <div className="flex items-center justify-between gap-3 border-t border-[color:var(--line)] pt-3">
@@ -668,11 +729,13 @@ export default function ShopCheckoutPage() {
             size="lg"
             fullWidth
             onClick={completePurchase}
-            disabled={isCompleting}
+            disabled={isCompleting || selectedPrice === null || quoteExceedsBalance}
           >
             {isCompleting
               ? "決済処理中..."
-              : `${selectedProduct.pricePoints.toLocaleString()}ptで決済を確定`}
+              : selectedPrice === null
+                ? "お見積り額を入力してください"
+                : `${selectedPrice.toLocaleString()}ptで決済を確定`}
           </Button>
           <Button
             type="button"
