@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache"
 import { z } from "zod"
 import { Prisma } from "@/generated/prisma/client"
 import { db } from "@/lib/db"
-import { requireRole, requireShopStaff } from "@/lib/auth/require-role"
+import { requireAdmin, requireRole, requireShopStaff } from "@/lib/auth/require-role"
 import type { ActionResult } from "./types"
 
 const productCategorySchema = z.enum(["lodging", "meal", "other"])
@@ -249,6 +249,182 @@ export async function deleteStoreProduct(productId: string): Promise<ActionResul
       return { success: false, error: PRODUCT_IN_USE_ERROR }
     }
     console.error("[store-products] delete failed", error)
+    return { success: false, error: "商品の削除に失敗しました" }
+  }
+}
+
+
+// ---------------------------------------------------------------------------
+// 管理者用。全店舗または選んだ店舗へ商品を追加し、どの店舗の商品でも編集・公開停止・削除できる。
+// 商品は店舗ごとの行なので、複数店舗への追加は店舗ごとに同じ内容の商品を作る。
+// ---------------------------------------------------------------------------
+
+const adminProductTargetSchema = z.discriminatedUnion("target", [
+  z.object({ target: z.literal("all") }),
+  z.object({
+    target: z.literal("selected"),
+    roomIds: z
+      .array(z.string().trim().min(1).max(128))
+      .min(1, "追加する店舗を選んでください")
+      .max(500, "店舗が多すぎます"),
+  }),
+])
+
+export type AdminStoreProductTarget = z.infer<typeof adminProductTargetSchema>
+
+function revalidateProductPages() {
+  revalidatePath("/shop/products")
+  revalidatePath("/admin/store-products")
+}
+
+export async function adminCreateStoreProducts(
+  target: AdminStoreProductTarget,
+  input: StoreProductInput,
+): Promise<ActionResult<{ count: number }>> {
+  const admin = await requireAdmin()
+  const parsedTarget = adminProductTargetSchema.safeParse(target)
+  const parsed = storeProductSchema.safeParse(input)
+
+  if (!parsedTarget.success) {
+    return { success: false, error: validationError(parsedTarget.error) }
+  }
+  if (!parsed.success) {
+    return { success: false, error: validationError(parsed.error) }
+  }
+
+  const roomIds = parsedTarget.data.target === "selected" ? [...new Set(parsedTarget.data.roomIds)] : null
+
+  try {
+    const result = await db.$transaction(async (tx): Promise<ActionResult<{ count: number }>> => {
+      const rooms = await tx.pokerRoom.findMany({
+        where: { status: "active", ...(roomIds ? { id: { in: roomIds } } : {}) },
+        select: { id: true },
+      })
+      if (rooms.length === 0) {
+        return { success: false, error: "追加できる店舗がありません" }
+      }
+      if (roomIds && rooms.length !== roomIds.length) {
+        return { success: false, error: "選んだ店舗に、見つからないか無効な店舗があります" }
+      }
+
+      const created = await tx.storeProduct.createMany({
+        data: rooms.map((room) => ({
+          roomId: room.id,
+          createdByStaffId: admin.id,
+          name: parsed.data.name,
+          description: parsed.data.description || null,
+          pricePoints: parsed.data.pricePoints,
+          stockQuantity: parsed.data.stockQuantity,
+          category: parsed.data.category,
+          status: parsed.data.status,
+          sortOrder: parsed.data.sortOrder,
+        })),
+      })
+      return { success: true, data: { count: created.count } }
+    })
+    if (result.success) revalidateProductPages()
+    return result
+  } catch (error) {
+    console.error("[store-products] admin create failed", error)
+    return { success: false, error: "商品の追加に失敗しました" }
+  }
+}
+
+export async function adminUpdateStoreProduct(
+  productId: string,
+  input: StoreProductInput,
+): Promise<ActionResult> {
+  await requireAdmin()
+  const parsedId = productIdSchema.safeParse(productId)
+  const parsed = storeProductSchema.safeParse(input)
+
+  if (!parsedId.success) {
+    return { success: false, error: validationError(parsedId.error) }
+  }
+  if (!parsed.success) {
+    return { success: false, error: validationError(parsed.error) }
+  }
+
+  try {
+    const result = await db.storeProduct.updateMany({
+      where: { id: parsedId.data },
+      data: {
+        name: parsed.data.name,
+        description: parsed.data.description || null,
+        pricePoints: parsed.data.pricePoints,
+        stockQuantity: parsed.data.stockQuantity,
+        category: parsed.data.category,
+        status: parsed.data.status,
+        sortOrder: parsed.data.sortOrder,
+      },
+    })
+    if (result.count === 0) {
+      return { success: false, error: "商品が見つかりません" }
+    }
+    revalidateProductPages()
+    return { success: true, data: undefined }
+  } catch {
+    return { success: false, error: "商品の更新に失敗しました" }
+  }
+}
+
+export async function adminUpdateStoreProductStatus(
+  productId: string,
+  status: "active" | "archived",
+): Promise<ActionResult> {
+  await requireAdmin()
+  const parsedId = productIdSchema.safeParse(productId)
+  const parsedStatus = productStatusSchema.safeParse(status)
+
+  if (!parsedId.success) {
+    return { success: false, error: validationError(parsedId.error) }
+  }
+  if (!parsedStatus.success) {
+    return { success: false, error: "公開状態が不正です" }
+  }
+
+  try {
+    const result = await db.storeProduct.updateMany({
+      where: { id: parsedId.data },
+      data: { status: parsedStatus.data },
+    })
+    if (result.count === 0) {
+      return { success: false, error: "商品が見つかりません" }
+    }
+    revalidateProductPages()
+    return { success: true, data: undefined }
+  } catch {
+    return { success: false, error: "公開状態の変更に失敗しました" }
+  }
+}
+
+/** 決済に一度も使われていない商品だけを物理削除する（店舗側の削除と同じ条件）。 */
+export async function adminDeleteStoreProduct(productId: string): Promise<ActionResult> {
+  await requireAdmin()
+  const parsedId = productIdSchema.safeParse(productId)
+
+  if (!parsedId.success) {
+    return { success: false, error: validationError(parsedId.error) }
+  }
+
+  try {
+    const result = await db.storeProduct.deleteMany({
+      where: { id: parsedId.data, purchases: { none: {} } },
+    })
+    if (result.count === 0) {
+      const exists = await db.storeProduct.findFirst({
+        where: { id: parsedId.data },
+        select: { id: true },
+      })
+      return { success: false, error: exists ? PRODUCT_IN_USE_ERROR : "商品が見つかりません" }
+    }
+    revalidateProductPages()
+    return { success: true, data: undefined }
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2003") {
+      return { success: false, error: PRODUCT_IN_USE_ERROR }
+    }
+    console.error("[store-products] admin delete failed", error)
     return { success: false, error: "商品の削除に失敗しました" }
   }
 }
