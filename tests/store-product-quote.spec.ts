@@ -15,10 +15,12 @@ test("管理者が要見積りの商品を店舗に追加し、店舗が見積�
 
   const adminContext = await browser.newContext()
   const shopContext = await browser.newContext()
+  const playerContext = await browser.newContext()
   const admin = await adminContext.newPage()
   const shop = await shopContext.newPage()
+  const player = await playerContext.newPage()
   const errors: string[] = []
-  for (const page of [admin, shop]) {
+  for (const page of [admin, shop, player]) {
     await blockExternalBrowserRequests(page)
     await disableDevelopmentReloads(page)
     page.setDefaultNavigationTimeout(90_000)
@@ -45,11 +47,12 @@ test("管理者が要見積りの商品を店舗に追加し、店舗が見積�
     const card = admin.locator("div").filter({ has: admin.getByRole("heading", { name: productName }) }).last()
     await expect(card.getByText("要見積り", { exact: true })).toBeVisible()
     await admin.screenshot({ path: test.info().outputPath("admin-quote-product.png"), fullPage: true })
-    const [product] = await queryE2eDatabase<{ id: string; priceType: string; pricePoints: number }>(
-      'SELECT id, "priceType", "pricePoints" FROM store_products WHERE "roomId" = $1 AND name = $2',
+    const [product] = await queryE2eDatabase<{ id: string; pricePoints: number }>(
+      'SELECT id, "pricePoints" FROM store_products WHERE "roomId" = $1 AND name = $2',
       ["qa-e2e-room", productName],
     )
-    expect(product).toMatchObject({ priceType: "quote", pricePoints: 0 })
+    // 要見積りは価格 0 で保存する。
+    expect(product.pricePoints).toBe(0)
 
     // 店舗: QR会計で要見積りの商品を選び、相談して決めた金額で決済する。
     await loginAsQaUser(shop, e2eEmail(E2E_IDS.shopStaff[0]))
@@ -81,6 +84,15 @@ test("管理者が要見積りの商品を店舗に追加し、店舗が見積�
     )
     expect(ledger).toMatchObject({ pointsDelta: -3000, balanceAfter: 7000 })
 
+    // プレイヤー: 「使う」画面で要見積りの商品が価格の代わりに「要見積り」と出る。
+    // （「使う」を開くと受付コードが作り直されるため、決済の後に確認する）
+    await loginAsQaUser(player, e2eEmail(playerId))
+    await player.waitForURL(/\/player\//)
+    await player.goto("/player/pay")
+    const playerItem = player.locator("article").filter({ hasText: productName })
+    await expect(playerItem.getByText("要見積り", { exact: true })).toBeVisible({ timeout: 30_000 })
+    await expect(player.getByText("残高と利用履歴を読み込めませんでした。")).toHaveCount(0)
+
     // 管理者: 決済に使われた商品も削除でき、決済履歴は残る。
     await admin.reload()
     await admin.getByLabel("表示する店舗").selectOption("qa-e2e-room")
@@ -97,5 +109,6 @@ test("管理者が要見積りの商品を店舗に追加し、店舗が見積�
   } finally {
     await adminContext.close()
     await shopContext.close()
+    await playerContext.close()
   }
 })

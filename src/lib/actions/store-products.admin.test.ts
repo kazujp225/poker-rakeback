@@ -136,7 +136,9 @@ describe("要見積りの商品", () => {
     await expect(
       adminCreateStoreProducts({ target: "all" }, { ...input, priceType: "quote", pricePoints: 999 }),
     ).resolves.toEqual({ success: true, data: { count: 1 } })
-    expect(mocks.productCreateMany.mock.calls[0][0].data[0]).toMatchObject({ priceType: "quote", pricePoints: 0 })
+    // 要見積りは価格 0 で保存する（DB に専用の列は持たない）。
+    expect(mocks.productCreateMany.mock.calls[0][0].data[0]).toMatchObject({ pricePoints: 0 })
+    expect(mocks.productCreateMany.mock.calls[0][0].data[0]).not.toHaveProperty("priceType")
 
     await expect(
       adminCreateStoreProducts({ target: "all" }, { ...input, priceType: "fixed", pricePoints: 0 }),

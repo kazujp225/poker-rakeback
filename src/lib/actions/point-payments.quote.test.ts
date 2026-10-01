@@ -41,11 +41,11 @@ vi.mock("@/lib/points/balance", () => ({ calculatePlayerBalance: vi.fn(async () 
 
 import { completePointPurchase } from "./point-payments";
 
-const quoteProduct = { id: "hotel-1", roomId: "room-1", status: "active", priceType: "quote", pricePoints: 0, stockQuantity: null, name: "ホテル 1泊", category: "lodging" };
+const quoteProduct = { id: "hotel-1", roomId: "room-1", status: "active", pricePoints: 0, stockQuantity: null, name: "ホテル 1泊", category: "lodging" };
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mocks.product.mockResolvedValue({ priceType: "quote" });
+  mocks.product.mockResolvedValue({ pricePoints: 0 });
   mocks.txProduct.mockResolvedValue(quoteProduct);
   mocks.createPurchase.mockResolvedValue({ id: "purchase-1" });
   mocks.receipt.mockImplementation(async ({ where }: { where: { id?: string; idempotencyKey?: string } }) =>
@@ -69,8 +69,8 @@ test("見積り額が残高を超えると決済しない", async () => {
 });
 
 test("固定価格の商品は、表示中の価格と違う金額では決済しない", async () => {
-  mocks.product.mockResolvedValue({ priceType: "fixed" });
-  mocks.txProduct.mockResolvedValue({ ...quoteProduct, priceType: "fixed", pricePoints: 3000 });
+  mocks.product.mockResolvedValue({ pricePoints: 3000 });
+  mocks.txProduct.mockResolvedValue({ ...quoteProduct, pricePoints: 3000 });
   const result = await completePointPurchase({ paymentCode: "a".repeat(43), productId: "hotel-1", expectedPricePoints: 100, idempotencyKey: "quote-purchase-0003" });
   expect(result).toEqual({ success: false, error: "商品価格が変更されました。商品を選び直してください" });
   expect(mocks.createPurchase).not.toHaveBeenCalled();

@@ -18,7 +18,8 @@ const NOT_DELETED = { status: { not: DELETED_STATUS } }
 const storeProductSchema = z.object({
   name: z.string().trim().min(1, "商品名を入力してください").max(120, "商品名は120文字以内で入力してください"),
   description: z.string().trim().max(500, "説明は500文字以内で入力してください").optional(),
-  // 要見積り（quote）の商品は価格を持たず、決済時に店舗が金額を入力する。
+  // 要見積り（quote）の商品は価格 0 で保存し、決済時に店舗が金額を入力する。
+  // 固定価格は1pt以上なので、価格 0 を要見積りの印にする（DB に専用の列を持たない）。
   priceType: productPriceTypeSchema.default("fixed"),
   pricePoints: z
     .number()
@@ -48,6 +49,11 @@ const storeProductSchema = z.object({
 })
 
 const productIdSchema = z.string().trim().min(1, "商品IDが不正です").max(128, "商品IDが不正です")
+
+/** 価格 0 の商品は要見積り。 */
+function storeProductPriceType(pricePoints: number): "fixed" | "quote" {
+  return pricePoints === 0 ? "quote" : "fixed"
+}
 
 export type StoreProductInput = z.input<typeof storeProductSchema>
 
@@ -90,7 +96,7 @@ export async function getStoreProducts() {
     if (!staff) throw new Error("店舗アカウントが無効です")
   }
 
-  return db.storeProduct.findMany({
+  const products = await db.storeProduct.findMany({
     where: user.role === "shop_staff" ? { roomId: user.scopeId, ...NOT_DELETED } : NOT_DELETED,
     include: {
       room: {
@@ -106,6 +112,7 @@ export async function getStoreProducts() {
       { createdAt: "asc" },
     ],
   })
+  return products.map((product) => ({ ...product, priceType: storeProductPriceType(product.pricePoints) }))
 }
 
 export async function createStoreProduct(
@@ -126,7 +133,6 @@ export async function createStoreProduct(
         name: parsed.data.name,
         description: parsed.data.description || null,
         pricePoints: parsed.data.pricePoints,
-        priceType: parsed.data.priceType,
         stockQuantity: parsed.data.stockQuantity,
         category: parsed.data.category,
         status: parsed.data.status,
@@ -167,7 +173,6 @@ export async function updateStoreProduct(
         name: parsed.data.name,
         description: parsed.data.description || null,
         pricePoints: parsed.data.pricePoints,
-        priceType: parsed.data.priceType,
         stockQuantity: parsed.data.stockQuantity,
         category: parsed.data.category,
         status: parsed.data.status,
@@ -330,7 +335,6 @@ export async function adminCreateStoreProducts(
           name: parsed.data.name,
           description: parsed.data.description || null,
           pricePoints: parsed.data.pricePoints,
-          priceType: parsed.data.priceType,
           stockQuantity: parsed.data.stockQuantity,
           category: parsed.data.category,
           status: parsed.data.status,
@@ -367,7 +371,6 @@ export async function adminUpdateStoreProduct(
         name: parsed.data.name,
         description: parsed.data.description || null,
         pricePoints: parsed.data.pricePoints,
-        priceType: parsed.data.priceType,
         stockQuantity: parsed.data.stockQuantity,
         category: parsed.data.category,
         status: parsed.data.status,

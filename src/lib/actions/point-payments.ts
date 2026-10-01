@@ -270,7 +270,6 @@ export async function getPlayerWallet() {
         name: true,
         description: true,
         pricePoints: true,
-        priceType: true,
         category: true,
         stockQuantity: true,
         room: { select: { id: true, name: true } },
@@ -299,7 +298,11 @@ export async function getPlayerWallet() {
   return {
     balance,
     player: { screenName: player.screenName },
-    products,
+    // 価格 0 の商品は要見積り。
+    products: products.map((product) => ({
+      ...product,
+      priceType: product.pricePoints === 0 ? "quote" : "fixed",
+    })),
     purchases,
   };
 }
@@ -838,9 +841,10 @@ export async function completePointPurchase(
     }
     const requestProduct = await db.storeProduct.findUnique({
       where: { id: parsed.data.productId },
-      select: { priceType: true },
+      select: { pricePoints: true },
     });
-    const isQuote = requestProduct?.priceType === "quote";
+    // 価格 0 の商品は要見積り（固定価格は1pt以上）。
+    const isQuote = requestProduct?.pricePoints === 0;
     const requestHash = purchaseRequestHash(
       staff.roomId,
       requestToken.id,
@@ -929,7 +933,7 @@ export async function completePointPurchase(
             if (product.status !== "active") {
               throw new AppError("この商品は現在販売されていません");
             }
-            if ((product.priceType === "quote") !== isQuote) {
+            if ((product.pricePoints === 0) !== isQuote) {
               throw new AppError("商品価格が変更されました。商品を選び直してください");
             }
             // 要見積りの商品は、店舗が入力した見積り額で決済する。
