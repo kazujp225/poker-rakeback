@@ -459,3 +459,147 @@ export async function adminDeleteStoreProduct(
     return { success: false, error: "商品の削除に失敗しました" }
   }
 }
+
+// ---------------------------------------------------------------------------
+// 管理者のまとめ操作。全店舗・複数店舗に同じ内容で作った商品（店舗ごとに1行）を、
+// 画面では1つの商品として扱い、編集・公開状態の変更・削除を全店舗分まとめて行う。
+// ---------------------------------------------------------------------------
+
+const productIdsSchema = z
+  .array(productIdSchema)
+  .min(1, "商品が選ばれていません")
+  .max(500, "商品が多すぎます")
+
+type ProductGroupClient = Pick<Prisma.TransactionClient, "storeProduct">
+
+/** 決済に使われていない商品は物理削除し、使われた商品は削除済み（論理削除）にする。 */
+async function removeStoreProducts(client: ProductGroupClient, ids: string[]) {
+  if (ids.length === 0) return { deleted: 0, hidden: 0 }
+  const deleted = await client.storeProduct.deleteMany({
+    where: { id: { in: ids }, purchases: { none: {} } },
+  })
+  const hidden = await client.storeProduct.updateMany({
+    where: { id: { in: ids }, ...NOT_DELETED },
+    data: { status: DELETED_STATUS },
+  })
+  return { deleted: deleted.count, hidden: hidden.count }
+}
+
+/**
+ * まとめて編集する。内容は選んだ店舗すべてに同じものを入れる。
+ * 対象店舗を増やせばその店舗に作り、外した店舗の商品は削除する。
+ */
+export async function adminSaveStoreProductGroup(
+  productIds: string[],
+  target: AdminStoreProductTarget,
+  input: StoreProductInput,
+): Promise<ActionResult<{ updated: number; created: number; removed: number }>> {
+  const admin = await requireAdmin()
+  const parsedIds = productIdsSchema.safeParse(productIds)
+  const parsedTarget = adminProductTargetSchema.safeParse(target)
+  const parsed = storeProductSchema.safeParse(input)
+
+  if (!parsedIds.success) return { success: false, error: validationError(parsedIds.error) }
+  if (!parsedTarget.success) return { success: false, error: validationError(parsedTarget.error) }
+  if (!parsed.success) return { success: false, error: validationError(parsed.error) }
+
+  const roomIds = parsedTarget.data.target === "selected" ? [...new Set(parsedTarget.data.roomIds)] : null
+
+  try {
+    return await db.$transaction(async (tx): Promise<ActionResult<{ updated: number; created: number; removed: number }>> => {
+      const existing = await tx.storeProduct.findMany({
+        where: { id: { in: [...new Set(parsedIds.data)] }, ...NOT_DELETED },
+        select: { id: true, roomId: true },
+      })
+      if (existing.length === 0) {
+        return { success: false, error: "商品が見つかりません" }
+      }
+
+      const rooms = await tx.pokerRoom.findMany({
+        where: { status: "active", ...(roomIds ? { id: { in: roomIds } } : {}) },
+        select: { id: true },
+      })
+      if (rooms.length === 0) {
+        return { success: false, error: "対象にできる店舗がありません" }
+      }
+      if (roomIds && rooms.length !== roomIds.length) {
+        return { success: false, error: "選んだ店舗に、見つからないか無効な店舗があります" }
+      }
+
+      const targetRoomIds = new Set(rooms.map((room) => room.id))
+      const kept = existing.filter((product) => targetRoomIds.has(product.roomId))
+      const removedIds = existing.filter((product) => !targetRoomIds.has(product.roomId)).map((product) => product.id)
+      const existingRoomIds = new Set(existing.map((product) => product.roomId))
+      const newRoomIds = [...targetRoomIds].filter((roomId) => !existingRoomIds.has(roomId))
+
+      const data = {
+        name: parsed.data.name,
+        description: parsed.data.description || null,
+        pricePoints: parsed.data.pricePoints,
+        stockQuantity: parsed.data.stockQuantity,
+        category: parsed.data.category,
+        status: parsed.data.status,
+        sortOrder: parsed.data.sortOrder,
+      }
+      const updated = kept.length
+        ? await tx.storeProduct.updateMany({ where: { id: { in: kept.map((product) => product.id) } }, data })
+        : { count: 0 }
+      const created = newRoomIds.length
+        ? await tx.storeProduct.createMany({
+            data: newRoomIds.map((roomId) => ({ ...data, roomId, createdByStaffId: admin.id })),
+          })
+        : { count: 0 }
+      const removed = await removeStoreProducts(tx, removedIds)
+
+      return {
+        success: true,
+        data: { updated: updated.count, created: created.count, removed: removed.deleted + removed.hidden },
+      }
+    })
+  } catch (error) {
+    console.error("[store-products] admin group save failed", error)
+    return { success: false, error: "商品の保存に失敗しました" }
+  }
+}
+
+/** まとめて公開・公開停止する。 */
+export async function adminUpdateStoreProductGroupStatus(
+  productIds: string[],
+  status: "active" | "archived",
+): Promise<ActionResult<{ count: number }>> {
+  await requireAdmin()
+  const parsedIds = productIdsSchema.safeParse(productIds)
+  const parsedStatus = productStatusSchema.safeParse(status)
+
+  if (!parsedIds.success) return { success: false, error: validationError(parsedIds.error) }
+  if (!parsedStatus.success) return { success: false, error: "公開状態が不正です" }
+
+  try {
+    const result = await db.storeProduct.updateMany({
+      where: { id: { in: parsedIds.data }, ...NOT_DELETED },
+      data: { status: parsedStatus.data },
+    })
+    if (result.count === 0) return { success: false, error: "商品が見つかりません" }
+    return { success: true, data: { count: result.count } }
+  } catch {
+    return { success: false, error: "公開状態の変更に失敗しました" }
+  }
+}
+
+/** まとめて削除する。決済履歴がある店舗の分は、履歴を残したまま一覧から外す。 */
+export async function adminDeleteStoreProductGroup(
+  productIds: string[],
+): Promise<ActionResult<{ deleted: number; hidden: number }>> {
+  await requireAdmin()
+  const parsedIds = productIdsSchema.safeParse(productIds)
+  if (!parsedIds.success) return { success: false, error: validationError(parsedIds.error) }
+
+  try {
+    const result = await db.$transaction((tx) => removeStoreProducts(tx, [...new Set(parsedIds.data)]))
+    if (result.deleted + result.hidden === 0) return { success: false, error: "商品が見つかりません" }
+    return { success: true, data: result }
+  } catch (error) {
+    console.error("[store-products] admin group delete failed", error)
+    return { success: false, error: "商品の削除に失敗しました" }
+  }
+}

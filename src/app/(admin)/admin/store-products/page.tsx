@@ -19,10 +19,13 @@ import { getRooms } from "@/lib/actions/master";
 import {
   adminCreateStoreProducts,
   adminDeleteStoreProduct,
-  adminUpdateStoreProduct,
+  adminDeleteStoreProductGroup,
+  adminSaveStoreProductGroup,
+  adminUpdateStoreProductGroupStatus,
   adminUpdateStoreProductStatus,
   getStoreProducts,
 } from "@/lib/actions/store-products";
+import { groupStoreProducts, storeNamesLabel, type StoreProductGroup } from "@/lib/store-products/group";
 
 type Product = Awaited<ReturnType<typeof getStoreProducts>>[number];
 type Room = Awaited<ReturnType<typeof getRooms>>[number];
@@ -30,6 +33,7 @@ type ProductCategory = "lodging" | "meal" | "other";
 type ProductStatus = "active" | "archived";
 type PriceType = "fixed" | "quote";
 type TargetMode = "all" | "selected";
+type ProductGroup = StoreProductGroup<Product>;
 
 type ProductFormState = {
   name: string;
@@ -68,14 +72,17 @@ export default function AdminStoreProductsPage() {
   const [roomFilter, setRoomFilter] = useState<string>(ALL_ROOMS);
 
   const [formOpen, setFormOpen] = useState(false);
-  const [editing, setEditing] = useState<Product | null>(null);
+  // 編集中の商品（全店舗分をまとめた1つの商品）
+  const [editing, setEditing] = useState<ProductGroup | null>(null);
   const [form, setForm] = useState<ProductFormState>(EMPTY_FORM);
   const [targetMode, setTargetMode] = useState<TargetMode>("all");
   const [targetRoomIds, setTargetRoomIds] = useState<string[]>([]);
   const [isSaving, setIsSaving] = useState(false);
 
-  const [statusTarget, setStatusTarget] = useState<{ product: Product; nextStatus: ProductStatus } | null>(null);
-  const [deleteTarget, setDeleteTarget] = useState<Product | null>(null);
+  // まとめ操作（商品の全店舗分）と、店舗ごとの操作（1店舗分）の確認対象
+  const [statusTarget, setStatusTarget] = useState<{ group: ProductGroup; products: Product[]; nextStatus: ProductStatus } | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<{ group: ProductGroup; products: Product[] } | null>(null);
+  const [expandedKey, setExpandedKey] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -97,20 +104,12 @@ export default function AdminStoreProductsPage() {
     void load();
   }, [load]);
 
-  const grouped = useMemo(() => {
-    const map = new Map<string, { roomName: string; products: Product[] }>();
-    for (const product of products) {
-      if (roomFilter !== ALL_ROOMS && product.room.id !== roomFilter) continue;
-      const current = map.get(product.room.id);
-      if (current) current.products.push(product);
-      else {
-        map.set(product.room.id, {
-          roomName: product.room.name,
-          products: [product],
-        });
-      }
-    }
-    return Array.from(map.entries());
+  // 同じ内容で複数店舗に作った商品は、1つの商品としてまとめて表示する。
+  const groups = useMemo(() => {
+    const all = groupStoreProducts(products);
+    return roomFilter === ALL_ROOMS
+      ? all
+      : all.filter((group) => group.products.some((product) => product.room.id === roomFilter));
   }, [products, roomFilter]);
 
   function openCreate() {
@@ -127,8 +126,10 @@ export default function AdminStoreProductsPage() {
     setFormOpen(true);
   }
 
-  function openEdit(product: Product) {
-    setEditing(product);
+  function openEdit(group: ProductGroup) {
+    const product = group.first;
+    const groupRoomIds = group.products.map((item) => item.room.id);
+    setEditing(group);
     setForm({
       name: product.name,
       description: product.description ?? "",
@@ -139,6 +140,9 @@ export default function AdminStoreProductsPage() {
       status: product.status as ProductStatus,
       sortOrder: String(product.sortOrder),
     });
+    const coversAllRooms = rooms.length > 0 && rooms.every((room) => groupRoomIds.includes(room.id));
+    setTargetMode(coversAllRooms ? "all" : "selected");
+    setTargetRoomIds(groupRoomIds);
     setFormOpen(true);
   }
 
@@ -175,8 +179,8 @@ export default function AdminStoreProductsPage() {
       toast("在庫数は0以上の整数、または空欄にしてください", "warning");
       return;
     }
-    if (!editing && targetMode === "selected" && targetRoomIds.length === 0) {
-      toast("追加する店舗を選んでください", "warning");
+    if (targetMode === "selected" && targetRoomIds.length === 0) {
+      toast("対象の店舗を選んでください", "warning");
       return;
     }
 
@@ -194,7 +198,11 @@ export default function AdminStoreProductsPage() {
     setIsSaving(true);
     try {
       if (editing) {
-        const result = await adminUpdateStoreProduct(editing.id, input);
+        const result = await adminSaveStoreProductGroup(
+          editing.products.map((product) => product.id),
+          targetMode === "all" ? { target: "all" } : { target: "selected", roomIds: targetRoomIds },
+          input,
+        );
         if (!result.success) {
           toast(result.error, "danger");
           return;
@@ -223,18 +231,20 @@ export default function AdminStoreProductsPage() {
 
   async function changeProductStatus() {
     if (!statusTarget) return;
-    const { product, nextStatus } = statusTarget;
+    const { group, products: targets, nextStatus } = statusTarget;
     setStatusTarget(null);
     try {
-      const result = await adminUpdateStoreProductStatus(product.id, nextStatus);
+      const result = targets.length === 1
+        ? await adminUpdateStoreProductStatus(targets[0].id, nextStatus)
+        : await adminUpdateStoreProductGroupStatus(targets.map((product) => product.id), nextStatus);
       if (!result.success) {
         toast(result.error, "danger");
         return;
       }
       toast(
         nextStatus === "active"
-          ? `${product.name} を再公開しました`
-          : `${product.name} の公開を停止しました`,
+          ? `${group.first.name} を再公開しました`
+          : `${group.first.name} の公開を停止しました`,
         nextStatus === "active" ? "success" : "info",
       );
       await load();
@@ -245,24 +255,31 @@ export default function AdminStoreProductsPage() {
 
   async function removeProduct() {
     if (!deleteTarget) return;
-    const product = deleteTarget;
+    const { group, products: targets } = deleteTarget;
     setDeleteTarget(null);
     try {
-      const result = await adminDeleteStoreProduct(product.id);
+      const result = targets.length === 1
+        ? await adminDeleteStoreProduct(targets[0].id)
+        : await adminDeleteStoreProductGroup(targets.map((product) => product.id));
       if (!result.success) {
         toast(result.error, "danger");
         return;
       }
+      const keptHistory = "mode" in result.data ? result.data.mode === "hidden" : result.data.hidden > 0;
       toast(
-        result.data.mode === "hidden"
-          ? `${product.name} を削除しました（決済履歴は残しています）`
-          : `${product.name} を削除しました`,
+        keptHistory
+          ? `${group.first.name} を削除しました（決済履歴は残しています）`
+          : `${group.first.name} を削除しました`,
         "success",
       );
       await load();
     } catch (error) {
       toast(error instanceof Error ? error.message : "商品の削除に失敗しました", "danger");
     }
+  }
+
+  function targetLabel(targets: Product[]) {
+    return targets.length === 1 ? targets[0].room.name : storeNamesLabel(targets.map((product) => product.room.name), rooms.length);
   }
 
   return (
@@ -303,91 +320,137 @@ export default function AdminStoreProductsPage() {
         <Card className="py-10 text-center text-[13px] text-[color:var(--ink-3)]">
           読み込み中...
         </Card>
-      ) : grouped.length === 0 ? (
+      ) : groups.length === 0 ? (
         <Card className="py-10 text-center text-[13px] text-[color:var(--ink-3)]">
           登録商品はありません
         </Card>
       ) : (
-        <div className="space-y-6">
-          {grouped.map(([roomId, group]) => (
-            <section key={roomId}>
-              <div className="mb-2 flex items-center justify-between">
-                <h2 className="text-[16px] font-bold text-[color:var(--ink-1)]">
-                  {group.roomName}
-                </h2>
-                <span className="text-[11px] text-[color:var(--ink-4)]">
-                  {`${group.products.length}商品`}
-                </span>
-              </div>
-              <div className="grid gap-3 sm:grid-cols-2">
-                {group.products.map((product) => {
-                  const active = product.status === "active";
-                  return (
-                    <Card key={product.id} className={`!p-0 overflow-hidden ${active ? "" : "opacity-75"}`}>
-                      <div className="p-4">
-                        <div className="mb-2 flex flex-wrap items-center gap-2">
-                          <StatusTag tone={active ? "success" : "neutral"}>
-                            {active ? "公開中" : "停止中"}
-                          </StatusTag>
-                          <StatusTag tone="info">
-                            {CATEGORY_LABEL[product.category] ?? "その他"}
-                          </StatusTag>
-                          {product.stockQuantity === 0 && (
-                            <StatusTag tone="danger">在庫切れ</StatusTag>
-                          )}
-                        </div>
-                        <h3 className="font-bold text-[color:var(--ink-1)]">{product.name}</h3>
-                        {product.description && (
-                          <p className="mt-1 line-clamp-2 text-[12px] text-[color:var(--ink-3)]">
-                            {product.description}
-                          </p>
-                        )}
-                        <div className="mt-3 flex items-end justify-between">
-                          <span className="text-[11px] text-[color:var(--ink-4)]">
-                            在庫 {product.stockQuantity === null ? "無制限" : product.stockQuantity}
-                          </span>
-                          {product.priceType === "quote" ? (
-                            <span className="text-[15px] font-bold text-[color:var(--ink-1)]">要見積り</span>
-                          ) : (
-                            <span className="text-[18px] font-bold tabular-nums text-[color:var(--ink-1)]">
-                              {product.pricePoints.toLocaleString()}
-                              <span className="ml-1 text-[10px] text-[color:var(--ink-4)]">pt</span>
+        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+          {groups.map((group) => {
+            const product = group.first;
+            const activeCount = group.products.filter((item) => item.status === "active").length;
+            const allActive = activeCount === group.products.length;
+            const noneActive = activeCount === 0;
+            const stocks = new Set(group.products.map((item) => item.stockQuantity));
+            const expanded = expandedKey === group.key;
+            return (
+              <Card key={group.key} className={`!p-0 flex flex-col overflow-hidden ${noneActive ? "opacity-75" : ""}`}>
+                <div className="flex-1 p-4">
+                  <div className="mb-2 flex flex-wrap items-center gap-2">
+                    <StatusTag tone={allActive ? "success" : noneActive ? "neutral" : "warning"}>
+                      {allActive ? "公開中" : noneActive ? "停止中" : `一部停止（${group.products.length - activeCount}店舗）`}
+                    </StatusTag>
+                    <StatusTag tone="info">
+                      {CATEGORY_LABEL[product.category] ?? "その他"}
+                    </StatusTag>
+                    {group.products.some((item) => item.stockQuantity === 0) && (
+                      <StatusTag tone="danger">在庫切れあり</StatusTag>
+                    )}
+                  </div>
+                  <div className="flex items-start justify-between gap-3">
+                    <h3 className="min-w-0 break-words font-bold text-[color:var(--ink-1)]">{product.name}</h3>
+                    {product.priceType === "quote" ? (
+                      <span className="shrink-0 text-[15px] font-bold text-[color:var(--ink-1)]">要見積り</span>
+                    ) : (
+                      <span className="shrink-0 text-[18px] font-bold tabular-nums text-[color:var(--ink-1)]">
+                        {product.pricePoints.toLocaleString()}
+                        <span className="ml-1 text-[10px] text-[color:var(--ink-4)]">pt</span>
+                      </span>
+                    )}
+                  </div>
+                  {product.description && (
+                    <p className="mt-1 line-clamp-2 text-[12px] text-[color:var(--ink-3)]">
+                      {product.description}
+                    </p>
+                  )}
+                  <dl className="mt-3 space-y-1 text-[12px]">
+                    <div className="flex gap-2">
+                      <dt className="shrink-0 text-[color:var(--ink-4)]">対象店舗</dt>
+                      <dd className="min-w-0 font-bold text-[color:var(--ink-2)]">{targetLabel(group.products)}</dd>
+                    </div>
+                    <div className="flex gap-2">
+                      <dt className="shrink-0 text-[color:var(--ink-4)]">在庫</dt>
+                      <dd className="text-[color:var(--ink-2)]">
+                        {stocks.size > 1
+                          ? "店舗ごとに異なる"
+                          : product.stockQuantity === null ? "無制限" : product.stockQuantity.toLocaleString()}
+                      </dd>
+                    </div>
+                  </dl>
+                  {group.products.length > 1 && (
+                    <button
+                      type="button"
+                      className="mt-2 text-[12px] font-bold text-[color:var(--accent-ink)] underline-offset-2 hover:underline"
+                      aria-expanded={expanded}
+                      onClick={() => setExpandedKey(expanded ? null : group.key)}
+                    >
+                      {expanded ? "店舗ごとの表示を閉じる" : `店舗ごとに見る（${group.products.length}店舗）`}
+                    </button>
+                  )}
+                  {expanded && (
+                    <ul className="mt-2 divide-y divide-[color:var(--line)] rounded-[3px] border border-[color:var(--line)]">
+                      {group.products.map((item) => {
+                        const itemActive = item.status === "active";
+                        return (
+                          <li key={item.id} className="flex items-center justify-between gap-2 px-3 py-2 text-[12px]">
+                            <span className="min-w-0 truncate text-[color:var(--ink-1)]">{item.room.name}</span>
+                            <span className="flex shrink-0 items-center gap-2">
+                              <StatusTag tone={itemActive ? "success" : "neutral"}>{itemActive ? "公開中" : "停止中"}</StatusTag>
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="ghost"
+                                aria-label={`${item.room.name}の${itemActive ? "公開を停止" : "再公開"}`}
+                                onClick={() => setStatusTarget({ group, products: [item], nextStatus: itemActive ? "archived" : "active" })}
+                              >
+                                {itemActive ? "停止" : "再公開"}
+                              </Button>
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="ghost"
+                                className="text-[color:var(--danger-ink)]"
+                                aria-label={`${item.room.name}の商品を削除`}
+                                onClick={() => setDeleteTarget({ group, products: [item] })}
+                              >
+                                削除
+                              </Button>
                             </span>
-                          )}
-                        </div>
-                      </div>
-                      <div className="grid grid-cols-3 border-t border-[color:var(--line)]">
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          className="min-w-0 rounded-none border-r border-[color:var(--line)] px-2"
-                          onClick={() => openEdit(product)}
-                        >
-                          編集
-                        </Button>
-                        <Button
-                          type="button"
-                          variant={active ? "ghost" : "secondary"}
-                          className="min-w-0 rounded-none border-r border-[color:var(--line)] px-2"
-                          onClick={() => setStatusTarget({ product, nextStatus: active ? "archived" : "active" })}
-                        >
-                          {active ? "公開を停止" : "再公開"}
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          className="min-w-0 rounded-none border-0 px-2 text-[color:var(--danger-ink)]"
-                          onClick={() => setDeleteTarget(product)}
-                        >
-                          削除
-                        </Button>
-                      </div>
-                    </Card>
-                  );
-                })}
-              </div>
-            </section>
-          ))}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </div>
+                <div className="grid grid-cols-3 border-t border-[color:var(--line)]">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    className="min-w-0 rounded-none border-r border-[color:var(--line)] px-2"
+                    onClick={() => openEdit(group)}
+                  >
+                    編集
+                  </Button>
+                  <Button
+                    type="button"
+                    variant={noneActive ? "secondary" : "ghost"}
+                    className="min-w-0 rounded-none border-r border-[color:var(--line)] px-2"
+                    onClick={() => setStatusTarget({ group, products: group.products, nextStatus: noneActive ? "active" : "archived" })}
+                  >
+                    {noneActive ? "再公開" : "公開を停止"}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    className="min-w-0 rounded-none border-0 px-2 text-[color:var(--danger-ink)]"
+                    onClick={() => setDeleteTarget({ group, products: group.products })}
+                  >
+                    削除
+                  </Button>
+                </div>
+              </Card>
+            );
+          })}
         </div>
       )}
 
@@ -407,56 +470,53 @@ export default function AdminStoreProductsPage() {
           </>
         }
       >
-        {editing ? (
-          <FormRow>
-            <FieldLabel>店舗</FieldLabel>
-            <p className="text-[14px] font-bold text-[color:var(--ink-1)]">{editing.room.name}</p>
-          </FormRow>
-        ) : (
-          <FormRow>
-            <FieldLabel required>追加する店舗</FieldLabel>
-            <div className="grid grid-cols-2 gap-2" role="group" aria-label="追加する店舗">
-              <Button
-                type="button"
-                variant={targetMode === "all" ? "primary" : "secondary"}
-                aria-pressed={targetMode === "all"}
-                onClick={() => setTargetMode("all")}
-                disabled={isSaving}
-              >
-                {`全店舗（${rooms.length}店舗）`}
-              </Button>
-              <Button
-                type="button"
-                variant={targetMode === "selected" ? "primary" : "secondary"}
-                aria-pressed={targetMode === "selected"}
-                onClick={() => setTargetMode("selected")}
-                disabled={isSaving}
-              >
-                店舗を選ぶ
-              </Button>
+        <FormRow>
+          <FieldLabel required>{editing ? "対象の店舗" : "追加する店舗"}</FieldLabel>
+          <div className="grid grid-cols-2 gap-2" role="group" aria-label={editing ? "対象の店舗" : "追加する店舗"}>
+            <Button
+              type="button"
+              variant={targetMode === "all" ? "primary" : "secondary"}
+              aria-pressed={targetMode === "all"}
+              onClick={() => setTargetMode("all")}
+              disabled={isSaving}
+            >
+              {`全店舗（${rooms.length}店舗）`}
+            </Button>
+            <Button
+              type="button"
+              variant={targetMode === "selected" ? "primary" : "secondary"}
+              aria-pressed={targetMode === "selected"}
+              onClick={() => setTargetMode("selected")}
+              disabled={isSaving}
+            >
+              店舗を選ぶ
+            </Button>
+          </div>
+          {targetMode === "selected" && (
+            <div className="mt-2 max-h-48 space-y-1 overflow-y-auto rounded-[3px] border border-[color:var(--line)] p-2">
+              {rooms.map((room) => (
+                <label key={room.id} className="flex cursor-pointer items-center gap-2 px-1 py-1 text-[13px] text-[color:var(--ink-1)]">
+                  <input
+                    type="checkbox"
+                    checked={targetRoomIds.includes(room.id)}
+                    onChange={() => toggleTargetRoom(room.id)}
+                    disabled={isSaving}
+                  />
+                  <span>{room.name}（{room.country.name}）</span>
+                </label>
+              ))}
             </div>
-            {targetMode === "selected" && (
-              <div className="mt-2 max-h-48 space-y-1 overflow-y-auto rounded-[3px] border border-[color:var(--line)] p-2">
-                {rooms.map((room) => (
-                  <label key={room.id} className="flex cursor-pointer items-center gap-2 px-1 py-1 text-[13px] text-[color:var(--ink-1)]">
-                    <input
-                      type="checkbox"
-                      checked={targetRoomIds.includes(room.id)}
-                      onChange={() => toggleTargetRoom(room.id)}
-                      disabled={isSaving}
-                    />
-                    <span>{room.name}（{room.country.name}）</span>
-                  </label>
-                ))}
-              </div>
-            )}
-            <FieldHelp>
-              {targetMode === "all"
+          )}
+          <FieldHelp>
+            {editing
+              ? targetMode === "all"
+                ? "有効なすべての店舗の商品を、まとめて同じ内容にします"
+                : `${targetRoomIds.length}店舗を選択中。選んだ店舗の商品をまとめて同じ内容にします。外した店舗の商品は削除し、足した店舗には追加します`
+              : targetMode === "all"
                 ? "有効なすべての店舗に、同じ内容の商品を追加します"
                 : `${targetRoomIds.length}店舗を選択中。選んだ店舗それぞれに、同じ内容の商品を追加します`}
-            </FieldHelp>
-          </FormRow>
-        )}
+          </FieldHelp>
+        </FormRow>
 
         <FormRow>
           <FieldLabel required>商品・サービス名</FieldLabel>
@@ -586,9 +646,11 @@ export default function AdminStoreProductsPage() {
         onConfirm={changeProductStatus}
         title={statusTarget?.nextStatus === "active" ? "商品を再公開しますか？" : "商品の公開を停止しますか？"}
         description={
-          statusTarget?.nextStatus === "active"
-            ? `${statusTarget?.product.room.name ?? ""}の「${statusTarget?.product.name ?? ""}」をQR会計の商品一覧に戻します。`
-            : `${statusTarget?.product.room.name ?? ""}の「${statusTarget?.product.name ?? ""}」をQR会計の商品一覧から非表示にします。過去の利用履歴は残ります。`
+          statusTarget
+            ? statusTarget.nextStatus === "active"
+              ? `「${statusTarget.group.first.name}」を、${targetLabel(statusTarget.products)}のQR会計の商品一覧に戻します。`
+              : `「${statusTarget.group.first.name}」を、${targetLabel(statusTarget.products)}のQR会計の商品一覧から非表示にします。過去の利用履歴は残ります。`
+            : ""
         }
         confirmLabel={statusTarget?.nextStatus === "active" ? "再公開する" : "公開を停止"}
         confirmVariant={statusTarget?.nextStatus === "active" ? "primary" : "danger"}
@@ -599,7 +661,11 @@ export default function AdminStoreProductsPage() {
         onClose={() => setDeleteTarget(null)}
         onConfirm={removeProduct}
         title="商品を削除しますか？"
-        description={`${deleteTarget?.room.name ?? ""}の「${deleteTarget?.name ?? ""}」を削除します。元に戻せません。決済に使われた商品は、決済履歴を残したまま一覧とQR会計から消えます。`}
+        description={
+          deleteTarget
+            ? `「${deleteTarget.group.first.name}」を、${targetLabel(deleteTarget.products)}から削除します。元に戻せません。決済に使われた商品は、決済履歴を残したまま一覧とQR会計から消えます。`
+            : ""
+        }
         confirmLabel="削除する"
         confirmVariant="danger"
       />

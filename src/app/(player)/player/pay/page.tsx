@@ -8,6 +8,7 @@ import {
   getPlayerWallet,
 } from "@/lib/actions/point-payments";
 import { toast } from "@/components/ui/toaster";
+import { groupStoreProducts, storeNamesLabel } from "@/lib/store-products/group";
 import { BORDER, INK, PINK, SURFACE_MUTED, headingEn, DARK, ACCENT } from "@/lib/theme";
 
 type Wallet = {
@@ -109,6 +110,8 @@ function LoadingView() {
 export default function PlayerPayPage() {
   const { data: sessionData, status: sessionStatus } = useSession();
   const [wallet, setWallet] = useState<Wallet | null>(null);
+  // 「すべての店舗」または店舗 ID。サービスを店舗で絞り込む。
+  const [serviceRoomId, setServiceRoomId] = useState("all");
   const [paymentCode, setPaymentCode] =
     useState<DisplayPaymentCode | null>(null);
   const [remainingSeconds, setRemainingSeconds] = useState(
@@ -299,27 +302,19 @@ export default function PlayerPayPage() {
     };
   }, [loadWallet, playerId, role, sessionStatus]);
 
-  const productsByRoom = useMemo(() => {
-    if (!wallet) return [];
-    const grouped = new Map<
-      string,
-      { room: { id: string; name: string }; products: Wallet["products"] }
-    >();
-
-    for (const product of wallet.products) {
-      const current = grouped.get(product.room.id);
-      if (current) {
-        current.products.push(product);
-      } else {
-        grouped.set(product.room.id, {
-          room: product.room,
-          products: [product],
-        });
-      }
-    }
-
-    return Array.from(grouped.values());
+  // 全店舗・複数店舗で同じ内容のサービスは、店舗ごとに並べず1つにまとめて見せる。
+  const serviceRooms = useMemo(() => {
+    const rooms = new Map<string, { id: string; name: string }>();
+    for (const product of wallet?.products ?? []) rooms.set(product.room.id, product.room);
+    return [...rooms.values()];
   }, [wallet]);
+
+  const serviceGroups = useMemo(() => {
+    const groups = groupStoreProducts(wallet?.products ?? []);
+    return serviceRoomId === "all"
+      ? groups
+      : groups.filter((group) => group.products.some((product) => product.room.id === serviceRoomId));
+  }, [wallet, serviceRoomId]);
 
   async function copyShortCode() {
     if (!paymentCode) return;
@@ -572,7 +567,27 @@ export default function PlayerPayPage() {
             </p>
           </div>
 
-          {productsByRoom.length === 0 ? (
+          {serviceRooms.length > 1 && (
+            <label className="mb-4 flex items-center gap-2 text-[12px] font-bold">
+              <span className="shrink-0 opacity-70">店舗</span>
+              <select
+                aria-label="サービスを店舗で絞り込む"
+                value={serviceRoomId}
+                onChange={(event) => setServiceRoomId(event.target.value)}
+                className="min-w-0 flex-1 rounded-[8px] border bg-transparent px-3 py-2 text-[13px] font-bold"
+                style={{ borderColor: "rgba(var(--overlay-rgb),0.15)", color: "inherit" }}
+              >
+                <option value="all">すべての店舗</option>
+                {serviceRooms.map((room) => (
+                  <option key={room.id} value={room.id}>
+                    {room.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+
+          {serviceGroups.length === 0 ? (
             <div
               className="rounded-[8px] border p-6 text-center text-[13px] font-bold opacity-70"
               style={{ borderColor: "rgba(var(--overlay-rgb),0.08)" }}
@@ -580,80 +595,78 @@ export default function PlayerPayPage() {
               現在利用できるサービスはありません
             </div>
           ) : (
-            <div className="space-y-5">
-              {productsByRoom.map(({ room, products }) => (
-                <div key={room.id}>
-                  <p className="mb-2 text-[12px] font-black opacity-60">
-                    {room.name}
-                  </p>
-                  <div className="space-y-2 lg:grid lg:grid-cols-[repeat(auto-fit,minmax(300px,1fr))] lg:gap-2 lg:space-y-0">
-                    {products.map((product) => {
-                      const soldOut = product.stockQuantity === 0;
-                      // 要見積りの商品は金額が決まっていないため、残高不足を出さない。
-                      const isQuote = product.priceType === "quote";
-                      const insufficient =
-                        !soldOut && !isQuote && currentBalance < product.pricePoints;
-                      return (
-                        <article
-                          key={product.id}
-                          className="flex items-center justify-between gap-4 rounded-[8px] border px-4 py-3.5"
+            <div className="grid gap-2 lg:grid-cols-2">
+              {serviceGroups.map(({ key, first: product, products }) => {
+                const soldOut = products.every((item) => item.stockQuantity === 0);
+                // 要見積りの商品は金額が決まっていないため、残高不足を出さない。
+                const isQuote = product.priceType === "quote";
+                const insufficient =
+                  !soldOut && !isQuote && currentBalance < product.pricePoints;
+                const storesLabel = storeNamesLabel(
+                  products.map((item) => item.room.name),
+                  serviceRooms.length,
+                );
+                return (
+                  <article
+                    key={key}
+                    className="flex items-center justify-between gap-4 rounded-[8px] border px-4 py-3.5"
+                    style={{
+                      borderColor: "rgba(var(--overlay-rgb),0.08)",
+                      background: "rgba(var(--overlay-rgb),0.025)",
+                      opacity: soldOut ? 0.55 : 1,
+                    }}
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span
+                          className="rounded-full px-2 py-0.5 text-[9px] font-black"
                           style={{
-                            borderColor: "rgba(var(--overlay-rgb),0.08)",
-                            background: "rgba(var(--overlay-rgb),0.025)",
-                            opacity: soldOut ? 0.55 : 1,
+                            background: SURFACE_MUTED,
+                            color: INK,
                           }}
                         >
-                          <div className="min-w-0 flex-1">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <span
-                                className="rounded-full px-2 py-0.5 text-[9px] font-black"
-                                style={{
-                                  background: SURFACE_MUTED,
-                                  color: INK,
-                                }}
-                              >
-                                {CATEGORY_LABELS[product.category] ??
-                                  product.category}
-                              </span>
-                              {soldOut && (
-                                <span className="text-[10px] font-black text-[#FF7A85]">
-                                  在庫なし
-                                </span>
-                              )}
-                              {insufficient && (
-                                <span className="text-[10px] font-black opacity-70">
-                                  残高不足
-                                </span>
-                              )}
-                            </div>
-                            <h3 className="mt-1.5 line-clamp-2 break-words text-[14px] font-black">
-                              {product.name}
-                            </h3>
-                            {product.description && (
-                              <p className="mt-0.5 line-clamp-2 text-[11px] leading-4 opacity-70">
-                                {product.description}
-                              </p>
-                            )}
-                          </div>
-                          {isQuote ? (
-                            <div className="shrink-0 text-right">
-                              <p className="text-[14px] font-black">要見積り</p>
-                              <p className="mt-0.5 text-[10px] opacity-70">希望日などを店舗にご相談ください</p>
-                            </div>
-                          ) : (
-                            <p className="shrink-0 text-right text-[17px] font-black tabular-nums">
-                              {product.pricePoints.toLocaleString()}
-                              <span className="ml-1 text-[10px] opacity-70">
-                                pt
-                              </span>
-                            </p>
-                          )}
-                        </article>
-                      );
-                    })}
-                  </div>
-                </div>
-              ))}
+                          {CATEGORY_LABELS[product.category] ??
+                            product.category}
+                        </span>
+                        {soldOut && (
+                          <span className="text-[10px] font-black text-[#FF7A85]">
+                            在庫なし
+                          </span>
+                        )}
+                        {insufficient && (
+                          <span className="text-[10px] font-black opacity-70">
+                            残高不足
+                          </span>
+                        )}
+                      </div>
+                      <h3 className="mt-1.5 line-clamp-2 break-words text-[14px] font-black">
+                        {product.name}
+                      </h3>
+                      {product.description && (
+                        <p className="mt-0.5 line-clamp-2 text-[11px] leading-4 opacity-70">
+                          {product.description}
+                        </p>
+                      )}
+                      <p className="mt-1 text-[10px] font-bold opacity-60">
+                        {`利用できる店舗：${storesLabel}`}
+                      </p>
+                    </div>
+                    {isQuote ? (
+                      <div className="shrink-0 text-right">
+                        <p className="text-[14px] font-black">要見積り</p>
+                        <p className="mt-0.5 text-[10px] opacity-70">希望日などを店舗にご相談ください</p>
+                      </div>
+                    ) : (
+                      <p className="shrink-0 text-right text-[17px] font-black tabular-nums">
+                        {product.pricePoints.toLocaleString()}
+                        <span className="ml-1 text-[10px] opacity-70">
+                          pt
+                        </span>
+                      </p>
+                    )}
+                  </article>
+                );
+              })}
             </div>
           )}
         </section>
