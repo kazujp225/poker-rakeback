@@ -2,7 +2,7 @@
 
 import { actionErrorMessage } from "@/lib/errors"
 import { db } from "@/lib/db"
-import { requireAdmin } from "@/lib/auth/require-role"
+import { requireAdmin, requireShopStaff } from "@/lib/auth/require-role"
 import { revalidatePath } from "next/cache"
 import { z } from "zod"
 import { Prisma } from "@/generated/prisma/client"
@@ -790,7 +790,17 @@ export async function getPromoReportData(
   promotionId: string,
 ): Promise<PromoReportResponse> {
   await requireAdmin()
+  return buildPromoReport(promotionId, null)
+}
 
+/**
+ * プロモレポートを作る。roomId を渡すと、その店舗の稼働だけに絞る（店舗スタッフ用）。
+ * 店舗を絞るときは、レポート外の稼働に紐づく達成ボーナスの補完は行わない（他店舗の分が混ざるため）。
+ */
+async function buildPromoReport(
+  promotionId: string,
+  roomId: string | null,
+): Promise<PromoReportResponse> {
   // 1. プロモーション・専用ルール・承認済み申込を取得
   const promo = await db.contentItem.findUnique({
     where: { id: promotionId },
@@ -808,6 +818,10 @@ export async function getPromoReportData(
   const rules = promo?.pointCampaign?.rules ?? []
   const ruleIds = rules.map((rule: { id: string }) => rule.id)
   if (!promo) {
+    return { records: [], playerSummaries: [] }
+  }
+  // 店舗用は、その店舗が対象のプロモだけ。
+  if (roomId && !promo.targetAllRooms && !promo.targetRoomIds.includes(roomId)) {
     return { records: [], playerSummaries: [] }
   }
 
@@ -866,7 +880,9 @@ export async function getPromoReportData(
       status: { in: ["completed", "force_closed"] },
       startedAt: { gte: rangeStart, lte: rangeEnd },
       playerId: { in: [...applicationsByPlayer.keys()] },
-      ...(promo.targetAllRooms ? {} : { roomId: { in: promo.targetRoomIds } }),
+      ...(roomId
+        ? { roomId }
+        : promo.targetAllRooms ? {} : { roomId: { in: promo.targetRoomIds } }),
     },
     take: PROMO_REPORT_SESSION_LIMIT,
     include: {
@@ -955,7 +971,7 @@ export async function getPromoReportData(
   // ここで無条件に足すと二重加算になるので、載っているセッション分は除外し、
   // レポート外のセッションに紐づく分だけを補完する。
   const listedSessionIds = sessions.map((session) => session.id)
-  const achievementRewards = ruleIds.length
+  const achievementRewards = ruleIds.length && !roomId
     ? await db.pointLedgerEntry.groupBy({
         by: ["playerId"],
         where: {
@@ -993,4 +1009,69 @@ export async function getPromoReportData(
   ).sort((a, b) => b.hours - a.hours)
 
   return { records, playerSummaries }
+}
+
+export type ShopPromoReportSummary = {
+  id: string
+  title: string
+  status: string
+  approvedApplications: number
+}
+
+/** 店舗スタッフ用：自店舗が対象の会員限定特典（承認済みの申込があるもの）の一覧。 */
+export async function getShopPromoReports(): Promise<ShopPromoReportSummary[]> {
+  const user = await requireShopStaff()
+  const roomId = user.scopeId
+  const promos = await db.contentItem.findMany({
+    where: {
+      kind: "promo",
+      OR: [{ targetAllRooms: true }, { targetRoomIds: { has: roomId } }],
+      promoApplications: { some: { adminStatus: "approved" } },
+    },
+    select: {
+      id: true,
+      title: true,
+      status: true,
+      _count: { select: { promoApplications: { where: { adminStatus: "approved" } } } },
+    },
+    orderBy: { updatedAt: "desc" },
+    take: 200,
+  })
+  return promos.map((promo) => ({
+    id: promo.id,
+    title: promo.title,
+    status: promo.status,
+    approvedApplications: promo._count.promoApplications,
+  }))
+}
+
+export type ShopPromoReportResponse = PromoReportResponse & {
+  promo: { id: string; title: string; pointGrantType: string | null; roomName: string }
+}
+
+/** 店舗スタッフ用：自店舗の稼働だけに絞ったプロモレポート。自店舗が対象外のプロモは見られない。 */
+export async function getShopPromoReportData(promotionId: string): Promise<ShopPromoReportResponse | null> {
+  const user = await requireShopStaff()
+  const roomId = user.scopeId
+  const row = await db.contentItem.findFirst({
+    where: {
+      id: promotionId,
+      kind: "promo",
+      OR: [{ targetAllRooms: true }, { targetRoomIds: { has: roomId } }],
+    },
+    include: { pointCampaign: { include: { rules: { orderBy: { createdAt: "desc" } } } } },
+  })
+  if (!row) return null
+  const [item] = await rowsToContentItems([row])
+  const room = await db.pokerRoom.findUnique({ where: { id: roomId }, select: { name: true } })
+  const report = await buildPromoReport(promotionId, roomId)
+  return {
+    ...report,
+    promo: {
+      id: row.id,
+      title: row.title,
+      pointGrantType: item?.pointGrant?.type ?? null,
+      roomName: room?.name ?? "",
+    },
+  }
 }

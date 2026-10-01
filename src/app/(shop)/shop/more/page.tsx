@@ -12,6 +12,7 @@ const items = [
   { href: "/shop/players", label: "プレイヤー", description: "自店舗のプレイヤー検索・詳細" },
   { href: "/shop/point-approvals", label: "ポイント承認", description: "自店舗のセッションに紐づく付与を承認" },
   { href: "/shop/promo-approvals", label: "プロモ来店予定一覧", description: "管理者承認済みの来店予定プレイヤーを閲覧" },
+  { href: "/shop/reports", label: "稼働レポート", description: "会員限定特典ごとの自店舗の稼働をスプレッドシートで確認" },
   { href: "/shop/products", label: "商品管理", description: "QR会計で販売する商品・サービスを登録" },
   { href: "/shop/billing", label: "支払金額", description: "個人別+合計の支払金額（地域通貨）" },
   { href: "/shop/tables", label: "テーブルマスタ", description: "自店舗のテーブル編集" },
