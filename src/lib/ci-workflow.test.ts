@@ -54,7 +54,8 @@ describe("pull request CI contract", () => {
 
     expect(parsed.on).toHaveProperty("pull_request")
     expect(parsed.on).toHaveProperty("workflow_dispatch")
-    expect(parsed.on).toHaveProperty("push", { branches: ["main"] })
+    // 費用を抑えるため、main への push では走らせない（push 前に手元で検査する）。
+    expect(parsed.on).not.toHaveProperty("push")
     expect(Object.keys(parsed.jobs).sort()).toEqual(["quality", "schema"])
     expect(workflow).toContain("pull_request:")
     expect(workflow).toContain("permissions:\n  contents: read")

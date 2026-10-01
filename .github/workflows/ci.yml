@@ -1,9 +1,9 @@
 name: Pull request CI
 
 on:
+  # main への push では走らせない（push 前に手元で同じ検査を通す運用）。
+  # 必要なときは PR を作るか、Actions 画面から手動で実行する。
   pull_request:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
