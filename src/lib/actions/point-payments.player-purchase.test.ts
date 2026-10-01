@@ -53,13 +53,13 @@ beforeEach(() => {
   );
 });
 
-test("プレイヤーが自分のポイントで使うと、本人の利用として記録し利用IDを返す", async () => {
+test("プレイヤーの利用は申請中（requested）として記録し、ポイントは申請時に預かる", async () => {
   const result = await playerPurchaseProduct(request);
   expect(result).toMatchObject({ success: true, data: { useId: "48151623", pointsUsed: 3300, balanceAfter: 6700 } });
   expect(mocks.createToken.mock.calls[0][0].data).toMatchObject({ playerId: "player-1" });
   expect(mocks.createToken.mock.calls[0][0].data.shortCode).toMatch(/^\d{8}$/);
   expect(mocks.createPurchase.mock.calls[0][0].data).toMatchObject({
-    playerId: "player-1", roomId: "room-1", pointsUsed: 3300, processedByStaffId: "player-1",
+    playerId: "player-1", roomId: "room-1", pointsUsed: 3300, processedByStaffId: "player-1", status: "requested",
   });
   expect(mocks.createLedger.mock.calls[0][0].data).toMatchObject({
     pointsDelta: -3300, balanceAfter: 6700, approvedByActorType: "player", createdByActorType: "player",

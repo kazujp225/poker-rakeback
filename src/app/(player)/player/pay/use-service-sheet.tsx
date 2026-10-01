@@ -17,7 +17,6 @@ export type ServiceProduct = {
 };
 
 export type UseReceipt = {
-  useId: string;
   productName: string;
   roomName: string;
   pointsUsed: number;
@@ -32,13 +31,15 @@ function newKey() {
   return globalThis.crypto.randomUUID();
 }
 
-function LineButton({ label }: { label: string }) {
+export function LineButton({ label, compact = false }: { label: string; compact?: boolean }) {
   return (
     <a
       href={OFFICIAL_LINE_URL}
       target="_blank"
       rel="noopener noreferrer"
-      className="flex h-12 w-full items-center justify-center gap-2 rounded-full text-[14px] font-black text-white"
+      className={`flex w-full items-center justify-center gap-2 rounded-full font-black text-white ${
+        compact ? "h-10 text-[12px]" : "h-12 text-[14px]"
+      }`}
       style={{ background: "#06C755" }}
     >
       {label}
@@ -46,9 +47,81 @@ function LineButton({ label }: { label: string }) {
   );
 }
 
+/** 申請が承認されたときに出す。取引IDをコピーして公式LINEへ送ってもらう。 */
+export function ApprovedNotice({
+  productName,
+  useId,
+  onClose,
+}: {
+  productName: string;
+  useId: string;
+  onClose: () => void;
+}) {
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(useId);
+      toast("取引IDをコピーしました", "success");
+    } catch {
+      toast("取引IDをコピーできませんでした", "danger");
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/70 backdrop-blur-sm sm:items-center sm:p-4" onClick={onClose}>
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="申請が承認されました"
+        className="w-full max-w-[460px] rounded-t-[20px] border px-5 pt-5 sm:rounded-[20px]"
+        style={{
+          background: "var(--canvas)",
+          color: INK,
+          borderColor: "rgba(var(--overlay-rgb),0.12)",
+          paddingBottom: "calc(24px + env(safe-area-inset-bottom, 0px))",
+        }}
+        onClick={(event) => event.stopPropagation()}
+      >
+        <div className="mb-4 flex items-start justify-between gap-3">
+          <h2 className="text-[18px] font-black">申請が承認されました</h2>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="閉じる"
+            className="-mr-2 -mt-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[20px] opacity-60"
+          >
+            ×
+          </button>
+        </div>
+        <div className="space-y-4">
+          <p className="text-[14px] font-bold">{productName}</p>
+          <div
+            className="rounded-[12px] border p-4 text-center"
+            style={{ borderColor: "rgba(250,204,21,0.4)", background: "rgba(250,204,21,0.08)" }}
+          >
+            <p className="text-[11px] font-black tracking-[0.14em] opacity-70">取引ID</p>
+            <button
+              type="button"
+              onClick={() => void copy()}
+              aria-label="取引IDをコピー"
+              className="mt-1 font-mono text-[34px] font-black tracking-[0.08em] tabular-nums"
+            >
+              {formatUseId(useId)}
+            </button>
+            <p className="mt-1 text-[11px] opacity-60">タップでコピーできます</p>
+          </div>
+          <p className="rounded-[8px] px-3 py-2.5 text-[12px] font-bold leading-5" style={{ background: "rgba(var(--overlay-rgb),0.05)" }}>
+            公式LINEを開いて、この取引IDを送って問い合わせてください。取引IDは「最近の利用履歴」でも確認できます。
+          </p>
+          <LineButton label="公式LINEで取引IDを送って問い合わせる" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /**
- * プレイヤーが自分でサービスを選んでポイントを使うシート。
- * 使うと利用IDが出るので、それを公式LINEへ送って手配してもらう。
+ * プレイヤーがサービスを選んでポイントの利用を申請するシート。
+ * ポイントは申請時に預かり、管理者が承認すると取引IDが出る。プレイヤーはそれを公式LINEへ送って手配してもらう。
  * 要見積りのサービスは金額が決まっていないため、公式LINEで相談する案内だけを出す。
  */
 export function UseServiceSheet({
@@ -99,7 +172,6 @@ export function UseServiceSheet({
         return;
       }
       const next = {
-        useId: result.data.useId,
         productName: result.data.productName,
         roomName: selected.room.name,
         pointsUsed: result.data.pointsUsed,
@@ -108,24 +180,14 @@ export function UseServiceSheet({
       setReceipt(next);
       onUsed(next);
     } catch {
-      setError("ポイントを使えませんでした。通信状況を確認して、もう一度お試しください");
+      setError("申請できませんでした。通信状況を確認して、もう一度お試しください");
       setIdempotencyKey(newKey());
     } finally {
       setPaying(false);
     }
   }
 
-  async function copyUseId() {
-    if (!receipt) return;
-    try {
-      await navigator.clipboard.writeText(receipt.useId);
-      toast("利用IDをコピーしました", "success");
-    } catch {
-      toast("利用IDをコピーできませんでした", "danger");
-    }
-  }
-
-  const title = receipt ? "ポイントを使いました" : isQuote ? "公式LINEで相談する" : "このサービスを使う";
+  const title = receipt ? "申請しました" : isQuote ? "公式LINEで相談する" : "このサービスを申請する";
 
   return (
     <div
@@ -166,16 +228,10 @@ export function UseServiceSheet({
               className="rounded-[12px] border p-4 text-center"
               style={{ borderColor: "rgba(250,204,21,0.4)", background: "rgba(250,204,21,0.08)" }}
             >
-              <p className="text-[11px] font-black tracking-[0.14em] opacity-70">利用ID</p>
-              <button
-                type="button"
-                onClick={() => void copyUseId()}
-                aria-label="利用IDをコピー"
-                className="mt-1 font-mono text-[34px] font-black tracking-[0.08em] tabular-nums"
-              >
-                {formatUseId(receipt.useId)}
-              </button>
-              <p className="mt-1 text-[11px] opacity-60">タップでコピーできます</p>
+              <p className="text-[15px] font-black">管理者の承認待ちです</p>
+              <p className="mt-1 text-[12px] leading-5 opacity-70">
+                承認されると、この画面の「最近の利用履歴」に取引IDが表示されます。
+              </p>
             </div>
             <dl className="space-y-1.5 text-[13px]">
               <div className="flex justify-between gap-3">
@@ -187,7 +243,7 @@ export function UseServiceSheet({
                 <dd className="text-right font-bold">{receipt.roomName}</dd>
               </div>
               <div className="flex justify-between gap-3">
-                <dt className="opacity-60">使ったポイント</dt>
+                <dt className="opacity-60">申請したポイント</dt>
                 <dd className="font-bold tabular-nums">{`${receipt.pointsUsed.toLocaleString()}pt`}</dd>
               </div>
               <div className="flex justify-between gap-3">
@@ -196,9 +252,16 @@ export function UseServiceSheet({
               </div>
             </dl>
             <p className="rounded-[8px] px-3 py-2.5 text-[12px] font-bold leading-5" style={{ background: "rgba(var(--overlay-rgb),0.05)" }}>
-              公式LINEを開いて、この利用IDを送ってください。運営から手配のご連絡をします。利用IDは「最近の利用履歴」でも確認できます。
+              申請したポイントは残高から差し引いて預かります。承認されたら、取引IDを公式LINEに送って問い合わせてください。却下された場合はポイントが戻ります。
             </p>
-            <LineButton label="公式LINEを開いて利用IDを送る" />
+            <button
+              type="button"
+              onClick={onClose}
+              className="flex h-12 w-full items-center justify-center rounded-full border text-[14px] font-black"
+              style={{ borderColor: "rgba(var(--overlay-rgb),0.2)" }}
+            >
+              閉じる
+            </button>
           </div>
         ) : isQuote ? (
           <div className="space-y-4">
@@ -246,7 +309,7 @@ export function UseServiceSheet({
 
             <dl className="space-y-1.5 rounded-[8px] px-3 py-3 text-[13px]" style={{ background: "rgba(var(--overlay-rgb),0.05)" }}>
               <div className="flex justify-between gap-3">
-                <dt className="opacity-60">使うポイント</dt>
+                <dt className="opacity-60">申請するポイント</dt>
                 <dd className="font-black tabular-nums">{`${price.toLocaleString()}pt`}</dd>
               </div>
               <div className="flex justify-between gap-3">
@@ -254,7 +317,7 @@ export function UseServiceSheet({
                 <dd className="font-bold tabular-nums">{`${balance.toLocaleString()}pt`}</dd>
               </div>
               <div className="flex justify-between gap-3">
-                <dt className="opacity-60">使った後のポイント</dt>
+                <dt className="opacity-60">申請後のポイント</dt>
                 <dd className="font-bold tabular-nums">
                   {insufficient ? "—" : `${(balance - price).toLocaleString()}pt`}
                 </dd>
@@ -273,7 +336,7 @@ export function UseServiceSheet({
             )}
 
             <p className="text-[11px] leading-5 opacity-60">
-              使うと利用IDが表示されます。公式LINEに利用IDを送ると、運営が手配します。
+              申請すると、管理者が内容を確認して承認します。承認されると取引IDが出るので、公式LINEに送って問い合わせてください。
             </p>
 
             <button
@@ -283,7 +346,7 @@ export function UseServiceSheet({
               className="flex h-12 w-full items-center justify-center rounded-full text-[14px] font-black disabled:opacity-40"
               style={{ background: ACCENT, color: DARK }}
             >
-              {paying ? "処理中..." : `${price.toLocaleString()}ptを使う`}
+              {paying ? "申請中..." : `${price.toLocaleString()}ptで申請する`}
             </button>
           </div>
         )}

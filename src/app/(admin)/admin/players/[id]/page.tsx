@@ -883,8 +883,8 @@ export default function AdminPlayerDetailPage({
                   {purchase.pointsUsed.toLocaleString()}
                 </TD>
                 <TD>
-                  <StatusTag tone={purchase.status === "completed" ? "success" : "neutral"}>
-                    {purchase.status === "completed" ? "完了" : "取消"}
+                  <StatusTag tone={purchase.status === "completed" ? "success" : purchase.status === "requested" ? "warning" : "neutral"}>
+                    {purchase.status === "completed" ? "完了" : purchase.status === "requested" ? "申請中" : "取消"}
                   </StatusTag>
                 </TD>
                 <TD className="text-[12px]">{purchase.voidReason ?? "-"}</TD>

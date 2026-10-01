@@ -10,7 +10,7 @@ import {
 import { toast } from "@/components/ui/toaster";
 import { groupStoreProducts, storeNamesLabel } from "@/lib/store-products/group";
 import { BORDER, INK, PINK, SURFACE_MUTED, headingEn, DARK, ACCENT } from "@/lib/theme";
-import { UseServiceSheet, formatUseId, type ServiceProduct } from "./use-service-sheet";
+import { ApprovedNotice, LineButton, UseServiceSheet, formatUseId, type ServiceProduct } from "./use-service-sheet";
 
 type Wallet = {
   balance: number;
@@ -38,6 +38,7 @@ type Wallet = {
     status: string;
     purchasedAt: string | Date;
     useId: string;
+    fromRequest: boolean;
     room: {
       id: string;
       name: string;
@@ -116,6 +117,23 @@ export default function PlayerPayPage() {
   const [serviceRoomId, setServiceRoomId] = useState("all");
   // 「使う」を押したサービス（同じ内容の店舗ごとの商品）。
   const [usingProducts, setUsingProducts] = useState<ServiceProduct[] | null>(null);
+  // 画面を開いている間に申請が承認されたら、取引IDと公式LINEへの導線をすぐに出す。
+  const pendingIdsRef = useRef<Set<string> | null>(null);
+  const [approvedNotice, setApprovedNotice] = useState<{ productName: string; useId: string } | null>(null);
+
+  useEffect(() => {
+    if (!wallet) return;
+    const previous = pendingIdsRef.current;
+    if (previous) {
+      const approved = wallet.purchases.find(
+        (purchase) => previous.has(purchase.id) && purchase.status === "completed",
+      );
+      if (approved) setApprovedNotice({ productName: approved.productName, useId: approved.useId });
+    }
+    pendingIdsRef.current = new Set(
+      wallet.purchases.filter((purchase) => purchase.status === "requested").map((purchase) => purchase.id),
+    );
+  }, [wallet]);
   const [paymentCode, setPaymentCode] =
     useState<DisplayPaymentCode | null>(null);
   const [remainingSeconds, setRemainingSeconds] = useState(
@@ -556,7 +574,7 @@ export default function PlayerPayPage() {
             <li>店舗側の完了画面を確認して会計完了</li>
           </ol>
           <p className="mt-2 opacity-65">
-            店舗に行かずに使う場合は、下の「利用できるサービス」で「使う」を押してください。利用IDが出るので、公式LINEに送ると運営が手配します。
+            店舗に行かずに使う場合は、下の「利用できるサービス」から申請してください。管理者が承認すると取引IDが出るので、公式LINEに送って問い合わせてください。
           </p>
         </div>
 
@@ -570,7 +588,7 @@ export default function PlayerPayPage() {
             </p>
             <h2 className="mt-1 text-[24px] font-black">利用できるサービス</h2>
             <p className="mt-1 text-[12px] leading-5 opacity-70">
-              「使う」を押すとポイントを使って利用IDが出ます。利用IDを公式LINEに送ってください。
+              「申請する」を押すと管理者が確認します。承認されると取引IDが出るので、公式LINEに送って問い合わせてください。
             </p>
           </div>
 
@@ -683,7 +701,7 @@ export default function PlayerPayPage() {
                               : { background: ACCENT, color: DARK }
                           }
                         >
-                          {isQuote ? "相談する" : "使う"}
+                          {isQuote ? "相談する" : "申請する"}
                         </button>
                       )}
                     </div>
@@ -728,29 +746,50 @@ export default function PlayerPayPage() {
               className="overflow-hidden rounded-[8px] border"
               style={{ borderColor: "rgba(var(--overlay-rgb),0.08)" }}
             >
-              {wallet.purchases.map((purchase, index) => (
+              {wallet.purchases.map((purchase, index) => {
+                const requested = purchase.status === "requested";
+                const voided = purchase.status === "voided";
+                const approvedRequest = purchase.fromRequest && purchase.status === "completed";
+                return (
                 <article
                   key={purchase.id}
-                  className="flex items-center justify-between gap-4 px-4 py-3.5"
+                  className="px-4 py-3.5"
                   style={{
                     borderTop:
                       index === 0
                         ? undefined
                         : "1px solid rgba(var(--overlay-rgb),0.06)",
-                    opacity: purchase.status === "voided" ? 0.55 : 1,
+                    opacity: voided ? 0.55 : 1,
                   }}
                 >
+                  <div className="flex items-center justify-between gap-4">
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="truncate text-[13px] font-black">
                         {purchase.productName}
                       </span>
-                      {purchase.status === "voided" && (
+                      {voided && (
                         <span
                           className="rounded-full px-2 py-0.5 text-[9px] font-black"
                           style={{ background: SURFACE_MUTED }}
                         >
-                          取消
+                          {purchase.fromRequest ? "却下" : "取消"}
+                        </span>
+                      )}
+                      {requested && (
+                        <span
+                          className="rounded-full px-2 py-0.5 text-[9px] font-black"
+                          style={{ background: ACCENT, color: DARK }}
+                        >
+                          承認待ち
+                        </span>
+                      )}
+                      {approvedRequest && (
+                        <span
+                          className="rounded-full px-2 py-0.5 text-[9px] font-black"
+                          style={{ background: "#06C755", color: "#FFFFFF" }}
+                        >
+                          承認済み
                         </span>
                       )}
                     </div>
@@ -758,25 +797,37 @@ export default function PlayerPayPage() {
                       {purchase.room.name} ・{" "}
                       {formatJst(purchase.purchasedAt)}
                     </p>
-                    <p className="mt-0.5 font-mono text-[11px] opacity-70">
-                      {`利用ID ${formatUseId(purchase.useId)}`}
-                    </p>
+                    {requested ? (
+                      <p className="mt-0.5 text-[11px] opacity-70">承認されると取引IDが表示されます</p>
+                    ) : voided && purchase.fromRequest ? (
+                      <p className="mt-0.5 text-[11px] opacity-70">ポイントは返却されました</p>
+                    ) : (
+                      <p className="mt-0.5 font-mono text-[11px] opacity-70">
+                        {`取引ID ${formatUseId(purchase.useId)}`}
+                      </p>
+                    )}
                   </div>
                   <p
                     className="shrink-0 text-[16px] font-black tabular-nums"
                     style={{
-                      color:
-                        purchase.status === "voided"
-                          ? "rgba(var(--overlay-rgb),0.45)"
-                          : "#FF9AA3",
+                      color: voided
+                        ? "rgba(var(--overlay-rgb),0.45)"
+                        : "#FF9AA3",
                     }}
                   >
-                    {purchase.status === "voided" ? "" : "-"}
+                    {voided ? "" : "-"}
                     {purchase.pointsUsed.toLocaleString()}
                     <span className="ml-1 text-[10px] opacity-70">pt</span>
                   </p>
+                  </div>
+                  {approvedRequest && (
+                    <div className="mt-2.5">
+                      <LineButton label="公式LINEで取引IDを送って問い合わせる" compact />
+                    </div>
+                  )}
                 </article>
-              ))}
+                );
+              })}
             </div>
           )}
         </section>
@@ -793,6 +844,14 @@ export default function PlayerPayPage() {
             );
             void loadWallet();
           }}
+        />
+      )}
+
+      {approvedNotice && (
+        <ApprovedNotice
+          productName={approvedNotice.productName}
+          useId={approvedNotice.useId}
+          onClose={() => setApprovedNotice(null)}
         />
       )}
 

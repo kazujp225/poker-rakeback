@@ -18,11 +18,28 @@ import { Modal } from "@/components/ui/modal";
 import { Input, Textarea } from "@/components/ui/input";
 import { toast } from "@/components/ui/toaster";
 import {
+  approvePointRequest,
+  getAdminPendingPointRequests,
   getAdminPurchaseHistory,
   voidPointPurchase,
 } from "@/lib/actions/point-payments";
 
 type Purchase = Awaited<ReturnType<typeof getAdminPurchaseHistory>>[number];
+type PendingRequest = Awaited<ReturnType<typeof getAdminPendingPointRequests>>[number];
+// 取消（完了済みの決済）と却下（申請中）は同じ返却処理で、文言だけ変える。
+type VoidTarget = {
+  id: string;
+  playerName: string;
+  productName: string;
+  pointsUsed: number;
+  mode: "void" | "reject";
+};
+
+function statusTag(purchase: Purchase) {
+  if (purchase.status === "requested") return <StatusTag tone="warning">申請中</StatusTag>;
+  if (purchase.status === "completed") return <StatusTag tone="success">{purchase.fromRequest ? "承認済み" : "完了"}</StatusTag>;
+  return <StatusTag tone="neutral">{purchase.fromRequest ? "却下・取消" : "取消"}</StatusTag>;
+}
 
 function formatDate(value: string | Date) {
   return new Intl.DateTimeFormat("ja-JP", {
@@ -37,17 +54,24 @@ function formatDate(value: string | Date) {
 
 export default function AdminPointPurchasesPage() {
   const [purchases, setPurchases] = useState<Purchase[]>([]);
+  const [pending, setPending] = useState<PendingRequest[]>([]);
   const [loading, setLoading] = useState(true);
-  const [voidTarget, setVoidTarget] = useState<Purchase | null>(null);
+  const [approvingId, setApprovingId] = useState<string | null>(null);
+  const [voidTarget, setVoidTarget] = useState<VoidTarget | null>(null);
   const [voidReason, setVoidReason] = useState("");
   const [voiding, setVoiding] = useState(false);
-  // 公式LINEで送られてきた利用IDやプレイヤー名で絞り込む。
+  // 公式LINEで送られてきた取引IDやプレイヤー名で絞り込む。
   const [query, setQuery] = useState("");
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      setPurchases(await getAdminPurchaseHistory());
+      const [history, requests] = await Promise.all([
+        getAdminPurchaseHistory(),
+        getAdminPendingPointRequests(),
+      ]);
+      setPurchases(history);
+      setPending(requests);
     } catch (error) {
       toast(
         error instanceof Error ? error.message : "決済履歴を読み込めませんでした",
@@ -79,10 +103,46 @@ export default function AdminPointPurchasesPage() {
     );
   }, [purchases, query]);
 
+  function openVoid(
+    purchase: { id: string; productName: string; pointsUsed: number; player: { screenName: string } },
+    mode: VoidTarget["mode"],
+  ) {
+    setVoidTarget({
+      id: purchase.id,
+      playerName: purchase.player.screenName,
+      productName: purchase.productName,
+      pointsUsed: purchase.pointsUsed,
+      mode,
+    });
+    setVoidReason("");
+  }
+
+  async function approve(request: { id: string; productName: string; player: { screenName: string } }) {
+    if (approvingId) return;
+    setApprovingId(request.id);
+    try {
+      const result = await approvePointRequest({ purchaseId: request.id });
+      if (!result.success) {
+        toast(result.error, "danger");
+        return;
+      }
+      toast(
+        `${request.player.screenName}さんの「${request.productName}」を承認しました（取引ID ${result.data.useId}）`,
+        "success",
+      );
+      await load();
+    } catch (error) {
+      toast(error instanceof Error ? error.message : "承認に失敗しました", "danger");
+    } finally {
+      setApprovingId(null);
+    }
+  }
+
   async function submitVoid() {
     if (!voidTarget || voiding) return;
+    const rejecting = voidTarget.mode === "reject";
     if (!voidReason.trim()) {
-      toast("取消理由を入力してください", "warning");
+      toast(rejecting ? "却下理由を入力してください" : "取消理由を入力してください", "warning");
       return;
     }
 
@@ -98,7 +158,9 @@ export default function AdminPointPurchasesPage() {
       }
 
       toast(
-        `${result.data.refundedPoints.toLocaleString()}ptを返却し、決済を取り消しました`,
+        rejecting
+          ? `${result.data.refundedPoints.toLocaleString()}ptを返却し、申請を却下しました`
+          : `${result.data.refundedPoints.toLocaleString()}ptを返却し、決済を取り消しました`,
         "success",
       );
       setVoidTarget(null);
@@ -118,13 +180,66 @@ export default function AdminPointPurchasesPage() {
     <PageContainer>
       <PageHeader
         title="ポイント決済履歴"
-        description="全店舗のQR会計を横断して確認できます"
+        description="プレイヤーからの利用申請の承認と、全店舗のQR会計の確認ができます"
         actions={
           <Button variant="secondary" onClick={() => void load()} disabled={loading}>
             更新
           </Button>
         }
       />
+
+      <section aria-labelledby="pending-requests" className="mb-6">
+        <h2 id="pending-requests" className="mb-2 flex items-center gap-2 text-[15px] font-bold text-[color:var(--ink-1)]">
+          承認待ちの利用申請
+          <StatusTag tone={pending.length > 0 ? "warning" : "neutral"}>{`${pending.length}件`}</StatusTag>
+        </h2>
+        <p className="mb-3 text-[12px] text-[color:var(--ink-3)]">
+          承認すると、プレイヤーの画面に取引IDが出て、公式LINEで問い合わせできるようになります。却下するとポイントはプレイヤーに返却されます。
+        </p>
+        {loading ? (
+          <Card className="!p-4 text-[13px] text-[color:var(--ink-3)]">読み込み中...</Card>
+        ) : pending.length === 0 ? (
+          <Card className="!p-4 text-[13px] text-[color:var(--ink-3)]">承認待ちの申請はありません</Card>
+        ) : (
+          <div className="grid gap-2 lg:grid-cols-2">
+            {pending.map((request) => (
+              <Card key={request.id} className="!p-4">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="font-bold text-[color:var(--ink-1)]">{request.productName}</p>
+                    <p className="mt-0.5 text-[12px] text-[color:var(--ink-3)]">
+                      {`${request.player.screenName} ・ ${request.room.name}`}
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-[color:var(--ink-4)]">
+                      {`申請 ${formatDate(request.purchasedAt)} ・ 取引ID ${request.paymentToken.shortCode}`}
+                    </p>
+                  </div>
+                  <p className="shrink-0 text-[18px] font-bold tabular-nums text-[color:var(--ink-1)]">
+                    {`${request.pointsUsed.toLocaleString()}pt`}
+                  </p>
+                </div>
+                <div className="mt-3 flex flex-wrap justify-end gap-2">
+                  <Button
+                    size="sm"
+                    variant="danger"
+                    onClick={() => openVoid(request, "reject")}
+                    disabled={approvingId === request.id}
+                  >
+                    却下
+                  </Button>
+                  <Button
+                    size="sm"
+                    onClick={() => void approve(request)}
+                    disabled={approvingId !== null}
+                  >
+                    {approvingId === request.id ? "承認中..." : "承認する"}
+                  </Button>
+                </div>
+              </Card>
+            ))}
+          </div>
+        )}
+      </section>
 
       <div className="mb-5 grid grid-cols-2 gap-3">
         <Card className="!p-4">
@@ -146,8 +261,8 @@ export default function AdminPointPurchasesPage() {
       <div className="mb-3">
         <Input
           type="search"
-          aria-label="利用IDやプレイヤー名で検索"
-          placeholder="利用ID（8桁）・プレイヤー名・商品名で検索"
+          aria-label="取引IDやプレイヤー名で検索"
+          placeholder="取引ID（8桁）・プレイヤー名・商品名で検索"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
         />
@@ -157,7 +272,6 @@ export default function AdminPointPurchasesPage() {
         <THead>
           <TR>
             <TH>日時</TH>
-            <TH>利用ID</TH>
             <TH>店舗</TH>
             <TH>プレイヤー</TH>
             <TH>商品</TH>
@@ -168,19 +282,19 @@ export default function AdminPointPurchasesPage() {
         </THead>
         <TBody>
           {loading ? (
-            <EmptyRow colSpan={8}>読み込み中...</EmptyRow>
+            <EmptyRow colSpan={7}>読み込み中...</EmptyRow>
           ) : purchases.length === 0 ? (
-            <EmptyRow colSpan={8}>ポイント決済はまだありません</EmptyRow>
+            <EmptyRow colSpan={7}>ポイント決済はまだありません</EmptyRow>
           ) : visiblePurchases.length === 0 ? (
-            <EmptyRow colSpan={8}>該当する決済はありません</EmptyRow>
+            <EmptyRow colSpan={7}>該当する決済はありません</EmptyRow>
           ) : (
             visiblePurchases.map((purchase) => (
               <TR key={purchase.id}>
                 <TD className="whitespace-nowrap text-[12px]">
                   {formatDate(purchase.purchasedAt)}
-                </TD>
-                <TD className="whitespace-nowrap font-mono text-[12px] tabular-nums">
-                  {purchase.paymentToken.shortCode}
+                  <div className="mt-0.5 font-mono text-[11px] tabular-nums text-[color:var(--ink-4)]">
+                    {`取引ID ${purchase.paymentToken.shortCode}`}
+                  </div>
                 </TD>
                 <TD className="font-bold text-[color:var(--ink-1)]">
                   {purchase.room.name}
@@ -199,11 +313,7 @@ export default function AdminPointPurchasesPage() {
                 </TD>
                 <TD>
                   <div>
-                    <StatusTag
-                      tone={purchase.status === "completed" ? "success" : "neutral"}
-                    >
-                      {purchase.status === "completed" ? "完了" : "取消"}
-                    </StatusTag>
+                    {statusTag(purchase)}
                     {purchase.status === "voided" && purchase.voidReason && (
                       <p className="mt-1 max-w-[220px] text-[11px] text-[color:var(--ink-4)]">
                         {purchase.voidReason}
@@ -212,14 +322,15 @@ export default function AdminPointPurchasesPage() {
                   </div>
                 </TD>
                 <TD>
-                  {purchase.status === "completed" ? (
+                  {purchase.status === "requested" ? (
+                    <span className="text-[11px] text-[color:var(--ink-4)]">
+                      上の承認待ちから処理
+                    </span>
+                  ) : purchase.status === "completed" ? (
                     <Button
                       size="sm"
                       variant="danger"
-                      onClick={() => {
-                        setVoidTarget(purchase);
-                        setVoidReason("");
-                      }}
+                      onClick={() => openVoid(purchase, "void")}
                     >
                       取消・返却
                     </Button>
@@ -243,7 +354,7 @@ export default function AdminPointPurchasesPage() {
             setVoidReason("");
           }
         }}
-        title="決済を取り消す"
+        title={voidTarget?.mode === "reject" ? "申請を却下する" : "決済を取り消す"}
         footer={
           <>
             <Button
@@ -258,16 +369,22 @@ export default function AdminPointPurchasesPage() {
               onClick={() => void submitVoid()}
               disabled={voiding || !voidReason.trim()}
             >
-              {voiding ? "取消処理中..." : "ポイントを返却して取消"}
+              {voiding
+                ? "処理中..."
+                : voidTarget?.mode === "reject"
+                  ? "ポイントを返却して却下"
+                  : "ポイントを返却して取消"}
             </Button>
           </>
         }
       >
         <div className="space-y-4">
           <div className="rounded-[3px] bg-[color:var(--surface-4)] p-3">
-            <p className="text-[11px] text-[color:var(--ink-3)]">対象決済</p>
+            <p className="text-[11px] text-[color:var(--ink-3)]">
+              {voidTarget?.mode === "reject" ? "対象の申請" : "対象決済"}
+            </p>
             <p className="mt-1 font-bold text-[color:var(--ink)]">
-              {voidTarget?.player.screenName} / {voidTarget?.productName}
+              {voidTarget?.playerName} / {voidTarget?.productName}
             </p>
             <p className="mt-1 text-[13px] font-black text-[color:var(--tone-danger-ink)]">
               {voidTarget?.pointsUsed.toLocaleString()}ptを返却
@@ -278,7 +395,8 @@ export default function AdminPointPurchasesPage() {
               htmlFor="void-reason"
               className="mb-1 block font-bold text-[color:var(--ink-1)]"
             >
-              取消理由 <span className="text-[color:var(--accent-ink)]">*</span>
+              {voidTarget?.mode === "reject" ? "却下理由" : "取消理由"}{" "}
+              <span className="text-[color:var(--accent-ink)]">*</span>
             </label>
             <Textarea
               id="void-reason"

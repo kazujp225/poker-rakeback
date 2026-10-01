@@ -59,7 +59,7 @@ test("代行プレイヤーのポイントで決済し、管理者が行った�
   expect(mocks.createToken.mock.calls[0][0].data).toMatchObject({ playerId: "vip-1" });
   expect(mocks.createToken.mock.calls[0][0].data.usedAt).toBeInstanceOf(Date);
   expect(mocks.createPurchase.mock.calls[0][0].data).toMatchObject({
-    playerId: "vip-1", roomId: "room-1", pointsUsed: 3300, paymentNonce: "nonce-1", processedByStaffId: "admin-1",
+    playerId: "vip-1", roomId: "room-1", pointsUsed: 3300, paymentNonce: "nonce-1", processedByStaffId: "admin-1", status: "completed",
   });
   expect(mocks.createLedger.mock.calls[0][0].data).toMatchObject({
     pointsDelta: -3300, balanceAfter: 6700, approvedByActorType: "admin", createdByActorType: "admin",

@@ -288,6 +288,11 @@ export async function getPlayerWallet() {
         purchasedAt: true,
         room: { select: { id: true, name: true } },
         paymentToken: { select: { shortCode: true } },
+        ledger: {
+          where: { entryType: "purchase" },
+          take: 1,
+          select: { createdByActorType: true },
+        },
       },
     }),
   ]);
@@ -305,9 +310,11 @@ export async function getPlayerWallet() {
       priceType: product.pricePoints === 0 ? "quote" : "fixed",
     })),
     // 利用ID（8桁）。公式LINEでの手配やお問い合わせのときに使う。
-    purchases: purchases.map(({ paymentToken, ...purchase }) => ({
+    purchases: purchases.map(({ paymentToken, ledger, ...purchase }) => ({
       ...purchase,
       useId: paymentToken.shortCode,
+      // プレイヤー自身の利用申請か（承認後に公式LINEで手配するもの）。
+      fromRequest: ledger[0]?.createdByActorType === "player",
     })),
   };
 }
@@ -1115,7 +1122,13 @@ type DirectPurchaseActor = { type: "admin" | "player"; id: string };
 async function runDirectPurchase(
   actor: DirectPurchaseActor,
   input: z.infer<typeof adminPurchaseSchema>,
-  options: { allowQuote: boolean; requireManaged: boolean; note: string },
+  options: {
+    allowQuote: boolean;
+    requireManaged: boolean;
+    note: string;
+    // requested: プレイヤーの申請。ポイントは申請時に預かり、管理者の承認で completed になる。
+    status: "completed" | "requested";
+  },
 ): Promise<ActionResult<PurchaseReceipt>> {
   const { playerId, productId, expectedPricePoints, idempotencyKey } = input;
   const requestProduct = await db.storeProduct.findUnique({
@@ -1143,7 +1156,7 @@ async function runDirectPurchase(
   });
   if (prior) {
     if (!sameRequest(prior)) return { success: false, error: "決済キーが重複しています" };
-    if (prior.status !== "completed") return { success: false, error: "この決済は取り消されています" };
+    if (prior.status === "voided") return { success: false, error: "この決済は取り消されています" };
     return { success: true, data: await receiptForPurchase(prior.id) };
   }
 
@@ -1160,7 +1173,7 @@ async function runDirectPurchase(
           });
           if (duplicate) {
             if (!sameRequest(duplicate)) throw new AppError("決済キーが重複しています");
-            if (duplicate.status !== "completed") throw new AppError("この決済は取り消されています");
+            if (duplicate.status === "voided") throw new AppError("この決済は取り消されています");
             return duplicate.id;
           }
 
@@ -1250,7 +1263,7 @@ async function runDirectPurchase(
               productName: product.name,
               productCategory: product.category,
               pointsUsed: price,
-              status: "completed",
+              status: options.status,
               paymentNonce: token.id,
               idempotencyKey,
               requestHash,
@@ -1298,7 +1311,7 @@ async function runDirectPurchase(
       where: { idempotencyKey },
       select: { id: true, processedByStaffId: true, playerId: true, requestHash: true, status: true },
     });
-    if (retried && sameRequest(retried) && retried.status === "completed") {
+    if (retried && sameRequest(retried) && retried.status !== "voided") {
       purchaseId = retried.id;
     } else {
       throw lastError ?? new AppError("決済が混み合っています。もう一度お試しください");
@@ -1322,6 +1335,7 @@ export async function adminPurchaseForManagedPlayer(
       allowQuote: true,
       requireManaged: true,
       note: "管理者による代行決済",
+      status: "completed",
     });
   } catch (error) {
     return {
@@ -1334,9 +1348,10 @@ export async function adminPurchaseForManagedPlayer(
 const playerPurchaseSchema = adminPurchaseSchema.omit({ playerId: true });
 
 /**
- * プレイヤーが自分で商品を選んでポイントを使う。決済後に利用IDを出し、
- * プレイヤーはそれを公式LINEへ送って手配を進める。要見積りの商品は金額が
- * 決まっていないため、ここでは使えない（公式LINEで相談してもらう）。
+ * プレイヤーが商品を選んでポイントの利用を申請する。ポイントは申請時に預かり（残高から差し引き）、
+ * 管理者が承認すると取引IDが確定し、プレイヤーはそれを公式LINEへ送って手配を進める。
+ * 却下されると預かったポイントは返却される。要見積りの商品は金額が決まっていないため
+ * 申請できない（公式LINEで相談してもらう）。
  */
 export async function playerPurchaseProduct(
   input: z.infer<typeof playerPurchaseSchema>,
@@ -1351,12 +1366,67 @@ export async function playerPurchaseProduct(
     return await runDirectPurchase({ type: "player", id: user.id }, { ...parsed.data, playerId: user.id }, {
       allowQuote: false,
       requireManaged: false,
-      note: "プレイヤー本人による利用（公式LINEで手配）",
+      note: "プレイヤーの利用申請（管理者の承認後に公式LINEで手配）",
+      status: "requested",
     });
   } catch (error) {
     return {
       success: false,
-      error: actionErrorMessage("point-payments.playerPurchaseProduct", error, "ポイントを使えませんでした"),
+      error: actionErrorMessage("point-payments.playerPurchaseProduct", error, "申請できませんでした"),
+    };
+  }
+}
+
+const approveRequestSchema = z.object({
+  purchaseId: z.string().min(1).max(128),
+});
+
+/**
+ * 管理者がプレイヤーの利用申請を承認する。ポイントは申請時に差し引き済みなので、
+ * 状態を completed にして承認した管理者を記録するだけ。却下は voidPointPurchase で返却する。
+ */
+export async function approvePointRequest(
+  input: z.infer<typeof approveRequestSchema>,
+): Promise<ActionResult<{ purchaseId: string; useId: string }>> {
+  const parsed = approveRequestSchema.safeParse(input);
+  if (!parsed.success) {
+    return { success: false, error: "申請を確認できません" };
+  }
+
+  try {
+    const admin = await requireAdmin();
+    const active = await db.admin.findFirst({
+      where: { id: admin.id, status: "active" },
+      select: { id: true },
+    });
+    if (!active) throw new AppError("管理者アカウントが無効です");
+
+    const purchase = await db.pointPurchase.findUnique({
+      where: { id: parsed.data.purchaseId },
+      select: { id: true, status: true, paymentToken: { select: { shortCode: true } } },
+    });
+    if (!purchase) return { success: false, error: "申請が見つかりません" };
+    if (purchase.status === "voided") return { success: false, error: "この申請は却下・取消されています" };
+    if (purchase.status === "requested") {
+      const updated = await db.pointPurchase.updateMany({
+        where: { id: purchase.id, status: "requested" },
+        data: { status: "completed", processedByStaffId: admin.id },
+      });
+      if (updated.count !== 1) {
+        const latest = await db.pointPurchase.findUnique({
+          where: { id: purchase.id },
+          select: { status: true },
+        });
+        if (latest?.status !== "completed") {
+          return { success: false, error: "申請の状態が変わりました。一覧を更新してください" };
+        }
+      }
+    }
+    return { success: true, data: { purchaseId: purchase.id, useId: purchase.paymentToken.shortCode } };
+  } catch (error) {
+    return {
+      success: false,
+      error: actionErrorMessage("point-payments.approvePointRequest", error, "承認に失敗しました"),
     };
   }
 }
@@ -1459,7 +1529,9 @@ export async function voidPointPurchase(
 
             // 再送でも、取消結果を返す前に現在の権限と店舗を検証する。
             if (purchase.status === "voided") return true;
-            if (purchase.status !== "completed") {
+            // 申請中（requested）の却下は管理者だけ。預かったポイントを同じ手順で返却する。
+            const rejectingRequest = purchase.status === "requested" && user.role === "admin";
+            if (purchase.status !== "completed" && !rejectingRequest) {
               throw new AppError("この決済は取り消せません");
             }
 
@@ -1481,7 +1553,7 @@ export async function voidPointPurchase(
             }
 
             const updated = await tx.pointPurchase.updateMany({
-              where: { id: purchase.id, status: "completed" },
+              where: { id: purchase.id, status: purchase.status },
               data: {
                 status: "voided",
                 voidedAt: now,
@@ -1517,9 +1589,7 @@ export async function voidPointPurchase(
                 sourceRoomId: purchase.roomId,
                 createdByActorType: user.role,
                 createdByActorId: user.id,
-                note: refundIsSpendable
-                  ? `決済取消: ${parsed.data.reason}`
-                  : `決済取消(期限切れのため返却なし): ${parsed.data.reason}`,
+                note: `${rejectingRequest ? "申請却下" : "決済取消"}${refundIsSpendable ? "" : "(期限切れのため返却なし)"}: ${parsed.data.reason}`,
               },
             });
 
@@ -1595,7 +1665,8 @@ export async function getShopRecentPurchases() {
   try {
     const { staff } = await requireActiveShopStaff();
     const purchases = await db.pointPurchase.findMany({
-      where: { roomId: staff.roomId },
+      // 申請中（管理者の承認待ち）は店舗の会計ではないので出さない。
+      where: { roomId: staff.roomId, status: { not: "requested" } },
       orderBy: { purchasedAt: "desc" },
       take: 30,
       select: {
@@ -1658,7 +1729,7 @@ export async function getAdminTodayPurchases() {
 
 export async function getAdminPurchaseHistory() {
   await requireAdmin();
-  return db.pointPurchase.findMany({
+  const purchases = await db.pointPurchase.findMany({
     orderBy: { purchasedAt: "desc" },
     take: 200,
     select: {
@@ -1670,6 +1741,34 @@ export async function getAdminPurchaseHistory() {
       purchasedAt: true,
       voidedAt: true,
       voidReason: true,
+      player: { select: { id: true, screenName: true, email: true } },
+      room: { select: { id: true, name: true } },
+      paymentToken: { select: { shortCode: true } },
+      ledger: {
+        where: { entryType: "purchase" },
+        take: 1,
+        select: { createdByActorType: true },
+      },
+    },
+  });
+  return purchases.map(({ ledger, ...purchase }) => ({
+    ...purchase,
+    fromRequest: ledger[0]?.createdByActorType === "player",
+  }));
+}
+
+/** 管理者の承認待ちの利用申請（件数が多くても取りこぼさないよう、履歴とは別に全件取る）。 */
+export async function getAdminPendingPointRequests() {
+  await requireAdmin();
+  return db.pointPurchase.findMany({
+    where: { status: "requested" },
+    orderBy: { purchasedAt: "asc" },
+    take: 500,
+    select: {
+      id: true,
+      productName: true,
+      pointsUsed: true,
+      purchasedAt: true,
       player: { select: { id: true, screenName: true, email: true } },
       room: { select: { id: true, name: true } },
       paymentToken: { select: { shortCode: true } },
