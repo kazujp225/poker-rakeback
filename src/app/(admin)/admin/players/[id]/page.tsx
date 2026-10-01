@@ -18,6 +18,7 @@ import { approvePromoApplication, rejectPromoApplication } from "@/lib/actions/p
 import { grantPointsToPlayer } from "@/lib/actions/grant-points";
 import { updateSessionLog } from "@/lib/actions/sessions";
 import { AdminSessionControl } from "./admin-session-control";
+import { AdminPointUse } from "./admin-point-use";
 import { registerPlayerCard } from "@/lib/actions/player-cards";
 import { nanoid } from "nanoid";
 import { buildSessionEndUpdates } from "@/lib/points/calculate";
@@ -31,6 +32,8 @@ type PlayerDetail = {
   screenName: string;
   status: string;
   registrationStage: string;
+  // self: 本人登録 / managed: 管理者が代行で操作する（ログイン不可）
+  accountType?: string;
   lastActiveAt: string | null;
   createdAt: string;
   onboardingAnswers?: {
@@ -746,6 +749,18 @@ export default function AdminPlayerDetailPage({
       <div className="mb-8">
         <AdminSessionControl playerId={id} />
       </div>
+
+      {/* 代行プレイヤーのポイントを管理者が使う */}
+      {player.accountType === "managed" && (
+        <div className="mb-8">
+          <AdminPointUse
+            playerId={id}
+            playerName={player.screenName || player.realNameAlpha}
+            balance={balance}
+            onPurchased={fetchData}
+          />
+        </div>
+      )}
 
       {/* Sessions */}
       <SectionHeader title="稼働セッション" />
