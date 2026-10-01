@@ -47,7 +47,7 @@ beforeEach(() => {
   mocks.createPurchase.mockResolvedValue({ id: "purchase-1" });
   mocks.purchaseLookup.mockImplementation(async ({ where }: { where: { id?: string } }) =>
     where.id
-      ? { id: "purchase-1", player: { screenName: "VIP" }, productName: fixed.name, pointsUsed: 3300, ledger: [{ balanceAfter: 6700 }], purchasedAt: new Date() }
+      ? { id: "purchase-1", player: { screenName: "VIP" }, productName: fixed.name, pointsUsed: 3300, ledger: [{ balanceAfter: 6700 }], paymentToken: { shortCode: "12345678" }, purchasedAt: new Date() }
       : null,
   );
 });

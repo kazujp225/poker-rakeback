@@ -1,0 +1,293 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { playerPurchaseProduct } from "@/lib/actions/point-payments";
+import { toast } from "@/components/ui/toaster";
+import { OFFICIAL_LINE_URL } from "@/lib/line";
+import { ACCENT, DARK, INK } from "@/lib/theme";
+
+export type ServiceProduct = {
+  id: string;
+  name: string;
+  description: string | null;
+  pricePoints: number;
+  priceType: string;
+  stockQuantity: number | null;
+  room: { id: string; name: string };
+};
+
+export type UseReceipt = {
+  useId: string;
+  productName: string;
+  roomName: string;
+  pointsUsed: number;
+  balanceAfter: number;
+};
+
+export function formatUseId(value: string): string {
+  return value.length === 8 ? `${value.slice(0, 4)} ${value.slice(4)}` : value;
+}
+
+function newKey() {
+  return globalThis.crypto.randomUUID();
+}
+
+function LineButton({ label }: { label: string }) {
+  return (
+    <a
+      href={OFFICIAL_LINE_URL}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="flex h-12 w-full items-center justify-center gap-2 rounded-full text-[14px] font-black text-white"
+      style={{ background: "#06C755" }}
+    >
+      {label}
+    </a>
+  );
+}
+
+/**
+ * プレイヤーが自分でサービスを選んでポイントを使うシート。
+ * 使うと利用IDが出るので、それを公式LINEへ送って手配してもらう。
+ * 要見積りのサービスは金額が決まっていないため、公式LINEで相談する案内だけを出す。
+ */
+export function UseServiceSheet({
+  products,
+  balance,
+  onClose,
+  onUsed,
+}: {
+  products: ServiceProduct[];
+  balance: number;
+  onClose: () => void;
+  onUsed: (receipt: UseReceipt) => void;
+}) {
+  const first = products[0];
+  const isQuote = first.priceType === "quote";
+  const available = products.filter((product) => product.stockQuantity !== 0);
+  const [roomId, setRoomId] = useState(available.length === 1 ? available[0].room.id : "");
+  const [idempotencyKey, setIdempotencyKey] = useState(newKey);
+  const [paying, setPaying] = useState(false);
+  const [error, setError] = useState("");
+  const [receipt, setReceipt] = useState<UseReceipt | null>(null);
+
+  const selected = available.find((product) => product.room.id === roomId) ?? null;
+  const price = first.pricePoints;
+  const insufficient = !isQuote && balance < price;
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !paying) onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose, paying]);
+
+  async function use() {
+    if (!selected || paying) return;
+    setPaying(true);
+    setError("");
+    try {
+      const result = await playerPurchaseProduct({
+        productId: selected.id,
+        expectedPricePoints: selected.pricePoints,
+        idempotencyKey,
+      });
+      if (!result.success) {
+        setError(result.error);
+        setIdempotencyKey(newKey());
+        return;
+      }
+      const next = {
+        useId: result.data.useId,
+        productName: result.data.productName,
+        roomName: selected.room.name,
+        pointsUsed: result.data.pointsUsed,
+        balanceAfter: result.data.balanceAfter,
+      };
+      setReceipt(next);
+      onUsed(next);
+    } catch {
+      setError("ポイントを使えませんでした。通信状況を確認して、もう一度お試しください");
+      setIdempotencyKey(newKey());
+    } finally {
+      setPaying(false);
+    }
+  }
+
+  async function copyUseId() {
+    if (!receipt) return;
+    try {
+      await navigator.clipboard.writeText(receipt.useId);
+      toast("利用IDをコピーしました", "success");
+    } catch {
+      toast("利用IDをコピーできませんでした", "danger");
+    }
+  }
+
+  const title = receipt ? "ポイントを使いました" : isQuote ? "公式LINEで相談する" : "このサービスを使う";
+
+  return (
+    <div
+      className="fixed inset-0 z-[60] flex items-end justify-center bg-black/70 p-0 backdrop-blur-sm sm:items-center sm:p-4"
+      onClick={() => {
+        if (!paying) onClose();
+      }}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        className="max-h-[92vh] w-full max-w-[460px] overflow-y-auto rounded-t-[20px] border px-5 pb-6 pt-5 sm:rounded-[20px]"
+        style={{
+          background: "var(--canvas)",
+          color: INK,
+          borderColor: "rgba(var(--overlay-rgb),0.12)",
+          paddingBottom: "calc(24px + env(safe-area-inset-bottom, 0px))",
+        }}
+        onClick={(event) => event.stopPropagation()}
+      >
+        <div className="mb-4 flex items-start justify-between gap-3">
+          <h2 className="text-[18px] font-black">{title}</h2>
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={paying}
+            aria-label="閉じる"
+            className="-mr-2 -mt-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[20px] opacity-60 disabled:opacity-30"
+          >
+            ×
+          </button>
+        </div>
+
+        {receipt ? (
+          <div className="space-y-4">
+            <div
+              className="rounded-[12px] border p-4 text-center"
+              style={{ borderColor: "rgba(250,204,21,0.4)", background: "rgba(250,204,21,0.08)" }}
+            >
+              <p className="text-[11px] font-black tracking-[0.14em] opacity-70">利用ID</p>
+              <button
+                type="button"
+                onClick={() => void copyUseId()}
+                aria-label="利用IDをコピー"
+                className="mt-1 font-mono text-[34px] font-black tracking-[0.08em] tabular-nums"
+              >
+                {formatUseId(receipt.useId)}
+              </button>
+              <p className="mt-1 text-[11px] opacity-60">タップでコピーできます</p>
+            </div>
+            <dl className="space-y-1.5 text-[13px]">
+              <div className="flex justify-between gap-3">
+                <dt className="opacity-60">サービス</dt>
+                <dd className="text-right font-bold">{receipt.productName}</dd>
+              </div>
+              <div className="flex justify-between gap-3">
+                <dt className="opacity-60">店舗</dt>
+                <dd className="text-right font-bold">{receipt.roomName}</dd>
+              </div>
+              <div className="flex justify-between gap-3">
+                <dt className="opacity-60">使ったポイント</dt>
+                <dd className="font-bold tabular-nums">{`${receipt.pointsUsed.toLocaleString()}pt`}</dd>
+              </div>
+              <div className="flex justify-between gap-3">
+                <dt className="opacity-60">残りのポイント</dt>
+                <dd className="font-bold tabular-nums">{`${receipt.balanceAfter.toLocaleString()}pt`}</dd>
+              </div>
+            </dl>
+            <p className="rounded-[8px] px-3 py-2.5 text-[12px] font-bold leading-5" style={{ background: "rgba(var(--overlay-rgb),0.05)" }}>
+              公式LINEを開いて、この利用IDを送ってください。運営から手配のご連絡をします。利用IDは「最近の利用履歴」でも確認できます。
+            </p>
+            <LineButton label="公式LINEを開いて利用IDを送る" />
+          </div>
+        ) : isQuote ? (
+          <div className="space-y-4">
+            <p className="text-[15px] font-black">{first.name}</p>
+            {first.description && <p className="text-[12px] leading-5 opacity-70">{first.description}</p>}
+            <p className="rounded-[8px] px-3 py-2.5 text-[12px] font-bold leading-5" style={{ background: "rgba(var(--overlay-rgb),0.05)" }}>
+              このサービスは要見積りです。公式LINEでサービス名と希望日をお送りください。金額が決まったら、店舗または運営がポイントで決済します。
+            </p>
+            <LineButton label="公式LINEで相談する" />
+          </div>
+        ) : (
+          <div className="space-y-4">
+            <div>
+              <p className="text-[15px] font-black">{first.name}</p>
+              {first.description && <p className="mt-1 text-[12px] leading-5 opacity-70">{first.description}</p>}
+            </div>
+
+            {available.length > 1 && (
+              <label className="block">
+                <span className="mb-1 block text-[12px] font-bold opacity-70">利用する店舗</span>
+                <select
+                  aria-label="利用する店舗"
+                  value={roomId}
+                  onChange={(event) => {
+                    setRoomId(event.target.value);
+                    setIdempotencyKey(newKey());
+                    setError("");
+                  }}
+                  disabled={paying}
+                  className="w-full rounded-[8px] border bg-transparent px-3 py-2.5 text-[14px] font-bold"
+                  style={{ borderColor: "rgba(var(--overlay-rgb),0.2)", color: "inherit" }}
+                >
+                  <option value="">店舗を選んでください</option>
+                  {available.map((product) => (
+                    <option key={product.id} value={product.room.id}>
+                      {product.room.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {available.length === 1 && (
+              <p className="text-[12px] font-bold opacity-70">{`利用する店舗：${available[0].room.name}`}</p>
+            )}
+
+            <dl className="space-y-1.5 rounded-[8px] px-3 py-3 text-[13px]" style={{ background: "rgba(var(--overlay-rgb),0.05)" }}>
+              <div className="flex justify-between gap-3">
+                <dt className="opacity-60">使うポイント</dt>
+                <dd className="font-black tabular-nums">{`${price.toLocaleString()}pt`}</dd>
+              </div>
+              <div className="flex justify-between gap-3">
+                <dt className="opacity-60">今のポイント</dt>
+                <dd className="font-bold tabular-nums">{`${balance.toLocaleString()}pt`}</dd>
+              </div>
+              <div className="flex justify-between gap-3">
+                <dt className="opacity-60">使った後のポイント</dt>
+                <dd className="font-bold tabular-nums">
+                  {insufficient ? "—" : `${(balance - price).toLocaleString()}pt`}
+                </dd>
+              </div>
+            </dl>
+
+            {insufficient && (
+              <p className="text-[12px] font-bold text-[#FF7A85]">
+                {`ポイントが不足しています（不足 ${(price - balance).toLocaleString()}pt）`}
+              </p>
+            )}
+            {error && (
+              <p role="alert" className="rounded-[6px] px-3 py-2 text-[12px] font-bold" style={{ background: "rgba(232,25,44,0.12)", color: "#FF7A85" }}>
+                {error}
+              </p>
+            )}
+
+            <p className="text-[11px] leading-5 opacity-60">
+              使うと利用IDが表示されます。公式LINEに利用IDを送ると、運営が手配します。
+            </p>
+
+            <button
+              type="button"
+              onClick={() => void use()}
+              disabled={!selected || paying || insufficient}
+              className="flex h-12 w-full items-center justify-center rounded-full text-[14px] font-black disabled:opacity-40"
+              style={{ background: ACCENT, color: DARK }}
+            >
+              {paying ? "処理中..." : `${price.toLocaleString()}ptを使う`}
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

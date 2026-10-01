@@ -50,7 +50,7 @@ beforeEach(() => {
   mocks.createPurchase.mockResolvedValue({ id: "purchase-1" });
   mocks.receipt.mockImplementation(async ({ where }: { where: { id?: string; idempotencyKey?: string } }) =>
     where.id
-      ? { id: "purchase-1", player: { screenName: "Player 1" }, productName: "ホテル 1泊", pointsUsed: 6000, ledger: [{ balanceAfter: 4000 }], purchasedAt: new Date() }
+      ? { id: "purchase-1", player: { screenName: "Player 1" }, productName: "ホテル 1泊", pointsUsed: 6000, ledger: [{ balanceAfter: 4000 }], paymentToken: { shortCode: "12345678" }, purchasedAt: new Date() }
       : null,
   );
 });

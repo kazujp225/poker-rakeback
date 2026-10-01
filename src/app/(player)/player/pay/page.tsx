@@ -10,6 +10,7 @@ import {
 import { toast } from "@/components/ui/toaster";
 import { groupStoreProducts, storeNamesLabel } from "@/lib/store-products/group";
 import { BORDER, INK, PINK, SURFACE_MUTED, headingEn, DARK, ACCENT } from "@/lib/theme";
+import { UseServiceSheet, formatUseId, type ServiceProduct } from "./use-service-sheet";
 
 type Wallet = {
   balance: number;
@@ -36,6 +37,7 @@ type Wallet = {
     pointsUsed: number;
     status: string;
     purchasedAt: string | Date;
+    useId: string;
     room: {
       id: string;
       name: string;
@@ -112,6 +114,8 @@ export default function PlayerPayPage() {
   const [wallet, setWallet] = useState<Wallet | null>(null);
   // 「すべての店舗」または店舗 ID。サービスを店舗で絞り込む。
   const [serviceRoomId, setServiceRoomId] = useState("all");
+  // 「使う」を押したサービス（同じ内容の店舗ごとの商品）。
+  const [usingProducts, setUsingProducts] = useState<ServiceProduct[] | null>(null);
   const [paymentCode, setPaymentCode] =
     useState<DisplayPaymentCode | null>(null);
   const [remainingSeconds, setRemainingSeconds] = useState(
@@ -551,6 +555,9 @@ export default function PlayerPayPage() {
             <li>商品と使用ポイントを一緒に確認する</li>
             <li>店舗側の完了画面を確認して会計完了</li>
           </ol>
+          <p className="mt-2 opacity-65">
+            店舗に行かずに使う場合は、下の「利用できるサービス」で「使う」を押してください。利用IDが出るので、公式LINEに送ると運営が手配します。
+          </p>
         </div>
 
         <section className="mb-9">
@@ -563,7 +570,7 @@ export default function PlayerPayPage() {
             </p>
             <h2 className="mt-1 text-[24px] font-black">利用できるサービス</h2>
             <p className="mt-1 text-[12px] leading-5 opacity-70">
-              購入操作は店舗スタッフが行います。
+              「使う」を押すとポイントを使って利用IDが出ます。利用IDを公式LINEに送ってください。
             </p>
           </div>
 
@@ -651,19 +658,35 @@ export default function PlayerPayPage() {
                         {`利用できる店舗：${storesLabel}`}
                       </p>
                     </div>
-                    {isQuote ? (
-                      <div className="shrink-0 text-right">
-                        <p className="text-[14px] font-black">要見積り</p>
-                        <p className="mt-0.5 text-[10px] opacity-70">希望日などを店舗にご相談ください</p>
-                      </div>
-                    ) : (
-                      <p className="shrink-0 text-right text-[17px] font-black tabular-nums">
-                        {product.pricePoints.toLocaleString()}
-                        <span className="ml-1 text-[10px] opacity-70">
-                          pt
-                        </span>
-                      </p>
-                    )}
+                    <div className="flex shrink-0 flex-col items-end gap-2">
+                      {isQuote ? (
+                        <div className="text-right">
+                          <p className="text-[14px] font-black">要見積り</p>
+                          <p className="mt-0.5 text-[10px] opacity-70">希望日などをご相談ください</p>
+                        </div>
+                      ) : (
+                        <p className="text-right text-[17px] font-black tabular-nums">
+                          {product.pricePoints.toLocaleString()}
+                          <span className="ml-1 text-[10px] opacity-70">
+                            pt
+                          </span>
+                        </p>
+                      )}
+                      {!soldOut && (
+                        <button
+                          type="button"
+                          onClick={() => setUsingProducts(products)}
+                          className="h-9 min-w-[72px] rounded-full px-4 text-[12px] font-black"
+                          style={
+                            isQuote || insufficient
+                              ? { border: "1px solid rgba(var(--overlay-rgb),0.25)", color: "inherit" }
+                              : { background: ACCENT, color: DARK }
+                          }
+                        >
+                          {isQuote ? "相談する" : "使う"}
+                        </button>
+                      )}
+                    </div>
                   </article>
                 );
               })}
@@ -735,6 +758,9 @@ export default function PlayerPayPage() {
                       {purchase.room.name} ・{" "}
                       {formatJst(purchase.purchasedAt)}
                     </p>
+                    <p className="mt-0.5 font-mono text-[11px] opacity-70">
+                      {`利用ID ${formatUseId(purchase.useId)}`}
+                    </p>
                   </div>
                   <p
                     className="shrink-0 text-[16px] font-black tabular-nums"
@@ -755,6 +781,20 @@ export default function PlayerPayPage() {
           )}
         </section>
       </div>
+
+      {usingProducts && (
+        <UseServiceSheet
+          products={usingProducts}
+          balance={currentBalance}
+          onClose={() => setUsingProducts(null)}
+          onUsed={(receipt) => {
+            setWallet((current) =>
+              current ? { ...current, balance: receipt.balanceAfter } : current,
+            );
+            void loadWallet();
+          }}
+        />
+      )}
 
       {/* 🎉 商品獲得・決済完了おめでとうダイアログモーダル */}
       {acquiredProduct && (

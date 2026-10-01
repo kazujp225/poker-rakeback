@@ -15,7 +15,7 @@ import {
 } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
-import { Textarea } from "@/components/ui/input";
+import { Input, Textarea } from "@/components/ui/input";
 import { toast } from "@/components/ui/toaster";
 import {
   getAdminPurchaseHistory,
@@ -41,6 +41,8 @@ export default function AdminPointPurchasesPage() {
   const [voidTarget, setVoidTarget] = useState<Purchase | null>(null);
   const [voidReason, setVoidReason] = useState("");
   const [voiding, setVoiding] = useState(false);
+  // 公式LINEで送られてきた利用IDやプレイヤー名で絞り込む。
+  const [query, setQuery] = useState("");
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -67,6 +69,15 @@ export default function AdminPointPurchasesPage() {
         .reduce((sum, purchase) => sum + purchase.pointsUsed, 0),
     [purchases],
   );
+
+  const visiblePurchases = useMemo(() => {
+    const keyword = query.replace(/\s/g, "").toLowerCase();
+    if (!keyword) return purchases;
+    return purchases.filter((purchase) =>
+      [purchase.paymentToken.shortCode, purchase.player.screenName, purchase.player.email ?? "", purchase.productName]
+        .some((value) => value.replace(/\s/g, "").toLowerCase().includes(keyword)),
+    );
+  }, [purchases, query]);
 
   async function submitVoid() {
     if (!voidTarget || voiding) return;
@@ -132,10 +143,21 @@ export default function AdminPointPurchasesPage() {
         </Card>
       </div>
 
+      <div className="mb-3">
+        <Input
+          type="search"
+          aria-label="利用IDやプレイヤー名で検索"
+          placeholder="利用ID（8桁）・プレイヤー名・商品名で検索"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+        />
+      </div>
+
       <DataTable paginated>
         <THead>
           <TR>
             <TH>日時</TH>
+            <TH>利用ID</TH>
             <TH>店舗</TH>
             <TH>プレイヤー</TH>
             <TH>商品</TH>
@@ -146,14 +168,19 @@ export default function AdminPointPurchasesPage() {
         </THead>
         <TBody>
           {loading ? (
-            <EmptyRow colSpan={7}>読み込み中...</EmptyRow>
+            <EmptyRow colSpan={8}>読み込み中...</EmptyRow>
           ) : purchases.length === 0 ? (
-            <EmptyRow colSpan={7}>ポイント決済はまだありません</EmptyRow>
+            <EmptyRow colSpan={8}>ポイント決済はまだありません</EmptyRow>
+          ) : visiblePurchases.length === 0 ? (
+            <EmptyRow colSpan={8}>該当する決済はありません</EmptyRow>
           ) : (
-            purchases.map((purchase) => (
+            visiblePurchases.map((purchase) => (
               <TR key={purchase.id}>
                 <TD className="whitespace-nowrap text-[12px]">
                   {formatDate(purchase.purchasedAt)}
+                </TD>
+                <TD className="whitespace-nowrap font-mono text-[12px] tabular-nums">
+                  {purchase.paymentToken.shortCode}
                 </TD>
                 <TD className="font-bold text-[color:var(--ink-1)]">
                   {purchase.room.name}
