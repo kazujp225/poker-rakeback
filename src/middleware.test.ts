@@ -219,6 +219,25 @@ describe("middleware fail-closed boundaries", () => {
     expect(locationPath(response)).toBe("/login")
   })
 
+  test("店舗スタッフは会員限定特典の稼働レポートだけ管理者URLで開ける", async () => {
+    const response = await runMiddleware(request("/admin/content/cmt0zlydm0002f58o8zc4oh8j/report", { role: "shop_staff" }))
+
+    expect(isNext(response)).toBe(true)
+  })
+
+  test.each([
+    "/admin",
+    "/admin/content",
+    "/admin/content/cmt0zlydm0002f58o8zc4oh8j",
+    "/admin/content/cmt0zlydm0002f58o8zc4oh8j/report/extra",
+    "/admin/dashboard",
+  ])("店舗スタッフの管理者画面 %s はログインへ戻す", async (pathname) => {
+    const response = await runMiddleware(request(pathname, { role: "shop_staff" }))
+
+    expect(response.status).toBe(302)
+    expect(locationPath(response)).toBe("/login")
+  })
+
   test.each([
     "/api/auth",
     "/api/auth/callback",

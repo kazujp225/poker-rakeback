@@ -82,6 +82,14 @@ export async function requireAdmin(): Promise<SessionUser> {
   return requireRole("admin")
 }
 
+/** 管理者、または店舗スタッフ。店舗は初回パスワード変更前でも画面には入れる。 */
+export async function requireAdminOrShopStaff(): Promise<SessionUser | PasswordChangeShopStaff> {
+  const user = await getSessionUser()
+  if (user.role === "admin") return requireAdmin()
+  if (user.role === "shop_staff") return requireShopStaffForPasswordChange()
+  throw new AuthError("この操作の権限がありません", 403)
+}
+
 export async function requireShopStaff(): Promise<ShopStaffUser> {
   return requireRole("shop_staff") as Promise<ShopStaffUser>
 }

@@ -2,7 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vit
 import * as React from "react"
 import { type ReactElement, type ReactNode } from "react"
 
-const requireAdminMock = vi.hoisted(() => vi.fn())
+const requireAdminOrShopStaffMock = vi.hoisted(() => vi.fn())
 const requirePlayerMock = vi.hoisted(() => vi.fn())
 const requireShopPasswordMock = vi.hoisted(() => vi.fn())
 const redirectMock = vi.hoisted(() => vi.fn())
@@ -19,7 +19,7 @@ vi.mock("@/lib/auth/require-role", () => {
   }
   return {
     AuthError,
-    requireAdmin: requireAdminMock,
+    requireAdminOrShopStaff: requireAdminOrShopStaffMock,
     requirePlayer: requirePlayerMock,
     requireShopStaffForPasswordChange: requireShopPasswordMock,
   }
@@ -50,7 +50,7 @@ afterAll(() => {
 
 beforeEach(() => {
   vi.clearAllMocks()
-  requireAdminMock.mockResolvedValue({ role: "admin" })
+  requireAdminOrShopStaffMock.mockResolvedValue({ role: "admin" })
   requirePlayerMock.mockResolvedValue({ role: "player" })
   requireShopPasswordMock.mockResolvedValue({ role: "shop_staff" })
   redirectMock.mockImplementation(() => {
@@ -60,8 +60,17 @@ beforeEach(() => {
 
 const child = React.createElement("section", { id: "protected" })
 
+test("店舗スタッフの管理者レイアウトは店舗フレームを返す", async () => {
+  requireAdminOrShopStaffMock.mockResolvedValue({ role: "shop_staff", scopeId: "room-1" })
+
+  const tree = await AdminLayout({ children: child })
+
+  expect(tree.type).toBe(shopFrameMock)
+  expect(tree.props.children).toBe(child)
+})
+
 describe.each([
-  ["admin", () => AdminLayout({ children: child }), requireAdminMock, adminFrameMock],
+  ["admin", () => AdminLayout({ children: child }), requireAdminOrShopStaffMock, adminFrameMock],
   ["player", () => PlayerLayout({ children: child }), requirePlayerMock, playerFrameMock],
   ["shop", () => ShopLayout({ children: child }), requireShopPasswordMock, shopFrameMock],
 ] as const)("%s layout live guard", (_name, render, guard, frame) => {

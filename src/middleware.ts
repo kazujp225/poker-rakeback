@@ -24,6 +24,11 @@ const ROLE_PREFIX_MAP: Record<string, Role> = {
   "/shop": "shop_staff",
 }
 
+/** 店舗スタッフに開いてよい管理者画面。稼働レポートだけ。 */
+function isShopPromoReport(pathname: string): boolean {
+  return /^\/admin\/content\/[^/]+\/report$/.test(pathname)
+}
+
 const { auth } = NextAuth(authConfig)
 
 function trustedRedirectUrl(origin: string, pathname: string): URL {
@@ -70,6 +75,9 @@ const authorizeRequest = auth((req) => {
     for (const [prefix, requiredRole] of Object.entries(ROLE_PREFIX_MAP)) {
       if (pathname === prefix || pathname.startsWith(prefix + "/")) {
         if (userRole !== requiredRole && userRole !== "admin") {
+          if (userRole === "shop_staff" && prefix === "/admin" && isShopPromoReport(pathname)) {
+            continue
+          }
           return NextResponse.redirect(
             trustedRedirectUrl(authOrigin, "/login"),
             { status: 302 },
