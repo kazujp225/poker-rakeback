@@ -237,6 +237,13 @@ export function UseServiceSheet({
                 取引IDは「最近の利用履歴」でも確認できます。
               </p>
             </div>
+            <div className="rounded-[12px] border-2 p-3.5" style={{ borderColor: "#06C755", background: "rgba(6,199,85,0.1)" }}>
+              <p className="text-[14px] font-black">【必須】この画面をスクリーンショットして、公式LINEに送ってください</p>
+              <p className="mt-1 text-[12px] font-bold leading-5 opacity-80">
+                公式LINEに取引IDが届かないと、手配を進められません。下のボタンから公式LINEを開いて送ってください。
+              </p>
+            </div>
+            <LineButton label="公式LINEを開いてスクショを送る" />
             <dl className="space-y-1.5 text-[13px]">
               <div className="flex justify-between gap-3">
                 <dt className="opacity-60">サービス</dt>
@@ -256,16 +263,14 @@ export function UseServiceSheet({
               </div>
             </dl>
             <p className="rounded-[8px] px-3 py-2.5 text-[12px] font-bold leading-5" style={{ background: "rgba(var(--overlay-rgb),0.05)" }}>
-              申請したポイントは残高から差し引いて預かります。承認されたら、この取引IDを公式LINEに送って問い合わせてください。却下された場合はポイントが戻ります。
+              申請したポイントは残高から差し引いて預かります。却下された場合はポイントが戻ります。
             </p>
-            <LineButton label="公式LINEで取引IDを送って問い合わせる" />
             <button
               type="button"
               onClick={onClose}
-              className="flex h-12 w-full items-center justify-center rounded-full border text-[14px] font-black"
-              style={{ borderColor: "rgba(var(--overlay-rgb),0.2)" }}
+              className="flex h-10 w-full items-center justify-center text-[12px] font-bold underline opacity-60"
             >
-              閉じる
+              公式LINEに送ったので閉じる
             </button>
           </div>
         ) : isQuote ? (

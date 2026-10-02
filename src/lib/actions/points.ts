@@ -465,6 +465,78 @@ export async function rejectPoints(
 }
 
 // ---------------------------------------------------------------------------
+// Revert a decision (approve/reject by mistake)
+// ---------------------------------------------------------------------------
+
+/**
+ * 誤って承認・却下したポイント申請を承認待ちに戻す（管理者のみ）。
+ * 台帳は削除できないので状態だけを戻し、誰がいつ戻したかを備考に残す。
+ * 承認の取消で残高がマイナスになる（付与後に使われた）場合は戻さない。
+ */
+export async function revertPointDecision(
+  entryId: string,
+): Promise<ActionResult<{ status: "pending" }>> {
+  const admin = await requireAdmin()
+  if (typeof entryId !== "string" || !entryId) {
+    return { success: false, error: "対象を選択してください" }
+  }
+
+  try {
+    await withSerializableRetry(() => db.$transaction(async (tx) => {
+      const entry = await tx.pointLedgerEntry.findUnique({ where: { id: entryId } })
+      if (
+        !entry ||
+        // 画面と同じく通常の付与申請だけ。P2の進捗行(0pt)は戻すと承認できない行が残る。
+        !["grant", "grant_bonus"].includes(entry.entryType) ||
+        entry.pointsDelta <= 0 ||
+        !["applied", "approved", "rejected"].includes(entry.status)
+      ) {
+        throw new Error("この申請は取り消せません")
+      }
+
+      await lockPlayerBalance(tx, entry.playerId)
+      const activeAdmin = await tx.admin.findFirst({
+        where: { id: admin.id, status: "active" },
+        select: { id: true },
+      })
+      if (!activeAdmin) throw new Error("管理者アカウントが無効です")
+
+      const now = new Date()
+      // 元の判断者・日時も残す（戻すと approvedBy* は空になるため）。
+      const auditLine = `[manual-revert:${entry.status}:by=${entry.approvedByActorType ?? "-"}:${entry.approvedByActorId ?? "-"}:at=${entry.approvedAt?.toISOString() ?? "-"}:reverted-by=admin:${admin.id}:${now.toISOString()}]`
+      const updated = await tx.pointLedgerEntry.updateMany({
+        where: { id: entry.id, status: entry.status },
+        data: {
+          status: "pending",
+          approvedByActorType: null,
+          approvedByActorId: null,
+          approvedAt: null,
+          note: entry.note ? `${entry.note}\n${auditLine}` : auditLine,
+        },
+      })
+      if (updated.count !== 1) {
+        throw new Error("すでに処理済みです。再読み込みしてください")
+      }
+
+      if (entry.status !== "rejected") {
+        const balance = await calculatePlayerBalance(tx, entry.playerId, now)
+        if (balance < 0) {
+          throw new Error("このポイントはすでに使われているため、承認を取り消せません")
+        }
+      }
+    }, { isolationLevel: "Serializable" }))
+    return { success: true, data: { status: "pending" } }
+  } catch (e) {
+    console.error("[points.revertPointDecision]", {
+      actorId: admin.id,
+      targetId: entryId,
+      message: e instanceof Error ? e.message : String(e),
+    })
+    return { success: false, error: userFacingMessage(e, "取り消しに失敗しました", { allowPlainError: true }) }
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Player Points Summary
 // ---------------------------------------------------------------------------
 

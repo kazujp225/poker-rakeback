@@ -4,6 +4,7 @@ import { cn } from "@/lib/cn";
 import {
   Children,
   cloneElement,
+  Fragment,
   isValidElement,
   useEffect,
   useState,
@@ -26,6 +27,15 @@ function nodeText(node: ReactNode): string {
     return nodeText(node.props.children);
   }
   return "";
+}
+
+// 条件付きの列を <>...</> で囲むと Children.toArray では1要素になり、見出しと本文の列番号がずれる。
+function rowCells(children: ReactNode): ReactNode[] {
+  return Children.toArray(children).flatMap((child) =>
+    isValidElement<{ children?: ReactNode }>(child) && child.type === Fragment
+      ? rowCells(child.props.children)
+      : [child],
+  );
 }
 
 export type DataColumnKind =
@@ -88,14 +98,14 @@ export function DataTable({
       ) as ReactElement<{ children?: ReactNode }> | undefined
     : undefined;
   const headerLabels = headRow
-    ? Children.toArray(headRow.props.children)
+    ? rowCells(headRow.props.children)
         .filter((cell) => isValidElement(cell) && cell.type === TH)
         .map((cell) =>
           nodeText((cell as ReactElement<{ children?: ReactNode }>).props.children).trim()
         )
     : [];
   const headerKinds = headRow
-    ? Children.toArray(headRow.props.children)
+    ? rowCells(headRow.props.children)
         .filter((cell) => isValidElement(cell) && cell.type === TH)
         .map((cell) => {
           const typedCell = cell as ReactElement<{
@@ -125,7 +135,7 @@ export function DataTable({
     : dataRows.slice((safePage - 1) * pageSize, safePage * pageSize);
   const responsiveRows = visibleRows.map((row) => {
     if (!isValidElement<{ children?: ReactNode }>(row) || row.type !== TR) return row;
-    const cells = Children.toArray(row.props.children).map((cell, index) => {
+    const cells = rowCells(row.props.children).map((cell, index) => {
       if (!isValidElement(cell) || cell.type !== TD) return cell;
       return cloneElement(
         cell as ReactElement<TdHTMLAttributes<HTMLTableCellElement>>,
