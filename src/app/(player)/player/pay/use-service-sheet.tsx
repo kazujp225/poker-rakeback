@@ -21,6 +21,7 @@ export type UseReceipt = {
   roomName: string;
   pointsUsed: number;
   balanceAfter: number;
+  useId: string;
 };
 
 export function formatUseId(value: string): string {
@@ -176,6 +177,7 @@ export function UseServiceSheet({
         roomName: selected.room.name,
         pointsUsed: result.data.pointsUsed,
         balanceAfter: result.data.balanceAfter,
+        useId: result.data.useId,
       };
       setReceipt(next);
       onUsed(next);
@@ -228,9 +230,11 @@ export function UseServiceSheet({
               className="rounded-[12px] border p-4 text-center"
               style={{ borderColor: "rgba(250,204,21,0.4)", background: "rgba(250,204,21,0.08)" }}
             >
-              <p className="text-[15px] font-black">管理者の承認待ちです</p>
+              <p className="text-[11px] font-black tracking-[0.14em] opacity-70">取引ID</p>
+              <p className="mt-1 font-mono text-[34px] font-black tracking-[0.08em] tabular-nums">{formatUseId(receipt.useId)}</p>
+              <p className="mt-1 text-[12px] font-bold">管理者の承認待ちです</p>
               <p className="mt-1 text-[12px] leading-5 opacity-70">
-                承認されると、この画面の「最近の利用履歴」に取引IDが表示されます。
+                取引IDは「最近の利用履歴」でも確認できます。
               </p>
             </div>
             <dl className="space-y-1.5 text-[13px]">
@@ -252,8 +256,9 @@ export function UseServiceSheet({
               </div>
             </dl>
             <p className="rounded-[8px] px-3 py-2.5 text-[12px] font-bold leading-5" style={{ background: "rgba(var(--overlay-rgb),0.05)" }}>
-              申請したポイントは残高から差し引いて預かります。承認されたら、取引IDを公式LINEに送って問い合わせてください。却下された場合はポイントが戻ります。
+              申請したポイントは残高から差し引いて預かります。承認されたら、この取引IDを公式LINEに送って問い合わせてください。却下された場合はポイントが戻ります。
             </p>
+            <LineButton label="公式LINEで取引IDを送って問い合わせる" />
             <button
               type="button"
               onClick={onClose}

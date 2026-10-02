@@ -797,9 +797,7 @@ export default function PlayerPayPage() {
                       {purchase.room.name} ・{" "}
                       {formatJst(purchase.purchasedAt)}
                     </p>
-                    {requested ? (
-                      <p className="mt-0.5 text-[11px] opacity-70">承認されると取引IDが表示されます</p>
-                    ) : voided && purchase.fromRequest ? (
+                    {voided && purchase.fromRequest ? (
                       <p className="mt-0.5 text-[11px] opacity-70">ポイントは返却されました</p>
                     ) : (
                       <p className="mt-0.5 font-mono text-[11px] opacity-70">
