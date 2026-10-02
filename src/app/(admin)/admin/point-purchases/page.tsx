@@ -94,14 +94,13 @@ export default function AdminPointPurchasesPage() {
     [purchases],
   );
 
-  const visiblePurchases = useMemo(() => {
-    const keyword = query.replace(/\s/g, "").toLowerCase();
-    if (!keyword) return purchases;
-    return purchases.filter((purchase) =>
-      [purchase.paymentToken.shortCode, purchase.player.screenName, purchase.player.email ?? "", purchase.productName]
-        .some((value) => value.replace(/\s/g, "").toLowerCase().includes(keyword)),
-    );
-  }, [purchases, query]);
+  const keyword = query.replace(/\s/g, "").toLowerCase();
+  const matches = (purchase: { paymentToken: { shortCode: string }; player: { screenName: string; email?: string | null }; productName: string }) =>
+    !keyword ||
+    [purchase.paymentToken.shortCode, purchase.player.screenName, purchase.player.email ?? "", purchase.productName]
+      .some((value) => value.replace(/\s/g, "").toLowerCase().includes(keyword));
+  const visiblePurchases = purchases.filter(matches);
+  const visiblePending = pending.filter(matches);
 
   function openVoid(
     purchase: { id: string; productName: string; pointsUsed: number; player: { screenName: string } },
@@ -188,6 +187,16 @@ export default function AdminPointPurchasesPage() {
         }
       />
 
+      <div className="mb-5">
+        <Input
+          type="search"
+          aria-label="取引IDやプレイヤー名で検索"
+          placeholder="取引ID（8桁）・プレイヤー名・商品名で検索"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+        />
+      </div>
+
       <section aria-labelledby="pending-requests" className="mb-6">
         <h2 id="pending-requests" className="mb-2 flex items-center gap-2 text-[15px] font-bold text-[color:var(--ink-1)]">
           承認待ちの利用申請
@@ -198,11 +207,11 @@ export default function AdminPointPurchasesPage() {
         </p>
         {loading ? (
           <Card className="!p-4 text-[13px] text-[color:var(--ink-3)]">読み込み中...</Card>
-        ) : pending.length === 0 ? (
-          <Card className="!p-4 text-[13px] text-[color:var(--ink-3)]">承認待ちの申請はありません</Card>
+        ) : visiblePending.length === 0 ? (
+          <Card className="!p-4 text-[13px] text-[color:var(--ink-3)]">{keyword ? "該当する承認待ちの申請はありません" : "承認待ちの申請はありません"}</Card>
         ) : (
           <div className="grid gap-2 lg:grid-cols-2">
-            {pending.map((request) => (
+            {visiblePending.map((request) => (
               <Card key={request.id} className="!p-4">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0">
@@ -256,16 +265,6 @@ export default function AdminPointPurchasesPage() {
             <span className="ml-1 text-[12px] text-[color:var(--ink-4)]">pt</span>
           </p>
         </Card>
-      </div>
-
-      <div className="mb-3">
-        <Input
-          type="search"
-          aria-label="取引IDやプレイヤー名で検索"
-          placeholder="取引ID（8桁）・プレイヤー名・商品名で検索"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-        />
       </div>
 
       <DataTable paginated>
