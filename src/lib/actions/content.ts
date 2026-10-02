@@ -10,6 +10,7 @@ import type { ActionResult } from "./types"
 import { FALLBACK_SECTION_KEY } from "@/lib/content-sections"
 import { dateKey, FALLBACK_TIMEZONE, localParts } from "@/lib/time/zoned-date"
 import { articlePlacement, FEATURED_NEWS_KEY, TOP_ARTICLE_PLACEMENTS } from "@/lib/news"
+import { calculateRatePlaySegments, reconcileRatePlaySegments } from "@/lib/points/rate-segments"
 
 // ---------------------------------------------------------------------------
 // Types
@@ -768,6 +769,7 @@ export type PromoReportRecord = {
   buyinCount: number
   reward: number
   roomName: string
+  rateLabel: string
   note: string | null
 }
 
@@ -894,6 +896,10 @@ async function buildPromoReport(
         },
       },
       room: { select: { name: true, country: { select: { timezone: true } } } },
+      events: {
+        select: { eventType: true, occurredAt: true, rateLabel: true },
+        orderBy: [{ occurredAt: "asc" }, { createdAt: "asc" }],
+      },
       _count: { select: { buyins: { where: { status: "approved" } } } },
       ledger: {
         where: {
@@ -931,6 +937,19 @@ async function buildPromoReport(
     const roomTimezone = s.room?.country?.timezone ?? FALLBACK_TIMEZONE
     const started = localParts(s.startedAt.getTime(), roomTimezone)
     const ended = s.endedAt ? localParts(s.endedAt.getTime(), roomTimezone) : null
+    const events = s.events ?? []
+    const effectiveEndAt = s.endedAt ?? s.startedAt
+    const timeline = events.filter((event) =>
+      !["end", "force_end"].includes(event.eventType) || event.occurredAt.getTime() === effectiveEndAt.getTime(),
+    )
+    const segments = reconcileRatePlaySegments(
+      calculateRatePlaySegments(timeline, effectiveEndAt),
+      s.totalPlayMinutes ?? 0,
+    )
+    const hasStart = events.some((event) => event.eventType === "start")
+    const rateLabel = hasStart
+      ? segments.map((segment) => segment.rateLabel ?? "未記録").join(" → ") || events.find((event) => event.eventType === "start")?.rateLabel || "未記録"
+      : s.currentRateLabel ? `${s.currentRateLabel}（最終記録）` : "未記録"
 
     return {
       date: `${pad2(started.month)}/${pad2(started.day)}`,
@@ -942,6 +961,7 @@ async function buildPromoReport(
       buyinCount: s._count?.buyins ?? 0,
       reward,
       roomName: s.room.name,
+      rateLabel,
       note,
     }
   })
@@ -1047,6 +1067,49 @@ export async function getShopPromoReports(): Promise<ShopPromoReportSummary[]> {
 
 export type ShopPromoReportResponse = PromoReportResponse & {
   promo: { id: string; title: string; pointGrantType: string | null; roomName: string }
+}
+
+export type ShopCombinedPromoReportResponse = {
+  roomName: string
+  records: Array<PromoReportRecord & {
+    promoId: string
+    promoTitle: string
+    pointGrantType: string | null
+  }>
+}
+
+/** 自店舗に公開対象を持つ全特典のレポートを統合する。店舗スコープは認証情報から取得する。 */
+export async function getShopCombinedPromoReportData(): Promise<ShopCombinedPromoReportResponse> {
+  const user = await requireShopStaff()
+  const roomId = user.scopeId
+  const [promos, room] = await Promise.all([
+    db.contentItem.findMany({
+      where: {
+        kind: "promo",
+        OR: [{ targetAllRooms: true }, { targetRoomIds: { has: roomId } }],
+        promoApplications: { some: { adminStatus: "approved" } },
+      },
+      include: { pointCampaign: { include: { rules: { orderBy: { createdAt: "desc" } } } } },
+      orderBy: [{ updatedAt: "desc" }, { id: "asc" }],
+    }),
+    db.pokerRoom.findUnique({ where: { id: roomId }, select: { name: true } }),
+  ])
+  const records: ShopCombinedPromoReportResponse["records"] = []
+  // 特典数に比例してDB接続を使い切らないよう、レポート取得は4件ずつ行う。
+  for (let offset = 0; offset < promos.length; offset += 4) {
+    const reports = await Promise.all(promos.slice(offset, offset + 4).map(async (promo) => {
+      const report = await buildPromoReport(promo.id, roomId)
+      const pointGrantType = pointGrantFromRow(promo)?.type ?? null
+      return report.records.map((record) => ({
+        ...record,
+        promoId: promo.id,
+        promoTitle: promo.title,
+        pointGrantType,
+      }))
+    }))
+    records.push(...reports.flat())
+  }
+  return { roomName: room?.name ?? "", records }
 }
 
 /** 店舗スタッフ用：自店舗の稼働だけに絞ったプロモレポート。自店舗が対象外のプロモは見られない。 */

@@ -35,6 +35,7 @@ export default function AdminPromoReportPage({ params }: { params: Promise<{ id:
           buyinCount: r.buyinCount,
           reward: p?.pointGrant?.type === "per_buyin" ? r.reward : Math.floor(r.playTime) * REWARD_PER_HOUR,
           roomName: r.roomName,
+          rateLabel: r.rateLabel,
           note: r.note || undefined,
         }));
         setPromoRecords(formattedRecords);

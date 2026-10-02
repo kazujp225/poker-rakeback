@@ -30,7 +30,7 @@ vi.mock("@/lib/auth/require-role", () => ({
 }))
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }))
 
-import { getShopPromoReportData, getShopPromoReports } from "@/lib/actions/content"
+import { getShopCombinedPromoReportData, getShopPromoReportData, getShopPromoReports } from "@/lib/actions/content"
 
 const promoRow = {
   id: "promo-1",
@@ -95,4 +95,69 @@ test("店舗スタッフでなければ見られない", async () => {
   mocks.requireShopStaff.mockRejectedValue(new Error("この操作の権限がありません"))
   await expect(getShopPromoReportData("promo-1")).rejects.toThrow("この操作の権限がありません")
   await expect(getShopPromoReports()).rejects.toThrow("この操作の権限がありません")
+  await expect(getShopCombinedPromoReportData()).rejects.toThrow("この操作の権限がありません")
+  expect(mocks.contentFindMany).not.toHaveBeenCalled()
+})
+
+function sessionRecord(overrides: Record<string, unknown> = {}) {
+  return {
+    id: "session-1", playerId: "player-1",
+    startedAt: new Date("2026-09-02T03:00:00Z"), endedAt: new Date("2026-09-02T06:00:00Z"),
+    totalPlayMinutes: 180,
+    player: { realNameAlpha: "TARO", screenName: "taro" },
+    room: { name: "Room A", country: { timezone: "Asia/Tokyo" } },
+    ledger: [{ pointsDelta: 125, note: null, status: "applied" }],
+    events: [
+      { eventType: "start", occurredAt: new Date("2026-09-02T03:00:00Z"), rateLabel: "1/2" },
+      { eventType: "transfer", occurredAt: new Date("2026-09-02T04:00:00Z"), rateLabel: "2/5" },
+      { eventType: "end", occurredAt: new Date("2026-09-02T06:00:00Z"), rateLabel: "2/5" },
+    ],
+    ...overrides,
+  }
+}
+
+test("統合レポートは特典名・付与方式・変更レートを保ち、自店舗の全特典を読む", async () => {
+  const timedPromo = { ...promoRow, id: "promo-2", title: "バイイン特典", pointCampaign: { rules: [{ id: "rate-rule", type: "per_buyin", status: "active", params: { pointsPerBuyin: 125 } }] } }
+  mocks.contentFindMany.mockResolvedValue([promoRow, timedPromo])
+  mocks.contentFindUnique.mockImplementation(async ({ where }) => where.id === "promo-1" ? promoRow : timedPromo)
+  mocks.sessionFindMany.mockResolvedValue([sessionRecord()])
+  const result = await getShopCombinedPromoReportData()
+  expect(result.roomName).toBe("Room A")
+  expect(result.records).toHaveLength(2)
+  expect(result.records[0]).toMatchObject({ promoId: "promo-1", promoTitle: "会員限定特典", pointGrantType: null, rateLabel: "1/2 → 2/5" })
+  expect(result.records[1]).toMatchObject({ promoId: "promo-2", promoTitle: "バイイン特典", pointGrantType: "per_buyin", reward: 125 })
+  expect(mocks.contentFindMany).toHaveBeenCalledWith(expect.objectContaining({ where: {
+    kind: "promo", OR: [{ targetAllRooms: true }, { targetRoomIds: { has: "room-a" } }],
+    promoApplications: { some: { adminStatus: "approved" } },
+  } }))
+  expect(mocks.contentFindMany.mock.calls[0][0]).not.toHaveProperty("take")
+  for (const [query] of mocks.sessionFindMany.mock.calls) expect(query.where.roomId).toBe("room-a")
+  expect(mocks.ledgerGroupBy).not.toHaveBeenCalled()
+})
+
+test("統合レポートに対象特典がなければ空、取得失敗時は部分的な成功を返さない", async () => {
+  mocks.contentFindMany.mockResolvedValue([])
+  await expect(getShopCombinedPromoReportData()).resolves.toEqual({ roomName: "Room A", records: [] })
+  expect(mocks.sessionFindMany).not.toHaveBeenCalled()
+  mocks.contentFindMany.mockResolvedValue([promoRow])
+  mocks.contentFindUnique.mockRejectedValue(new Error("DB failure"))
+  await expect(getShopCombinedPromoReportData()).rejects.toThrow("DB failure")
+})
+
+test("休憩中だけのレートを表示せず、履歴不足を開始時のレートと誤表示しない", async () => {
+  mocks.contentFindFirst.mockResolvedValue(promoRow)
+  mocks.contentFindUnique.mockResolvedValue(promoRow)
+  mocks.sessionFindMany.mockResolvedValue([
+    sessionRecord({ events: [
+      { eventType: "start", occurredAt: new Date("2026-09-02T03:00:00Z"), rateLabel: "1/2" },
+      { eventType: "break", occurredAt: new Date("2026-09-02T04:00:00Z") },
+      { eventType: "transfer", occurredAt: new Date("2026-09-02T04:10:00Z"), rateLabel: "5/10" },
+      { eventType: "resume", occurredAt: new Date("2026-09-02T05:00:00Z"), rateLabel: "2/5" },
+      { eventType: "end", occurredAt: new Date("2026-09-02T06:00:00Z") },
+    ], totalPlayMinutes: 120 }),
+    sessionRecord({ id: "session-2", events: [], currentRateLabel: "10/20" }),
+    sessionRecord({ id: "session-3", events: [], currentRateLabel: null }),
+  ])
+  const result = await getShopPromoReportData("promo-1")
+  expect(result?.records.map((record) => record.rateLabel)).toEqual(["1/2 → 2/5", "10/20（最終記録）", "未記録"])
 })

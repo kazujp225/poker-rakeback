@@ -18,17 +18,31 @@ export interface ReportRecord {
   buyinCount: number;
   reward: number;
   roomName: string;
+  rateLabel?: string;
+  promoId?: string;
+  promoTitle?: string;
   note?: string;
 }
 
-// ユーザー提示のプレイヤー別集計（画像1）のモック
 interface PlayerSummary {
   name: string;
   hours: number;
   reward: number;
 }
 export const REWARD_PER_HOUR = 300;
-const spreadsheetCols = ["", "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L"];
+
+type ReportCell = {
+  text: string;
+  isHeader: boolean;
+  align?: string;
+  isMono?: boolean;
+  isBold?: boolean;
+  isGreen?: boolean;
+  isPink?: boolean;
+  isTotal?: boolean;
+  isClickable?: boolean;
+  isSubHeaderDate?: boolean;
+};
 
 /**
  * 会員限定特典の稼働レポート（標準テーブル・プロモ別シート・プレイヤー別シート・CSV）。
@@ -36,11 +50,11 @@ const spreadsheetCols = ["", "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "
  */
 export function PromoReportView({
   title,
-  pointGrantType,
   promoRecords,
   roomNames: knownRoomNames,
   backHref,
   showRoomFilter = true,
+  showPromoColumn = false,
   description = "プロモごとの稼働詳細と集計結果を表示します。",
 }: {
   title: string;
@@ -49,9 +63,11 @@ export function PromoReportView({
   roomNames: string[];
   backHref: string;
   showRoomFilter?: boolean;
+  showPromoColumn?: boolean;
   description?: string;
 }) {
   const [selectedRoomName, setSelectedRoomName] = useState<string>("all");
+  const [selectedPromoId, setSelectedPromoId] = useState<string>("all");
   const [selectedMonth, setSelectedMonth] = useState<string>("all");
   const [selectedDay, setSelectedDay] = useState<string>("all");
   // ダウンロード範囲（月単位）。"all" は端を指定しない。
@@ -78,19 +94,16 @@ export function PromoReportView({
     setActiveCell(null);
   };
 
-  const months = [...new Set(promoRecords.map((r) => r.month))].sort().reverse();
-  const monthRecords = selectedMonth === "all" ? promoRecords : promoRecords.filter((r) => r.month === selectedMonth);
+  const formatReward = (value: number) => `${value.toLocaleString()} pt`;
+  const promoOptions = [...new Map(promoRecords.map((record) => [record.promoId, record.promoTitle])).entries()];
+  const scopedRecords = promoRecords.filter((record) => (selectedPromoId === "all" || record.promoId === selectedPromoId) && (selectedRoomName === "all" || record.roomName === selectedRoomName));
+  const months = [...new Set(scopedRecords.map((r) => r.month))].sort().reverse();
+  const monthRecords = selectedMonth === "all" ? scopedRecords : scopedRecords.filter((r) => r.month === selectedMonth);
   // date は年を持たない（MM/DD）ので、日の選択は月を選んだ時だけ出す。
   const days = selectedMonth === "all" ? [] : [...new Set(monthRecords.map((r) => r.date))].sort();
   const records = selectedDay === "all" ? monthRecords : monthRecords.filter((r) => r.date === selectedDay);
-  const playerSummaries: PlayerSummary[] = Object.values(records.reduce<Record<string, PlayerSummary>>((acc, r) => {
-        const cur = acc[r.name] ?? { name: r.name, hours: 0, reward: 0 };
-        acc[r.name] = { name: r.name, hours: cur.hours + r.playTime, reward: cur.reward + r.reward };
-        return acc;
-      }, {})).sort((a, b) => b.hours - a.hours);
   const handleDownload = () => {
-    const rows = promoRecords
-      .filter((r) => selectedRoomName === "all" || r.roomName === selectedRoomName)
+    const rows = scopedRecords
       .filter((r) => (downloadFrom === "all" || r.month >= downloadFrom) && (downloadTo === "all" || r.month <= downloadTo))
       .slice()
       .sort((a, b) => a.month.localeCompare(b.month) || a.date.localeCompare(b.date) || a.startTime.localeCompare(b.startTime));
@@ -100,11 +113,12 @@ export function PromoReportView({
     }
     const escape = (v: string | number) => {
       const t = String(v);
-      return /[",\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
+      const safe = typeof v === "string" && /^[=+\-@\t\r]/.test(t) ? `'${t}` : t;
+      return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
     };
     const lines = [
-      ["年月", "日付", "名前", "開始時間", "終了時間", "プレイ時間(切捨て)", "報酬", "店舗", "備考", "承認済みバイイン数"],
-      ...rows.map((r) => [r.month, r.date, r.name, r.startTime, r.endTime, Math.floor(r.playTime), r.reward, r.roomName, r.note ?? "", r.buyinCount]),
+      ["年月", "日付", "名前", "開始時間", "終了時間", "プレイ時間(切捨て)", "報酬", "店舗", "備考", "承認済みバイイン数", "レート", "報酬単位", ...(showPromoColumn ? ["特典"] : [])],
+      ...rows.map((r) => [r.month, r.date, r.name, r.startTime, r.endTime, Math.floor(r.playTime), r.reward, r.roomName, r.note ?? "", r.buyinCount, r.rateLabel ?? "未記録", "pt", ...(showPromoColumn ? [r.promoTitle ?? ""] : [])]),
     ].map((row) => row.map(escape).join(","));
     // Excel で文字化けしないよう BOM を付ける。
     const blob = new Blob(["\uFEFF" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
@@ -130,171 +144,89 @@ export function PromoReportView({
     : records.filter((r: ReportRecord) => r.roomName === selectedRoomName)
   ).slice().sort((a: ReportRecord, b: ReportRecord) => {
     if (sortBy === "room") {
-      return a.roomName.localeCompare(b.roomName, "ja") || a.date.localeCompare(b.date);
+      return a.roomName.localeCompare(b.roomName, "ja") || a.month.localeCompare(b.month) || a.date.localeCompare(b.date);
     }
     if (sortBy === "name") {
-      return a.name.localeCompare(b.name, "ja") || a.date.localeCompare(b.date);
+      return a.name.localeCompare(b.name, "ja") || a.month.localeCompare(b.month) || a.date.localeCompare(b.date);
     }
     if (sortBy === "playTime") {
       return b.playTime - a.playTime;
     }
-    return a.date.localeCompare(b.date);
+    return a.month.localeCompare(b.month) || a.date.localeCompare(b.date) || a.startTime.localeCompare(b.startTime);
   });
 
-  // プレイヤー別の集計処理
-  const playerStatsMap: Record<string, { totalPlayTime: number; totalReward: number }> = {};
-  filteredRecords.forEach((r) => {
-    if (!playerStatsMap[r.name]) {
-      playerStatsMap[r.name] = { totalPlayTime: 0, totalReward: 0 };
-    }
-    playerStatsMap[r.name].totalPlayTime += r.playTime;
-    playerStatsMap[r.name].totalReward += r.reward;
-  });
+  // 集計は表示中の行と同じ範囲を使う。報酬の計算値は呼び出し側の値を保持する。
+  const playerSummaryMap = new Map<string, PlayerSummary>();
+  for (const record of filteredRecords) {
+    const summary = playerSummaryMap.get(record.name) ?? { name: record.name, hours: 0, reward: 0 };
+    summary.hours += record.playTime;
+    summary.reward += record.reward;
+    playerSummaryMap.set(record.name, summary);
+  }
+  const playerSummaries = [...playerSummaryMap.values()].sort((a, b) => b.hours - a.hours);
+  const totalHours = playerSummaries.reduce((sum, player) => sum + player.hours, 0);
+  const totalReward = playerSummaries.reduce((sum, player) => sum + player.reward, 0);
+  const playerDetails = filteredRecords.filter((record) => record.name === selectedPlayerForDetail);
+  const displayDate = (record: ReportRecord) => showPromoColumn ? `${record.month.slice(0, 4)}/${record.date}` : record.date;
+  const latestRecord = [...filteredRecords].sort((a, b) => b.month.localeCompare(a.month) || b.date.localeCompare(a.date))[0];
+  const latestRecordDate = latestRecord ? displayDate(latestRecord) : "";
+  const hoursLabel = showPromoColumn ? "延べ稼働時間" : "プレイ時間";
+  const detailHeaders = ["日付", ...(showPromoColumn ? ["特典"] : []), "名前", "開始時間", "終了時間", "レート", `${hoursLabel}(h)`, "報酬", "店舗・備考", "承認済みバイイン数"];
+  const summaryHeaders = ["日付", "名前", `${hoursLabel}(h)`, "合計報酬(pt)"];
+  const playerHeaders = ["名前", `${hoursLabel}(h)`, "合計報酬(pt)"];
+  const spreadsheetCols = Array.from({ length: detailHeaders.length + summaryHeaders.length + 1 }, (_, index) => index === 0 ? "" : String.fromCharCode(64 + index));
+  const playerSheetCols = spreadsheetCols.slice(1, (selectedPlayerForDetail ? detailHeaders.length : playerHeaders.length) + 1);
+  const detailWidths = ["w-28", ...(showPromoColumn ? ["w-72"] : []), "w-40", "w-24", "w-24", "w-48", "w-32", "w-36", "w-64", "w-32"];
 
-  const playerStats = Object.entries(playerStatsMap).map(([name, stats]) => ({
-    name,
-    ...stats,
-  })).sort((a, b) => b.totalPlayTime - a.totalPlayTime);
-
-  // プレイヤー別集計サブヘッダーの日付欄: レポート対象データの最終日を表示する（固定値は使わない）。
-  // filteredRecordsはsortBy(room/name/playTime)で並ぶため、配列の末尾ではなく実際の最大日付を求める。
-  const latestRecordDate = filteredRecords.reduce((max, r) => (r.date > max ? r.date : max), "");
-
-  // ─── スプレッドシート：プロモ別レポートのセル内容生成 ───
-  const getPromoCellContent = (rowNum: number, colChar: string) => {
-    if (["A", "B", "C", "D", "E", "F", "G", "H"].includes(colChar)) {
-      if (rowNum === 1) {
-        const headers: Record<string, string> = {
-          A: "日付", B: "名前", C: "開始時間", D: "終了時間", E: "プレイ時間(切捨て)", F: "報酬", G: "備考欄", H: "承認済みバイイン数"
-        };
-        return { text: headers[colChar], isHeader: true };
-      }
-
-      const record = filteredRecords[rowNum - 2];
-      if (!record) return { text: "", isHeader: false };
-
-      const rewardValue = record.reward;
-
-      switch (colChar) {
-        case "A": return { text: record.date, isHeader: false, align: "left", isMono: true };
-        case "B": return { text: record.name, isHeader: false, align: "left", isBold: true };
-        case "C": return { text: record.startTime, isHeader: false, align: "center", isMono: true };
-        case "D": return { text: record.endTime, isHeader: false, align: "center", isMono: true };
-        case "E": return { text: record.playTime.toFixed(2), isHeader: false, align: "right", isMono: true };
-        case "F": return { text: rewardValue.toLocaleString(), isHeader: false, align: "right", isMono: true, isGreen: rewardValue > 0 };
-        case "H": return { text: String(record.buyinCount), isHeader: false, align: "right", isMono: true };
-        case "G": return { text: record.roomName, isHeader: false, align: "left", color: "text-[color:var(--ink-3)]" };
-        default: return { text: "", isHeader: false };
-      }
-    }
-
-    if (["I", "J", "K", "L"].includes(colChar)) {
-      if (rowNum === 1) return { text: "", isHeader: false };
-      if (rowNum === 2) {
-        if (colChar === "I") return { text: latestRecordDate, isHeader: false, isSubHeaderDate: true };
-        return { text: "", isHeader: false };
-      }
-      if (rowNum === 3) {
-        const headers: Record<string, string> = {
-          I: "日付", J: "名前", K: "sum プレイ時間", L: "sum 報酬"
-        };
-        return { text: headers[colChar], isHeader: true };
-      }
-
-      const statIndex = rowNum - 4;
-      const stat = playerStats[statIndex];
-      if (!stat) return { text: "", isHeader: false };
-
-      switch (colChar) {
-        case "I": return { text: latestRecordDate.replace("/", "-"), isHeader: false, align: "left", isMono: true };
-        case "J": return { text: stat.name, isHeader: false, align: "left", isBold: true };
-        case "K": return { text: stat.totalPlayTime.toFixed(0), isHeader: false, align: "right", isMono: true };
-        case "L": return { text: stat.totalReward > 0 ? stat.totalReward.toLocaleString() : "", isHeader: false, align: "right", isMono: true, isPink: true };
-        default: return { text: "", isHeader: false };
-      }
-    }
-    return { text: "", isHeader: false };
+  const recordCell = (record: ReportRecord | undefined, index: number): ReportCell => {
+    if (!record) return { text: "", isHeader: false };
+    const cells: ReportCell[] = [
+      { text: displayDate(record), isHeader: false, isMono: true },
+      ...(showPromoColumn ? [{ text: record.promoTitle ?? "", isHeader: false }] : []),
+      { text: record.name, isHeader: false, isBold: true },
+      { text: record.startTime, isHeader: false, align: "center", isMono: true },
+      { text: record.endTime, isHeader: false, align: "center", isMono: true },
+      { text: record.rateLabel ?? "未記録", isHeader: false },
+      { text: record.playTime.toFixed(2), isHeader: false, align: "right", isMono: true },
+      { text: formatReward(record.reward), isHeader: false, align: "right", isMono: true, isGreen: record.reward > 0 },
+      { text: [record.roomName, record.note].filter(Boolean).join(" / "), isHeader: false },
+      { text: String(record.buyinCount), isHeader: false, align: "right", isMono: true },
+    ];
+    return cells[index] ?? { text: "", isHeader: false };
   };
 
-  // スプレッドシート全体の行数決定
-  const spreadsheetRowCount = Math.max(filteredRecords.length + 2, playerStats.length + 5, 25);
+  const getPromoCellContent = (rowNum: number, colChar: string): ReportCell => {
+    const column = colChar.charCodeAt(0) - 65;
+    if (column < detailHeaders.length) {
+      if (rowNum === 1) return { text: detailHeaders[column], isHeader: true };
+      return recordCell(filteredRecords[rowNum - 2], column);
+    }
+    const summaryColumn = column - detailHeaders.length;
+    if (rowNum === 2 && summaryColumn === 0) return { text: latestRecordDate, isHeader: false, isSubHeaderDate: true };
+    if (rowNum === 3) return { text: summaryHeaders[summaryColumn], isHeader: true };
+    const summary = rowNum >= 4 ? playerSummaries[rowNum - 4] : undefined;
+    if (!summary) return { text: "", isHeader: false };
+    if (summaryColumn === 0) return { text: latestRecordDate, isHeader: false, isMono: true };
+    if (summaryColumn === 1) return { text: summary.name, isHeader: false, isBold: true };
+    if (summaryColumn === 2) return { text: summary.hours.toFixed(2), isHeader: false, align: "right", isMono: true };
+    return { text: formatReward(summary.reward), isHeader: false, align: "right", isMono: true, isPink: true };
+  };
 
-  // ─── スプレッドシート：プレイヤー別集計＆個人詳細のセル内容生成 ───
-  const getPlayerCellContent = (rowNum: number, colChar: string) => {
-    // 1. 個人の詳細履歴を表示中
+  const spreadsheetRowCount = Math.max(filteredRecords.length + 2, playerSummaries.length + 5, 25);
+
+  const getPlayerCellContent = (rowNum: number, colChar: string): ReportCell => {
+    const column = colChar.charCodeAt(0) - 65;
     if (selectedPlayerForDetail) {
-      const details = records.filter(r => r.name === selectedPlayerForDetail);
-      if (["A", "B", "C", "D", "E", "F", "G", "H"].includes(colChar)) {
-        if (rowNum === 1) {
-          const headers: Record<string, string> = {
-            A: "日付", B: "名前", C: "開始時間", D: "終了時間", E: "プレイ時間(切捨て)", F: "報酬", G: "備考欄", H: "承認済みバイイン数"
-          };
-          return { text: headers[colChar], isHeader: true };
-        }
-
-        const record = details[rowNum - 2];
-        if (!record) return { text: "", isHeader: false };
-
-        const rewardValue = record.reward;
-
-        switch (colChar) {
-          case "A": return { text: record.date, isHeader: false, align: "left", isMono: true };
-          case "B": return { text: record.name, isHeader: false, align: "left", isBold: true };
-          case "C": return { text: record.startTime, isHeader: false, align: "center", isMono: true };
-          case "D": return { text: record.endTime, isHeader: false, align: "center", isMono: true };
-          case "E": return { text: record.playTime.toFixed(2), isHeader: false, align: "right", isMono: true };
-          case "F": return { text: rewardValue.toLocaleString(), isHeader: false, align: "right", isMono: true, isGreen: rewardValue > 0 };
-          case "H": return { text: String(record.buyinCount), isHeader: false, align: "right", isMono: true };
-          case "G": return { text: record.note || record.roomName, isHeader: false, align: "left", color: "text-[color:var(--ink-3)]" };
-          default: return { text: "", isHeader: false };
-        }
-      }
-      return { text: "", isHeader: false };
+      if (rowNum === 1) return { text: detailHeaders[column], isHeader: true };
+      return recordCell(playerDetails[rowNum - 2], column);
     }
-
-    // 2. プレイヤー一覧を集計表示中
-    if (["A", "B", "C"].includes(colChar)) {
-      if (rowNum === 1) {
-        const headers: Record<string, string> = {
-          A: "名前",
-          B: "プレイ時間(切捨",
-          C: "rakeback"
-        };
-        return { text: headers[colChar], isHeader: true };
-      }
-
-      // 「総計」行の判定
-      const isTotalRow = rowNum === playerSummaries.length + 2;
-      if (isTotalRow) {
-        const totalHours = playerSummaries.reduce((sum, p) => sum + p.hours, 0);
-        const totalRakeback = playerSummaries.reduce((sum, p) => sum + p.reward, 0);
-        switch (colChar) {
-          case "A": return { text: "総計", isHeader: false, isBold: true, isTotal: true };
-          case "B": return { text: totalHours.toFixed(2), isHeader: false, align: "right", isMono: true, isBold: true, isTotal: true };
-          case "C": return { text: totalRakeback.toLocaleString(), isHeader: false, align: "right", isMono: true, isBold: true, isTotal: true };
-          default: return { text: "", isHeader: false };
-        }
-      }
-
-      const pSummary = playerSummaries[rowNum - 2];
-      if (!pSummary) return { text: "", isHeader: false };
-
-      switch (colChar) {
-        case "A": return {
-          text: pSummary.name,
-          isHeader: false,
-          align: "left",
-          isBold: pSummary.name !== "",
-          isClickable: pSummary.name !== "",
-          color: pSummary.name !== "" ? "text-[color:var(--info-ink)]" : "text-[color:var(--ink-1)]"
-        };
-        case "B": return { text: pSummary.hours.toFixed(2), isHeader: false, align: "right", isMono: true };
-        case "C": return { text: pSummary.reward.toLocaleString(), isHeader: false, align: "right", isMono: true, isGreen: pSummary.reward > 0 };
-        default: return { text: "", isHeader: false };
-      }
-    }
-
-    return { text: "", isHeader: false };
+    if (rowNum === 1) return { text: playerHeaders[column], isHeader: true };
+    const isTotal = rowNum === playerSummaries.length + 2;
+    const summary = isTotal ? { name: "総計", hours: totalHours, reward: totalReward } : playerSummaries[rowNum - 2];
+    if (!summary) return { text: "", isHeader: false };
+    if (column === 0) return { text: summary.name, isHeader: false, isBold: true, isClickable: !isTotal && Boolean(summary.name), isTotal };
+    if (column === 1) return { text: summary.hours.toFixed(2), isHeader: false, align: "right", isMono: true, isTotal };
+    return { text: formatReward(summary.reward), isHeader: false, align: "right", isMono: true, isGreen: summary.reward > 0, isTotal };
   };
 
   return (
@@ -327,7 +259,7 @@ export function PromoReportView({
                   : "text-[color:var(--ink-3)] hover:text-[color:var(--ink-1)]"
               }`}
             >
-              プロモ別シート
+              {showPromoColumn ? "全特典シート" : "プロモ別シート"}
             </button>
             <button
               aria-pressed={viewMode === "spreadsheet-players"}
@@ -348,6 +280,22 @@ export function PromoReportView({
       </div>
 
       <div className="mb-6 flex flex-wrap items-center gap-4">
+        {showPromoColumn && (
+          <div className="w-full sm:w-80">
+            <label htmlFor="report-promo" className="mb-1 block text-[11px] font-bold text-[color:var(--ink-3)]">特典</label>
+            <Select id="report-promo" value={selectedPromoId} onChange={(event) => {
+              setSelectedPromoId(event.target.value);
+              setSelectedMonth("all");
+              setSelectedDay("all");
+              setDownloadFrom("all");
+              setDownloadTo("all");
+              handlePlayerDetailClose();
+            }}>
+              <option value="all">全特典</option>
+              {promoOptions.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+            </Select>
+          </div>
+        )}
         {showRoomFilter && (
         <div className="w-full sm:w-64">
           <label htmlFor="report-room" className="block text-[11px] font-bold text-[color:var(--ink-3)] mb-1 uppercase tracking-wider">
@@ -356,7 +304,14 @@ export function PromoReportView({
           <Select
             id="report-room"
             value={selectedRoomName}
-            onChange={(e) => setSelectedRoomName(e.target.value)}
+            onChange={(e) => {
+              setSelectedRoomName(e.target.value);
+              setSelectedMonth("all");
+              setSelectedDay("all");
+              setDownloadFrom("all");
+              setDownloadTo("all");
+              handlePlayerDetailClose();
+            }}
           >
             <option value="all">全店舗表示</option>
             {roomNames.map((name) => (
@@ -451,6 +406,8 @@ export function PromoReportView({
         </div>
       </div>
 
+      {showPromoColumn && <p className="mb-4 text-[12px] text-[color:var(--ink-3)]">延べ稼働時間は、特典ごとの稼働時間の合計です。</p>}
+      {filteredRecords.length === 0 && viewMode !== "standard" && <p role="status" className="mb-4 text-[13px] text-[color:var(--ink-3)]">該当する稼働データはありません</p>}
       {viewMode === "standard" ? (
         /* 通常テーブル表示 */
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -463,13 +420,15 @@ export function PromoReportView({
               </span>
             </h3>
             <div className="overflow-x-auto">
-              <DataTable>
+              <DataTable paginated>
                 <THead>
                   <TR>
                     <TH className="w-16">日付</TH>
+                    {showPromoColumn && <TH>特典</TH>}
                     <TH>名前</TH>
                     <TH className="w-20 text-center">開始時間</TH>
                     <TH className="w-20 text-center">終了時間</TH>
+                    <TH>レート</TH>
                     <TH className="w-24 text-right">プレイ時間</TH>
                     <TH className="w-24 text-right">報酬</TH>
                     <TH>店舗・備考</TH>
@@ -478,17 +437,19 @@ export function PromoReportView({
                 </THead>
                 <TBody>
                   {filteredRecords.length === 0 ? (
-                    <EmptyRow colSpan={8}>該当する稼働データはありません</EmptyRow>
+                    <EmptyRow colSpan={showPromoColumn ? 10 : 9}>該当する稼働データはありません</EmptyRow>
                   ) : (
                     filteredRecords.map((r, i) => (
                       <TR key={i} className={r.note === "注目" ? "bg-[#ff007f]/5" : ""}>
-                        <TD className="font-mono text-[12px]">{r.date}</TD>
+                        <TD className="font-mono text-[12px]">{displayDate(r)}</TD>
+                        {showPromoColumn && <TD className="text-[12px]">{r.promoTitle}</TD>}
                         <TD className="font-bold text-[13px]">{r.name}</TD>
                         <TD className="text-center font-mono text-[12px]">{r.startTime}</TD>
                         <TD className="text-center font-mono text-[12px]">{r.endTime}</TD>
+                        <TD className="text-[12px]">{r.rateLabel ?? "未記録"}</TD>
                         <TD className="text-right font-mono text-[13px]">{r.playTime.toFixed(2)}h</TD>
                         <TD className="text-right font-bold text-[13px] text-[color:var(--pink-ink)]">
-                          {pointGrantType === "per_buyin" ? `${r.reward.toLocaleString()} pt` : `¥${r.reward.toLocaleString()}`}
+                          {formatReward(r.reward)}
                         </TD>
                         <TD className="text-[11px] text-[color:var(--ink-3)]">
                           <div className="flex items-center gap-1.5">
@@ -514,25 +475,23 @@ export function PromoReportView({
             <h3 className="text-[13px] font-bold text-[color:var(--ink-1)] border-l-2 border-[#ff007f] pl-2">
               プレイヤー別集計
             </h3>
-            <DataTable>
+            <DataTable paginated>
               <THead>
                 <TR>
                   <TH>プレイヤー名</TH>
-                  <TH className="w-20 text-right">合計時間</TH>
-                  <TH className="w-24 text-right">合計報酬</TH>
+                  <TH className="w-20 text-right">{showPromoColumn ? "延べ稼働時間" : "合計時間"}</TH>
+                  <TH className="w-24 text-right">合計報酬(pt)</TH>
                 </TR>
               </THead>
               <TBody>
-                {playerStats.length === 0 ? (
+                {playerSummaries.length === 0 ? (
                   <EmptyRow colSpan={3}>データなし</EmptyRow>
                 ) : (
-                  playerStats.map((stat, i) => (
+                  playerSummaries.map((stat, i) => (
                     <TR key={i}>
                       <TD className="font-bold text-[13px]">{stat.name}</TD>
-                      <TD className="text-right font-mono text-[13px]">{stat.totalPlayTime.toFixed(2)}h</TD>
-                      <TD className="text-right font-black text-[13px] text-[color:var(--pink-ink)]">
-                        {pointGrantType === "per_buyin" ? `${stat.totalReward.toLocaleString()} pt` : `¥${stat.totalReward.toLocaleString()}`}
-                      </TD>
+                      <TD className="text-right font-mono text-[13px]">{stat.hours.toFixed(2)}h</TD>
+                      <TD className="text-right font-black text-[13px] text-[color:var(--pink-ink)]">{formatReward(stat.reward)}</TD>
                     </TR>
                   ))
                 )}
@@ -547,18 +506,8 @@ export function PromoReportView({
             <table className="border-collapse bg-[color:var(--surface-1)] text-[color:var(--ink-1)] font-sans text-[12px] table-fixed w-full min-w-[1200px]">
               <colgroup>
                 <col className="w-10" />
-                <col className="w-24" />
-                <col className="w-40" />
-                <col className="w-24" />
-                <col className="w-24" />
-                <col className="w-32" />
-                <col className="w-24" />
-                <col className="w-48" />
-                <col className="w-32" />
-                <col className="w-24" />
-                <col className="w-40" />
-                <col className="w-32" />
-                <col className="w-28" />
+                {detailWidths.map((width, index) => <col key={`detail-${index}`} className={width} />)}
+                {summaryHeaders.map((header) => <col key={header} className="w-40" />)}
               </colgroup>
               <thead>
                 <tr className="bg-[color:var(--tone-info-bg)] h-6 text-center select-none text-[color:var(--ink-3)] font-normal">
@@ -602,7 +551,7 @@ export function PromoReportView({
                             className={cellClasses}
                             onClick={() => setActiveCell({ row: rowNum, col: cellColIndex })}
                           >
-                            <span className="truncate block">{cell.text}</span>
+                            <span className="block break-words" title={cell.text}>{cell.text}</span>
                             {isActive && <div className="absolute w-1.5 h-1.5 bg-[#ff007f] -right-[3.5px] -bottom-[3.5px] border border-white cursor-crosshair z-20" />}
                           </td>
                         );
@@ -634,19 +583,12 @@ export function PromoReportView({
               <table className="border-collapse bg-[color:var(--surface-1)] text-[color:var(--ink-1)] font-sans text-[12px] table-fixed w-full min-w-[900px]">
                 <colgroup>
                   <col className="w-10" />
-                  <col className="w-32" />
-                  <col className="w-48" />
-                  <col className="w-48" />
-                  <col className="w-48" />
-                  <col className="w-48" />
-                  <col className="w-48" />
-                  <col className="w-64" />
-                  {selectedPlayerForDetail && <col className="w-32" />}
+                  {(selectedPlayerForDetail ? detailWidths : playerHeaders.map(() => "w-48")).map((width, index) => <col key={index} className={width} />)}
                 </colgroup>
                 <thead>
                   <tr className="bg-[color:var(--tone-info-bg)] h-6 text-center select-none text-[color:var(--ink-3)] font-normal">
                     <th className="border border-[color:var(--line-strong)] bg-[color:var(--tone-info-bg)]"></th>
-                    {spreadsheetCols.slice(1, selectedPlayerForDetail ? 9 : 4).map((col, idx) => (
+                    {playerSheetCols.map((col, idx) => (
                       <th key={idx} className="border border-[color:var(--line-strong)] font-normal text-[11px]">{col}</th>
                     ))}
                   </tr>
@@ -654,14 +596,14 @@ export function PromoReportView({
                 <tbody>
                   {Array.from({
                     length: selectedPlayerForDetail
-                      ? Math.max(records.filter(r => r.name === selectedPlayerForDetail).length + 3, 25)
+                      ? Math.max(playerDetails.length + 3, 25)
                       : Math.max(playerSummaries.length + 5, 25)
                   }).map((_, rIdx) => {
                     const rowNum = rIdx + 1;
                     return (
                       <tr key={rIdx} className="h-7 hover:bg-[#182130]/60 transition-colors">
                         <td className="border border-[color:var(--line-strong)] bg-[color:var(--tone-info-bg)] text-center select-none text-[color:var(--ink-3)] text-[11px] font-normal font-mono">{rowNum}</td>
-                        {spreadsheetCols.slice(1, selectedPlayerForDetail ? 9 : 4).map((colChar, cIdx) => {
+                        {playerSheetCols.map((colChar, cIdx) => {
                           const cellColIndex = cIdx + 1;
                           const cell = getPlayerCellContent(rowNum, colChar);
                           const isActive = activeCell?.row === rowNum && activeCell?.col === cellColIndex;
@@ -703,7 +645,7 @@ export function PromoReportView({
                                   {cell.text}
                                 </button>
                               ) : (
-                                <span className="truncate block">{cell.text}</span>
+                                <span className="block break-words" title={cell.text}>{cell.text}</span>
                               )}
                               {isActive && <div className="absolute w-1.5 h-1.5 bg-[#ff007f] -right-[3.5px] -bottom-[3.5px] border border-white cursor-crosshair z-20" />}
                             </td>

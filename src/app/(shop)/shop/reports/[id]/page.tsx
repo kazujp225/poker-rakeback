@@ -55,6 +55,7 @@ export default function ShopPromoReportPage({ params }: { params: Promise<{ id: 
     // 管理者のレポートと同じ計算。時限式は承認時の台帳ポイント、従来型はプレイ時間（切り捨て）× 300。
     reward: report.promo.pointGrantType === "per_buyin" ? r.reward : Math.floor(r.playTime) * REWARD_PER_HOUR,
     roomName: r.roomName,
+    rateLabel: r.rateLabel,
     note: r.note || undefined,
   }));
 

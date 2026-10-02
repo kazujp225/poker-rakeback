@@ -1,66 +1,60 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import { PageContainer, PageHeader } from "@/components/ui/page";
 import { Card } from "@/components/ui/card";
-import { StatusTag } from "@/components/ui/status-tag";
-import { toast } from "@/components/ui/toaster";
-import { getShopPromoReports, type ShopPromoReportSummary } from "@/lib/actions/content";
+import { Button } from "@/components/ui/button";
+import { getShopCombinedPromoReportData, type ShopCombinedPromoReportResponse } from "@/lib/actions/content";
+import { PromoReportView, REWARD_PER_HOUR, type ReportRecord } from "@/components/reports/promo-report-view";
 
-const STATUS_LABEL: Record<string, { label: string; tone: "success" | "neutral" | "warning" }> = {
-  active: { label: "公開中", tone: "success" },
-  draft: { label: "下書き", tone: "warning" },
-  archived: { label: "終了", tone: "neutral" },
-};
-
-/** 店舗スタッフ用：自店舗が対象の会員限定特典ごとに、稼働レポート（スプレッドシート）を開く一覧。 */
+/** 自店舗の全特典を1つの稼働レポートで表示する。 */
 export default function ShopReportsPage() {
-  const [promos, setPromos] = useState<ShopPromoReportSummary[]>([]);
+  const [report, setReport] = useState<ShopCombinedPromoReportResponse | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [retryCount, setRetryCount] = useState(0);
 
   useEffect(() => {
-    getShopPromoReports()
-      .then(setPromos)
-      .catch((error: unknown) =>
-        toast(error instanceof Error ? error.message : "レポートの一覧を読み込めませんでした", "danger"),
-      )
-      .finally(() => setLoading(false));
-  }, []);
+    let cancelled = false;
+    setLoading(true);
+    setLoadError(false);
+    getShopCombinedPromoReportData()
+      .then((data) => { if (!cancelled) setReport(data); })
+      .catch(() => { if (!cancelled) setLoadError(true); })
+      .finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
+  }, [retryCount]);
+
+  if (loading || loadError || !report) {
+    return (
+      <PageContainer>
+        <PageHeader title="稼働レポート" description="自店舗の全特典の稼働をまとめて確認できます。" />
+        <Card className="space-y-3 py-10 text-center text-[13px] text-[color:var(--ink-3)]">
+          {loading ? "読み込み中..." : <>
+            <p role="alert">稼働レポートを読み込めませんでした。</p>
+            <Button variant="secondary" onClick={() => setRetryCount((count) => count + 1)}>再試行</Button>
+          </>}
+        </Card>
+      </PageContainer>
+    );
+  }
+
+  const records: ReportRecord[] = report.records.map((record) => ({
+    ...record,
+    reward: record.pointGrantType === "per_buyin" ? record.reward : Math.floor(record.playTime) * REWARD_PER_HOUR,
+    note: record.note || undefined,
+  }));
 
   return (
-    <PageContainer>
-      <PageHeader
-        title="稼働レポート"
-        description="会員限定特典ごとに、自店舗での稼働をスプレッドシート形式で確認・CSVダウンロードできます"
-      />
-      {loading ? (
-        <Card className="py-10 text-center text-[13px] text-[color:var(--ink-3)]">読み込み中...</Card>
-      ) : promos.length === 0 ? (
-        <Card className="py-10 text-center text-[13px] text-[color:var(--ink-3)]">
-          自店舗が対象の会員限定特典で、承認済みの申込はまだありません
-        </Card>
-      ) : (
-        <div className="grid gap-3 md:grid-cols-2">
-          {promos.map((promo) => {
-            const status = STATUS_LABEL[promo.status] ?? STATUS_LABEL.archived;
-            return (
-              <Link key={promo.id} href={`/shop/reports/${promo.id}`} className="block">
-                <Card className="h-full transition-colors hover:border-[color:var(--accent)]">
-                  <div className="mb-2 flex flex-wrap items-center gap-2">
-                    <StatusTag tone={status.tone}>{status.label}</StatusTag>
-                    <span className="text-[11px] text-[color:var(--ink-4)]">
-                      {`承認済みの申込 ${promo.approvedApplications}件`}
-                    </span>
-                  </div>
-                  <h2 className="break-words text-[15px] font-bold text-[color:var(--ink-1)]">{promo.title}</h2>
-                  <p className="mt-2 text-[12px] font-bold text-[color:var(--accent-ink)]">レポートを開く →</p>
-                </Card>
-              </Link>
-            );
-          })}
-        </div>
-      )}
-    </PageContainer>
+    <PromoReportView
+      title="全特典"
+      pointGrantType={null}
+      promoRecords={records}
+      roomNames={report.roomName ? [report.roomName] : []}
+      backHref="/shop/more"
+      showRoomFilter={false}
+      showPromoColumn
+      description={`${report.roomName || "自店舗"}の全特典の稼働をまとめて表示します。同じ稼働が複数の特典に該当する場合は、特典ごとに表示します。`}
+    />
   );
 }
