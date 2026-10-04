@@ -20,6 +20,7 @@ import { BrandLogo } from "@/components/brand-logo";
 import type { PlayerPlayTimeSummary, PlayTimePromoSummary } from "@/lib/sessions/play-time-summary";
 import { LineContactCta } from "@/components/line-contact-cta";
 import { LoadErrorBanner } from "@/components/ui/load-error-banner";
+import { PromoRichText } from "@/components/promotions/promo-rich-text";
 
 type MetaRow = { label: string; value: string };
 type PromotionApplicationStatus = "pending" | "approved" | null;
@@ -79,15 +80,6 @@ function stripBodyMeta(body: string | undefined): string {
     .replace(/【PERIOD】[^\n]+\n?/g, "")
     .replace(/【ROOMS】[^\n]+\n?/g, "")
     .trim();
-}
-
-/** 説明文を改行と文末（。！？）で区切った行に分ける。空行は捨てる。 */
-function splitSummaryLines(summary: string): string[] {
-  return summary
-    .split(/\r?\n/)
-    .flatMap((line) => line.split(/(?<=[。！？])/))
-    .map((line) => line.trim())
-    .filter(Boolean);
 }
 
 function promotionVenue(item: Promotion): string {
@@ -455,14 +447,9 @@ export default function PromotionDetailPage({
             {item.title}
           </h1>
           {item.summary && (
-            // 長い説明が1つの塊にならないよう、改行と文（。）ごとに行を分け、1行の長さも抑える。
-            <div
-              className="overflow-wrap-anywhere mt-4 max-w-[46em] space-y-1.5 text-[15px] leading-[1.85]"
-              style={{ color: item.kind === "ad" ? TEXT_SECONDARY : fg, opacity: item.kind === "ad" ? 1 : 0.85 }}
-            >
-              {splitSummaryLines(item.summary).map((line, index) => (
-                <p key={index}>{line}</p>
-              ))}
+            // 長い説明が1つの塊にならないよう、見出し・箇条書き・文ごとに分け、1行の長さも抑える。
+            <div className="mt-4" style={{ opacity: item.kind === "ad" ? 1 : 0.9 }}>
+              <PromoRichText text={item.summary} size="lead" color={item.kind === "ad" ? TEXT_SECONDARY : fg} />
             </div>
           )}
           {item.kind === "promo" && (
@@ -620,13 +607,8 @@ export default function PromotionDetailPage({
             >
               ABOUT
             </h3>
-            <p
-              // 管理画面で入れた改行をそのまま出す。PC では1行が長くなりすぎないよう幅を抑える。
-              className={`overflow-wrap-anywhere max-w-[46em] ${item.kind === "ad" ? "text-[16px] leading-[1.9]" : "text-[14px] leading-[1.9]"}`}
-              style={{ whiteSpace: "pre-wrap", color: fg }}
-            >
-              {stripBodyMeta(item.body)}
-            </p>
+            {/* 管理画面で入れた改行・見出し・箇条書きを、PC でも携帯でも読みやすい形に整えて出す。 */}
+            <PromoRichText text={stripBodyMeta(item.body)} size={item.kind === "ad" ? "lead" : "body"} color={fg} />
           </section>
         )}
 

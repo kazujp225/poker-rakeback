@@ -87,7 +87,8 @@ export function compileTranslator(locale: Locale, generated: TranslationMap, tru
     return undefined;
   };
 
-  return (value: string): string => {
+  // content: 特典の説明など、管理画面で書かれた本文（data-i18n-content の中）。
+  return (value: string, options: { content?: boolean } = {}): string => {
     const leading = value.match(/^\s*/)?.[0] ?? "";
     const trailing = value.match(/\s*$/)?.[0] ?? "";
     const core = value.slice(leading.length, value.length - trailing.length || undefined);
@@ -113,7 +114,7 @@ export function compileTranslator(locale: Locale, generated: TranslationMap, tru
 
     // {value} 入りの訳は1行の UI 文言向け。改行を含む本文（特典の説明など）に当てると、
     // 空白を潰した形で照合するため改行が消え、本文の一部も UI の訳に置き換わってしまうので当てない。
-    const translatedPattern = /\n/.test(core) ? undefined : patternTranslation(lookupCore);
+    const translatedPattern = options.content || /\n/.test(core) ? undefined : patternTranslation(lookupCore);
     if (translatedPattern !== undefined) {
       // 訳しても原文と同じ（ja 表示など）なら原文を返し、改行や空白を保つ。
       if (normalizeLookupValue(translatedPattern) === lookupCore) return translatedValue(locale, value, true);
@@ -182,7 +183,7 @@ export function GlobalI18nBridge({ locale, trustedValues, children }: { locale: 
           source = current;
           textSources.current.set(node, source);
         }
-        const next = translate(source);
+        const next = translate(source, { content: Boolean(node.parentElement?.closest("[data-i18n-content]")) });
         textApplied.current.set(node, next);
         if (current !== next) node.data = next;
       };

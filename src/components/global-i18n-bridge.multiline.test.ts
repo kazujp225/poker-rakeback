@@ -20,3 +20,9 @@ test.each(["ja", "en", "zh", "hk", "ko"] as const)("改行を含む特典の説�
 test("1行の UI 文言は今までどおり {value} 入りの訳で訳す", () => {
   expect(compileTranslator("en", {})("1,500ptで申請する")).toBe("Request for 1,500pt")
 })
+
+test("特典の説明（data-i18n-content の中）は1行でも {value} 入りの UI 訳を当てない", () => {
+  const translate = compileTranslator("en", {})
+  expect(translate("1時間プレイ：100ポイント", { content: true })).not.toContain("hr")
+  expect(translate("1,500ptで申請する", { content: true })).toBe("1,500ptで申請する")
+})
