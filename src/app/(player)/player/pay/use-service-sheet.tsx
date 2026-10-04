@@ -10,6 +10,7 @@ export type ServiceProduct = {
   id: string;
   name: string;
   description: string | null;
+  imageUrl: string | null;
   pricePoints: number;
   priceType: string;
   stockQuantity: number | null;
@@ -23,6 +24,15 @@ export type UseReceipt = {
   balanceAfter: number;
   useId: string;
 };
+
+/** 商品写真（登録されているときだけ表示する）。 */
+function ProductImage({ src }: { src: string | null }) {
+  if (!src) return null;
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={src} alt="" className="aspect-[16/9] w-full rounded-[8px] object-cover" />
+  );
+}
 
 export function formatUseId(value: string): string {
   return value.length === 8 ? `${value.slice(0, 4)} ${value.slice(4)}` : value;
@@ -275,6 +285,7 @@ export function UseServiceSheet({
           </div>
         ) : isQuote ? (
           <div className="space-y-4">
+            <ProductImage src={first.imageUrl} />
             <p className="text-[15px] font-black">{first.name}</p>
             {first.description && <p className="text-[12px] leading-5 opacity-70">{first.description}</p>}
             <p className="rounded-[8px] px-3 py-2.5 text-[12px] font-bold leading-5" style={{ background: "rgba(var(--overlay-rgb),0.05)" }}>
@@ -284,6 +295,7 @@ export function UseServiceSheet({
           </div>
         ) : (
           <div className="space-y-4">
+            <ProductImage src={first.imageUrl} />
             <div>
               <p className="text-[15px] font-black">{first.name}</p>
               {first.description && <p className="mt-1 text-[12px] leading-5 opacity-70">{first.description}</p>}

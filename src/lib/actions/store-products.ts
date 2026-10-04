@@ -13,11 +13,20 @@ const productPriceTypeSchema = z.enum(["fixed", "quote"])
 
 // 決済履歴があるため物理削除できない商品は、この状態にして一覧・決済から外す（論理削除）。
 const DELETED_STATUS = "deleted"
+const CONTENT_IMAGE_URL_PREFIX = "/api/content/image?key="
 const NOT_DELETED = { status: { not: DELETED_STATUS } }
 
 const storeProductSchema = z.object({
   name: z.string().trim().min(1, "商品名を入力してください").max(120, "商品名は120文字以内で入力してください"),
   description: z.string().trim().max(500, "説明は500文字以内で入力してください").optional(),
+  // 商品写真。管理画面のアップロード（/api/content/upload）が返す同一オリジンURLだけを受け付ける。
+  // 未指定（undefined）は「変更しない」、空文字は「写真を外す」。
+  imageUrl: z
+    .string()
+    .trim()
+    .max(500, "画像URLが不正です")
+    .refine((value) => value === "" || value.startsWith(CONTENT_IMAGE_URL_PREFIX), "画像URLが不正です")
+    .optional(),
   // 要見積り（quote）の商品は価格 0 で保存し、決済時に店舗が金額を入力する。
   // 固定価格は1pt以上なので、価格 0 を要見積りの印にする（DB に専用の列を持たない）。
   priceType: productPriceTypeSchema.default("fixed"),
@@ -47,6 +56,11 @@ const storeProductSchema = z.object({
   }
   return product
 })
+
+/** imageUrl が指定されたときだけ更新データに含める（店舗側の編集で写真を消さないため）。 */
+function productImageData(imageUrl: string | undefined): { imageUrl?: string | null } {
+  return imageUrl === undefined ? {} : { imageUrl: imageUrl || null }
+}
 
 const productIdSchema = z.string().trim().min(1, "商品IDが不正です").max(128, "商品IDが不正です")
 
@@ -132,6 +146,7 @@ export async function createStoreProduct(
         createdByStaffId: user.id,
         name: parsed.data.name,
         description: parsed.data.description || null,
+        ...productImageData(parsed.data.imageUrl),
         pricePoints: parsed.data.pricePoints,
         stockQuantity: parsed.data.stockQuantity,
         category: parsed.data.category,
@@ -172,6 +187,7 @@ export async function updateStoreProduct(
       data: {
         name: parsed.data.name,
         description: parsed.data.description || null,
+        ...productImageData(parsed.data.imageUrl),
         pricePoints: parsed.data.pricePoints,
         stockQuantity: parsed.data.stockQuantity,
         category: parsed.data.category,
@@ -334,6 +350,7 @@ export async function adminCreateStoreProducts(
           createdByStaffId: admin.id,
           name: parsed.data.name,
           description: parsed.data.description || null,
+          ...productImageData(parsed.data.imageUrl),
           pricePoints: parsed.data.pricePoints,
           stockQuantity: parsed.data.stockQuantity,
           category: parsed.data.category,
@@ -370,6 +387,7 @@ export async function adminUpdateStoreProduct(
       data: {
         name: parsed.data.name,
         description: parsed.data.description || null,
+        ...productImageData(parsed.data.imageUrl),
         pricePoints: parsed.data.pricePoints,
         stockQuantity: parsed.data.stockQuantity,
         category: parsed.data.category,
@@ -535,6 +553,7 @@ export async function adminSaveStoreProductGroup(
       const data = {
         name: parsed.data.name,
         description: parsed.data.description || null,
+        ...productImageData(parsed.data.imageUrl),
         pricePoints: parsed.data.pricePoints,
         stockQuantity: parsed.data.stockQuantity,
         category: parsed.data.category,

@@ -15,6 +15,7 @@ import {
   Textarea,
 } from "@/components/ui/input";
 import { toast } from "@/components/ui/toaster";
+import { ImagePicker, uploadImageFile } from "@/components/ui/image-picker";
 import { getRooms } from "@/lib/actions/master";
 import {
   adminCreateStoreProducts,
@@ -38,6 +39,7 @@ type ProductGroup = StoreProductGroup<Product>;
 type ProductFormState = {
   name: string;
   description: string;
+  imageUrl: string;
   priceType: PriceType;
   pricePoints: string;
   stockQuantity: string;
@@ -49,6 +51,7 @@ type ProductFormState = {
 const EMPTY_FORM: ProductFormState = {
   name: "",
   description: "",
+  imageUrl: "",
   priceType: "fixed",
   pricePoints: "1000",
   stockQuantity: "",
@@ -75,6 +78,8 @@ export default function AdminStoreProductsPage() {
   // 編集中の商品（全店舗分をまとめた1つの商品）
   const [editing, setEditing] = useState<ProductGroup | null>(null);
   const [form, setForm] = useState<ProductFormState>(EMPTY_FORM);
+  // 選んだ写真は保存時にアップロードする（キャンセル時に不要な画像を残さないため）。
+  const [imageFile, setImageFile] = useState<File | null>(null);
   const [targetMode, setTargetMode] = useState<TargetMode>("all");
   const [targetRoomIds, setTargetRoomIds] = useState<string[]>([]);
   const [isSaving, setIsSaving] = useState(false);
@@ -115,6 +120,7 @@ export default function AdminStoreProductsPage() {
   function openCreate() {
     setEditing(null);
     setForm(EMPTY_FORM);
+    setImageFile(null);
     // 店舗で絞り込み中なら、その店舗への追加を初期値にする。
     if (roomFilter !== ALL_ROOMS) {
       setTargetMode("selected");
@@ -133,6 +139,7 @@ export default function AdminStoreProductsPage() {
     setForm({
       name: product.name,
       description: product.description ?? "",
+      imageUrl: product.imageUrl ?? "",
       priceType: product.priceType === "quote" ? "quote" : "fixed",
       pricePoints: product.priceType === "quote" ? "" : String(product.pricePoints),
       stockQuantity: product.stockQuantity === null ? "" : String(product.stockQuantity),
@@ -140,6 +147,7 @@ export default function AdminStoreProductsPage() {
       status: product.status as ProductStatus,
       sortOrder: String(product.sortOrder),
     });
+    setImageFile(null);
     const coversAllRooms = rooms.length > 0 && rooms.every((room) => groupRoomIds.includes(room.id));
     setTargetMode(coversAllRooms ? "all" : "selected");
     setTargetRoomIds(groupRoomIds);
@@ -184,19 +192,20 @@ export default function AdminStoreProductsPage() {
       return;
     }
 
-    const input = {
-      name: form.name.trim(),
-      description: form.description.trim() || undefined,
-      priceType: form.priceType,
-      pricePoints: form.priceType === "quote" ? 0 : pricePoints,
-      stockQuantity,
-      category: form.category,
-      status: form.status,
-      sortOrder,
-    };
-
     setIsSaving(true);
     try {
+      const imageUrl = imageFile ? await uploadImageFile(imageFile) : form.imageUrl;
+      const input = {
+        name: form.name.trim(),
+        description: form.description.trim() || undefined,
+        imageUrl,
+        priceType: form.priceType,
+        pricePoints: form.priceType === "quote" ? 0 : pricePoints,
+        stockQuantity,
+        category: form.category,
+        status: form.status,
+        sortOrder,
+      };
       if (editing) {
         const result = await adminSaveStoreProductGroup(
           editing.products.map((product) => product.id),
@@ -221,6 +230,7 @@ export default function AdminStoreProductsPage() {
       }
       setFormOpen(false);
       setEditing(null);
+      setImageFile(null);
       await load();
     } catch (error) {
       toast(error instanceof Error ? error.message : "商品の保存に失敗しました", "danger");
@@ -540,6 +550,20 @@ export default function AdminStoreProductsPage() {
           />
           <FieldHelp>{form.description.length}/500文字</FieldHelp>
         </FormRow>
+
+        <ImagePicker
+          label="商品写真"
+          hint="JPEG・PNG・WebP / 最大10MB。プレイヤーの「使う」画面に表示されます"
+          value={form.imageUrl}
+          file={imageFile}
+          disabled={isSaving}
+          height="h-40"
+          onFileSelect={setImageFile}
+          onRemove={() => {
+            setImageFile(null);
+            setForm((current) => ({ ...current, imageUrl: "" }));
+          }}
+        />
 
         <div className="grid grid-cols-1 gap-x-3 sm:grid-cols-2">
           <FormRow>

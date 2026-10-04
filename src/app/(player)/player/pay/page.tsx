@@ -21,6 +21,7 @@ type Wallet = {
     id: string;
     name: string;
     description: string | null;
+    imageUrl: string | null;
     pricePoints: number;
     priceType: string;
     category: string;
@@ -641,6 +642,16 @@ export default function PlayerPayPage() {
                       opacity: soldOut ? 0.55 : 1,
                     }}
                   >
+                    {product.imageUrl && (
+                      // 管理者が登録した商品写真（同一オリジンの /api/content/image）。
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={product.imageUrl}
+                        alt=""
+                        loading="lazy"
+                        className="h-16 w-16 shrink-0 rounded-[6px] object-cover"
+                      />
+                    )}
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <span

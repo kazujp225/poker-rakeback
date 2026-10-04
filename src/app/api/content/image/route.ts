@@ -46,7 +46,15 @@ export async function GET(request: NextRequest) {
       select: { id: true },
     }),
   ]);
-  if (!registeredContent && !registeredRoom && !registeredTournament) {
+  // 商品写真は他の画像が見つからなかったときだけ探す。
+  const registeredProduct =
+    registeredContent || registeredRoom || registeredTournament
+      ? null
+      : await db.storeProduct.findFirst({
+          where: { imageUrl: { in: registeredUrls } },
+          select: { id: true },
+        });
+  if (!registeredContent && !registeredRoom && !registeredTournament && !registeredProduct) {
     return NextResponse.json({ error: "画像が見つかりません" }, { status: 404 });
   }
 

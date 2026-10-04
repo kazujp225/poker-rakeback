@@ -269,6 +269,7 @@ export async function getPlayerWallet() {
         id: true,
         name: true,
         description: true,
+        imageUrl: true,
         pricePoints: true,
         category: true,
         stockQuantity: true,

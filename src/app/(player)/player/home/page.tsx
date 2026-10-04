@@ -234,8 +234,10 @@ function PlayerHero({
     <>
       <h1 className="sr-only">POKER BANANA</h1>
 
-      {/* Hero image scrolls with the page content. */}
-      <div className="relative z-0 h-[max(min(48vh,90vw),22vw)] sm:h-[max(min(50vh,90vw),calc(22vw+208px))] lg:h-[max(480px,calc(22vw+176px))]">
+      {/* Hero image scrolls with the page content.
+          タイトル（POKER BANANA）は画像の左半分にあるため、高さを幅の57%までに抑え、
+          左基準で切り取っても画像の左58%以上が必ず見えるようにする。 */}
+      <div className="relative z-0 h-[max(min(48vh,57vw),22vw)] sm:h-[max(min(50vh,57vw),calc(22vw+208px))] lg:h-[max(480px,calc(22vw+176px))]">
         <Image
           src="/images/hero-poker-banana.webp"
           alt="POKER BANANA リゾート"

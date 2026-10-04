@@ -517,6 +517,8 @@ export async function startSession(
           where: {
             playerId,
             adminStatus: "approved",
+            // 非公開にした特典では稼働を始められないようにする。
+            promotion: { status: "active" },
           },
           include: {
             promotion: {
@@ -2061,6 +2063,8 @@ export async function getApprovedRoomsForPlayer(playerId: string) {
     where: {
       playerId,
       adminStatus: "approved",
+      // 非公開にした特典の店舗は稼働開始の候補に出さない。
+      promotion: { status: "active" },
     },
     include: {
       promotion: {

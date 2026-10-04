@@ -28,6 +28,8 @@ export async function GET(req: NextRequest) {
           playerId: user.id,
           ...(promotionId ? { promotionId } : {}),
           adminStatus: { in: ["pending", "approved"] },
+          // 管理者が非公開（下書き・アーカイブ）にした特典は、稼働開始・訪問予定に出さない。
+          OR: [{ promotionId: null }, { promotion: { status: "active" } }],
         },
         include: {
           promotion: {

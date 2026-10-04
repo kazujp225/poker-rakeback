@@ -81,6 +81,15 @@ function stripBodyMeta(body: string | undefined): string {
     .trim();
 }
 
+/** 説明文を改行と文末（。！？）で区切った行に分ける。空行は捨てる。 */
+function splitSummaryLines(summary: string): string[] {
+  return summary
+    .split(/\r?\n/)
+    .flatMap((line) => line.split(/(?<=[。！？])/))
+    .map((line) => line.trim())
+    .filter(Boolean);
+}
+
 function promotionVenue(item: Promotion): string {
   if (item.targetAllRooms) return "全店舗";
   if (item.rooms) return item.rooms;
@@ -446,12 +455,15 @@ export default function PromotionDetailPage({
             {item.title}
           </h1>
           {item.summary && (
-            <p
-              className="overflow-wrap-anywhere mt-4 text-[15px] leading-[1.85]"
+            // 長い説明が1つの塊にならないよう、改行と文（。）ごとに行を分け、1行の長さも抑える。
+            <div
+              className="overflow-wrap-anywhere mt-4 max-w-[46em] space-y-1.5 text-[15px] leading-[1.85]"
               style={{ color: item.kind === "ad" ? TEXT_SECONDARY : fg, opacity: item.kind === "ad" ? 1 : 0.85 }}
             >
-              {item.summary}
-            </p>
+              {splitSummaryLines(item.summary).map((line, index) => (
+                <p key={index}>{line}</p>
+              ))}
+            </div>
           )}
           {item.kind === "promo" && (
             <p

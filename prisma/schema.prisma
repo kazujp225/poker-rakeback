@@ -733,6 +733,7 @@ model StoreProduct {
   roomId           String
   name             String
   description      String?
+  imageUrl         String? // 商品写真（/api/content/image?key=...）。null = 写真なし
   pricePoints      Int // 0 = 要見積り（金額は決済時に店舗が入力する）。固定価格は1以上
   category         String // lodging | meal | other
   stockQuantity    Int? // null = 在庫数を管理しない
