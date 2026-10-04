@@ -621,7 +621,8 @@ export default function PromotionDetailPage({
               ABOUT
             </h3>
             <p
-              className={item.kind === "ad" ? "text-[16px] leading-[1.9]" : "text-[14px] leading-[1.9]"}
+              // 管理画面で入れた改行をそのまま出す。PC では1行が長くなりすぎないよう幅を抑える。
+              className={`overflow-wrap-anywhere max-w-[46em] ${item.kind === "ad" ? "text-[16px] leading-[1.9]" : "text-[14px] leading-[1.9]"}`}
               style={{ whiteSpace: "pre-wrap", color: fg }}
             >
               {stripBodyMeta(item.body)}

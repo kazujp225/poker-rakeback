@@ -111,10 +111,13 @@ export function compileTranslator(locale: Locale, generated: TranslationMap, tru
       return translatedValue(locale, `${leading}${translated}${trailing}`, true);
     }
 
-    const translatedPattern = patternTranslation(lookupCore);
+    // {value} 入りの訳は1行の UI 文言向け。改行を含む本文（特典の説明など）に当てると、
+    // 空白を潰した形で照合するため改行が消え、本文の一部も UI の訳に置き換わってしまうので当てない。
+    const translatedPattern = /\n/.test(core) ? undefined : patternTranslation(lookupCore);
     if (translatedPattern !== undefined) {
-      const translated = translatedPattern;
-      return translatedValue(locale, `${leading}${translated}${trailing}`, true);
+      // 訳しても原文と同じ（ja 表示など）なら原文を返し、改行や空白を保つ。
+      if (normalizeLookupValue(translatedPattern) === lookupCore) return translatedValue(locale, value, true);
+      return translatedValue(locale, `${leading}${translatedPattern}${trailing}`, true);
     }
 
     let translatedCore = core;
