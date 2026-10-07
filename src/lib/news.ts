@@ -109,3 +109,34 @@ export function formatTournamentAmount(value: string | null): string | null {
 export function tournamentLocation(item: Pick<TournamentItem, "countryName" | "cityName">) {
   return item.cityName ? `${item.countryName}・${item.cityName}` : item.countryName
 }
+
+type FeaturedCandidate = {
+  id: string
+  kind: string
+  placement: string
+  /** 公開日（YYYY-MM-DD）。無ければ作成日を使う */
+  publishedAt?: string | null
+  displayStart?: string | null
+  createdAt?: string | null
+}
+
+function publishedDate(item: FeaturedCandidate): string {
+  return item.publishedAt || item.displayStart || item.createdAt?.slice(0, 10) || ""
+}
+
+/**
+ * 「注目ニュース」に出す記事を選ぶ（トップページとプレイヤーのホームで共通）。
+ * 管理画面で「注目ニュースにも表示する」にチェックした記事（ニュース・特集）のうち公開日が新しいもの。
+ * 1件も無ければ最新のニュース。特典（promo）や広告は対象にしない。
+ * rest は注目ニュース以外のニュース・特集を公開日の新しい順に並べたもの。
+ */
+export function pickFeaturedNews<T extends FeaturedCandidate>(items: readonly T[]): { featured: T | null; rest: T[] } {
+  const articles = items
+    .filter((item) => item.kind === "news" || item.kind === "feature")
+    .sort((a, b) => publishedDate(b).localeCompare(publishedDate(a)))
+  const featured =
+    articles.find((item) => item.placement === FEATURED_NEWS_KEY) ??
+    articles.find((item) => item.kind === "news") ??
+    null
+  return { featured, rest: articles.filter((item) => item.id !== featured?.id) }
+}

@@ -8,6 +8,7 @@ import { getPlayerBalance } from "@/lib/actions/points";
 import { DARK } from "@/lib/theme";
 import { useI18n } from "@/lib/i18n";
 import { OFFICIAL_LINE_URL } from "@/lib/line";
+import { pickFeaturedNews } from "@/lib/news";
 import {
   getActiveSessionOfPlayer,
 } from "@/lib/mock-store/selectors";
@@ -384,8 +385,10 @@ function PlayerHeroActions({
 /* ────────────────────────────────────────────────────────── */
 
 function FeaturedNewsPanel({ promotions }: { promotions: Promotion[] }) {
-  const featured = promotions[0] ?? null;
-  const rest = promotions.slice(1, 3);
+  // トップページと同じく、「注目ニュースにも表示する」にチェックした記事を出す（無ければ最新のニュース）。
+  // 並び順（sortOrder）の先頭や特典を注目ニュースに出さない。
+  const { featured, rest: others } = pickFeaturedNews(promotions);
+  const rest = others.slice(0, 2);
 
   return (
     <DashboardCard className="flex flex-col">
@@ -399,7 +402,7 @@ function FeaturedNewsPanel({ promotions }: { promotions: Promotion[] }) {
           <>
             {/* Featured news card */}
             <Link
-              href={`/promotions/${featured.id}`}
+              href={`/news/${featured.id}`}
               className="group block overflow-hidden rounded-[3px]"
             >
               <div className="relative overflow-hidden rounded-[3px]" style={{ aspectRatio: "16 / 5.8" }}>
@@ -456,7 +459,7 @@ function FeaturedNewsPanel({ promotions }: { promotions: Promotion[] }) {
                 {rest.map((item) => (
                   <Link
                     key={item.id}
-                    href={`/promotions/${item.id}`}
+                    href={`/news/${item.id}`}
                     className="group flex gap-3 rounded-[3px] p-1.5 transition-colors duration-150 hover:bg-white/5"
                   >
                     {item.imageKey && (
