@@ -20,6 +20,7 @@ import type {
   AdminPointSummary,
 } from "@/lib/points/admin-point-page";
 import { approvePromoApplication } from "@/lib/actions/promo-applications";
+import { PromoApplicationDocuments } from "@/components/promo/application-documents";
 import { DateRange } from "@/components/ui/date-range";
 import {
   getAdminActiveSessions,
@@ -767,6 +768,13 @@ export default function AdminDashboardPage() {
               label="訪問予定"
               value={`${formatJstDate(approvalTarget.row.visitStartDate)}〜${formatJstDate(approvalTarget.row.visitEndDate)}`}
             />
+            <div>
+              <p className="mb-2 text-[11px] font-bold text-[color:var(--ink-3)]">提出書類（押すと拡大）</p>
+              <PromoApplicationDocuments
+                applicationId={approvalTarget.row.id}
+                playerName={approvalTarget.row.player.screenName}
+              />
+            </div>
           </div>
         ) : approvalTarget?.kind === "point" ? (
           <div className="space-y-3 rounded-[3px] border border-[color:var(--surface-5)] p-4">

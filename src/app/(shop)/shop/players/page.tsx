@@ -13,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import { Modal } from "@/components/ui/modal";
 import { PlayerPlayTimeSummary } from "@/components/player/player-play-time-summary";
+import { ShopPlayerDocuments } from "@/components/promo/shop-player-documents";
 import { getRoomById } from "@/lib/mock-store/selectors";
 import { formatJst } from "@/lib/time/format";
 import type { RegistrationStage } from "@/lib/mock-store/types";
@@ -214,6 +215,7 @@ export default function ShopPlayersPage() {
                 <dd className="mt-1 break-words text-[color:var(--ink-1)]">{detailPlayer.email ?? "—"}</dd>
               </div>
             </dl>
+            <ShopPlayerDocuments playerId={detailPlayer.id} playerName={detailPlayer.screenName} />
             <PlayerPlayTimeSummary playerId={detailPlayer.id} />
           </div>
         )}

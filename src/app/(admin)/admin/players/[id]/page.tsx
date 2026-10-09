@@ -15,6 +15,7 @@ import { getCountryById } from "@/lib/mock-store/selectors";
 import { formatJst, formatJstDate } from "@/lib/time/format";
 import type { RegistrationStage } from "@/lib/mock-store/types";
 import { approvePromoApplication, rejectPromoApplication } from "@/lib/actions/promo-applications";
+import { PromoApplicationDocuments } from "@/components/promo/application-documents";
 import { grantPointsToPlayer } from "@/lib/actions/grant-points";
 import { updateSessionLog } from "@/lib/actions/sessions";
 import { AdminSessionControl } from "./admin-session-control";
@@ -613,16 +614,18 @@ export default function AdminPlayerDetailPage({
           <THead>
             <TR>
               <TH>プロモーション</TH>
-              <TH>国</TH>
+              {/* 他の列は幅が決まっているので、国の列にも幅を与えないと0幅に潰れて隣の列に重なる */}
+              <TH style={{ width: "5.5rem", minWidth: "5.5rem" }}>国</TH>
               <TH>訪問予定</TH>
+              <TH>提出書類</TH>
               <TH style={{ width: "10rem", whiteSpace: "normal", overflowWrap: "anywhere" }}>管理者ステータス</TH>
               <TH>申込日</TH>
-              <TH>レビュー日</TH>
+              <TH column="datetime">レビュー日</TH>
               <TH className="text-right">操作</TH>
             </TR>
           </THead>
           <TBody>
-            {promos.length === 0 && <EmptyRow colSpan={7} />}
+            {promos.length === 0 && <EmptyRow colSpan={8} />}
             {promos.map((a) => {
               const country = getCountryById(state, a.countryId);
               return (
@@ -630,15 +633,18 @@ export default function AdminPlayerDetailPage({
                   <TD className="font-bold text-[color:var(--ink-1)]">
                     {a.promotionTitle}
                   </TD>
-                  <TD>{country?.name ?? a.countryId}</TD>
+                  <TD style={{ width: "5.5rem", minWidth: "5.5rem" }}>{country?.name ?? a.countryId}</TD>
                   <TD className="text-[12px]"><DateRange start={formatJstDate(a.visitStartDate)} end={formatJstDate(a.visitEndDate)} /></TD>
+                  <TD>
+                    <PromoApplicationDocuments applicationId={a.id} playerName={player?.screenName ?? "プレイヤー"} />
+                  </TD>
                   <TD>
                     {a.adminStatus === "pending" && <StatusTag tone="warning">承認待ち</StatusTag>}
                     {a.adminStatus === "approved" && <StatusTag tone="success">承認済</StatusTag>}
                     {a.adminStatus === "rejected" && <StatusTag tone="danger">却下</StatusTag>}
                   </TD>
                   <TD className="text-[12px]">{formatJst(a.createdAt)}</TD>
-                  <TD className="text-[12px]">{a.reviewedAt ? formatJst(a.reviewedAt) : "-"}</TD>
+                  <TD column="datetime" className="text-[12px]">{a.reviewedAt ? formatJst(a.reviewedAt) : "-"}</TD>
                   <TD className="text-right">
                     {a.adminStatus === "pending" && (
                       <div className="flex justify-end gap-2">
