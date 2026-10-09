@@ -16,6 +16,8 @@ import type { Prisma } from "@/generated/prisma/client";
 import { actionErrorMessage, AppError } from "@/lib/errors";
 import { assertPointBalanceRange } from "@/lib/points/balance-limits";
 import { dateKey, zonedMidnightUtc } from "@/lib/time/zoned-date";
+import { recordTermsConsent } from "@/lib/terms/consent";
+import { POINT_EXCHANGE_CONSENT_KEY, POINT_EXCHANGE_CONSENT_TEXT } from "@/lib/terms/banana-point";
 
 const PAYMENT_CODE_TTL_MS = 3 * 60 * 1000;
 const PAYMENT_TOKEN_PREFIX = "banana-points://pay/";
@@ -1346,7 +1348,10 @@ export async function adminPurchaseForManagedPlayer(
   }
 }
 
-const playerPurchaseSchema = adminPurchaseSchema.omit({ playerId: true });
+const playerPurchaseSchema = adminPurchaseSchema.omit({ playerId: true }).extend({
+  // 利用規約第6条（交換条件・キャンセル規定）への同意
+  agreedToExchangeTerms: z.boolean().optional(),
+});
 
 /**
  * プレイヤーが商品を選んでポイントの利用を申請する。ポイントは申請時に預かり（残高から差し引き）、
@@ -1361,15 +1366,29 @@ export async function playerPurchaseProduct(
   if (!parsed.success) {
     return { success: false, error: "利用内容を確認してください" };
   }
+  if (parsed.data.agreedToExchangeTerms !== true) {
+    return { success: false, error: "交換条件・キャンセル規定を確認し、同意してください" };
+  }
 
   try {
     const user = await requirePlayer();
-    return await runDirectPurchase({ type: "player", id: user.id }, { ...parsed.data, playerId: user.id }, {
+    const { agreedToExchangeTerms: _agreed, ...request } = parsed.data;
+    const result = await runDirectPurchase({ type: "player", id: user.id }, { ...request, playerId: user.id }, {
       allowQuote: false,
       requireManaged: false,
       note: "プレイヤーの利用申請（管理者の承認後に公式LINEで手配）",
       status: "requested",
     });
+    if (result.success) {
+      await recordTermsConsent({
+        playerId: user.id,
+        context: "point_request",
+        items: [{ key: POINT_EXCHANGE_CONSENT_KEY, text: POINT_EXCHANGE_CONSENT_TEXT }],
+        pointPurchaseId: result.data.purchaseId,
+        conditionsSnapshot: `商品：${result.data.productName} / 利用ポイント：${result.data.pointsUsed.toLocaleString()}pt`,
+      });
+    }
+    return result;
   } catch (error) {
     return {
       success: false,

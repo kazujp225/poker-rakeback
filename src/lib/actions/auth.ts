@@ -14,6 +14,7 @@ import { db } from "@/lib/db"
 import { AppError, userFacingMessage } from "@/lib/errors"
 import { verifiedEmailForAuth } from "@/lib/auth/verified-email"
 import { getSupabaseAdmin } from "@/lib/supabase-storage"
+import { hasAllKeyItems, keyConsentItems, parseConsentKeys, recordTermsConsent } from "@/lib/terms/consent"
 import {
   zEmail,
   zPassword,
@@ -243,6 +244,11 @@ export async function registerPlayer(formData: FormData): Promise<ActionResult> 
       fieldErrors: fieldErrorsFromZod(parsed.error),
     }
   }
+  // 会員限定特典・Banana Point利用規約の重要事項（6項目）すべてへの同意が必要。
+  const consentKeys = parseConsentKeys(formData.get("consents"))
+  if (!hasAllKeyItems(consentKeys)) {
+    return { success: false, error: "利用規約の重要事項をすべて確認し、同意してください" }
+  }
 
   const email = parsed.data.email.trim().toLowerCase()
   const screenName = parsed.data.screenName.trim()
@@ -264,6 +270,7 @@ export async function registerPlayer(formData: FormData): Promise<ActionResult> 
       },
       select: { id: true },
     })
+    await recordTermsConsent({ playerId: player.id, context: "signup", items: keyConsentItems() })
     return { success: true, loginTicket: createEmailLoginTicket({ id: player.id, passwordHash }) }
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {

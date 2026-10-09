@@ -17,6 +17,7 @@ import { useI18n } from "@/lib/i18n";
 import { sanitizeSameOriginPath } from "@/lib/auth/safe-callback-url";
 import { LanguageMenu } from "@/components/language-menu";
 import { ThemeMenu } from "@/components/theme-menu";
+import { KeyConsentChecklist, allKeyItemsChecked } from "@/components/terms/consent-checklist";
 
 const signupSchema = z
   .object({
@@ -98,6 +99,9 @@ export default function SignupPage() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [focusedField, setFocusedField] = useState<string | null>(null);
   const [serverError, setServerError] = useState("");
+  // 会員限定特典・Banana Point利用規約の重要事項（6項目）への同意
+  const [consents, setConsents] = useState<string[]>([]);
+  const [consentError, setConsentError] = useState("");
   const [loading, setLoading] = useState(false);
   const [hydrated, setHydrated] = useState(false);
   useEffect(() => setHydrated(true), []);
@@ -118,11 +122,14 @@ export default function SignupPage() {
     setServerError("");
 
     const parsed = signupSchema.safeParse(values);
+    const consentOk = allKeyItemsChecked(consents);
+    setConsentError(consentOk ? "" : "重要事項をすべて確認し、チェックしてください");
     if (!parsed.success) {
       setErrors(flatten(parsed.error));
       return;
     }
     setErrors({});
+    if (!consentOk) return;
     setLoading(true);
 
     try {
@@ -130,6 +137,7 @@ export default function SignupPage() {
       formData.set("email", values.email);
       formData.set("screenName", values.screenName.trim());
       formData.set("password", values.password);
+      formData.set("consents", JSON.stringify(consents));
 
       const { registerPlayer } = await import("@/lib/actions/auth");
       const result = await registerPlayer(formData);
@@ -314,6 +322,18 @@ export default function SignupPage() {
             </div>
           </div>
 
+          <div className="mt-5">
+            <KeyConsentChecklist
+              checked={consents}
+              onChange={(next) => {
+                setConsents(next);
+                if (allKeyItemsChecked(next)) setConsentError("");
+              }}
+              disabled={!hydrated || loading}
+              error={consentError}
+            />
+          </div>
+
           {serverError && (
             <p className="mt-3 text-[12px] font-bold" style={{ color: "#dc1e32" }}>{serverError}</p>
           )}
@@ -326,7 +346,7 @@ export default function SignupPage() {
               className="min-h-12 px-8 inline-flex items-center justify-center rounded-full border text-[11px] font-black tracking-[0.1em] transition-colors focus-visible:outline-none focus-visible:ring-2 disabled:opacity-50"
               style={{ background: ACCENT, color: DARK, borderColor: BORDER }}
             >
-              {loading ? "作成中..." : "アカウントを作成"}
+              {loading ? "作成中..." : "同意してアカウントを作成"}
             </button>
           </div>
         </form>

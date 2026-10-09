@@ -11,6 +11,8 @@ import type { Promotion } from "@/lib/mock-store/types";
 import { BORDER, INK, PINK, SURFACE_MUTED, headingEn, inputCls, DARK, ACCENT } from "@/lib/theme";
 import { validateImageFile } from "@/lib/utils/file-validation";
 import { zAlphaUpper, zIsoDate } from "@/lib/validations/common";
+import { KeyConsentChecklist, SingleConsentCheckbox, allKeyItemsChecked } from "@/components/terms/consent-checklist";
+import { PROMO_CONSENT_KEY, PROMO_CONSENT_TEXT } from "@/lib/terms/banana-point";
 
 type ExistingApplication = {
   id: string;
@@ -76,6 +78,11 @@ export default function PromotionApplyPage({
   const [visitStart, setVisitStart] = useState("");
   const [visitEnd, setVisitEnd] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  // 利用規約への同意。現行版の重要事項に未同意なら6項目、同意済みなら規約・特典条件への同意1項目。
+  const [needsKeyConsent, setNeedsKeyConsent] = useState(true);
+  const [keyConsents, setKeyConsents] = useState<string[]>([]);
+  const [promoConsent, setPromoConsent] = useState(false);
+  const [consentError, setConsentError] = useState("");
   const [successOpen, setSuccessOpen] = useState(false);
   const passportRef = useRef<HTMLInputElement>(null);
   const flightRef = useRef<HTMLInputElement>(null);
@@ -121,8 +128,9 @@ export default function PromotionApplyPage({
         return response.json();
       }),
     ])
-      .then(([promoData, applicationData]: [Promotion | null, { application?: ExistingApplication | null; reusableDocuments?: ReusableDocuments | null }]) => {
+      .then(([promoData, applicationData]: [Promotion | null, { application?: ExistingApplication | null; reusableDocuments?: ReusableDocuments | null; termsConsent?: { needsKeyConsent?: boolean } }]) => {
         if (cancelled) return;
+        setNeedsKeyConsent(applicationData?.termsConsent?.needsKeyConsent !== false);
         setPromotion(promoData?.kind === "promo" ? promoData : null);
         setExisting(applicationData?.application ?? null);
         setReusable(applicationData?.reusableDocuments ?? null);
@@ -188,12 +196,23 @@ export default function PromotionApplyPage({
       toast(parsedRealName.error.issues[0]?.message ?? "本名を確認してください", "danger");
       return;
     }
+    const consentOk = needsKeyConsent ? allKeyItemsChecked(keyConsents) : promoConsent;
+    if (!consentOk) {
+      const message = needsKeyConsent
+        ? "重要事項をすべて確認し、チェックしてください"
+        : "利用規約と本特典の提供条件を確認し、チェックしてください";
+      setConsentError(message);
+      toast(message, "danger");
+      return;
+    }
+    const consents = JSON.stringify(needsKeyConsent ? [...keyConsents, PROMO_CONSENT_KEY] : [PROMO_CONSENT_KEY]);
     if (reuse) {
       const formData = new FormData();
       formData.append("promotionId", id);
       formData.append("realName", parsedRealName.data);
       formData.append("countryId", countryId);
       formData.append("reuseApplicationId", reuse.id);
+      formData.append("consents", consents);
       await submitApplication(formData);
       return;
     }
@@ -234,6 +253,7 @@ export default function PromotionApplyPage({
     formData.append("visitEndDate", visitEnd);
     formData.append("passport", passportFile);
     formData.append("flight", flightFile);
+    formData.append("consents", consents);
     await submitApplication(formData);
   }
 
@@ -480,13 +500,57 @@ export default function PromotionApplyPage({
         </div>
         </>)}
 
+        <section aria-label="利用規約への同意" className="space-y-3">
+          <div
+            data-i18n-content
+            className="rounded-[4px] px-4 py-3 text-[12px] leading-6"
+            style={{ background: "rgba(var(--overlay-rgb),0.04)" }}
+          >
+            <p className="font-black">この特典の提供条件</p>
+            <p className="mt-1 opacity-80">
+              {promotion.title}（会場：{promotionVenue(promotion)}）。対象ゲーム・レート・必要プレイ時間・付与ポイントなどの条件は
+              <Link href={`/promotions/${promotion.id}`} target="_blank" className="font-bold underline underline-offset-2">
+                特典の詳細
+              </Link>
+              をご確認ください。
+            </p>
+          </div>
+          {needsKeyConsent ? (
+            <KeyConsentChecklist
+              checked={keyConsents}
+              onChange={(next) => {
+                setKeyConsents(next);
+                if (allKeyItemsChecked(next)) setConsentError("");
+              }}
+              disabled={submitting}
+              error={consentError}
+            />
+          ) : (
+            <div
+              className="rounded-[6px] border p-4"
+              style={{ borderColor: consentError ? "#dc1e32" : "rgba(var(--overlay-rgb),0.15)" }}
+            >
+              <SingleConsentCheckbox
+                text={PROMO_CONSENT_TEXT}
+                checked={promoConsent}
+                onChange={(next) => {
+                  setPromoConsent(next);
+                  if (next) setConsentError("");
+                }}
+                disabled={submitting}
+              />
+              {consentError && <p className="mt-2 text-[12px] font-bold" style={{ color: "#dc1e32" }}>{consentError}</p>}
+            </div>
+          )}
+        </section>
+
         <button
           type="submit"
           disabled={submitting}
           className="flex h-13 w-full items-center justify-center rounded-full text-[14px] font-black tracking-[0.08em] disabled:opacity-50"
           style={{ background: ACCENT, color: DARK }}
         >
-          {submitting ? "送信中..." : "この特典に申し込む"}
+          {submitting ? "送信中..." : "同意して申し込む"}
         </button>
       </form>
 

@@ -10,6 +10,11 @@ const updateManyMock = vi.hoisted(() => vi.fn())
 const getUserMock = vi.hoisted(() => vi.fn())
 const getClaimsMock = vi.hoisted(() => vi.fn())
 const createMock = vi.hoisted(() => vi.fn())
+const recordConsentMock = vi.hoisted(() => vi.fn(async () => true))
+vi.mock("@/lib/terms/consent", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/terms/consent")>()),
+  recordTermsConsent: recordConsentMock,
+}))
 vi.mock("@/lib/auth", () => ({ signIn: vi.fn() }))
 vi.mock("@/lib/auth/email-login-ticket", () => ({ createEmailLoginTicket: vi.fn(() => "login-ticket") }))
 vi.mock("@/lib/auth/require-role", () => ({
@@ -32,12 +37,14 @@ vi.mock("@/lib/db", () => ({ db: {
 vi.mock("@/lib/supabase-storage", () => ({ getSupabaseAdmin: () => ({ auth: { getUser: getUserMock, getClaims: getClaimsMock } }) }))
 
 import { changePlayerPassword, completePlayerSignup, registerPlayer, resetPlayerPasswordWithEmail } from "./auth"
+import { KEY_CONSENT_ITEMS } from "@/lib/terms/banana-point"
 
 const signupForm = (email = " New@Example.invalid ") => {
   const value = new FormData()
   value.set("email", email)
   value.set("screenName", " new_player ")
   value.set("password", "password123")
+  value.set("consents", JSON.stringify(KEY_CONSENT_ITEMS.map((item) => item.key)))
   return value
 }
 
@@ -52,6 +59,26 @@ describe("メール確認なしの即時登録", () => {
     expect(createMock).toHaveBeenCalledWith(expect.objectContaining({
       data: expect.objectContaining({ email: "new@example.invalid", screenName: "new_player", passwordHash: "new-hash", status: "active", registrationStage: "tier1" }),
     }))
+  })
+
+  test("重要事項6項目への同意を、会員登録時の同意として記録する", async () => {
+    recordConsentMock.mockClear()
+    await registerPlayer(signupForm())
+    expect(recordConsentMock).toHaveBeenCalledWith(expect.objectContaining({
+      playerId: "player-new",
+      context: "signup",
+      items: KEY_CONSENT_ITEMS.map(({ key, text }) => ({ key, text })),
+    }))
+  })
+
+  test("重要事項にひとつでも同意していなければ登録しない", async () => {
+    createMock.mockClear()
+    const form = signupForm()
+    form.set("consents", JSON.stringify(KEY_CONSENT_ITEMS.slice(0, 5).map((item) => item.key)))
+    expect(await registerPlayer(form)).toEqual({ success: false, error: "利用規約の重要事項をすべて確認し、同意してください" })
+    form.delete("consents")
+    expect(await registerPlayer(form)).toMatchObject({ success: false })
+    expect(createMock).not.toHaveBeenCalled()
   })
 
   test("登録済みアドレスは既存アカウントを変更せずに案内する", async () => {

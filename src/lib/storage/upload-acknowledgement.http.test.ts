@@ -5,6 +5,12 @@ import sharp from 'sharp'
 const transaction = vi.hoisted(() => vi.fn())
 vi.mock('@/lib/auth/require-role', () => ({ AuthError: class extends Error {}, requirePlayer: vi.fn(async () => ({id:'qa-player',role:'player'})), requireAdmin: vi.fn(async () => ({id:'qa-admin',role:'admin'})) }))
 vi.mock('@/lib/security/upload-rate-limit', () => ({ UploadRateLimitError: class extends Error {}, enforceUploadRateLimit: vi.fn(async () => undefined) }))
+// 利用規約への同意は本テストの対象外（同意済みの会員として扱う）
+vi.mock("@/lib/terms/consent", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/terms/consent")>()),
+  hasCurrentKeyConsent: async () => true,
+  recordTermsConsent: async () => true,
+}));
 vi.mock('@/lib/db', () => ({db: { $transaction: transaction, kycVerification:{findFirst:vi.fn(async()=>null)}, country:{findFirst:vi.fn(async()=>({id:'qa-country'}))}, contentItem:{findFirst:vi.fn(async()=>({id:'qa-promo',targetAllRooms:true,targetRoomIds:[]}))},promoApplication:{findFirst:vi.fn(async()=>null)} } }))
 beforeEach(() => { vi.spyOn(console, 'error').mockImplementation(() => undefined) })
 afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks() })
@@ -39,7 +45,7 @@ for(const [kind,failedUpload] of [['kyc',1],['kyc',2],['promo',1],['promo',2],['
  try{
   const form=new FormData();const buffer=await sharp({create:{width:2,height:2,channels:3,background:'blue'}}).png().toBuffer();const image=()=>new File([new Uint8Array(buffer)],'qa.png',{type:'image/png'});
   if(kind==='content')form.set('image',image());else{form.set('passport',image());form.set(kind==='kyc'?'selfie':'flight',image());}
-  if(kind==='promo') {form.set('realName','QA PLAYER');form.set('countryId','qa-country');form.set('promotionId','qa-promo');form.set('visitStartDate','2090-01-01');form.set('visitEndDate','2090-01-02');}
+  if(kind==='promo') {form.set('realName','QA PLAYER');form.set('countryId','qa-country');form.set('promotionId','qa-promo');form.set('consents',JSON.stringify(['promo_terms']));form.set('visitStartDate','2090-01-01');form.set('visitEndDate','2090-01-02');}
   const {POST}=kind==='kyc'?await import('@/app/api/kyc/upload/route'):kind==='promo'?await import('@/app/api/promo/submit/route'):await import('@/app/api/content/upload/route');
   const response=await POST(new Request('http://localhost/api/upload',{method:'POST',body:form}) as never);
   expect(response.status).toBe(500);expect(transaction).not.toHaveBeenCalled();expect(uploads).toBe(failedUpload);

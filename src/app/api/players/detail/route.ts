@@ -103,6 +103,17 @@ export async function GET(req: NextRequest) {
       }),
       calculatePlayerBalance(db, id),
     ]);
+    // 利用規約への同意履歴。本番DBに表がまだ無いときは空にして、詳細画面自体は出す。
+    const termsConsents = await db.termsConsent
+      .findMany({
+        where: { playerId: id },
+        orderBy: { createdAt: "desc" },
+        take: PLAYER_DETAIL_PAGE_SIZE,
+      })
+      .catch((error: unknown) => {
+        console.error("[api/players/detail] terms consents", error instanceof Error ? error.message : error);
+        return [];
+      });
 
     const serialize = (d: Date | null | undefined) => d?.toISOString() ?? null;
 
@@ -201,6 +212,23 @@ export async function GET(req: NextRequest) {
         purchasedAt: purchase.purchasedAt.toISOString(),
         voidedAt: serialize(purchase.voidedAt),
         voidReason: purchase.voidReason,
+      })),
+      termsConsents: termsConsents.map((consent) => ({
+        id: consent.id,
+        termsVersion: consent.termsVersion,
+        context: consent.context,
+        agreedItems: Array.isArray(consent.agreedItems)
+          ? (consent.agreedItems as { key?: unknown; text?: unknown }[]).map((item) => ({
+              key: String(item?.key ?? ""),
+              text: String(item?.text ?? ""),
+            }))
+          : [],
+        promotionId: consent.promotionId,
+        promoApplicationId: consent.promoApplicationId,
+        pointPurchaseId: consent.pointPurchaseId,
+        conditionsSnapshot: consent.conditionsSnapshot,
+        ipAddress: consent.ipAddress,
+        createdAt: consent.createdAt.toISOString(),
       })),
     });
   } catch (error) {

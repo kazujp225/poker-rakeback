@@ -18,6 +18,12 @@ const dbMock = vi.hoisted(() => ({
   pokerRoom: { count: vi.fn() },
 }))
 
+const consentMock = vi.hoisted(() => ({ hasCurrentKeyConsent: vi.fn(), recordTermsConsent: vi.fn() }))
+vi.mock("@/lib/terms/consent", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/terms/consent")>()),
+  hasCurrentKeyConsent: consentMock.hasCurrentKeyConsent,
+  recordTermsConsent: consentMock.recordTermsConsent,
+}))
 vi.mock("@/lib/db", () => ({ db: dbMock }))
 vi.mock("@/lib/auth/require-role", () => ({
   AuthError: class AuthError extends Error { statusCode = 401 },
@@ -43,6 +49,9 @@ vi.mock("@/lib/storage/persist-uploaded-images", () => ({
 }))
 
 import { POST } from "./route"
+import { KEY_CONSENT_ITEMS, PROMO_CONSENT_KEY } from "@/lib/terms/banana-point"
+
+const allKeyConsents = JSON.stringify([...KEY_CONSENT_ITEMS.map((item) => item.key), PROMO_CONSENT_KEY])
 
 function submit(fields: Record<string, string>) {
   const formData = new FormData()
@@ -51,7 +60,7 @@ function submit(fields: Record<string, string>) {
   return POST({} as never)
 }
 
-const reuseFields = { promotionId: "promo-2", realName: "KENYA NAKAMURA", countryId: "taiwan", reuseApplicationId: "app-1" }
+const reuseFields = { promotionId: "promo-2", realName: "KENYA NAKAMURA", countryId: "taiwan", reuseApplicationId: "app-1", consents: allKeyConsents }
 
 beforeEach(() => {
   vi.resetAllMocks()
@@ -64,6 +73,49 @@ beforeEach(() => {
   txMock.promoApplication.create.mockImplementation(async ({ data }) => data)
   txMock.contentItem.findUnique.mockResolvedValue({ targetAllRooms: true, targetRoomIds: [] })
   txMock.pokerRoom.findMany.mockResolvedValue([])
+  consentMock.hasCurrentKeyConsent.mockResolvedValue(false)
+  consentMock.recordTermsConsent.mockResolvedValue(true)
+})
+
+function mockReusableSource() {
+  dbMock.promoApplication.findFirst
+    .mockResolvedValueOnce({
+      passportImageKey: "promo/player-1/old-passport.jpg",
+      flightTicketImageKey: "promo/player-1/old-flight.png",
+      visitStartDate: "2026-09-24",
+      visitEndDate: "2026-12-31",
+    })
+    .mockResolvedValueOnce(null)
+}
+
+test("重要事項に未同意の会員は、6項目すべてに同意しないと申し込めない（書類の複製もしない）", async () => {
+  mockReusableSource()
+  const response = await submit({ ...reuseFields, consents: JSON.stringify([PROMO_CONSENT_KEY]) })
+  expect(response.status).toBe(400)
+  expect(await response.json()).toEqual({ error: "利用規約の重要事項をすべて確認し、同意してください" })
+  expect(copyMock).not.toHaveBeenCalled()
+  expect(txMock.promoApplication.create).not.toHaveBeenCalled()
+})
+
+test("重要事項に同意済みの会員は、規約・特典条件への同意1項目で申し込め、同意を記録する", async () => {
+  consentMock.hasCurrentKeyConsent.mockResolvedValue(true)
+  mockReusableSource()
+  const response = await submit({ ...reuseFields, consents: JSON.stringify([PROMO_CONSENT_KEY]) })
+  expect(response.status).toBe(200)
+  expect(consentMock.recordTermsConsent).toHaveBeenCalledWith(expect.objectContaining({
+    playerId: "player-1",
+    context: "promo_application",
+    promotionId: "promo-2",
+    items: [expect.objectContaining({ key: PROMO_CONSENT_KEY })],
+  }))
+})
+
+test("同意のチェックが無ければ、重要事項に同意済みでも申し込めない", async () => {
+  consentMock.hasCurrentKeyConsent.mockResolvedValue(true)
+  mockReusableSource()
+  const response = await submit({ ...reuseFields, consents: "[]" })
+  expect(response.status).toBe(400)
+  expect(txMock.promoApplication.create).not.toHaveBeenCalled()
 })
 
 afterEach(() => { vi.useRealTimers() })

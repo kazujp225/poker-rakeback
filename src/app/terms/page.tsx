@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { SiteHeader } from "@/components/top/site-header";
 import { SiteFooter } from "@/components/top/site-footer";
 
@@ -13,6 +14,13 @@ export default function Page() {
         <h1 className="text-[26px] font-black text-[color:var(--ink)] sm:text-[32px]">利用規約</h1>
         <p className="mt-6 text-[14px] leading-8 text-[color:var(--ink-3)]">
           現在準備中です。内容が確定次第、こちらに掲載します。
+        </p>
+        <p className="mt-4 text-[14px] leading-8">
+          会員限定特典とBanana Pointについては
+          <Link href="/terms/banana-point" className="font-bold underline underline-offset-2">
+            「会員限定特典・Banana Point利用規約」
+          </Link>
+          をご確認ください。
         </p>
       </main>
       <SiteFooter />

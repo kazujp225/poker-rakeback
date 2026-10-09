@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requirePlayer } from "@/lib/auth/require-role";
+import { hasCurrentKeyConsent } from "@/lib/terms/consent";
 import { db } from "@/lib/db";
 import { apiErrorResponse } from "@/lib/api/error-response";
 
@@ -139,6 +140,8 @@ export async function GET(req: NextRequest) {
       application: applications[0] ?? null,
       applications,
       reusableDocuments: reusable,
+      // 現行版の利用規約の重要事項にまだ同意していなければ、申し込み時に6項目の同意を求める。
+      termsConsent: { needsKeyConsent: !(await hasCurrentKeyConsent(user.id)) },
     });
   } catch (error) {
     return apiErrorResponse("api/promo/me", error);

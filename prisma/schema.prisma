@@ -124,6 +124,7 @@ model Player {
   pointPurchases     PointPurchase[]
   paymentQrTokens    PaymentQrToken[]
   favoritePromotions FavoritePromotion[]
+  termsConsents      TermsConsent[]
 
   // オンボーディングのアンケート回答（バイイン帯・よく行く地域）。
   onboardingAnswers Json?
@@ -835,4 +836,29 @@ model EstimateResponse {
 
   @@index([createdAt(sort: Desc)])
   @@map("estimate_responses")
+}
+
+/// 会員限定特典・Banana Point利用規約への同意の記録（会員登録・特典申し込み・ポイント利用申請）。
+/// 後から「同意していない」と言われたときに示せるよう、同意した版・項目・条件を残す。追記のみ。
+model TermsConsent {
+  id                 String   @id @default(cuid())
+  playerId           String
+  termsVersion       String // 同意した利用規約の版（src/lib/terms/banana-point.ts の TERMS_VERSION）
+  context            String // signup | promo_application | point_request
+  /// 同意した項目（キーと表示した文）の配列
+  agreedItems        Json
+  promotionId        String?
+  promoApplicationId String?
+  pointPurchaseId    String?
+  /// 申し込んだ特典・商品と、その時点の提供条件
+  conditionsSnapshot String?
+  ipAddress          String?
+  userAgent          String?
+  createdAt          DateTime @default(now())
+
+  player Player @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  @@index([playerId, termsVersion])
+  @@index([playerId, createdAt(sort: Desc)])
+  @@map("terms_consents")
 }

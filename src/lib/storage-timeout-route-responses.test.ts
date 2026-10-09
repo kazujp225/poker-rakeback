@@ -25,6 +25,12 @@ vi.mock("@/lib/auth/require-role", () => ({
   requireAdmin: vi.fn().mockResolvedValue({ id: "admin-1", role: "admin" }),
   requirePlayer: vi.fn().mockResolvedValue({ id: "player-1", role: "player" }),
 }));
+// 利用規約への同意は本テストの対象外（同意済みの会員として扱う）
+vi.mock("@/lib/terms/consent", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/terms/consent")>()),
+  hasCurrentKeyConsent: async () => true,
+  recordTermsConsent: async () => true,
+}));
 vi.mock("@/lib/db", () => ({
   db: {
     kycVerification: { create: kycCreateMock, findFirst: vi.fn(async () => null) },
@@ -162,6 +168,7 @@ describe("Storage route timeout responses", () => {
     const form = new FormData();
     form.set("realName", "TARO YAMADA");
     form.set("promotionId", "promo-1");
+    form.set("consents", JSON.stringify(["promo_terms"]));
     form.set("countryId", "country-1");
     form.set("visitStartDate", futureDate(1));
     form.set("visitEndDate", futureDate(2));
@@ -182,6 +189,7 @@ describe("Storage route timeout responses", () => {
     const form = new FormData();
     form.set("realName", "TARO YAMADA");
     form.set("promotionId", "promo-1");
+    form.set("consents", JSON.stringify(["promo_terms"]));
     form.set("countryId", "country-1");
     form.set("visitStartDate", futureDate(1));
     form.set("visitEndDate", futureDate(2));

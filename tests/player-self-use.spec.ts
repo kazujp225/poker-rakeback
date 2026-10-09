@@ -49,6 +49,9 @@ for (const [label, viewport] of [["pc", { width: 1440, height: 900 }], ["mobile"
       const sheet = page.getByRole("dialog", { name: "このサービスを申請する" })
       await expect(sheet.getByText("8,500pt")).toBeVisible()
       await page.screenshot({ path: test.info().outputPath(`request-confirm-${label}.png`) })
+      // 交換条件・キャンセル規定（規約第6条）に同意するまで申請できない
+      await expect(sheet.getByRole("button", { name: "1,500ptで申請する" })).toBeDisabled()
+      await sheet.getByLabel("交換条件・キャンセル規定への同意").check()
       await sheet.getByRole("button", { name: "1,500ptで申請する" }).click()
       const sent = page.getByRole("dialog", { name: "申請しました" })
       await expect(sent.getByText("管理者の承認待ちです")).toBeVisible({ timeout: 15_000 })
@@ -57,7 +60,8 @@ for (const [label, viewport] of [["pc", { width: 1440, height: 900 }], ["mobile"
 
       const history = page.locator("article").filter({ hasText: "承認待ち" }).filter({ hasText: productName })
       await expect(history).toHaveCount(1, { timeout: 20_000 })
-      await expect(history.getByText(/取引ID \d/)).toHaveCount(0)
+      // 申請直後から取引IDを出す（2010aa8 の仕様。公式LINEへ送れるように）
+      await expect(history.getByText(/取引ID \d/)).toHaveCount(1)
       const [request] = await queryE2eDatabase<{ id: string; status: string; shortCode: string }>(
         'SELECT p.id, p.status, t."shortCode" FROM point_purchases p JOIN payment_qr_tokens t ON t.id = p."paymentNonce" WHERE p."playerId" = $1 AND p."productName" = $2',
         [playerId, productName],
@@ -86,6 +90,7 @@ for (const [label, viewport] of [["pc", { width: 1440, height: 900 }], ["mobile"
 
       // 4. 別の申請は却下すると、ポイントが戻る
       await page.locator("article").filter({ hasText: otherName }).getByRole("button", { name: "申請する", exact: true }).click()
+      await page.getByRole("dialog", { name: "このサービスを申請する" }).getByLabel("交換条件・キャンセル規定への同意").check()
       await page.getByRole("dialog", { name: "このサービスを申請する" }).getByRole("button", { name: "700ptで申請する" }).click()
       await page.getByRole("dialog", { name: "申請しました" }).getByRole("button", { name: "閉じる" }).first().click()
       await admin.getByRole("button", { name: "更新" }).click()
@@ -117,6 +122,11 @@ for (const [label, viewport] of [["pc", { width: 1440, height: 900 }], ["mobile"
         { productName, status: "completed", processedByStaffId: E2E_IDS.admin[0] },
         { productName: otherName, status: "voided", processedByStaffId: playerId },
       ])
+      const consents = await queryE2eDatabase<{ context: string; termsVersion: string }>(
+        'SELECT context, "termsVersion" FROM terms_consents WHERE "playerId" = $1 ORDER BY "createdAt"',
+        [playerId],
+      )
+      expect(consents.map((row) => row.context)).toEqual(["point_request", "point_request"])
       expect(errors).toEqual([])
     } finally {
       await context.close()

@@ -113,6 +113,26 @@ type PointPurchaseRow = {
   voidReason: string | null;
 };
 
+type TermsConsentRow = {
+  id: string;
+  termsVersion: string;
+  context: string;
+  agreedItems: { key: string; text: string }[];
+  promotionId: string | null;
+  promoApplicationId: string | null;
+  pointPurchaseId: string | null;
+  conditionsSnapshot: string | null;
+  ipAddress: string | null;
+  createdAt: string;
+};
+
+const CONSENT_CONTEXT_LABEL: Record<string, string> = {
+  signup: "会員登録（重要事項）",
+  promo_application_key: "特典申し込み（重要事項）",
+  promo_application: "特典申し込み",
+  point_request: "ポイント利用申請",
+};
+
 // ─── 却下理由入力モーダル ─────────────────────────────────────────────────────
 
 function RejectModal({
@@ -174,6 +194,7 @@ export default function AdminPlayerDetailPage({
   const [availableBalance, setAvailableBalance] = useState(0);
   const [exchangeRequests, setExchangeRequests] = useState<ExchangeRequestRow[]>([]);
   const [pointPurchases, setPointPurchases] = useState<PointPurchaseRow[]>([]);
+  const [termsConsents, setTermsConsents] = useState<TermsConsentRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
@@ -317,6 +338,7 @@ export default function AdminPlayerDetailPage({
         if (data.playerCards) setPlayerCards(data.playerCards);
         if (data.exchangeRequests) setExchangeRequests(data.exchangeRequests);
         if (data.pointPurchases) setPointPurchases(data.pointPurchases);
+        if (data.termsConsents) setTermsConsents(data.termsConsents);
       })
       .catch((error: unknown) => {
         setLoadError(error instanceof Error ? error.message : "読み込みに失敗しました");
@@ -888,6 +910,49 @@ export default function AdminPlayerDetailPage({
                   </StatusTag>
                 </TD>
                 <TD className="text-[12px]">{purchase.voidReason ?? "-"}</TD>
+              </TR>
+            ))}
+          </TBody>
+        </DataTable>
+      </div>
+
+      <SectionHeader
+        title="利用規約への同意履歴"
+        description="会員登録・特典申し込み・ポイント利用申請のときに同意した内容（規約の版・項目・条件）を確認できます"
+      />
+      <div className="mb-8">
+        <DataTable paginated>
+          <THead>
+            <TR>
+              <TH>同意日時</TH>
+              <TH>場面</TH>
+              <TH>規約の版</TH>
+              <TH>同意した項目</TH>
+              <TH>申し込み内容</TH>
+            </TR>
+          </THead>
+          <TBody>
+            {termsConsents.length === 0 && (
+              <EmptyRow colSpan={5}>同意の記録はありません</EmptyRow>
+            )}
+            {termsConsents.map((consent) => (
+              <TR key={consent.id}>
+                <TD className="text-[12px] whitespace-nowrap">{formatJst(consent.createdAt)}</TD>
+                <TD className="font-bold text-[color:var(--ink-1)]">
+                  {CONSENT_CONTEXT_LABEL[consent.context] ?? consent.context}
+                </TD>
+                <TD className="text-[12px] tabular-nums">{consent.termsVersion}</TD>
+                <TD>
+                  <details className="text-[12px]">
+                    <summary className="cursor-pointer font-bold">{`${consent.agreedItems.length}項目に同意`}</summary>
+                    <ul className="mt-1 list-disc space-y-1 pl-4 text-[11px] leading-5 text-[color:var(--ink-3)]">
+                      {consent.agreedItems.map((item) => (
+                        <li key={item.key}>{item.text}</li>
+                      ))}
+                    </ul>
+                  </details>
+                </TD>
+                <TD className="text-[12px] whitespace-pre-line">{consent.conditionsSnapshot ?? "-"}</TD>
               </TR>
             ))}
           </TBody>

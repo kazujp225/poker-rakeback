@@ -23,6 +23,7 @@ test("signup requires a password and rejects an existing account", async ({ page
   await page.locator("#signup-email").fill("hanako@example.com");
   await page.locator("#signup-password").fill("password123");
   await page.locator("#signup-passwordConfirmation").fill("password123");
+  for (let index = 1; index <= 6; index += 1) await page.getByLabel(`重要事項${index}`).check();
   await expect(page.locator("#signup-password")).toHaveAttribute("type", "password");
   await expect(page.locator("#signup-passwordConfirmation")).toHaveAttribute("type", "password");
   await page.locator('button[type="submit"]').click();
@@ -45,6 +46,7 @@ test("signup creates the account immediately and continues to onboarding", async
   await page.locator("#signup-email").fill(`instant-${Date.now()}@example.invalid`);
   await page.locator("#signup-password").fill("password123");
   await page.locator("#signup-passwordConfirmation").fill("password123");
+  for (let index = 1; index <= 6; index += 1) await page.getByLabel(`重要事項${index}`).check();
   await page.locator('button[type="submit"]').click();
 
   await expect(page).toHaveURL(/\/onboarding/, { timeout: 60_000 });

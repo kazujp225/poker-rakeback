@@ -15,6 +15,8 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@/lib/auth/require-role", () => ({
   requireAdmin: mocks.requireAdmin, requireRole: vi.fn(), requirePlayer: mocks.requirePlayer, requireShopStaff: vi.fn(),
 }));
+const recordConsentMock = vi.hoisted(() => vi.fn(async () => true));
+vi.mock("@/lib/terms/consent", () => ({ recordTermsConsent: recordConsentMock }));
 vi.mock("@/lib/db", () => ({ db: {
   storeProduct: { findUnique: mocks.product },
   pointPurchase: { findUnique: mocks.purchaseLookup },
@@ -35,7 +37,7 @@ vi.mock("@/lib/points/balance", () => ({ calculatePlayerBalance: mocks.balance, 
 import { playerPurchaseProduct } from "./point-payments";
 
 const fixed = { id: "prod-1", roomId: "room-1", status: "active", pricePoints: 3300, stockQuantity: null, name: "Trip.com 3,000円分", category: "meal", room: { status: "active" } };
-const request = { productId: "prod-1", expectedPricePoints: 3300, idempotencyKey: "player-use-0001" };
+const request = { productId: "prod-1", expectedPricePoints: 3300, idempotencyKey: "player-use-0001", agreedToExchangeTerms: true };
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -104,4 +106,19 @@ test("プレイヤーでなければ使えない", async () => {
   const result = await playerPurchaseProduct(request);
   expect(result.success).toBe(false);
   expect(mocks.createPurchase).not.toHaveBeenCalled();
+});
+
+test("交換条件・キャンセル規定に同意していなければ申請しない", async () => {
+  await expect(playerPurchaseProduct({ ...request, agreedToExchangeTerms: false })).resolves.toEqual({
+    success: false, error: "交換条件・キャンセル規定を確認し、同意してください",
+  });
+  expect(mocks.createPurchase).not.toHaveBeenCalled();
+});
+
+test("申請できたら、交換条件への同意を申請と結び付けて記録する", async () => {
+  recordConsentMock.mockClear();
+  await playerPurchaseProduct(request);
+  expect(recordConsentMock).toHaveBeenCalledWith(expect.objectContaining({
+    playerId: "player-1", context: "point_request", pointPurchaseId: "purchase-1",
+  }));
 });

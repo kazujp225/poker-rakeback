@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { AuthError, requirePlayer } from "@/lib/auth/require-role";
+import { hasAllKeyItems, hasCurrentKeyConsent, keyConsentItems, parseConsentKeys, recordTermsConsent } from "@/lib/terms/consent";
+import { PROMO_CONSENT_KEY, PROMO_CONSENT_TEXT } from "@/lib/terms/banana-point";
 import { db } from "@/lib/db";
 import { persistUploadedImages } from "@/lib/storage/persist-uploaded-images";
 import {
@@ -135,7 +137,7 @@ export async function POST(req: NextRequest) {
           { OR: [{ displayEnd: null }, { displayEnd: { gte: today } }] },
         ],
       },
-      select: { id: true, targetAllRooms: true, targetRoomIds: true },
+      select: { id: true, title: true, summary: true, targetAllRooms: true, targetRoomIds: true },
     });
     if (!promotion) {
       return NextResponse.json(
@@ -172,6 +174,24 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         { error: "この会員限定特典にはすでに申し込み済みです" },
         { status: 409 },
+      );
+    }
+
+    // 利用規約への同意。現行版の重要事項にまだ同意していない会員は6項目すべて、
+    // 同意済みの会員は規約と本特典の提供条件への同意1項目が必要。
+    const consentKeys = parseConsentKeys(formData.get("consents"));
+    const needsKeyConsent = !(await hasCurrentKeyConsent(playerId));
+    const consentOk = needsKeyConsent
+      ? hasAllKeyItems(consentKeys)
+      : consentKeys.includes(PROMO_CONSENT_KEY) || hasAllKeyItems(consentKeys);
+    if (!consentOk) {
+      return NextResponse.json(
+        {
+          error: needsKeyConsent
+            ? "利用規約の重要事項をすべて確認し、同意してください"
+            : "利用規約と本特典の提供条件を確認し、同意してください",
+        },
+        { status: 400 },
       );
     }
 
@@ -286,6 +306,19 @@ export async function POST(req: NextRequest) {
 
       return created;
       },
+    });
+
+    await recordTermsConsent({
+      playerId,
+      context: needsKeyConsent ? "promo_application_key" : "promo_application",
+      items: needsKeyConsent
+        ? [...keyConsentItems(), { key: PROMO_CONSENT_KEY, text: PROMO_CONSENT_TEXT }]
+        : [{ key: PROMO_CONSENT_KEY, text: PROMO_CONSENT_TEXT }],
+      promotionId: promotion.id,
+      promoApplicationId: app.id,
+      conditionsSnapshot: [`特典：${promotion.title}`, promotion.summary ? `概要：${promotion.summary}` : null]
+        .filter(Boolean)
+        .join("\n"),
     });
 
     return NextResponse.json({ success: true, id: app.id });

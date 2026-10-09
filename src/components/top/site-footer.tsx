@@ -10,6 +10,7 @@ const BORDER = "rgba(var(--overlay-rgb),0.10)";
 
 const LEGAL_LINKS = [
   { label: "利用規約", href: "/terms" },
+  { label: "会員限定特典・Banana Point利用規約", href: "/terms/banana-point" },
   { label: "プライバシーポリシー", href: "/privacy" },
   { label: "お問い合わせ", href: OFFICIAL_LINE_URL, external: true },
 ];

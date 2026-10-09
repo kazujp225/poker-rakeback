@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { playerPurchaseProduct } from "@/lib/actions/point-payments";
+import { SingleConsentCheckbox } from "@/components/terms/consent-checklist";
+import { POINT_EXCHANGE_CONSENT_TEXT } from "@/lib/terms/banana-point";
 import { toast } from "@/components/ui/toaster";
 import { OFFICIAL_LINE_URL } from "@/lib/line";
 import { ACCENT, DARK, INK } from "@/lib/theme";
@@ -154,6 +156,8 @@ export function UseServiceSheet({
   const [paying, setPaying] = useState(false);
   const [error, setError] = useState("");
   const [receipt, setReceipt] = useState<UseReceipt | null>(null);
+  // 利用規約第6条（交換条件・キャンセル規定）への同意
+  const [agreed, setAgreed] = useState(false);
 
   const selected = available.find((product) => product.room.id === roomId) ?? null;
   const price = first.pricePoints;
@@ -176,6 +180,7 @@ export function UseServiceSheet({
         productId: selected.id,
         expectedPricePoints: selected.pricePoints,
         idempotencyKey,
+        agreedToExchangeTerms: agreed,
       });
       if (!result.success) {
         setError(result.error);
@@ -361,10 +366,20 @@ export function UseServiceSheet({
               申請すると、管理者が内容を確認して承認します。承認されると取引IDが出るので、公式LINEに送って問い合わせてください。
             </p>
 
+            <div className="rounded-[8px] border px-3 py-3" style={{ borderColor: "rgba(var(--overlay-rgb),0.15)" }}>
+              <SingleConsentCheckbox
+                text={POINT_EXCHANGE_CONSENT_TEXT}
+                checked={agreed}
+                onChange={setAgreed}
+                disabled={paying}
+                label="交換条件・キャンセル規定への同意"
+              />
+            </div>
+
             <button
               type="button"
               onClick={() => void use()}
-              disabled={!selected || paying || insufficient}
+              disabled={!selected || paying || insufficient || !agreed}
               className="flex h-12 w-full items-center justify-center rounded-full text-[14px] font-black disabled:opacity-40"
               style={{ background: ACCENT, color: DARK }}
             >
