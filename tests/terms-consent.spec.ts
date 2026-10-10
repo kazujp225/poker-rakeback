@@ -116,10 +116,16 @@ for (const [label, viewport] of VIEWPORTS) {
     page.setDefaultNavigationTimeout(90_000)
     // 画像の保存先（Supabase）が無い環境なので、送信内容だけを受け取って確認する
     const submitted: string[] = []
+    let failNextSubmission = false
     await page.route("**/api/promo/submit", async (route) => {
       const body = route.request().postDataBuffer()?.toString("utf8") ?? ""
       const match = body.match(/name="consents"\r\n\r\n([^\r]*)/)
       submitted.push(match?.[1] ?? "")
+      if (failNextSubmission) {
+        failNextSubmission = false
+        await route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ error: "アップロードに失敗しました。再度お試しください" }) })
+        return
+      }
       await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ success: true, id: "qa" }) })
     })
     try {
@@ -163,9 +169,43 @@ for (const [label, viewport] of VIEWPORTS) {
       const png = { name: "doc.png", mimeType: "image/png", buffer: Buffer.from("89504e470d0a1a0a", "hex") }
       await page.locator("#promo-entry-passport").setInputFiles(png)
       await page.locator("#promo-entry-flight").setInputFiles(png)
-      await page.getByRole("button", { name: "同意して申し込む" }).click()
-      await expect.poll(() => submitted.length, { timeout: 15_000 }).toBe(1)
+      const submit = page.getByRole("button", { name: "同意して申し込む" })
+      const error = page.locator("form").getByRole("alert")
+
+      // 日付の min 制約に触れても送信が無反応にならず、理由を画面内に残す。
+      await page.locator("#promo-entry-start").fill(day(-1))
+      await submit.click()
+      await expect(error).toContainText("訪問予定日は今日以降")
+      await expect(error).toBeInViewport()
+      await page.locator("#promo-entry-start").fill(day(3))
+      await page.locator("#promo-entry-end").fill(day(2))
+      await submit.click()
+      await expect(error).toContainText("終了日は開始日より後")
+      await page.locator("#promo-entry-end").fill(day(6))
+
+      await page.locator("#promo-entry-name").fill("QA　TERMS")
+      await submit.click()
+      await expect(error).toContainText("大文字の英字と半角スペースのみ")
+      // 従来の4秒で消える通知では、原因を見落として繰り返し押すことになる。
+      await page.waitForTimeout(4500)
+      await expect(error).toBeVisible()
+      await page.locator("#promo-entry-name").fill("QA TERMS")
+      await page.locator("#promo-entry-flight").setInputFiles([])
+      await submit.click()
+      await expect(error).toContainText("航空券画像")
+      expect(submitted).toEqual([])
+      await page.locator("#promo-entry-flight").setInputFiles(png)
+
+      // サーバーエラーも消えずに表示され、同じ入力のまま再送できる。
+      failNextSubmission = true
+      await submit.click()
+      await expect(error).toContainText("アップロードに失敗しました")
+      await expect(submit).toBeEnabled()
+      await submit.click()
+      await expect.poll(() => submitted.length, { timeout: 15_000 }).toBe(2)
       expect(JSON.parse(submitted[0])).toEqual(["promo_terms"])
+      expect(JSON.parse(submitted[1])).toEqual(["promo_terms"])
+      await expect(page.getByRole("heading", { name: "申し込みが完了しました" })).toBeVisible()
     } finally {
       await context.close()
     }

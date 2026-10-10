@@ -4,7 +4,6 @@ import { use, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { toast } from "@/components/ui/toaster";
 import { Modal } from "@/components/ui/modal";
 import { useMockStore } from "@/lib/mock-store/provider";
 import type { Promotion } from "@/lib/mock-store/types";
@@ -78,6 +77,8 @@ export default function PromotionApplyPage({
   const [visitStart, setVisitStart] = useState("");
   const [visitEnd, setVisitEnd] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState("");
+  const submitErrorRef = useRef<HTMLParagraphElement>(null);
   // 利用規約への同意。現行版の重要事項に未同意なら6項目、同意済みなら規約・特典条件への同意1項目。
   const [needsKeyConsent, setNeedsKeyConsent] = useState(true);
   const [keyConsents, setKeyConsents] = useState<string[]>([]);
@@ -95,6 +96,10 @@ export default function PromotionApplyPage({
   useEffect(() => {
     if (player?.realNameAlpha) setRealName(player.realNameAlpha);
   }, [player?.realNameAlpha]);
+
+  useEffect(() => {
+    if (submitError) submitErrorRef.current?.focus();
+  }, [submitError]);
 
   useEffect(() => {
     let cancelled = false;
@@ -173,13 +178,13 @@ export default function PromotionApplyPage({
         | null;
 
       if (!response.ok || !data?.success) {
-        toast(data?.error ?? `申込に失敗しました (${response.status})`, "danger");
+        setSubmitError(data?.error ?? `申込に失敗しました (${response.status})`);
         return;
       }
 
       setSuccessOpen(true);
     } catch (error) {
-      toast(error instanceof Error ? error.message : "通信エラー", "danger");
+      setSubmitError(error instanceof Error ? error.message : "通信エラー");
     } finally {
       setSubmitting(false);
     }
@@ -187,13 +192,15 @@ export default function PromotionApplyPage({
 
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
+    if (submitting) return;
+    setSubmitError("");
 
     const passportFile = passportRef.current?.files?.[0];
     const flightFile = flightRef.current?.files?.[0];
     const parsedRealName = zAlphaUpper.safeParse(realName);
 
     if (!parsedRealName.success) {
-      toast(parsedRealName.error.issues[0]?.message ?? "本名を確認してください", "danger");
+      setSubmitError(parsedRealName.error.issues[0]?.message ?? "本名を確認してください");
       return;
     }
     const consentOk = needsKeyConsent ? allKeyItemsChecked(keyConsents) : promoConsent;
@@ -202,7 +209,7 @@ export default function PromotionApplyPage({
         ? "重要事項をすべて確認し、チェックしてください"
         : "利用規約と本特典の提供条件を確認し、チェックしてください";
       setConsentError(message);
-      toast(message, "danger");
+      setSubmitError(message);
       return;
     }
     const consents = JSON.stringify(needsKeyConsent ? [...keyConsents, PROMO_CONSENT_KEY] : [PROMO_CONSENT_KEY]);
@@ -217,20 +224,27 @@ export default function PromotionApplyPage({
       return;
     }
     if (!countryId || !visitStart || !visitEnd || !passportFile || !flightFile) {
-      toast("すべての項目を入力してください", "danger");
+      const missingFields = [
+        !countryId && "訪問予定国",
+        !visitStart && "訪問開始日",
+        !visitEnd && "訪問終了日",
+        !passportFile && "パスポート顔写真",
+        !flightFile && "航空券画像",
+      ].filter(Boolean);
+      setSubmitError(`${missingFields.join("・")}を入力・選択してください`);
       return;
     }
     if (!zIsoDate.safeParse(visitStart).success || !zIsoDate.safeParse(visitEnd).success) {
-      toast("日付形式が正しくありません", "danger");
+      setSubmitError("日付形式が正しくありません");
       return;
     }
     if (visitEnd <= visitStart) {
-      toast("終了日は開始日より後にしてください", "danger");
+      setSubmitError("終了日は開始日より後にしてください");
       return;
     }
     const today = new Date().toISOString().slice(0, 10);
     if (visitStart < today) {
-      toast("訪問予定日は今日以降を指定してください", "danger");
+      setSubmitError("訪問予定日は今日以降を指定してください");
       return;
     }
 
@@ -240,7 +254,7 @@ export default function PromotionApplyPage({
     ] as const) {
       const check = validateImageFile(file);
       if (!check.valid) {
-        toast(`${label}: ${check.message}`, "danger");
+        setSubmitError(`${label}: ${check.message}`);
         return;
       }
     }
@@ -375,6 +389,7 @@ export default function PromotionApplyPage({
 
       <form
         onSubmit={handleSubmit}
+        noValidate
         className="mt-6 space-y-5 rounded-[6px] border p-5"
         style={{ borderColor: BORDER, background: "rgba(var(--overlay-rgb),0.02)" }}
       >
@@ -543,6 +558,18 @@ export default function PromotionApplyPage({
             </div>
           )}
         </section>
+
+        {submitError && (
+          <p
+            ref={submitErrorRef}
+            role="alert"
+            tabIndex={-1}
+            className="rounded-[4px] p-3 text-[13px] font-bold leading-6"
+            style={{ color: "var(--tone-danger-ink)", background: "var(--tone-danger-bg)" }}
+          >
+            {submitError}
+          </p>
+        )}
 
         <button
           type="submit"
