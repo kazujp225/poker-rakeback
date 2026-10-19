@@ -43,6 +43,7 @@ const signupForm = (email = " New@Example.invalid ") => {
   const value = new FormData()
   value.set("email", email)
   value.set("screenName", " new_player ")
+  value.set("realNameAlpha", " taro yamada ")
   value.set("password", "password123")
   value.set("consents", JSON.stringify(KEY_CONSENT_ITEMS.map((item) => item.key)))
   return value
@@ -57,8 +58,17 @@ describe("メール確認なしの即時登録", () => {
   test("入力を正規化してプレイヤーを作り、ログインチケットを返す", async () => {
     expect(await registerPlayer(signupForm())).toEqual({ success: true, loginTicket: "login-ticket" })
     expect(createMock).toHaveBeenCalledWith(expect.objectContaining({
-      data: expect.objectContaining({ email: "new@example.invalid", screenName: "new_player", passwordHash: "new-hash", status: "active", registrationStage: "tier1" }),
+      data: expect.objectContaining({ email: "new@example.invalid", screenName: "new_player", realNameAlpha: "TARO YAMADA", passwordHash: "new-hash", status: "active", registrationStage: "tier1" }),
     }))
+  })
+
+  test.each([null, "", "   ", "山田太郎"])("本名が未入力または英字表記でなければ登録しない: %s", async (name) => {
+    const value = signupForm()
+    if (name === null) value.delete("realNameAlpha")
+    else value.set("realNameAlpha", name)
+    expect(await registerPlayer(value)).toMatchObject({ success: false, fieldErrors: { realNameAlpha: expect.any(String) } })
+    expect(createMock).not.toHaveBeenCalled()
+    expect(transactionMock).not.toHaveBeenCalled()
   })
 
   test("重要事項6項目への同意を、会員登録時の同意として記録する", async () => {

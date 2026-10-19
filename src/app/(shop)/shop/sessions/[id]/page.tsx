@@ -88,6 +88,7 @@ const statusTone: Record<string, StatusTone> = {
 };
 
 const eventLabel: Record<string, string> = {
+  scheduled_end: "自動終了予定",
   start: "開始",
   break: "休憩",
   resume: "復帰",
@@ -101,6 +102,7 @@ const eventLabel: Record<string, string> = {
 };
 
 const actorLabel: Record<string, string> = {
+  system: "システム（自動処理）",
   player: "プレイヤー",
   shop_staff: "店舗スタッフ",
   admin: "管理者",

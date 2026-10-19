@@ -31,6 +31,8 @@ type PlayerRow = {
 };
 
 const EMPTY_CREATE_FORM = {
+  accountType: "self" as "self" | "managed",
+  password: "",
   screenName: "",
   realNameAlpha: "",
   email: "",
@@ -43,6 +45,7 @@ export default function AdminPlayersPage() {
   const [q, setQ] = useState("");
   const [createOpen, setCreateOpen] = useState(false);
   const [createForm, setCreateForm] = useState(EMPTY_CREATE_FORM);
+  const [showPassword, setShowPassword] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
   const [isCreating, startCreate] = useTransition();
   // 入力そのままで叩くと1文字ごとにリクエストが飛ぶため、確定値を別に持つ。
@@ -82,6 +85,7 @@ export default function AdminPlayersPage() {
   }, [q]);
 
   const openCreate = () => {
+    setShowPassword(false);
     setCreateForm(EMPTY_CREATE_FORM);
     setCreateError(null);
     setCreateOpen(true);
@@ -90,19 +94,26 @@ export default function AdminPlayersPage() {
   const handleCreate = () => {
     setCreateError(null);
     startCreate(async () => {
-      const res = await createManagedPlayer({
-        screenName: createForm.screenName,
-        realNameAlpha: createForm.realNameAlpha,
-        email: createForm.email,
-        phone: createForm.phone,
-        dateOfBirth: createForm.dateOfBirth,
-      });
-      if (res.success) {
-        setCreateOpen(false);
-        // 作成後はそのまま代行操作へ進めるよう詳細ページへ遷移する。
-        router.push(`/admin/players/${res.data.playerId}`);
-      } else {
-        setCreateError(res.error);
+      try {
+        const res = await createManagedPlayer({
+          accountType: createForm.accountType,
+          password: createForm.accountType === "self" ? createForm.password : undefined,
+          screenName: createForm.screenName,
+          realNameAlpha: createForm.realNameAlpha,
+          email: createForm.email,
+          phone: createForm.phone,
+          dateOfBirth: createForm.dateOfBirth,
+        });
+        if (res.success) {
+          setCreateForm(EMPTY_CREATE_FORM);
+          setCreateOpen(false);
+          // 作成したプレイヤーの詳細ページへ遷移する。
+          router.push(`/admin/players/${res.data.playerId}`);
+        } else {
+          setCreateError(res.error);
+        }
+      } catch {
+        setCreateError("プレイヤーの作成に失敗しました。再度お試しください。");
       }
     });
   };
@@ -210,11 +221,11 @@ export default function AdminPlayersPage() {
 
       <Modal
         open={createOpen}
-        onClose={() => setCreateOpen(false)}
-        title="プレイヤーを作成（代行型）"
+        onClose={() => { if (!isCreating) { setCreateOpen(false); setCreateForm(EMPTY_CREATE_FORM); } }}
+        title="プレイヤーアカウントを作成"
         footer={
           <>
-            <Button variant="ghost" onClick={() => setCreateOpen(false)} disabled={isCreating}>
+            <Button variant="ghost" onClick={() => { setCreateOpen(false); setCreateForm(EMPTY_CREATE_FORM); }} disabled={isCreating}>
               キャンセル
             </Button>
             <Button onClick={handleCreate} disabled={isCreating}>
@@ -224,8 +235,19 @@ export default function AdminPlayersPage() {
         }
       >
         <p className="mb-3 text-[12px] text-[color:var(--ink-4)]">
-          本人のログインを必要としない代行型プレイヤーを作成します。メール・生年月日は任意です。
+          {createForm.accountType === "self"
+            ? "メールアドレスと初期パスワードで本人がログインできます。初期パスワードは作成後に再表示されません。"
+            : "本人のログインを必要としない代行型プレイヤーを作成します。メール・生年月日は任意です。"}
         </p>
+        <fieldset disabled={isCreating}>
+        <FormRow>
+          <label htmlFor="create-player-type">アカウントの種類</label>
+          <select id="create-player-type" className="w-full rounded border border-[color:var(--border)] bg-[color:var(--surface-2)] p-3" value={createForm.accountType}
+            onChange={(e) => setCreateForm((f) => ({ ...f, accountType: e.target.value as "self" | "managed", password: "" }))}>
+            <option value="self">本人がログインする</option>
+            <option value="managed">管理者が代行する（ログインなし）</option>
+          </select>
+        </FormRow>
         {createError && (
           <div className="mb-3 rounded-md bg-[color:var(--tone-danger-bg)] px-3 py-2 text-[12px] text-[color:var(--tone-danger-ink)]">
             {createError}
@@ -248,14 +270,28 @@ export default function AdminPlayersPage() {
           />
         </FormRow>
         <FormRow>
-          <FieldLabel>メールアドレス（任意）</FieldLabel>
+          <FieldLabel required={createForm.accountType === "self"}>メールアドレス{createForm.accountType === "managed" ? "（任意）" : ""}</FieldLabel>
           <Input
             type="email"
             value={createForm.email}
             onChange={(e) => setCreateForm((f) => ({ ...f, email: e.target.value }))}
-            placeholder="未入力可"
+            placeholder={createForm.accountType === "self" ? "player@example.com" : "未入力可"}
+            autoComplete="off"
           />
         </FormRow>
+        {createForm.accountType === "self" && (
+          <FormRow>
+            <label htmlFor="create-player-password">初期パスワード（必須・6文字以上）</label>
+            <div className="flex items-center gap-2">
+              <Input id="create-player-password" type={showPassword ? "text" : "password"} autoComplete="new-password" minLength={6} maxLength={72}
+                value={createForm.password} onChange={(e) => setCreateForm((f) => ({ ...f, password: e.target.value }))} />
+              <Button type="button" variant="ghost" className="shrink-0" aria-controls="create-player-password" aria-pressed={showPassword}
+                onClick={() => setShowPassword((current) => !current)}>
+                {showPassword ? "非表示" : "表示"}
+              </Button>
+            </div>
+          </FormRow>
+        )}
         <FormRow>
           <FieldLabel>電話番号（任意）</FieldLabel>
           <Input
@@ -272,6 +308,7 @@ export default function AdminPlayersPage() {
             onChange={(e) => setCreateForm((f) => ({ ...f, dateOfBirth: e.target.value }))}
           />
         </FormRow>
+        </fieldset>
       </Modal>
     </PageContainer>
   );

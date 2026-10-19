@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { AuthError, requirePlayer } from "@/lib/auth/require-role";
+import { AuthError, requireRole } from "@/lib/auth/require-role";
 import { hasAllKeyItems, hasCurrentKeyConsent, keyConsentItems, parseConsentKeys, recordTermsConsent } from "@/lib/terms/consent";
-import { PROMO_CONSENT_KEY, PROMO_CONSENT_TEXT } from "@/lib/terms/banana-point";
+import { PROMO_CONSENT_KEY, PROMO_CONSENT_TEXT, TERMS_VERSION } from "@/lib/terms/banana-point";
 import { db } from "@/lib/db";
 import { persistUploadedImages } from "@/lib/storage/persist-uploaded-images";
 import {
@@ -13,7 +13,7 @@ import {
 } from "@/lib/supabase-storage";
 import { nanoid } from "nanoid";
 import { uploadWithCleanup } from "@/lib/storage/upload-with-cleanup";
-import { zAlphaUpper, zIsoDate } from "@/lib/validations/common";
+import { zPassportName, zIsoDate } from "@/lib/validations/common";
 import {
   readMultipartFormData,
   UploadRequestError,
@@ -30,15 +30,27 @@ import {
 
 export async function POST(req: NextRequest) {
   try {
-    const user = await requirePlayer();
-    const playerId = user.id;
+    const user = await requireRole("player", "admin");
     await enforceUploadRateLimit(
-      { role: user.role, id: playerId },
+      { role: user.role, id: user.id },
       req,
     );
 
     const formData = await readMultipartFormData(req);
     assertImageUploadLimits(formData, 2);
+    const isProxy = user.role === "admin";
+    const targetPlayerId = formData.get("playerId");
+    const playerId = isProxy && typeof targetPlayerId === "string" ? targetPlayerId.trim() : user.id;
+    if (isProxy) {
+      if (typeof targetPlayerId !== "string" || !playerId || playerId.length > 191) {
+        return NextResponse.json({ error: "代理申請するプレイヤーを指定してください" }, { status: 400 });
+      }
+      if (formData.get("proxyConfirmed") !== "true") {
+        return NextResponse.json({ error: "本人からの申請依頼と同意を確認してください" }, { status: 400 });
+      }
+      const player = await db.player.findFirst({ where: { id: playerId, status: "active" }, select: { id: true } });
+      if (!player) return NextResponse.json({ error: "有効なプレイヤーが見つかりません" }, { status: 404 });
+    }
     const realName = formData.get("realName") as string;
     const promotionId = formData.get("promotionId");
     const countryId = formData.get("countryId");
@@ -76,7 +88,7 @@ export async function POST(req: NextRequest) {
       visitEndDate = reuseSource.visitEndDate;
     }
 
-    const parsedRealName = zAlphaUpper.safeParse(realName);
+    const parsedRealName = zPassportName.safeParse(realName);
     if (!parsedRealName.success) {
       return NextResponse.json(
         { error: parsedRealName.error.issues[0]?.message ?? "本名を確認してください" },
@@ -107,16 +119,6 @@ export async function POST(req: NextRequest) {
         { status: 400 },
       );
     }
-    if (
-      !reuseSource &&
-      (!(passportFile instanceof File) ||
-        passportFile.size === 0 ||
-        !(flightFile instanceof File) ||
-        flightFile.size === 0)
-    ) {
-      return NextResponse.json({ error: "パスポートとフライトチケットの画像は必須です" }, { status: 400 });
-    }
-
     const today = new Date();
     today.setHours(0, 0, 0, 0);
     const country = await db.country.findFirst({
@@ -137,7 +139,7 @@ export async function POST(req: NextRequest) {
           { OR: [{ displayEnd: null }, { displayEnd: { gte: today } }] },
         ],
       },
-      select: { id: true, title: true, summary: true, targetAllRooms: true, targetRoomIds: true },
+      select: { id: true, title: true, summary: true, targetAllRooms: true, targetRoomIds: true, requiresPassport: true, requiresFlightTicket: true },
     });
     if (!promotion) {
       return NextResponse.json(
@@ -180,11 +182,11 @@ export async function POST(req: NextRequest) {
     // 利用規約への同意。現行版の重要事項にまだ同意していない会員は6項目すべて、
     // 同意済みの会員は規約と本特典の提供条件への同意1項目が必要。
     const consentKeys = parseConsentKeys(formData.get("consents"));
-    const needsKeyConsent = !(await hasCurrentKeyConsent(playerId));
+    const needsKeyConsent = !isProxy && !(await hasCurrentKeyConsent(playerId));
     const consentOk = needsKeyConsent
       ? hasAllKeyItems(consentKeys)
       : consentKeys.includes(PROMO_CONSENT_KEY) || hasAllKeyItems(consentKeys);
-    if (!consentOk) {
+    if (!isProxy && !consentOk) {
       return NextResponse.json(
         {
           error: needsKeyConsent
@@ -196,55 +198,46 @@ export async function POST(req: NextRequest) {
     }
 
     const uid = nanoid(12);
-    const supabase = getSupabaseAdmin();
-    const extensionOf = (key: string) => /\.([a-z0-9]+)$/i.exec(key)?.[1] ?? "jpg";
-    // 使い回す時も申込ごとに画像を複製する。片方の申込の画像を消しても、もう片方が壊れない。
-    const passport = reuseSource ? null : await normalizeImageFile(passportFile as File);
-    const flight = reuseSource ? null : await normalizeImageFile(flightFile as File);
-
-    // Upload passport
-    const passportKey = `promo/${playerId}/${uid}-passport.${passport?.extension ?? extensionOf(reuseSource!.passportImageKey)}`;
-    const { error: pErr } = await uploadWithCleanup(passportKey, async () => passport
-      ? supabase.storage.from(KYC_BUCKET).upload(passportKey, passport.buffer, {
-          contentType: passport.contentType,
-        })
-      : supabase.storage.from(KYC_BUCKET).copy(reuseSource!.passportImageKey, passportKey));
-    if (pErr) {
-      if (isSupabaseTimeoutError(pErr)) {
-        return NextResponse.json(
-          { error: SUPABASE_TIMEOUT_USER_MESSAGE },
-          { status: 504 },
-        );
+    const uploadedKeys: string[] = [];
+    const documentInputs = [
+      { label: "パスポート", suffix: "passport", file: passportFile, sourceKey: reuseSource?.passportImageKey, required: promotion.requiresPassport !== false },
+      { label: "航空券", suffix: "flight", file: flightFile, sourceKey: reuseSource?.flightTicketImageKey, required: promotion.requiresFlightTicket !== false },
+    ];
+    for (const document of documentInputs) {
+      const present = reuseSource ? Boolean(document.sourceKey) : document.file instanceof File && document.file.size > 0;
+      if (document.required && !present) {
+        return NextResponse.json({ error: `${document.label}の画像は必須です` }, { status: 400 });
       }
-      return NextResponse.json({ error: "パスポートアップロードに失敗しました" }, { status: 500 });
     }
-
-    // Upload flight ticket
-    const flightKey = `promo/${playerId}/${uid}-flight.${flight?.extension ?? extensionOf(reuseSource!.flightTicketImageKey)}`;
-    const { error: fErr } = await uploadWithCleanup(flightKey, async () => flight
-      ? supabase.storage.from(KYC_BUCKET).upload(flightKey, flight.buffer, {
-          contentType: flight.contentType,
-        })
-      : supabase.storage.from(KYC_BUCKET).copy(reuseSource!.flightTicketImageKey, flightKey)).catch(async (error: unknown) => {
-        await removeStorageObjects([passportKey]);
-        throw error;
-      });
-    if (fErr) {
-      await removeStorageObjects([passportKey]);
-      if (isSupabaseTimeoutError(fErr)) {
-        return NextResponse.json(
-          { error: SUPABASE_TIMEOUT_USER_MESSAGE },
-          { status: 504 },
-        );
+    const keys: string[] = [];
+    try {
+      for (const document of documentInputs) {
+        const file = !reuseSource && document.file instanceof File && document.file.size > 0 ? document.file : null;
+        if (!file && !document.sourceKey) { keys.push(""); continue; }
+        const image = file ? await normalizeImageFile(file) : null;
+        const extension = image?.extension ?? /\.([a-z0-9]+)$/i.exec(document.sourceKey!)?.[1] ?? "jpg";
+        const key = `promo/${playerId}/${uid}-${document.suffix}.${extension}`;
+        const storage = getSupabaseAdmin().storage.from(KYC_BUCKET);
+        const { error } = await uploadWithCleanup(key, () => image
+          ? storage.upload(key, image.buffer, { contentType: image.contentType })
+          : storage.copy(document.sourceKey!, key));
+        if (error) {
+          await removeStorageObjects(uploadedKeys);
+          return NextResponse.json({ error: isSupabaseTimeoutError(error) ? SUPABASE_TIMEOUT_USER_MESSAGE : `${document.label}アップロードに失敗しました` }, { status: isSupabaseTimeoutError(error) ? 504 : 500 });
+        }
+        uploadedKeys.push(key); keys.push(key);
       }
-      return NextResponse.json({ error: "フライトチケットアップロードに失敗しました" }, { status: 500 });
+    } catch (error) {
+      await removeStorageObjects(uploadedKeys);
+      throw error;
     }
+    const [passportKey, flightKey] = keys;
 
     const applicationId = nanoid();
     const app = await persistUploadedImages({
       kind: "promo",
       playerId,
-      imageKeys: [passportKey, flightKey],
+      imageKeys: uploadedKeys,
       findSaved: (tx) => tx.promoApplication.findFirst({ where: { id: applicationId, playerId } }),
       write: async (tx) => {
       const created = await tx.promoApplication.create({
@@ -263,7 +256,7 @@ export async function POST(req: NextRequest) {
 
       // W-41: 店舗承認の行を同一トランザクションで作る。
       // 書き込み経路が無いと店舗承認UIも I-18 の自店スコープも常に空振りする。
-      const promotion = await tx.contentItem.findUnique({
+      const targetPromotion = await tx.contentItem.findUnique({
         where: { id: promotionId },
         select: { targetAllRooms: true, targetRoomIds: true },
       });
@@ -273,9 +266,9 @@ export async function POST(req: NextRequest) {
         where: {
           status: "active",
           countryId,
-          ...(promotion?.targetAllRooms
+          ...(targetPromotion?.targetAllRooms
             ? {}
-            : { id: { in: promotion?.targetRoomIds ?? [] } }),
+            : { id: { in: targetPromotion?.targetRoomIds ?? [] } }),
         },
         select: { id: true },
       });
@@ -304,11 +297,23 @@ export async function POST(req: NextRequest) {
         data: { registrationStage: "tier2_applied" },
       });
 
+      if (isProxy) {
+        await tx.termsConsent.create({ data: {
+          playerId,
+          termsVersion: TERMS_VERSION,
+          context: "admin_proxy",
+          agreedItems: [{ key: "admin_proxy_request", text: "管理者が本人からの申請依頼と規約・特典条件への同意を確認" }],
+          promotionId,
+          promoApplicationId: created.id,
+          conditionsSnapshot: `代理申請 管理者ID：${user.id}\n特典：${promotion.title}`,
+        } });
+      }
+
       return created;
       },
     });
 
-    await recordTermsConsent({
+    if (!isProxy) await recordTermsConsent({
       playerId,
       context: needsKeyConsent ? "promo_application_key" : "promo_application",
       items: needsKeyConsent

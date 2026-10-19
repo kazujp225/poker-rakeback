@@ -6,6 +6,8 @@ import { formatJstDate } from "@/lib/time/format";
 import { PromoApplicationDocuments } from "@/components/promo/application-documents";
 
 type ShopApplication = {
+  hasPassport?: boolean;
+  hasFlightTicket?: boolean;
   id: string;
   playerId: string;
   promotionTitle: string;
@@ -63,7 +65,7 @@ export function ShopPlayerDocuments({ playerId, playerName }: { playerId: string
                   <DateRange start={formatJstDate(application.visitStartDate)} end={formatJstDate(application.visitEndDate)} />
                 </p>
               </div>
-              <PromoApplicationDocuments applicationId={application.id} playerName={playerName} />
+              <PromoApplicationDocuments applicationId={application.id} playerName={playerName} hasPassport={application.hasPassport} hasFlightTicket={application.hasFlightTicket} />
             </div>
           ))
         )}

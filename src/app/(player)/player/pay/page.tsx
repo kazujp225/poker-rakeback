@@ -8,7 +8,7 @@ import {
   getPlayerWallet,
 } from "@/lib/actions/point-payments";
 import { toast } from "@/components/ui/toaster";
-import { groupStoreProducts, storeNamesLabel } from "@/lib/store-products/group";
+import { groupStoreProducts, productsForCountry } from "@/lib/store-products/group";
 import { BORDER, INK, PINK, SURFACE_MUTED, headingEn, DARK, ACCENT } from "@/lib/theme";
 import { ApprovedNotice, LineButton, UseServiceSheet, formatUseId, type ServiceProduct } from "./use-service-sheet";
 
@@ -29,6 +29,7 @@ type Wallet = {
     room: {
       id: string;
       name: string;
+      country: { id: string; name: string };
     };
   }[];
   purchases: {
@@ -114,8 +115,7 @@ function LoadingView() {
 export default function PlayerPayPage() {
   const { data: sessionData, status: sessionStatus } = useSession();
   const [wallet, setWallet] = useState<Wallet | null>(null);
-  // 「すべての店舗」または店舗 ID。サービスを店舗で絞り込む。
-  const [serviceRoomId, setServiceRoomId] = useState("all");
+  const [serviceCountryId, setServiceCountryId] = useState("all");
   // 「使う」を押したサービス（同じ内容の店舗ごとの商品）。
   const [usingProducts, setUsingProducts] = useState<ServiceProduct[] | null>(null);
   // 画面を開いている間に申請が承認されたら、取引IDと公式LINEへの導線をすぐに出す。
@@ -326,18 +326,15 @@ export default function PlayerPayPage() {
   }, [loadWallet, playerId, role, sessionStatus]);
 
   // 全店舗・複数店舗で同じ内容のサービスは、店舗ごとに並べず1つにまとめて見せる。
-  const serviceRooms = useMemo(() => {
-    const rooms = new Map<string, { id: string; name: string }>();
-    for (const product of wallet?.products ?? []) rooms.set(product.room.id, product.room);
-    return [...rooms.values()];
+  const serviceCountries = useMemo(() => {
+    const countries = new Map<string, { id: string; name: string }>();
+    for (const product of wallet?.products ?? []) countries.set(product.room.country.id, product.room.country);
+    return [...countries.values()];
   }, [wallet]);
 
   const serviceGroups = useMemo(() => {
-    const groups = groupStoreProducts(wallet?.products ?? []);
-    return serviceRoomId === "all"
-      ? groups
-      : groups.filter((group) => group.products.some((product) => product.room.id === serviceRoomId));
-  }, [wallet, serviceRoomId]);
+    return groupStoreProducts(productsForCountry(wallet?.products ?? [], serviceCountryId));
+  }, [wallet, serviceCountryId]);
 
   async function copyShortCode() {
     if (!paymentCode) return;
@@ -593,20 +590,20 @@ export default function PlayerPayPage() {
             </p>
           </div>
 
-          {serviceRooms.length > 1 && (
+          {serviceCountries.length > 1 && (
             <label className="mb-4 flex items-center gap-2 text-[12px] font-bold">
-              <span className="shrink-0 opacity-70">店舗</span>
+              <span className="shrink-0 opacity-70">国</span>
               <select
-                aria-label="サービスを店舗で絞り込む"
-                value={serviceRoomId}
-                onChange={(event) => setServiceRoomId(event.target.value)}
+                aria-label="サービスを国で絞り込む"
+                value={serviceCountryId}
+                onChange={(event) => setServiceCountryId(event.target.value)}
                 className="min-w-0 flex-1 rounded-[8px] border bg-transparent px-3 py-2 text-[13px] font-bold"
                 style={{ borderColor: "rgba(var(--overlay-rgb),0.15)", color: "inherit" }}
               >
-                <option value="all">すべての店舗</option>
-                {serviceRooms.map((room) => (
-                  <option key={room.id} value={room.id}>
-                    {room.name}
+                <option value="all">すべての国</option>
+                {serviceCountries.map((country) => (
+                  <option key={country.id} value={country.id}>
+                    {country.name}
                   </option>
                 ))}
               </select>
@@ -628,10 +625,7 @@ export default function PlayerPayPage() {
                 const isQuote = product.priceType === "quote";
                 const insufficient =
                   !soldOut && !isQuote && currentBalance < product.pricePoints;
-                const storesLabel = storeNamesLabel(
-                  products.map((item) => item.room.name),
-                  serviceRooms.length,
-                );
+                const countriesLabel = [...new Set(products.map((item) => item.room.country.name))].join("、");
                 return (
                   <article
                     key={key}
@@ -684,7 +678,7 @@ export default function PlayerPayPage() {
                         </p>
                       )}
                       <p className="mt-1 text-[10px] font-bold opacity-60">
-                        {`利用できる店舗：${storesLabel}`}
+                        {`利用できる国：${countriesLabel}`}
                       </p>
                     </div>
                     <div className="flex shrink-0 flex-col items-end gap-2">

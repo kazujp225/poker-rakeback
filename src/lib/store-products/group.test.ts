@@ -1,7 +1,27 @@
 import { expect, test } from "vitest"
-import { groupStoreProducts, storeNamesLabel } from "./group"
+import { groupStoreProducts, storeNamesLabel, productsForCountry, moveProductGroupIds } from "./group"
 
 const base = { name: "Trip.com 1,000円分", description: "説明", category: "other", pricePoints: 1100 }
+
+test("ドラッグ先へ挿入して他の商品の相対順を保つ", () => {
+  const ids = ["a", "b", "c", "d"]
+  expect(moveProductGroupIds(ids, "a", "c")).toEqual(["b", "c", "a", "d"])
+  expect(moveProductGroupIds(ids, "d", "b")).toEqual(["a", "d", "b", "c"])
+  expect(ids).toEqual(["a", "b", "c", "d"])
+  expect(moveProductGroupIds(ids, "a", "a")).toEqual(ids)
+  expect(moveProductGroupIds(ids, "missing", "a")).toEqual(ids)
+})
+
+test("国を絞り込んだグループには他の国の申請先を混ぜない", () => {
+  const products = [
+    { ...base, id: "ph-a", room: { country: { id: "ph" } } },
+    { ...base, id: "tw-a", room: { country: { id: "tw" } } },
+    { ...base, id: "ph-b", room: { country: { id: "ph" } } },
+  ]
+  expect(groupStoreProducts(productsForCountry(products, "ph"))[0].products.map((product) => product.id)).toEqual(["ph-a", "ph-b"])
+  expect(productsForCountry(products, "all")).toHaveLength(3)
+  expect(productsForCountry(products, "unknown")).toEqual([])
+})
 
 test("同じ内容の商品を1つにまとめ、内容が違えば分ける", () => {
   const groups = groupStoreProducts([

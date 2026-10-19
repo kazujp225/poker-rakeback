@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { apiErrorResponse } from "@/lib/api/error-response";
 import { calculatePlayerBalance } from "@/lib/points/balance";
 import { toDateOnlyString } from "@/lib/time/zoned-date";
+import { playerPaymentHistory } from "@/lib/points/player-payment-history";
 
 // 履歴系の1ページあたり件数。続きは「もっと見る」で別リクエストにする。
 const PLAYER_DETAIL_PAGE_SIZE = 100;
@@ -103,6 +104,18 @@ export async function GET(req: NextRequest) {
       }),
       calculatePlayerBalance(db, id),
     ]);
+    const pointAdjustments = await db.pointLedgerEntry.findMany({
+      where: {
+        playerId: id,
+        createdByActorType: "admin",
+        status: { in: ["applied", "approved"] },
+        relatedSessionId: null, relatedRuleId: null, relatedExchangeId: null, relatedPurchaseId: null,
+        OR: [{ entryType: "grant", pointsDelta: { gt: 0 } }, { entryType: "adjust", pointsDelta: { lt: 0 } }],
+      },
+      select: { id: true, pointsDelta: true, note: true, effectiveAt: true },
+      orderBy: [{ effectiveAt: "desc" }, { id: "desc" }],
+      take: PLAYER_DETAIL_PAGE_SIZE,
+    });
     // 利用規約への同意履歴。本番DBに表がまだ無いときは空にして、詳細画面自体は出す。
     const termsConsents = await db.termsConsent
       .findMany({
@@ -128,6 +141,8 @@ export async function GET(req: NextRequest) {
       promos: promos.map((p) => ({
         id: p.id,
         promotionTitle: p.promotion?.title ?? "従来の特典申込",
+        hasPassport: Boolean(p.passportImageKey),
+        hasFlightTicket: Boolean(p.flightTicketImageKey),
         countryId: p.countryId,
         visitStartDate: p.visitStartDate,
         visitEndDate: p.visitEndDate,
@@ -202,17 +217,8 @@ export async function GET(req: NextRequest) {
         processedAt: serialize(request.processedAt),
         note: request.note,
       })),
-      pointPurchases: pointPurchases.map((purchase) => ({
-        id: purchase.id,
-        roomName: purchase.room.name,
-        productName: purchase.productName,
-        productCategory: purchase.productCategory,
-        pointsUsed: purchase.pointsUsed,
-        status: purchase.status,
-        purchasedAt: purchase.purchasedAt.toISOString(),
-        voidedAt: serialize(purchase.voidedAt),
-        voidReason: purchase.voidReason,
-      })),
+      pointPurchases: playerPaymentHistory(pointPurchases, []),
+      pointHistory: playerPaymentHistory(pointPurchases, pointAdjustments),
       termsConsents: termsConsents.map((consent) => ({
         id: consent.id,
         termsVersion: consent.termsVersion,

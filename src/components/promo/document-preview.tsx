@@ -32,6 +32,7 @@ export function DocumentThumbnail({
     setFailed(Boolean(image?.complete && image.naturalWidth === 0));
   }, [url]);
 
+  if (!url) return <span className="text-[12px] text-[color:var(--ink-4)]">{label}：未提出</span>;
   return (
     <button
       type="button"

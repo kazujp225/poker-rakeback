@@ -54,7 +54,7 @@ test("プレイヤーは自分の稼働のテーブル・レート・席を変�
 
   expect(result).toEqual({ success: true, data: undefined })
   expect(txMock.session.updateMany).toHaveBeenCalledWith({
-    where: { id: "session-1", status: { in: ["active", "on_break"] } },
+    where: { id: "session-1", status: { in: ["active", "on_break"] }, events: { none: { eventType: "scheduled_end", occurredAt: { lte: expect.any(Date) } } } },
     data: { currentTableId: "table-2", currentSeatNo: 5, currentRateLabel: "50/100", currentRateAmountMinor: 100, currentCurrencyCode: "PHP" },
   })
   expect(txMock.sessionEvent.create).toHaveBeenCalledWith({

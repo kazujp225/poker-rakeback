@@ -16,12 +16,13 @@ export type ServiceProduct = {
   pricePoints: number;
   priceType: string;
   stockQuantity: number | null;
-  room: { id: string; name: string };
+  room: { id: string; name: string; country: { id: string; name: string } };
 };
 
 export type UseReceipt = {
   productName: string;
   roomName: string;
+  countryName: string;
   pointsUsed: number;
   balanceAfter: number;
   useId: string;
@@ -151,7 +152,8 @@ export function UseServiceSheet({
   const first = products[0];
   const isQuote = first.priceType === "quote";
   const available = products.filter((product) => product.stockQuantity !== 0);
-  const [roomId, setRoomId] = useState(available.length === 1 ? available[0].room.id : "");
+  const countries = [...new Map(available.map((product) => [product.room.country.id, product.room.country])).values()];
+  const [countryId, setCountryId] = useState(countries.length === 1 ? countries[0].id : "");
   const [idempotencyKey, setIdempotencyKey] = useState(newKey);
   const [paying, setPaying] = useState(false);
   const [error, setError] = useState("");
@@ -159,7 +161,7 @@ export function UseServiceSheet({
   // 利用規約第6条（交換条件・キャンセル規定）への同意
   const [agreed, setAgreed] = useState(false);
 
-  const selected = available.find((product) => product.room.id === roomId) ?? null;
+  const selected = available.find((product) => product.room.country.id === countryId) ?? null;
   const price = first.pricePoints;
   const insufficient = !isQuote && balance < price;
 
@@ -190,6 +192,7 @@ export function UseServiceSheet({
       const next = {
         productName: result.data.productName,
         roomName: selected.room.name,
+        countryName: selected.room.country.name,
         pointsUsed: result.data.pointsUsed,
         balanceAfter: result.data.balanceAfter,
         useId: result.data.useId,
@@ -265,8 +268,8 @@ export function UseServiceSheet({
                 <dd className="text-right font-bold">{receipt.productName}</dd>
               </div>
               <div className="flex justify-between gap-3">
-                <dt className="opacity-60">店舗</dt>
-                <dd className="text-right font-bold">{receipt.roomName}</dd>
+                <dt className="opacity-60">国</dt>
+                <dd className="text-right font-bold">{receipt.countryName}</dd>
               </div>
               <div className="flex justify-between gap-3">
                 <dt className="opacity-60">申請したポイント</dt>
@@ -306,14 +309,14 @@ export function UseServiceSheet({
               {first.description && <p className="mt-1 text-[12px] leading-5 opacity-70">{first.description}</p>}
             </div>
 
-            {available.length > 1 && (
+            {countries.length > 1 && (
               <label className="block">
-                <span className="mb-1 block text-[12px] font-bold opacity-70">利用する店舗</span>
+                <span className="mb-1 block text-[12px] font-bold opacity-70">利用する国</span>
                 <select
-                  aria-label="利用する店舗"
-                  value={roomId}
+                  aria-label="利用する国"
+                  value={countryId}
                   onChange={(event) => {
-                    setRoomId(event.target.value);
+                    setCountryId(event.target.value);
                     setIdempotencyKey(newKey());
                     setError("");
                   }}
@@ -321,17 +324,17 @@ export function UseServiceSheet({
                   className="w-full rounded-[8px] border bg-transparent px-3 py-2.5 text-[14px] font-bold"
                   style={{ borderColor: "rgba(var(--overlay-rgb),0.2)", color: "inherit" }}
                 >
-                  <option value="">店舗を選んでください</option>
-                  {available.map((product) => (
-                    <option key={product.id} value={product.room.id}>
-                      {product.room.name}
+                  <option value="">国を選んでください</option>
+                  {countries.map((country) => (
+                    <option key={country.id} value={country.id}>
+                      {country.name}
                     </option>
                   ))}
                 </select>
               </label>
             )}
-            {available.length === 1 && (
-              <p className="text-[12px] font-bold opacity-70">{`利用する店舗：${available[0].room.name}`}</p>
+            {countries.length === 1 && (
+              <p className="text-[12px] font-bold opacity-70">{`利用する国：${countries[0].name}`}</p>
             )}
 
             <dl className="space-y-1.5 rounded-[8px] px-3 py-3 text-[13px]" style={{ background: "rgba(var(--overlay-rgb),0.05)" }}>

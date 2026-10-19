@@ -6,6 +6,9 @@ import { Prisma } from "@/generated/prisma/client"
 import { db } from "@/lib/db"
 import { requireAdmin, requireRole, requireShopStaff } from "@/lib/auth/require-role"
 import type { ActionResult } from "./types"
+import { groupStoreProducts } from "@/lib/store-products/group"
+import { withSerializableRetry } from "@/lib/db/serializable-retry"
+import { AppError, actionErrorMessage } from "@/lib/errors"
 
 const productCategorySchema = z.enum(["lodging", "meal", "other"])
 const productStatusSchema = z.enum(["active", "archived"])
@@ -121,12 +124,48 @@ export async function getStoreProducts() {
       },
     },
     orderBy: [
-      { roomId: "asc" },
       { sortOrder: "asc" },
       { createdAt: "asc" },
+      { id: "asc" },
     ],
   })
   return products.map((product) => ({ ...product, priceType: storeProductPriceType(product.pricePoints) }))
+}
+
+/** 同じ商品の各店舗分をまとめて並べ替える。古い一覧からの上書きは拒否する。 */
+export async function adminReorderStoreProducts(input: { previousIds: string[]; orderedIds: string[] }): Promise<ActionResult> {
+  try {
+    await requireAdmin()
+    const ids = z.array(z.string().min(1).max(128)).min(1).max(1000)
+    const parsed = z.object({ previousIds: ids, orderedIds: ids }).safeParse(input)
+    if (!parsed.success) return { success: false, error: "並び順を確認してください" }
+    await withSerializableRetry(() => db.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended('store-product-order', 0))`
+      const products = await tx.storeProduct.findMany({
+        where: NOT_DELETED,
+        orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }, { id: "asc" }],
+      })
+      const groups = groupStoreProducts(products)
+      const currentIds = groups.map((group) => group.first.id)
+      const { previousIds, orderedIds } = parsed.data
+      if (JSON.stringify(currentIds) !== JSON.stringify(previousIds)) throw new AppError("商品一覧が更新されています。再取得してから並べ替えてください")
+      if (orderedIds.length !== currentIds.length || new Set(orderedIds).size !== currentIds.length || orderedIds.some((id) => !currentIds.includes(id))) throw new AppError("並び順を確認してください")
+      const byId = new Map(groups.map((group) => [group.first.id, group]))
+      for (const [index, id] of orderedIds.entries()) {
+        const group = byId.get(id)!
+        const updated = await tx.storeProduct.updateMany({
+          where: { id: { in: group.products.map((product) => product.id) }, ...NOT_DELETED },
+          data: { sortOrder: index + 1 },
+        })
+        if (updated.count !== group.products.length) throw new AppError("商品一覧が更新されています。再取得してください")
+      }
+    }, { isolationLevel: "Serializable" }))
+    revalidatePath("/admin/store-products")
+    revalidatePath("/player/pay")
+    return { success: true, data: undefined }
+  } catch (error) {
+    return { success: false, error: actionErrorMessage("store-products.reorder", error, "並び替えに失敗しました") }
+  }
 }
 
 export async function createStoreProduct(

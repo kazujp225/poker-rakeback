@@ -17,7 +17,10 @@ import { SeatMap } from "@/components/ui/seat-map";
 import { toast } from "@/components/ui/toaster";
 import { Modal } from "@/components/ui/modal";
 import { fetchJson } from "@/lib/api/fetch-json";
+import { addDays, dateKey, FALLBACK_TIMEZONE } from "@/lib/time/zoned-date";
 import { startTimeOptions, type StartTimeOption } from "@/lib/sessions/start-backdate";
+import { isTimedCash, type TimedCashCampaign } from "@/lib/sessions/timed-cash";
+import { parseStoreEndTime, validateScheduledEnd } from "@/lib/sessions/scheduled-end";
 
 type Room = Awaited<ReturnType<typeof getApprovedRoomsForPlayer>>[number];
 type Table = Awaited<ReturnType<typeof getTablesForRoom>>[number];
@@ -30,6 +33,11 @@ type MyPromoApp = {
   targetAllRooms: boolean;
   targetRoomIds: string[];
   adminStatus: string;
+  visitEndDate: string;
+  countryId: string;
+  promotionDisplayStart: string | null;
+  promotionDisplayEnd: string | null;
+  timedCashCampaign: TimedCashCampaign | null;
 };
 
 export default function SessionStartPage() {
@@ -59,8 +67,14 @@ export default function SessionStartPage() {
 
   // 稼働開始ダイアログ & 時間調整
   const [confirmOpen, setConfirmOpen] = useState(false);
-  const [startedMinutesAgo, setStartedMinutesAgo] = useState(0);
-  const [startOptions, setStartOptions] = useState<StartTimeOption[]>([]);
+  const [specifyStartTime, setSpecifyStartTime] = useState(false);
+  const [startTimeInput, setStartTimeInput] = useState("");
+  const [normalStartedMinutesAgo, setNormalStartedMinutesAgo] = useState(0);
+  const [normalStartOptions, setNormalStartOptions] = useState<StartTimeOption[]>([]);
+  const [endBaseDate, setEndBaseDate] = useState("");
+  const [endDayOffset, setEndDayOffset] = useState(0);
+  const [endHour, setEndHour] = useState("");
+  const [endMinute, setEndMinute] = useState("");
 
   // 選択状態
   const [countryId, setCountryId] = useState("");
@@ -99,7 +113,16 @@ export default function SessionStartPage() {
         ]);
         if (cancelled) return;
         const apps = (promoRes.applications ?? []).filter(
-          (application) => application.adminStatus === "approved" && application.promotionId,
+          (application) => application.adminStatus === "approved" && application.promotionId
+            && r.some((room) => {
+              const today = dateKey(Date.now(), room.country?.timezone ?? FALLBACK_TIMEZONE);
+              const appliesToRoom = application.targetAllRooms
+                ? room.countryId === application.countryId
+                : application.targetRoomIds.includes(room.id);
+              return appliesToRoom && application.visitEndDate >= today
+                && (!application.promotionDisplayStart || application.promotionDisplayStart <= today)
+                && (!application.promotionDisplayEnd || application.promotionDisplayEnd >= today);
+            }),
         );
         setRooms(r);
         setMyPromotions(apps);
@@ -208,6 +231,13 @@ export default function SessionStartPage() {
   const selectedRate = availableRates.find((r: any) => r.id === selectedRateId)
     ?? (availableRates.length === 1 ? availableRates[0] : null);
   const selectedRoom = rooms.find((r) => r.id === roomId);
+  const roomTimezone = selectedRoom?.country?.timezone ?? FALLBACK_TIMEZONE;
+  const timedCash = isTimedCash(selectedPromo?.timedCashCampaign, roomId, selectedRate?.label ?? "", dateKey(Date.now(), roomTimezone));
+  const endDate = endBaseDate ? addDays(endBaseDate, endDayOffset) : "";
+  const hasValidEndTime = /^(?:[01]?\d|2[0-3])$/.test(endHour) && /^[0-5]?\d$/.test(endMinute);
+  const endTimeInput = hasValidEndTime && endDate ? `${endDate}T${endHour.padStart(2, "0")}:${endMinute.padStart(2, "0")}` : "";
+  const scheduledEndAt = timedCash ? parseStoreEndTime(endTimeInput, roomTimezone) : null;
+  const endTimePassed = scheduledEndAt !== null && scheduledEndAt.getTime() <= Date.now();
   const selectedTableSeats = selectedTable
     ? Array.from({ length: selectedTable.seatCount }, (_, index) => {
         const occupied = occupiedSeats.find(
@@ -276,8 +306,14 @@ export default function SessionStartPage() {
       return;
     }
     if (!startCheckRequired) setStartError("");
-    setStartedMinutesAgo(0);
-    setStartOptions(startTimeOptions(Date.now()));
+    setSpecifyStartTime(false);
+    setStartTimeInput("");
+    setNormalStartedMinutesAgo(0);
+    setNormalStartOptions(startTimeOptions(Date.now()));
+    setEndBaseDate(dateKey(Date.now(), roomTimezone));
+    setEndDayOffset(0);
+    setEndHour("");
+    setEndMinute("");
     setConfirmOpen(true);
   }
 
@@ -310,8 +346,21 @@ export default function SessionStartPage() {
       }
       if (!roomId || !selectedTable || seatNo === null || tablesLoading || tablesError) return;
       setStartError("");
+      if (timedCash && !scheduledEndAt) {
+        setStartError("終了予定日時を入力してください");
+        return;
+      }
+      const now = new Date();
+      const requestedStart = timedCash && specifyStartTime ? parseStoreEndTime(startTimeInput, roomTimezone) : now;
+      if (!requestedStart || requestedStart > now || now.getTime() - requestedStart.getTime() > 60 * 60_000) {
+        setStartError("開始時刻は現在から1時間前までで入力してください");
+        return;
+      }
+      const startedMinutesAgo = timedCash ? (specifyStartTime ? Math.floor((now.getTime() - requestedStart.getTime()) / 60_000) : 0) : normalStartedMinutesAgo;
+      const endError = scheduledEndAt ? validateScheduledEnd(scheduledEndAt, new Date(now.getTime() - startedMinutesAgo * 60_000), now) : null;
+      if (endError) { setStartError(endError); return; }
       // 開始時刻はサーバー側の現在時刻から「何分前か」で確定する（端末時計は使わない）。
-      const result = await startSession({ roomId, tableId, seatNo, startedAt: new Date().toISOString(), startedMinutesAgo, rateOptionId: selectedRate?.id });
+      const result = await startSession({ roomId, tableId, seatNo, startedAt: new Date().toISOString(), startedMinutesAgo, rateOptionId: selectedRate?.id, promoApplicationId: selectedPromoId, scheduledEndAt: scheduledEndAt?.toISOString() });
       if (result.success) {
         setConfirmOpen(false);
         toast("稼働を開始しました", "success");
@@ -597,7 +646,7 @@ export default function SessionStartPage() {
               className="rounded-full border px-6 py-2.5 text-[13px] font-black disabled:opacity-50"
               style={{ borderColor: BORDER, background: ACCENT, color: DARK }}
               onClick={executeStartSession}
-              disabled={isSubmitting}
+              disabled={isSubmitting || (!startCheckRequired && timedCash && !scheduledEndAt)}
             >
               {isSubmitting ? "確認中..." : startCheckRequired ? "稼働状況を再確認" : "この時刻で稼働開始"}
             </button>
@@ -627,23 +676,77 @@ export default function SessionStartPage() {
 
           <div className="border-t pt-3" style={{ borderColor: `${BORDER}44` }}>
             <div className="rounded border p-3" style={{ borderColor: `${BORDER}66`, background: "var(--surface-5)" }}>
-              <label htmlFor="session-start-time" className="block text-[10px] font-bold text-[color:var(--ink-2)]">稼働開始時刻</label>
-              <select
-                id="session-start-time"
-                className={inputCls + " appearance-none mt-1 text-[15px] font-bold tabular-nums"}
-                disabled={isSubmitting || startCheckRequired}
-                value={startedMinutesAgo}
-                onChange={(e) => setStartedMinutesAgo(Number(e.target.value))}
-              >
-                {startOptions.map((option) => (
-                  <option key={option.minutesAgo} value={option.minutesAgo}>{option.label}</option>
-                ))}
-              </select>
-              <p className="mt-2 text-[11px] text-[color:var(--ink-2)]">
-                開始の操作を忘れていた場合は、1時間前までの実際の開始時刻を選べます。時刻は開始ボタンを押した時点から数えてサーバーで記録します。それより前の修正は店舗スタッフへお申し出ください。
-              </p>
+              {!timedCash ? <>
+                <label htmlFor="session-start-time" className="block text-[12px] font-bold text-[color:var(--ink-2)]">稼働開始時刻</label>
+                <select id="session-start-time" className={inputCls + " mt-1"}
+                  disabled={isSubmitting || startCheckRequired} value={normalStartedMinutesAgo}
+                  onChange={event => setNormalStartedMinutesAgo(Number(event.target.value))}>
+                  {normalStartOptions.map(option => <option key={option.minutesAgo} value={option.minutesAgo}>{option.label}</option>)}
+                </select>
+                <p className="mt-2 text-[11px] text-[color:var(--ink-2)]">開始を押し忘れた場合は、1時間前までの開始時刻を選べます。</p>
+              </> : <>
+              <p className="text-[12px] font-bold text-[color:var(--ink-2)]">稼働開始時刻</p>
+              <p className="mt-2 text-[15px] font-bold">{specifyStartTime ? "開始時刻を指定" : "今すぐ（開始ボタンを押した時刻）"}</p>
+              <label className="mt-3 flex items-center gap-2 text-[12px]">
+                <input type="checkbox" checked={specifyStartTime}
+                  disabled={isSubmitting || startCheckRequired}
+                  onChange={event => setSpecifyStartTime(event.target.checked)} />
+                押し忘れた開始時刻を入力する
+              </label>
+              {specifyStartTime && <>
+                <label htmlFor="session-start-time" className="mt-3 block text-[12px]">開始日時（{roomTimezone}）</label>
+                <input id="session-start-time" type="datetime-local" required
+                  className={inputCls + " mt-1 tabular-nums"}
+                  value={startTimeInput} onChange={event => setStartTimeInput(event.target.value)}
+                  disabled={isSubmitting || startCheckRequired} />
+                <p className="mt-2 text-[11px] text-[color:var(--ink-2)]">
+                  1時間前までの開始時刻を指定できます。店舗の現地時刻で入力してください。サーバー時刻を基準に1分単位で記録します。
+                </p>
+              </>}
+              </>}
             </div>
           </div>
+          {timedCash && <div className="rounded border p-3" style={{ borderColor: `${BORDER}66`, background: "var(--surface-5)" }}>
+            <p className="text-[13px] font-bold">何時に終了しますか？ <span style={{ color: PINK }}>必須</span></p>
+            <p className="mt-1 text-[11px] text-[color:var(--ink-2)]">{selectedRoom?.name}の現地時刻で入力してください</p>
+            <div className="mt-3 grid grid-cols-2 gap-2" role="group" aria-label="終了日">
+              {[0, 1].map(offset => <button key={offset} type="button"
+                aria-pressed={endDayOffset === offset}
+                disabled={isSubmitting || startCheckRequired}
+                onClick={() => setEndDayOffset(offset)}
+                className="rounded-lg border px-3 py-3 text-[14px] font-bold disabled:opacity-50"
+                style={{ borderColor: endDayOffset === offset ? ACCENT : `${BORDER}66`, background: endDayOffset === offset ? ACCENT : "transparent", color: endDayOffset === offset ? DARK : INK }}>
+                {offset === 0 ? "今日" : "明日"}
+                <span className="ml-2 text-[12px] font-normal">{endBaseDate ? addDays(endBaseDate, offset).slice(5).replace("-", "/") : ""}</span>
+              </button>)}
+            </div>
+            <div className="mt-4 flex items-end justify-center gap-3">
+              <label className="w-28 text-[12px] font-bold" htmlFor="session-end-hour">
+                時（0〜23）
+                <input id="session-end-hour" type="text" inputMode="numeric" autoComplete="off" maxLength={2} required
+                  className={inputCls + " mt-1 text-center text-[28px] font-bold tabular-nums"}
+                  placeholder="21" value={endHour} onChange={event => setEndHour(event.target.value.replace(/[^0-9]/g, ""))}
+                  disabled={isSubmitting || startCheckRequired} aria-describedby="session-end-help" />
+              </label>
+              <span className="pb-3 text-[28px] font-bold" aria-hidden="true">:</span>
+              <label className="w-28 text-[12px] font-bold" htmlFor="session-end-minute">
+                分（0〜59）
+                <input id="session-end-minute" type="text" inputMode="numeric" autoComplete="off" maxLength={2} required
+                  className={inputCls + " mt-1 text-center text-[28px] font-bold tabular-nums"}
+                  placeholder="00" value={endMinute} onChange={event => setEndMinute(event.target.value.replace(/[^0-9]/g, ""))}
+                  disabled={isSubmitting || startCheckRequired} aria-describedby="session-end-help" />
+              </label>
+            </div>
+            <div className="mt-4 rounded-lg border p-3 text-center" style={{ borderColor: `${BORDER}44`, background: "var(--canvas)" }} aria-live="polite">
+              {scheduledEndAt ? <>
+                <p className="text-[18px] font-bold tabular-nums">{endDate.slice(5).replace("-", "/")} {endHour.padStart(2, "0")}:{endMinute.padStart(2, "0")}</p>
+                <p className="mt-1 text-[12px]">{endTimePassed ? "この時刻は過ぎています。日付または時刻を変更してください。" : "この時刻に自動終了します"}</p>
+              </> : <p className="text-[12px] text-[color:var(--ink-2)]">終了する時・分を入力してください</p>}
+            </div>
+            <p id="session-end-help" className="mt-3 text-[11px] text-[color:var(--ink-2)]">
+              例：夜9時30分なら「21：30」。日付をまたぐ場合は「明日」を選択してください。休憩中や画面を閉じても自動終了します（開始から24時間以内）。
+            </p>
+          </div>}
         </div>
       </Modal>
 

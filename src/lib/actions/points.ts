@@ -43,6 +43,7 @@ export async function getPlayerBalance(playerId: string): Promise<number> {
 // ---------------------------------------------------------------------------
 
 const pointHistoryOptions = z.object({
+  direction: z.enum(["all", "grant", "deduct"]).default("all"),
   limit: z.number().int().min(1).max(MAX_PAGE_SIZE).default(DEFAULT_PAGE_SIZE),
   cursor: z.string().min(1).max(200).optional(),
 })
@@ -50,7 +51,7 @@ const pointHistoryOptions = z.object({
 /** Continue with the last returned entry's ID; timestamps alone cannot identify tied rows. */
 export async function getPointHistory(
   playerId: string,
-  options?: { limit?: number; cursor?: string },
+  options?: { limit?: number; cursor?: string; direction?: "all" | "grant" | "deduct" },
 ) {
   const user = await requireAuth()
   if (
@@ -62,7 +63,7 @@ export async function getPointHistory(
 
   const parsed = pointHistoryOptions.safeParse(options ?? {})
   if (!parsed.success) throw new Error("ポイント履歴の取得条件が不正です")
-  const { limit, cursor } = parsed.data
+  const { limit, cursor, direction } = parsed.data
   const anchor = cursor
     ? await db.pointLedgerEntry.findFirst({
         where: { id: cursor, playerId },
@@ -74,6 +75,7 @@ export async function getPointHistory(
   const rows = await db.pointLedgerEntry.findMany({
     where: {
       playerId,
+      ...(direction === "grant" ? { pointsDelta: { gt: 0 } } : direction === "deduct" ? { pointsDelta: { lt: 0 } } : {}),
       ...(anchor && {
         OR: [
           { createdAt: { lt: anchor.createdAt } },

@@ -75,6 +75,7 @@ export async function GET(req: NextRequest) {
       }
       key = document.flightTicketImageKey;
     }
+    if (!key) return NextResponse.json({ error: "この書類は提出されていません" }, { status: 404 });
     const { data, error } = await getSupabaseAdmin()
       .storage
       .from(KYC_BUCKET)

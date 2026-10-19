@@ -21,10 +21,14 @@ export function PromoApplicationDocuments({
   applicationId,
   playerName,
   size = "table",
+  hasPassport = true,
+  hasFlightTicket = true,
 }: {
   applicationId: string;
   playerName: string;
   size?: "table" | "card";
+  hasPassport?: boolean;
+  hasFlightTicket?: boolean;
 }) {
   const [preview, setPreview] = useState<PromoDocumentPreview | null>(null);
 
@@ -33,14 +37,14 @@ export function PromoApplicationDocuments({
       <div className={size === "card" ? "grid grid-cols-2 gap-2" : "flex flex-wrap gap-2"}>
         <DocumentThumbnail
           label="パスポート"
-          url={promoDocumentUrl(applicationId, "passport")}
+          url={hasPassport ? promoDocumentUrl(applicationId, "passport") : ""}
           playerName={playerName}
           onPreview={setPreview}
           size={size}
         />
         <DocumentThumbnail
           label="航空券"
-          url={promoDocumentUrl(applicationId, "flight")}
+          url={hasFlightTicket ? promoDocumentUrl(applicationId, "flight") : ""}
           playerName={playerName}
           onPreview={setPreview}
           size={size}

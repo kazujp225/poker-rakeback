@@ -32,7 +32,7 @@ const edit = {
   rateLabel: "1/2", rateAmountMinor: 100, currencyCode: "JPY", totalPlayMinutes: 60, totalBreakMinutes: 0,
 }
 const operations = [
-  { name: "start", role: player, run: () => startSession({ roomId: "room-1", tableId: "table-1", seatNo: 1, startedAt: new Date().toISOString() }), error: "セッション開始に失敗しました" },
+  { name: "start", role: player, run: () => startSession({ roomId: "room-1", tableId: "table-1", seatNo: 1, startedAt: new Date().toISOString(), scheduledEndAt: new Date(Date.now() + 3600_000).toISOString() }), error: "セッション開始に失敗しました" },
   { name: "pause", role: player, run: () => pauseSession("session-1"), error: "休憩の開始に失敗しました" },
   { name: "resume", role: player, run: () => resumeSession("session-1"), error: "セッション再開に失敗しました" },
   { name: "end", role: player, run: () => endSession("session-1"), error: "セッション終了に失敗しました" },

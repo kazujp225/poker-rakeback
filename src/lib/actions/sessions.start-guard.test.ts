@@ -40,6 +40,7 @@ const baseInput = {
   tableId: "table-1",
   seatNo: 3,
   startedAt: serverNow.toISOString(),
+  scheduledEndAt: "2026-08-28T20:00:00.000Z",
 }
 
 beforeEach(() => {
@@ -70,7 +71,9 @@ beforeEach(() => {
     ],
   })
   txMock.promoApplication.findMany.mockResolvedValue([
-    { id: "app-1", countryId: "JP", promotion: { targetAllRooms: true, targetRoomIds: [] } },
+    { id: "app-1", countryId: "JP", promotion: { targetAllRooms: true, targetRoomIds: [], pointCampaign: {
+      status: "active", startDate: "2026-01-01", endDate: "2026-12-31", rules: [{ type: "per_buyin", status: "active" }],
+    } } },
   ])
   dbMock.$transaction.mockImplementation(
     async (operation: (tx: typeof txMock) => Promise<unknown>) => operation(txMock),
@@ -82,6 +85,81 @@ afterEach(() => {
 })
 
 describe("startSession backdate guards", () => {
+  test("日付をまたいで遡っても、画面と同じ店舗の現在日で時限式を判定する", async () => {
+    vi.setSystemTime(new Date("2026-08-28T15:10:00.000Z"))
+    txMock.promoApplication.findMany.mockResolvedValue([{ id: "app-1", countryId: "JP", promotion: { targetAllRooms: true, targetRoomIds: [], pointCampaign: {
+      status: "active", startDate: "2026-08-29", endDate: "2026-09-30", rules: [{ type: "per_buyin", status: "active" }],
+    } } }])
+    await expect(startSession({ ...baseInput, startedMinutesAgo: 30, scheduledEndAt: undefined })).resolves.toMatchObject({ success: false, error: "終了予定時刻を入力してください" })
+    await expect(startSession({ ...baseInput, startedMinutesAgo: 30 })).resolves.toMatchObject({ success: true })
+    expect(txMock.sessionEvent.create.mock.calls.some(([input]) => input.data.eventType === "scheduled_end")).toBe(true)
+  })
+
+  test("時限式以外では終了予定を必須にせず、送信されても自動終了を登録しない", async () => {
+    txMock.promoApplication.findMany.mockResolvedValue([{ id: "app-1", countryId: "JP", promotion: { targetAllRooms: true, targetRoomIds: [] } }])
+    await expect(startSession({ ...baseInput, scheduledEndAt: undefined })).resolves.toMatchObject({ success: true })
+    await expect(startSession(baseInput)).resolves.toMatchObject({ success: true })
+    expect(txMock.sessionEvent.create.mock.calls.some(([input]) => input.data.eventType === "scheduled_end")).toBe(false)
+  })
+
+  test("プレイヤーは終了予定日時が必須で、未入力なら保存しない", async () => {
+    await expect(startSession({ ...baseInput, scheduledEndAt: undefined })).resolves.toEqual({ success: false, error: "終了予定時刻を入力してください" })
+    expect(txMock.session.create).not.toHaveBeenCalled()
+  })
+
+  test("終了予定は現在より後、実際の開始から24時間以内で保存する", async () => {
+    await expect(startSession({ ...baseInput, scheduledEndAt: serverNow.toISOString() })).resolves.toMatchObject({ success: false })
+    await expect(startSession({ ...baseInput, startedMinutesAgo: 60, scheduledEndAt: new Date(serverNow.getTime() + 24 * 3600_000).toISOString() })).resolves.toMatchObject({ success: false })
+    expect(txMock.session.create).not.toHaveBeenCalled()
+    await expect(startSession(baseInput)).resolves.toMatchObject({ success: true })
+    expect(txMock.sessionEvent.create).toHaveBeenCalledWith({ data: expect.objectContaining({ eventType: "scheduled_end", occurredAt: new Date(baseInput.scheduledEndAt), performedByActorId: player.id }) })
+  })
+
+  test("訪問期限切れしかない場合は開始できず、承認検索を訪問期間内に限定する", async () => {
+    txMock.promoApplication.findMany.mockResolvedValue([])
+
+    await expect(startSession(baseInput)).resolves.toMatchObject({ success: false })
+    expect(txMock.promoApplication.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({
+        visitStartDate: { lte: "2026-08-28" },
+        visitEndDate: { gte: "2026-08-28" },
+      }),
+    }))
+    expect(txMock.session.create).not.toHaveBeenCalled()
+  })
+
+  test("店舗現地の日付で期限を判定し、日付をまたぐ遡りでも期限切れを許可しない", async () => {
+    vi.setSystemTime(new Date("2026-08-28T15:10:00.000Z"))
+    await startSession({ ...baseInput, startedMinutesAgo: 30 })
+
+    expect(txMock.promoApplication.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({
+        visitStartDate: { lte: "2026-08-28" },
+        visitEndDate: { gte: "2026-08-29" },
+      }),
+    }))
+  })
+
+  test("特典自体の掲載期間と、選択した申込IDもサーバーで検証する", async () => {
+    txMock.promoApplication.findMany.mockResolvedValue([])
+    await expect(startSession({ ...baseInput, promoApplicationId: "expired-app" }))
+      .resolves.toMatchObject({ success: false })
+
+    expect(txMock.promoApplication.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({
+        id: "expired-app",
+        promotion: {
+          status: "active",
+          AND: [
+            { OR: [{ displayStart: null }, { displayStart: { lte: new Date("2026-08-28T00:00:00.000Z") } }] },
+            { OR: [{ displayEnd: null }, { displayEnd: { gte: new Date("2026-08-28T00:00:00.000Z") } }] },
+          ],
+        },
+      }),
+    }))
+    expect(txMock.session.create).not.toHaveBeenCalled()
+  })
+
   test.each([{ targetRoomIds: [] }, { targetRoomIds: ["room-1"] }])("全店舗承認でも別の申込国では開始できない (残存対象ID: $targetRoomIds)", async ({ targetRoomIds }) => {
     txMock.promoApplication.findMany.mockResolvedValue([
       { countryId: "PH", promotion: { targetAllRooms: true, targetRoomIds } },

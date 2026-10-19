@@ -3,6 +3,8 @@ import { requirePlayer } from "@/lib/auth/require-role";
 import { hasCurrentKeyConsent } from "@/lib/terms/consent";
 import { db } from "@/lib/db";
 import { apiErrorResponse } from "@/lib/api/error-response";
+import { getPointRuleTargetRoomIds } from "@/lib/points/rule-targets";
+import { getPointRuleTargetRateLabels } from "@/lib/points/rule-rates";
 
 export const dynamic = "force-dynamic";
 
@@ -41,8 +43,16 @@ export async function GET(req: NextRequest) {
               body: true,
               imageUrl: true,
               displayEnd: true,
+              displayStart: true,
               targetAllRooms: true,
               targetRoomIds: true,
+              pointCampaign: { select: {
+                status: true, startDate: true, endDate: true,
+                rules: { where: { type: "per_buyin", status: "active" }, select: {
+                  type: true, status: true, targetRoomId: true,
+                  targetRateLabel: true, targetRateLabels: true, params: true,
+                } },
+              } },
             },
           },
           shopApprovals: {
@@ -119,6 +129,7 @@ export async function GET(req: NextRequest) {
       promotionBody: app.promotion?.body ?? null,
       promotionImageUrl: app.promotion?.imageUrl ?? null,
       promotionDisplayEnd: app.promotion?.displayEnd?.toISOString().slice(0, 10) ?? null,
+      promotionDisplayStart: app.promotion?.displayStart?.toISOString().slice(0, 10) ?? null,
       promotionVenue: app.promotion?.targetAllRooms
         ? "全店舗"
         : app.promotion?.targetRoomIds
@@ -128,6 +139,16 @@ export async function GET(req: NextRequest) {
       // プロモの対象店舗（稼働開始で店舗を自動選択するために使う）
       targetAllRooms: app.promotion?.targetAllRooms ?? false,
       targetRoomIds: app.promotion?.targetAllRooms ? [] : (app.promotion?.targetRoomIds ?? []),
+      timedCashCampaign: app.promotion?.pointCampaign ? {
+        status: app.promotion.pointCampaign.status,
+        startDate: app.promotion.pointCampaign.startDate,
+        endDate: app.promotion.pointCampaign.endDate,
+        rules: app.promotion.pointCampaign.rules.map(rule => ({
+          type: rule.type, status: rule.status,
+          targetRoomIds: getPointRuleTargetRoomIds(rule),
+          targetRateLabels: getPointRuleTargetRateLabels(rule),
+        })),
+      } : null,
       visitStartDate: app.visitStartDate,
       visitEndDate: app.visitEndDate,
       adminStatus: app.adminStatus,

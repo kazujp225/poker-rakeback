@@ -8,6 +8,8 @@ import { INK, PINK, headingEn, BORDER, inputCls, DARK, ACCENT } from "@/lib/them
 import { useI18n } from "@/lib/i18n";
 import { toast } from "@/components/ui/toaster";
 import { updateMyPromoApplicationSchedule } from "@/lib/actions/promo-applications";
+import { getMyVisitExtensions } from "@/lib/actions/promo-visit-extensions";
+import { PlayerVisitExtensionForm } from "@/components/promo/player-visit-extension-form";
 import { LineContactCta } from "@/components/line-contact-cta";
 import { fetchJson } from "@/lib/api/fetch-json";
 import { dateKey, FALLBACK_TIMEZONE } from "@/lib/time/zoned-date";
@@ -46,15 +48,18 @@ export default function AvailabilityPage() {
   const [loadFailed, setLoadFailed] = useState(false);
   const [scheduleEdits, setScheduleEdits] = useState<Record<string, { start: string; end: string }>>({});
   const [savingScheduleId, setSavingScheduleId] = useState<string | null>(null);
+  const [extensions, setExtensions] = useState<Awaited<ReturnType<typeof getMyVisitExtensions>>>([]);
+  const [extensionsUnavailable, setExtensionsUnavailable] = useState(true);
 
   const playerId = sessionData?.user?.id ?? "";
 
   const fetchData = useCallback(async () => {
     if (!playerId) return;
-    const [countriesResult, allocationsResult, promoResult] = await Promise.allSettled([
+    const [countriesResult, allocationsResult, promoResult, extensionsResult] = await Promise.allSettled([
       getActiveCountries(),
       getMyUnapprovedAllocations(),
       fetchJson<{ applications?: PromoApplicationView[] }>("/api/promo/me"),
+      getMyVisitExtensions(),
     ]);
 
     if (countriesResult.status === "fulfilled") {
@@ -68,8 +73,10 @@ export default function AvailabilityPage() {
       // 承認済みの特典が隠れてしまうため、一覧をそのまま保持する。
       setPromoApplications(promoResult.value?.applications ?? []);
     }
+    setExtensionsUnavailable(extensionsResult.status === "rejected");
+    if (extensionsResult.status === "fulfilled") setExtensions(extensionsResult.value);
 
-    const failed = [countriesResult, allocationsResult, promoResult]
+    const failed = [countriesResult, allocationsResult, promoResult, extensionsResult]
       .some((result) => result.status === "rejected");
     setLoadFailed(failed);
     if (failed) {
@@ -300,6 +307,14 @@ export default function AvailabilityPage() {
                   </p>
                 </details>
               )}
+              <PlayerVisitExtensionForm
+                applicationId={application.id}
+                startDate={application.visitStartDate}
+                endDate={application.visitEndDate}
+                latest={extensions.find((extension) => extension.applicationId === application.id)}
+                disabled={extensionsUnavailable}
+                onSubmitted={fetchData}
+              />
             </div>
           ))}
 

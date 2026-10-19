@@ -82,7 +82,7 @@ describe.skipIf(!databaseUrl)("実DBで国のアーカイブと新規操作・�
     vi.unstubAllEnvs()
   })
 
-  const input = (index: number) => ({ roomId: roomIds[index], tableId: tableIds[index], seatNo: 1, startedAt: new Date(Date.now() - 1000).toISOString() })
+  const input = (index: number) => ({ roomId: roomIds[index], tableId: tableIds[index], seatNo: 1, startedAt: new Date(Date.now() - 1000).toISOString(), scheduledEndAt: new Date(Date.now() + 3600_000).toISOString() })
   const asAdmin = () => { state.user = { id: adminId, role: "admin" } }
   const asPlayer = () => { state.user = { id: playerId, role: "player" } }
   async function create(countryId = countryIds[0]) {

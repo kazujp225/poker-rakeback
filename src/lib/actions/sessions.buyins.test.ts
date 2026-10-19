@@ -226,7 +226,7 @@ test.each([
   vi.resetAllMocks()
   requireAuthMock.mockResolvedValue({ id: "player-1", role: "player" })
   txMock.session.findUnique.mockResolvedValue({
-    id: "session-1", playerId: "player-1", status: "active", roomId: "room-1",
+    id: "session-1", playerId: "player-1", status: "active", roomId: "room-1", events: [],
     startedAt: new Date("2026-09-30T02:00:00.000Z"),
     currentRateLabel: rateLabel, currentRateAmountMinor: 100, currentCurrencyCode: "TWD",
     room: { countryId: "taiwan", country: { timezone: "Asia/Taipei" } },
@@ -267,7 +267,7 @@ test.each([
   vi.resetAllMocks()
   requireAuthMock.mockResolvedValue({ id: "player-1", role: "player" })
   txMock.session.findUnique.mockResolvedValue({
-    id: "session-1", playerId: "player-1", status: "active", roomId: "room-1",
+    id: "session-1", playerId: "player-1", status: "active", roomId: "room-1", events: [],
     startedAt: new Date("2026-09-30T02:00:00.000Z"),
     currentRateLabel: "33000", currentRateAmountMinor: 33000, currentCurrencyCode: "TWD",
     room: { countryId: "taiwan", country: { timezone: "Asia/Taipei" } },

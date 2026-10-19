@@ -263,8 +263,8 @@ export async function getPlayerWallet() {
         room: { status: "active" },
       },
       orderBy: [
-        { room: { name: "asc" } },
         { sortOrder: "asc" },
+        { room: { name: "asc" } },
         { updatedAt: "desc" },
       ],
       select: {
@@ -275,7 +275,7 @@ export async function getPlayerWallet() {
         pricePoints: true,
         category: true,
         stockQuantity: true,
-        room: { select: { id: true, name: true } },
+        room: { select: { id: true, name: true, country: { select: { id: true, name: true } } } },
       },
     }),
     db.pointPurchase.findMany({

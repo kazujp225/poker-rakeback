@@ -465,11 +465,32 @@ model PromoApplication {
   promotion     ContentItem?   @relation(fields: [promotionId], references: [id], onDelete: SetNull)
   country       Country        @relation(fields: [countryId], references: [id], onUpdate: Cascade)
   shopApprovals ShopApproval[]
+  visitExtensionRequests PromoVisitExtensionRequest[]
 
   @@index([playerId, adminStatus])
   @@index([playerId, promotionId, adminStatus])
   @@index([adminStatus, createdAt(sort: Desc)])
   @@map("promo_applications")
+}
+
+model PromoVisitExtensionRequest {
+  id                    String   @id @default(cuid())
+  promoApplicationId    String
+  originalEndDate       String
+  requestedEndDate      String
+  reason                String?
+  status                String   @default("pending")
+  reviewedByAdminId     String?
+  reviewedAt            DateTime?
+  rejectReason          String?
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  promoApplication PromoApplication @relation(fields: [promoApplicationId], references: [id], onDelete: Cascade)
+
+  @@index([promoApplicationId, createdAt(sort: Desc)])
+  @@index([status, createdAt(sort: Desc)])
+  @@map("promo_visit_extension_requests")
 }
 
 model ShopApproval {
@@ -548,6 +569,8 @@ model ContentItem {
   status         String    @default("draft") // draft | active | archived
   targetAllRooms Boolean   @default(true)
   targetRoomIds  String[]  @default([])
+  requiresPassport Boolean @default(true)
+  requiresFlightTicket Boolean @default(true)
   createdBy      String?
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt

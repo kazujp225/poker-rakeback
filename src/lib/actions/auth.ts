@@ -19,6 +19,7 @@ import {
   zEmail,
   zPassword,
   zScreenName,
+  zPassportName,
 } from "@/lib/validations/common"
 
 // ---------------------------------------------------------------------------
@@ -232,9 +233,10 @@ export async function completePlayerSignup(
  * requestPlayerSignupVerification の経路へ戻す。
  */
 export async function registerPlayer(formData: FormData): Promise<ActionResult> {
-  const parsed = signUpSchema.safeParse({
+  const parsed = signUpSchema.extend({ realNameAlpha: zPassportName }).safeParse({
     email: formData.get("email"),
     screenName: formData.get("screenName"),
+    realNameAlpha: formData.get("realNameAlpha"),
     password: formData.get("password"),
   })
   if (!parsed.success) {
@@ -262,7 +264,7 @@ export async function registerPlayer(formData: FormData): Promise<ActionResult> 
         email,
         passwordHash,
         accountType: "self",
-        realNameAlpha: "",
+        realNameAlpha: parsed.data.realNameAlpha,
         dateOfBirth: null,
         screenName,
         status: "active",

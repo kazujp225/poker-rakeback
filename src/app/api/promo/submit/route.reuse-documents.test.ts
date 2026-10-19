@@ -1,6 +1,6 @@
 import { beforeEach, afterEach, expect, test, vi } from "vitest"
 
-const requirePlayerMock = vi.hoisted(() => vi.fn())
+const requireRoleMock = vi.hoisted(() => vi.fn())
 const readFormDataMock = vi.hoisted(() => vi.fn())
 const copyMock = vi.hoisted(() => vi.fn())
 const uploadMock = vi.hoisted(() => vi.fn())
@@ -10,9 +10,11 @@ const txMock = vi.hoisted(() => ({
   pokerRoom: { findMany: vi.fn() },
   shopApproval: { createMany: vi.fn() },
   player: { update: vi.fn(), updateMany: vi.fn() },
+  termsConsent: { create: vi.fn() },
 }))
 const dbMock = vi.hoisted(() => ({
   promoApplication: { findFirst: vi.fn() },
+  player: { findFirst: vi.fn() },
   country: { findFirst: vi.fn() },
   contentItem: { findFirst: vi.fn() },
   pokerRoom: { count: vi.fn() },
@@ -27,7 +29,7 @@ vi.mock("@/lib/terms/consent", async (importOriginal) => ({
 vi.mock("@/lib/db", () => ({ db: dbMock }))
 vi.mock("@/lib/auth/require-role", () => ({
   AuthError: class AuthError extends Error { statusCode = 401 },
-  requirePlayer: requirePlayerMock,
+  requireRole: requireRoleMock,
 }))
 vi.mock("@/lib/security/upload-rate-limit", () => ({
   enforceUploadRateLimit: vi.fn(),
@@ -66,7 +68,7 @@ beforeEach(() => {
   vi.resetAllMocks()
   vi.useFakeTimers()
   vi.setSystemTime(new Date("2026-09-30T03:00:00.000Z"))
-  requirePlayerMock.mockResolvedValue({ id: "player-1", role: "player" })
+  requireRoleMock.mockResolvedValue({ id: "player-1", role: "player" })
   dbMock.country.findFirst.mockResolvedValue({ id: "taiwan" })
   dbMock.contentItem.findFirst.mockResolvedValue({ id: "promo-2", targetAllRooms: true, targetRoomIds: [] })
   copyMock.mockResolvedValue({ error: null })
@@ -87,6 +89,41 @@ function mockReusableSource() {
     })
     .mockResolvedValueOnce(null)
 }
+
+test("管理者は指定した有効プレイヤーの代理申請を作成し、操作者を別履歴に記録する", async () => {
+  requireRoleMock.mockResolvedValue({ id: "admin-1", role: "admin" })
+  dbMock.player.findFirst.mockResolvedValue({ id: "player-1" })
+  mockReusableSource()
+  const response = await submit({ ...reuseFields, playerId: "player-1", proxyConfirmed: "true" })
+  expect(response.status).toBe(200)
+  expect(requireRoleMock).toHaveBeenCalledWith("player", "admin")
+  expect(txMock.promoApplication.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ playerId: "player-1", adminStatus: "pending" }) }))
+  expect(txMock.termsConsent.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({
+    playerId: "player-1", context: "admin_proxy", conditionsSnapshot: expect.stringContaining("admin-1"),
+  }) }))
+  expect(consentMock.recordTermsConsent).not.toHaveBeenCalled()
+  expect(consentMock.hasCurrentKeyConsent).not.toHaveBeenCalled()
+})
+
+test("管理者の代理申請は本人確認のチェックを必須にする", async () => {
+  requireRoleMock.mockResolvedValue({ id: "admin-1", role: "admin" })
+  expect((await submit({ ...reuseFields, playerId: "player-1" })).status).toBe(400)
+  expect(txMock.promoApplication.create).not.toHaveBeenCalled()
+})
+
+test("管理者は存在しない・無効なプレイヤーの代理申請を作れない", async () => {
+  requireRoleMock.mockResolvedValue({ id: "admin-1", role: "admin" })
+  dbMock.player.findFirst.mockResolvedValue(null)
+  expect((await submit({ ...reuseFields, playerId: "missing", proxyConfirmed: "true" })).status).toBe(404)
+  expect(txMock.promoApplication.create).not.toHaveBeenCalled()
+})
+
+test("プレイヤーが代理用IDを送っても他人の申請を作れない", async () => {
+  mockReusableSource()
+  expect((await submit({ ...reuseFields, playerId: "another-player", proxyConfirmed: "true" })).status).toBe(200)
+  expect(txMock.promoApplication.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ playerId: "player-1" }) }))
+  expect(txMock.termsConsent.create).not.toHaveBeenCalled()
+})
 
 test("重要事項に未同意の会員は、6項目すべてに同意しないと申し込めない（書類の複製もしない）", async () => {
   mockReusableSource()
@@ -183,9 +220,46 @@ test("書類を使い回さない申込は、今までどおり画像が無け�
   const response = await submit({
     promotionId: "promo-2", realName: "KENYA NAKAMURA", countryId: "taiwan",
     visitStartDate: "2026-10-01", visitEndDate: "2026-10-05",
+    consents: allKeyConsents,
   })
 
   expect(response.status).toBe(400)
-  await expect(response.json()).resolves.toEqual({ error: "パスポートとフライトチケットの画像は必須です" })
+  await expect(response.json()).resolves.toEqual({ error: "パスポートの画像は必須です" })
   expect(txMock.promoApplication.create).not.toHaveBeenCalled()
 })
+
+test.each([[true, true], [true, false], [false, true], [false, false]])(
+  "書類の必須設定を独立して扱う passport=%s flight=%s", async (requiresPassport, requiresFlightTicket) => {
+    dbMock.contentItem.findFirst.mockResolvedValue({ id: "promo-2", targetAllRooms: true, requiresPassport, requiresFlightTicket })
+    dbMock.promoApplication.findFirst.mockResolvedValueOnce({
+      passportImageKey: requiresPassport ? "promo/player-1/passport.jpg" : "",
+      flightTicketImageKey: requiresFlightTicket ? "promo/player-1/flight.jpg" : "",
+      visitStartDate: "2026-09-24", visitEndDate: "2026-12-31",
+    }).mockResolvedValueOnce(null)
+    const response = await submit(reuseFields)
+    expect(response.status).toBe(200)
+    const data = txMock.promoApplication.create.mock.calls[0][0].data
+    expect(Boolean(data.passportImageKey)).toBe(requiresPassport)
+    expect(Boolean(data.flightTicketImageKey)).toBe(requiresFlightTicket)
+    expect(copyMock).toHaveBeenCalledTimes(Number(requiresPassport) + Number(requiresFlightTicket))
+  },
+)
+
+test("両方任意なら画像も流用元もなしで申請できる", async () => {
+  dbMock.contentItem.findFirst.mockResolvedValue({ id: "promo-2", targetAllRooms: true, requiresPassport: false, requiresFlightTicket: false })
+  const response = await submit({ promotionId: "promo-2", realName: "TARO YAMADA", countryId: "taiwan", visitStartDate: "2026-10-01", visitEndDate: "2026-10-03", consents: allKeyConsents })
+  expect(response.status).toBe(200)
+  expect(txMock.promoApplication.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ passportImageKey: "", flightTicketImageKey: "" }) }))
+  expect(uploadMock).not.toHaveBeenCalled()
+  expect(copyMock).not.toHaveBeenCalled()
+})
+
+test.each([[true, false, "パスポート"], [false, true, "航空券"]] as const)(
+  "必須の書類がない申請を拒否する passport=%s flight=%s", async (requiresPassport, requiresFlightTicket, label) => {
+    dbMock.contentItem.findFirst.mockResolvedValue({ id: "promo-2", targetAllRooms: true, requiresPassport, requiresFlightTicket })
+    const response = await submit({ promotionId: "promo-2", realName: "TARO YAMADA", countryId: "taiwan", visitStartDate: "2026-10-01", visitEndDate: "2026-10-03", consents: allKeyConsents })
+    expect(response.status).toBe(400)
+    expect(await response.json()).toEqual({ error: `${label}の画像は必須です` })
+    expect(txMock.promoApplication.create).not.toHaveBeenCalled()
+  },
+)

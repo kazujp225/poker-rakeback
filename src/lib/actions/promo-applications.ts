@@ -10,19 +10,7 @@ import {
 } from "@/lib/promo/approve-application"
 import type { ActionResult } from "./types"
 import { z } from "zod"
-
-// 訪問期間の上限。後付けで加点対象期間を伸ばされないよう明示的に制限する。
-const MAX_VISIT_DAYS = 90
-
-const isRealDate = (value: string) => {
-  const [year, month, day] = value.split("-").map(Number)
-  const parsed = new Date(Date.UTC(year, month - 1, day))
-  return (
-    parsed.getUTCFullYear() === year &&
-    parsed.getUTCMonth() === month - 1 &&
-    parsed.getUTCDate() === day
-  )
-}
+import { MAX_VISIT_DAYS, isRealVisitDate as isRealDate } from "@/lib/promo/visit-schedule"
 
 const updateMyScheduleSchema = z.object({
   applicationId: z.string().min(1),

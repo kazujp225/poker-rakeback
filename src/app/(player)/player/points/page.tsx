@@ -9,10 +9,12 @@ import { StatusPill } from "@/components/ui/status-pill";
 import { LineContactCta } from "@/components/line-contact-cta";
 import { LoadErrorBanner } from "@/components/ui/load-error-banner";
 import { formatLedgerNoteForDisplay } from "@/lib/points/ledger-note";
+import { manualPointHistoryLabel } from "@/lib/points/history-label";
 
 type PointsSummary = NonNullable<Awaited<ReturnType<typeof getPlayerPointsSummary>>>;
 type PointHistory = Awaited<ReturnType<typeof getPointHistory>>;
-type PointsLoad = { playerId: string; attempt: number } & (
+type HistoryFilter = "all" | "grant" | "deduct";
+type PointsLoad = { playerId: string; attempt: number; historyFilter: HistoryFilter } & (
   | { status: "loading" | "error" }
   | { status: "ready"; summary: PointsSummary; history: PointHistory }
 );
@@ -148,29 +150,30 @@ function PointTypeCard({
 // ─── メインページ ─────────────────────────────────────────────────────────────
 export default function PointsPage() {
   const { data: sessionData, status } = useSession();
-  const [load, setLoad] = useState<PointsLoad>({ playerId: "", attempt: 0, status: "loading" });
+  const [historyFilter, setHistoryFilter] = useState<HistoryFilter>("all");
+  const [load, setLoad] = useState<PointsLoad>({ playerId: "", attempt: 0, historyFilter: "all", status: "loading" });
   const [attempt, setAttempt] = useState(0);
 
   const playerId = sessionData?.user?.id ?? "";
   const isPlayer = status === "authenticated" && sessionData?.user?.role === "player";
-  const hasCurrentResult = load.playerId === playerId && load.attempt === attempt;
+  const hasCurrentResult = load.playerId === playerId && load.attempt === attempt && load.historyFilter === historyFilter;
 
   useEffect(() => {
     if (!isPlayer || !playerId) return;
     let cancelled = false;
-    setLoad({ playerId, attempt, status: "loading" });
+    setLoad({ playerId, attempt, historyFilter, status: "loading" });
     Promise.all([
       getPlayerPointsSummary(playerId),
-      getPointHistory(playerId, { limit: 30 }),
+      getPointHistory(playerId, { limit: 30, direction: historyFilter }),
     ])
       .then(([summary, history]) => {
-        if (!cancelled) setLoad({ playerId, attempt, status: "ready", summary, history });
+        if (!cancelled) setLoad({ playerId, attempt, historyFilter, status: "ready", summary, history });
       })
       .catch(() => {
-        if (!cancelled) setLoad({ playerId, attempt, status: "error" });
+        if (!cancelled) setLoad({ playerId, attempt, historyFilter, status: "error" });
       });
     return () => { cancelled = true; };
-  }, [isPlayer, playerId, attempt]);
+  }, [isPlayer, playerId, attempt, historyFilter]);
 
   if (status === "loading" || (isPlayer && (!hasCurrentResult || load.status === "loading"))) {
     return (
@@ -338,6 +341,15 @@ export default function PointsPage() {
               >
                 ポイント履歴
               </h2>
+              <p className="mt-2 text-[12px]">付与・減算の日時、ポイント数、理由を確認できます。</p>
+              <div className="mt-3 flex gap-2" role="group" aria-label="ポイント履歴の絞り込み">
+                {([["all", "すべて"], ["grant", "付与"], ["deduct", "減算"]] as const).map(([value, label]) => (
+                  <button key={value} type="button" aria-pressed={historyFilter === value} onClick={() => setHistoryFilter(value)}
+                    className="rounded border px-4 py-2 text-[12px] font-bold" style={{ background: historyFilter === value ? ACCENT : "transparent", color: historyFilter === value ? DARK : INK }}>
+                    {label}
+                  </button>
+                ))}
+              </div>
               {history.length > 0 && (
                 <p className="text-[11px] mt-1" style={{ opacity: 0.7 }}>
                   {`直近 ${history.length} 件`}
@@ -367,9 +379,9 @@ export default function PointsPage() {
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2 flex-wrap">
                           <span className="text-[13px] font-black">
-                            {entryTypeLabel(e.entryType)}
+                            {manualPointHistoryLabel(e) ?? entryTypeLabel(e.entryType)}
                           </span>
-                          {e.entryType === "grant" && (
+                          {e.entryType === "grant" && !manualPointHistoryLabel(e) && (
                             <span
                               className="inline-block rounded-full px-2 py-0.5 text-[9px] font-black tracking-[0.1em]"
                               style={{ background: ACCENT, color: DARK }}

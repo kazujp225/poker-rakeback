@@ -22,6 +22,12 @@ export const zAlphaUpper = z
   .max(64, "本名は64文字以内")
   .regex(/^[A-Z ]+$/, "大文字の英字と半角スペースのみ（パスポート同一）");
 
+export const zPassportName = z.string()
+  .trim()
+  .transform((value) => value.replace(/\s+/g, " ").toUpperCase())
+  .pipe(z.string().min(2, "パスポート表記の本名を入力してください").max(100, "本名は100文字以内で入力してください")
+    .regex(/^[A-Z][A-Z .'-]*$/, "パスポートと同じ英字の本名を入力してください"));
+
 /** パスポート同一の生年月日 YYYY-MM-DD */
 export const zDateOfBirth = z
   .string()

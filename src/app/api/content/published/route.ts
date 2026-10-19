@@ -64,6 +64,8 @@ export async function GET() {
         displayStart: row.displayStart ? row.displayStart.toISOString().slice(0, 10) : "",
         displayEnd: row.displayEnd ? row.displayEnd.toISOString().slice(0, 10) : "",
         targetAllRooms: row.targetAllRooms,
+        requiresPassport: row.requiresPassport,
+        requiresFlightTicket: row.requiresFlightTicket,
         targetRoomIds: row.targetRoomIds,
         targetRooms,
         rooms: row.targetAllRooms

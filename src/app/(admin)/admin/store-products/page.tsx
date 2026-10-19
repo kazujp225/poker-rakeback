@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PageContainer, PageHeader } from "@/components/ui/page";
 import { Card } from "@/components/ui/card";
 import { StatusTag } from "@/components/ui/status-tag";
@@ -19,6 +19,7 @@ import { ImagePicker, uploadImageFile } from "@/components/ui/image-picker";
 import { getRooms } from "@/lib/actions/master";
 import {
   adminCreateStoreProducts,
+  adminReorderStoreProducts,
   adminDeleteStoreProduct,
   adminDeleteStoreProductGroup,
   adminSaveStoreProductGroup,
@@ -26,14 +27,14 @@ import {
   adminUpdateStoreProductStatus,
   getStoreProducts,
 } from "@/lib/actions/store-products";
-import { groupStoreProducts, storeNamesLabel, type StoreProductGroup } from "@/lib/store-products/group";
+import { groupStoreProducts, storeNamesLabel, moveProductGroupIds, type StoreProductGroup } from "@/lib/store-products/group";
 
 type Product = Awaited<ReturnType<typeof getStoreProducts>>[number];
 type Room = Awaited<ReturnType<typeof getRooms>>[number];
 type ProductCategory = "lodging" | "meal" | "other";
 type ProductStatus = "active" | "archived";
 type PriceType = "fixed" | "quote";
-type TargetMode = "all" | "selected";
+type TargetMode = "all" | "selected" | "country";
 type ProductGroup = StoreProductGroup<Product>;
 
 type ProductFormState = {
@@ -73,6 +74,9 @@ export default function AdminStoreProductsPage() {
   const [rooms, setRooms] = useState<Room[]>([]);
   const [loading, setLoading] = useState(true);
   const [roomFilter, setRoomFilter] = useState<string>(ALL_ROOMS);
+  const [countryFilter, setCountryFilter] = useState("all");
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
 
   const [formOpen, setFormOpen] = useState(false);
   // 編集中の商品（全店舗分をまとめた1つの商品）
@@ -82,7 +86,16 @@ export default function AdminStoreProductsPage() {
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [targetMode, setTargetMode] = useState<TargetMode>("all");
   const [targetRoomIds, setTargetRoomIds] = useState<string[]>([]);
+  const [targetCountryIds, setTargetCountryIds] = useState<string[]>([]);
+  const countries = useMemo(() => [...new Map(rooms.map((room) => [room.countryId, room.country])).entries()], [rooms]);
+  const selectedRoomIds = targetMode === "country"
+    ? rooms.filter((room) => targetCountryIds.includes(room.countryId)).map((room) => room.id)
+    : targetRoomIds;
   const [isSaving, setIsSaving] = useState(false);
+  const [isReordering, setIsReordering] = useState(false);
+  const [draggedId, setDraggedId] = useState<string | null>(null);
+  const [dropId, setDropId] = useState<string | null>(null);
+  const reordering = useRef(false);
 
   // まとめ操作（商品の全店舗分）と、店舗ごとの操作（1店舗分）の確認対象
   const [statusTarget, setStatusTarget] = useState<{ group: ProductGroup; products: Product[]; nextStatus: ProductStatus } | null>(null);
@@ -111,15 +124,41 @@ export default function AdminStoreProductsPage() {
 
   // 同じ内容で複数店舗に作った商品は、1つの商品としてまとめて表示する。
   const groups = useMemo(() => {
-    const all = groupStoreProducts(products);
-    return roomFilter === ALL_ROOMS
-      ? all
-      : all.filter((group) => group.products.some((product) => product.room.id === roomFilter));
-  }, [products, roomFilter]);
+    const keyword = search.trim().toLocaleLowerCase();
+    return groupStoreProducts(products).filter((group) => {
+      const targets = group.products.map((product) => rooms.find((room) => room.id === product.room.id));
+      return (roomFilter === ALL_ROOMS || group.products.some((product) => product.room.id === roomFilter))
+        && (countryFilter === "all" || targets.some((room) => room?.countryId === countryFilter))
+        && (!keyword || `${group.first.name} ${group.first.description ?? ""}`.toLocaleLowerCase().includes(keyword))
+        && (statusFilter === "all" || (statusFilter === "active" ? group.products.some((product) => product.status === "active") : group.products.every((product) => product.status !== "active")));
+    });
+  }, [products, rooms, roomFilter, countryFilter, search, statusFilter]);
+
+  async function reorderGroup(group: ProductGroup, target: ProductGroup) {
+    if (reordering.current) return;
+    if (group.first.id === target.first.id) return;
+    const allGroups = groupStoreProducts(products);
+    const previousIds = allGroups.map((item) => item.first.id);
+    const orderedIds = moveProductGroupIds(previousIds, group.first.id, target.first.id);
+    reordering.current = true; setIsReordering(true);
+    try {
+      const result = await adminReorderStoreProducts({ previousIds, orderedIds });
+      if (!result.success) { toast(result.error, "danger"); return; }
+      await load();
+      toast("表示順を変更しました", "success");
+    } catch { toast("表示順の変更に失敗しました", "danger"); }
+    finally { reordering.current = false; setIsReordering(false); }
+  }
+
+  function moveGroup(group: ProductGroup, direction: -1 | 1) {
+    const target = groups[groups.findIndex((item) => item.key === group.key) + direction];
+    if (target) void reorderGroup(group, target);
+  }
 
   function openCreate() {
+    setTargetCountryIds([]);
     setEditing(null);
-    setForm(EMPTY_FORM);
+    setForm({ ...EMPTY_FORM, sortOrder: String(Math.min(9999, Math.max(0, ...products.map((product) => product.sortOrder)) + 1)) });
     setImageFile(null);
     // 店舗で絞り込み中なら、その店舗への追加を初期値にする。
     if (roomFilter !== ALL_ROOMS) {
@@ -133,6 +172,7 @@ export default function AdminStoreProductsPage() {
   }
 
   function openEdit(group: ProductGroup) {
+    setTargetCountryIds([]);
     const product = group.first;
     const groupRoomIds = group.products.map((item) => item.room.id);
     setEditing(group);
@@ -187,8 +227,8 @@ export default function AdminStoreProductsPage() {
       toast("在庫数は0以上の整数、または空欄にしてください", "warning");
       return;
     }
-    if (targetMode === "selected" && targetRoomIds.length === 0) {
-      toast("対象の店舗を選んでください", "warning");
+    if (targetMode !== "all" && selectedRoomIds.length === 0) {
+      toast(targetMode === "country" ? "対象の国を選んでください" : "対象の店舗を選んでください", "warning");
       return;
     }
 
@@ -209,7 +249,7 @@ export default function AdminStoreProductsPage() {
       if (editing) {
         const result = await adminSaveStoreProductGroup(
           editing.products.map((product) => product.id),
-          targetMode === "all" ? { target: "all" } : { target: "selected", roomIds: targetRoomIds },
+          targetMode === "all" ? { target: "all" } : { target: "selected", roomIds: selectedRoomIds },
           input,
         );
         if (!result.success) {
@@ -219,7 +259,7 @@ export default function AdminStoreProductsPage() {
         toast("商品を更新しました", "success");
       } else {
         const result = await adminCreateStoreProducts(
-          targetMode === "all" ? { target: "all" } : { target: "selected", roomIds: targetRoomIds },
+          targetMode === "all" ? { target: "all" } : { target: "selected", roomIds: selectedRoomIds },
           input,
         );
         if (!result.success) {
@@ -295,8 +335,8 @@ export default function AdminStoreProductsPage() {
   return (
     <PageContainer>
       <PageHeader
-        title="店舗商品一覧"
-        description="各店舗がQR会計で提供する商品を、全店舗または店舗を選んで追加・編集・削除できます"
+        title="商品・サービス管理"
+        description="商品、価格、公開状態をまとめて確認。対象の国・店舗へ一括で登録できます"
         actions={
           <div className="flex gap-2">
             <Button variant="secondary" onClick={() => void load()} disabled={loading}>
@@ -309,22 +349,18 @@ export default function AdminStoreProductsPage() {
         }
       />
 
-      <Card className="mb-4 !p-4">
-        <FieldLabel>表示する店舗</FieldLabel>
-        <Select
-          aria-label="表示する店舗"
-          value={roomFilter}
-          onChange={(event) => setRoomFilter(event.target.value)}
-          disabled={loading}
-        >
-          <option value={ALL_ROOMS}>すべての店舗</option>
-          {rooms.map((room) => (
-            <option key={room.id} value={room.id}>
-              {room.name}（{room.country.name}）
-            </option>
-          ))}
-        </Select>
-      </Card>
+      <section className="mb-6 rounded-xl border border-[color:var(--surface-5)] bg-[color:var(--surface-1)] p-4 sm:p-5" aria-label="商品の検索と絞り込み">
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-[2fr_1fr_1fr_1fr]">
+          <div><FieldLabel htmlFor="product-search">商品を検索</FieldLabel><Input id="product-search" type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="商品名・説明で検索" /></div>
+          <div><FieldLabel htmlFor="product-country">対象国</FieldLabel><Select id="product-country" value={countryFilter} onChange={(event) => { setCountryFilter(event.target.value); setRoomFilter(ALL_ROOMS); }}><option value="all">すべての国</option>{countries.map(([id, country]) => <option key={id} value={id}>{country.name}</option>)}</Select></div>
+          <div><FieldLabel htmlFor="product-room">対象店舗</FieldLabel><Select id="product-room" value={roomFilter} onChange={(event) => setRoomFilter(event.target.value)}><option value={ALL_ROOMS}>すべての店舗</option>{rooms.filter((room) => countryFilter === "all" || room.countryId === countryFilter).map((room) => <option key={room.id} value={room.id}>{room.name}</option>)}</Select></div>
+          <div><FieldLabel htmlFor="product-status">公開状態</FieldLabel><Select id="product-status" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}><option value="all">すべて</option><option value="active">公開中を含む</option><option value="archived">停止中</option></Select></div>
+        </div>
+        <div className="mt-4 flex items-center justify-between border-t border-[color:var(--surface-5)] pt-3 text-sm text-[color:var(--ink-3)]">
+          <div><p><strong className="text-lg text-[color:var(--ink-1)]">{groups.length}</strong> 商品を表示</p><p id="product-sort-help" className="mt-1 text-xs">「⠿」をドラッグして並べ替え。離すと保存されます。</p></div>
+          {(search || countryFilter !== "all" || roomFilter !== ALL_ROOMS || statusFilter !== "all") && <button type="button" className="font-bold underline underline-offset-4" onClick={() => { setSearch(""); setCountryFilter("all"); setRoomFilter(ALL_ROOMS); setStatusFilter("all"); }}>絞り込みを解除</button>}
+        </div>
+      </section>
 
       {loading ? (
         <Card className="py-10 text-center text-[13px] text-[color:var(--ink-3)]">
@@ -332,11 +368,11 @@ export default function AdminStoreProductsPage() {
         </Card>
       ) : groups.length === 0 ? (
         <Card className="py-10 text-center text-[13px] text-[color:var(--ink-3)]">
-          登録商品はありません
+          条件に一致する商品はありません
         </Card>
       ) : (
-        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-          {groups.map((group) => {
+        <div className="space-y-4">
+          {groups.map((group, index) => {
             const product = group.first;
             const activeCount = group.products.filter((item) => item.status === "active").length;
             const allActive = activeCount === group.products.length;
@@ -344,8 +380,24 @@ export default function AdminStoreProductsPage() {
             const stocks = new Set(group.products.map((item) => item.stockQuantity));
             const expanded = expandedKey === group.key;
             return (
-              <Card key={group.key} className={`!p-0 flex flex-col overflow-hidden ${noneActive ? "opacity-75" : ""}`}>
-                <div className="flex-1 p-4">
+              <article key={group.key}
+                onDragOver={(event) => { if (draggedId && !isReordering) { event.preventDefault(); event.dataTransfer.dropEffect = "move"; setDropId(product.id); } }}
+                onDrop={(event) => {
+                  event.preventDefault();
+                  const source = groups.find((item) => item.first.id === draggedId);
+                  setDraggedId(null); setDropId(null);
+                  if (source) void reorderGroup(source, group);
+                }}
+                className={`overflow-hidden rounded-xl border bg-[color:var(--surface-1)] transition-[border-color,opacity] ${dropId === product.id && draggedId !== product.id ? "border-[color:var(--accent)] ring-2 ring-[color:var(--accent)]" : "border-[color:var(--surface-5)]"} ${draggedId === product.id ? "opacity-50" : ""}`}>
+                <div className="flex flex-col gap-5 p-5 sm:flex-row sm:p-6">
+                  <button type="button" draggable={!isReordering && !loading} disabled={isReordering || loading}
+                    aria-label={`${product.name}をドラッグして並べ替え`} aria-describedby="product-sort-help"
+                    title="ドラッグして並べ替え"
+                    onDragStart={(event) => { setDraggedId(product.id); event.dataTransfer.effectAllowed = "move"; event.dataTransfer.setData("text/plain", product.id); const card = event.currentTarget.closest("article"); if (card) event.dataTransfer.setDragImage(card, 20, 20); }}
+                    onDragEnd={() => { setDraggedId(null); setDropId(null); }}
+                    className="flex h-11 w-11 shrink-0 cursor-grab items-center justify-center self-start rounded-lg border border-[color:var(--surface-5)] text-2xl text-[color:var(--ink-3)] active:cursor-grabbing focus-visible:outline focus-visible:outline-2 focus-visible:outline-[color:var(--accent)]">⠿</button>
+                  {product.imageUrl ? <img src={product.imageUrl} alt="" loading="lazy" className="h-36 w-full rounded-lg border border-[color:var(--surface-5)] object-contain sm:h-28 sm:w-40 sm:shrink-0 bg-[color:var(--surface-2)]" /> : <div aria-hidden="true" className="hidden h-28 w-40 shrink-0 items-center justify-center rounded-lg bg-[color:var(--surface-2)] text-sm text-[color:var(--ink-4)] sm:flex">商品画像なし</div>}
+                  <div className="min-w-0 flex-1">
                   <div className="mb-2 flex flex-wrap items-center gap-2">
                     <StatusTag tone={allActive ? "success" : noneActive ? "neutral" : "warning"}>
                       {allActive ? "公開中" : noneActive ? "停止中" : `一部停止（${group.products.length - activeCount}店舗）`}
@@ -358,22 +410,23 @@ export default function AdminStoreProductsPage() {
                     )}
                   </div>
                   <div className="flex items-start justify-between gap-3">
-                    <h3 className="min-w-0 break-words font-bold text-[color:var(--ink-1)]">{product.name}</h3>
+                    <h3 className="min-w-0 break-words text-lg font-bold leading-relaxed text-[color:var(--ink-1)]">{product.name}</h3>
                     {product.priceType === "quote" ? (
                       <span className="shrink-0 text-[15px] font-bold text-[color:var(--ink-1)]">要見積り</span>
                     ) : (
-                      <span className="shrink-0 text-[18px] font-bold tabular-nums text-[color:var(--ink-1)]">
+                      <span className="shrink-0 text-2xl font-bold tabular-nums text-[color:var(--ink-1)]">
                         {product.pricePoints.toLocaleString()}
                         <span className="ml-1 text-[10px] text-[color:var(--ink-4)]">pt</span>
                       </span>
                     )}
                   </div>
                   {product.description && (
-                    <p className="mt-1 line-clamp-2 text-[12px] text-[color:var(--ink-3)]">
+                    <p className="mt-2 line-clamp-2 text-[13px] leading-6 text-[color:var(--ink-3)]">
                       {product.description}
                     </p>
                   )}
-                  <dl className="mt-3 space-y-1 text-[12px]">
+                  <dl className="mt-4 grid gap-x-6 gap-y-2 text-[13px] lg:grid-cols-2">
+                    <div className="flex gap-2"><dt className="shrink-0 text-[color:var(--ink-4)]">対象国</dt><dd className="font-bold">{[...new Set(group.products.map((item) => rooms.find((room) => room.id === item.room.id)?.country.name).filter(Boolean))].join("、") || "—"}</dd></div>
                     <div className="flex gap-2">
                       <dt className="shrink-0 text-[color:var(--ink-4)]">対象店舗</dt>
                       <dd className="min-w-0 font-bold text-[color:var(--ink-2)]">{targetLabel(group.products)}</dd>
@@ -431,12 +484,17 @@ export default function AdminStoreProductsPage() {
                       })}
                     </ul>
                   )}
+                  </div>
                 </div>
-                <div className="grid grid-cols-3 border-t border-[color:var(--line)]">
+                <div className="flex flex-wrap justify-end gap-2 border-t border-[color:var(--surface-5)] bg-[color:var(--surface-2)] px-5 py-3">
+                  <div className="mr-auto flex gap-1">
+                    <Button type="button" variant="secondary" size="sm" disabled={isReordering || loading || index === 0} aria-label={`${product.name}を上へ移動`} onClick={() => void moveGroup(group, -1)}>↑ 上へ</Button>
+                    <Button type="button" variant="secondary" size="sm" disabled={isReordering || loading || index === groups.length - 1} aria-label={`${product.name}を下へ移動`} onClick={() => void moveGroup(group, 1)}>↓ 下へ</Button>
+                  </div>
                   <Button
                     type="button"
                     variant="ghost"
-                    className="min-w-0 rounded-none border-r border-[color:var(--line)] px-2"
+                    className="min-w-[88px] px-4"
                     onClick={() => openEdit(group)}
                   >
                     編集
@@ -444,7 +502,7 @@ export default function AdminStoreProductsPage() {
                   <Button
                     type="button"
                     variant={noneActive ? "secondary" : "ghost"}
-                    className="min-w-0 rounded-none border-r border-[color:var(--line)] px-2"
+                    className="min-w-[88px] px-4"
                     onClick={() => setStatusTarget({ group, products: group.products, nextStatus: noneActive ? "active" : "archived" })}
                   >
                     {noneActive ? "再公開" : "公開を停止"}
@@ -452,13 +510,13 @@ export default function AdminStoreProductsPage() {
                   <Button
                     type="button"
                     variant="ghost"
-                    className="min-w-0 rounded-none border-0 px-2 text-[color:var(--danger-ink)]"
+                    className="px-3 text-[color:var(--danger-ink)]"
                     onClick={() => setDeleteTarget({ group, products: group.products })}
                   >
                     削除
                   </Button>
                 </div>
-              </Card>
+              </article>
             );
           })}
         </div>
@@ -468,7 +526,7 @@ export default function AdminStoreProductsPage() {
         open={formOpen}
         onClose={closeForm}
         title={editing ? "商品を編集" : "商品を追加"}
-        maxWidth="max-w-lg"
+        maxWidth="max-w-3xl"
         footer={
           <>
             <Button variant="ghost" onClick={closeForm} disabled={isSaving}>
@@ -480,9 +538,10 @@ export default function AdminStoreProductsPage() {
           </>
         }
       >
-        <FormRow>
-          <FieldLabel required>{editing ? "対象の店舗" : "追加する店舗"}</FieldLabel>
-          <div className="grid grid-cols-2 gap-2" role="group" aria-label={editing ? "対象の店舗" : "追加する店舗"}>
+        <div className="grid gap-x-6 md:grid-cols-2">
+        <FormRow className="md:col-span-2 rounded-lg border border-[color:var(--surface-5)] bg-[color:var(--surface-2)] p-4">
+          <FieldLabel required>{editing ? "対象の範囲" : "追加する範囲"}</FieldLabel>
+          <div className="grid grid-cols-3 gap-2" role="group" aria-label={editing ? "対象の範囲" : "追加する範囲"}>
             <Button
               type="button"
               variant={targetMode === "all" ? "primary" : "secondary"}
@@ -492,6 +551,7 @@ export default function AdminStoreProductsPage() {
             >
               {`全店舗（${rooms.length}店舗）`}
             </Button>
+            <Button type="button" variant={targetMode === "country" ? "primary" : "secondary"} aria-pressed={targetMode === "country"} onClick={() => setTargetMode("country")} disabled={isSaving}>国を選ぶ</Button>
             <Button
               type="button"
               variant={targetMode === "selected" ? "primary" : "secondary"}
@@ -502,6 +562,17 @@ export default function AdminStoreProductsPage() {
               店舗を選ぶ
             </Button>
           </div>
+          {targetMode === "country" && (
+            <div className="mt-2 max-h-48 space-y-1 overflow-y-auto rounded-[3px] border border-[color:var(--line)] p-2">
+              {countries.map(([countryId, country]) => (
+                <label key={countryId} className="flex cursor-pointer items-center gap-2 px-1 py-1 text-[13px]">
+                  <input type="checkbox" checked={targetCountryIds.includes(countryId)} disabled={isSaving}
+                    onChange={() => setTargetCountryIds((current) => current.includes(countryId) ? current.filter((id) => id !== countryId) : [...current, countryId])} />
+                  <span>{country.name}（{rooms.filter((room) => room.countryId === countryId).length}店舗）</span>
+                </label>
+              ))}
+            </div>
+          )}
           {targetMode === "selected" && (
             <div className="mt-2 max-h-48 space-y-1 overflow-y-auto rounded-[3px] border border-[color:var(--line)] p-2">
               {rooms.map((room) => (
@@ -521,14 +592,14 @@ export default function AdminStoreProductsPage() {
             {editing
               ? targetMode === "all"
                 ? "有効なすべての店舗の商品を、まとめて同じ内容にします"
-                : `${targetRoomIds.length}店舗を選択中。選んだ店舗の商品をまとめて同じ内容にします。外した店舗の商品は削除し、足した店舗には追加します`
+                : `${selectedRoomIds.length}店舗を選択中。選んだ範囲の商品をまとめて同じ内容にします。外した店舗の商品は削除し、足した店舗には追加します`
               : targetMode === "all"
                 ? "有効なすべての店舗に、同じ内容の商品を追加します"
-                : `${targetRoomIds.length}店舗を選択中。選んだ店舗それぞれに、同じ内容の商品を追加します`}
+                : `${selectedRoomIds.length}店舗を選択中。選んだ国・店舗それぞれに、同じ内容の商品を追加します`}
           </FieldHelp>
         </FormRow>
 
-        <FormRow>
+        <FormRow className="md:col-span-2">
           <FieldLabel required>商品・サービス名</FieldLabel>
           <Input
             value={form.name}
@@ -539,7 +610,7 @@ export default function AdminStoreProductsPage() {
           />
         </FormRow>
 
-        <FormRow>
+        <FormRow className="md:col-span-2">
           <FieldLabel>説明</FieldLabel>
           <Textarea
             value={form.description}
@@ -551,6 +622,7 @@ export default function AdminStoreProductsPage() {
           <FieldHelp>{form.description.length}/500文字</FieldHelp>
         </FormRow>
 
+        <div>
         <ImagePicker
           label="商品写真"
           hint="JPEG・PNG・WebP / 最大10MB。プレイヤーの「使う」画面に表示されます"
@@ -565,7 +637,8 @@ export default function AdminStoreProductsPage() {
           }}
         />
 
-        <div className="grid grid-cols-1 gap-x-3 sm:grid-cols-2">
+        </div>
+        <div className="grid grid-cols-1 gap-x-4 sm:grid-cols-2">
           <FormRow>
             <FieldLabel required>カテゴリ</FieldLabel>
             <Select
@@ -633,19 +706,7 @@ export default function AdminStoreProductsPage() {
             <FieldHelp>空欄にすると在庫数を制限しません</FieldHelp>
           </FormRow>
 
-          <FormRow>
-            <FieldLabel required>表示順</FieldLabel>
-            <Input
-              type="number"
-              min={0}
-              max={9999}
-              step={1}
-              inputMode="numeric"
-              value={form.sortOrder}
-              onChange={(event) => setForm((current) => ({ ...current, sortOrder: event.target.value }))}
-              disabled={isSaving}
-            />
-          </FormRow>
+          <div className="pb-4 text-[12px] leading-5 text-[color:var(--ink-3)]">表示順は一覧でドラッグ、または「↑ 上へ」「↓ 下へ」で変更できます。新しい商品は末尾に追加されます。</div>
         </div>
 
         <FormRow>
@@ -662,6 +723,7 @@ export default function AdminStoreProductsPage() {
           </Select>
           <FieldHelp>公開中の商品だけがQR会計の商品一覧に表示されます</FieldHelp>
         </FormRow>
+        </div>
       </Modal>
 
       <ConfirmModal

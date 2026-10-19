@@ -127,6 +127,8 @@ export async function GET() {
       id: app.id,
       approvedAt: (app.adminReviewedAt ?? app.updatedAt).toISOString(),
       application: {
+        hasPassport: Boolean(app.passportImageKey),
+        hasFlightTicket: Boolean(app.flightTicketImageKey),
         id: app.id,
         playerId: app.playerId,
         promotionId: app.promotionId,
@@ -143,9 +145,9 @@ export async function GET() {
         createdAt: app.createdAt.toISOString(),
         // 署名URLの一括先出しはせず、都度認可する書類エンドポイントだけを返す。
         passportImageUrl:
-          `/api/promo/document?applicationId=${encodeURIComponent(app.id)}&type=passport`,
+          app.passportImageKey ? `/api/promo/document?applicationId=${encodeURIComponent(app.id)}&type=passport` : "",
         flightTicketImageUrl:
-          `/api/promo/document?applicationId=${encodeURIComponent(app.id)}&type=flight`,
+          app.flightTicketImageKey ? `/api/promo/document?applicationId=${encodeURIComponent(app.id)}&type=flight` : "",
         player: {
           id: app.player.id,
           screenName: app.player.screenName,

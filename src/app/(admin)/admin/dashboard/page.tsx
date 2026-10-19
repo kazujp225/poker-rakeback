@@ -25,6 +25,7 @@ import type {
 import { approvePromoApplication } from "@/lib/actions/promo-applications";
 import { PromoApplicationDocuments } from "@/components/promo/application-documents";
 import { SessionCorrectionRejectDialog } from "@/components/promo/session-correction-reject-dialog";
+import { AdminVisitExtensionRequests } from "@/components/promo/admin-visit-extension-requests";
 import { SessionCorrectionBulkDialog, type SessionCorrectionBulkTarget } from "@/components/promo/session-correction-bulk-dialog";
 import { DateRange } from "@/components/ui/date-range";
 import {
@@ -63,6 +64,8 @@ type PlayerRow = {
 };
 
 type PromoRow = {
+  hasPassport?: boolean;
+  hasFlightTicket?: boolean;
   id: string;
   playerId: string;
   promotionId?: string;
@@ -612,6 +615,8 @@ export default function AdminDashboardPage() {
         </div>
       </section>
 
+      <AdminVisitExtensionRequests hideWhenEmpty />
+
       <section data-dashboard-region="live-today" className="mb-8">
         <SectionHeader
           title="本日の稼働"
@@ -845,6 +850,8 @@ export default function AdminDashboardPage() {
               <PromoApplicationDocuments
                 applicationId={approvalTarget.row.id}
                 playerName={approvalTarget.row.player.screenName}
+                hasPassport={approvalTarget.row.hasPassport}
+                hasFlightTicket={approvalTarget.row.hasFlightTicket}
               />
             </div>
           </div>

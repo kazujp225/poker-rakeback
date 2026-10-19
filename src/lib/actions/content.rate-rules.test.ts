@@ -32,6 +32,8 @@ const base: Omit<ContentInput, "pointGrant"> = {
   sortOrder: 1,
   status: "active",
   targetAllRooms: true,
+  requiresPassport: true,
+  requiresFlightTicket: true,
   targetRoomIds: [],
 } as Omit<ContentInput, "pointGrant">
 
@@ -41,6 +43,13 @@ beforeEach(() => {
   dbMock.contentSection.findFirst.mockResolvedValue({ key: "top" })
   dbMock.$transaction.mockImplementation(async (operation: (tx: typeof txMock) => Promise<unknown>) => operation(txMock))
   txMock.campaign.update.mockResolvedValue({ id: "campaign-1" })
+})
+
+test("パスポートと航空券の必須設定を別々に保存する", async () => {
+  await updateContent("promo-1", { ...base, requiresPassport: false, requiresFlightTicket: true, pointGrant: null } as ContentInput)
+  expect(txMock.contentItem.update).toHaveBeenCalledWith(expect.objectContaining({
+    data: expect.objectContaining({ requiresPassport: false, requiresFlightTicket: true }),
+  }))
 })
 
 test("レート別の時限式ポイントを、既存条件のIDを残したままレートごとに保存する", async () => {

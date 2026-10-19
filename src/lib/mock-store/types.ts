@@ -336,6 +336,8 @@ export type KycVerification = {
 };
 
 export type Promotion = {
+  requiresPassport?: boolean;
+  requiresFlightTicket?: boolean;
   id: string;
   kind: "promo" | "ad";
   title: string;

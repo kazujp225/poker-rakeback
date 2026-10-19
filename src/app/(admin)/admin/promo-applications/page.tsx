@@ -11,6 +11,9 @@ import { DataTable, EmptyRow, TBody, TD, TH, THead, TR } from "@/components/ui/t
 import { formatJst, formatJstDate } from "@/lib/time/format";
 import { getCountries } from "@/lib/actions/master";
 import { DateRange } from "@/components/ui/date-range";
+import { AdminVisitExtensionRequests } from "@/components/promo/admin-visit-extension-requests";
+import { reviewPromoApplications } from "@/lib/actions/promo-application-review";
+import { MAX_BULK_APPROVAL } from "@/lib/points/approval-limits";
 import {
   createPromoApprovalSingleFlight,
   handleSuccessfulPromoRejection,
@@ -54,6 +57,10 @@ export default function AdminPromoApplicationsPage() {
   const [countries, setCountries] = useState<Array<{ id: string; name: string }>>([]);
   const [approvingIds, setApprovingIds] = useState<Set<string>>(() => new Set());
   const [isRejectPending, setIsRejectPending] = useState(false);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [bulkTarget, setBulkTarget] = useState<{ rows: PromoRow[]; decision: "approved" | "rejected" } | null>(null);
+  const [bulkReason, setBulkReason] = useState("");
+  const [isBulkPending, setIsBulkPending] = useState(false);
   const requestVersion = useRef(0);
   const activeFilter = useRef(filter);
 
@@ -118,6 +125,44 @@ export default function AdminPromoApplicationsPage() {
   // サーバー側で status を絞って取得しているのでここでは再フィルタしない。
   const filtered = rows;
   const initialLoading = loading && rows.length === 0 && loadError === null;
+  const pendingRows = rows.filter((row) => row.adminStatus === "pending");
+  const selectedRows = pendingRows.filter((row) => selected.has(row.id));
+  const allChecked = pendingRows.length > 0 && pendingRows.slice(0, MAX_BULK_APPROVAL).every((row) => selected.has(row.id));
+  const selectionDisabled = loading || !!loadError || isBulkPending || isRejectPending || approvingIds.size > 0;
+  useEffect(() => {
+    const available = new Set(rows.filter((row) => row.adminStatus === "pending").map((row) => row.id));
+    setSelected((previous) => {
+      const next = new Set([...previous].filter((id) => available.has(id)));
+      return next.size === previous.size ? previous : next;
+    });
+  }, [rows]);
+
+  function toggleSelected(id: string) {
+    setSelected((previous) => {
+      const next = new Set(previous);
+      if (next.has(id)) next.delete(id);
+      else if (next.size < MAX_BULK_APPROVAL) next.add(id);
+      return next;
+    });
+  }
+
+  async function submitBulkReview() {
+    if (!bulkTarget || selectionDisabled) return;
+    const label = bulkTarget.decision === "approved" ? "承認" : "却下";
+    setIsBulkPending(true);
+    try {
+      const result = await reviewPromoApplications({ applicationIds: bulkTarget.rows.map((row) => row.id), decision: bulkTarget.decision, reason: bulkReason });
+      if (result.processedIds.length > 0) toast(`${result.processedIds.length}件を${label}しました`, "success");
+      if (result.failed.length > 0) toast(`${result.failed.length}件を${label}できませんでした：${result.failed[0].error}`, "danger");
+      setSelected((previous) => new Set([...previous].filter((id) => !result.processedIds.includes(id))));
+      setBulkTarget(null);
+    } catch {
+      toast(`${label}結果を確認できませんでした。一覧を再取得してください`, "danger");
+    } finally {
+      await fetchData(false);
+      setIsBulkPending(false);
+    }
+  }
 
   const approvalController = useMemo(() => createPromoApprovalSingleFlight({
     request: (applicationId) => fetch("/api/promo/approve", {
@@ -187,6 +232,8 @@ export default function AdminPromoApplicationsPage() {
         </div>
       )}
 
+      <AdminVisitExtensionRequests />
+
       <SectionHeader
         title="申込審査キュー"
         description={
@@ -211,6 +258,7 @@ export default function AdminPromoApplicationsPage() {
               className="min-h-11"
               aria-pressed={filter === key}
               variant={filter === key ? "primary" : "secondary"}
+              disabled={isBulkPending}
               onClick={() => setFilter(key)}
             >
               {key === "pending" && "承認待ち"}
@@ -225,6 +273,15 @@ export default function AdminPromoApplicationsPage() {
         </span>
       </div>
 
+      {(filter === "pending" || filter === "all") && <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-[3px] border border-[color:var(--line)] p-3">
+        <span className="text-[13px]" role="status">{selectedRows.length ? `${selectedRows.length}件を選択中` : `書類を確認した申込にチェックを入れてください（1回${MAX_BULK_APPROVAL}件まで）。`}</span>
+        <div className="flex flex-wrap gap-2">
+          <Button size="sm" disabled={selectionDisabled || selectedRows.length === 0} onClick={() => { setBulkReason(""); setBulkTarget({ rows: selectedRows, decision: "approved" }); }}>まとめて承認</Button>
+          <Button size="sm" variant="danger" disabled={selectionDisabled || selectedRows.length === 0} onClick={() => { setBulkReason(""); setBulkTarget({ rows: selectedRows, decision: "rejected" }); }}>まとめて却下</Button>
+          {selectedRows.length > 0 && <Button size="sm" variant="ghost" disabled={selectionDisabled} onClick={() => setSelected(new Set())}>選択解除</Button>}
+        </div>
+      </div>}
+
       <div data-ui="operations-table" className="min-w-0">
         {initialLoading ? (
           <p className="py-8 text-center text-[13px] text-[var(--admin-text-muted)]">
@@ -234,6 +291,9 @@ export default function AdminPromoApplicationsPage() {
           <DataTable paginated stickyActions className="promo-application-table">
           <THead>
             <TR>
+              {(filter === "pending" || filter === "all") && <TH className="w-11"><input type="checkbox" aria-label="承認待ちの特典申込を選択（最大25件）" checked={allChecked}
+                disabled={selectionDisabled || pendingRows.length === 0}
+                onChange={() => setSelected(allChecked ? new Set() : new Set(pendingRows.slice(0, MAX_BULK_APPROVAL).map((row) => row.id)))} /></TH>}
               <TH>プレイヤー</TH>
               <TH>プロモーション</TH>
               <TH>開催会場</TH>
@@ -246,12 +306,15 @@ export default function AdminPromoApplicationsPage() {
             </TR>
           </THead>
           <TBody>
-            {filtered.length === 0 && <EmptyRow colSpan={9}>該当する申込がありません</EmptyRow>}
+            {filtered.length === 0 && <EmptyRow colSpan={filter === "pending" || filter === "all" ? 10 : 9}>該当する申込がありません</EmptyRow>}
             {filtered.map((row) => {
               const country = countries.find((c) => c.id === row.countryId);
               const isApproving = approvingIds.has(row.id) || approvalController.isInFlight(row.id);
               return (
                 <TR key={row.id}>
+                  {(filter === "pending" || filter === "all") && <TD><input type="checkbox" aria-label={`${row.playerName}の特典申込を選択`} checked={selected.has(row.id)}
+                    disabled={selectionDisabled || row.adminStatus !== "pending" || (selectedRows.length >= MAX_BULK_APPROVAL && !selected.has(row.id))}
+                    onChange={() => toggleSelected(row.id)} /></TD>}
                   <TD>
                     <div className="font-bold text-[color:var(--ink-1)]">{row.playerName}</div>
                     <div className="text-[12px] text-[var(--admin-text-muted)]">{row.playerRealName}</div>
@@ -293,8 +356,8 @@ export default function AdminPromoApplicationsPage() {
                   <TD className="text-right">
                     {row.adminStatus === "pending" ? (
                       <div className="flex justify-end gap-2">
-                        <Button className="min-h-11" size="sm" variant="ghost" disabled={isApproving} onClick={() => setRejectTarget(row)}>却下</Button>
-                        <Button className="min-h-11" size="sm" disabled={isApproving} onClick={() => { void approvalController.approve(row.id); }}>
+                        <Button className="min-h-11" size="sm" variant="ghost" disabled={isApproving || isBulkPending || isRejectPending} onClick={() => setRejectTarget(row)}>却下</Button>
+                        <Button className="min-h-11" size="sm" disabled={isApproving || isBulkPending || isRejectPending} onClick={() => { void approvalController.approve(row.id); }}>
                           {isApproving ? "承認中..." : "承認"}
                         </Button>
                       </div>
@@ -309,6 +372,26 @@ export default function AdminPromoApplicationsPage() {
           </DataTable>
         )}
       </div>
+
+      <Modal open={bulkTarget !== null} onClose={() => { if (!isBulkPending) setBulkTarget(null); }} closeDisabled={isBulkPending}
+        title={bulkTarget?.decision === "approved" ? "選択した特典申込を承認しますか？" : "選択した特典申込を却下しますか？"}
+        footer={<>
+          <Button variant="ghost" disabled={isBulkPending} onClick={() => setBulkTarget(null)}>キャンセル</Button>
+          <Button variant={bulkTarget?.decision === "approved" ? "primary" : "danger"} disabled={selectionDisabled} onClick={submitBulkReview}>
+            {isBulkPending ? "処理中..." : bulkTarget?.decision === "approved" ? "まとめて承認する" : "まとめて却下する"}
+          </Button>
+        </>}>
+        {bulkTarget && <div className="space-y-3 text-[13px]">
+          <p className="font-bold">選択した申込：{bulkTarget.rows.length}件</p>
+          <ul className="max-h-64 space-y-2 overflow-y-auto">
+            {bulkTarget.rows.map((row) => <li key={row.id}>{row.playerName} / {row.promotionTitle}<br />{row.visitStartDate} 〜 {row.visitEndDate}</li>)}
+          </ul>
+          {bulkTarget.decision === "approved" ? <p>各申込のパスポート・航空券と訪問予定を確認した上で承認してください。</p> : <FormRow>
+            <FieldLabel>却下理由（選択した申込に共通・任意）</FieldLabel>
+            <Textarea maxLength={500} value={bulkReason} onChange={(event) => setBulkReason(event.target.value)} disabled={isBulkPending} />
+          </FormRow>}
+        </div>}
+      </Modal>
 
       <Modal
         open={rejectTarget !== null}

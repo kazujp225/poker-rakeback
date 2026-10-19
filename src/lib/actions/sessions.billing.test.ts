@@ -28,6 +28,30 @@ beforeEach(() => {
 })
 
 describe("getShopBillingSummary calendar boundaries", () => {
+  test("終了時刻の修正後は監査用の旧終了イベントではなく正本の終了時刻まで集計する", async () => {
+    const end = new Date("2026-10-19T04:00:00Z")
+    sessionFindManyMock.mockResolvedValue([{ playerId: "p", player: { screenName: "P" }, endedAt: end, currentRateLabel: "100", currentRateAmountMinor: 100, events: [
+      { eventType: "start", occurredAt: new Date("2026-10-19T02:00:00Z"), rateLabel: "100", rateAmountMinor: 100 },
+      { eventType: "end", occurredAt: new Date("2026-10-19T03:00:00Z"), rateLabel: null, rateAmountMinor: null },
+      { eventType: "end", occurredAt: end, rateLabel: null, rateAmountMinor: null },
+      { eventType: "scheduled_end", occurredAt: new Date("2026-10-19T10:00:00Z"), rateLabel: null, rateAmountMinor: null },
+    ] }])
+    const result = await getShopBillingSummary("room-1", "2026-10-19", "2026-10-20")
+    expect(result.totalAmountMinor).toBe(200)
+    expect(result.rows[0].buckets[0].minutes).toBe(120)
+  })
+
+  test("予定時刻より早く終了した稼働は、終了から予定時刻まで請求しない", async () => {
+    sessionFindManyMock.mockResolvedValue([{ playerId: "p", player: { screenName: "P" }, currentRateLabel: "100", currentRateAmountMinor: 100, events: [
+      { eventType: "start", occurredAt: new Date("2026-10-19T02:00:00Z"), rateLabel: "100", rateAmountMinor: 100 },
+      { eventType: "end", occurredAt: new Date("2026-10-19T03:00:00Z"), rateLabel: null, rateAmountMinor: null },
+      { eventType: "scheduled_end", occurredAt: new Date("2026-10-19T10:00:00Z"), rateLabel: null, rateAmountMinor: null },
+    ] }])
+    const result = await getShopBillingSummary("room-1", "2026-10-19", "2026-10-20")
+    expect(result.totalAmountMinor).toBe(100)
+    expect(result.rows[0].buckets[0].minutes).toBe(60)
+  })
+
   test.each([
     ["2026-02-30", "2026-03-03"],
     ["2026-02-28", "2026-02-30"],

@@ -69,7 +69,7 @@ describe.skipIf(!databaseUrl)("実DBで承認済み店舗一覧と稼働開始�
     vi.unstubAllEnvs()
   })
 
-  const input = (index: number) => ({ roomId: roomIds[index], tableId: tableIds[index], seatNo: 1, startedAt: new Date(Date.now() - 1000).toISOString() })
+  const input = (index: number) => ({ roomId: roomIds[index], tableId: tableIds[index], seatNo: 1, startedAt: new Date(Date.now() - 1000).toISOString(), scheduledEndAt: new Date(Date.now() + 3600_000).toISOString() })
   async function expectDenied(index: number) {
     expect(await startSession(input(index))).toEqual({ success: false, error: "この店舗で管理者承認済みの特典申込がありません。特典申込を送信し承認を受けてください。" })
     expect(await db.session.count({ where: { playerId } })).toBe(0)

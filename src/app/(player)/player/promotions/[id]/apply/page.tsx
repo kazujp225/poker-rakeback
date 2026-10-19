@@ -223,13 +223,13 @@ export default function PromotionApplyPage({
       await submitApplication(formData);
       return;
     }
-    if (!countryId || !visitStart || !visitEnd || !passportFile || !flightFile) {
+    if (!countryId || !visitStart || !visitEnd || (promotion?.requiresPassport !== false && !passportFile) || (promotion?.requiresFlightTicket !== false && !flightFile)) {
       const missingFields = [
         !countryId && "訪問予定国",
         !visitStart && "訪問開始日",
         !visitEnd && "訪問終了日",
-        !passportFile && "パスポート顔写真",
-        !flightFile && "航空券画像",
+        promotion?.requiresPassport !== false && !passportFile && "パスポート顔写真",
+        promotion?.requiresFlightTicket !== false && !flightFile && "航空券画像",
       ].filter(Boolean);
       setSubmitError(`${missingFields.join("・")}を入力・選択してください`);
       return;
@@ -252,6 +252,7 @@ export default function PromotionApplyPage({
       ["パスポート", passportFile],
       ["フライトチケット", flightFile],
     ] as const) {
+      if (!file) continue;
       const check = validateImageFile(file);
       if (!check.valid) {
         setSubmitError(`${label}: ${check.message}`);
@@ -265,8 +266,8 @@ export default function PromotionApplyPage({
     formData.append("countryId", countryId);
     formData.append("visitStartDate", visitStart);
     formData.append("visitEndDate", visitEnd);
-    formData.append("passport", passportFile);
-    formData.append("flight", flightFile);
+    if (passportFile) formData.append("passport", passportFile);
+    if (flightFile) formData.append("flight", flightFile);
     formData.append("consents", consents);
     await submitApplication(formData);
   }
@@ -484,7 +485,7 @@ export default function PromotionApplyPage({
 
         <div>
           <label htmlFor="promo-entry-passport" className="mb-2 block text-[10px] font-black tracking-[0.16em]" style={{ color: PINK }}>
-            パスポート顔写真 *
+            パスポート顔写真 {promotion.requiresPassport !== false ? "（必須）" : "（任意）"}
           </label>
           <div className="rounded-[4px] border-2 border-dashed px-4 py-6" style={{ borderColor: "var(--surface-5)" }}>
             <input
@@ -500,7 +501,7 @@ export default function PromotionApplyPage({
 
         <div>
           <label htmlFor="promo-entry-flight" className="mb-2 block text-[10px] font-black tracking-[0.16em]" style={{ color: PINK }}>
-            航空券画像 *
+            航空券画像 {promotion.requiresFlightTicket !== false ? "（必須）" : "（任意）"}
           </label>
           <div className="rounded-[4px] border-2 border-dashed px-4 py-6" style={{ borderColor: "var(--surface-5)" }}>
             <input

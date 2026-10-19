@@ -33,6 +33,8 @@ export type ContentItem = {
   sortOrder: number
   status: "draft" | "active" | "archived"
   targetAllRooms: boolean
+  requiresPassport?: boolean
+  requiresFlightTicket?: boolean
   targetRoomIds: string[]
   targetRoomNames: string[]
   pointGrant: PromotionPointGrant | null
@@ -76,6 +78,8 @@ type ContentRow = {
   sortOrder: number
   status: string
   targetAllRooms: boolean
+  requiresPassport?: boolean
+  requiresFlightTicket?: boolean
   targetRoomIds: string[]
   createdBy: string | null
   createdAt: Date
@@ -183,6 +187,8 @@ function rowToContentItem(row: ContentRow, roomNames: Map<string, string>): Cont
     sortOrder: row.sortOrder,
     status: (row.status ?? "draft") as "draft" | "active" | "archived",
     targetAllRooms: row.targetAllRooms,
+    requiresPassport: row.requiresPassport ?? true,
+    requiresFlightTicket: row.requiresFlightTicket ?? true,
     targetRoomIds: row.targetRoomIds,
     targetRoomNames: row.targetRoomIds.map((id) => roomNames.get(id) ?? id),
     pointGrant: row.kind === "promo" ? pointGrantFromRow(row) : null,
@@ -339,6 +345,8 @@ const contentSchema = z.object({
   sortOrder: z.number().int().min(1).max(999),
   status: z.enum(["draft", "active", "archived"]),
   targetAllRooms: z.boolean().default(true),
+  requiresPassport: z.boolean().default(true),
+  requiresFlightTicket: z.boolean().default(true),
   targetRoomIds: z.array(z.string().min(1)).max(100).default([]),
   pointGrant: promotionPointGrantSchema.optional().nullable(),
 }).superRefine((value, context) => {
@@ -496,6 +504,8 @@ export async function createContent(
           imageUrl: d.imageUrl || null,
           linkUrl: null,
           sponsor: d.sponsor || null,
+          requiresPassport: d.requiresPassport,
+          requiresFlightTicket: d.requiresFlightTicket,
           placement,
           displayStart: d.displayStart ? new Date(d.displayStart) : null,
           displayEnd: d.displayEnd ? new Date(d.displayEnd) : null,
@@ -568,6 +578,8 @@ export async function updateContent(
           imageUrl: d.imageUrl || null,
           linkUrl: null,
           sponsor: d.sponsor || null,
+          requiresPassport: d.requiresPassport,
+          requiresFlightTicket: d.requiresFlightTicket,
           placement,
           displayStart: d.displayStart ? new Date(d.displayStart) : null,
           displayEnd: d.displayEnd ? new Date(d.displayEnd) : null,

@@ -177,6 +177,8 @@ type FormValues = {
   sortOrder: number;
   status: "draft" | "active" | "archived";
   targetAllRooms: boolean;
+  requiresPassport: boolean;
+  requiresFlightTicket: boolean;
   targetRoomIds: string[];
   // 選択済み店舗の表示名(id→名前)。アーカイブ済みで店舗一覧に出ない店舗も
   // 編集画面に表示して外せるようにするために持つ。保存時はzodが無視する。
@@ -204,6 +206,8 @@ const EMPTY_FORM: FormValues = {
   sortOrder: 1,
   status: "active",
   targetAllRooms: true,
+  requiresPassport: true,
+  requiresFlightTicket: true,
   targetRoomIds: [],
   targetRoomNames: {},
   pointGrant: { type: "continuous", pointsPerHour: 10, tiers: [{ minHours: 0, intervalMinutes: 60, points: 10 }] },
@@ -225,6 +229,8 @@ function itemToForm(item: ContentItem): FormValues {
     sortOrder: item.sortOrder,
     status: item.status,
     targetAllRooms: item.targetAllRooms,
+    requiresPassport: item.requiresPassport ?? true,
+    requiresFlightTicket: item.requiresFlightTicket ?? true,
     targetRoomIds: item.targetRoomIds,
     targetRoomNames: Object.fromEntries(
       item.targetRoomIds.map((id, index) => [id, item.targetRoomNames[index] ?? id]),
@@ -743,6 +749,22 @@ function ContentForm({
       />
 
       {/* スポンサー名（マイページ枠のみ）+ カテゴリー（トップページ枠のみ） */}
+      {values.kind === "promo" && (
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <FormRow>
+            <FieldLabel htmlFor="requires-passport">パスポートの提出</FieldLabel>
+            <Select id="requires-passport" value={String(values.requiresPassport)} onChange={(e) => set("requiresPassport", e.target.value === "true")}>
+              <option value="true">必須</option><option value="false">任意</option>
+            </Select>
+          </FormRow>
+          <FormRow>
+            <FieldLabel htmlFor="requires-flight">航空券の提出</FieldLabel>
+            <Select id="requires-flight" value={String(values.requiresFlightTicket)} onChange={(e) => set("requiresFlightTicket", e.target.value === "true")}>
+              <option value="true">必須</option><option value="false">任意</option>
+            </Select>
+          </FormRow>
+        </div>
+      )}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {!isTopSlot && (
         <FormRow>

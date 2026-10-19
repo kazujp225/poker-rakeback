@@ -25,6 +25,8 @@ import { nanoid } from "nanoid";
 import { buildSessionEndUpdates } from "@/lib/points/calculate";
 import { PlayerPlayTimeSummary } from "@/components/player/player-play-time-summary";
 import { DateRange } from "@/components/ui/date-range";
+import { AdminProxyApplication } from "@/components/promo/admin-proxy-application";
+import { AdminDeductPoints } from "@/components/player/admin-deduct-points";
 
 type PlayerDetail = {
   id: string;
@@ -47,6 +49,8 @@ type PlayerDetail = {
 type RoomOption = { id: string; name: string };
 
 type PromoRow = {
+  hasPassport?: boolean;
+  hasFlightTicket?: boolean;
   id: string;
   promotionTitle: string;
   countryId: string;
@@ -103,6 +107,8 @@ type ExchangeRequestRow = {
 };
 
 type PointPurchaseRow = {
+  pointsDelta?: number;
+  note?: string | null;
   id: string;
   roomName: string;
   productName: string;
@@ -128,6 +134,7 @@ type TermsConsentRow = {
 };
 
 const CONSENT_CONTEXT_LABEL: Record<string, string> = {
+  admin_proxy: "管理者による代理申請（本人からの依頼・同意を確認）",
   signup: "会員登録（重要事項）",
   promo_application_key: "特典申し込み（重要事項）",
   promo_application: "特典申し込み",
@@ -195,6 +202,7 @@ export default function AdminPlayerDetailPage({
   const [availableBalance, setAvailableBalance] = useState(0);
   const [exchangeRequests, setExchangeRequests] = useState<ExchangeRequestRow[]>([]);
   const [pointPurchases, setPointPurchases] = useState<PointPurchaseRow[]>([]);
+  const [pointHistory, setPointHistory] = useState<PointPurchaseRow[]>([]);
   const [termsConsents, setTermsConsents] = useState<TermsConsentRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -339,6 +347,7 @@ export default function AdminPlayerDetailPage({
         if (data.playerCards) setPlayerCards(data.playerCards);
         if (data.exchangeRequests) setExchangeRequests(data.exchangeRequests);
         if (data.pointPurchases) setPointPurchases(data.pointPurchases);
+        if (data.pointHistory || data.pointPurchases) setPointHistory(data.pointHistory ?? data.pointPurchases);
         if (data.termsConsents) setTermsConsents(data.termsConsents);
       })
       .catch((error: unknown) => {
@@ -609,6 +618,7 @@ export default function AdminPlayerDetailPage({
 
       {/* Promo applications */}
       <SectionHeader title="プロモ参加履歴" />
+      <div className="mb-4"><AdminProxyApplication playerId={player.id} playerName={player.screenName} realName={player.realNameAlpha} onCreated={fetchData} /></div>
       <div className="mb-8">
         <DataTable>
           <THead>
@@ -636,7 +646,7 @@ export default function AdminPlayerDetailPage({
                   <TD style={{ width: "5.5rem", minWidth: "5.5rem" }}>{country?.name ?? a.countryId}</TD>
                   <TD className="text-[12px]"><DateRange start={formatJstDate(a.visitStartDate)} end={formatJstDate(a.visitEndDate)} /></TD>
                   <TD>
-                    <PromoApplicationDocuments applicationId={a.id} playerName={player?.screenName ?? "プレイヤー"} />
+                    <PromoApplicationDocuments applicationId={a.id} playerName={player?.screenName ?? "プレイヤー"} hasPassport={a.hasPassport} hasFlightTicket={a.hasFlightTicket} />
                   </TD>
                   <TD>
                     {a.adminStatus === "pending" && <StatusTag tone="warning">承認待ち</StatusTag>}
@@ -882,9 +892,12 @@ export default function AdminPlayerDetailPage({
         </form>
       </Card>
 
+      <SectionHeader title="通常ポイントを減算" description="減算理由を記録し、利用可能残高から差し引きます" />
+      <AdminDeductPoints key={player.id} playerId={player.id} playerName={player.screenName} onDeducted={fetchData} />
+
       <SectionHeader
         title="ポイント決済履歴"
-        description="店舗で利用したポイント決済を確認できます"
+        description="店舗でのポイント決済と、管理者による付与・減算を確認できます"
       />
       <div className="mb-8">
         <DataTable paginated>
@@ -893,29 +906,31 @@ export default function AdminPlayerDetailPage({
               <TH>利用日時</TH>
               <TH>店舗</TH>
               <TH>商品</TH>
-              <TH className="text-right">消費pt</TH>
+              <TH className="text-right">増減pt</TH>
               <TH>ステータス</TH>
-              <TH>取消理由</TH>
+              <TH>理由・取消理由</TH>
             </TR>
           </THead>
           <TBody>
-            {pointPurchases.length === 0 && (
+            {pointHistory.length === 0 && (
               <EmptyRow colSpan={6}>ポイント決済履歴はありません</EmptyRow>
             )}
-            {pointPurchases.map((purchase) => (
+            {pointHistory.map((purchase) => (
               <TR key={purchase.id}>
                 <TD className="text-[12px] whitespace-nowrap">{formatJst(purchase.purchasedAt)}</TD>
                 <TD className="font-bold text-[color:var(--ink-1)]">{purchase.roomName}</TD>
                 <TD>{purchase.productName}</TD>
                 <TD className="text-right tabular-nums font-bold">
-                  {purchase.pointsUsed.toLocaleString()}
+                  {purchase.pointsDelta !== undefined
+                    ? `${purchase.pointsDelta > 0 ? "+" : ""}${purchase.pointsDelta.toLocaleString()}`
+                    : `-${purchase.pointsUsed.toLocaleString()}`}
                 </TD>
                 <TD>
                   <StatusTag tone={purchase.status === "completed" ? "success" : purchase.status === "requested" ? "warning" : "neutral"}>
                     {purchase.status === "completed" ? "完了" : purchase.status === "requested" ? "申請中" : "取消"}
                   </StatusTag>
                 </TD>
-                <TD className="text-[12px]">{purchase.voidReason ?? "-"}</TD>
+                <TD className="text-[12px]">{purchase.note ?? purchase.voidReason ?? "-"}</TD>
               </TR>
             ))}
           </TBody>

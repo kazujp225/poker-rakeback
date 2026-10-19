@@ -11,6 +11,7 @@ import {
   zEmail,
   zPassword,
   zScreenName,
+  zPassportName,
 } from "@/lib/validations/common";
 import { DARK, INK, PINK, SURFACE_MUTED, headingEn, BORDER, SURFACE_SECONDARY, ACCENT } from "@/lib/theme";
 import { useI18n } from "@/lib/i18n";
@@ -22,6 +23,7 @@ import { KeyConsentChecklist, allKeyItemsChecked } from "@/components/terms/cons
 const signupSchema = z
   .object({
     screenName: zScreenName,
+    realNameAlpha: zPassportName,
     email: zEmail,
     password: zPassword,
     passwordConfirmation: z.string().min(1, "確認用パスワードを入力してください"),
@@ -32,7 +34,7 @@ const signupSchema = z
   });
 
 type FieldConfig = {
-  key: "screenName" | "email" | "password" | "passwordConfirmation";
+  key: "screenName" | "realNameAlpha" | "email" | "password" | "passwordConfirmation";
   labelKey: string;
   labelEn: string;
   type?: string;
@@ -45,6 +47,7 @@ type FieldConfig = {
 
 const FIELDS: FieldConfig[] = [
   { key: "screenName", labelKey: "screen_name", labelEn: "HANDLE NAME", placeholderStatic: "taro_poker" },
+  { key: "realNameAlpha", labelKey: "real_name", labelEn: "本名（パスポート表記・英字）", placeholderStatic: "TARO YAMADA", autoComplete: "name" },
   { key: "email", labelKey: "email", labelEn: "EMAIL", type: "email", placeholderStatic: "taro@example.com", autoComplete: "email" },
   { key: "password", labelKey: "password", labelEn: "PASSWORD", type: "password", placeholderStatic: "6文字以上", autoComplete: "new-password" },
   { key: "passwordConfirmation", labelKey: "password_confirmation", labelEn: "CONFIRM PASSWORD", type: "password", placeholderStatic: "もう一度入力", autoComplete: "new-password" },
@@ -92,6 +95,7 @@ export default function SignupPage() {
   const [visiblePasswords, setVisiblePasswords] = useState<Partial<Record<FieldConfig["key"], boolean>>>({});
   const [values, setValues] = useState({
     screenName: "",
+    realNameAlpha: "",
     email: "",
     password: "",
     passwordConfirmation: "",
@@ -136,6 +140,7 @@ export default function SignupPage() {
       const formData = new FormData();
       formData.set("email", values.email);
       formData.set("screenName", values.screenName.trim());
+      formData.set("realNameAlpha", parsed.data.realNameAlpha);
       formData.set("password", values.password);
       formData.set("consents", JSON.stringify(consents));
 
@@ -207,7 +212,7 @@ export default function SignupPage() {
             ENTRY.
           </h1>
           <p className="mt-3 text-[13px] leading-7" style={{ color: INK, opacity: 0.72 }}>
-            ハンドルネーム・メールアドレス・ログイン用パスワードを設定します。登録するとすぐにログインできます。
+            ハンドルネーム・パスポート表記の本名・メールアドレス・ログイン用パスワードを設定します。登録するとすぐにログインできます。
           </p>
         </div>
 

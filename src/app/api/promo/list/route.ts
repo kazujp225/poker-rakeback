@@ -82,6 +82,8 @@ export async function GET(request: NextRequest) {
 
     const records = rows.map((r) => ({
       id: r.id,
+      hasPassport: Boolean(r.passportImageKey),
+      hasFlightTicket: Boolean(r.flightTicketImageKey),
       playerId: r.playerId,
       promotionId: r.promotionId,
       promotionTitle: r.promotion?.title ?? "従来の特典申込",
@@ -93,10 +95,10 @@ export async function GET(request: NextRequest) {
       flightTicketImageKey: r.flightTicketImageKey,
       passportImageUrl:
         documentUrls.get(r.passportImageKey) ??
-        `/api/promo/document?applicationId=${encodeURIComponent(r.id)}&type=passport`,
+        (r.passportImageKey ? `/api/promo/document?applicationId=${encodeURIComponent(r.id)}&type=passport` : ""),
       flightTicketImageUrl:
         documentUrls.get(r.flightTicketImageKey) ??
-        `/api/promo/document?applicationId=${encodeURIComponent(r.id)}&type=flight`,
+        (r.flightTicketImageKey ? `/api/promo/document?applicationId=${encodeURIComponent(r.id)}&type=flight` : ""),
       visitStartDate: r.visitStartDate,
       visitEndDate: r.visitEndDate,
       adminStatus: r.adminStatus,

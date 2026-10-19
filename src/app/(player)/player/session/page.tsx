@@ -10,7 +10,7 @@ import {
   getPlayerSessionHistory,
   requestSessionCorrection,
 } from "@/lib/actions/sessions";
-import { INK, PINK, SURFACE_MUTED, headingEn, BORDER, DARK, ACCENT, inputCls } from "@/lib/theme";
+import { INK, PINK, BORDER, DARK, ACCENT, inputCls } from "@/lib/theme";
 import { Modal } from "@/components/ui/modal";
 import { toast } from "@/components/ui/toaster";
 import { LineContactCta } from "@/components/line-contact-cta";
@@ -134,12 +134,13 @@ export default function SessionIndexPage() {
   }
 
   return (
-    <div className="min-h-screen w-full min-w-0 px-4 py-10 max-w-3xl mx-auto lg:max-w-none lg:px-6" style={{ background: "var(--canvas)", color: INK }}>
+    <div className="min-h-screen w-full min-w-0 px-4 py-7 max-w-5xl mx-auto sm:px-6 lg:py-10" style={{ background: "var(--canvas)", color: INK }}>
       {/* Header */}
-      <div className="mb-8">
-        <h1 className="text-[40px] md:text-[56px] leading-none" style={headingEn}>Session</h1>
-        <p className="text-[13px] mt-2 opacity-60">稼働の開始・再開・履歴</p>
-      </div>
+      <header className="mb-7">
+        <p className="mb-2 text-[11px] font-bold tracking-[0.18em]" style={{ color: PINK }}>SESSION</p>
+        <h1 className="text-[30px] font-black leading-tight sm:text-[36px]">稼働管理</h1>
+        <p className="mt-3 text-[14px] leading-6 text-[color:var(--ink-3)]">現在の稼働を確認し、開始・再開や履歴の確認ができます。</p>
+      </header>
 
       {/* Active session card */}
       {activeError ? (
@@ -148,66 +149,38 @@ export default function SessionIndexPage() {
           <Button type="button" className="mt-3" onClick={() => setRetry(value => value + 1)}>再試行</Button>
         </Alert>
       ) : active ? (
-        <div
-          className="rounded-[6px] border-2 px-6 py-6 mb-6"
-          style={{ borderColor: SURFACE_MUTED, background: "transparent" }}
-        >
-          <div className="flex items-center justify-between mb-3">
-            <span
-              className="inline-block rounded-full px-3 py-1 text-[11px] font-black tracking-[0.18em]"
-              style={{ background: ACCENT, color: DARK }}
-            >
-              {active.status === "active" ? "ACTIVE" : "BREAK"}
-            </span>
-            <span className="text-[12px] opacity-70">開始: {formatJst(active.startedAt)}</span>
+        <section className="mb-8 overflow-hidden rounded-2xl border" style={{ borderColor: "rgba(250,204,21,0.4)", background: "var(--surface-1)" }} aria-label="現在の稼働">
+          <div className="flex flex-col gap-6 p-5 sm:p-6 md:flex-row md:items-center md:justify-between">
+            <div className="min-w-0">
+              <div className="mb-3 flex flex-wrap items-center gap-3">
+                <span className="rounded-full px-3 py-1 text-[12px] font-black" style={{ background: ACCENT, color: DARK }}>{active.status === "active" ? "稼働中" : "休憩中"}</span>
+                <span className="text-[12px] text-[color:var(--ink-3)]">現在のセッション</span>
+              </div>
+              <h2 className="text-[24px] font-bold leading-snug">{active.room?.name}</h2>
+              <dl className="mt-4 flex flex-wrap gap-x-6 gap-y-3 text-[13px]">
+                <div><dt className="text-[color:var(--ink-3)]">開始日時</dt><dd className="mt-1 font-bold tabular-nums">{formatJst(active.startedAt)}</dd></div>
+                <div><dt className="text-[color:var(--ink-3)]">レート</dt><dd className="mt-1 font-bold">{active.currentRateLabel || "-"}</dd></div>
+                <div><dt className="text-[color:var(--ink-3)]">{t("seat")}</dt><dd className="mt-1 font-bold">#{active.currentSeatNo}</dd></div>
+              </dl>
+            </div>
+            <Link href="/player/session/active" className="inline-flex min-h-12 shrink-0 items-center justify-center rounded-xl px-7 py-3 text-[14px] font-black hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4" style={{ background: ACCENT, color: DARK }}>現在の稼働を開く →</Link>
           </div>
-          <h2 className="text-[20px] font-bold mb-1">{active.room?.name}</h2>
-          <p className="text-[14px] opacity-60 mb-4">
-            {active.currentRateLabel} ／ {t("seat")}#{active.currentSeatNo}
-          </p>
-          <Link href="/player/session/active">
-            <button
-              className="rounded-full border-2 px-6 py-3 text-[14px] font-bold transition-opacity hover:opacity-80"
-              style={{ borderColor: BORDER, background: ACCENT, color: DARK }}
-            >
-              稼働画面へ
-            </button>
-          </Link>
-        </div>
+        </section>
       ) : (
-        <div
-          className="rounded-[6px] border px-6 py-5 mb-6"
-          style={{ borderColor: BORDER, background: "transparent" }}
-        >
-          <p className="text-[10px] font-black tracking-[0.18em] mb-1" style={{ color: PINK }}>INFO</p>
-          <p className="text-[14px]">承認済みの店舗を選んでセッションを開始してください。</p>
-        </div>
+        <section className="mb-8 flex flex-col gap-5 rounded-2xl border p-5 sm:p-6 md:flex-row md:items-center md:justify-between" style={{ borderColor: BORDER, background: "var(--surface-1)" }} aria-label="稼働の開始">
+          <div>
+            <p className="mb-2 text-[12px] font-bold text-[color:var(--ink-3)]">現在の状況</p>
+            <h2 className="text-[21px] font-bold">現在、稼働していません</h2>
+            <p className="mt-2 text-[13px] leading-6 text-[color:var(--ink-3)]">承認済みの特典・店舗を選んで稼働を開始できます。</p>
+          </div>
+          <Link href="/player/session/start" className="inline-flex min-h-12 shrink-0 items-center justify-center rounded-xl px-7 py-3 text-[14px] font-black hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4" style={{ background: ACCENT, color: DARK }}>＋ 新しい稼働を開始</Link>
+        </section>
       )}
 
-      {/* Start button */}
-      <div className="flex justify-end mb-8">
-        {active || activeError ? (
-          <button
-            className="rounded-full border-2 px-6 py-3 text-[14px] font-bold transition-opacity hover:opacity-80 disabled:opacity-40"
-            style={{ borderColor: BORDER, background: ACCENT, color: DARK }}
-            disabled
-          >
-            新しい稼働を開始
-          </button>
-        ) : (
-          <Link
-            href="/player/session/start"
-            className="rounded-full border-2 px-6 py-3 text-[14px] font-bold transition-opacity hover:opacity-80"
-            style={{ borderColor: BORDER, background: ACCENT, color: DARK }}
-          >
-            新しい稼働を開始
-          </Link>
-        )}
-      </div>
-
       {/* History */}
-      <div className="mb-4">
-        <p className="text-[10px] font-black tracking-[0.18em] mb-4" style={{ color: PINK }}>HISTORY</p>
+      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+        <div><h2 className="text-[22px] font-bold">稼働履歴</h2><p className="mt-1 text-[13px] text-[color:var(--ink-3)]">時間に誤りがある場合は、履歴から修正を申請できます。</p></div>
+        <span className="text-[12px] text-[color:var(--ink-3)]">直近{history.length}件・日本時間</span>
       </div>
 
       {historyError ? (
@@ -223,15 +196,15 @@ export default function SessionIndexPage() {
           <p className="text-[14px] opacity-70">まだ稼働履歴がありません</p>
         </div>
       ) : (
-        <div className="space-y-3 lg:grid lg:grid-cols-[repeat(auto-fit,minmax(420px,1fr))] lg:gap-3 lg:space-y-0">
+        <div className="space-y-4">
           {history.map((s) => (
             <div
               key={s.id}
-              className="rounded-[6px] border px-5 py-4"
-              style={{ borderColor: BORDER, background: "transparent" }}
+              className="rounded-xl border px-5 py-5 sm:px-6"
+              style={{ borderColor: BORDER, background: "var(--surface-1)" }}
             >
               <div className="flex items-center justify-between mb-2">
-                <span className="text-[12px] opacity-70 tabular-nums">{formatJst(s.startedAt)}</span>
+                <span className="text-[13px] font-medium text-[color:var(--ink-3)] tabular-nums">{formatJst(s.startedAt)}</span>
                 {s.status === "completed" ? (
                   <span
                     className="inline-block rounded-full px-3 py-0.5 text-[10px] font-black tracking-[0.18em]"
@@ -248,13 +221,14 @@ export default function SessionIndexPage() {
                   </span>
                 )}
               </div>
-              <p className="text-[15px] font-bold mb-1">{s.room?.name}</p>
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] opacity-60">
-                <span>{s.currentRateLabel ?? "-"}</span>
-                <span className="tabular-nums">稼働 {formatMinutes(s.totalPlayMinutes ?? 0)}</span>
-                <span className="tabular-nums">休憩 {formatMinutes(s.totalBreakMinutes ?? 0)}</span>
+              <div className="mt-4 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="min-w-0"><h3 className="text-[18px] font-bold leading-6">{s.room?.name}</h3><p className="mt-2 text-[13px] text-[color:var(--ink-3)]">レート {s.currentRateLabel ?? "-"}</p></div>
+                <dl className="flex shrink-0 gap-6 rounded-lg bg-[color:var(--surface-2)] px-4 py-3 sm:min-w-[260px]">
+                  <div><dt className="text-[11px] text-[color:var(--ink-3)]">稼働時間</dt><dd className="mt-1 text-[20px] font-black tabular-nums">{formatMinutes(s.totalPlayMinutes ?? 0)}</dd></div>
+                  <div><dt className="text-[11px] text-[color:var(--ink-3)]">休憩時間</dt><dd className="mt-1 text-[15px] font-bold tabular-nums">{formatMinutes(s.totalBreakMinutes ?? 0)}</dd></div>
+                </dl>
               </div>
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t pt-3" style={{ borderColor: `${BORDER}44` }}>
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t pt-3" style={{ borderColor: BORDER }}>
                 <div className="text-[12px] tabular-nums" style={{ color: INK, opacity: 0.7 }}>
                   開始 {formatJst(s.startedAt)} ／ 終了 {s.endedAt ? formatJst(s.endedAt) : "-"}
                 </div>
@@ -262,7 +236,7 @@ export default function SessionIndexPage() {
                   <button
                     type="button"
                     onClick={() => openCorrectionRequest(s)}
-                    className="inline-flex min-h-9 items-center rounded-full border px-3 text-[12px] font-bold"
+                    className="inline-flex min-h-11 items-center rounded-lg border px-4 text-[13px] font-bold"
                     style={{ borderColor: "rgba(250, 204, 21, 0.4)", color: "#FACC15", background: "rgba(250, 204, 21, 0.08)" }}
                   >
                     稼働時間の修正を申請する
@@ -342,7 +316,7 @@ export default function SessionIndexPage() {
               <p className="mt-1" style={{ opacity: 0.7 }}>時刻は日本時間で入力してください。管理者が承認すると反映されます。</p>
             </div>
             <label className="block">
-              <span className="mb-2 block text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>修正後の開始時刻</span>
+              <span className="mb-2 block text-[13px] font-bold" style={{ color: PINK }}>修正後の開始時刻</span>
               <input
                 type="datetime-local"
                 value={requestedStartAt}
@@ -353,7 +327,7 @@ export default function SessionIndexPage() {
               />
             </label>
             <label className="block">
-              <span className="mb-2 block text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>修正後の休憩時間（合計・分）</span>
+              <span className="mb-2 block text-[13px] font-bold" style={{ color: PINK }}>修正後の休憩時間（合計・分）</span>
               <input
                 type="number"
                 inputMode="numeric"
@@ -366,7 +340,7 @@ export default function SessionIndexPage() {
               />
             </label>
             <label className="block">
-              <span className="mb-2 block text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>修正後の終了時刻</span>
+              <span className="mb-2 block text-[13px] font-bold" style={{ color: PINK }}>修正後の終了時刻</span>
               <input
                 type="datetime-local"
                 value={requestedEndAt}
@@ -377,7 +351,7 @@ export default function SessionIndexPage() {
               />
             </label>
             <label className="block">
-              <span className="mb-2 block text-[10px] font-black tracking-[0.18em]" style={{ color: PINK }}>申請理由（任意）</span>
+              <span className="mb-2 block text-[13px] font-bold" style={{ color: PINK }}>申請理由（任意）</span>
               <textarea
                 value={correctionReason}
                 onChange={(event) => setCorrectionReason(event.target.value)}

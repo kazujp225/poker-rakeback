@@ -19,6 +19,7 @@ import { ConfirmModal, Modal } from "@/components/ui/modal";
 import { normalizeNumberInput } from "@/components/ui/input";
 import { ActivePromotionProgress } from "@/components/player/active-promotion-progress";
 import { useI18n } from "@/lib/i18n";
+import { scheduledEnd } from "@/lib/sessions/scheduled-end";
 
 type ActiveSession = NonNullable<Awaited<ReturnType<typeof getActiveSessionWithDetails>>>;
 type Table = Awaited<ReturnType<typeof getTablesForRoom>>[number];
@@ -65,6 +66,7 @@ function localInputToIso(value: string) {
 function labelOf(t: string) {
   switch (t) {
     case "start": return "開始";
+    case "scheduled_end": return "自動終了予定";
     case "break": return "休憩";
     case "resume": return "復帰";
     case "seat_change": return "席移動";
@@ -168,6 +170,17 @@ export default function ActiveSessionPage() {
     return () => clearInterval(t);
   }, []);
 
+  const autoEndAt = session ? scheduledEnd(session.events) : null;
+  const autoEndMs = autoEndAt?.getTime() ?? null;
+  useEffect(() => {
+    if (autoEndMs === null) return;
+    // The server owns completion. Poll after the deadline, including after tab sleep.
+    const timer = setInterval(() => {
+      if (Date.now() >= autoEndMs) void fetchSession();
+    }, 15_000);
+    return () => clearInterval(timer);
+  }, [autoEndMs, fetchSession]);
+
   if (status === "loading" || (playerId && (isLoading || loadedPlayerId !== playerId))) {
     return (
       <div className="min-h-screen px-4 py-10 flex justify-center items-center" style={{ background: "var(--canvas)", color: INK }}>
@@ -222,7 +235,7 @@ export default function ActiveSessionPage() {
 
   const isBreak = session.status === "on_break";
   const pendingEndRequest = session.events.find((event) => event.eventType === "end_request");
-  const { playMs, breakMs } = computePlayMs(session.events, now);
+  const { playMs, breakMs } = computePlayMs(session.events, autoEndMs === null ? now : Math.min(now, autoEndMs));
 
   async function runAction(
     action: () => Promise<{ success: boolean; error?: string }>,
@@ -344,6 +357,13 @@ export default function ActiveSessionPage() {
 
           {/* Room info */}
           <div className="text-center">
+            {autoEndAt && <div className="mb-4 rounded border p-3" style={{ borderColor: BORDER }}>
+              <p className="text-[12px] font-bold">自動終了予定（店舗の現地時刻）</p>
+              <p className="mt-1 text-[18px] font-bold tabular-nums">{autoEndAt.toLocaleString("ja-JP", {
+                timeZone: session.room?.country?.timezone ?? "Asia/Tokyo", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+              })}</p>
+              <p className="mt-1 text-[12px]">{now >= autoEndAt.getTime() ? "終了処理を確認しています" : `終了まで ${formatDuration(autoEndAt.getTime() - now)}`}</p>
+            </div>}
             <p className="text-[14px]">
               <strong>{session.room?.name}</strong> ／ {session.currentTable?.name} ／ {session.currentRateLabel}
             </p>
