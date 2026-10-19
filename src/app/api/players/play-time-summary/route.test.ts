@@ -342,7 +342,7 @@ describe("GET /api/players/play-time-summary shop staff scope", () => {
       expect.objectContaining({
         where: expect.objectContaining({
           playerId: "player-1",
-          adminStatus: "approved",
+          adminStatus: { in: ["approved", "ended"] },
           OR: expect.arrayContaining([
             {
               promotion: {

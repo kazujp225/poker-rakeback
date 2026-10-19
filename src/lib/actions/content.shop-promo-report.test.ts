@@ -86,7 +86,7 @@ test("一覧は自店舗が対象で承認済み申込がある特典だけ", as
     where: {
       kind: "promo",
       OR: [{ targetAllRooms: true }, { targetRoomIds: { has: "room-a" } }],
-      promoApplications: { some: { adminStatus: "approved" } },
+      promoApplications: { some: { adminStatus: { in: ["approved", "ended"] } } },
     },
   }))
 })
@@ -128,7 +128,7 @@ test("統合レポートは特典名・付与方式・変更レートを保ち�
   expect(result.records[1]).toMatchObject({ promoId: "promo-2", promoTitle: "バイイン特典", pointGrantType: "per_buyin", reward: 125 })
   expect(mocks.contentFindMany).toHaveBeenCalledWith(expect.objectContaining({ where: {
     kind: "promo", OR: [{ targetAllRooms: true }, { targetRoomIds: { has: "room-a" } }],
-    promoApplications: { some: { adminStatus: "approved" } },
+    promoApplications: { some: { adminStatus: { in: ["approved", "ended"] } } },
   } }))
   expect(mocks.contentFindMany.mock.calls[0][0]).not.toHaveProperty("take")
   for (const [query] of mocks.sessionFindMany.mock.calls) expect(query.where.roomId).toBe("room-a")

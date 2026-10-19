@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { apiErrorResponse } from "@/lib/api/error-response";
 import { promoApplicationScopeWhere } from "@/lib/promo/shop-scope";
 import { cursorArgs, parsePageParams, slicePage } from "@/lib/api/pagination";
+import { PROMO_APPLICATION_APPROVED_STATUSES } from "@/lib/promo/application-period";
 
 export async function GET(request: NextRequest) {
   try {
@@ -29,7 +30,7 @@ export async function GET(request: NextRequest) {
           {
             promoApplications: {
               some: {
-                adminStatus: "approved",
+                adminStatus: { in: PROMO_APPLICATION_APPROVED_STATUSES },
                 // (false, []) は「対象店舗なし」。同一国の全店舗へ広げない。
                 // 全店舗対象プロモでも申込国が一致するものだけを対象にする。
                 // プロモ未紐づけ（promotionId: null）の申込も店舗へは返さない。

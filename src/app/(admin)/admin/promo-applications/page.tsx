@@ -37,7 +37,7 @@ type PromoRow = {
   countryId: string;
   visitStartDate: string;
   visitEndDate: string;
-  adminStatus: "pending" | "approved" | "rejected";
+  adminStatus: "pending" | "approved" | "rejected" | "ended";
   adminRejectReason?: string;
   createdAt: string;
   passportImageUrl: string;
@@ -351,6 +351,7 @@ export default function AdminPromoApplicationsPage() {
                     {row.adminStatus === "pending" && <StatusTag tone="warning">承認待ち</StatusTag>}
                     {row.adminStatus === "approved" && <StatusTag tone="success">承認済</StatusTag>}
                     {row.adminStatus === "rejected" && <StatusTag tone="danger">却下</StatusTag>}
+                    {row.adminStatus === "ended" && <StatusTag tone="neutral">期間終了</StatusTag>}
                   </TD>
                   <TD className="text-[12px]">{formatJst(row.createdAt)}</TD>
                   <TD className="text-right">

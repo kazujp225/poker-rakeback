@@ -37,6 +37,7 @@ import { SCHEDULED_END_EVENT, scheduledEnd, boundedEndTime, validateScheduledEnd
 import { finishDueSession } from "@/lib/sessions/auto-end"
 
 import { isTimedCash } from "@/lib/sessions/timed-cash"
+import { PROMO_APPLICATION_APPROVED_STATUSES } from "@/lib/promo/application-period"
 
 type SessionActor = Awaited<ReturnType<typeof requireAuth>>
 
@@ -1601,7 +1602,7 @@ export async function getApprovedRoomsForPlayer(playerId: string) {
   const approvals = await db.promoApplication.findMany({
     where: {
       playerId,
-      adminStatus: "approved",
+      adminStatus: { in: PROMO_APPLICATION_APPROVED_STATUSES },
       // 非公開にした特典の店舗は稼働開始の候補に出さない。
       promotion: { status: "active" },
     },

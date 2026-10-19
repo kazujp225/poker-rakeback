@@ -5,6 +5,7 @@ import { assertPromoScope } from "@/lib/promo/scope";
 import { promoApplicationScopeWhere } from "@/lib/promo/shop-scope";
 import { apiErrorResponse } from "@/lib/api/error-response";
 import { MAX_PAGE_SIZE } from "@/lib/api/pagination";
+import { PROMO_APPLICATION_APPROVED_STATUSES } from "@/lib/promo/application-period";
 
 const PRIVATE_HEADERS = { "Cache-Control": "private, no-store" } as const;
 
@@ -32,7 +33,7 @@ export async function GET() {
     const rows = await db.promoApplication.findMany({
       take: MAX_PAGE_SIZE,
       where: {
-        adminStatus: "approved",
+        adminStatus: { in: PROMO_APPLICATION_APPROVED_STATUSES },
         ...promoApplicationScopeWhere(roomId, room.countryId),
       },
       include: {

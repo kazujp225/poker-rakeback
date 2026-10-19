@@ -12,6 +12,7 @@ import {
   removeStorageObjects,
 } from "@/lib/supabase-storage";
 import { nanoid } from "nanoid";
+import { PROMO_APPLICATION_ENDED } from "@/lib/promo/application-period";
 import { uploadWithCleanup } from "@/lib/storage/upload-with-cleanup";
 import { zPassportName, zIsoDate } from "@/lib/validations/common";
 import {
@@ -164,11 +165,15 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    // 訪問期間が終わった承認済みの申込は再申込を妨げない（作成時に "ended" へ移す）。
     const existing = await db.promoApplication.findFirst({
       where: {
         playerId,
         promotionId,
-        adminStatus: { in: ["pending", "approved"] },
+        OR: [
+          { adminStatus: "pending" },
+          { adminStatus: "approved", visitEndDate: { gte: todayString } },
+        ],
       },
       select: { id: true },
     });
@@ -240,6 +245,17 @@ export async function POST(req: NextRequest) {
       imageKeys: uploadedKeys,
       findSaved: (tx) => tx.promoApplication.findFirst({ where: { id: applicationId, playerId } }),
       write: async (tx) => {
+      // 一意制約（pending/approved は1件まで）に当たらないよう、期間の終わった
+      // 承認済み申込を同じトランザクションで "ended" に移してから作る。
+      await tx.promoApplication.updateMany({
+        where: {
+          playerId,
+          promotionId,
+          adminStatus: "approved",
+          visitEndDate: { lt: todayString },
+        },
+        data: { adminStatus: PROMO_APPLICATION_ENDED },
+      });
       const created = await tx.promoApplication.create({
         data: {
           id: applicationId,

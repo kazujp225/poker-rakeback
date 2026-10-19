@@ -21,6 +21,7 @@ import type { PlayerPlayTimeSummary, PlayTimePromoSummary } from "@/lib/sessions
 import { LineContactCta } from "@/components/line-contact-cta";
 import { LoadErrorBanner } from "@/components/ui/load-error-banner";
 import { PromoRichText } from "@/components/promotions/promo-rich-text";
+import { isPromoApplicationPeriodOver } from "@/lib/promo/application-period";
 
 type MetaRow = { label: string; value: string };
 type PromotionApplicationStatus = "pending" | "approved" | null;
@@ -410,7 +411,10 @@ export default function PromotionDetailPage({
   const metaRows = buildMetaRows(item);
   const ctaHref =
     item.kind === "promo" ? getPromoCtaHref(isPlayerLoggedIn, id) : "#";
-  const hasAppliedPromotion = applicationStatus === "pending" || applicationStatus === "approved";
+  // 訪問期間が終わった承認済みの申込は「申込済み」とみなさず、再エントリーできるようにする。
+  const applicationPeriodOver = application ? isPromoApplicationPeriodOver(application) : false;
+  const hasAppliedPromotion =
+    (applicationStatus === "pending" || applicationStatus === "approved") && !applicationPeriodOver;
   const playTime = application
     ? playTimeSummary?.promotions.find((promotion) => promotion.applicationId === application.id)
     : undefined;
@@ -533,8 +537,8 @@ export default function PromotionDetailPage({
             <div className="grid grid-cols-2 divide-x divide-y" style={{ borderColor: `color-mix(in srgb, var(--accent) 20%, transparent)` }}>
               <div className="p-4">
                 <p className="text-[9px] font-black tracking-[0.12em] opacity-50">適用状況</p>
-                <p className="mt-1 text-[14px] font-black" style={{ color: application.adminStatus === "approved" ? "#31C48D" : PINK }}>
-                  {application.adminStatus === "approved" ? "適用中" : "承認待ち"}
+                <p className="mt-1 text-[14px] font-black" style={{ color: applicationPeriodOver ? TEXT_SECONDARY : application.adminStatus === "approved" ? "#31C48D" : PINK }}>
+                  {applicationPeriodOver ? "期間終了" : application.adminStatus === "approved" ? "適用中" : "承認待ち"}
                 </p>
               </div>
               <div className="p-4">

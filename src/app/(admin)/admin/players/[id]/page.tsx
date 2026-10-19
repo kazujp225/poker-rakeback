@@ -652,6 +652,7 @@ export default function AdminPlayerDetailPage({
                     {a.adminStatus === "pending" && <StatusTag tone="warning">承認待ち</StatusTag>}
                     {a.adminStatus === "approved" && <StatusTag tone="success">承認済</StatusTag>}
                     {a.adminStatus === "rejected" && <StatusTag tone="danger">却下</StatusTag>}
+                    {a.adminStatus === "ended" && <StatusTag tone="neutral">期間終了</StatusTag>}
                   </TD>
                   <TD className="text-[12px]">{formatJst(a.createdAt)}</TD>
                   <TD column="datetime" className="text-[12px]">{a.reviewedAt ? formatJst(a.reviewedAt) : "-"}</TD>

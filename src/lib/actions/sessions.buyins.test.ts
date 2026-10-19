@@ -97,7 +97,7 @@ test("同じバイインを2回承認しても設定ポイントを承認時に1
   expect(txMock.promoApplication.findMany).toHaveBeenCalledTimes(1)
   expect(txMock.promoApplication.findMany).toHaveBeenCalledWith(expect.objectContaining({
     where: {
-      playerId: "player-1", adminStatus: "approved", promotionId: { not: null },
+      playerId: "player-1", adminStatus: { in: ["approved", "ended"] }, promotionId: { not: null },
       visitStartDate: { lte: "2026-09-28" }, visitEndDate: { gte: "2026-09-28" },
     },
   }))

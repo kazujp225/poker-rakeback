@@ -73,7 +73,7 @@ type PromoRow = {
   promotionVenue?: string;
   visitStartDate: string;
   visitEndDate: string;
-  adminStatus: "pending" | "approved" | "rejected";
+  adminStatus: "pending" | "approved" | "rejected" | "ended";
   createdAt: string;
   player: {
     screenName: string;
@@ -208,6 +208,7 @@ function formatPlayDifference(totalMinutes: number): string {
 function promoStatusTag(status: PromoRow["adminStatus"]) {
   if (status === "approved") return <StatusTag tone="success">承認済</StatusTag>;
   if (status === "rejected") return <StatusTag tone="danger">却下</StatusTag>;
+  if (status === "ended") return <StatusTag tone="neutral">期間終了</StatusTag>;
   return <StatusTag tone="warning">承認待ち</StatusTag>;
 }
 

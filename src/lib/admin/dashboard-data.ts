@@ -35,7 +35,7 @@ export type DashboardLoaderController<
 
 type PendingPromotion = {
   playerId: string;
-  adminStatus: "pending" | "approved" | "rejected";
+  adminStatus: "pending" | "approved" | "rejected" | "ended";
 };
 
 type FetchLike = (
