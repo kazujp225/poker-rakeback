@@ -140,7 +140,7 @@ export async function adminReorderStoreProducts(input: { previousIds: string[]; 
     const parsed = z.object({ previousIds: ids, orderedIds: ids }).safeParse(input)
     if (!parsed.success) return { success: false, error: "並び順を確認してください" }
     await withSerializableRetry(() => db.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended('store-product-order', 0))`
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended('store-product-order', 0))`
       const products = await tx.storeProduct.findMany({
         where: NOT_DELETED,
         orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }, { id: "asc" }],
