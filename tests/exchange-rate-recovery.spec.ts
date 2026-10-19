@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { expect, test as base, type Locator, type Page } from '@playwright/test'
-import { E2E_IDS, blockExternalBrowserRequests, e2eEmail, loginAsQaUser, queryE2eDatabase } from './e2e-helpers'
+import { E2E_IDS, blockExternalBrowserRequests, e2eEmail, loginAsQaUserAndWait, queryE2eDatabase } from './e2e-helpers'
 
 type Fixture = { id: string; name: string }
 const test = base.extend<{ country: Fixture }>({
@@ -19,8 +19,7 @@ const test = base.extend<{ country: Fixture }>({
 
 test.beforeEach(async ({ page }) => {
   await blockExternalBrowserRequests(page)
-  await loginAsQaUser(page, e2eEmail(E2E_IDS.admin[0]))
-  await page.waitForURL('**/admin/dashboard')
+  await loginAsQaUserAndWait(page, e2eEmail(E2E_IDS.admin[0]), '**/admin/dashboard')
   await page.waitForLoadState('networkidle')
 })
 
