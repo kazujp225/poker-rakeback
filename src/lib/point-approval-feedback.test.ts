@@ -159,22 +159,6 @@ function assertHandlerContract(
   ).toBe(true)
 }
 
-function countRefreshCalls(body: ts.Block): number {
-  let count = 0
-  const visit = (node: ts.Node) => {
-    if (
-      ts.isCallExpression(node) &&
-      ts.isPropertyAccessExpression(node.expression) &&
-      node.expression.name.text === "refreshAfterMutation"
-    ) {
-      count += 1
-    }
-    ts.forEachChild(node, visit)
-  }
-  visit(body)
-  return count
-}
-
 describe("point approval feedback contracts", () => {
   test("shop handlersは実更新件数だけを成功表示し0件をdangerにする", () => {
     const { body } = loadComponent("src/app/(shop)/shop/point-approvals/page.tsx")
@@ -208,23 +192,59 @@ describe("point approval feedback contracts", () => {
     }
   })
 
-  test("adminの3 handlersも実更新件数をguardし0件でrefreshしない", () => {
+  test("adminの承認・却下handlersも実更新件数をguardし0件を成功表示しない", () => {
     const { body } = loadComponent("src/app/(admin)/admin/point-approvals/page.tsx")
 
-    assertHandlerContract(body, {
-      name: "handleBulkApprove",
-      resultName: "result",
-      countName: "approvedCount",
-      positiveVariant: "success",
-      mustReportCount: true,
-    })
-    assertHandlerContract(body, {
-      name: "handleSingleApprove",
-      resultName: "result",
-      countName: "approvedCount",
-      positiveVariant: "success",
-      mustReportCount: false,
-    })
+    // 一括・個別の承認は共通の handleApprove に任せる（部分失敗があるため一覧は必ず読み直す）。
+    for (const name of ["handleBulkApprove", "handleSingleApprove"]) {
+      const calls: string[] = []
+      const visit = (node: ts.Node) => {
+        if (ts.isCallExpression(node) && ts.isIdentifier(node.expression)) calls.push(node.expression.text)
+        ts.forEachChild(node, visit)
+      }
+      visit(findHandler(body, name).body!)
+      expect(calls, `${name}: delegates to handleApprove`).toContain("handleApprove")
+    }
+
+    const approve = findHandler(body, "handleApprove").body!
+    let positiveIf: ts.IfStatement | undefined
+    const findGuard = (node: ts.Node) => {
+      if (
+        !positiveIf &&
+        ts.isIfStatement(node) &&
+        ts.isBinaryExpression(node.expression) &&
+        node.expression.operatorToken.kind === ts.SyntaxKind.GreaterThanToken &&
+        propertyPath(node.expression.left) === "result.approvedCount"
+      ) {
+        positiveIf = node
+        return
+      }
+      ts.forEachChild(node, findGuard)
+    }
+    findGuard(approve)
+    expect(positiveIf, "handleApprove: actual count > 0 guard").toBeDefined()
+    const positiveToasts = collectToastCalls(positiveIf!.thenStatement)
+    expect(
+      positiveToasts.some(
+        (call) =>
+          isString(call.arguments[1], "success") &&
+          Boolean(call.arguments[0] && expressionContainsPath(call.arguments[0], "result.approvedCount")),
+      ),
+      "handleApprove: reports actual count",
+    ).toBe(true)
+    expect(
+      collectToastCalls(approve).some(
+        (call) => isString(call.arguments[0], "すでに処理済みです") && isString(call.arguments[1], "danger"),
+      ),
+      "handleApprove: zero-count danger toast",
+    ).toBe(true)
+    expect(
+      collectToastCalls(approve).some(
+        (call) => Boolean(call.arguments[0] && expressionContainsPath(call.arguments[0], "targets.length")),
+      ),
+      "handleApprove: requested count must not be reported",
+    ).toBe(false)
+
     assertHandlerContract(body, {
       name: "handleRejectSubmit",
       resultName: "result",
@@ -232,7 +252,5 @@ describe("point approval feedback contracts", () => {
       positiveVariant: "info",
       mustReportCount: false,
     })
-
-    expect(countRefreshCalls(body)).toBe(3)
   })
 })

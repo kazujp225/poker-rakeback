@@ -227,13 +227,13 @@ export async function POST(req: NextRequest) {
           ? storage.upload(key, image.buffer, { contentType: image.contentType })
           : storage.copy(document.sourceKey!, key));
         if (error) {
-          await removeStorageObjects(uploadedKeys);
+          if (uploadedKeys.length > 0) await removeStorageObjects(uploadedKeys);
           return NextResponse.json({ error: isSupabaseTimeoutError(error) ? SUPABASE_TIMEOUT_USER_MESSAGE : `${document.label}アップロードに失敗しました` }, { status: isSupabaseTimeoutError(error) ? 504 : 500 });
         }
         uploadedKeys.push(key); keys.push(key);
       }
     } catch (error) {
-      await removeStorageObjects(uploadedKeys);
+      if (uploadedKeys.length > 0) await removeStorageObjects(uploadedKeys);
       throw error;
     }
     const [passportKey, flightKey] = keys;

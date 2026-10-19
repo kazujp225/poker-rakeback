@@ -18,6 +18,12 @@ const state = vi.hoisted(() => ({
   background: undefined as Promise<unknown> | undefined,
 }))
 vi.mock('@/lib/auth', () => ({ auth: vi.fn(async () => ({ user: state.user })) }))
+// 利用規約への同意は本テストの対象外（同意済みの会員として扱う）
+vi.mock('@/lib/terms/consent', async importOriginal => ({
+  ...await importOriginal<typeof import('@/lib/terms/consent')>(),
+  hasCurrentKeyConsent: async () => true,
+  recordTermsConsent: async () => true,
+}))
 vi.mock('@/lib/security/upload-rate-limit', async importOriginal => ({
   ...await importOriginal<typeof import('@/lib/security/upload-rate-limit')>(),
   enforceUploadRateLimit: vi.fn(async () => {}),
@@ -91,6 +97,7 @@ async function request(kind: 'kyc' | 'promo') {
   form.set(kind === 'kyc' ? 'selfie' : 'flight', new File([imageBytes], 'second.png', { type: 'image/png' }))
   if (kind === 'promo') {
     form.set('realName', 'TARO YAMADA')
+    form.set('consents', JSON.stringify(['promo_terms']))
     form.set('promotionId', promotionId)
     form.set('countryId', countryId)
     form.set('visitStartDate', new Date(Date.now() + 86400_000).toISOString().slice(0, 10))
