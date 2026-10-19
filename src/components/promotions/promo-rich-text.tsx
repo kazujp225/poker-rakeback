@@ -1,4 +1,21 @@
+"use client";
+
+import { CONTENT_TRANSLATION_OVERRIDES } from "@/lib/content-translation-overrides";
+import { useI18n, type Locale } from "@/lib/i18n";
 import { formatPromoText } from "@/lib/promotions/format-text";
+
+const normalizeBody = (value: string) => value.replace(/\u200b/g, "").replace(/\s+/g, " ").trim();
+
+/**
+ * 本文の訳は「本文まるごと」で登録している。行ごとに分けて描画すると画面の自動翻訳
+ * （テキストノード単位）では一致しなくなるため、分ける前に表示言語の本文へ差し替える。
+ */
+function localizedBody(text: string, locale: Locale): string {
+  if (locale === "ja") return text;
+  const source = normalizeBody(text);
+  const entry = CONTENT_TRANSLATION_OVERRIDES.find((item) => normalizeBody(item.ja) === source);
+  return entry?.[locale] ?? text;
+}
 
 /**
  * 特典（プロモーション）の説明文を、見出し・段落・箇条書き・手順・補足に整えて表示する。
@@ -14,7 +31,8 @@ export function PromoRichText({
   size?: "lead" | "body";
   color?: string;
 }) {
-  const blocks = formatPromoText(text);
+  const { locale } = useI18n();
+  const blocks = formatPromoText(localizedBody(text, locale));
   if (blocks.length === 0) return null;
   const textSize = size === "lead" ? "text-[15px] sm:text-[16px]" : "text-[14px] sm:text-[15px]";
 

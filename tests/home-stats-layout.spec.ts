@@ -62,7 +62,7 @@ for (const balance of [5_000, 2_147_483_647]) {
         await expect(page).toHaveURL(new RegExp(`${path}$`))
         // Wait for this destination's data, not unrelated background traffic.
         if (path === '/player/session') {
-          await expect(page.locator('p').filter({ hasText: /^QA E2E Room$/ })).toHaveCount(12)
+          await expect(page.locator('h3').filter({ hasText: /^QA E2E Room$/ })).toHaveCount(12)
           await expect(page.getByRole('main').getByRole('alert')).toHaveCount(0)
         }
         if (path === '/player/points') {
