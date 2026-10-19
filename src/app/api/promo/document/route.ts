@@ -8,6 +8,7 @@ import {
   KYC_BUCKET,
   SUPABASE_TIMEOUT_USER_MESSAGE,
 } from "@/lib/supabase-storage";
+import { PROMO_APPLICATION_APPROVED_STATUSES } from "@/lib/promo/application-period";
 
 export const dynamic = "force-dynamic";
 
@@ -34,7 +35,7 @@ export async function GET(req: NextRequest) {
     const shopWhere = user.role === "shop_staff" && user.scopeId && room
       ? {
           id: applicationId,
-          adminStatus: "approved",
+          adminStatus: { in: PROMO_APPLICATION_APPROVED_STATUSES },
           ...promoApplicationScopeWhere(user.scopeId, room.countryId),
         }
       : undefined;

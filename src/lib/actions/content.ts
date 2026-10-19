@@ -11,6 +11,7 @@ import { FALLBACK_SECTION_KEY } from "@/lib/content-sections"
 import { dateKey, FALLBACK_TIMEZONE, localParts } from "@/lib/time/zoned-date"
 import { articlePlacement, FEATURED_NEWS_KEY, TOP_ARTICLE_PLACEMENTS } from "@/lib/news"
 import { calculateRatePlaySegments, reconcileRatePlaySegments } from "@/lib/points/rate-segments"
+import { PROMO_APPLICATION_APPROVED_STATUSES } from "@/lib/promo/application-period"
 
 // ---------------------------------------------------------------------------
 // Types
@@ -825,7 +826,7 @@ async function buildPromoReport(
         },
       },
       promoApplications: {
-        where: { adminStatus: "approved" },
+        where: { adminStatus: { in: PROMO_APPLICATION_APPROVED_STATUSES } },
       },
     },
   })
@@ -1058,13 +1059,13 @@ export async function getShopPromoReports(): Promise<ShopPromoReportSummary[]> {
     where: {
       kind: "promo",
       OR: [{ targetAllRooms: true }, { targetRoomIds: { has: roomId } }],
-      promoApplications: { some: { adminStatus: "approved" } },
+      promoApplications: { some: { adminStatus: { in: PROMO_APPLICATION_APPROVED_STATUSES } } },
     },
     select: {
       id: true,
       title: true,
       status: true,
-      _count: { select: { promoApplications: { where: { adminStatus: "approved" } } } },
+      _count: { select: { promoApplications: { where: { adminStatus: { in: PROMO_APPLICATION_APPROVED_STATUSES } } } } },
     },
     orderBy: { updatedAt: "desc" },
     take: 200,
@@ -1099,7 +1100,7 @@ export async function getShopCombinedPromoReportData(): Promise<ShopCombinedProm
       where: {
         kind: "promo",
         OR: [{ targetAllRooms: true }, { targetRoomIds: { has: roomId } }],
-        promoApplications: { some: { adminStatus: "approved" } },
+        promoApplications: { some: { adminStatus: { in: PROMO_APPLICATION_APPROVED_STATUSES } } },
       },
       include: { pointCampaign: { include: { rules: { orderBy: { createdAt: "desc" } } } } },
       orderBy: [{ updatedAt: "desc" }, { id: "asc" }],

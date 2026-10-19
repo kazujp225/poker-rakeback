@@ -143,7 +143,7 @@ describe("GET /api/promo/document scope boundary", () => {
     expect(applicationFindFirstMock).toHaveBeenCalledWith({
       where: {
         id: "app-1",
-        adminStatus: "approved",
+        adminStatus: { in: ["approved", "ended"] },
         OR: [
           {
             countryId: "country-own",

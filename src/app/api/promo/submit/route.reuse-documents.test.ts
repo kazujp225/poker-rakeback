@@ -5,7 +5,7 @@ const readFormDataMock = vi.hoisted(() => vi.fn())
 const copyMock = vi.hoisted(() => vi.fn())
 const uploadMock = vi.hoisted(() => vi.fn())
 const txMock = vi.hoisted(() => ({
-  promoApplication: { create: vi.fn(), findFirst: vi.fn() },
+  promoApplication: { create: vi.fn(), findFirst: vi.fn(), updateMany: vi.fn() },
   contentItem: { findUnique: vi.fn() },
   pokerRoom: { findMany: vi.fn() },
   shopApproval: { createMany: vi.fn() },
@@ -263,3 +263,47 @@ test.each([[true, false, "パスポート"], [false, true, "航空券"]] as cons
     expect(txMock.promoApplication.create).not.toHaveBeenCalled()
   },
 )
+
+// 期間が終わった承認済みの申込があっても、同じ特典に再エントリーできる（2026-10 不具合）。
+const reentryFields = { promotionId: "promo-2", realName: "TARO YAMADA", countryId: "taiwan", visitStartDate: "2026-10-01", visitEndDate: "2026-10-03", consents: allKeyConsents }
+const noDocumentsPromo = { id: "promo-2", targetAllRooms: true, requiresPassport: false, requiresFlightTicket: false }
+
+test("申込済みの判定は、審査中か、承認済みでまだ期間が終わっていない申込だけを見る", async () => {
+  dbMock.contentItem.findFirst.mockResolvedValue(noDocumentsPromo)
+  expect((await submit(reentryFields)).status).toBe(200)
+  expect(dbMock.promoApplication.findFirst).toHaveBeenCalledWith(expect.objectContaining({
+    where: {
+      playerId: "player-1",
+      promotionId: "promo-2",
+      OR: [
+        { adminStatus: "pending" },
+        { adminStatus: "approved", visitEndDate: { gte: "2026-09-30" } },
+      ],
+    },
+  }))
+})
+
+test("再エントリーでは、期間の終わった承認済み申込を作成前に ended へ移してから新しい申込を作る", async () => {
+  dbMock.contentItem.findFirst.mockResolvedValue(noDocumentsPromo)
+  expect((await submit(reentryFields)).status).toBe(200)
+  expect(txMock.promoApplication.updateMany).toHaveBeenCalledWith({
+    where: { playerId: "player-1", promotionId: "promo-2", adminStatus: "approved", visitEndDate: { lt: "2026-09-30" } },
+    data: { adminStatus: "ended" },
+  })
+  // 一意制約（pending/approved は1件まで）に当たらないよう、ended への移動が作成より先。
+  expect(txMock.promoApplication.updateMany.mock.invocationCallOrder[0])
+    .toBeLessThan(txMock.promoApplication.create.mock.invocationCallOrder[0])
+  expect(txMock.promoApplication.create).toHaveBeenCalledWith(expect.objectContaining({
+    data: expect.objectContaining({ playerId: "player-1", promotionId: "promo-2", adminStatus: "pending" }),
+  }))
+})
+
+test("期間中の承認済み申込や審査中の申込があるときは、今までどおり申し込めず何も変えない", async () => {
+  dbMock.contentItem.findFirst.mockResolvedValue(noDocumentsPromo)
+  dbMock.promoApplication.findFirst.mockResolvedValue({ id: "app-active" })
+  const response = await submit(reentryFields)
+  expect(response.status).toBe(409)
+  expect(await response.json()).toEqual({ error: "この会員限定特典にはすでに申し込み済みです" })
+  expect(txMock.promoApplication.updateMany).not.toHaveBeenCalled()
+  expect(txMock.promoApplication.create).not.toHaveBeenCalled()
+})

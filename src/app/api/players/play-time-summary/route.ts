@@ -5,6 +5,7 @@ import { promoApplicationScopeWhere } from "@/lib/promo/shop-scope";
 import { buildPlayerPlayTimeSummary } from "@/lib/sessions/play-time-summary";
 import { selectRateScopedRule } from "@/lib/points/rate-segments";
 import { dateKey } from "@/lib/time/zoned-date";
+import { PROMO_APPLICATION_APPROVED_STATUSES } from "@/lib/promo/application-period";
 
 // 集計対象は直近90日・最大50セッション。ポーリング経路のため上限を設ける。
 const PLAY_TIME_WINDOW_MS = 90 * 24 * 60 * 60 * 1000;
@@ -96,7 +97,7 @@ export async function GET(request: NextRequest) {
       db.promoApplication.findMany({
         where: {
           playerId: targetPlayerId,
-          adminStatus: "approved",
+          adminStatus: { in: PROMO_APPLICATION_APPROVED_STATUSES },
           ...shopPromoScope,
         },
         select: {

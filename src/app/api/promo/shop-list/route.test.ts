@@ -95,7 +95,7 @@ describe("GET /api/promo/shop-list scope boundary", () => {
 
     expect(applicationFindManyMock).toHaveBeenCalledWith(expect.objectContaining({
       where: {
-        adminStatus: "approved",
+        adminStatus: { in: ["approved", "ended"] },
         OR: [
           {
             countryId: "country-own",

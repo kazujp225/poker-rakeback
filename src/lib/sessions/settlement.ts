@@ -6,6 +6,7 @@ import { getPointRuleTargetRateLabels } from "@/lib/points/rule-rates"
 import { earnedAchievementRewards } from "@/lib/points/campaign-rule-simulator"
 import { addDays, addMonths, dateKey, zonedMidnightUtc, FALLBACK_TIMEZONE } from "@/lib/time/zoned-date"
 import { AppError } from "@/lib/errors"
+import { PROMO_APPLICATION_APPROVED_STATUSES } from "@/lib/promo/application-period"
 
 // Internal settlement shared by authenticated actions and the server timer.
 // This is deliberately not a Server Action module.
@@ -181,7 +182,7 @@ export async function eligibleSessionPromotions(
   const promoApplications = await tx.promoApplication.findMany({
     where: {
       playerId,
-      adminStatus: "approved",
+      adminStatus: { in: PROMO_APPLICATION_APPROVED_STATUSES },
       promotionId: { not: null },
       visitStartDate: { lte: sessionDate },
       visitEndDate: { gte: sessionDate },

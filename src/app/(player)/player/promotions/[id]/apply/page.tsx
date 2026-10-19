@@ -12,6 +12,7 @@ import { validateImageFile } from "@/lib/utils/file-validation";
 import { zAlphaUpper, zIsoDate } from "@/lib/validations/common";
 import { KeyConsentChecklist, SingleConsentCheckbox, allKeyItemsChecked } from "@/components/terms/consent-checklist";
 import { PROMO_CONSENT_KEY, PROMO_CONSENT_TEXT } from "@/lib/terms/banana-point";
+import { isPromoApplicationPeriodOver } from "@/lib/promo/application-period";
 
 type ExistingApplication = {
   id: string;
@@ -137,7 +138,9 @@ export default function PromotionApplyPage({
         if (cancelled) return;
         setNeedsKeyConsent(applicationData?.termsConsent?.needsKeyConsent !== false);
         setPromotion(promoData?.kind === "promo" ? promoData : null);
-        setExisting(applicationData?.application ?? null);
+        // 訪問期間が終わった承認済みの申込は「申込済み」画面を出さず、再申込フォームを出す。
+        const latest = applicationData?.application ?? null;
+        setExisting(latest && !isPromoApplicationPeriodOver(latest) ? latest : null);
         setReusable(applicationData?.reusableDocuments ?? null);
       })
       .catch((error: unknown) => {
