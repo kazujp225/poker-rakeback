@@ -24,6 +24,8 @@ import { PromoApplicationDocuments } from "@/components/promo/application-docume
 import { DateRange } from "@/components/ui/date-range";
 import {
   getAdminActiveSessions,
+  reviewSessionBuyin,
+  type AdminSessionBuyin,
   type AdminSessionCorrectionRequest,
 } from "@/lib/actions/sessions";
 import {
@@ -111,14 +113,15 @@ type SessionCorrectionRow = AdminSessionCorrectionRequest;
 type DashboardSources = DashboardSourceValues<{
   players: PlayerRow[];
   promos: { records: PromoRow[]; promotions: PromotionContentRow[] };
-  points: { entries: AdminPointEntry[]; summary: AdminPointSummary };
+  points: { entries: AdminPointEntry[]; buyins: AdminSessionBuyin[]; summary: AdminPointSummary };
   purchases: PurchaseRow[];
   sessions: ActiveSessionRow[];
   "session-corrections": SessionCorrectionRow[];
 }>;
 type ApprovalTarget =
   | { kind: "promo"; row: PromoRow }
-  | { kind: "point"; row: AdminPointEntry };
+  | { kind: "point"; row: AdminPointEntry }
+  | { kind: "buyin"; row: AdminSessionBuyin };
 type DetailKey =
   | "players"
   | "running"
@@ -143,6 +146,7 @@ const EMPTY_DASHBOARD_VALUES: DashboardSources = {
   promos: { records: [], promotions: [] },
   points: {
     entries: [],
+    buyins: [],
     summary: { pendingCount: 0, todayPendingPoints: 0 },
   },
   purchases: [],
@@ -312,6 +316,7 @@ export default function AdminDashboardPage() {
   const [promos, setPromos] = useState<PromoRow[]>([]);
   const [promotionContents, setPromotionContents] = useState<PromotionContentRow[]>([]);
   const [pendingPoints, setPendingPoints] = useState<AdminPointEntry[]>([]);
+  const [pendingBuyins, setPendingBuyins] = useState<AdminSessionBuyin[]>([]);
   const [pointSummary, setPointSummary] = useState<AdminPointSummary>({
     pendingCount: 0,
     todayPendingPoints: 0,
@@ -366,6 +371,7 @@ export default function AdminDashboardPage() {
             setPromos(values.promos.records);
             setPromotionContents(values.promos.promotions);
             setPendingPoints(values.points.entries);
+            setPendingBuyins(values.points.buyins);
             setPointSummary(values.points.summary);
             setPurchases(values.purchases);
             setRunningSessions(values.sessions);
@@ -382,6 +388,7 @@ export default function AdminDashboardPage() {
         setPromos(next.values.promos.records);
         setPromotionContents(next.values.promos.promotions);
         setPendingPoints(next.values.points.entries);
+        setPendingBuyins(next.values.points.buyins);
         setPointSummary(next.values.points.summary);
         setPurchases(next.values.purchases);
         setRunningSessions(next.values.sessions);
@@ -446,22 +453,29 @@ export default function AdminDashboardPage() {
 
   function confirmApproval() {
     if (!approvalTarget || isApproving || loading) return;
+    if (approvalTarget.kind === "buyin" && approvalTarget.row.points === null) return;
 
     const target = approvalTarget;
     startApproval(async () => {
       const failureMessage =
         target.kind === "promo"
           ? "プロモ申込の承認に失敗しました"
-          : "ポイント付与の承認に失敗しました";
+          : target.kind === "buyin"
+            ? "バイイン申請の承認に失敗しました"
+            : "ポイント付与の承認に失敗しました";
       const successMessage =
         target.kind === "promo"
           ? `${target.row.player.screenName} のプロモ申込を承認しました`
-          : `${target.row.playerName} に ${target.row.pointsDelta.toLocaleString()}pt を付与しました`;
+          : target.kind === "buyin"
+            ? `${target.row.player.screenName} のバイイン申請を承認しました`
+            : `${target.row.playerName} に ${target.row.pointsDelta.toLocaleString()}pt を付与しました`;
       const outcome = await approveAndRefreshDashboard(
         () =>
           target.kind === "promo"
             ? approvePromoApplication(target.row.id)
-            : approvePoints([target.row.id]),
+            : target.kind === "buyin"
+              ? reviewSessionBuyin({ buyinId: target.row.id, status: "approved" })
+              : approvePoints([target.row.id]),
         loadDashboard,
         () => {
           if (mountedRef.current) toast(successMessage, "success");
@@ -730,11 +744,13 @@ export default function AdminDashboardPage() {
             todayPendingEntries={todayPendingEntries}
             pendingPromos={pendingPromos}
             pendingPoints={pendingPoints}
+            pendingBuyins={pendingBuyins}
             sessionCorrections={sessionCorrections}
             todayPurchases={todayPurchases}
             now={now}
             onApprovePromo={(row) => setApprovalTarget({ kind: "promo", row })}
             onApprovePoint={(row) => setApprovalTarget({ kind: "point", row })}
+            onApproveBuyin={(row) => setApprovalTarget({ kind: "buyin", row })}
           />
         ) : null}
       </Modal>
@@ -745,7 +761,9 @@ export default function AdminDashboardPage() {
         title={
           approvalTarget?.kind === "promo"
             ? "プロモ申込を承認しますか？"
-            : "ポイント付与を承認しますか？"
+            : approvalTarget?.kind === "buyin"
+              ? "バイイン申請を承認しますか？"
+              : "ポイント付与を承認しますか？"
         }
         closeDisabled={isApproving}
         footer={
@@ -784,6 +802,18 @@ export default function AdminDashboardPage() {
             <ConfirmRow
               label="付与ポイント"
               value={`${approvalTarget.row.pointsDelta.toLocaleString()}pt`}
+              accent
+            />
+          </div>
+        ) : approvalTarget?.kind === "buyin" ? (
+          <div className="space-y-3 rounded-[3px] border border-[color:var(--surface-5)] p-4">
+            <ConfirmRow label="プレイヤー" value={approvalTarget.row.player.screenName} />
+            <ConfirmRow label="店舗" value={approvalTarget.row.roomName} />
+            <ConfirmRow label="種別" value="バイイン申請" />
+            <ConfirmRow label="レート" value={approvalTarget.row.rateLabel ?? "-"} />
+            <ConfirmRow
+              label="付与ポイント"
+              value={approvalTarget.row.points === null ? "設定を確認" : `${approvalTarget.row.points.toLocaleString()}pt`}
               accent
             />
           </div>
@@ -1104,11 +1134,13 @@ function DashboardDetail({
   todayPendingEntries,
   pendingPromos,
   pendingPoints,
+  pendingBuyins,
   sessionCorrections,
   todayPurchases,
   now,
   onApprovePromo,
   onApprovePoint,
+  onApproveBuyin,
 }: {
   detailKey: DetailKey;
   players: PlayerRow[];
@@ -1117,11 +1149,13 @@ function DashboardDetail({
   todayPendingEntries: AdminPointEntry[];
   pendingPromos: PromoRow[];
   pendingPoints: AdminPointEntry[];
+  pendingBuyins: AdminSessionBuyin[];
   sessionCorrections: SessionCorrectionRow[];
   todayPurchases: PurchaseRow[];
   now: number;
   onApprovePromo: (row: PromoRow) => void;
   onApprovePoint: (row: AdminPointEntry) => void;
+  onApproveBuyin: (row: AdminSessionBuyin) => void;
 }) {
   if (detailKey === "players") {
     return (
@@ -1368,9 +1402,11 @@ function DashboardDetail({
   return (
     <PointDetailTable
       entries={entries}
+      buyins={detailKey === "pending-points" ? pendingBuyins : []}
       promos={detailKey === "today-grants" ? promos : []}
       showPromotionDetails={detailKey === "today-grants"}
       onApprove={detailKey === "pending-points" ? onApprovePoint : undefined}
+      onApproveBuyin={detailKey === "pending-points" ? onApproveBuyin : undefined}
       emptyText={
         detailKey === "today-grants"
           ? "本日作成された付与予定はありません"
@@ -1437,16 +1473,20 @@ function PromoDetailTable({
 
 function PointDetailTable({
   entries,
+  buyins = [],
   promos = [],
   showPromotionDetails = false,
   emptyText,
   onApprove,
+  onApproveBuyin,
 }: {
   entries: AdminPointEntry[];
+  buyins?: AdminSessionBuyin[];
   promos?: PromoRow[];
   showPromotionDetails?: boolean;
   emptyText: string;
   onApprove?: (row: AdminPointEntry) => void;
+  onApproveBuyin?: (row: AdminSessionBuyin) => void;
 }) {
   return (
     <DataTable
@@ -1459,7 +1499,7 @@ function PointDetailTable({
           <TH>プレイヤー</TH>
           <TH>店舗</TH>
           <TH>種別</TH>
-          <TH className="text-right">付与予定</TH>
+          <TH column="amount" className="text-right">付与予定</TH>
           {showPromotionDetails && <TH className="text-right">現在残高</TH>}
           {showPromotionDetails && <TH>プロモ参加期限</TH>}
           <TH>作成日時</TH>
@@ -1469,7 +1509,30 @@ function PointDetailTable({
         </TR>
       </THead>
       <TBody>
-        {entries.length === 0 && <EmptyRow colSpan={showPromotionDetails ? 10 : 8}>{emptyText}</EmptyRow>}
+        {entries.length === 0 && buyins.length === 0 && <EmptyRow colSpan={showPromotionDetails ? 10 : 8}>{emptyText}</EmptyRow>}
+        {buyins.map((buyin) => (
+          <TR key={`buyin:${buyin.id}`}>
+            <TD>
+              <div className="font-bold text-[color:var(--ink-1)]">{buyin.player.screenName}</div>
+              <div className="text-[11px] text-[var(--admin-text-muted)]">{buyin.player.email}</div>
+            </TD>
+            <TD>{buyin.roomName}</TD>
+            <TD>バイイン申請</TD>
+            <TD className="whitespace-nowrap text-right font-bold tabular-nums text-[color:var(--ink-1)]">
+              {buyin.points === null ? "設定を確認" : `${buyin.points.toLocaleString()}pt`}
+            </TD>
+            <TD className="whitespace-nowrap">{formatJst(buyin.occurredAt)}</TD>
+            <TD className="whitespace-nowrap">承認時</TD>
+            <TD>{buyin.rateLabel ?? "-"}</TD>
+            <TD className="text-right">
+              {onApproveBuyin && (
+                <Button size="sm" disabled={buyin.points === null} onClick={() => onApproveBuyin(buyin)}>
+                  承認
+                </Button>
+              )}
+            </TD>
+          </TR>
+        ))}
         {entries.map((entry) => {
           const promotion = showPromotionDetails ? promotionForPointEntry(entry, promos) : null;
           return (

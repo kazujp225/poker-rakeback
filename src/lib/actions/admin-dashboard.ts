@@ -5,6 +5,7 @@ import { getAdminPointEntries, getAdminPointSummary } from "@/lib/actions/points
 import { getAdminTodayPurchases } from "@/lib/actions/point-payments";
 import {
   getAdminActiveSessions,
+  getAdminSessionBuyins,
   getPendingSessionCorrectionRequests,
 } from "@/lib/actions/sessions";
 
@@ -31,11 +32,20 @@ export async function getAdminDashboardBundle() {
 
   const [points, purchases, sessions, sessionCorrections] = await Promise.all([
     settle("points", async () => {
-      const [page, summary] = await Promise.all([
+      const [page, summary, buyins] = await Promise.all([
         getAdminPointEntries({ filter: "pending", page: 1, pageSize: 50 }),
         getAdminPointSummary(),
+        getAdminSessionBuyins(),
       ]);
-      return { entries: page.items, summary };
+      const pendingBuyins = buyins.filter((buyin) => buyin.status === "pending");
+      return {
+        entries: page.items,
+        buyins: pendingBuyins,
+        summary: {
+          ...summary,
+          pendingCount: summary.pendingCount + pendingBuyins.length,
+        },
+      };
     }),
     settle("purchases", () => getAdminTodayPurchases()),
     settle("sessions", () => getAdminActiveSessions()),
