@@ -556,8 +556,8 @@ test.describe("dashboard production wiring", () => {
     ).map((node) => node.text);
     const confirmText = confirmApproval?.getText(source) ?? "";
     const approvalAwaitIndex = confirmText.indexOf("await approveAndRefreshDashboard");
-    const mountedGuardIndex = confirmText.indexOf("if (!mountedRef.current) return;");
-    const closeDialogIndex = confirmText.indexOf("setApprovalTarget(null)");
+    const mountedGuardIndex = confirmText.indexOf("if (!mountedRef.current) return;", approvalAwaitIndex);
+    const closeDialogIndex = confirmText.indexOf("setApprovalTarget(null)", mountedGuardIndex);
 
     expect(
       calls.filter((call) => call.expression.getText(source) === "createDashboardLoaderController"),

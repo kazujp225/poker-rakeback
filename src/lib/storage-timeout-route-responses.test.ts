@@ -40,6 +40,7 @@ vi.mock("@/lib/db", () => ({
     promoApplication: { findFirst: promoFindFirstMock },
     pokerRoom: { count: vi.fn(), findFirst: vi.fn(async () => null) },
     tournament: { findFirst: vi.fn(async () => null) },
+    $queryRaw: vi.fn(async () => [{ registered: true }]),
     $transaction: transactionMock,
   },
 }));

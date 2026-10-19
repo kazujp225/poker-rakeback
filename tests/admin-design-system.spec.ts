@@ -247,7 +247,7 @@ test("TC-ADM-DESIGN-01-D: admin navigationは全group・current・focus契約を
   const adminFrameSource = source("src/app/(admin)/admin-frame.tsx");
   const css = source("src/app/globals.css");
 
-  for (const group of ["Dashboard", "Approvals", "Operations", "Master", "Content"]) {
+  for (const group of ["概要", "承認・申請", "稼働・決済", "管理設定", "掲載内容"]) {
     expect(adminFrameSource).toContain(`label: "${group}"`);
   }
   for (const destination of [

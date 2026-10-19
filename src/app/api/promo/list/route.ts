@@ -10,6 +10,7 @@ const ADMIN_STATUSES = ["pending", "approved", "rejected"] as const;
 export async function GET(request: NextRequest) {
   try {
     await requireAdmin();
+    const deferredDocuments = request.nextUrl.searchParams.get("documents") === "deferred";
     // ステータスの絞り込みはサーバー側で行う。全件から最新100件だけを返して
     // クライアントで絞り込むと、承認済み/却下済みが100件を超えた時点で
     // 古い「承認待ち」がキューから消え、永久に承認できなくなる。
@@ -68,7 +69,7 @@ export async function GET(request: NextRequest) {
             select: { id: true, name: true },
           })
         : Promise.resolve([]),
-      createPromoDocumentUrlMap(
+      deferredDocuments ? Promise.resolve(new Map<string, string>()) : createPromoDocumentUrlMap(
         rows.flatMap((row) => [row.passportImageKey, row.flightTicketImageKey]),
       ),
     ]);

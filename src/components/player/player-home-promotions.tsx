@@ -2,6 +2,7 @@
 
 import { Fragment, useEffect, useMemo, useState } from "react";
 import Image from "next/image";
+import { publicImageUrl } from "@/lib/storage/public-image-url";
 import Link from "next/link";
 import { PlayerRoomScroller } from "@/components/player/player-room-scroller";
 import { toast } from "@/components/ui/toaster";
@@ -120,7 +121,7 @@ function ContentImage({
 
   return (
     <Image
-      src={src}
+      src={publicImageUrl(src, priority ? 1600 : 960)}
       alt={alt}
       fill
       priority={priority}

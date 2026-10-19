@@ -28,6 +28,7 @@ import {
   getStoreProducts,
 } from "@/lib/actions/store-products";
 import { groupStoreProducts, storeNamesLabel, moveProductGroupIds, type StoreProductGroup } from "@/lib/store-products/group";
+import { publicImageUrl } from "@/lib/storage/public-image-url";
 
 type Product = Awaited<ReturnType<typeof getStoreProducts>>[number];
 type Room = Awaited<ReturnType<typeof getRooms>>[number];
@@ -396,7 +397,7 @@ export default function AdminStoreProductsPage() {
                     onDragStart={(event) => { setDraggedId(product.id); event.dataTransfer.effectAllowed = "move"; event.dataTransfer.setData("text/plain", product.id); const card = event.currentTarget.closest("article"); if (card) event.dataTransfer.setDragImage(card, 20, 20); }}
                     onDragEnd={() => { setDraggedId(null); setDropId(null); }}
                     className="flex h-11 w-11 shrink-0 cursor-grab items-center justify-center self-start rounded-lg border border-[color:var(--surface-5)] text-2xl text-[color:var(--ink-3)] active:cursor-grabbing focus-visible:outline focus-visible:outline-2 focus-visible:outline-[color:var(--accent)]">⠿</button>
-                  {product.imageUrl ? <img src={product.imageUrl} alt="" loading="lazy" className="h-36 w-full rounded-lg border border-[color:var(--surface-5)] object-contain sm:h-28 sm:w-40 sm:shrink-0 bg-[color:var(--surface-2)]" /> : <div aria-hidden="true" className="hidden h-28 w-40 shrink-0 items-center justify-center rounded-lg bg-[color:var(--surface-2)] text-sm text-[color:var(--ink-4)] sm:flex">商品画像なし</div>}
+                  {product.imageUrl ? <img src={publicImageUrl(product.imageUrl, 480)} alt="" loading="lazy" decoding="async" className="h-36 w-full rounded-lg border border-[color:var(--surface-5)] object-contain sm:h-28 sm:w-40 sm:shrink-0 bg-[color:var(--surface-2)]" /> : <div aria-hidden="true" className="hidden h-28 w-40 shrink-0 items-center justify-center rounded-lg bg-[color:var(--surface-2)] text-sm text-[color:var(--ink-4)] sm:flex">商品画像なし</div>}
                   <div className="min-w-0 flex-1">
                   <div className="mb-2 flex flex-wrap items-center gap-2">
                     <StatusTag tone={allActive ? "success" : noneActive ? "neutral" : "warning"}>

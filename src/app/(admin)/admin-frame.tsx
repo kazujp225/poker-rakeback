@@ -14,11 +14,11 @@ import { useState, useEffect } from "react";
 
 const ADMIN_NAVIGATION = [
   {
-    label: "Dashboard",
+    label: "概要",
     items: [{ href: "/admin/dashboard", label: "ダッシュボード" }],
   },
   {
-    label: "Approvals",
+    label: "承認・申請",
     items: [
       { href: "/admin/promo-applications", label: "特典申請" },
       { href: "/admin/kyc-verifications", label: "本人確認" },
@@ -28,7 +28,7 @@ const ADMIN_NAVIGATION = [
     ],
   },
   {
-    label: "Operations",
+    label: "稼働・決済",
     items: [
       { href: "/admin/active-sessions", label: "稼働セッション" },
       { href: "/admin/point-purchases", label: "ポイント決済履歴" },
@@ -36,7 +36,7 @@ const ADMIN_NAVIGATION = [
     ],
   },
   {
-    label: "Master",
+    label: "管理設定",
     items: [
       { href: "/admin/players", label: "プレイヤー" },
       { href: "/admin/rooms", label: "国・ルーム" },
@@ -48,7 +48,7 @@ const ADMIN_NAVIGATION = [
     ],
   },
   {
-    label: "Content",
+    label: "掲載内容",
     items: [
       { href: "/admin/content", label: "コンテンツ" },
       { href: "/admin/tournaments", label: "大会情報" },

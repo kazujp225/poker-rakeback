@@ -80,10 +80,33 @@ export async function fetchDashboardPlayers<T>(
   return body.players as T[];
 }
 
+export type DashboardPlayerSummary = {
+  id: string;
+  realNameAlpha: string;
+  screenName: string;
+  status: string;
+  registrationStage: string;
+  createdAt: string;
+};
+
+export async function fetchDashboardPlayerSummary(
+  fetcher: FetchLike = fetch,
+): Promise<{ total: number; players: DashboardPlayerSummary[] }> {
+  const body = await readJsonObject(await fetcher("/api/players/dashboard"));
+  if (!Number.isSafeInteger(body.total) || (body.total as number) < 0 || !Array.isArray(body.players)) {
+    throw new Error("player summary response is invalid");
+  }
+  return body as { total: number; players: DashboardPlayerSummary[] };
+}
+
 export async function fetchDashboardPromos<TRecord, TPromotion>(
   fetcher: FetchLike = fetch,
+  options: { documents?: "deferred" } = {},
 ): Promise<{ records: TRecord[]; promotions: TPromotion[] }> {
-  const body = await readJsonObject(await fetcher("/api/promo/list"));
+  const url = options.documents === "deferred"
+    ? "/api/promo/list?documents=deferred"
+    : "/api/promo/list";
+  const body = await readJsonObject(await fetcher(url));
   if (!Array.isArray(body.records) || !Array.isArray(body.promotions)) {
     throw new Error("promos response is invalid");
   }
