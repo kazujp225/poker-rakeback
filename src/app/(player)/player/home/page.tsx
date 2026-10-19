@@ -303,7 +303,7 @@ function PlayerHeroActions({
             }}
           >
             {/* 稼働可能日を登録する画面が無いため「次回予定」は出さない（常に空欄になるため）。 */}
-            <div className="grid grid-cols-1 min-[375px]:grid-cols-[minmax(0,1fr)_max-content]">
+            <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_max-content]">
               {/* This Month */}
               <Link
                 href="/player/session"
@@ -342,7 +342,7 @@ function PlayerHeroActions({
               {/* Points */}
               <Link
                 href="/player/points"
-                className="border-t px-4 py-4 transition-colors duration-150 hover:bg-white/5 min-[375px]:border-l min-[375px]:border-t-0 lg:px-5"
+                className="border-t px-4 py-4 transition-colors duration-150 hover:bg-white/5 sm:border-l sm:border-t-0 lg:px-5"
                 style={{ borderColor: "rgba(255,255,255,0.08)" }}
               >
                 <p
