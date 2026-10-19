@@ -3,23 +3,21 @@
 import { useEffect, useRef, useState } from "react";
 import { useSession } from "next-auth/react";
 import {
-  getAdminPointEntries,
-  approvePoints,
   rejectPoints,
   revertPointDecision,
 } from "@/lib/actions/points";
 import type {
-  AdminPointEntry,
   AdminPointFilter,
-  AdminPointPage,
   AdminPointPageSize,
 } from "@/lib/points/admin-point-page";
+import { getAdminPointApprovalQueue, approveAdminPointRequests } from "@/lib/actions/admin-point-approvals";
+import { reviewSessionBuyin } from "@/lib/actions/sessions";
+import type { AdminApprovalEntry, AdminApprovalPage } from "@/lib/points/admin-approval-queue";
 import {
   createAdminPointPollingController,
   type AdminPointPollingController,
 } from "@/lib/admin/point-approval-polling";
 import { PageContainer, PageHeader, SectionHeader } from "@/components/ui/page";
-import { SessionBuyinRequests } from "@/components/promo/session-buyin-requests";
 import { Button } from "@/components/ui/button";
 import { StatusTag } from "@/components/ui/status-tag";
 import { Modal } from "@/components/ui/modal";
@@ -38,7 +36,7 @@ const FILTER_LABELS: Record<FilterKey, string> = {
   all: "全件",
 };
 
-const EMPTY_PAGE: AdminPointPage = {
+const EMPTY_PAGE: AdminApprovalPage = {
   items: [],
   page: 1,
   pageSize: 50,
@@ -60,6 +58,7 @@ function formatJst(iso: string) {
 }
 
 function entryTypeLabel(t: string) {
+  if (t === "buyin") return "バイイン申請";
   if (t === "grant") return "稼働付与";
   if (t === "grant_bonus") return "達成ボーナス";
   if (t === "point2_activate") return "P2ポイント確定";
@@ -72,7 +71,7 @@ function formatMinutes(minutes: number) {
   return hours > 0 ? `${hours}時間${remainder > 0 ? `${remainder}分` : ""}` : `${remainder}分`;
 }
 
-function summarizeApprovedPlaytime(entries: AdminPointEntry[]) {
+function summarizeApprovedPlaytime(entries: AdminApprovalEntry[]) {
   const bySession = new Map<string, {
     sessionId: string;
     startedAt: string;
@@ -121,15 +120,15 @@ export default function AdminPointApprovalsPage() {
   const [filter, setFilter] = useState<FilterKey>("pending");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState<AdminPointPageSize>(50);
-  const [pageData, setPageData] = useState<AdminPointPage>(EMPTY_PAGE);
+  const [pageData, setPageData] = useState<AdminApprovalPage>(EMPTY_PAGE);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [rejectTarget, setRejectTarget] = useState<AdminPointEntry | null>(null);
+  const [rejectTarget, setRejectTarget] = useState<AdminApprovalEntry | null>(null);
   const [rejectReason, setRejectReason] = useState("");
   const [isPending, setIsPending] = useState(false);
-  const pageDataRef = useRef<AdminPointPage>(EMPTY_PAGE);
-  const controllerRef = useRef<AdminPointPollingController<AdminPointPage> | null>(null);
+  const pageDataRef = useRef<AdminApprovalPage>(EMPTY_PAGE);
+  const controllerRef = useRef<AdminPointPollingController<AdminApprovalPage> | null>(null);
   const isAdmin =
     status === "authenticated" && sessionData?.user?.role === "admin";
 
@@ -142,12 +141,16 @@ export default function AdminPointApprovalsPage() {
     setSelected(new Set());
     const controller = createAdminPointPollingController({
       initialData: pageDataRef.current,
-      load: () => getAdminPointEntries({ filter, page, pageSize }),
+      load: () => getAdminPointApprovalQueue({ filter, page, pageSize }),
       onState: (next) => {
         pageDataRef.current = next.data;
         setPageData(next.data);
         setLoadError(next.error);
         setLoading(next.loading);
+        if (!next.loading && !next.error) {
+          const selectableIds = new Set(next.data.items.filter((entry) => entry.status === "pending" && !entry.pointsUnavailable).map((entry) => entry.id));
+          setSelected((previous) => new Set([...previous].filter((id) => selectableIds.has(id))));
+        }
       },
     });
     controllerRef.current = controller;
@@ -173,54 +176,42 @@ export default function AdminPointApprovalsPage() {
   // ─── 一括承認 ──────────────────────────────────────────────────────────────
 
   async function handleBulkApprove() {
-    const ids = Array.from(selected);
-    if (ids.length === 0 || isPending) return;
+    await handleApprove(entries.filter((entry) => selected.has(entry.id)));
+  }
+
+  async function handleApprove(targets: AdminApprovalEntry[]) {
+    if (targets.length === 0 || isPending || loading || loadError) return;
     setIsPending(true);
     try {
-      const result = await approvePoints(ids);
-      if (result.success && result.data.approvedCount > 0) {
-        toast(`${result.data.approvedCount}件を承認しました`, "success");
-        setSelected(new Set());
-        await controllerRef.current?.refreshAfterMutation();
-      } else if (result.success) {
+      const result = await approveAdminPointRequests(targets.map(({ kind, sourceId }) => ({ kind, sourceId })));
+      setSelected((previous) => new Set([...previous].filter((id) => !result.succeeded.includes(id))));
+      if (result.approvedCount > 0) {
+        toast(`${result.approvedCount}件を承認しました`, "success");
+      }
+      if (result.failed.length > 0) {
+        toast(`${result.failed.length}件を承認できませんでした：${result.failed[0].error}`, "danger");
+      } else if (result.approvedCount === 0) {
         toast("すでに処理済みです", "danger");
-      } else {
-        toast(result.error ?? "承認に失敗しました", "danger");
       }
     } catch {
-      toast("承認に失敗しました", "danger");
+      toast("承認結果を確認できませんでした。一覧を再取得して確認してください", "danger");
     } finally {
+      await controllerRef.current?.refreshAfterMutation();
       setIsPending(false);
     }
   }
 
-  async function handleSingleApprove(entry: AdminPointEntry) {
-    if (isPending) return;
-    setIsPending(true);
-    try {
-      const result = await approvePoints([entry.id]);
-      if (result.success && result.data.approvedCount > 0) {
-        toast(`+${entry.pointsDelta.toLocaleString()}pt を付与しました`, "success");
-        await controllerRef.current?.refreshAfterMutation();
-      } else if (result.success) {
-        toast("すでに処理済みです", "danger");
-      } else {
-        toast(result.error ?? "承認に失敗しました", "danger");
-      }
-    } catch {
-      toast("承認に失敗しました", "danger");
-    } finally {
-      setIsPending(false);
-    }
+  async function handleSingleApprove(entry: AdminApprovalEntry) {
+    await handleApprove([entry]);
   }
 
-  async function handleRevert(entry: AdminPointEntry) {
-    if (isPending) return;
+  async function handleRevert(entry: AdminApprovalEntry) {
+    if (isPending || entry.kind !== "ledger") return;
     const what = entry.status === "rejected" ? "却下" : "承認";
     if (!window.confirm(`${entry.playerName} の +${entry.pointsDelta.toLocaleString()}pt の${what}を取り消して、承認待ちに戻しますか？`)) return;
     setIsPending(true);
     try {
-      const result = await revertPointDecision(entry.id);
+      const result = await revertPointDecision(entry.sourceId);
       if (result.success) {
         toast(`${what}を取り消し、承認待ちに戻しました`, "success");
         await controllerRef.current?.refreshAfterMutation();
@@ -241,7 +232,10 @@ export default function AdminPointApprovalsPage() {
     if (isPending) return;
     setIsPending(true);
     try {
-      const result = await rejectPoints([rejectTarget.id], rejectReason || undefined);
+      const result = rejectTarget.kind === "buyin"
+        ? await reviewSessionBuyin({ buyinId: rejectTarget.sourceId, status: "rejected" }).then((response) =>
+            response.success ? { success: true as const, data: { rejectedCount: 1 } } : response)
+        : await rejectPoints([rejectTarget.sourceId], rejectReason || undefined);
       if (result.success && result.data.rejectedCount > 0) {
         toast("付与を却下しました", "info");
         setRejectTarget(null);
@@ -261,9 +255,9 @@ export default function AdminPointApprovalsPage() {
 
   // ─── チェックボックス ──────────────────────────────────────────────────────
 
-  const pendingEntries = entries.filter((e) => e.status === "pending");
+  const pendingEntries = entries.filter((e) => e.status === "pending" && !e.pointsUnavailable);
   const playtimeTotals = summarizeApprovedPlaytime(entries);
-  const allChecked = pendingEntries.length > 0 && pendingEntries.every((e) => selected.has(e.id));
+  const allChecked = pendingEntries.length > 0 && pendingEntries.slice(0, MAX_BULK_APPROVAL).every((e) => selected.has(e.id));
   const visiblePoints = entries.reduce((sum, entry) => sum + entry.pointsDelta, 0);
   const selectedPoints = pendingEntries.reduce((sum, entry) => sum + (selected.has(entry.id) ? entry.pointsDelta : 0), 0);
 
@@ -279,7 +273,8 @@ export default function AdminPointApprovalsPage() {
   function toggleOne(id: string) {
     setSelected((prev) => {
       const next = new Set(prev);
-      next.has(id) ? next.delete(id) : next.add(id);
+      if (next.has(id)) next.delete(id);
+      else if (next.size < MAX_BULK_APPROVAL) next.add(id);
       return next;
     });
   }
@@ -308,8 +303,6 @@ export default function AdminPointApprovalsPage() {
           </Button>
         </div>
       )}
-
-      <SessionBuyinRequests pendingOnly />
 
       <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
         <div>
@@ -361,7 +354,7 @@ export default function AdminPointApprovalsPage() {
                 {selected.size}件を選択中 <span className="ml-3 tabular-nums">合計 {selectedPoints.toLocaleString()} pt</span>
               </span>
               <div className="flex flex-wrap items-center gap-2">
-              <Button className="min-h-11" size="sm" disabled={isPending} onClick={handleBulkApprove}>
+              <Button className="min-h-11" size="sm" disabled={isPending || loading || !!loadError} onClick={handleBulkApprove}>
                 {isPending ? "処理中..." : "まとめて承認"}
               </Button>
               <Button
@@ -377,7 +370,7 @@ export default function AdminPointApprovalsPage() {
             </>
           ) : (
             <span className="text-[13px] text-[var(--admin-text-muted)]">
-              チェックを入れると、選択した申請をまとめて承認できます。
+              チェックを入れると、選択した申請をまとめて承認できます（1回{MAX_BULK_APPROVAL}件まで）。
             </span>
           )}
         </div>}
@@ -438,7 +431,7 @@ export default function AdminPointApprovalsPage() {
                           checked={selected.has(e.id)}
                           onChange={() => toggleOne(e.id)}
                           className="h-4 w-4 accent-[var(--accent)]"
-                          disabled={isPending || loading || e.status !== "pending"}
+                          disabled={isPending || loading || e.status !== "pending" || e.pointsUnavailable || (selected.size >= MAX_BULK_APPROVAL && !selected.has(e.id))}
                         />
                       </label>
                     </TD>
@@ -470,7 +463,7 @@ export default function AdminPointApprovalsPage() {
                     </StatusTag>
                   </TD>
                   <TD className="min-w-[110px] whitespace-nowrap text-right tabular-nums font-bold text-[color:var(--success-ink)]">
-                    <span className="text-[20px]">+{e.pointsDelta.toLocaleString()}</span><span className="ml-1 text-[12px]">pt</span>
+                    {e.pointsUnavailable ? <span className="text-[color:var(--danger-ink)]">設定を確認</span> : <><span className="text-[20px]">+{e.pointsDelta.toLocaleString()}</span><span className="ml-1 text-[12px]">pt</span></>}
                   </TD>
                   <TD className="min-w-[110px] whitespace-nowrap">
                     {e.status === "pending" && <StatusTag tone="warning">承認待ち</StatusTag>}
@@ -484,7 +477,7 @@ export default function AdminPointApprovalsPage() {
                         <Button
                           size="sm"
                           className="min-h-11 !shadow-none"
-                          disabled={isPending}
+                          disabled={isPending || loading || !!loadError || e.pointsUnavailable}
                           onClick={() => handleSingleApprove(e)}
                         >
                           承認
@@ -502,7 +495,7 @@ export default function AdminPointApprovalsPage() {
                           却下
                         </Button>
                       </div>
-                    ) : (e.entryType === "grant" || e.entryType === "grant_bonus") ? (
+                    ) : e.kind === "ledger" && (e.entryType === "grant" || e.entryType === "grant_bonus") ? (
                       <Button
                         size="sm"
                         className="min-h-11"
@@ -704,10 +697,10 @@ export default function AdminPointApprovalsPage() {
           <div className="mb-3 rounded-[3px] bg-[color:var(--surface-4)] p-3 text-[13px]">
             <span className="font-bold">{rejectTarget.playerName}</span>
             {" "} / {entryTypeLabel(rejectTarget.entryType)}
-            {" "} / +{rejectTarget.pointsDelta.toLocaleString()}pt
+            {" "} / {rejectTarget.pointsUnavailable ? "設定を確認" : `+${rejectTarget.pointsDelta.toLocaleString()}pt`}
           </div>
         )}
-        <FormRow>
+        {rejectTarget?.kind === "ledger" && <FormRow>
           <FieldLabel>却下理由（任意）</FieldLabel>
           <Textarea
             value={rejectReason}
@@ -715,7 +708,7 @@ export default function AdminPointApprovalsPage() {
             onChange={(e) => setRejectReason(e.target.value)}
             placeholder="理由を入力してください..."
           />
-        </FormRow>
+        </FormRow>}
       </Modal>
     </PageContainer>
   );

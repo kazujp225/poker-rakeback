@@ -146,6 +146,7 @@ export type SessionEventType =
   | "force_end"
   | "end_request"
   | "end_request_approved"
+  | "end_request_rejected"
   | "seat_conflict_report";
 
 // 旧seed/cacheでの省略と、DB同期で保存するnull・文字列値の両方を表す。

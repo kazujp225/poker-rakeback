@@ -14,6 +14,9 @@ import { Modal } from "@/components/ui/modal";
 import { StatusTag } from "@/components/ui/status-tag";
 import { toast } from "@/components/ui/toaster";
 import { DataTable, EmptyRow, TBody, TD, TH, THead, TR } from "@/components/ui/table";
+import { SessionCorrectionRejectDialog } from "@/components/promo/session-correction-reject-dialog";
+import { SessionCorrectionBulkDialog, type SessionCorrectionBulkTarget } from "@/components/promo/session-correction-bulk-dialog";
+import { MAX_BULK_APPROVAL } from "@/lib/points/approval-limits";
 
 function formatDuration(totalMinutes: number) {
   const hours = Math.floor(totalMinutes / 60);
@@ -41,6 +44,9 @@ export default function AdminSessionCorrectionsPage() {
   const [requests, setRequests] = useState<AdminSessionCorrectionRequest[]>([]);
   const [approveTarget, setApproveTarget] =
     useState<AdminSessionCorrectionRequest | null>(null);
+  const [rejectTarget, setRejectTarget] = useState<AdminSessionCorrectionRequest | null>(null);
+  const [bulkTarget, setBulkTarget] = useState<SessionCorrectionBulkTarget | null>(null);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
   const [manualAdjustmentTarget, setManualAdjustmentTarget] =
     useState<AdminSessionCorrectionRequest | null>(null);
   const [loading, setLoading] = useState(true);
@@ -52,6 +58,8 @@ export default function AdminSessionCorrectionsPage() {
     try {
       const rows = await getPendingSessionCorrectionRequests();
       setRequests(rows);
+      const ids = new Set(rows.map((request) => request.id));
+      setSelected((previous) => new Set([...previous].filter((id) => ids.has(id))));
       setLoadError(null);
     } catch {
       setLoadError("稼働時間修正申請の読み込みに失敗しました。表示内容は最後に取得できた状態です。");
@@ -65,6 +73,18 @@ export default function AdminSessionCorrectionsPage() {
   }, [loadRequests]);
 
   const initialLoading = loading && requests.length === 0 && loadError === null;
+  const selectedRequests = requests.filter((request) => selected.has(request.id));
+  const allChecked = requests.length > 0 && requests.slice(0, MAX_BULK_APPROVAL).every((request) => selected.has(request.id));
+  const selectionDisabled = isPending || loading || loadError !== null;
+
+  function toggleSelected(id: string) {
+    setSelected((previous) => {
+      const next = new Set(previous);
+      if (next.has(id)) next.delete(id);
+      else if (next.size < MAX_BULK_APPROVAL) next.add(id);
+      return next;
+    });
+  }
 
   function handleApprove() {
     if (!approveTarget) return;
@@ -108,7 +128,7 @@ export default function AdminSessionCorrectionsPage() {
     <PageContainer className="max-sm:[&_.data-table-shell+div_select]:h-11 max-sm:[&_.data-table-shell+div_button]:h-11">
       <PageHeader
         title="稼働時間修正申請"
-        description="プレイヤーから届いた開始・休憩・終了時刻の修正申請を確認・承認します"
+        description="プレイヤーから届いた開始・休憩・終了時刻の修正申請を確認し、承認・却下します"
       />
 
       {loadError && (
@@ -145,6 +165,15 @@ export default function AdminSessionCorrectionsPage() {
         </span>
       </div>
 
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-[3px] border border-[color:var(--line)] p-3">
+        <span className="text-[13px]" role="status">{selectedRequests.length > 0 ? `${selectedRequests.length}件を選択中` : `チェックを入れると、まとめて承認・却下できます（1回${MAX_BULK_APPROVAL}件まで）。`}</span>
+        <div className="flex flex-wrap gap-2">
+          <Button size="sm" disabled={selectionDisabled || selectedRequests.length === 0} onClick={() => setBulkTarget({ requests: selectedRequests, decision: "approved" })}>まとめて承認</Button>
+          <Button size="sm" variant="danger" disabled={selectionDisabled || selectedRequests.length === 0} onClick={() => setBulkTarget({ requests: selectedRequests, decision: "rejected" })}>まとめて却下</Button>
+          {selectedRequests.length > 0 && <Button size="sm" variant="ghost" disabled={selectionDisabled} onClick={() => setSelected(new Set())}>選択解除</Button>}
+        </div>
+      </div>
+
       <div data-ui="operations-table" className="min-w-0">
         {initialLoading ? (
           <p className="py-10 text-center text-[13px] text-[var(--admin-text-muted)]">
@@ -155,6 +184,9 @@ export default function AdminSessionCorrectionsPage() {
           <DataTable paginated stickyActions className="session-correction-table">
             <THead>
               <TR>
+                <TH className="w-11"><input type="checkbox" aria-label="稼働時間修正申請を選択（最大25件）" checked={allChecked}
+                  disabled={selectionDisabled || requests.length === 0}
+                  onChange={() => setSelected(allChecked ? new Set() : new Set(requests.slice(0, MAX_BULK_APPROVAL).map((request) => request.id)))} /></TH>
                 <TH>プレイヤー</TH>
                 <TH>店舗・テーブル</TH>
                 <TH column="datetime">現在の記録</TH>
@@ -167,10 +199,13 @@ export default function AdminSessionCorrectionsPage() {
             </THead>
             <TBody>
               {requests.length === 0 && (
-                <EmptyRow colSpan={8}>承認待ちの稼働時間修正申請はありません</EmptyRow>
+                <EmptyRow colSpan={9}>承認待ちの稼働時間修正申請はありません</EmptyRow>
               )}
               {requests.map((request) => (
                 <TR key={request.id}>
+                  <TD><input type="checkbox" aria-label={`${request.player.screenName}の稼働時間修正申請を選択`} checked={selected.has(request.id)}
+                    disabled={selectionDisabled || (selectedRequests.length >= MAX_BULK_APPROVAL && !selected.has(request.id))}
+                    onChange={() => toggleSelected(request.id)} /></TD>
                   <TD>
                     <div className="font-bold text-[color:var(--ink-1)]">{request.player.screenName}</div>
                     <div className="text-[11px] text-[var(--admin-text-muted)]">
@@ -218,9 +253,14 @@ export default function AdminSessionCorrectionsPage() {
                   </TD>
                   <TD><StatusTag tone="warning">承認待ち</StatusTag></TD>
                   <TD className="text-right">
-                    <Button className="min-h-11" size="sm" onClick={() => setApproveTarget(request)}>
+                    <div className="flex justify-end gap-2">
+                    <Button className="min-h-11" size="sm" disabled={isPending || loading} onClick={() => setApproveTarget(request)}>
                       内容を確認して承認
                     </Button>
+                    <Button variant="danger" className="min-h-11" size="sm" disabled={isPending || loading} onClick={() => setRejectTarget(request)}>
+                      却下
+                    </Button>
+                    </div>
                   </TD>
                 </TR>
               ))}
@@ -228,6 +268,9 @@ export default function AdminSessionCorrectionsPage() {
           </DataTable>
         )}
         </div>
+
+      <SessionCorrectionRejectDialog request={rejectTarget} onClose={() => setRejectTarget(null)} onRejected={loadRequests} />
+      <SessionCorrectionBulkDialog target={bulkTarget} onClose={() => setBulkTarget(null)} onReviewed={loadRequests} />
 
       <Modal
         open={approveTarget !== null}

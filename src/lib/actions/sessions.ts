@@ -1914,6 +1914,39 @@ export async function getPendingSessionCorrectionRequests(): Promise<
   })
 }
 
+export async function rejectSessionCorrectionRequest(requestId: string): Promise<ActionResult> {
+  try {
+    const admin = await requireAdmin()
+    const parsed = z.string().trim().min(1).max(191).safeParse(requestId)
+    if (!parsed.success) return { success: false, error: "申請を選択してください" }
+
+    const request = await db.sessionEvent.findFirst({
+      where: { id: parsed.data, eventType: "end_request" },
+      select: { sessionId: true, session: { select: { playerId: true } } },
+    })
+    if (!request) return { success: false, error: "申請はすでに処理済みか、見つかりません" }
+
+    await db.$transaction(async (tx) => {
+      // 承認処理と同じロックで直列化し、承認と却下の両方が成立することを防ぐ。
+      await lockPlayerBalance(tx, request.session.playerId)
+      const updated = await tx.sessionEvent.updateMany({
+        where: { id: parsed.data, sessionId: request.sessionId, eventType: "end_request" },
+        data: {
+          eventType: "end_request_rejected",
+          editedByActorType: "admin",
+          editedByActorId: admin.id,
+          editedAt: new Date(),
+        },
+      })
+      if (updated.count !== 1) throw new AppError("申請はすでに処理済みです")
+    })
+    return { success: true, data: undefined }
+  } catch (error) {
+    console.error("[sessions.rejectSessionCorrectionRequest]", error)
+    return { success: false, error: userFacingMessage(error, "稼働時間修正申請の却下に失敗しました") }
+  }
+}
+
 export async function approveSessionCorrectionRequest(
   requestId: string,
   options?: { skipAutoRecalculation?: boolean },

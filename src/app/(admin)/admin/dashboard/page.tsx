@@ -15,12 +15,17 @@ import type { RegistrationStage } from "@/lib/mock-store/types";
 import { getAdminTodayPurchases } from "@/lib/actions/point-payments";
 import { approvePoints } from "@/lib/actions/points";
 import { getAdminDashboardBundle } from "@/lib/actions/admin-dashboard";
+import { approveAdminPointRequests } from "@/lib/actions/admin-point-approvals";
+import { approvalKey, type AdminApprovalTarget } from "@/lib/points/admin-approval-queue";
+import { MAX_BULK_APPROVAL } from "@/lib/points/approval-limits";
 import type {
   AdminPointEntry,
   AdminPointSummary,
 } from "@/lib/points/admin-point-page";
 import { approvePromoApplication } from "@/lib/actions/promo-applications";
 import { PromoApplicationDocuments } from "@/components/promo/application-documents";
+import { SessionCorrectionRejectDialog } from "@/components/promo/session-correction-reject-dialog";
+import { SessionCorrectionBulkDialog, type SessionCorrectionBulkTarget } from "@/components/promo/session-correction-bulk-dialog";
 import { DateRange } from "@/components/ui/date-range";
 import {
   getAdminActiveSessions,
@@ -118,10 +123,12 @@ type DashboardSources = DashboardSourceValues<{
   sessions: ActiveSessionRow[];
   "session-corrections": SessionCorrectionRow[];
 }>;
+type DashboardApprovalTarget = AdminApprovalTarget & { playerName: string; points: number };
 type ApprovalTarget =
   | { kind: "promo"; row: PromoRow }
   | { kind: "point"; row: AdminPointEntry }
-  | { kind: "buyin"; row: AdminSessionBuyin };
+  | { kind: "buyin"; row: AdminSessionBuyin }
+  | { kind: "bulk"; rows: DashboardApprovalTarget[] };
 type DetailKey =
   | "players"
   | "running"
@@ -330,6 +337,8 @@ export default function AdminDashboardPage() {
     useState<PromoParticipantFilter>("all");
   const [promoStatusFilter, setPromoStatusFilter] = useState<PromoStatusFilter>("all");
   const [approvalTarget, setApprovalTarget] = useState<ApprovalTarget | null>(null);
+  const [rejectCorrectionTarget, setRejectCorrectionTarget] = useState<SessionCorrectionRow | null>(null);
+  const [bulkCorrectionTarget, setBulkCorrectionTarget] = useState<SessionCorrectionBulkTarget | null>(null);
   const [dashboardErrors, setDashboardErrors] = useState<DashboardSourceKey[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadedSources, setLoadedSources] = useState<DashboardSourceKey[]>([]);
@@ -457,6 +466,27 @@ export default function AdminDashboardPage() {
 
     const target = approvalTarget;
     startApproval(async () => {
+      if (target.kind === "bulk") {
+        try {
+          const result = await approveAdminPointRequests(target.rows.map(({ kind, sourceId }) => ({ kind, sourceId })));
+          if (!mountedRef.current) return;
+          if (result.approvedCount > 0) toast(`${result.approvedCount}件を承認しました`, "success");
+          if (result.failed.length > 0) {
+            toast(`${result.failed.length}件を承認できませんでした：${result.failed[0].error}`, "danger");
+          } else if (result.approvedCount === 0) {
+            toast("すでに処理済みです", "info");
+          }
+        } catch {
+          if (mountedRef.current) toast("承認結果を確認できませんでした。一覧を再取得して確認してください", "danger");
+        } finally {
+          const refreshed = await loadDashboard();
+          if (mountedRef.current) {
+            if (refreshed.errors.length > 0) toast("一部データを再取得できませんでした。再試行してください", "warning");
+            setApprovalTarget(null);
+          }
+        }
+        return;
+      }
       const failureMessage =
         target.kind === "promo"
           ? "プロモ申込の承認に失敗しました"
@@ -751,9 +781,31 @@ export default function AdminDashboardPage() {
             onApprovePromo={(row) => setApprovalTarget({ kind: "promo", row })}
             onApprovePoint={(row) => setApprovalTarget({ kind: "point", row })}
             onApproveBuyin={(row) => setApprovalTarget({ kind: "buyin", row })}
+            onBulkApprove={(rows) => setApprovalTarget({ kind: "bulk", rows })}
+            approvalDisabled={isApproving || loading}
+            onRejectCorrection={setRejectCorrectionTarget}
+            onReviewCorrections={setBulkCorrectionTarget}
           />
         ) : null}
       </Modal>
+
+      <SessionCorrectionRejectDialog
+        request={rejectCorrectionTarget}
+        onClose={() => setRejectCorrectionTarget(null)}
+        onRejected={async () => {
+          const result = await loadDashboard();
+          if (result.errors.length > 0) throw new Error("dashboard refresh failed");
+        }}
+      />
+
+      <SessionCorrectionBulkDialog
+        target={bulkCorrectionTarget}
+        onClose={() => setBulkCorrectionTarget(null)}
+        onReviewed={async () => {
+          const result = await loadDashboard();
+          if (result.errors.length > 0) throw new Error("dashboard refresh failed");
+        }}
+      />
 
       <Modal
         open={approvalTarget !== null}
@@ -763,6 +815,8 @@ export default function AdminDashboardPage() {
             ? "プロモ申込を承認しますか？"
             : approvalTarget?.kind === "buyin"
               ? "バイイン申請を承認しますか？"
+              : approvalTarget?.kind === "bulk"
+                ? "選択した申請をまとめて承認しますか？"
               : "ポイント付与を承認しますか？"
         }
         closeDisabled={isApproving}
@@ -816,6 +870,16 @@ export default function AdminDashboardPage() {
               value={approvalTarget.row.points === null ? "設定を確認" : `${approvalTarget.row.points.toLocaleString()}pt`}
               accent
             />
+          </div>
+        ) : approvalTarget?.kind === "bulk" ? (
+          <div className="space-y-3 rounded-[3px] border border-[color:var(--surface-5)] p-4">
+            <ConfirmRow label="選択件数" value={`${approvalTarget.rows.length}件`} />
+            <ConfirmRow label="付与ポイント" value={`${approvalTarget.rows.reduce((sum, row) => sum + row.points, 0).toLocaleString()}pt`} accent />
+            <ul className="max-h-60 space-y-2 overflow-y-auto text-[13px]">
+              {approvalTarget.rows.map((row) => (
+                <li key={approvalKey(row)}>{row.playerName} / {row.kind === "buyin" ? "バイイン申請" : "ポイント付与"} / {row.points.toLocaleString()}pt</li>
+              ))}
+            </ul>
           </div>
         ) : null}
         <p className="mt-4 text-[12px] leading-5 text-[color:var(--tone-warning-ink)]">
@@ -1141,6 +1205,10 @@ function DashboardDetail({
   onApprovePromo,
   onApprovePoint,
   onApproveBuyin,
+  onBulkApprove,
+  approvalDisabled,
+  onRejectCorrection,
+  onReviewCorrections,
 }: {
   detailKey: DetailKey;
   players: PlayerRow[];
@@ -1156,7 +1224,31 @@ function DashboardDetail({
   onApprovePromo: (row: PromoRow) => void;
   onApprovePoint: (row: AdminPointEntry) => void;
   onApproveBuyin: (row: AdminSessionBuyin) => void;
+  onBulkApprove: (rows: DashboardApprovalTarget[]) => void;
+  approvalDisabled: boolean;
+  onRejectCorrection: (request: SessionCorrectionRow) => void;
+  onReviewCorrections: (target: SessionCorrectionBulkTarget) => void;
 }) {
+  const [selectedCorrections, setSelectedCorrections] = useState<Set<string>>(new Set());
+  const selectedCorrectionRows = sessionCorrections.filter((request) => selectedCorrections.has(request.id));
+  const allCorrectionsChecked = sessionCorrections.length > 0 && sessionCorrections.slice(0, MAX_BULK_APPROVAL).every((request) => selectedCorrections.has(request.id));
+  useEffect(() => {
+    const ids = new Set(sessionCorrections.map((request) => request.id));
+    setSelectedCorrections((previous) => {
+      const next = new Set([...previous].filter((id) => ids.has(id)));
+      return next.size === previous.size ? previous : next;
+    });
+  }, [sessionCorrections]);
+
+  function toggleCorrection(id: string) {
+    setSelectedCorrections((previous) => {
+      const next = new Set(previous);
+      if (next.has(id)) next.delete(id);
+      else if (next.size < MAX_BULK_APPROVAL) next.add(id);
+      return next;
+    });
+  }
+
   if (detailKey === "players") {
     return (
       <DataTable className="dashboard-player-table" paginated>
@@ -1271,9 +1363,21 @@ function DashboardDetail({
 
   if (detailKey === "session-corrections") {
     return (
+      <>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-[3px] border border-[color:var(--line)] p-3">
+        <span className="text-[13px]" role="status">{selectedCorrectionRows.length > 0 ? `${selectedCorrectionRows.length}件を選択中` : `チェックを入れると、まとめて承認・却下できます（1回${MAX_BULK_APPROVAL}件まで）。`}</span>
+        <div className="flex flex-wrap gap-2">
+          <Button size="sm" disabled={approvalDisabled || selectedCorrectionRows.length === 0} onClick={() => onReviewCorrections({ requests: selectedCorrectionRows, decision: "approved" })}>まとめて承認</Button>
+          <Button size="sm" variant="danger" disabled={approvalDisabled || selectedCorrectionRows.length === 0} onClick={() => onReviewCorrections({ requests: selectedCorrectionRows, decision: "rejected" })}>まとめて却下</Button>
+          {selectedCorrectionRows.length > 0 && <Button size="sm" variant="ghost" disabled={approvalDisabled} onClick={() => setSelectedCorrections(new Set())}>選択解除</Button>}
+        </div>
+      </div>
       <DataTable paginated className="dashboard-session-correction-table">
         <THead>
           <TR>
+            <TH className="w-11"><input type="checkbox" aria-label="稼働時間修正申請を選択（最大25件）" checked={allCorrectionsChecked}
+              disabled={approvalDisabled || sessionCorrections.length === 0}
+              onChange={() => setSelectedCorrections(allCorrectionsChecked ? new Set() : new Set(sessionCorrections.slice(0, MAX_BULK_APPROVAL).map((request) => request.id)))} /></TH>
             <TH>プレイヤー</TH>
             <TH>店舗・テーブル</TH>
             <TH column="datetime">開始時刻</TH>
@@ -1287,10 +1391,13 @@ function DashboardDetail({
         </THead>
         <TBody>
           {sessionCorrections.length === 0 && (
-            <EmptyRow colSpan={8}>承認待ちの稼働時間修正申請はありません</EmptyRow>
+            <EmptyRow colSpan={9}>承認待ちの稼働時間修正申請はありません</EmptyRow>
           )}
           {sessionCorrections.map((request) => (
             <TR key={request.id}>
+              <TD><input type="checkbox" aria-label={`${request.player.screenName}の稼働時間修正申請を選択`} checked={selectedCorrections.has(request.id)}
+                disabled={approvalDisabled || (selectedCorrectionRows.length >= MAX_BULK_APPROVAL && !selectedCorrections.has(request.id))}
+                onChange={() => toggleCorrection(request.id)} /></TD>
               <TD>
                 <div className="font-bold text-[color:var(--ink-1)]">
                   {request.player.screenName}
@@ -1338,12 +1445,16 @@ function DashboardDetail({
                     確認・承認 →
                   </Link>
                   <PlayerDetailLink playerId={request.player.id} />
+                  <Button size="sm" variant="danger" disabled={approvalDisabled} onClick={() => onRejectCorrection(request)}>
+                    却下
+                  </Button>
                 </div>
               </TD>
             </TR>
           ))}
         </TBody>
       </DataTable>
+      </>
     );
   }
 
@@ -1407,6 +1518,8 @@ function DashboardDetail({
       showPromotionDetails={detailKey === "today-grants"}
       onApprove={detailKey === "pending-points" ? onApprovePoint : undefined}
       onApproveBuyin={detailKey === "pending-points" ? onApproveBuyin : undefined}
+      onBulkApprove={detailKey === "pending-points" ? onBulkApprove : undefined}
+      approvalDisabled={approvalDisabled}
       emptyText={
         detailKey === "today-grants"
           ? "本日作成された付与予定はありません"
@@ -1479,6 +1592,8 @@ function PointDetailTable({
   emptyText,
   onApprove,
   onApproveBuyin,
+  onBulkApprove,
+  approvalDisabled = false,
 }: {
   entries: AdminPointEntry[];
   buyins?: AdminSessionBuyin[];
@@ -1487,8 +1602,49 @@ function PointDetailTable({
   emptyText: string;
   onApprove?: (row: AdminPointEntry) => void;
   onApproveBuyin?: (row: AdminSessionBuyin) => void;
+  onBulkApprove?: (rows: DashboardApprovalTarget[]) => void;
+  approvalDisabled?: boolean;
 }) {
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const selectable: DashboardApprovalTarget[] = [
+    ...buyins.filter((row) => row.status === "pending" && row.points !== null).map((row) => ({ kind: "buyin" as const, sourceId: row.id, playerName: row.player.screenName, points: row.points! })),
+    ...entries.filter((row) => row.status === "pending").map((row) => ({ kind: "ledger" as const, sourceId: row.id, playerName: row.playerName, points: row.pointsDelta })),
+  ];
+  const selectedRows = selectable.filter((row) => selected.has(approvalKey(row)));
+  const allChecked = selectable.length > 0 && selectable.slice(0, MAX_BULK_APPROVAL).every((row) => selected.has(approvalKey(row)));
+  useEffect(() => {
+    const validKeys = new Set([
+      ...buyins.filter((row) => row.status === "pending" && row.points !== null).map((row) => `buyin:${row.id}`),
+      ...entries.filter((row) => row.status === "pending").map((row) => `ledger:${row.id}`),
+    ]);
+    setSelected((previous) => {
+      const next = new Set([...previous].filter((key) => validKeys.has(key)));
+      return next.size === previous.size ? previous : next;
+    });
+  }, [buyins, entries]);
+
+  function toggleSelection(key: string) {
+    setSelected((previous) => {
+      const next = new Set(previous);
+      if (next.has(key)) next.delete(key);
+      else if (next.size < MAX_BULK_APPROVAL) next.add(key);
+      return next;
+    });
+  }
+
   return (
+    <>
+    {onBulkApprove && (
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-[3px] border border-[color:var(--line)] p-3">
+        <span className="text-[13px]" role="status">
+          {selectedRows.length > 0 ? `${selectedRows.length}件を選択中 / 合計 ${selectedRows.reduce((sum, row) => sum + row.points, 0).toLocaleString()}pt` : `チェックを入れると、まとめて承認できます（1回${MAX_BULK_APPROVAL}件まで）。`}
+        </span>
+        {selectedRows.length > 0 && <div className="flex gap-2">
+          <Button size="sm" disabled={approvalDisabled} onClick={() => onBulkApprove(selectedRows)}>まとめて承認</Button>
+          <Button size="sm" variant="ghost" disabled={approvalDisabled} onClick={() => setSelected(new Set())}>選択解除</Button>
+        </div>}
+      </div>
+    )}
     <DataTable
       paginated
       wideScrollable={showPromotionDetails}
@@ -1496,6 +1652,10 @@ function PointDetailTable({
     >
       <THead>
         <TR>
+          {onBulkApprove && <TH className="w-11">
+            <input type="checkbox" aria-label="承認待ち申請を選択（最大25件）" checked={allChecked} disabled={approvalDisabled || selectable.length === 0}
+              onChange={() => setSelected(allChecked ? new Set() : new Set(selectable.slice(0, MAX_BULK_APPROVAL).map(approvalKey)))} />
+          </TH>}
           <TH>プレイヤー</TH>
           <TH>店舗</TH>
           <TH>種別</TH>
@@ -1509,9 +1669,12 @@ function PointDetailTable({
         </TR>
       </THead>
       <TBody>
-        {entries.length === 0 && buyins.length === 0 && <EmptyRow colSpan={showPromotionDetails ? 10 : 8}>{emptyText}</EmptyRow>}
+        {entries.length === 0 && buyins.length === 0 && <EmptyRow colSpan={(showPromotionDetails ? 10 : 8) + (onBulkApprove ? 1 : 0)}>{emptyText}</EmptyRow>}
         {buyins.map((buyin) => (
           <TR key={`buyin:${buyin.id}`}>
+            {onBulkApprove && <TD><input type="checkbox" aria-label={`${buyin.player.screenName}のバイイン申請を選択`}
+              checked={selected.has(`buyin:${buyin.id}`)} disabled={approvalDisabled || buyin.status !== "pending" || buyin.points === null || (selectedRows.length >= MAX_BULK_APPROVAL && !selected.has(`buyin:${buyin.id}`))}
+              onChange={() => toggleSelection(`buyin:${buyin.id}`)} /></TD>}
             <TD>
               <div className="font-bold text-[color:var(--ink-1)]">{buyin.player.screenName}</div>
               <div className="text-[11px] text-[var(--admin-text-muted)]">{buyin.player.email}</div>
@@ -1526,7 +1689,7 @@ function PointDetailTable({
             <TD>{buyin.rateLabel ?? "-"}</TD>
             <TD className="text-right">
               {onApproveBuyin && (
-                <Button size="sm" disabled={buyin.points === null} onClick={() => onApproveBuyin(buyin)}>
+                <Button size="sm" disabled={approvalDisabled || buyin.points === null} onClick={() => onApproveBuyin(buyin)}>
                   承認
                 </Button>
               )}
@@ -1537,6 +1700,9 @@ function PointDetailTable({
           const promotion = showPromotionDetails ? promotionForPointEntry(entry, promos) : null;
           return (
           <TR key={entry.id}>
+            {onBulkApprove && <TD><input type="checkbox" aria-label={`${entry.playerName}のポイント申請を選択`}
+              checked={selected.has(`ledger:${entry.id}`)} disabled={approvalDisabled || entry.status !== "pending" || (selectedRows.length >= MAX_BULK_APPROVAL && !selected.has(`ledger:${entry.id}`))}
+              onChange={() => toggleSelection(`ledger:${entry.id}`)} /></TD>}
             <TD>
               <div className="font-bold text-[color:var(--ink-1)]">{entry.playerName}</div>
               <div className="text-[11px] text-[var(--admin-text-muted)]">{entry.playerEmail}</div>
@@ -1572,7 +1738,7 @@ function PointDetailTable({
               <div className="flex items-center justify-end gap-2">
                 <PlayerDetailLink playerId={entry.playerId} />
                 {onApprove && (
-                  <Button size="sm" onClick={() => onApprove(entry)}>
+                  <Button size="sm" disabled={approvalDisabled} onClick={() => onApprove(entry)}>
                     承認
                   </Button>
                 )}
@@ -1583,6 +1749,7 @@ function PointDetailTable({
         })}
       </TBody>
     </DataTable>
+    </>
   );
 }
 
