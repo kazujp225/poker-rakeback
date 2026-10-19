@@ -88,7 +88,8 @@ export function PromoRichText({
                       className="mt-[0.72em] h-[6px] w-[6px] shrink-0 rounded-full"
                       style={{ background: "var(--accent)" }}
                     />
-                    <span className="min-w-0">{item.text}</span>
+                    {/* Reserve space for CJK closing punctuation that Chromium can hang past a flex line. */}
+                    <span className="min-w-0" style={{ paddingInlineEnd: "0.5em" }}>{item.text}</span>
                   </li>
                 ),
               )}

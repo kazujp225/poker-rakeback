@@ -14,24 +14,26 @@ export type PlayerHomeRoom = {
 }
 
 async function loadRooms(where: { id?: string }) {
-  const rooms = await db.pokerRoom.findMany({
-    where: { status: "active", ...(where.id ? { id: where.id } : {}) },
-    include: {
-      country: { select: { name: true, code: true } },
-      tables: { where: { status: "active" }, select: { id: true } },
-    },
-    orderBy: { name: "asc" },
-  })
-
-  // 進行中(active/on_break)のセッションがある店舗を LIVE 扱いにする
-  const liveRoomIds = new Set(
-    (
-      await db.session.findMany({
-        where: { status: { in: ["active", "on_break"] } },
-        select: { roomId: true },
-      })
-    ).map((s) => s.roomId),
-  )
+  const [rooms, liveRooms] = await Promise.all([
+    db.pokerRoom.findMany({
+      where: { status: "active", ...(where.id ? { id: where.id } : {}) },
+      select: {
+        id: true,
+        name: true,
+        address: true,
+        imageUrl: true,
+        country: { select: { name: true, code: true } },
+        _count: { select: { tables: { where: { status: "active" } } } },
+      },
+      orderBy: { name: "asc" },
+    }),
+    // LIVE判定には店舗IDだけが必要。DBで重複を集約し、詳細では他店を読まない。
+    db.session.groupBy({
+      by: ["roomId"],
+      where: { status: { in: ["active", "on_break"] }, ...(where.id ? { roomId: where.id } : {}) },
+    }),
+  ])
+  const liveRoomIds = new Set(liveRooms.map((room) => room.roomId))
 
   return rooms.map((r): PlayerHomeRoom => ({
     id: r.id,
@@ -40,7 +42,7 @@ async function loadRooms(where: { id?: string }) {
     imageUrl: r.imageUrl ?? null,
     countryName: r.country?.name ?? "",
     countryCode: r.country?.code ?? "",
-    tableCount: r.tables.length,
+    tableCount: r._count.tables,
     isLive: liveRoomIds.has(r.id),
   }))
 }
