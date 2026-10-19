@@ -1,5 +1,6 @@
 import Link from "next/link";
 import Image from "next/image";
+import { publicImageUrl } from "@/lib/storage/public-image-url";
 import {
   NEWS_FALLBACK_IMAGE,
   formatPublishedDate,
@@ -38,7 +39,7 @@ export function FeaturedArticleCard({ article }: { article: NewsArticle }) {
       <Link href={`/news/${article.id}`} className="block">
         <div className="relative aspect-[16/9] max-h-[360px] overflow-hidden">
           <Image
-            src={article.imageUrl || NEWS_FALLBACK_IMAGE}
+            src={publicImageUrl(article.imageUrl || NEWS_FALLBACK_IMAGE, 960)}
             alt={article.title}
             fill
             sizes="(max-width: 1024px) 100vw, 640px"
@@ -82,7 +83,7 @@ export function CompactArticleRow({ article }: { article: NewsArticle }) {
       <Link href={`/news/${article.id}`} className="flex items-center gap-3 p-3">
         <div className="relative h-16 w-24 shrink-0 overflow-hidden rounded-[4px]">
           <Image
-            src={article.imageUrl || NEWS_FALLBACK_IMAGE}
+            src={publicImageUrl(article.imageUrl || NEWS_FALLBACK_IMAGE, 160)}
             alt={article.title}
             fill
             sizes="96px"
@@ -115,7 +116,7 @@ export function ArticleCard({ article }: { article: NewsArticle }) {
       <Link href={`/news/${article.id}`} className="block">
         <div className="relative aspect-[16/9] overflow-hidden">
           <Image
-            src={article.imageUrl || NEWS_FALLBACK_IMAGE}
+            src={publicImageUrl(article.imageUrl || NEWS_FALLBACK_IMAGE, 960)}
             alt={article.title}
             fill
             sizes="(max-width: 768px) 100vw, 380px"
@@ -167,7 +168,7 @@ export function TournamentCard({ item }: { item: TournamentItem }) {
     >
       <div className="relative aspect-[16/9] overflow-hidden">
         <Image
-          src={item.imageUrl || NEWS_FALLBACK_IMAGE}
+          src={publicImageUrl(item.imageUrl || NEWS_FALLBACK_IMAGE, 960)}
           alt={item.name}
           fill
           sizes="(max-width: 768px) 100vw, 380px"

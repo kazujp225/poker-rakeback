@@ -51,6 +51,8 @@ test("承認待ちバイインだけを一覧と全件集計へ加え、0ptや�
 
   const bundle = await getAdminDashboardBundle();
 
+  expect(mocks.getAdminSessionBuyins).toHaveBeenCalledWith({ pendingOnly: true });
+
   expect(bundle.points).toEqual({
     ok: true,
     value: {

@@ -35,7 +35,7 @@ export async function getAdminDashboardBundle() {
       const [page, summary, buyins] = await Promise.all([
         getAdminPointEntries({ filter: "pending", page: 1, pageSize: 50 }),
         getAdminPointSummary(),
-        getAdminSessionBuyins(),
+        getAdminSessionBuyins({ pendingOnly: true }),
       ]);
       const pendingBuyins = buyins.filter((buyin) => buyin.status === "pending");
       return {

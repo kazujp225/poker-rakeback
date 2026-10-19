@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
+import { publicImageUrl } from "@/lib/storage/public-image-url";
 import Link from "next/link";
 import { getPlayerHomeRooms, type PlayerHomeRoom } from "@/lib/actions/rooms";
 import { flagEmoji, roomInitials as initials, roomPresetImage as presetImage } from "@/lib/room-display";
@@ -179,7 +180,7 @@ export function PlayerRoomScroller() {
               <div className="relative h-full w-full overflow-hidden">
                 {img ? (
                   <Image
-                    src={img}
+                    src={publicImageUrl(img, 480)}
                     alt={room.name}
                     fill
                     sizes="(min-width: 1024px) 260px, 210px"
