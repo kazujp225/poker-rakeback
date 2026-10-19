@@ -3,7 +3,7 @@ import type { AddressInfo } from 'node:net'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import sharp from 'sharp'
 const transaction = vi.hoisted(() => vi.fn())
-vi.mock('@/lib/auth/require-role', () => ({ AuthError: class extends Error {}, requirePlayer: vi.fn(async () => ({id:'qa-player',role:'player'})), requireAdmin: vi.fn(async () => ({id:'qa-admin',role:'admin'})) }))
+vi.mock('@/lib/auth/require-role', () => ({ AuthError: class extends Error {}, requirePlayer: vi.fn(async () => ({id:'qa-player',role:'player'})), requireRole: vi.fn(async () => ({id:'qa-player',role:'player'})), requireAdmin: vi.fn(async () => ({id:'qa-admin',role:'admin'})) }))
 vi.mock('@/lib/security/upload-rate-limit', () => ({ UploadRateLimitError: class extends Error {}, enforceUploadRateLimit: vi.fn(async () => undefined) }))
 // 利用規約への同意は本テストの対象外（同意済みの会員として扱う）
 vi.mock("@/lib/terms/consent", async (importOriginal) => ({

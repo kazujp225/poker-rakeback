@@ -24,6 +24,7 @@ vi.mock("@/lib/auth/require-role", () => ({
   },
   requireAdmin: vi.fn().mockResolvedValue({ id: "admin-1", role: "admin" }),
   requirePlayer: vi.fn().mockResolvedValue({ id: "player-1", role: "player" }),
+  requireRole: vi.fn().mockResolvedValue({ id: "player-1", role: "player" }),
 }));
 // 利用規約への同意は本テストの対象外（同意済みの会員として扱う）
 vi.mock("@/lib/terms/consent", async (importOriginal) => ({

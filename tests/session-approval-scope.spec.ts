@@ -12,6 +12,9 @@ test("@smoke 稼働開始直前の承認国変更を拒否し、修正後は開�
   const promotionId = `${key}-promo`
   const applicationId = `${key}-app`
   const otherCountryId = `${key}-country`
+  // 日付を固定すると期間切れで稼働開始の対象から外れるため、今日を含む期間にする
+  const visitStartDate = new Date(Date.now() - 86400_000).toISOString().slice(0, 10)
+  const visitEndDate = new Date(Date.now() + 86400_000).toISOString().slice(0, 10)
   const [{ id: countryId }] = await queryE2eDatabase<{ id: string }>("SELECT id FROM countries WHERE code='PH'")
   const network = await blockExternalBrowserRequests(page)
   const pageErrors: string[] = []
@@ -25,7 +28,7 @@ test("@smoke 稼働開始直前の承認国変更を拒否し、修正後は開�
     await queryE2eDatabase('INSERT INTO rate_options (id,"roomId",label,"amountMinor","currencyCode") VALUES ($1,$2,$3,$4,$5)', [rateId, roomId, "1/2", 200, "PHP"])
     await queryE2eDatabase('INSERT INTO poker_tables (id,"roomId",name,"seatCount","rateOptionId") VALUES ($1,$2,$3,$4,$5)', [tableId, roomId, "QA Table", 9, rateId])
     await queryE2eDatabase('INSERT INTO content_items (id,title,status,"targetAllRooms","updatedAt") VALUES ($1,$2,$3,true,NOW())', [promotionId, "QA 全店舗承認", "active"])
-    await queryE2eDatabase('INSERT INTO promo_applications (id,"playerId","promotionId","countryId","passportImageKey","flightTicketImageKey","visitStartDate","visitEndDate","adminStatus","updatedAt") VALUES ($1,$2,$3,$4,$5,$5,$6,$7,$8,NOW())', [applicationId, playerId, promotionId, countryId, "fixture-only", "2026-09-01", "2026-09-30", "approved"])
+    await queryE2eDatabase('INSERT INTO promo_applications (id,"playerId","promotionId","countryId","passportImageKey","flightTicketImageKey","visitStartDate","visitEndDate","adminStatus","updatedAt") VALUES ($1,$2,$3,$4,$5,$5,$6,$7,$8,NOW())', [applicationId, playerId, promotionId, countryId, "fixture-only", visitStartDate, visitEndDate, "approved"])
     await loginAsQaUser(page, e2eEmail(playerId))
     await page.waitForURL("**/player/home")
     await page.getByRole("link", { name: "稼働を開始する", exact: true }).click()

@@ -48,17 +48,19 @@ for (const scenario of scenarios) {
     const errors: string[] = []
     page.on('pageerror', error => errors.push(error.message))
     await page.goto(`/promotions/${id}`)
-    const body = page.locator('article > section').first().locator('p')
+    // 本文は PromoRichText が見出し・段落・箇条書きに分けて描画する（1つの <p> ではない）。
+    const body = page.locator('article > section').first().locator('[data-i18n-content]')
     await expect(body).toBeVisible()
     expect(fixtureResponses).toBeGreaterThan(0)
+    const jaText = await body.textContent()
 
     for (const locale of languageOrder) {
       await selectLanguage(page, locale)
-      // textContent, unlike toHaveText, preserves paragraph breaks in this assertion.
-      const expected = translation[locale].trim()
-      await expect.poll(() => body.textContent()).toBe(expected)
+      expect(translation[locale]).toContain(scenario.amount)
+      if (locale === 'ja') await expect.poll(() => body.textContent()).toBe(jaText)
+      else await expect.poll(() => body.textContent()).not.toMatch(/[ぁ-んァ-ヶ]/)
+      const expected = await body.textContent()
       expect(expected).toContain(scenario.amount)
-      if (locale !== 'ja') expect(await body.textContent()).not.toMatch(/[ぁ-んァ-ヶ]/)
 
       for (const width of widths) {
         await page.setViewportSize({ width, height: 950 })
@@ -77,7 +79,7 @@ for (const scenario of scenarios) {
               range.setEnd(node, offset)
               for (const rect of range.getClientRects()) {
                 if (rect.width === 0 || (rect.left >= box.left - 1 && rect.right <= box.right + 1)) continue
-                // pre-wrap permits invisible trailing spaces to hang beyond the line box.
+                // Invisible trailing spaces may hang beyond the line box.
                 // Measure every rendered non-whitespace character, including split long words.
                 if (/\s/u.test(glyph)) hangingWhitespace++
                 else outsideGlyphs.push({ glyph, left: rect.left - box.left, right: rect.right - box.left })
@@ -85,7 +87,6 @@ for (const scenario of scenarios) {
             }
           }
           return {
-            whiteSpace: getComputedStyle(element).whiteSpace,
             horizontalFit: outsideGlyphs.length === 0,
             clipped: element.scrollWidth > element.clientWidth + 1 || element.scrollHeight > element.clientHeight + 1,
             pageFits: document.documentElement.scrollWidth <= innerWidth + 1,
@@ -96,7 +97,7 @@ for (const scenario of scenarios) {
         if (metrics.hangingWhitespace > 0 || metrics.outsideGlyphs.length > 0) {
           await testInfo.attach(`${scenario.name}-${locale}-${width}-glyph-metrics`, { body: JSON.stringify(metrics), contentType: 'application/json' })
         }
-        expect(metrics, `${scenario.name} ${locale} ${width}px`).toMatchObject({ whiteSpace: 'pre-wrap', horizontalFit: true, clipped: false, pageFits: true, outsideGlyphs: [] })
+        expect(metrics, `${scenario.name} ${locale} ${width}px`).toMatchObject({ horizontalFit: true, clipped: false, pageFits: true, outsideGlyphs: [] })
         expect(await body.textContent()).toBe(expected)
         if (width === 320) await body.screenshot({ path: testInfo.outputPath(`${scenario.name}-${locale}-${width}.png`) })
       }

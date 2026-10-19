@@ -34,7 +34,7 @@ describe.skipIf(!databaseUrl)("実DBで承認済み店舗一覧と稼働開始�
       const rate = await db.rateOption.create({ data: { roomId: room.id, label: "1/2", amountMinor: 200, currencyCode: "JPY" } })
       tableIds.push((await db.pokerTable.create({ data: { roomId: room.id, name: key, seatCount: 9, rateOptionId: rate.id } })).id)
     }
-    promotionId = (await db.contentItem.create({ data: { title: key, targetAllRooms: true } })).id
+    promotionId = (await db.contentItem.create({ data: { title: key, status: "active", targetAllRooms: true } })).id
   })
 
   beforeEach(async () => {
@@ -46,7 +46,8 @@ describe.skipIf(!databaseUrl)("実DBで承認済み店舗一覧と稼働開始�
     applicationId = (await db.promoApplication.create({ data: {
       playerId, promotionId, countryId: countryIds[0], adminStatus: "approved",
       passportImageKey: "fixture-only", flightTicketImageKey: "fixture-only",
-      visitStartDate: "2026-09-01", visitEndDate: "2026-09-30",
+      // 日付を固定すると期間切れで稼働開始の対象から外れるため、今日を含む期間にする
+      visitStartDate: new Date(Date.now() - 86400_000).toISOString().slice(0, 10), visitEndDate: new Date(Date.now() + 86400_000).toISOString().slice(0, 10),
     } })).id
   })
 

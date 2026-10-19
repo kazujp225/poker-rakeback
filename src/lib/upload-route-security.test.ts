@@ -31,6 +31,8 @@ vi.mock("@/lib/auth/require-role", () => ({
   },
   requireAdmin: requireAdminMock,
   requirePlayer: requirePlayerMock,
+  // 特典申込は管理者の代理申請も受けるため requireRole("player", "admin") を使う
+  requireRole: requirePlayerMock,
 }))
 // 利用規約への同意は本テストの対象外（同意済みの会員として扱う）
 vi.mock("@/lib/terms/consent", async (importOriginal) => ({
@@ -146,7 +148,7 @@ beforeEach(() => {
     callback({
       $queryRaw: vi.fn(async () => [{ id: "player-1" }]),
       kycVerification: { create: kycCreateMock, findFirst: kycFindFirstMock },
-      promoApplication: { create: promoCreateMock },
+      promoApplication: { create: promoCreateMock, updateMany: vi.fn().mockResolvedValue({ count: 0 }) },
       player: { update: playerUpdateMock, updateMany: playerUpdateManyMock },
       contentItem: {
         findUnique: vi.fn(async () => ({ targetAllRooms: false, targetRoomIds: [] })),

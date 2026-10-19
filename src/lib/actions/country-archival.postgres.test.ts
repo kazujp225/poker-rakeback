@@ -45,7 +45,7 @@ describe.skipIf(!databaseUrl)("実DBで国のアーカイブと新規操作・�
       const rate = await db.rateOption.create({ data: { roomId: room.id, label: "1/2", amountMinor: 200, currencyCode: "JPY" } })
       tableIds.push((await db.pokerTable.create({ data: { roomId: room.id, name: key, seatCount: 9, rateOptionId: rate.id } })).id)
     }
-    promotionId = (await db.contentItem.create({ data: { title: key, targetAllRooms: true } })).id
+    promotionId = (await db.contentItem.create({ data: { title: key, status: "active", targetAllRooms: true } })).id
   })
 
   beforeEach(async () => {
