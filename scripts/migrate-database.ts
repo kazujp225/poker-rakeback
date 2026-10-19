@@ -252,7 +252,14 @@ async function main() {
   console.log("Database migration history verified.");
 }
 
-main().catch(() => {
+// 接続文字列の user:password を伏せる（デプロイログに認証情報を残さない）。
+function redactCredentials(text: string): string {
+  return text.replace(/(\w+:\/\/)[^\s/@]+@/g, "$1***@");
+}
+
+main().catch((error: unknown) => {
   console.error("Database migration preflight or deploy failed.");
+  const detail = error instanceof Error ? error.message : String(error);
+  console.error(`Reason: ${redactCredentials(detail)}`);
   process.exitCode = 1;
 });
