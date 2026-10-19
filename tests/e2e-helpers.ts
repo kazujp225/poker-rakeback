@@ -67,6 +67,23 @@ export async function loginAsQaUser(page: Page, email: string): Promise<void> {
   await page.getByRole("button", { name: /^(ログイン|log in)$/i }).click()
 }
 
+/**
+ * ログインして到着画面まで待つ。Next.js の開発サーバーはメモリ使用量が上限の 80% を超えると
+ * 自分で再起動し、その間のログイン送信が失われてログイン画面に残ることがある。
+ * そのときだけ1回ログインし直す（ログイン画面に残ること自体を確かめるテストでは使わない）。
+ */
+export async function loginAsQaUserAndWait(page: Page, email: string, landing: string): Promise<void> {
+  for (let attempt = 1; ; attempt++) {
+    await loginAsQaUser(page, email)
+    try {
+      await page.waitForURL(landing)
+      return
+    } catch (error) {
+      if (attempt >= 2 || !new URL(page.url()).pathname.startsWith("/login")) throw error
+    }
+  }
+}
+
 export async function blockExternalBrowserRequests(page: Page): Promise<ExternalNetworkGuard> {
   const attemptedHosts: string[] = []
   const supabaseHosts: string[] = []
