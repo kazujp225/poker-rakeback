@@ -87,7 +87,7 @@ export default function ShopProductsPage() {
   const [deleteTarget, setDeleteTarget] = useState<StoreProduct | null>(null);
 
   const loadProducts = useCallback(async () => {
-    if (!owner) return;
+    if (!owner || currentOwner.current !== owner) return;
     const token = ++generation.current;
     setIsLoading(true);
     try {
@@ -108,6 +108,7 @@ export default function ShopProductsPage() {
   useEffect(() => {
     setFormOpen(false);
     setEditing(null);
+    setIsSaving(false);
     setStatusTarget(null);
     setDeleteTarget(null);
     setProducts([]);
@@ -171,7 +172,7 @@ export default function ShopProductsPage() {
   }
 
   async function saveProduct() {
-    if (readOnly) return;
+    if (readOnly || currentOwner.current !== owner) return;
     const pricePoints = Number(form.pricePoints);
     const sortOrder = Number(form.sortOrder);
     const stockQuantity =
@@ -213,6 +214,7 @@ export default function ShopProductsPage() {
         ? await updateStoreProduct(editing.id, input)
         : await createStoreProduct(input);
 
+      if (currentOwner.current !== owner) return;
       if (!result.success) {
         toast(result.error, "danger");
         return;
@@ -224,19 +226,21 @@ export default function ShopProductsPage() {
       setForm(EMPTY_FORM);
       await loadProducts();
     } catch (error) {
+      if (currentOwner.current !== owner) return;
       toast(error instanceof Error ? error.message : "商品の保存に失敗しました", "danger");
     } finally {
-      setIsSaving(false);
+      if (currentOwner.current === owner) setIsSaving(false);
     }
   }
 
   async function changeProductStatus() {
-    if (!statusTarget || readOnly) return;
+    if (!statusTarget || readOnly || currentOwner.current !== owner) return;
     const { product, nextStatus } = statusTarget;
     setStatusTarget(null);
 
     try {
       const result = await updateStoreProductStatus(product.id, nextStatus);
+      if (currentOwner.current !== owner) return;
       if (!result.success) {
         toast(result.error, "danger");
         return;
@@ -250,6 +254,7 @@ export default function ShopProductsPage() {
       );
       await loadProducts();
     } catch (error) {
+      if (currentOwner.current !== owner) return;
       toast(
         error instanceof Error ? error.message : "公開状態の変更に失敗しました",
         "danger",
@@ -258,12 +263,13 @@ export default function ShopProductsPage() {
   }
 
   async function removeProduct() {
-    if (!deleteTarget || readOnly) return;
+    if (!deleteTarget || readOnly || currentOwner.current !== owner) return;
     const product = deleteTarget;
     setDeleteTarget(null);
 
     try {
       const result = await deleteStoreProduct(product.id);
+      if (currentOwner.current !== owner) return;
       if (!result.success) {
         toast(result.error, "danger");
         return;
@@ -271,6 +277,7 @@ export default function ShopProductsPage() {
       toast(`${product.name} を削除しました`, "success");
       await loadProducts();
     } catch (error) {
+      if (currentOwner.current !== owner) return;
       toast(error instanceof Error ? error.message : "商品の削除に失敗しました", "danger");
     }
   }

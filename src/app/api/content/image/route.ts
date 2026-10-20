@@ -118,6 +118,9 @@ export async function GET(request: NextRequest) {
     }
     // Signing/storage errors can include a signed URL; never log that capability.
     console.error("[api/content/image] image delivery failed");
-    return NextResponse.json({ error: "画像が見つかりません" }, { status: 404 });
+    return NextResponse.json(
+      { error: "画像の取得に失敗しました" },
+      { status: 500, headers: { "Cache-Control": "private, no-store" } },
+    );
   }
 }
