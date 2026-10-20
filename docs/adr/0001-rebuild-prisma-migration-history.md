@@ -123,6 +123,12 @@ lock timeoutまたはstatement timeoutでpreDeployが失敗した場合は自動
 既存migration SQLの書換えや履歴行の直接変更は行わず、再実行可能性をcloneで証明したforward remediationを作成する。
 `migrate resolve --rolled-back`はtransaction rollbackとcatalog不変を確認できた場合だけ承認し、同じmaintenance window手順で再実行する。
 
+例外（自動retry）: `scripts/migrate-database.ts`の`RETRYABLE_MIGRATIONS`に登録したmigrationだけは、preDeployが自動で
+`migrate resolve --rolled-back`と再実行（最大3回）を行う。登録できるのは、SQL全体を1つの`BEGIN;`〜`COMMIT;`で包み
+（失敗時はPostgreSQLが全体をrollbackする）、未適用であることを確かめるcatalog照会を持つmigrationに限る。
+wrapperは実行時にもtransaction構造とcatalog照会（未適用=true）を確認し、どちらかを満たさなければ従来どおり止まる。
+初例は`20261020090000_promo_application_ended_status`（申込tableのlock待ちで失敗し、未解決行が以後のdeployを全て止めた）。
+
 ## 本番適用前の必須runbook
 
 2026-08-31に本番のmigration inventoryは取得済みだが、production cloneでの最終リハーサルは

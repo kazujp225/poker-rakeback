@@ -469,6 +469,22 @@ describe("I-05 bootstrap and deployment wiring", () => {
     expect(wrapper).toContain("requireAllApplied: true")
   })
 
+  test("deploy wrapperは全体を1 transactionで包み、未適用をcatalogで確かめた失敗だけを取り消して再実行する", () => {
+    const wrapper = readProjectFile("scripts/migrate-database.ts")
+
+    expect(wrapper).toContain("RETRYABLE_MIGRATIONS")
+    expect(wrapper).toContain("isFullyTransactional(sql)")
+    expect(wrapper).toContain("state.rows[0]?.notApplied !== true")
+    expect(wrapper).toContain('"--rolled-back"')
+    expect(wrapper).not.toContain('"--applied"')
+    expect(wrapper).toContain("MAX_DEPLOY_ATTEMPTS = 3")
+
+    const sql = migrationSql("20261020090000_promo_application_ended_status")
+    expect(wrapper).toContain('"20261020090000_promo_application_ended_status"')
+    expect(sql).toMatch(/^(?:--[^\n]*\n)*BEGIN;\nSET LOCAL lock_timeout = '5s';\nSET LOCAL statement_timeout = '30s';/)
+    expect(sql).toMatch(/COMMIT;\n$/)
+  })
+
   test("ADRはprovenance・production gate・不採用履歴を監査可能にする", () => {
     const adr = readProjectFile("docs/adr/0001-rebuild-prisma-migration-history.md")
 
