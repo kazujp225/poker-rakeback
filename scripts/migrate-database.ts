@@ -21,6 +21,26 @@ const prismaExecutable = join(
 
 config({ path: join(projectRoot, ".env"), quiet: true });
 
+/**
+ * 失敗しても何も残らない（全体を BEGIN; 〜 COMMIT; で包んだ）マイグレーションのうち、
+ * 未適用であることを catalog で確かめられるものだけを自動でやり直す。
+ * 値は「変更がまだ入っていない」ときに notApplied = true を返す確認クエリ。
+ * ADR 0001: `migrate resolve --rolled-back` は transaction rollback と catalog 不変を
+ * 確認できた場合だけ使う。ここに無いマイグレーションの失敗は従来どおり手動で扱う。
+ */
+const RETRYABLE_MIGRATIONS: Record<string, string> = {
+  // 申込テーブルのロック待ち（lock_timeout 5s）で失敗しうる。制約に 'ended' が無ければ未適用。
+  "20261020090000_promo_application_ended_status": `
+    SELECT NOT EXISTS (
+      SELECT 1 FROM pg_constraint
+      WHERE conrelid = 'public.promo_applications'::regclass
+        AND conname = 'promo_applications_admin_status_check'
+        AND pg_get_constraintdef(oid) LIKE '%''ended''%'
+    ) AS "notApplied"`,
+};
+const MAX_DEPLOY_ATTEMPTS = 3;
+const RETRY_DELAY_MS = 15_000;
+
 type MigrationRow = {
   migrationName: string;
   checksum: string;
@@ -220,6 +240,55 @@ async function assertDatabaseHistory(options: {
   }
 }
 
+function isFullyTransactional(sql: string): boolean {
+  const body = sql.replace(/--[^\n]*/g, "").trim();
+  return (
+    /^BEGIN;/i.test(body) &&
+    /COMMIT;$/i.test(body) &&
+    (body.match(/\bBEGIN;/gi) ?? []).length === 1 &&
+    (body.match(/\bCOMMIT;/gi) ?? []).length === 1
+  );
+}
+
+/**
+ * 失敗のまま残った自動復旧対象のマイグレーションを、未適用を確かめてから取り消し済みにする。
+ * 取り消した件数を返す。対象外の失敗はそのまま残し、assertDatabaseHistory が止める。
+ */
+async function recoverRetryableFailedMigrations(databaseUrl: string): Promise<number> {
+  const client = createDatabaseClient(databaseUrl);
+  const recovered: string[] = [];
+  try {
+    await client.connect();
+    await client.query("SET lock_timeout = '5s'");
+    await client.query("SET statement_timeout = '30s'");
+    const table = await client.query<{ migration_table: string | null }>(
+      `SELECT to_regclass('public."_prisma_migrations"')::text AS migration_table`,
+    );
+    if (!table.rows[0]?.migration_table) return 0;
+    const failed = await client.query<{ migrationName: string }>(`
+      SELECT DISTINCT migration_name AS "migrationName"
+      FROM public."_prisma_migrations"
+      WHERE finished_at IS NULL AND rolled_back_at IS NULL
+    `);
+    for (const { migrationName } of failed.rows) {
+      const check = RETRYABLE_MIGRATIONS[migrationName];
+      if (!check) continue;
+      const sql = readFileSync(join(migrationsPath, migrationName, "migration.sql"), "utf8");
+      if (!isFullyTransactional(sql)) continue;
+      const state = await client.query<{ notApplied: boolean }>(check);
+      if (state.rows[0]?.notApplied !== true) continue;
+      recovered.push(migrationName);
+    }
+  } finally {
+    await client.end().catch(() => undefined);
+  }
+  for (const migrationName of recovered) {
+    console.warn(`Failed migration was rolled back and is not applied; retrying: ${migrationName}`);
+    runPrisma(["migrate", "resolve", "--rolled-back", migrationName]);
+  }
+  return recovered.length;
+}
+
 function runPrisma(args: string[]) {
   const result = spawnSync(prismaExecutable, args, {
     cwd: projectRoot,
@@ -228,7 +297,7 @@ function runPrisma(args: string[]) {
   });
   if (result.error) throw result.error;
   if (result.status !== 0) {
-    throw new Error("Prisma migration deploy failed.");
+    throw new Error(`Prisma ${args.slice(0, 2).join(" ")} failed.`);
   }
 }
 
@@ -238,8 +307,23 @@ async function main() {
     throw new Error("Migration database URL is not configured.");
   }
 
+  // 前回のデプロイで失敗した自動復旧対象があれば、未適用を確かめて取り消してから始める。
+  await recoverRetryableFailedMigrations(databaseUrl);
   await assertDatabaseHistory({ databaseUrl, requireAllApplied: false });
-  runPrisma(["migrate", "deploy"]);
+  for (let attempt = 1; ; attempt++) {
+    try {
+      runPrisma(["migrate", "deploy"]);
+      break;
+    } catch (error) {
+      // ロック待ちなどの一時的な失敗だけをやり直す（自動復旧対象の失敗が残った場合のみ）。
+      if (attempt >= MAX_DEPLOY_ATTEMPTS || (await recoverRetryableFailedMigrations(databaseUrl)) === 0) {
+        throw error;
+      }
+      console.warn(`Retrying migration deploy (${attempt + 1}/${MAX_DEPLOY_ATTEMPTS}) in ${RETRY_DELAY_MS / 1000}s.`);
+      await new Promise((resolveDelay) => setTimeout(resolveDelay, RETRY_DELAY_MS * attempt));
+      await assertDatabaseHistory({ databaseUrl, requireAllApplied: false });
+    }
+  }
   runPrisma([
     "migrate",
     "diff",
