@@ -1,5 +1,7 @@
 "use client";
 
+import { publicImageUrl } from "@/lib/storage/public-image-url";
+
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSession } from "next-auth/react";
 import {
@@ -640,9 +642,10 @@ export default function PlayerPayPage() {
                       // 管理者が登録した商品写真（同一オリジンの /api/content/image）。
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
-                        src={product.imageUrl}
+                        src={publicImageUrl(product.imageUrl, 160)}
                         alt=""
                         loading="lazy"
+                        decoding="async"
                         className="h-16 w-16 shrink-0 rounded-[6px] object-cover"
                       />
                     )}

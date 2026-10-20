@@ -139,7 +139,7 @@ beforeEach(() => {
     signOut: vi.fn(),
   }
   getActiveSessionMock.mockResolvedValue(null)
-  // 30秒ポーリングは GET /api/player/active-session を使う。同じモックに委譲して既存シナリオを保つ。
+  // 初回と30秒ポーリングは GET /api/player/active-session を使う。同じモックに委譲して既存シナリオを保つ。
   if (typeof document === "undefined") vi.stubGlobal("document", { hidden: false })
   vi.stubGlobal("fetch", vi.fn(async () => {
     try {
@@ -251,6 +251,7 @@ describe("PlayerFrame client authorization boundary", () => {
     expect(tree.type).toBe(appFrameMock)
     expect(containsNode(tree, protectedChild)).toBe(true)
     expect(getActiveSessionMock).toHaveBeenCalledWith("player-1")
+    expect(fetch).toHaveBeenCalledWith("/api/player/active-session", { cache: "no-store" })
   })
 
   test("session loss denies immediately and a deferred session cannot resurrect nav state", async () => {

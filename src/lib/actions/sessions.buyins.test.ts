@@ -217,6 +217,105 @@ test("一覧には、承認待ちは承認で付与されるポイント、承�
     ["buyin-approved", 200],
     ["buyin-rejected", 0],
   ])
+  expect(dbMock.promoApplication.findMany).toHaveBeenCalledTimes(1)
+  expect(dbMock.sessionBuyin.findMany.mock.calls[0][0]).not.toHaveProperty("where")
+
+  dbMock.pointLedgerEntry.findMany.mockClear()
+  dbMock.promoApplication.findMany.mockClear()
+  dbMock.sessionBuyin.findMany.mockResolvedValue([
+    row("buyin-pending", "pending", "33000"),
+    row("buyin-no-rule", "pending", "55000"),
+  ])
+  const pending = await getAdminSessionBuyins({ pendingOnly: true })
+  expect(pending.map((item) => item.points)).toEqual([200, 0])
+  expect(dbMock.sessionBuyin.findMany).toHaveBeenLastCalledWith(expect.objectContaining({ where: { status: "pending" } }))
+  expect(dbMock.promoApplication.findMany).toHaveBeenCalledTimes(1)
+  expect(dbMock.pointLedgerEntry.findMany).not.toHaveBeenCalled()
+})
+
+test("別セッションの見込み照会は最大4並列、同一セッションは1照会で結果順とレート判定を維持する", async () => {
+  vi.resetAllMocks()
+  requireAdminMock.mockResolvedValue({ id: "admin-1", role: "admin" })
+  const rows = Array.from({ length: 9 }, (_, index) => ({
+    id: `buyin-${index}`, status: "pending", sessionId: `session-${index}`, playerId: `player-${index}`,
+    rateLabel: index % 2 === 0 ? "33000" : "55000", occurredAt: new Date("2026-09-30T02:10:00.000Z"),
+    rateAmountMinor: 33000, currencyCode: "TWD",
+    session: {
+      id: `session-${index}`, playerId: `player-${index}`, roomId: "room-1",
+      startedAt: new Date("2026-09-30T02:00:00.000Z"),
+      player: { screenName: `Player ${index}`, realNameAlpha: null, email: "player@example.com" },
+      room: { name: "Win Win Poker", countryId: "taiwan", country: { timezone: "Asia/Taipei" } },
+      _count: { buyins: 1 },
+    },
+  }))
+  rows.splice(1, 0, { ...rows[0], id: "same-session-different-rate", rateLabel: "55000" })
+  dbMock.sessionBuyin.findMany.mockResolvedValue(rows)
+  let active = 0
+  let peak = 0
+  const releases: Array<() => void> = []
+  dbMock.promoApplication.findMany.mockImplementation(async () => {
+    active += 1
+    peak = Math.max(active, peak)
+    await new Promise<void>(resolve => releases.push(resolve))
+    active -= 1
+    return [{
+      id: "application-1", countryId: "taiwan",
+      promotion: {
+        id: "promo-1", kind: "promo", title: "winwin", status: "active", targetAllRooms: false, targetRoomIds: ["room-1"],
+        pointCampaign: { status: "active", startDate: "2026-09-01", endDate: "2026-12-31",
+          rules: [{ id: "rule-33000", type: "per_buyin", targetRateLabels: ["33000"], params: { pointsPerBuyin: 200 } }] },
+      },
+    }]
+  })
+  const request = getAdminSessionBuyins({ pendingOnly: true })
+  await vi.waitFor(() => expect(releases).toHaveLength(4))
+  expect(peak).toBe(4)
+  // Let later requests finish first, then drain all remaining jobs.
+  for (let count = 0; count < 9; count += 1) {
+    await vi.waitFor(() => expect(releases.length).toBeGreaterThan(0))
+    releases.pop()!()
+    await Promise.resolve()
+  }
+  const result = await request
+  expect(result.map(({ id, points }) => [id, points])).toEqual(rows.map(row => [row.id, row.rateLabel === "33000" ? 200 : 0]))
+  expect(dbMock.promoApplication.findMany).toHaveBeenCalledTimes(9)
+  expect(peak).toBe(4)
+  expect(active).toBe(0)
+  expect(dbMock.pointLedgerEntry.findMany).not.toHaveBeenCalled()
+})
+
+test("見込み照会が失敗したセッションだけnullを返し、他の一覧やレートごとの判定を継続する", async () => {
+  vi.resetAllMocks()
+  requireAdminMock.mockResolvedValue({ id: "admin-1", role: "admin" })
+  const rows = ["failed", "valid", "invalid-rule"].map(id => ({
+    id, status: "pending", sessionId: id, playerId: id, rateLabel: "33000",
+    occurredAt: new Date("2026-09-30T02:10:00.000Z"), rateAmountMinor: 33000, currencyCode: "TWD",
+    session: {
+      id, playerId: id, roomId: "room-1", startedAt: new Date("2026-09-30T02:00:00.000Z"),
+      player: { screenName: id, realNameAlpha: null, email: "player@example.com" },
+      room: { name: "Win Win Poker", countryId: "taiwan", country: { timezone: "Asia/Taipei" } }, _count: { buyins: 1 },
+    },
+  }))
+  dbMock.sessionBuyin.findMany.mockResolvedValue(rows)
+  dbMock.promoApplication.findMany.mockImplementation(async ({ where }) => {
+    if (where.playerId === "failed") throw new Error("DB timeout")
+    return [{ id: "app", countryId: "taiwan", promotion: {
+      id: "promo", kind: "promo", title: "Winwin", status: "active", targetAllRooms: false, targetRoomIds: ["room-1"],
+      pointCampaign: { status: "active", startDate: "2026-09-01", endDate: "2026-12-31",
+        rules: [{ id: "rule", type: "per_buyin", targetRateLabels: ["33000"], params: { pointsPerBuyin: where.playerId === "invalid-rule" ? -1 : 200 } }] },
+    } }]
+  })
+  const result = await getAdminSessionBuyins({ pendingOnly: true })
+  expect(result.map(({ id, points }) => [id, points])).toEqual([["failed", null], ["valid", 200], ["invalid-rule", null]])
+  expect(dbMock.promoApplication.findMany).toHaveBeenCalledTimes(3)
+})
+
+test("見込みの並列照会も管理者認可より前には実行しない", async () => {
+  vi.resetAllMocks()
+  requireAdminMock.mockRejectedValue(new Error("forbidden"))
+  await expect(getAdminSessionBuyins({ pendingOnly: true })).rejects.toThrow("forbidden")
+  expect(dbMock.sessionBuyin.findMany).not.toHaveBeenCalled()
+  expect(dbMock.promoApplication.findMany).not.toHaveBeenCalled()
 })
 
 test.each([

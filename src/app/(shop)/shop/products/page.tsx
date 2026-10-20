@@ -1,6 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useSession } from "next-auth/react";
+import { publicImageUrl } from "@/lib/storage/public-image-url";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ConfirmModal, Modal } from "@/components/ui/modal";
@@ -64,6 +66,13 @@ function categoryTone(category: string): "info" | "success" | "neutral" {
 }
 
 export default function ShopProductsPage() {
+  const { data: session, status: authStatus } = useSession();
+  const owner = authStatus === "authenticated" && session?.user?.role === "shop_staff" ? `${session.user.id}:${session.user.scopeId}` : "";
+  const currentOwner = useRef(owner);
+  currentOwner.current = owner;
+  const generation = useRef(0);
+  const [loadedOwner, setLoadedOwner] = useState("");
+  const [loadError, setLoadError] = useState("");
   const [products, setProducts] = useState<StoreProduct[]>([]);
   const [filter, setFilter] = useState<StatusFilter>("all");
   const [isLoading, setIsLoading] = useState(true);
@@ -78,35 +87,54 @@ export default function ShopProductsPage() {
   const [deleteTarget, setDeleteTarget] = useState<StoreProduct | null>(null);
 
   const loadProducts = useCallback(async () => {
+    if (!owner || currentOwner.current !== owner) return;
+    const token = ++generation.current;
     setIsLoading(true);
     try {
-      setProducts(await getStoreProducts());
-    } catch (error) {
-      toast(error instanceof Error ? error.message : "商品の読み込みに失敗しました", "danger");
+      const next = await getStoreProducts();
+      if (currentOwner.current !== owner || generation.current !== token) return;
+      setProducts(next);
+      setLoadedOwner(owner);
+      setLoadError("");
+    } catch {
+      if (currentOwner.current === owner && generation.current === token) {
+        setLoadError("商品の読み込みに失敗しました。再取得してください。");
+      }
     } finally {
-      setIsLoading(false);
+      if (currentOwner.current === owner && generation.current === token) setIsLoading(false);
     }
-  }, []);
+  }, [owner]);
 
   useEffect(() => {
+    setFormOpen(false);
+    setEditing(null);
+    setIsSaving(false);
+    setStatusTarget(null);
+    setDeleteTarget(null);
+    setProducts([]);
+    setLoadedOwner("");
+    setLoadError("");
     void loadProducts();
+    return () => { generation.current += 1; };
   }, [loadProducts]);
+  const hasLoaded = Boolean(owner && loadedOwner === owner);
+  const readOnly = isSaving || isLoading || Boolean(loadError) || !hasLoaded;
 
   const counts = useMemo(
     () => ({
-      all: products.length,
-      active: products.filter((product) => product.status === "active").length,
-      archived: products.filter((product) => product.status === "archived").length,
+      all: hasLoaded ? products.length : 0,
+      active: (hasLoaded ? products : []).filter((product) => product.status === "active").length,
+      archived: (hasLoaded ? products : []).filter((product) => product.status === "archived").length,
     }),
-    [products],
+    [products, hasLoaded],
   );
 
   const visibleProducts = useMemo(
     () =>
-      products.filter((product) =>
+      (hasLoaded ? products : []).filter((product) =>
         filter === "all" ? true : product.status === filter,
       ),
-    [filter, products],
+    [filter, products, hasLoaded],
   );
 
   function openCreate() {
@@ -144,6 +172,7 @@ export default function ShopProductsPage() {
   }
 
   async function saveProduct() {
+    if (readOnly || currentOwner.current !== owner) return;
     const pricePoints = Number(form.pricePoints);
     const sortOrder = Number(form.sortOrder);
     const stockQuantity =
@@ -185,6 +214,7 @@ export default function ShopProductsPage() {
         ? await updateStoreProduct(editing.id, input)
         : await createStoreProduct(input);
 
+      if (currentOwner.current !== owner) return;
       if (!result.success) {
         toast(result.error, "danger");
         return;
@@ -196,19 +226,21 @@ export default function ShopProductsPage() {
       setForm(EMPTY_FORM);
       await loadProducts();
     } catch (error) {
+      if (currentOwner.current !== owner) return;
       toast(error instanceof Error ? error.message : "商品の保存に失敗しました", "danger");
     } finally {
-      setIsSaving(false);
+      if (currentOwner.current === owner) setIsSaving(false);
     }
   }
 
   async function changeProductStatus() {
-    if (!statusTarget) return;
+    if (!statusTarget || readOnly || currentOwner.current !== owner) return;
     const { product, nextStatus } = statusTarget;
     setStatusTarget(null);
 
     try {
       const result = await updateStoreProductStatus(product.id, nextStatus);
+      if (currentOwner.current !== owner) return;
       if (!result.success) {
         toast(result.error, "danger");
         return;
@@ -222,6 +254,7 @@ export default function ShopProductsPage() {
       );
       await loadProducts();
     } catch (error) {
+      if (currentOwner.current !== owner) return;
       toast(
         error instanceof Error ? error.message : "公開状態の変更に失敗しました",
         "danger",
@@ -230,12 +263,13 @@ export default function ShopProductsPage() {
   }
 
   async function removeProduct() {
-    if (!deleteTarget) return;
+    if (!deleteTarget || readOnly || currentOwner.current !== owner) return;
     const product = deleteTarget;
     setDeleteTarget(null);
 
     try {
       const result = await deleteStoreProduct(product.id);
+      if (currentOwner.current !== owner) return;
       if (!result.success) {
         toast(result.error, "danger");
         return;
@@ -243,6 +277,7 @@ export default function ShopProductsPage() {
       toast(`${product.name} を削除しました`, "success");
       await loadProducts();
     } catch (error) {
+      if (currentOwner.current !== owner) return;
       toast(error instanceof Error ? error.message : "商品の削除に失敗しました", "danger");
     }
   }
@@ -252,7 +287,7 @@ export default function ShopProductsPage() {
       <PageHeader
         title="商品管理"
         description="QR会計で販売する自店舗の商品・サービスを管理します"
-        actions={<Button onClick={openCreate}>＋ 商品を追加</Button>}
+        actions={<div className="flex gap-2"><Button variant="secondary" disabled={isLoading || isSaving || !owner} onClick={() => void loadProducts()}>{isLoading ? "更新中..." : "再取得"}</Button><Button disabled={readOnly} onClick={openCreate}>＋ 商品を追加</Button></div>}
       />
 
       <div
@@ -288,11 +323,13 @@ export default function ShopProductsPage() {
         })}
       </div>
 
-      {isLoading ? (
+      {loadError && <p role="alert" className="mb-4 text-[13px] text-[color:var(--danger-ink)]">{loadError}{hasLoaded ? " 最後に取得した商品を表示しています。" : ""}</p>}
+      <div aria-busy={isLoading}>
+      {!hasLoaded && isLoading ? (
         <Card className="border-[color:var(--line)] py-10 text-center">
           <p className="text-[13px] text-[color:var(--ink-3)]">商品を読み込んでいます...</p>
         </Card>
-      ) : visibleProducts.length === 0 ? (
+      ) : !hasLoaded ? null : visibleProducts.length === 0 ? (
         <Card className="border-[color:var(--line)] py-10 text-center">
           <p className="text-[15px] font-bold text-[color:var(--ink-1)]">
             {products.length === 0 ? "商品がまだありません" : "該当する商品はありません"}
@@ -385,6 +422,7 @@ export default function ShopProductsPage() {
                     type="button"
                     variant="ghost"
                     className="min-w-0 rounded-none border-r border-[color:var(--line)] px-2"
+                    disabled={readOnly}
                     onClick={() => openEdit(product)}
                   >
                     編集
@@ -393,6 +431,7 @@ export default function ShopProductsPage() {
                     type="button"
                     variant={active ? "ghost" : "secondary"}
                     className="min-w-0 rounded-none border-r border-[color:var(--line)] px-2"
+                    disabled={readOnly}
                     onClick={() =>
                       setStatusTarget({
                         product,
@@ -406,6 +445,7 @@ export default function ShopProductsPage() {
                     type="button"
                     variant="ghost"
                     className="min-w-0 rounded-none border-0 px-2 text-[color:var(--danger-ink)]"
+                    disabled={readOnly}
                     onClick={() => setDeleteTarget(product)}
                   >
                     削除
@@ -417,8 +457,10 @@ export default function ShopProductsPage() {
         </div>
       )}
 
+      </div>
+
       <Modal
-        open={formOpen}
+        open={hasLoaded && formOpen}
         onClose={closeForm}
         title={editing ? "商品を編集" : "商品を追加"}
         maxWidth="max-w-lg"
@@ -585,7 +627,7 @@ export default function ShopProductsPage() {
       </Modal>
 
       <ConfirmModal
-        open={statusTarget !== null}
+        open={hasLoaded && statusTarget !== null}
         onClose={() => setStatusTarget(null)}
         onConfirm={changeProductStatus}
         title={
@@ -607,7 +649,7 @@ export default function ShopProductsPage() {
       />
 
       <ConfirmModal
-        open={deleteTarget !== null}
+        open={hasLoaded && deleteTarget !== null}
         onClose={() => setDeleteTarget(null)}
         onConfirm={removeProduct}
         title="商品を削除しますか？"

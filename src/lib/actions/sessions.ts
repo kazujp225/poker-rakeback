@@ -2776,8 +2776,9 @@ async function buyinGrants(
     rateLabel: string | null
     session: Parameters<typeof eligibleSessionPromotions>[2]
   },
+  eligiblePromotions?: Awaited<ReturnType<typeof eligibleSessionPromotions>>,
 ) {
-  const promotions = await eligibleSessionPromotions(tx, buyin.playerId, buyin.session)
+  const promotions = eligiblePromotions ?? await eligibleSessionPromotions(tx, buyin.playerId, buyin.session)
   const grants: { application: { id: string }; promotion: { id: string; title: string }; rule: { id: string }; points: number }[] = []
   for (const { application, promotion, campaign } of promotions) {
     const rule = selectRateScopedRule(
@@ -2908,9 +2909,10 @@ export async function reviewSessionBuyin(input: {
   }
 }
 
-export async function getAdminSessionBuyins() {
+export async function getAdminSessionBuyins(options?: { pendingOnly?: boolean }) {
   await requireAdmin()
   const rows = await db.sessionBuyin.findMany({
+    ...(options?.pendingOnly === true ? { where: { status: "pending" } } : {}),
     include: {
       session: {
         include: {
@@ -2927,15 +2929,39 @@ export async function getAdminSessionBuyins() {
   // 承認待ちは「承認すると付与されるポイント」、承認済みは実際に付与したポイントを出す。
   // 承認待ちの見込みは承認処理と同じ判定で、対象の特典申込やレートの設定が無ければ 0。
   const expected = new Map<string, number | null>()
+  // Eligibility is shared by a session, while its buyins can use different rates.
+  const pendingBySession = new Map<string, typeof rows>()
   for (const row of rows) {
     if (row.status !== "pending") continue
-    try {
-      const grants = await buyinGrants(db as unknown as Prisma.TransactionClient, row)
-      expected.set(row.id, grants.reduce((sum, grant) => sum + grant.points, 0))
-    } catch {
-      expected.set(row.id, null)
-    }
+    const group = pendingBySession.get(row.sessionId)
+    if (group) group.push(row)
+    else pendingBySession.set(row.sessionId, [row])
   }
+  const pendingSessions = [...pendingBySession.values()]
+  let nextSession = 0
+  // Read-only previews must not issue one sequential round trip per session, or
+  // flood the pool with up to 1,000 simultaneous queries. Keep at most four in flight.
+  await Promise.all(Array.from({ length: Math.min(4, pendingSessions.length) }, async () => {
+    while (nextSession < pendingSessions.length) {
+      const sessionRows = pendingSessions[nextSession++]
+      let promotions: Awaited<ReturnType<typeof eligibleSessionPromotions>>
+      try {
+        const first = sessionRows[0]
+        promotions = await eligibleSessionPromotions(db as unknown as Prisma.TransactionClient, first.playerId, first.session)
+      } catch {
+        for (const row of sessionRows) expected.set(row.id, null)
+        continue
+      }
+      for (const row of sessionRows) {
+        try {
+          const grants = await buyinGrants(db as unknown as Prisma.TransactionClient, row, promotions)
+          expected.set(row.id, grants.reduce((sum, grant) => sum + grant.points, 0))
+        } catch {
+          expected.set(row.id, null)
+        }
+      }
+    }
+  }))
   const approvedSessionIds = [...new Set(rows.filter((row) => row.status === "approved").map((row) => row.sessionId))]
   const granted = new Map<string, number>()
   if (approvedSessionIds.length > 0) {

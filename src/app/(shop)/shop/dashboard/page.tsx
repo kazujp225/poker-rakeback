@@ -146,6 +146,8 @@ export default function ShopDashboardPage() {
   const [addSeatOpen, setAddSeatOpen] = useState(false);
   const [removeSeatOpen, setRemoveSeatOpen] = useState(false);
   const [now, setNow] = useState(Date.now());
+  const [tablesOwner, setTablesOwner] = useState("");
+  const [floorFailure, setFloorFailure] = useState<{ owner: string; message: string } | null>(null);
   const [isPending, startTransition] = useTransition();
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
   // 座席表の世代。操作・再取得のたびに進め、開始後に世代が進んだポーリング結果は捨てる。
@@ -153,6 +155,10 @@ export default function ShopDashboardPage() {
   const actionPendingRef = useRef(false);
 
   const roomId = sessionData?.user?.scopeId ?? "";
+  const floorOwner = status === "authenticated" && sessionData?.user?.role === "shop_staff"
+    ? `${sessionData.user.id}:${roomId}` : "";
+  const currentFloorOwner = useRef(floorOwner);
+  currentFloorOwner.current = floorOwner;
 
   // 1秒ごとに「現在時刻」を更新して稼働時間をリアルタイム計算
   useEffect(() => {
@@ -163,18 +169,25 @@ export default function ShopDashboardPage() {
   // selectedTableId を依存に持つとテーブルを選び直すたびにポーリングタイマーが
   // 再生成され、自動更新が実質起きなくなる。初期選択は別 effect に切り出す。
   const fetchFloor = useCallback(async (): Promise<boolean> => {
-    if (!roomId) return false;
-    floorGenerationRef.current += 1;
+    if (!roomId || !floorOwner || currentFloorOwner.current !== floorOwner) return false;
+    const generation = ++floorGenerationRef.current;
+    const isCurrent = () => currentFloorOwner.current === floorOwner && generation === floorGenerationRef.current;
     try {
-      const data = await getRoomFloorStatus(roomId);
+      const response = await fetch("/api/shop/floor-status", { cache: "no-store" });
+      if (!response.ok) throw new Error("座席状況を取得できませんでした");
+      const { tables: data } = await response.json() as { tables: Awaited<ReturnType<typeof getRoomFloorStatus>> };
+      if (!isCurrent()) return false;
       setTables(data);
+      setTablesOwner(floorOwner);
+      setFloorFailure(null);
       return true;
     } catch {
+      if (isCurrent()) setFloorFailure({ owner: floorOwner, message: "座席状況を取得できませんでした。再取得してください。" });
       return false;
     } finally {
-      setLoading(false);
+      if (isCurrent()) setLoading(false);
     }
-  }, [roomId]);
+  }, [roomId, floorOwner]);
 
   useEffect(() => {
     if (!selectedTableId && tables.length > 0) setSelectedTableId(tables[0].id);
@@ -192,33 +205,31 @@ export default function ShopDashboardPage() {
 
   // 初回フェッチ
   useEffect(() => {
-    if (status === "loading") return;
-    fetchFloor();
-  }, [status, roomId]);
+    setTables([]);
+    setTablesOwner("");
+    setFloorFailure(null);
+    setSelectedTableId("");
+    setPicked(null);
+    setTransferOpen(false);
+    setEndOpen(false);
+    setAddSeatOpen(false);
+    setRemoveSeatOpen(false);
+    setLoading(Boolean(floorOwner));
+    if (floorOwner) void fetchFloor();
+    return () => { floorGenerationRef.current += 1; };
+  }, [floorOwner, fetchFloor]);
 
   // 30秒ポーリング。Server Action はクライアントで直列実行され、実行中のポーリングが
-  // 操作ボタンの送信を待たせるため、ポーリングだけは GET API で取得する。非表示タブでは止める。
+  // 操作ボタンの送信を待たせるため、取得は共通の GET 経路を使う。非表示タブでは止める。
   useEffect(() => {
-    if (!roomId) return;
+    if (!roomId || !floorOwner) return;
     const poll = async () => {
       if (document.hidden || actionPendingRef.current) return;
-      const generation = floorGenerationRef.current;
-      try {
-        const response = await fetch("/api/shop/floor-status", { cache: "no-store" });
-        if (!response.ok) return;
-        const body = (await response.json()) as {
-          tables: Awaited<ReturnType<typeof getRoomFloorStatus>>;
-        };
-        // 取得中に操作や再取得が走った場合、この応答は操作前の状態かもしれないので捨てる。
-        if (generation !== floorGenerationRef.current) return;
-        setTables(body.tables);
-      } catch {
-        // 取得失敗時は現在の表示を維持し、次回のポーリングで再取得する。
-      }
+      await fetchFloor();
     };
     pollRef.current = setInterval(poll, 30000);
     return () => { if (pollRef.current) clearInterval(pollRef.current); };
-  }, [roomId]);
+  }, [roomId, floorOwner, fetchFloor]);
 
   // ─── 操作ハンドラ ──────────────────────────────────────────────────────────
 
@@ -298,7 +309,8 @@ export default function ShopDashboardPage() {
 
   // ─── ログイン確認 ──────────────────────────────────────────────────────────
 
-  if (status === "loading" || loading) {
+  const currentFailure = floorFailure?.owner === floorOwner ? floorFailure.message : "";
+  if (status === "loading" || loading || (floorOwner && tablesOwner !== floorOwner && !currentFailure)) {
     return (
       <PageContainer>
         <p className="text-[13px] text-[color:var(--ink-4)] py-8 text-center">{t("loading")}</p>
@@ -314,6 +326,11 @@ export default function ShopDashboardPage() {
         </p>
       </PageContainer>
     );
+  }
+
+  if (tablesOwner !== floorOwner) {
+    return <PageContainer><p role="alert" className="mb-4 text-[13px]">{currentFailure}</p>
+      <Button type="button" onClick={() => void fetchFloor()}>再取得</Button></PageContainer>;
   }
 
   // ─── pickedSession を安全に束ねる ──────────────────────────────────────────

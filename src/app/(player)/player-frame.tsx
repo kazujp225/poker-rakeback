@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { INK, PINK, BORDER, DARK, ACCENT } from "@/lib/theme";
 import { AppFrame, UnauthenticatedMessage } from "@/components/app-frame";
 import { useI18n } from "@/lib/i18n";
-import { getActiveSession } from "@/lib/actions/sessions";
+import type { getActiveSession } from "@/lib/actions/sessions";
 
 type ActiveSession = Awaited<ReturnType<typeof getActiveSession>>;
 
@@ -62,7 +62,7 @@ export function PlayerFrame({ children }: { children: React.ReactNode }) {
     setMounted(true);
   }, []);
 
-  const loadActiveSession = useCallback(async (viaPoll = false) => {
+  const loadActiveSession = useCallback(async () => {
     if (!activeOwnerId) return;
     const ownerId = activeOwnerId;
     if (inFlightRequest.current?.ownerId === ownerId) return;
@@ -73,8 +73,8 @@ export function PlayerFrame({ children }: { children: React.ReactNode }) {
       ? { ...current, loading: true }
       : { ownerId, data: null, error: "", loading: true });
     try {
-      // ポーリングは GET で取り、Server Action の直列キューに入れない。
-      const data = viaPoll ? await fetchActiveSessionForPoll() : await getActiveSession(ownerId);
+      // 初回も更新も GET で取り、Server Action の直列キューに入れない。
+      const data = await fetchActiveSessionForPoll();
       if (inFlightRequest.current !== token || generation !== requestGeneration.current || currentOwner.current !== ownerId) return;
       setActiveSessionState({ ownerId, data, error: "", loading: false });
     } catch {
@@ -96,7 +96,7 @@ export function PlayerFrame({ children }: { children: React.ReactNode }) {
     }
     void loadActiveSession();
     const refreshTimer = window.setInterval(() => {
-      if (!document.hidden) void loadActiveSession(true);
+      if (!document.hidden) void loadActiveSession();
     }, 30_000);
     return () => {
       requestGeneration.current += 1;

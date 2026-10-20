@@ -16,7 +16,8 @@ import {
 } from "@/components/ui/input";
 import { toast } from "@/components/ui/toaster";
 import { ImagePicker, uploadImageFile } from "@/components/ui/image-picker";
-import { getRooms } from "@/lib/actions/master";
+import type { getRooms } from "@/lib/actions/master";
+import { fetchJson } from "@/lib/api/fetch-json";
 import {
   adminCreateStoreProducts,
   adminReorderStoreProducts,
@@ -25,9 +26,10 @@ import {
   adminSaveStoreProductGroup,
   adminUpdateStoreProductGroupStatus,
   adminUpdateStoreProductStatus,
-  getStoreProducts,
+  type getStoreProducts,
 } from "@/lib/actions/store-products";
 import { groupStoreProducts, storeNamesLabel, moveProductGroupIds, type StoreProductGroup } from "@/lib/store-products/group";
+import { publicImageUrl } from "@/lib/storage/public-image-url";
 
 type Product = Awaited<ReturnType<typeof getStoreProducts>>[number];
 type Room = Awaited<ReturnType<typeof getRooms>>[number];
@@ -101,25 +103,46 @@ export default function AdminStoreProductsPage() {
   const [statusTarget, setStatusTarget] = useState<{ group: ProductGroup; products: Product[]; nextStatus: ProductStatus } | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<{ group: ProductGroup; products: Product[] } | null>(null);
   const [expandedKey, setExpandedKey] = useState<string | null>(null);
+  const [hasLoaded, setHasLoaded] = useState(false);
+  const [loadError, setLoadError] = useState("");
+  const mounted = useRef(false);
+  const generation = useRef(0);
+  const reading = useRef(false);
+  const dataReady = useRef(false);
+  const mutating = useRef(false);
+  const readOnly = loading || !hasLoaded || Boolean(loadError) || isSaving || isReordering;
 
   const load = useCallback(async () => {
+    if (!mounted.current) return;
+    const token = ++generation.current;
+    reading.current = true;
+    dataReady.current = false;
+    setStatusTarget(null);
+    setDeleteTarget(null);
     setLoading(true);
     try {
-      const [productData, roomData] = await Promise.all([getStoreProducts(), getRooms()]);
-      setProducts(productData);
-      setRooms(roomData);
-    } catch (error) {
-      toast(
-        error instanceof Error ? error.message : "商品を読み込めませんでした",
-        "danger",
-      );
+      const data = await fetchJson<{ products: Product[]; rooms: Room[] }>("/api/admin/store-products", { cache: "no-store" });
+      if (!Array.isArray(data.products) || !Array.isArray(data.rooms)) throw new Error("invalid product response");
+      if (!mounted.current || token !== generation.current) return;
+      setProducts(data.products);
+      setRooms(data.rooms);
+      setHasLoaded(true);
+      dataReady.current = true;
+      setLoadError("");
+    } catch {
+      if (mounted.current && token === generation.current) setLoadError("商品を取得できませんでした。再取得してください。");
     } finally {
-      setLoading(false);
+      if (mounted.current && token === generation.current) {
+        reading.current = false;
+        setLoading(false);
+      }
     }
   }, []);
 
   useEffect(() => {
+    mounted.current = true;
     void load();
+    return () => { mounted.current = false; dataReady.current = false; generation.current += 1; };
   }, [load]);
 
   // 同じ内容で複数店舗に作った商品は、1つの商品としてまとめて表示する。
@@ -135,7 +158,7 @@ export default function AdminStoreProductsPage() {
   }, [products, rooms, roomFilter, countryFilter, search, statusFilter]);
 
   async function reorderGroup(group: ProductGroup, target: ProductGroup) {
-    if (reordering.current) return;
+    if (readOnly || !dataReady.current || reading.current || mutating.current || reordering.current) return;
     if (group.first.id === target.first.id) return;
     const allGroups = groupStoreProducts(products);
     const previousIds = allGroups.map((item) => item.first.id);
@@ -156,6 +179,7 @@ export default function AdminStoreProductsPage() {
   }
 
   function openCreate() {
+    if (readOnly || !dataReady.current || reading.current || mutating.current) return;
     setTargetCountryIds([]);
     setEditing(null);
     setForm({ ...EMPTY_FORM, sortOrder: String(Math.min(9999, Math.max(0, ...products.map((product) => product.sortOrder)) + 1)) });
@@ -172,6 +196,7 @@ export default function AdminStoreProductsPage() {
   }
 
   function openEdit(group: ProductGroup) {
+    if (readOnly || !dataReady.current || reading.current || mutating.current) return;
     setTargetCountryIds([]);
     const product = group.first;
     const groupRoomIds = group.products.map((item) => item.room.id);
@@ -207,6 +232,7 @@ export default function AdminStoreProductsPage() {
   }
 
   async function saveProduct() {
+    if (readOnly || !dataReady.current || reading.current || mutating.current || reordering.current) return;
     const pricePoints = Number(form.pricePoints);
     const sortOrder = Number(form.sortOrder);
     const stockQuantity = form.stockQuantity.trim() === "" ? null : Number(form.stockQuantity);
@@ -232,6 +258,7 @@ export default function AdminStoreProductsPage() {
       return;
     }
 
+    mutating.current = true;
     setIsSaving(true);
     try {
       const imageUrl = imageFile ? await uploadImageFile(imageFile) : form.imageUrl;
@@ -275,14 +302,17 @@ export default function AdminStoreProductsPage() {
     } catch (error) {
       toast(error instanceof Error ? error.message : "商品の保存に失敗しました", "danger");
     } finally {
+      mutating.current = false;
       setIsSaving(false);
     }
   }
 
   async function changeProductStatus() {
-    if (!statusTarget) return;
+    if (!statusTarget || readOnly || !dataReady.current || reading.current || mutating.current || reordering.current) return;
     const { group, products: targets, nextStatus } = statusTarget;
     setStatusTarget(null);
+    mutating.current = true;
+    setIsSaving(true);
     try {
       const result = targets.length === 1
         ? await adminUpdateStoreProductStatus(targets[0].id, nextStatus)
@@ -300,13 +330,18 @@ export default function AdminStoreProductsPage() {
       await load();
     } catch (error) {
       toast(error instanceof Error ? error.message : "公開状態の変更に失敗しました", "danger");
+    } finally {
+      mutating.current = false;
+      setIsSaving(false);
     }
   }
 
   async function removeProduct() {
-    if (!deleteTarget) return;
+    if (!deleteTarget || readOnly || !dataReady.current || reading.current || mutating.current || reordering.current) return;
     const { group, products: targets } = deleteTarget;
     setDeleteTarget(null);
+    mutating.current = true;
+    setIsSaving(true);
     try {
       const result = targets.length === 1
         ? await adminDeleteStoreProduct(targets[0].id)
@@ -325,6 +360,9 @@ export default function AdminStoreProductsPage() {
       await load();
     } catch (error) {
       toast(error instanceof Error ? error.message : "商品の削除に失敗しました", "danger");
+    } finally {
+      mutating.current = false;
+      setIsSaving(false);
     }
   }
 
@@ -339,10 +377,10 @@ export default function AdminStoreProductsPage() {
         description="商品、価格、公開状態をまとめて確認。対象の国・店舗へ一括で登録できます"
         actions={
           <div className="flex gap-2">
-            <Button variant="secondary" onClick={() => void load()} disabled={loading}>
-              更新
+            <Button variant="secondary" onClick={() => void load()} disabled={loading || isSaving || isReordering}>
+              {loading ? "更新中..." : "更新"}
             </Button>
-            <Button onClick={openCreate} disabled={loading || rooms.length === 0}>
+            <Button onClick={openCreate} disabled={readOnly || rooms.length === 0}>
               ＋ 商品を追加
             </Button>
           </div>
@@ -362,11 +400,16 @@ export default function AdminStoreProductsPage() {
         </div>
       </section>
 
-      {loading ? (
+      {loadError && <div role="alert" className="mb-4 rounded border border-[color:var(--danger-ink)] p-4 text-[13px]">
+        <p>{loadError}{hasLoaded ? " 最後に取得した商品を表示しています。再取得できるまで変更操作を停止しています。" : ""}</p>
+        <Button type="button" className="mt-3" disabled={loading || isSaving || isReordering} onClick={() => void load()}>再取得</Button>
+      </div>}
+      <div aria-busy={loading}>
+      {!hasLoaded && loading ? (
         <Card className="py-10 text-center text-[13px] text-[color:var(--ink-3)]">
           読み込み中...
         </Card>
-      ) : groups.length === 0 ? (
+      ) : !hasLoaded ? null : groups.length === 0 ? (
         <Card className="py-10 text-center text-[13px] text-[color:var(--ink-3)]">
           条件に一致する商品はありません
         </Card>
@@ -381,7 +424,7 @@ export default function AdminStoreProductsPage() {
             const expanded = expandedKey === group.key;
             return (
               <article key={group.key}
-                onDragOver={(event) => { if (draggedId && !isReordering) { event.preventDefault(); event.dataTransfer.dropEffect = "move"; setDropId(product.id); } }}
+                onDragOver={(event) => { if (draggedId && !readOnly) { event.preventDefault(); event.dataTransfer.dropEffect = "move"; setDropId(product.id); } }}
                 onDrop={(event) => {
                   event.preventDefault();
                   const source = groups.find((item) => item.first.id === draggedId);
@@ -390,13 +433,13 @@ export default function AdminStoreProductsPage() {
                 }}
                 className={`overflow-hidden rounded-xl border bg-[color:var(--surface-1)] transition-[border-color,opacity] ${dropId === product.id && draggedId !== product.id ? "border-[color:var(--accent)] ring-2 ring-[color:var(--accent)]" : "border-[color:var(--surface-5)]"} ${draggedId === product.id ? "opacity-50" : ""}`}>
                 <div className="flex flex-col gap-5 p-5 sm:flex-row sm:p-6">
-                  <button type="button" draggable={!isReordering && !loading} disabled={isReordering || loading}
+                  <button type="button" draggable={!readOnly} disabled={readOnly}
                     aria-label={`${product.name}をドラッグして並べ替え`} aria-describedby="product-sort-help"
                     title="ドラッグして並べ替え"
                     onDragStart={(event) => { setDraggedId(product.id); event.dataTransfer.effectAllowed = "move"; event.dataTransfer.setData("text/plain", product.id); const card = event.currentTarget.closest("article"); if (card) event.dataTransfer.setDragImage(card, 20, 20); }}
                     onDragEnd={() => { setDraggedId(null); setDropId(null); }}
                     className="flex h-11 w-11 shrink-0 cursor-grab items-center justify-center self-start rounded-lg border border-[color:var(--surface-5)] text-2xl text-[color:var(--ink-3)] active:cursor-grabbing focus-visible:outline focus-visible:outline-2 focus-visible:outline-[color:var(--accent)]">⠿</button>
-                  {product.imageUrl ? <img src={product.imageUrl} alt="" loading="lazy" className="h-36 w-full rounded-lg border border-[color:var(--surface-5)] object-contain sm:h-28 sm:w-40 sm:shrink-0 bg-[color:var(--surface-2)]" /> : <div aria-hidden="true" className="hidden h-28 w-40 shrink-0 items-center justify-center rounded-lg bg-[color:var(--surface-2)] text-sm text-[color:var(--ink-4)] sm:flex">商品画像なし</div>}
+                  {product.imageUrl ? <img src={publicImageUrl(product.imageUrl, 480)} alt="" loading="lazy" decoding="async" className="h-36 w-full rounded-lg border border-[color:var(--surface-5)] object-contain sm:h-28 sm:w-40 sm:shrink-0 bg-[color:var(--surface-2)]" /> : <div aria-hidden="true" className="hidden h-28 w-40 shrink-0 items-center justify-center rounded-lg bg-[color:var(--surface-2)] text-sm text-[color:var(--ink-4)] sm:flex">商品画像なし</div>}
                   <div className="min-w-0 flex-1">
                   <div className="mb-2 flex flex-wrap items-center gap-2">
                     <StatusTag tone={allActive ? "success" : noneActive ? "neutral" : "warning"}>
@@ -464,6 +507,7 @@ export default function AdminStoreProductsPage() {
                                 size="sm"
                                 variant="ghost"
                                 aria-label={`${item.room.name}の${itemActive ? "公開を停止" : "再公開"}`}
+                                disabled={readOnly}
                                 onClick={() => setStatusTarget({ group, products: [item], nextStatus: itemActive ? "archived" : "active" })}
                               >
                                 {itemActive ? "停止" : "再公開"}
@@ -474,6 +518,7 @@ export default function AdminStoreProductsPage() {
                                 variant="ghost"
                                 className="text-[color:var(--danger-ink)]"
                                 aria-label={`${item.room.name}の商品を削除`}
+                                disabled={readOnly}
                                 onClick={() => setDeleteTarget({ group, products: [item] })}
                               >
                                 削除
@@ -488,13 +533,14 @@ export default function AdminStoreProductsPage() {
                 </div>
                 <div className="flex flex-wrap justify-end gap-2 border-t border-[color:var(--surface-5)] bg-[color:var(--surface-2)] px-5 py-3">
                   <div className="mr-auto flex gap-1">
-                    <Button type="button" variant="secondary" size="sm" disabled={isReordering || loading || index === 0} aria-label={`${product.name}を上へ移動`} onClick={() => void moveGroup(group, -1)}>↑ 上へ</Button>
-                    <Button type="button" variant="secondary" size="sm" disabled={isReordering || loading || index === groups.length - 1} aria-label={`${product.name}を下へ移動`} onClick={() => void moveGroup(group, 1)}>↓ 下へ</Button>
+                    <Button type="button" variant="secondary" size="sm" disabled={readOnly || index === 0} aria-label={`${product.name}を上へ移動`} onClick={() => void moveGroup(group, -1)}>↑ 上へ</Button>
+                    <Button type="button" variant="secondary" size="sm" disabled={readOnly || index === groups.length - 1} aria-label={`${product.name}を下へ移動`} onClick={() => void moveGroup(group, 1)}>↓ 下へ</Button>
                   </div>
                   <Button
                     type="button"
                     variant="ghost"
                     className="min-w-[88px] px-4"
+                    disabled={readOnly}
                     onClick={() => openEdit(group)}
                   >
                     編集
@@ -502,6 +548,7 @@ export default function AdminStoreProductsPage() {
                   <Button
                     type="button"
                     variant={noneActive ? "secondary" : "ghost"}
+                    disabled={readOnly}
                     className="min-w-[88px] px-4"
                     onClick={() => setStatusTarget({ group, products: group.products, nextStatus: noneActive ? "active" : "archived" })}
                   >
@@ -511,6 +558,7 @@ export default function AdminStoreProductsPage() {
                     type="button"
                     variant="ghost"
                     className="px-3 text-[color:var(--danger-ink)]"
+                    disabled={readOnly}
                     onClick={() => setDeleteTarget({ group, products: group.products })}
                   >
                     削除
@@ -521,6 +569,7 @@ export default function AdminStoreProductsPage() {
           })}
         </div>
       )}
+      </div>
 
       <Modal
         open={formOpen}
@@ -532,12 +581,13 @@ export default function AdminStoreProductsPage() {
             <Button variant="ghost" onClick={closeForm} disabled={isSaving}>
               キャンセル
             </Button>
-            <Button onClick={saveProduct} disabled={isSaving}>
+            <Button onClick={saveProduct} disabled={readOnly}>
               {isSaving ? "保存中..." : editing ? "保存" : "追加"}
             </Button>
           </>
         }
       >
+        <fieldset disabled={readOnly}>
         <div className="grid gap-x-6 md:grid-cols-2">
         <FormRow className="md:col-span-2 rounded-lg border border-[color:var(--surface-5)] bg-[color:var(--surface-2)] p-4">
           <FieldLabel required>{editing ? "対象の範囲" : "追加する範囲"}</FieldLabel>
@@ -724,10 +774,11 @@ export default function AdminStoreProductsPage() {
           <FieldHelp>公開中の商品だけがQR会計の商品一覧に表示されます</FieldHelp>
         </FormRow>
         </div>
+        </fieldset>
       </Modal>
 
       <ConfirmModal
-        open={statusTarget !== null}
+        open={statusTarget !== null && !readOnly}
         onClose={() => setStatusTarget(null)}
         onConfirm={changeProductStatus}
         title={statusTarget?.nextStatus === "active" ? "商品を再公開しますか？" : "商品の公開を停止しますか？"}
@@ -743,7 +794,7 @@ export default function AdminStoreProductsPage() {
       />
 
       <ConfirmModal
-        open={deleteTarget !== null}
+        open={deleteTarget !== null && !readOnly}
         onClose={() => setDeleteTarget(null)}
         onConfirm={removeProduct}
         title="商品を削除しますか？"

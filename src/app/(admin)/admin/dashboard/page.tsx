@@ -39,6 +39,8 @@ import {
   approveAndRefreshDashboard,
   createDashboardLoaderController,
   fetchDashboardPlayers,
+  fetchDashboardPlayerSummary,
+  type DashboardPlayerSummary,
   fetchDashboardPromos,
   loadDashboardData,
   summarizePendingPromotions,
@@ -119,7 +121,7 @@ type ActiveSessionRow = Awaited<ReturnType<typeof getAdminActiveSessions>>[numbe
 type PurchaseRow = Awaited<ReturnType<typeof getAdminTodayPurchases>>[number];
 type SessionCorrectionRow = AdminSessionCorrectionRequest;
 type DashboardSources = DashboardSourceValues<{
-  players: PlayerRow[];
+  players: { total: number; players: DashboardPlayerSummary[] };
   promos: { records: PromoRow[]; promotions: PromotionContentRow[] };
   points: { entries: AdminPointEntry[]; buyins: AdminSessionBuyin[]; summary: AdminPointSummary };
   purchases: PurchaseRow[];
@@ -152,7 +154,7 @@ const DETAIL_TITLES: Record<DetailKey, string> = {
 };
 
 const EMPTY_DASHBOARD_VALUES: DashboardSources = {
-  players: [],
+  players: { total: 0, players: [] },
   promos: { records: [], promotions: [] },
   points: {
     entries: [],
@@ -323,7 +325,10 @@ function unwrapSource<T>(result: { ok: true; value: T } | { ok: false }): T {
 }
 
 export default function AdminDashboardPage() {
-  const [dbPlayers, setDbPlayers] = useState<PlayerRow[]>([]);
+  const [dbPlayers, setDbPlayers] = useState<DashboardPlayerSummary[]>([]);
+  const [playerTotal, setPlayerTotal] = useState(0);
+  const [playerDetails, setPlayerDetails] = useState<{ rows: PlayerRow[]; loading: boolean; error: boolean }>({ rows: [], loading: false, error: false });
+  const [playerDetailsAttempt, setPlayerDetailsAttempt] = useState(0);
   const [promos, setPromos] = useState<PromoRow[]>([]);
   const [promotionContents, setPromotionContents] = useState<PromotionContentRow[]>([]);
   const [pendingPoints, setPendingPoints] = useState<AdminPointEntry[]>([]);
@@ -364,8 +369,8 @@ export default function AdminDashboardPage() {
         const bundle = getAdminDashboardBundle();
         return loadDashboardData(
           {
-            players: () => fetchDashboardPlayers<PlayerRow>(),
-            promos: () => fetchDashboardPromos<PromoRow, PromotionContentRow>(),
+            players: () => fetchDashboardPlayerSummary(),
+            promos: () => fetchDashboardPromos<PromoRow, PromotionContentRow>(fetch, { documents: "deferred" }),
             points: async () => unwrapSource((await bundle).points),
             purchases: async () => unwrapSource((await bundle).purchases),
             sessions: async () => unwrapSource((await bundle).sessions),
@@ -380,7 +385,8 @@ export default function AdminDashboardPage() {
               [key]: value,
             } as DashboardSources;
             dashboardValuesRef.current = values;
-            setDbPlayers(values.players);
+            setDbPlayers(values.players.players);
+            setPlayerTotal(values.players.total);
             setPromos(values.promos.records);
             setPromotionContents(values.promos.promotions);
             setPendingPoints(values.points.entries);
@@ -397,7 +403,8 @@ export default function AdminDashboardPage() {
       },
       applyState: (next) => {
         dashboardValuesRef.current = next.values;
-        setDbPlayers(next.values.players);
+        setDbPlayers(next.values.players.players);
+        setPlayerTotal(next.values.players.total);
         setPromos(next.values.promos.records);
         setPromotionContents(next.values.promos.promotions);
         setPendingPoints(next.values.points.entries);
@@ -424,6 +431,18 @@ export default function AdminDashboardPage() {
       mountedRef.current = false;
     };
   }, [loadDashboard]);
+
+  useEffect(() => {
+    if (detailKey !== "players") return;
+    let cancelled = false;
+    setPlayerDetails({ rows: [], loading: true, error: false });
+    void fetchDashboardPlayers<PlayerRow>().then(rows => {
+      if (!cancelled) setPlayerDetails({ rows: rows.filter(player => player.status !== "deleted"), loading: false, error: false });
+    }).catch(() => {
+      if (!cancelled) setPlayerDetails({ rows: [], loading: false, error: true });
+    });
+    return () => { cancelled = true; };
+  }, [detailKey, playerDetailsAttempt]);
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 60_000);
@@ -537,12 +556,20 @@ export default function AdminDashboardPage() {
         title="ダッシュボード"
         description="全体サマリーと直近の動き"
         actions={
-          <Link
-            href="/admin/active-sessions"
-            className="inline-flex min-h-11 shrink-0 items-center justify-center whitespace-nowrap rounded-[2px] border border-[#dc1e32] bg-[#dc1e32] px-3 text-[13px] font-bold text-white transition-colors hover:opacity-90"
-          >
-            稼動の強制終了
-          </Link>
+          <>
+            <Button variant="secondary" onClick={() => void loadDashboard()} disabled={loading || isApproving}>
+              {loading ? "更新中..." : "更新"}
+            </Button>
+            <Link href="/guide" className="inline-flex min-h-11 items-center px-3 text-[13px] font-bold underline underline-offset-4">
+              操作ガイド
+            </Link>
+            <Link
+              href="/admin/active-sessions"
+              className="inline-flex min-h-11 shrink-0 items-center justify-center whitespace-nowrap rounded-[2px] border border-[color:var(--line-strong)] px-3 text-[13px] font-bold text-[color:var(--ink-1)] transition-colors hover:bg-[color:var(--surface-2)]"
+            >
+              稼働セッション
+            </Link>
+          </>
         }
       />
 
@@ -650,7 +677,7 @@ export default function AdminDashboardPage() {
           />
           <LiveMetric
             label="登録プレイヤー"
-            value={activePlayers.length}
+            value={playerTotal}
             suffix="人"
             pending={sourcePending("players")}
             unavailable={sourceFailed("players")}
@@ -662,8 +689,8 @@ export default function AdminDashboardPage() {
       <div data-dashboard-region="secondary-summaries">
 
       <SectionHeader
-        title="プロモごとの申込状況"
-        description="申込者・承認状況・現在利用中・利用予定をプロモ単位で確認できます"
+        title="特典ごとの申込状況"
+        description="人数を押すと参加者一覧が開きます。説明・掲載期間は各特典から確認できます"
       />
       {sourcePending("promos") ? (
         <div className="mb-8 rounded-[4px] border border-[color:var(--surface-5)] px-4 py-10 text-center text-[13px] text-[var(--admin-text-muted)]">
@@ -694,7 +721,7 @@ export default function AdminDashboardPage() {
         </div>
         <div
           data-ui="promotion-summary-surface"
-          className="mb-8 border border-[color:var(--line-strong)] bg-[color:var(--surface-1)] px-4"
+          className="mb-8 grid gap-3"
         >
           {promotionSummaries
             .filter((promotion) => promoStatusFilter === "all" || promotion.contentStatus === promoStatusFilter)
@@ -767,14 +794,18 @@ export default function AdminDashboardPage() {
           </Button>
         }
       >
-        {initialLoading ? (
+        {detailKey === "players" && playerDetails.loading ? (
+          <p role="status" className="py-10 text-center text-[var(--admin-text-muted)]">プレイヤーの詳細を取得中...</p>
+        ) : detailKey === "players" && playerDetails.error ? (
+          <div role="alert" className="py-6 text-center"><p>プレイヤーの詳細を取得できませんでした。</p><Button className="mt-3" onClick={() => setPlayerDetailsAttempt(value => value + 1)}>再取得</Button></div>
+        ) : initialLoading && detailKey !== "players" ? (
           <p className="py-10 text-center text-[var(--admin-text-muted)]">読み込み中...</p>
-        ) : detailKey && sourceFailed(DETAIL_SOURCE[detailKey]) ? (
+        ) : detailKey && detailKey !== "players" && sourceFailed(DETAIL_SOURCE[detailKey]) ? (
           <UnavailablePanel label={DETAIL_TITLES[detailKey]} />
         ) : detailKey ? (
           <DashboardDetail
             detailKey={detailKey}
-            players={activePlayers}
+            players={playerDetails.rows}
             promos={promos}
             runningSessions={runningSessions}
             todayPendingEntries={todayPendingEntries}
@@ -964,7 +995,7 @@ function PromotionSummaryCard({
   return (
     <section
       data-testid="promotion-summary-card"
-      className="w-full border-b border-[color:var(--line-strong)] py-5 last:border-b-0"
+      className="w-full rounded-lg border border-[color:var(--line-strong)] bg-[color:var(--surface-1)] p-4 sm:p-5"
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
@@ -977,18 +1008,7 @@ function PromotionSummaryCard({
         </div>
         {promotionContentStatusTag(promotion.contentStatus)}
       </div>
-      {promotion.summary && (
-        <p className="mt-2 break-words text-[12px] leading-5 text-[color:var(--ink-3)]">
-          {promotion.summary}
-        </p>
-      )}
-      {(promotion.displayStart || promotion.displayEnd) && (
-        <p className="mt-2 text-[11px] tabular-nums text-[var(--admin-text-muted)]">
-          掲載期間：{promotion.displayStart ? formatJstDate(promotion.displayStart) : "-"}
-          〜{promotion.displayEnd ? formatJstDate(promotion.displayEnd) : "-"}
-        </p>
-      )}
-      <div className="mt-4 grid grid-cols-2 border-y border-[color:var(--line-strong)] sm:grid-cols-3">
+      <div className="mt-4 grid grid-cols-3 gap-1 rounded-md bg-[color:var(--surface-2)] p-1 xl:grid-cols-6">
         {metrics.map((metric) => (
           <button
             key={metric.label}
@@ -998,23 +1018,34 @@ function PromotionSummaryCard({
             aria-haspopup="dialog"
             aria-label={`${promotion.title}の${metric.label}${metric.value}人を表示`}
             onClick={() => onOpen(metric.filter)}
-            className="min-h-11 whitespace-normal border-b border-r border-[color:var(--line-strong)] px-3 py-2.5 text-left transition-colors hover:bg-[color:var(--surface-3)] focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[color:var(--accent)]"
+            className="min-h-11 rounded whitespace-normal px-2 py-2 text-left transition-colors hover:bg-[color:var(--surface-3)] focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[color:var(--accent)] sm:px-3"
           >
-            <div className="text-[10px] font-bold text-[var(--admin-text-muted)]">{metric.label}</div>
+            <div className="text-[12px] font-medium text-[var(--admin-text-muted)]">{metric.label}</div>
             <div className={`mt-0.5 text-[20px] font-bold tabular-nums ${metric.color}`}>
               {metric.value.toLocaleString()}
               <span className="ml-1 text-[10px] text-[var(--admin-text-muted)]">人</span>
             </div>
-            <div className="mt-1 text-[9px] font-bold text-[var(--admin-text-muted)]">一覧を見る →</div>
           </button>
         ))}
       </div>
-      <div className="mt-3 flex flex-wrap items-center gap-2">
+      {(promotion.summary || promotion.displayStart || promotion.displayEnd) && (
+        <details className="mt-3 text-[12px] leading-5 text-[var(--admin-text-muted)]">
+          <summary className="min-h-11 cursor-pointer py-3 font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-[color:var(--accent)]">特典の説明・掲載期間</summary>
+          {promotion.summary && <p className="break-words pb-2">{promotion.summary}</p>}
+          {(promotion.displayStart || promotion.displayEnd) && (
+            <p className="pb-2 tabular-nums">
+              掲載期間：{promotion.displayStart ? formatJstDate(promotion.displayStart) : "-"}
+              〜{promotion.displayEnd ? formatJstDate(promotion.displayEnd) : "-"}
+            </p>
+          )}
+        </details>
+      )}
+      <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
         <button
           type="button"
           aria-haspopup="dialog"
           onClick={() => onOpen("all")}
-          className="whitespace-nowrap text-[11px] font-bold text-[var(--admin-text-muted)] transition-colors hover:text-[color:var(--ink-1)]"
+          className="inline-flex min-h-11 items-center whitespace-nowrap text-[12px] font-bold text-[var(--admin-text-muted)] transition-colors hover:text-[color:var(--ink-1)]"
         >
           全参加者一覧を見る →
         </button>
@@ -1023,7 +1054,7 @@ function PromotionSummaryCard({
             <span className="text-[color:var(--surface-5)]">|</span>
             <Link
               href={`/admin/content/${promotion.promotionId}/report`}
-              className="whitespace-nowrap text-[11px] font-bold text-[color:var(--pink-ink)] transition-colors hover:text-[#ff3399]"
+              className="inline-flex min-h-11 items-center whitespace-nowrap text-[12px] font-bold text-[color:var(--pink-ink)] transition-colors hover:text-[#ff3399]"
             >
               稼働レポートを見る →
             </Link>
@@ -1259,6 +1290,7 @@ function DashboardDetail({
 
   if (detailKey === "players") {
     return (
+      <><p className="mb-3 text-[12px] text-[var(--admin-text-muted)]">直近50人までの詳細です。全プレイヤーは <Link href="/admin/players" className="font-bold underline">プレイヤー管理で検索</Link> できます。</p>
       <DataTable className="dashboard-player-table" paginated>
         <THead>
           <TR>
@@ -1307,7 +1339,7 @@ function DashboardDetail({
             );
           })}
         </TBody>
-      </DataTable>
+      </DataTable></>
     );
   }
 
