@@ -233,6 +233,20 @@ suite('実PostgreSQLで画像付き申請の保存結果を確認してから補
     })
   }
 
+  test('promo: 訪問期間が終わった承認済み申込があっても再申込でき、前回の申込は期間終了になる', async () => {
+    const yesterday = new Date(Date.now() - 86400_000).toISOString().slice(0, 10)
+    const previous = await db.promoApplication.create({ data: {
+      playerId, promotionId, countryId, adminStatus: 'approved',
+      passportImageKey: 'fixture-only', flightTicketImageKey: 'fixture-only',
+      visitStartDate: yesterday, visitEndDate: yesterday,
+    } })
+    const response = await request('promo')
+    expect(response.status).toBe(200)
+    const current = await db.promoApplication.findFirst({ where: { playerId, promotionId, adminStatus: 'pending' } })
+    expect(await response.json()).toEqual({ success: true, id: current!.id })
+    expect(await db.promoApplication.findUnique({ where: { id: previous.id } })).toMatchObject({ adminStatus: 'ended' })
+  })
+
   test('KYC: 保存直後に審査が完了して画像キーが消えても申請IDで保存成功を確認する', async () => {
     state.mode = 'reviewed'
     const response = await request('kyc')
