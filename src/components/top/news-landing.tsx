@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
+import { BrandLogo } from "@/components/brand-logo";
 import { SiteHeader } from "@/components/top/site-header";
 import { SiteFooter } from "@/components/top/site-footer";
 import { ArticleBrowser } from "@/components/top/article-browser";
@@ -66,6 +67,97 @@ const MYPAGE_FEATURES = [
   },
 ];
 
+// アイコンは文字色（currentColor）で塗る。
+const ICON_PROPS = { width: 24, height: 24, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": true } as const;
+
+const HERO_FEATURES = [
+  {
+    label: "特典申込",
+    icon: (
+      <svg {...ICON_PROPS}>
+        <rect x="3" y="8" width="18" height="4" rx="1" />
+        <path d="M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7" />
+        <path d="M7.5 8a2.5 2.5 0 0 1 0-5C10 3 12 8 12 8s2-5 4.5-5a2.5 2.5 0 0 1 0 5" />
+      </svg>
+    ),
+  },
+  {
+    label: "稼働記録",
+    icon: (
+      <svg {...ICON_PROPS}>
+        <path d="M6 20v-6M12 20V10M18 20V4" />
+      </svg>
+    ),
+  },
+  {
+    label: "ポイント確認",
+    icon: (
+      <svg {...ICON_PROPS}>
+        <ellipse cx="12" cy="6" rx="7" ry="3" />
+        <path d="M5 6v6c0 1.66 3.13 3 7 3s7-1.34 7-3V6M5 12v6c0 1.66 3.13 3 7 3s7-1.34 7-3v-6" />
+      </svg>
+    ),
+  },
+];
+
+// ファーストビュー右側のマイページ表示イメージ（実データではない）。
+function MyPagePreview() {
+  return (
+    <figure
+      className="relative mx-auto w-full max-w-[380px] rounded-[22px] border p-5 text-white shadow-2xl backdrop-blur-md sm:p-6"
+      style={{ borderColor: "rgba(255,255,255,0.18)", background: "rgba(20,20,22,0.62)" }}
+      aria-label="マイページの表示イメージ"
+    >
+      <div className="flex items-center justify-between">
+        <p className="text-[15px] font-black tracking-[0.12em]">MY PAGE</p>
+        <span className="flex h-10 w-10 items-center justify-center rounded-full bg-white/15" aria-hidden="true">
+          <svg {...ICON_PROPS} width={20} height={20}>
+            <circle cx="12" cy="8" r="4" />
+            <path d="M4 21a8 8 0 0 1 16 0" />
+          </svg>
+        </span>
+      </div>
+
+      <div className="mt-4 flex items-center gap-4 rounded-[14px] border px-4 py-4" style={{ borderColor: "rgba(255,255,255,0.14)", background: "rgba(255,255,255,0.05)" }}>
+        <BrandLogo size={64} />
+        <div className="min-w-0 flex-1">
+          <p className="text-[34px] font-black leading-none tabular-nums" style={{ color: YELLOW }}>
+            3,250<span className="ml-1 text-[18px]">pt</span>
+          </p>
+          <p className="mt-1.5 text-[13px] text-white/80">Banana Point</p>
+        </div>
+        <span className="text-white/60" aria-hidden="true">›</span>
+      </div>
+
+      <div className="mt-3 grid grid-cols-2 gap-3">
+        {[
+          { label: "今月の稼働", value: "12", unit: "時間", icon: <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></> },
+          { label: "申込中の特典", value: "2", unit: "件", icon: <><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" /><path d="M14 3v5h5M9 13h6M9 17h6" /></> },
+        ].map((tile) => (
+          <div key={tile.label} className="flex items-center gap-2.5 rounded-[14px] border px-3 py-3" style={{ borderColor: "rgba(255,255,255,0.14)", background: "rgba(255,255,255,0.05)" }}>
+            <svg {...ICON_PROPS} width={26} height={26} className="shrink-0 text-white/85">{tile.icon}</svg>
+            <div className="min-w-0">
+              <p className="text-[11px] text-white/75">{tile.label}</p>
+              <p className="text-[22px] font-black leading-tight tabular-nums">
+                {tile.value}<span className="ml-0.5 text-[13px]">{tile.unit}</span>
+              </p>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <Link
+        href="/login"
+        className="mt-3 flex min-h-11 items-center justify-center rounded-[12px] border text-[14px] font-black"
+        style={{ borderColor: "rgba(255,255,255,0.18)", color: YELLOW }}
+      >
+        詳細を見る <span className="ml-2" aria-hidden="true">›</span>
+      </Link>
+      <figcaption className="mt-2 text-center text-[10px] text-white/55">※ 画面は表示イメージです</figcaption>
+    </figure>
+  );
+}
+
 const FAQ = [
   {
     q: "Poker Bananaとは何ですか？",
@@ -117,7 +209,8 @@ export function NewsLanding({
       <main>
 
       {/* ─── 2. ファーストビュー ─── */}
-      <section className="relative overflow-hidden">
+      {/* 左にキャッチコピーと導線、右にマイページの表示イメージ。背景写真の上でも読めるよう常に濃色にする。 */}
+      <section className="relative overflow-hidden bg-black">
         <div className="absolute inset-0">
           <Image
             src="/images/poker_hero_bg.png"
@@ -125,60 +218,69 @@ export function NewsLanding({
             fill
             priority
             sizes="100vw"
-            className="object-cover"
+            className="object-cover object-left"
             aria-hidden="true"
           />
-          {/* 文字を読みやすくするための黒い半透明グラデーション */}
-          <div className="absolute inset-0 bg-black/70" />
-          <div className="absolute inset-0 bg-gradient-to-t from-[color:var(--canvas)] via-transparent to-black/60" />
+          <div className="absolute inset-0 bg-gradient-to-r from-black/90 via-black/70 to-black/45" />
+          <div className="absolute inset-0 bg-gradient-to-b from-black/50 via-transparent to-black/40" />
+          {/* ページの地色へは下端の帯だけでなじませる（ライトテーマで文字の背後が明るくならないように） */}
+          <div className="absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-[color:var(--canvas)] to-transparent" />
         </div>
 
-        {/* 見出し・説明・ボタンは中央揃え（従来のトップページの見え方を踏襲）。
-            背景の高さと文字サイズはいずれも既定の1.3倍にしている。 */}
-        <div className="relative mx-auto max-w-[1400px] px-4 py-14 text-center sm:px-6 sm:py-[9.1rem]">
-          <p className="text-[12px] font-black tracking-[0.16em] sm:text-[17px] sm:tracking-[0.18em]" style={{ color: YELLOW }}>
-            POKER BANANA｜海外ポーカー最新情報
-          </p>
-          <h1 className="mx-auto mt-3 max-w-[1320px] text-[clamp(22px,7vw,30px)] font-black leading-[1.25] text-white sm:mt-5 sm:text-[74px] sm:leading-[1.2]">
-            海外ポーカーの&ldquo;今&rdquo;が、<br />ここにある。
-          </h1>
-          <p className="text-phrase mx-auto mt-4 max-w-4xl text-[14px] leading-7 text-white/85 sm:mt-6 sm:text-[24px] sm:leading-10">
-            アジアを中心とした海外ポーカーの最新ニュース、大会情報、現地ポーカールーム情報、日本人プレイヤーの活躍をお届けします。
-          </p>
+        <div className="relative mx-auto grid max-w-7xl items-center gap-10 px-4 pb-14 pt-12 sm:px-6 lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-12 lg:pb-24 lg:pt-20">
+          <div className="min-w-0">
+            <p className="text-[11px] font-black tracking-[0.16em] sm:text-[13px]" style={{ color: YELLOW }}>
+              POKER BANANA｜海外ポーカー会員サービス
+            </p>
+            {/* スマホは句読点で自然に折り返す。sm 以上は各行（最長16文字）が1行に収まる大きさにする（訳文は折り返す）。
+                lg の 476px は左右の余白・右カードの幅・間隔の合計。 */}
+            <h1 className="mt-4 text-[clamp(26px,7.4vw,34px)] font-black leading-[1.3] text-white sm:text-[calc((100vw_-_48px)/16.5)] lg:text-[min(48px,calc((100vw_-_476px)/16.5))]">
+              <span className="block">海外ポーカーを、もっとお得に。</span>
+              <span className="block">特典・稼働・ポイントをひとつに。</span>
+            </h1>
+            <p className="text-phrase mt-5 max-w-2xl text-[14px] leading-7 text-white/85 sm:text-[17px] sm:leading-8">
+              提携ポーカールームの会員限定特典に申し込み、稼働記録とBanana Pointをマイページで確認できます。
+            </p>
 
-          <div className="mt-7 flex flex-col items-center justify-center gap-3 sm:mt-10 sm:flex-row sm:gap-4">
+            <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:gap-4">
+              <Link
+                href="/login"
+                className="inline-flex min-h-[3.25rem] items-center justify-center rounded-full px-8 text-[15px] font-black text-black transition-transform hover:-translate-y-0.5 sm:min-w-[15rem] sm:text-[17px]"
+                style={{ background: YELLOW }}
+              >
+                マイページにログイン
+              </Link>
+              <Link
+                href="/signup"
+                className="inline-flex min-h-[3.25rem] items-center justify-center rounded-full border-2 px-8 text-[15px] font-black text-white transition-colors hover:bg-white/10 sm:min-w-[15rem] sm:text-[17px]"
+                style={{ borderColor: YELLOW, background: "rgba(0,0,0,0.35)" }}
+              >
+                無料で会員登録
+              </Link>
+            </div>
+
+            <ul className="mt-8 flex flex-wrap items-center gap-x-5 gap-y-3 text-[13px] font-bold text-white sm:text-[15px]" aria-label="マイページでできること">
+              {HERO_FEATURES.map((feature, index) => (
+                <li key={feature.label} className="flex items-center gap-2.5">
+                  {index > 0 && <span className="mr-2.5 hidden h-6 w-px bg-white/25 sm:block" aria-hidden="true" />}
+                  <span style={{ color: YELLOW }}>{feature.icon}</span>
+                  {feature.label}
+                </li>
+              ))}
+            </ul>
+
             <Link
               href="/news"
-              className="inline-flex min-h-[3rem] w-full items-center justify-center rounded-full px-7 text-[15px] font-black text-black transition-transform hover:-translate-y-0.5 sm:min-h-[3.9rem] sm:w-auto sm:px-9 sm:text-[22px]"
-              style={{ background: YELLOW }}
+              className="mt-7 inline-flex min-h-6 items-center gap-1.5 border-b text-[13px] font-black sm:text-[15px]"
+              style={{ color: YELLOW, borderColor: YELLOW }}
             >
-              最新ニュースを見る
-            </Link>
-            <Link
-              href="/events"
-              className="inline-flex min-h-[3rem] w-full items-center justify-center rounded-full border px-7 text-[15px] font-black text-white transition-colors hover:bg-[color:rgba(255,255,255,0.1)] sm:min-h-[3.9rem] sm:w-auto sm:px-9 sm:text-[22px]"
-              style={{ borderColor: "rgba(255,255,255,0.35)", background: "rgba(0,0,0,0.35)" }}
-            >
-              大会情報を見る
+              ニュース・大会情報を見る <span aria-hidden="true">→</span>
             </Link>
           </div>
 
+          <MyPagePreview />
         </div>
       </section>
-
-      {/* マイページ導線。ヒーローのグラデーション上ではなくページ地色の上に置く */}
-      <div className="px-4 pt-8 text-center sm:px-6 sm:pt-10">
-        <p className="mx-auto max-w-5xl text-[12px] leading-6 text-[color:var(--ink-3)] sm:text-[19px] sm:leading-9">
-          会員限定特典への申込み、稼働時間・ポイントの確認はマイページからご利用いただけます。
-        </p>
-        <Link
-          href="/login"
-          className="mt-1.5 inline-flex min-h-6 items-center text-[13px] font-black underline underline-offset-4 sm:text-[19px]"
-          style={{ color: "var(--accent-ink)" }}
-        >
-          マイページにログイン
-        </Link>
-      </div>
 
       {/* ─── 3. 注目ニュース ─── */}
       <section id="featured" className="scroll-mt-24 px-4 py-14 sm:px-6">

@@ -2414,6 +2414,18 @@ export const UI_TRANSLATION_OVERRIDES: readonly UiTranslationEntry[] = [
   entry("海外大会", "Overseas Tournaments", "海外赛事", "海外賽事", "해외 대회"),
   entry("日本人プレイヤー", "Japanese Players", "日本选手", "日本選手", "일본인 플레이어"),
   entry("マイページにログイン", "Log in to My Page", "登录我的页面", "登入我的頁面", "마이페이지 로그인"),
+  entry("POKER BANANA｜海外ポーカー会員サービス", "POKER BANANA | Overseas Poker Membership", "POKER BANANA｜海外扑克会员服务", "POKER BANANA｜海外撲克會員服務", "POKER BANANA | 해외 포커 회원 서비스"),
+  entry("海外ポーカーを、もっとお得に。", "Play overseas poker for less.", "让海外扑克更加划算。", "讓海外撲克更加划算。", "해외 포커를 더 알뜰하게."),
+  entry("特典・稼働・ポイントをひとつに。", "Benefits, play time and points in one place.", "优惠、游戏时间与积分，集于一处。", "優惠、遊戲時間與積分，集於一處。", "혜택·플레이 시간·포인트를 한 곳에서."),
+  entry("提携ポーカールームの会員限定特典に申し込み、稼働記録とBanana Pointをマイページで確認できます。", "Apply for member benefits at partner poker rooms, and check your play records and Banana Points on My Page.", "申请合作扑克室的会员限定优惠，并在我的页面查看游戏记录和 Banana Point。", "申請合作撲克室的會員限定優惠，並在我的頁面查看遊戲紀錄和 Banana Point。", "제휴 포커룸의 회원 전용 혜택을 신청하고, 플레이 기록과 Banana Point를 마이페이지에서 확인할 수 있습니다."),
+  entry("無料で会員登録", "Sign Up for Free", "免费注册会员", "免費註冊會員", "무료 회원가입"),
+  entry("無料会員登録", "Free Sign Up", "免费注册", "免費註冊", "무료 회원가입"),
+  entry("稼働記録", "Play Records", "游戏记录", "遊戲紀錄", "플레이 기록"),
+  entry("ポイント確認", "Check Points", "查看积分", "查看積分", "포인트 확인"),
+  entry("ニュース・大会情報を見る", "View News & Tournaments", "查看新闻与赛事信息", "查看新聞與賽事資訊", "뉴스·대회 정보 보기"),
+  entry("マイページの表示イメージ", "My Page preview", "我的页面示意图", "我的頁面示意圖", "마이페이지 화면 예시"),
+  entry("申込中の特典", "Applied Benefits", "申请中的优惠", "申請中的優惠", "신청 중인 혜택"),
+  entry("※ 画面は表示イメージです", "* Screen shown for illustration only", "※ 画面仅为示意", "※ 畫面僅為示意", "※ 화면은 예시 이미지입니다"),
   entry("お問い合わせ", "Contact", "联系我们", "聯絡我們", "문의하기"),
 
   // ── 2026-09 多言語監査で検出した未翻訳 UI 文字列 ─────────────────────────
