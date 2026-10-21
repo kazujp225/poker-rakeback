@@ -10,8 +10,8 @@ import { BrandLogo } from "@/components/brand-logo";
 import { useAuth } from "@/lib/hooks/use-auth";
 
 // 公開サイトの共通ヘッダー。
-// スマートフォンではロゴ・ログイン・新規登録だけを出し、
-// その他のメニューはメニューボタン内に収納する。
+// スマートフォンではロゴとメニューボタンだけを出し、
+// ログイン・会員登録とその他のメニューはメニューボタン内に収納する。
 
 const YELLOW = "var(--accent)";
 const BORDER = "rgba(var(--overlay-rgb),0.10)";
@@ -45,7 +45,7 @@ export function SiteHeader() {
         {/* ロゴ */}
         <Link href="/" className="flex shrink-0 items-center gap-2" aria-label="Poker Banana ホーム">
           <BrandLogo size={36} priority />
-          <span className="text-[15px] font-black tracking-[0.04em] text-[color:var(--ink)]">POKER BANANA</span>
+          <span className="text-[15px] font-black tracking-[0.04em] text-[color:var(--ink)]">POKER <span style={{ color: "var(--accent-ink)" }}>BANANA</span></span>
         </Link>
 
         {/* 翻訳後のラベルも収まる幅から中央メニューを表示する。 */}
@@ -91,18 +91,18 @@ export function SiteHeader() {
           ) : (
             <>
               <Link
-                href="/login"
-                className="hidden whitespace-nowrap rounded-full border px-4 py-2 text-[13px] font-bold text-[color:var(--ink)] transition-colors hover:bg-[color:rgba(var(--overlay-rgb),0.05)] sm:inline-flex"
-                style={{ borderColor: BORDER }}
+                href="/signup"
+                className="hidden whitespace-nowrap rounded-full border px-4 py-2 text-[13px] font-black text-[color:var(--ink)] transition-colors hover:bg-[color:rgba(var(--overlay-rgb),0.05)] sm:inline-flex"
+                style={{ borderColor: YELLOW }}
               >
-                ログイン
+                無料会員登録
               </Link>
               <Link
-                href="/signup"
+                href="/login"
                 className="hidden whitespace-nowrap rounded-full px-4 py-2 text-[13px] font-black text-black transition-transform hover:-translate-y-0.5 sm:inline-flex"
                 style={{ background: YELLOW }}
               >
-                新規登録
+                マイページにログイン
               </Link>
             </>
           )}
@@ -169,7 +169,7 @@ export function SiteHeader() {
                   className="block rounded-[6px] border px-3 py-3 text-center text-[14px] font-bold text-[color:var(--ink)]"
                   style={{ borderColor: BORDER }}
                 >
-                  ログイン
+                  マイページにログイン
                 </Link>
                 <Link
                   href="/signup"
@@ -177,7 +177,7 @@ export function SiteHeader() {
                   className="block rounded-[6px] px-3 py-3 text-center text-[14px] font-black text-black"
                   style={{ background: YELLOW }}
                 >
-                  新規登録
+                  無料会員登録
                 </Link>
               </>
             )}
