@@ -37,6 +37,9 @@ const RETRYABLE_MIGRATIONS: Record<string, string> = {
         AND conname = 'promo_applications_admin_status_check'
         AND pg_get_constraintdef(oid) LIKE '%''ended''%'
     ) AS "notApplied"`,
+  // players への外部キー追加で players の書き込みとロック待ちになりうる。テーブルが無ければ未適用。
+  "20261022090000_player_admin_notes": `
+    SELECT to_regclass('public.player_admin_notes') IS NULL AS "notApplied"`,
 };
 const MAX_DEPLOY_ATTEMPTS = 3;
 const RETRY_DELAY_MS = 15_000;

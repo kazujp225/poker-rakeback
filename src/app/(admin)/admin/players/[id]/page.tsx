@@ -27,6 +27,7 @@ import { PlayerPlayTimeSummary } from "@/components/player/player-play-time-summ
 import { DateRange } from "@/components/ui/date-range";
 import { AdminProxyApplication } from "@/components/promo/admin-proxy-application";
 import { AdminDeductPoints } from "@/components/player/admin-deduct-points";
+import { AdminPlayerNote } from "@/components/player/admin-player-note";
 
 type PlayerDetail = {
   id: string;
@@ -593,6 +594,8 @@ export default function AdminPlayerDetailPage({
           </div>
         </dl>
       </Card>
+
+      <AdminPlayerNote key={`note-${player.id}`} playerId={player.id} />
 
       <div className="grid gap-4 md:grid-cols-4 mb-6">
         <Card>

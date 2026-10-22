@@ -125,6 +125,8 @@ model Player {
   paymentQrTokens    PaymentQrToken[]
   favoritePromotions FavoritePromotion[]
   termsConsents      TermsConsent[]
+  // 管理者だけが読み書きするメモ。本人・店舗向けの取得に混ざらないよう別テーブルに置く。
+  adminNote          PlayerAdminNote?
 
   // オンボーディングのアンケート回答（バイイン帯・よく行く地域）。
   onboardingAnswers Json?
@@ -471,6 +473,19 @@ model PromoApplication {
   @@index([playerId, promotionId, adminStatus])
   @@index([adminStatus, createdAt(sort: Desc)])
   @@map("promo_applications")
+}
+
+// 管理者がプレイヤーごとに書き込むメモ（1プレイヤー1件）。管理者画面からのみ読み書きする。
+model PlayerAdminNote {
+  playerId         String   @id
+  note             String
+  updatedByAdminId String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  player Player @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  @@map("player_admin_notes")
 }
 
 model PromoVisitExtensionRequest {
