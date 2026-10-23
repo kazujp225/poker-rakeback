@@ -101,6 +101,7 @@ npm run dev
 | `DIRECT_DATABASE_URL` | migration専用のSupabase direct接続文字列（本番は明示credential付き `db.<project-ref>.supabase.co:5432` と `sslmode=require&sslaccept=strict` が必須） |
 | `AUTH_SECRET` | Auth.js シークレットキー（`NEXTAUTH_SECRET` も利用可） |
 | `AUTH_URL` | アプリURL (`http://localhost:3000`)。メール認証リンクの戻り先にも使用（`NEXTAUTH_URL` も利用可） |
+| `AUTH_ALLOWED_ORIGINS` | 任意。追加でアクセスを許可するURLをカンマ区切りで指定。本番はHTTPSのみ、パス・ワイルドカード不可。ログインへの誘導とメールの戻り先は引き続き `AUTH_URL` を使用する。 |
 | `ALLOW_DEMO_AUTH` | 非本番環境でのみ有効。`true` のときだけ固定デモアカウント（パスワード検証なし）でログインできる。本番（`NODE_ENV=production`）では値に関わらず常に無効 |
 | `NEXT_PUBLIC_SUPABASE_URL` | Supabase プロジェクトURL |
 | `SUPABASE_SERVICE_ROLE_KEY` | Supabase Service Role キー（メール認証・画像ストレージ用） |
@@ -108,6 +109,12 @@ npm run dev
 新規登録のメール認証とパスワード再設定には Supabase Auth の Magic Link を使用します。
 Supabase Dashboard の **Authentication > URL Configuration > Redirect URLs** に
 `<AUTH_URL>/auth/email-verified` を登録してください。本番では `AUTH_URL` も本番URLに必ず変更します。
+
+新旧ドメインを併用する場合は、RenderのEnvironmentで例えば
+`AUTH_URL=https://poker-banana.com`、
+`AUTH_ALLOWED_ORIGINS=https://poker-rakeback-jeuq.onrender.com` を設定して再デプロイします。
+旧URLを正規URLとして残す場合は、この2つの値を逆にします。
+Render SubdomainはEnabledを維持してください。Cookieはドメインごとで、ログイン状態は共有されません。
 
 ## デザイン
 

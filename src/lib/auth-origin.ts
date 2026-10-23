@@ -6,6 +6,7 @@ export type AuthOriginEnvironment = {
   NODE_ENV?: string
   AUTH_URL?: string
   NEXTAUTH_URL?: string
+  AUTH_ALLOWED_ORIGINS?: string
 }
 
 function currentEnvironment(): AuthOriginEnvironment {
@@ -13,6 +14,7 @@ function currentEnvironment(): AuthOriginEnvironment {
     NODE_ENV: process.env.NODE_ENV,
     AUTH_URL: process.env.AUTH_URL,
     NEXTAUTH_URL: process.env.NEXTAUTH_URL,
+    AUTH_ALLOWED_ORIGINS: process.env.AUTH_ALLOWED_ORIGINS,
   }
 }
 
@@ -106,10 +108,25 @@ export function isTrustedAuthRequest(
   if (origin === LOCAL_AUTH_ORIGIN && isLocalEnvironment(environment)) return true
 
   const canonical = new URL(origin)
+  // Aliases are explicit origins, never wildcard hosts. Keep AUTH_URL canonical
+  // for redirects and email links, and validate aliases with the same rules.
+  const allowedOrigins = [canonical]
+  if (environment.AUTH_ALLOWED_ORIGINS?.trim()) {
+    for (const value of environment.AUTH_ALLOWED_ORIGINS.split(",")) {
+      const alias = new URL(resolveAuthOrigin({
+        ...environment,
+        AUTH_URL: value.trim(),
+      }))
+      if (alias.protocol !== canonical.protocol || alias.hostname.includes("*")) {
+        invalidOrigin()
+      }
+      allowedOrigins.push(alias)
+    }
+  }
   const loopbackHosts = ["localhost", "127.0.0.1", "[::1]"]
   const localLoopback = isLocalEnvironment(environment) && loopbackHosts.includes(canonical.hostname)
   const matchesAuthority = (authority: string | null) => {
-    if (authority === canonical.host) return true
+    if (allowedOrigins.some((allowed) => authority === allowed.host)) return true
     if (!localLoopback || !authority) return false
     const candidate = new URL(`${canonical.protocol}//${authority}`)
     return loopbackHosts.includes(candidate.hostname) && candidate.port === canonical.port
@@ -120,7 +137,9 @@ export function isTrustedAuthRequest(
   const forwardedHost = headers.get("x-forwarded-host")
   if (
     forwardedHost !== null &&
-    !matchesAuthority(normalizeHost(forwardedHost, canonical.protocol))
+    (localLoopback
+      ? !matchesAuthority(normalizeHost(forwardedHost, canonical.protocol))
+      : normalizeHost(forwardedHost, canonical.protocol) !== host)
   ) {
     return false
   }

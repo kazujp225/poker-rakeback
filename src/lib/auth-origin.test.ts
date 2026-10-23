@@ -99,6 +99,53 @@ describe("resolveAuthOrigin", () => {
 describe("isTrustedAuthRequest", () => {
   const env = { ...production, AUTH_URL: "https://app.example" }
 
+  const aliases = {
+    ...env,
+    AUTH_ALLOWED_ORIGINS: "https://legacy.example, https://SECOND.example:443/",
+  }
+
+  test.each(["app.example", "legacy.example", "second.example"])(
+    "明示した正規・追加ホスト %s を許可し、正規URLは変えない",
+    (host) => {
+      expect(isTrustedAuthRequest(new Headers({
+        host, "x-forwarded-host": host, "x-forwarded-proto": "https",
+      }), aliases)).toBe(true)
+      expect(resolveAuthOrigin(aliases)).toBe("https://app.example")
+    },
+  )
+
+  test.each([
+    { host: "evil.example", "x-forwarded-host": "evil.example", "x-forwarded-proto": "https" },
+    { host: "sub.legacy.example", "x-forwarded-proto": "https" },
+    { host: "legacy.example:444", "x-forwarded-proto": "https" },
+    { host: "legacy.example", "x-forwarded-host": "app.example", "x-forwarded-proto": "https" },
+    { host: "app.example", "x-forwarded-host": "legacy.example", "x-forwarded-proto": "https" },
+    { host: "legacy.example", "x-forwarded-host": "legacy.example, evil.example", "x-forwarded-proto": "https" },
+    { host: "legacy.example", "x-forwarded-proto": "http" },
+    { host: "legacy.example" },
+  ])("追加ホスト設定時も不正なHost・転送ヘッダーを拒否する: %j", (values) => {
+    expect(isTrustedAuthRequest(new Headers(values), aliases)).toBe(false)
+  })
+
+  test.each([
+    "http://legacy.example", "https://*.example", "https://legacy.example/path",
+    "https://user:password@legacy.example", "https://legacy.example?query=1",
+    "https://legacy.example#hash", "https://legacy.example,",
+    "https://legacy.exa\tmple", "not-a-url",
+  ])("不正な追加origin設定 %s を拒否する", (value) => {
+    expect(() => isTrustedAuthRequest(new Headers({
+      host: "app.example", "x-forwarded-proto": "https",
+    }), { ...env, AUTH_ALLOWED_ORIGINS: value })).toThrow(
+      "Authentication origin is not configured correctly",
+    )
+  })
+
+  test("追加設定なしでは旧ホストを許可しない", () => {
+    expect(isTrustedAuthRequest(new Headers({
+      host: "legacy.example", "x-forwarded-proto": "https",
+    }), env)).toBe(false)
+  })
+
   test("canonical Host/XFH/protoをcaseとdefault port正規化後に許可する", () => {
     const headers = new Headers({
       host: "APP.EXAMPLE:443",

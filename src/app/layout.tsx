@@ -7,10 +7,29 @@ import { I18nProvider } from "@/lib/i18n";
 import { GlobalErrorListener } from "@/components/global-error-listener";
 import { ThemeModeProvider } from "@/lib/theme-mode";
 import { RESTORE_THEME_BEFORE_PAINT } from "@/lib/theme-storage";
+import { resolveAuthOrigin } from "@/lib/auth-origin";
 
 export const metadata: Metadata = {
+  metadataBase: new URL(resolveAuthOrigin()),
   title: "Poker Banana — 稼働管理システム",
   description: "海外ポーカールームでプレイするプレイヤー向けの稼働・ポイント管理システム",
+  openGraph: {
+    title: "Poker Banana — 稼働管理システム",
+    description: "海外ポーカールームでプレイするプレイヤー向けの稼働・ポイント管理システム",
+    siteName: "Poker Banana",
+    locale: "ja_JP",
+    type: "website",
+    images: [{
+      url: "/images/logo-poker-banana.png",
+      width: 947,
+      height: 908,
+      alt: "Poker Banana — バナナを持つサルのスペードロゴ",
+    }],
+  },
+  twitter: {
+    card: "summary",
+    images: ["/images/logo-poker-banana-square.png"],
+  },
 };
 
 const restoreLocaleBeforePaint = `try{const locale=localStorage.getItem("locale");if(["en","zh","hk","ko"].includes(locale)){document.documentElement.dataset.i18nPending=locale;setTimeout(()=>{if(document.documentElement.dataset.i18nPending===locale)delete document.documentElement.dataset.i18nPending},8000)}}catch{}`;
