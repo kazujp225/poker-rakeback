@@ -124,7 +124,11 @@ describe("isTrustedAuthRequest", () => {
     { host: "legacy.example", "x-forwarded-proto": "http" },
     { host: "legacy.example" },
   ])("追加ホスト設定時も不正なHost・転送ヘッダーを拒否する: %j", (values) => {
-    expect(isTrustedAuthRequest(new Headers(values), aliases)).toBe(false)
+    const headers = new Headers()
+    for (const [name, value] of Object.entries(values)) {
+      if (value !== undefined) headers.set(name, value)
+    }
+    expect(isTrustedAuthRequest(headers, aliases)).toBe(false)
   })
 
   test.each([
