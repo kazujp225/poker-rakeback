@@ -43,7 +43,7 @@ test('@smoke 会員特典の画像・長いタイトル・残日数は5言語の
     imageKey: index === 0 ? '/promo/newport-resort.jpeg' : null,
     displayStart: '2026-01-01', displayEnd, targetAllRooms: false, rooms: venue,
   })) }))
-  await page.route('**/api/promo/me', route => route.fulfill({ json: { applications: titles.map((title, index) => ({
+  await page.route(/\/api\/promo\/me(?:\?.*)?$/, route => route.fulfill({ json: new URL(route.request().url()).searchParams.has('promotionId') ? { application: null } : { applications: titles.map((title, index) => ({
     id: `qa-layout-application-${index}`, promotionId: `qa-layout-promo-${index}`,
     promotionTitle: title, promotionVenue: venue,
     promotionImageUrl: index === 0 ? '/promo/newport-resort.jpeg' : null,
