@@ -213,7 +213,7 @@ export function NewsLanding({
       <section className="relative overflow-hidden bg-black">
         <div className="absolute inset-0">
           <Image
-            src="/images/poker_hero_bg.png"
+            src="/images/home-night-poker.png"
             alt=""
             fill
             priority
@@ -221,8 +221,8 @@ export function NewsLanding({
             className="object-cover object-left"
             aria-hidden="true"
           />
-          <div className="absolute inset-0 bg-gradient-to-r from-black/90 via-black/70 to-black/45" />
-          <div className="absolute inset-0 bg-gradient-to-b from-black/50 via-transparent to-black/40" />
+          <div className="absolute inset-0 bg-gradient-to-r from-black/45 via-black/25 to-black/10" />
+          <div className="absolute inset-0 bg-gradient-to-b from-black/15 via-transparent to-black/10" />
           {/* ページの地色へは下端の帯だけでなじませる（ライトテーマで文字の背後が明るくならないように） */}
           <div className="absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-[color:var(--canvas)] to-transparent" />
         </div>
