@@ -39,7 +39,7 @@ describe("pull request CI contract", () => {
   })
 
   test("pins a Node 22 compatible ESLint toolchain", () => {
-    expect(packageJson.engines.node).toBe(">=22.13 <23")
+    expect(packageJson.engines.node).toBe("^22.23.4")
     expect(packageJson.devDependencies.eslint).toBe("10.9.1")
     expect(packageJson.devDependencies["@typescript-eslint/parser"]).toBe("8.68.0")
     expect(packageJson.devDependencies["eslint-plugin-react-hooks"]).toBe("7.1.1")
@@ -60,7 +60,7 @@ describe("pull request CI contract", () => {
     expect(workflow).toContain("pull_request:")
     expect(workflow).toContain("permissions:\n  contents: read")
     expect(workflow).toContain("runs-on: ubuntu-24.04")
-    expect(workflow).toContain("node-version: 22.17.0")
+    expect(workflow).toContain("node-version: 22.23.4")
     expect(workflow).toContain("run: npm ci")
     expect(
       workflow.match(
