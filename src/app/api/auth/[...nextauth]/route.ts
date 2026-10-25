@@ -1,8 +1,9 @@
 import { handlers } from "@/lib/auth"
 
 const RATE_LIMIT_CODE = "login_rate_limited"
+// 共有時の Cookie 名（__Secure-authjs.shared-session-token、shared-session.ts）も含める。
 const SESSION_COOKIE_PATTERN =
-  /(?:^|,\s*)(?:__Secure-)?authjs\.session-token(?:\.\d+)?=/
+  /(?:^|,\s*)(?:__Secure-)?authjs\.(?:shared-)?session-token(?:\.\d+)?=/
 
 function isCredentialsCallback(value: string) {
   try {
