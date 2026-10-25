@@ -4,6 +4,10 @@ import type { Role } from "@/lib/types/role"
 const SESSION_MAX_AGE_SECONDS = 7 * 24 * 60 * 60
 
 import { resolveAuthSecret } from "@/lib/auth/secret"
+import { SHARED_SESSION_COOKIE_NAME, resolveSharedCookieDomain } from "@/lib/auth/shared-session"
+
+// サブドメインの別アプリとログインを共有する時だけ、Cookie 名とドメインを変える（shared-session.ts）。
+const sharedCookieDomain = resolveSharedCookieDomain()
 
 export const authConfig = {
   providers: [],
@@ -17,8 +21,10 @@ export const authConfig = {
   },
   cookies: {
     sessionToken: {
+      ...(sharedCookieDomain ? { name: SHARED_SESSION_COOKIE_NAME } : {}),
       options: {
         maxAge: SESSION_MAX_AGE_SECONDS,
+        ...(sharedCookieDomain ? { domain: sharedCookieDomain, secure: true } : {}),
       },
     },
   },
