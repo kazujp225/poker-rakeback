@@ -2607,7 +2607,8 @@ export const UI_TRANSLATION_OVERRIDES: readonly UiTranslationEntry[] = [
   entry("実際にプレイヤー画面へ公開するプロモ・広告は「コンテンツ管理」（/admin/content）で作成・編集してください。", "Create and edit the member benefits and ads actually published to players in Content Management (/admin/content).", "实际向玩家页面公开的优惠和广告，请在「内容管理」（/admin/content）中创建和编辑。", "實際向玩家頁面公開的優惠和廣告，請在「內容管理」（/admin/content）中建立和編輯。", "실제로 플레이어 화면에 공개하는 혜택·광고는 「콘텐츠 관리」(/admin/content)에서 만들고 편집해 주세요."),
   entry("{value}件の特典進行中", "{value} member benefits in progress", "{value}项会员限定优惠进行中", "{value}項會員限定優惠進行中", "회원 전용 혜택 {value}건 진행 중"),
   entry("他{value}件", "{value} more", "另外{value}条", "另外{value}項", "외 {value}건"),
-  entry("（表示は先頭{value}件。絞り込んで検索してください）", "(Showing the first {value}. Narrow your search.)", "（仅显示前 {value} 条，请缩小搜索范围）", "（僅顯示前 {value} 項，請縮小搜尋範圍）", "(상위 {value}건만 표시됩니다. 검색 조건을 좁혀 주세요)"),
+  entry("（{value}件を表示中。残りは一覧の下の「さらに読み込む」で表示できます）", "(Showing {value}. Use \"Load more\" below the list to see the rest.)", "（当前显示 {value} 条。其余请点击列表下方的「加载更多」）", "（目前顯示 {value} 項。其餘請點擊列表下方的「載入更多」）", "({value}건 표시 중. 나머지는 목록 아래의 「더 불러오기」로 볼 수 있습니다)"),
+  entry("さらに読み込む（残り{value}件）", "Load more ({value} left)", "加载更多（剩余 {value} 条）", "載入更多（剩餘 {value} 項）", "더 불러오기 (남은 {value}건)"),
   entry("稼働中・休憩中 {value}件", "Active / on break: {value}", "进行中·休息中 {value} 条", "進行中·休息中 {value} 項", "플레이 중·휴식 중 {value}건"),
 
   // 管理画面の残存日本語・語形ゆれ（Round 7）
