@@ -309,7 +309,7 @@ export default function SessionStartPage() {
     setSpecifyStartTime(false);
     setStartTimeInput("");
     setNormalStartedMinutesAgo(0);
-    setNormalStartOptions(startTimeOptions(Date.now()));
+    setNormalStartOptions(startTimeOptions(Date.now(), roomTimezone));
     setEndBaseDate(dateKey(Date.now(), roomTimezone));
     setEndDayOffset(0);
     setEndHour("");
