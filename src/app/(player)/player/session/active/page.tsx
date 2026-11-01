@@ -12,6 +12,8 @@ import {
   changeSeat,
   endSession,
   getTablesForRoom,
+  getPlayerOccupiedSeats,
+  reportSeatConflict,
 } from "@/lib/actions/sessions";
 import { DARK, INK, PINK, SURFACE_MUTED, headingEn, BORDER, inputCls, TEXT_SECONDARY, ACCENT } from "@/lib/theme";
 import { toast } from "@/components/ui/toaster";
@@ -25,6 +27,7 @@ import { scheduledEnd } from "@/lib/sessions/scheduled-end";
 type ActiveSession = NonNullable<Awaited<ReturnType<typeof getActiveSessionWithDetails>>>;
 type Table = Awaited<ReturnType<typeof getTablesForRoom>>[number];
 type RateOption = Table["rateOptions"][number];
+type OccupiedSeat = Awaited<ReturnType<typeof getPlayerOccupiedSeats>>[number];
 
 function formatDuration(ms: number) {
   const h = Math.floor(ms / 3600000);
@@ -108,6 +111,8 @@ export default function ActiveSessionPage() {
   const [isActing, setIsActing] = useState(false);
 
   const [transferOpen, setTransferOpen] = useState(false);
+  // 変更できなかった理由は、閉じてしまう通知ではなく変更画面の中に出し続ける。
+  const [transferError, setTransferError] = useState<string | null>(null);
   const [endOpen, setEndOpen] = useState(false);
   const [buyinOpen, setBuyinOpen] = useState(false);
   const [buyinCount, setBuyinCount] = useState(1);
@@ -262,16 +267,36 @@ export default function ActiveSessionPage() {
     newCurrencyCode: string,
     newSeat: number,
   ) {
-    if (!session) return;
-    await runAction(() => changeSeat({
-      sessionId: session.id,
-      tableId: newTableId,
-      seatNo: newSeat,
-      rateLabel: newRateLabel,
-      rateAmountMinor: newRateAmount,
-      currencyCode: newCurrencyCode,
-    }), "テーブル・レート・席の変更を記録しました");
-    setTransferOpen(false);
+    if (!session || isActing) return;
+    const generation = ownerGeneration.current;
+    setIsActing(true);
+    setTransferError(null);
+    try {
+      const result = await changeSeat({
+        sessionId: session.id,
+        tableId: newTableId,
+        seatNo: newSeat,
+        rateLabel: newRateLabel,
+        rateAmountMinor: newRateAmount,
+        currencyCode: newCurrencyCode,
+      });
+      if (generation !== ownerGeneration.current) return;
+      if (result.success) {
+        setTransferOpen(false);
+        toast("テーブル・レート・席の変更を記録しました", "success");
+        await fetchSession();
+      } else {
+        // 失敗した変更は何も書き込まれていないので、入力を残したまま理由を見せる。
+        setTransferError(result.error ?? "変更できませんでした。もう一度お試しください");
+      }
+    } catch {
+      if (generation !== ownerGeneration.current) return;
+      // 応答を失っても変更は保存済みの場合がある。実際の状態を読み直してから案内する。
+      setTransferError("変更の結果を確認できませんでした。稼働画面の表示を確認し、変わっていなければもう一度お試しください");
+      await fetchSession();
+    } finally {
+      if (generation === ownerGeneration.current) setIsActing(false);
+    }
   }
 
   async function onEnd() {
@@ -394,7 +419,7 @@ export default function ActiveSessionPage() {
             type="button"
             className="w-full rounded-full border-2 px-6 py-4 text-[15px] font-bold transition-opacity hover:opacity-80 disabled:opacity-50"
             style={{ borderColor: BORDER, background: SURFACE_MUTED, color: INK }}
-            onClick={() => setTransferOpen(true)}
+            onClick={() => { setTransferError(null); setTransferOpen(true); }}
             disabled={isActing}
           >
             テーブル・レート・席を変更する
@@ -450,8 +475,12 @@ export default function ActiveSessionPage() {
 
       <TransferModal
         open={transferOpen}
-        onClose={() => setTransferOpen(false)}
+        onClose={() => { if (!isActing) { setTransferOpen(false); setTransferError(null); } }}
         roomId={session.roomId}
+        sessionId={session.id}
+        submitting={isActing}
+        error={transferError}
+        onEdit={() => setTransferError(null)}
         currentTableId={session.currentTableId ?? undefined}
         currentRateLabel={session.currentRateLabel ?? undefined}
         currentRateAmount={session.currentRateAmountMinor ?? undefined}
@@ -528,6 +557,10 @@ function TransferModal({
   open,
   onClose,
   roomId,
+  sessionId,
+  submitting,
+  error,
+  onEdit,
   currentTableId,
   currentRateLabel,
   currentRateAmount,
@@ -537,6 +570,10 @@ function TransferModal({
   open: boolean;
   onClose: () => void;
   roomId: string;
+  sessionId: string;
+  submitting: boolean;
+  error: string | null;
+  onEdit: () => void;
   currentTableId?: string;
   currentRateLabel?: string;
   currentRateAmount?: number;
@@ -550,6 +587,8 @@ function TransferModal({
   ) => void;
 }) {
   const [tables, setTables] = useState<Table[]>([]);
+  const [occupiedSeats, setOccupiedSeats] = useState<OccupiedSeat[]>([]);
+  const [reporting, setReporting] = useState(false);
   const [tableId, setTableId] = useState(currentTableId ?? "");
   const [rateOptionId, setRateOptionId] = useState("");
   const [seat, setSeat] = useState(currentSeat ?? 1);
@@ -567,10 +606,11 @@ function TransferModal({
     if (!open) return;
     let cancelled = false;
     setLoadError(false);
-    getTablesForRoom(roomId)
-      .then((nextTables) => {
+    Promise.all([getTablesForRoom(roomId), getPlayerOccupiedSeats(roomId)])
+      .then(([nextTables, nextOccupied]) => {
         if (cancelled) return;
         setTables(nextTables);
+        setOccupiedSeats(nextOccupied);
         const table = nextTables.find((item) => item.id === currentTableId) ?? nextTables[0];
         setTableId(table?.id ?? "");
         const rates = ratesOf(table);
@@ -592,7 +632,33 @@ function TransferModal({
   const rates = ratesOf(selectedTable);
   const selectedRate = rates.find((rate) => rate.id === rateOptionId);
   const seatCount = selectedTable?.seatCount ?? 10;
-  const canSubmit = Boolean(selectedTable && selectedRate && seat >= 1 && seat <= seatCount);
+  // 移動先の席を別の稼働が使っている（終了の押し忘れなど）と変更できない。押す前に分かるようにする。
+  const occupiedBy = occupiedSeats.find(
+    (item) => item.tableId === tableId && item.seatNo === seat && item.sessionId !== sessionId && !item.isOwnSession,
+  );
+  const takenSeats = occupiedSeats
+    .filter((item) => item.tableId === tableId && item.sessionId !== sessionId && !item.isOwnSession)
+    .map((item) => item.seatNo)
+    .sort((a, b) => a - b);
+  const canSubmit = Boolean(selectedTable && selectedRate && seat >= 1 && seat <= seatCount && !occupiedBy && !submitting);
+
+  async function onReport() {
+    if (!occupiedBy || reporting) return;
+    setReporting(true);
+    try {
+      const result = await reportSeatConflict({ sessionId: occupiedBy.sessionId, tableId: occupiedBy.tableId, seatNo: occupiedBy.seatNo });
+      if (result.success) {
+        toast("店舗へ終了押し忘れを報告しました", "success");
+        setOccupiedSeats((items) => items.map((item) => item.sessionId === occupiedBy.sessionId ? { ...item, conflictReported: true } : item));
+      } else {
+        toast(result.error ?? "押し忘れ報告に失敗しました", "danger");
+      }
+    } catch {
+      toast("押し忘れ報告に失敗しました。もう一度お試しください", "danger");
+    } finally {
+      setReporting(false);
+    }
+  }
 
   return (
     <Modal
@@ -617,12 +683,17 @@ function TransferModal({
               onSubmit(tableId, selectedRate.label, selectedRate.amountMinor, selectedRate.currencyCode, seat);
             }}
           >
-            確定
+            {submitting ? "変更中..." : "確定"}
           </button>
         </>
       }
     >
       <div className="space-y-4">
+        {error && (
+          <p role="alert" className="rounded-[6px] border px-3 py-2 text-[13px] font-bold text-[color:var(--tone-danger-ink)]" style={{ borderColor: "var(--tone-danger-ink)" }}>
+            {error}
+          </p>
+        )}
         {loadError && (
           <p role="alert" className="text-[12px] font-bold text-[color:var(--tone-danger-ink)]">
             テーブルを読み込めませんでした。閉じてもう一度開いてください。
@@ -639,6 +710,7 @@ function TransferModal({
             onChange={(e) => {
               const next = tables.find((table) => table.id === e.target.value);
               const nextRates = ratesOf(next);
+              onEdit();
               setTableId(e.target.value);
               // 移動先にも今のレートがあれば引き継ぎ、無ければ選び直してもらう。
               const same = nextRates.find((rate) => rate.label === selectedRate?.label && rate.amountMinor === selectedRate?.amountMinor);
@@ -658,7 +730,7 @@ function TransferModal({
             id="transfer-rate"
             className={inputCls + " appearance-none"}
             value={rateOptionId}
-            onChange={(e) => setRateOptionId(e.target.value)}
+            onChange={(e) => { onEdit(); setRateOptionId(e.target.value); }}
           >
             <option value="">レートを選択してください</option>
             {rates.map((rate) => (
@@ -679,9 +751,28 @@ function TransferModal({
             value={seat}
             onChange={(e) => {
               normalizeNumberInput(e.currentTarget);
+              onEdit();
               setSeat(Number(e.target.value));
             }}
           />
+          {takenSeats.length > 0 && (
+            <p className="mt-2 text-[12px] text-[color:var(--ink-3)]">{`使用中の席: ${takenSeats.map((no) => `#${no}`).join("、")}`}</p>
+          )}
+          {occupiedBy && (
+            <div role="alert" className="mt-2 rounded-[6px] border px-3 py-2 text-[12px]" style={{ borderColor: "var(--tone-warning-ink)" }}>
+              <p className="font-bold text-[color:var(--tone-warning-ink)]">{`席 #${seat} は別のプレイヤーの稼働中になっています。`}</p>
+              <p className="mt-1 text-[color:var(--ink-2)]">実際に空いている場合は、前のプレイヤーが終了を押し忘れています。店舗へ報告すると、スタッフが確認して席を解放します。解放後にもう一度変更してください。</p>
+              <button
+                type="button"
+                className="mt-2 rounded-full border px-4 py-2 text-[12px] font-bold disabled:opacity-50"
+                style={{ borderColor: BORDER, color: INK }}
+                disabled={reporting || occupiedBy.conflictReported}
+                onClick={() => void onReport()}
+              >
+                {occupiedBy.conflictReported ? "店舗へ報告済み" : reporting ? "報告中..." : "終了押し忘れを店舗へ報告"}
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </Modal>
