@@ -1103,7 +1103,7 @@ export async function getActiveSession(playerId: string) {
       ...(user.role === "shop_staff" ? { roomId: user.scopeId } : {}),
     },
     include: {
-      room: true,
+      room: { include: { country: { select: { timezone: true } } } },
       currentTable: true,
       events: { orderBy: { occurredAt: "asc" } },
     },
@@ -1182,7 +1182,8 @@ export async function getPlayerSessionHistory(playerId: string, limit = 10) {
     orderBy: { startedAt: "desc" },
     take: Number.isFinite(limit) ? Math.min(Math.max(Math.trunc(limit), 1), 100) : 10,
     include: {
-      room: true,
+      // 時刻は店舗の国のタイムゾーンで表示・修正申請するため、国のタイムゾーンも返す。
+      room: { include: { country: { select: { timezone: true } } } },
       currentTable: true,
       events: {
         where: { eventType: "end_request" },

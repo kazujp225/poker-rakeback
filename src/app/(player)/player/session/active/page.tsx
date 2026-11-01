@@ -18,24 +18,13 @@ import { toast } from "@/components/ui/toaster";
 import { ConfirmModal, Modal } from "@/components/ui/modal";
 import { normalizeNumberInput } from "@/components/ui/input";
 import { ActivePromotionProgress } from "@/components/player/active-promotion-progress";
+import { formatStoreDateTime } from "@/lib/time/store-time";
 import { useI18n } from "@/lib/i18n";
 import { scheduledEnd } from "@/lib/sessions/scheduled-end";
 
 type ActiveSession = NonNullable<Awaited<ReturnType<typeof getActiveSessionWithDetails>>>;
 type Table = Awaited<ReturnType<typeof getTablesForRoom>>[number];
 type RateOption = Table["rateOptions"][number];
-
-function formatJst(d: Date | string) {
-  if (!d) return "-";
-  const dateObj = new Date(d);
-  if (isNaN(dateObj.getTime())) return "-";
-  const jst = new Date(dateObj.getTime() + 9 * 60 * 60 * 1000);
-  const mm = String(jst.getUTCMonth() + 1).padStart(2, "0");
-  const dd = String(jst.getUTCDate()).padStart(2, "0");
-  const hh = String(jst.getUTCHours()).padStart(2, "0");
-  const min = String(jst.getUTCMinutes()).padStart(2, "0");
-  return `${mm}/${dd} ${hh}:${min}`;
-}
 
 function formatDuration(ms: number) {
   const h = Math.floor(ms / 3600000);
@@ -49,19 +38,6 @@ function formatMinutes(m: number) {
   return h > 0 ? `${h}時間${min}分` : `${min}分`;
 }
 
-// 表示は formatJst（JST固定）なので、入力欄も端末TZではなくJSTで扱う。
-// 端末ローカルのままだと海外滞在中の修正申請が時差ぶんずれて送信される。
-const JST_OFFSET_MS = 9 * 60 * 60 * 1000;
-
-function isoToLocalInput(iso: string | Date) {
-  const jst = new Date(new Date(iso).getTime() + JST_OFFSET_MS);
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${jst.getUTCFullYear()}-${pad(jst.getUTCMonth() + 1)}-${pad(jst.getUTCDate())}T${pad(jst.getUTCHours())}:${pad(jst.getUTCMinutes())}`;
-}
-
-function localInputToIso(value: string) {
-  return new Date(`${value}:00+09:00`).toISOString();
-}
 
 function labelOf(t: string) {
   switch (t) {
@@ -233,6 +209,8 @@ export default function ActiveSessionPage() {
     );
   }
 
+  // 時刻は店舗の国のタイムゾーンで表示する（日本時間・端末の時刻ではない）。
+  const storeTimezone = session.room?.country?.timezone;
   const isBreak = session.status === "on_break";
   const pendingEndRequest = session.events.find((event) => event.eventType === "end_request");
   const { playMs, breakMs } = computePlayMs(session.events, autoEndMs === null ? now : Math.min(now, autoEndMs));
@@ -367,7 +345,7 @@ export default function ActiveSessionPage() {
             <p className="text-[14px]">
               <strong>{session.room?.name}</strong> ／ {session.currentTable?.name} ／ {session.currentRateLabel}
             </p>
-            <p className="text-[12px] mt-1 text-[color:var(--ink-3)]">開始: {formatJst(session.startedAt)}</p>
+            <p className="text-[12px] mt-1 text-[color:var(--ink-3)]">開始: {formatStoreDateTime(session.startedAt, storeTimezone)}</p>
           </div>
         </div>
 
@@ -438,7 +416,7 @@ export default function ActiveSessionPage() {
           >
             <p className="text-[12px] font-bold" style={{ color: PINK }}>開始・休憩・終了時刻の修正を申請中</p>
             <p className="text-[12px] mt-1 opacity-70">
-              希望終了時刻: {formatJst(pendingEndRequest.occurredAt)}
+              希望終了時刻: {formatStoreDateTime(pendingEndRequest.occurredAt, storeTimezone)}
             </p>
             <p className="text-[11px] mt-1 text-[color:var(--ink-3)]">過去に受け付けた申請を店舗または管理者が確認中です。</p>
           </div>
@@ -458,7 +436,7 @@ export default function ActiveSessionPage() {
                 style={{ borderColor: BORDER + "30", background: "transparent" }}
               >
                 <div className="flex items-center gap-3">
-                  <span className="tabular-nums text-[12px] text-[color:var(--ink-3)] shrink-0">{formatJst(e.occurredAt)}</span>
+                  <span className="tabular-nums text-[12px] text-[color:var(--ink-3)] shrink-0">{formatStoreDateTime(e.occurredAt, storeTimezone)}</span>
                   <span className="text-[13px] font-bold">{labelOf(e.eventType)}</span>
                 </div>
                 <span className="text-[12px] text-[color:var(--ink-3)]">

@@ -14,22 +14,13 @@ import { INK, PINK, BORDER, DARK, ACCENT, inputCls } from "@/lib/theme";
 import { Modal } from "@/components/ui/modal";
 import { toast } from "@/components/ui/toaster";
 import { LineContactCta } from "@/components/line-contact-cta";
+import { formatStoreDateTime, toStoreDateTimeInput } from "@/lib/time/store-time";
+import { FALLBACK_TIMEZONE } from "@/lib/time/zoned-date";
+import { parseStoreEndTime } from "@/lib/sessions/scheduled-end";
 import { useI18n } from "@/lib/i18n";
 
 type ActiveSession = Awaited<ReturnType<typeof getActiveSession>>;
 type SessionHistory = Awaited<ReturnType<typeof getPlayerSessionHistory>>;
-
-function formatJst(d: Date | string) {
-  if (!d) return "-";
-  const dateObj = new Date(d);
-  if (isNaN(dateObj.getTime())) return "-";
-  const jst = new Date(dateObj.getTime() + 9 * 60 * 60 * 1000);
-  const mm = String(jst.getUTCMonth() + 1).padStart(2, "0");
-  const dd = String(jst.getUTCDate()).padStart(2, "0");
-  const hh = String(jst.getUTCHours()).padStart(2, "0");
-  const min = String(jst.getUTCMinutes()).padStart(2, "0");
-  return `${mm}/${dd} ${hh}:${min}`;
-}
 
 function formatMinutes(m: number) {
   const h = Math.floor(m / 60);
@@ -37,18 +28,6 @@ function formatMinutes(m: number) {
   return h > 0 ? `${h}時間${min}分` : `${min}分`;
 }
 
-// 表示は formatJst（JST固定）なので、入力欄も端末TZではなくJSTで扱う。
-const JST_OFFSET_MS = 9 * 60 * 60 * 1000;
-
-function isoToJstInput(iso: string | Date) {
-  const jst = new Date(new Date(iso).getTime() + JST_OFFSET_MS);
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${jst.getUTCFullYear()}-${pad(jst.getUTCMonth() + 1)}-${pad(jst.getUTCDate())}T${pad(jst.getUTCHours())}:${pad(jst.getUTCMinutes())}`;
-}
-
-function jstInputToIso(value: string) {
-  return new Date(`${value}:00+09:00`).toISOString();
-}
 
 export default function SessionIndexPage() {
   const { t } = useI18n();
@@ -70,20 +49,29 @@ export default function SessionIndexPage() {
 
   function openCorrectionRequest(session: SessionHistory[number]) {
     setCorrectionTarget(session);
-    setRequestedStartAt(isoToJstInput(session.startedAt));
-    setRequestedEndAt(isoToJstInput(session.endedAt ?? new Date()));
+    const timezone = session.room?.country?.timezone;
+    setRequestedStartAt(toStoreDateTimeInput(session.startedAt, timezone));
+    setRequestedEndAt(toStoreDateTimeInput(session.endedAt ?? new Date(), timezone));
     setRequestedBreakMinutes(session.totalBreakMinutes ?? 0);
     setCorrectionReason("");
   }
 
   async function submitCorrectionRequest() {
     if (!correctionTarget || !requestedStartAt || !requestedEndAt) return;
+    // 入力欄の時刻は、その稼働の店舗の国の時刻として読む。
+    const timezone = correctionTarget.room?.country?.timezone || FALLBACK_TIMEZONE;
+    const startedAt = parseStoreEndTime(requestedStartAt, timezone);
+    const endedAt = parseStoreEndTime(requestedEndAt, timezone);
+    if (!startedAt || !endedAt) {
+      toast("開始時刻と終了時刻を確認してください", "danger");
+      return;
+    }
     setIsSubmittingCorrection(true);
     try {
       const result = await requestSessionCorrection({
         sessionId: correctionTarget.id,
-        startedAt: jstInputToIso(requestedStartAt),
-        endedAt: jstInputToIso(requestedEndAt),
+        startedAt: startedAt.toISOString(),
+        endedAt: endedAt.toISOString(),
         totalBreakMinutes: requestedBreakMinutes,
         reason: correctionReason,
       });
@@ -158,7 +146,7 @@ export default function SessionIndexPage() {
               </div>
               <h2 className="text-[24px] font-bold leading-snug">{active.room?.name}</h2>
               <dl className="mt-4 flex flex-wrap gap-x-6 gap-y-3 text-[13px]">
-                <div><dt className="text-[color:var(--ink-3)]">開始日時</dt><dd className="mt-1 font-bold tabular-nums">{formatJst(active.startedAt)}</dd></div>
+                <div><dt className="text-[color:var(--ink-3)]">開始日時</dt><dd className="mt-1 font-bold tabular-nums">{formatStoreDateTime(active.startedAt, active.room?.country?.timezone)}</dd></div>
                 <div><dt className="text-[color:var(--ink-3)]">レート</dt><dd className="mt-1 font-bold">{active.currentRateLabel || "-"}</dd></div>
                 <div><dt className="text-[color:var(--ink-3)]">{t("seat")}</dt><dd className="mt-1 font-bold">#{active.currentSeatNo}</dd></div>
               </dl>
@@ -180,7 +168,7 @@ export default function SessionIndexPage() {
       {/* History */}
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div><h2 className="text-[22px] font-bold">稼働履歴</h2><p className="mt-1 text-[13px] text-[color:var(--ink-3)]">時間に誤りがある場合は、履歴から修正を申請できます。</p></div>
-        <span className="text-[12px] text-[color:var(--ink-3)]">直近{history.length}件・日本時間</span>
+        <span className="text-[12px] text-[color:var(--ink-3)]">直近{history.length}件・店舗の現地時刻</span>
       </div>
 
       {historyError ? (
@@ -204,7 +192,7 @@ export default function SessionIndexPage() {
               style={{ borderColor: BORDER, background: "var(--surface-1)" }}
             >
               <div className="flex items-center justify-between mb-2">
-                <span className="text-[13px] font-medium text-[color:var(--ink-3)] tabular-nums">{formatJst(s.startedAt)}</span>
+                <span className="text-[13px] font-medium text-[color:var(--ink-3)] tabular-nums">{formatStoreDateTime(s.startedAt, s.room?.country?.timezone)}</span>
                 {s.status === "completed" ? (
                   <span
                     className="inline-block rounded-full px-3 py-0.5 text-[10px] font-black tracking-[0.18em]"
@@ -230,7 +218,7 @@ export default function SessionIndexPage() {
               </div>
               <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t pt-3" style={{ borderColor: BORDER }}>
                 <div className="text-[12px] tabular-nums" style={{ color: INK, opacity: 0.7 }}>
-                  開始 {formatJst(s.startedAt)} ／ 終了 {s.endedAt ? formatJst(s.endedAt) : "-"}
+                  開始 {formatStoreDateTime(s.startedAt, s.room?.country?.timezone)} ／ 終了 {formatStoreDateTime(s.endedAt, s.room?.country?.timezone)}
                 </div>
                 {!s.events[0] && (
                   <button
@@ -255,7 +243,7 @@ export default function SessionIndexPage() {
                         開始・休憩・終了時刻の修正を申請中
                       </p>
                       <p className="mt-1 text-[12px]">
-                        希望終了時刻: {formatJst(s.events[0].occurredAt)}
+                        希望終了時刻: {formatStoreDateTime(s.events[0].occurredAt, s.room?.country?.timezone)}
                       </p>
                     </div>
                     <span
@@ -311,9 +299,9 @@ export default function SessionIndexPage() {
             <div className="rounded-[4px] border px-4 py-3 text-[12px]" style={{ borderColor: BORDER }}>
               <p className="font-bold">{correctionTarget.room?.name}</p>
               <p className="mt-1" style={{ opacity: 0.7 }}>
-                現在: 開始 {formatJst(correctionTarget.startedAt)} ／ 休憩 {formatMinutes(correctionTarget.totalBreakMinutes ?? 0)} ／ 終了 {correctionTarget.endedAt ? formatJst(correctionTarget.endedAt) : "-"}
+                現在: 開始 {formatStoreDateTime(correctionTarget.startedAt, correctionTarget.room?.country?.timezone)} ／ 休憩 {formatMinutes(correctionTarget.totalBreakMinutes ?? 0)} ／ 終了 {formatStoreDateTime(correctionTarget.endedAt, correctionTarget.room?.country?.timezone)}
               </p>
-              <p className="mt-1" style={{ opacity: 0.7 }}>時刻は日本時間で入力してください。管理者が承認すると反映されます。</p>
+              <p className="mt-1" style={{ opacity: 0.7 }}>時刻は店舗の現地時刻で入力してください。管理者が承認すると反映されます。</p>
             </div>
             <label className="block">
               <span className="mb-2 block text-[13px] font-bold" style={{ color: PINK }}>修正後の開始時刻</span>
