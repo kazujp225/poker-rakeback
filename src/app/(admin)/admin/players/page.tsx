@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState, useTransition } from "react";
+import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { PageContainer, PageHeader } from "@/components/ui/page";
 import { Input, FieldLabel, FormRow } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -30,6 +30,8 @@ type PlayerRow = {
   createdAt: string;
 };
 
+type PlayerListResponse = { players?: PlayerRow[]; total?: number; nextCursor?: string | null };
+
 const EMPTY_CREATE_FORM = {
   accountType: "self" as "self" | "managed",
   password: "",
@@ -52,30 +54,66 @@ export default function AdminPlayersPage() {
   const [appliedKeyword, setAppliedKeyword] = useState("");
   const [players, setPlayers] = useState<PlayerRow[]>([]);
   const [total, setTotal] = useState(0);
-  const [hasMore, setHasMore] = useState(false);
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadMoreError, setLoadMoreError] = useState<string | null>(null);
+  // 検索語を変えた後に古い検索の応答が届いても一覧を混ぜないための世代番号。
+  const requestGeneration = useRef(0);
 
   // 検索はサーバー側で行う。APIは既定50件しか返さないため、
   // 受け取った1ページ目だけをクライアントで絞り込むと
   // 51人目以降が検索しても永久にヒットしない（静かな欠落）。
   const fetchData = useCallback(() => {
+    const generation = ++requestGeneration.current;
     setLoading(true);
     setLoadError(null);
+    setLoadMoreError(null);
     const query = appliedKeyword ? `?q=${encodeURIComponent(appliedKeyword)}` : "";
-    fetchJson<{ players?: PlayerRow[]; total?: number; nextCursor?: string | null }>(
-      `/api/players/list${query}`,
-    )
+    fetchJson<PlayerListResponse>(`/api/players/list${query}`)
       .then((data) => {
+        if (generation !== requestGeneration.current) return;
         setPlayers(data?.players ?? []);
         setTotal(data?.total ?? 0);
-        setHasMore(Boolean(data?.nextCursor));
+        setNextCursor(data?.nextCursor ?? null);
       })
       .catch((error: unknown) => {
+        if (generation !== requestGeneration.current) return;
         setLoadError(error instanceof Error ? error.message : "読み込みに失敗しました");
       })
-      .finally(() => setLoading(false));
+      .finally(() => {
+        if (generation === requestGeneration.current) setLoading(false);
+      });
   }, [appliedKeyword]);
+
+  // 51人目以降は「さらに読み込む」で次のページを足していく。
+  const loadMore = useCallback(() => {
+    if (!nextCursor || loadingMore) return;
+    const generation = requestGeneration.current;
+    setLoadingMore(true);
+    setLoadMoreError(null);
+    const params = new URLSearchParams({ cursor: nextCursor });
+    if (appliedKeyword) params.set("q", appliedKeyword);
+    fetchJson<PlayerListResponse>(`/api/players/list?${params.toString()}`)
+      .then((data) => {
+        if (generation !== requestGeneration.current) return;
+        const more = data?.players ?? [];
+        setPlayers((current) => {
+          const seen = new Set(current.map((p) => p.id));
+          return [...current, ...more.filter((p) => !seen.has(p.id))];
+        });
+        setTotal(data?.total ?? 0);
+        setNextCursor(data?.nextCursor ?? null);
+      })
+      .catch((error: unknown) => {
+        if (generation !== requestGeneration.current) return;
+        setLoadMoreError(error instanceof Error ? error.message : "読み込みに失敗しました");
+      })
+      .finally(() => {
+        if (generation === requestGeneration.current) setLoadingMore(false);
+      });
+  }, [appliedKeyword, loadingMore, nextCursor]);
 
   useEffect(() => { fetchData(); }, [fetchData]);
 
@@ -148,9 +186,9 @@ export default function AdminPlayersPage() {
           {appliedKeyword
             ? `「${appliedKeyword}」に一致: ${total}件`
             : `全${total}件`}
-          {hasMore && (
+          {nextCursor && (
             <span className="ml-2 text-[color:var(--tone-warning-ink)]">
-              {`（表示は先頭${players.length}件。絞り込んで検索してください）`}
+              {`（${players.length}件を表示中。残りは一覧の下の「さらに読み込む」で表示できます）`}
             </span>
           )}
         </p>
@@ -217,6 +255,19 @@ export default function AdminPlayersPage() {
             ))}
           </TBody>
         </DataTable>
+      )}
+
+      {!loading && !loadError && nextCursor && (
+        <div className="mt-4 flex flex-col items-center gap-2">
+          {loadMoreError && (
+            <LoadErrorBanner message={loadMoreError} onRetry={loadMore} disabled={loadingMore} />
+          )}
+          <Button variant="ghost" onClick={loadMore} disabled={loadingMore}>
+            {loadingMore
+              ? "読み込み中..."
+              : `さらに読み込む（残り${Math.max(total - players.length, 0)}件）`}
+          </Button>
+        </div>
       )}
 
       <Modal
