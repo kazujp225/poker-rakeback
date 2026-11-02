@@ -29,6 +29,7 @@ import { buildSessionEndUpdates } from "@/lib/points/calculate";
 import { PlayerPlayTimeSummary } from "@/components/player/player-play-time-summary";
 import { DateRange } from "@/components/ui/date-range";
 import { AdminProxyApplication } from "@/components/promo/admin-proxy-application";
+import { AdminVisitPeriodEditor } from "@/components/promo/admin-visit-period-editor";
 import { AdminDeductPoints } from "@/components/player/admin-deduct-points";
 import { AdminPlayerNote } from "@/components/player/admin-player-note";
 
@@ -662,6 +663,17 @@ export default function AdminPlayerDetailPage({
                   <TD className="text-[12px]">{formatJst(a.createdAt)}</TD>
                   <TD column="datetime" className="text-[12px]">{a.reviewedAt ? formatJst(a.reviewedAt) : "-"}</TD>
                   <TD className="text-right">
+                    {(a.adminStatus === "approved" || a.adminStatus === "pending") && (
+                      <div className="mb-2 flex justify-end">
+                        <AdminVisitPeriodEditor
+                          key={a.id}
+                          applicationId={a.id}
+                          visitStartDate={a.visitStartDate}
+                          visitEndDate={a.visitEndDate}
+                          onSaved={fetchData}
+                        />
+                      </div>
+                    )}
                     {a.adminStatus === "pending" && (
                       <div className="flex justify-end gap-2">
                         <Button

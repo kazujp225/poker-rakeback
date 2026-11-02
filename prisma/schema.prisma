@@ -468,6 +468,7 @@ model PromoApplication {
   country       Country        @relation(fields: [countryId], references: [id], onUpdate: Cascade)
   shopApprovals ShopApproval[]
   visitExtensionRequests PromoVisitExtensionRequest[]
+  periodChanges PromoApplicationPeriodChange[]
 
   @@index([playerId, adminStatus])
   @@index([playerId, promotionId, adminStatus])
@@ -899,4 +900,24 @@ model TermsConsent {
   @@index([playerId, termsVersion])
   @@index([playerId, createdAt(sort: Desc)])
   @@map("terms_consents")
+}
+
+// 管理者による訪問期間の変更履歴（監査用）。
+// NOTE: reason の長さ CHECK は
+// prisma/migrations/20261102090000_promo_application_period_changes/migration.sql が正本。
+model PromoApplicationPeriodChange {
+  id                 String   @id @default(cuid())
+  promoApplicationId String
+  previousStartDate  String
+  previousEndDate    String
+  newStartDate       String
+  newEndDate         String
+  reason             String
+  changedByAdminId   String
+  createdAt          DateTime @default(now())
+
+  promoApplication PromoApplication @relation(fields: [promoApplicationId], references: [id], onDelete: Cascade)
+
+  @@index([promoApplicationId, createdAt(sort: Desc)])
+  @@map("promo_application_period_changes")
 }

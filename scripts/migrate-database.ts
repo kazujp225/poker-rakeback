@@ -40,6 +40,9 @@ const RETRYABLE_MIGRATIONS: Record<string, string> = {
   // players への外部キー追加で players の書き込みとロック待ちになりうる。テーブルが無ければ未適用。
   "20261022090000_player_admin_notes": `
     SELECT to_regclass('public.player_admin_notes') IS NULL AS "notApplied"`,
+  // promo_applications への外部キー追加で申込の書き込みとロック待ちになりうる。テーブルが無ければ未適用。
+  "20261102090000_promo_application_period_changes": `
+    SELECT to_regclass('public.promo_application_period_changes') IS NULL AS "notApplied"`,
 };
 const MAX_DEPLOY_ATTEMPTS = 3;
 const RETRY_DELAY_MS = 15_000;
