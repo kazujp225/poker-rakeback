@@ -49,7 +49,7 @@ export async function GET(req: NextRequest) {
       db.session.findMany({
         where: { playerId: id },
         include: {
-          room: { select: { name: true } },
+          room: { select: { name: true, country: { select: { timezone: true } } } },
           events: {
             where: { eventType: "end_request" },
             select: { occurredAt: true },
@@ -159,6 +159,7 @@ export async function GET(req: NextRequest) {
       sessions: sessions.map((s) => ({
         id: s.id,
         roomName: s.room.name,
+        roomTimezone: s.room.country?.timezone ?? null,
         status: s.status,
         currentRateLabel: s.currentRateLabel,
         currentRateAmountMinor: s.currentRateAmountMinor,

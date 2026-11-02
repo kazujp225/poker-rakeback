@@ -1265,7 +1265,7 @@ export async function getAdminActiveSessions() {
           email: true,
         },
       },
-      room: { select: { id: true, name: true } },
+      room: { select: { id: true, name: true, country: { select: { timezone: true } } } },
       currentTable: { select: { id: true, name: true } },
     },
     orderBy: { startedAt: "asc" },
@@ -1276,7 +1276,9 @@ export async function getAdminActiveSessions() {
     status: session.status,
     startedAt: session.startedAt.toISOString(),
     player: session.player,
-    room: session.room,
+    room: { id: session.room.id, name: session.room.name },
+    // 開始時刻は店舗の国の現地時刻で表示する。
+    roomTimezone: session.room.country?.timezone ?? null,
     table: session.currentTable,
     seatNo: session.currentSeatNo,
     rateLabel: session.currentRateLabel,
@@ -1300,6 +1302,8 @@ export type AdminSessionCorrectionRequest = {
   requestedBreakMinutes: number
   playMinutesDifference: number
   startedAt: string
+  /** 店舗の国のタイムゾーン（IANA）。時刻は店舗の現地時刻で表示する。 */
+  roomTimezone: string | null
   player: {
     id: string
     screenName: string
@@ -1356,7 +1360,7 @@ export async function getPendingSessionCorrectionRequests(): Promise<
               email: true,
             },
           },
-          room: { select: { id: true, name: true } },
+          room: { select: { id: true, name: true, country: { select: { timezone: true } } } },
           currentTable: { select: { id: true, name: true } },
           events: {
             select: { eventType: true, occurredAt: true },
@@ -1419,8 +1423,9 @@ export async function getPendingSessionCorrectionRequests(): Promise<
       requestedBreakMinutes: corrected.totalBreakMinutes,
       playMinutesDifference: corrected.totalPlayMinutes - currentPlayMinutes,
       startedAt: currentStartedAt,
+      roomTimezone: session.room.country?.timezone ?? null,
       player: session.player,
-      room: session.room,
+      room: { id: session.room.id, name: session.room.name },
       table: session.currentTable,
       seatNo: session.currentSeatNo,
       rateLabel: session.currentRateLabel,

@@ -6,7 +6,7 @@ import { reviewSessionCorrectionRequests, type SessionCorrectionDecision } from 
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { toast } from "@/components/ui/toaster";
-import { formatJst } from "@/lib/time/format";
+import { formatStoreDateTimeYmd } from "@/lib/time/store-time";
 
 export type SessionCorrectionBulkTarget = {
   requests: AdminSessionCorrectionRequest[];
@@ -56,10 +56,11 @@ export function SessionCorrectionBulkDialog({ target, onClose, onReviewed }: {
   >
     {target && <div className="space-y-4 text-[13px]">
       <p className="font-bold">選択した申請：{target.requests.length}件</p>
+      <p className="text-[12px] text-[var(--admin-text-muted)]">時刻は店舗の現地時刻です</p>
       <ul className="max-h-80 space-y-3 overflow-y-auto">
         {target.requests.map((request) => <li key={request.id} className="rounded-[3px] border border-[color:var(--line)] p-3">
           <p className="font-bold">{request.player.screenName} / {request.room.name}</p>
-          <p>申請：{formatJst(request.requestedStartedAt)} 〜 {formatJst(request.requestedEndedAt)}</p>
+          <p>申請：{formatStoreDateTimeYmd(request.requestedStartedAt, request.roomTimezone)} 〜 {formatStoreDateTimeYmd(request.requestedEndedAt, request.roomTimezone)}</p>
           <p>稼働 {request.currentPlayMinutes}分 → {request.requestedPlayMinutes}分</p>
           <p className="whitespace-pre-wrap">申請理由：{request.reason}</p>
         </li>)}

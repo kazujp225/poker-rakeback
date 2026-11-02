@@ -12,7 +12,7 @@ import { getMyVisitExtensions } from "@/lib/actions/promo-visit-extensions";
 import { PlayerVisitExtensionForm } from "@/components/promo/player-visit-extension-form";
 import { LineContactCta } from "@/components/line-contact-cta";
 import { fetchJson } from "@/lib/api/fetch-json";
-import { dateKey, FALLBACK_TIMEZONE } from "@/lib/time/zoned-date";
+import { visitCountryToday } from "@/lib/promo/application-period";
 import {
   AVAILABILITY_COPY,
   formatAvailabilityDate,
@@ -24,6 +24,7 @@ type ActivePromoAllocation = Awaited<ReturnType<typeof getMyUnapprovedAllocation
 type PromoApplicationView = {
   id: string;
   countryId: string;
+  countryTimezone?: string | null;
   visitStartDate: string;
   visitEndDate: string;
   adminStatus: "pending" | "approved" | "rejected";
@@ -157,11 +158,15 @@ export default function AvailabilityPage() {
   }
 
   // 承認済みは訪問期間が終わっていないものを、確認中はすべてを開始日順に出す。
-  // 訪問期間は日本時間の暦日で持つため、UTC の日付で比べると朝9時まで前日扱いになる。
-  const today = dateKey(Date.now(), FALLBACK_TIMEZONE);
+  // 訪問期間は訪問国の暦日で持つため、申込ごとに訪問国のタイムゾーンの「今日」と比べる。
+  const now = Date.now();
+  const visitTodayOf = (application: PromoApplicationView) => visitCountryToday(
+    application.countryTimezone ?? countries.find((c) => c.id === application.countryId)?.timezone,
+    now,
+  );
   const byVisitStart = (a: PromoApplicationView, b: PromoApplicationView) => a.visitStartDate.localeCompare(b.visitStartDate);
   const approvedApplications = promoApplications
-    .filter((application) => application.adminStatus === "approved" && application.visitEndDate >= today)
+    .filter((application) => application.adminStatus === "approved" && application.visitEndDate >= visitTodayOf(application))
     .sort(byVisitStart);
   const pendingApplications = promoApplications
     .filter((application) => application.adminStatus === "pending")

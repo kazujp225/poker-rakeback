@@ -9,9 +9,10 @@ import { Button } from "@/components/ui/button";
 import { StatusTag } from "@/components/ui/status-tag";
 import { DataTable, EmptyRow, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { Input, Select } from "@/components/ui/input";
-import { formatJst, formatMinutes } from "@/lib/time/format";
+import { formatMinutes } from "@/lib/time/format";
+import { formatStoreDateTimeYmd } from "@/lib/time/store-time";
 import { fetchJson } from "@/lib/api/fetch-json";
-import { addDays, dateKey } from "@/lib/time/zoned-date";
+import { FALLBACK_TIMEZONE, addDays, dateKey } from "@/lib/time/zoned-date";
 import { LoadErrorBanner } from "@/components/ui/load-error-banner";
 
 type SessionRow = {
@@ -27,7 +28,7 @@ type SessionRow = {
   endRequestAt: string | null;
 };
 
-type SessionList = { sessions?: SessionRow[]; total?: number; hasMore?: boolean };
+type SessionList = { sessions?: SessionRow[]; total?: number; hasMore?: boolean; roomTimezone?: string | null };
 
 const statusTone: Record<string, "info" | "warning" | "success" | "danger"> = {
   active: "info", on_break: "warning", completed: "success", force_closed: "danger",
@@ -44,16 +45,14 @@ const PERIOD_PRESETS: ReadonlyArray<readonly [PeriodPreset, string]> = [
   ["last_month", "先月"],
 ];
 
-// 一覧 API は日付を日本時間の暦日として扱うため、月の範囲も日本時間で決める。
-const PERIOD_TIMEZONE = "Asia/Tokyo";
-
 function monthStart(value: string): string {
   return `${value.slice(0, 8)}01`;
 }
 
-function presetRange(preset: PeriodPreset): { from: string; to: string } {
+// 一覧 API は日付を店舗の国の暦日として扱うため、月の範囲も店舗の国の時刻で決める。
+function presetRange(preset: PeriodPreset, timezone: string): { from: string; to: string } {
   if (preset === "all") return { from: "", to: "" };
-  const thisMonthStart = monthStart(dateKey(Date.now(), PERIOD_TIMEZONE));
+  const thisMonthStart = monthStart(dateKey(Date.now(), timezone));
   if (preset === "this_month") {
     const nextMonthStart = monthStart(addDays(thisMonthStart, 31));
     return { from: thisMonthStart, to: addDays(nextMonthStart, -1) };
@@ -69,6 +68,9 @@ export default function ShopSessionsPage() {
   const [statusFilter, setStatusFilter] = useState("all");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
+  // 店舗の国のタイムゾーン。API がログイン中の店舗から決めて返す。
+  const [roomTimezone, setRoomTimezone] = useState<string | null>(null);
+  const periodTimezone = roomTimezone || FALLBACK_TIMEZONE;
 
   function changeDateFrom(value: string) {
     setDateFrom(value);
@@ -81,13 +83,13 @@ export default function ShopSessionsPage() {
   }
 
   function applyPreset(preset: PeriodPreset) {
-    const range = presetRange(preset);
+    const range = presetRange(preset, periodTimezone);
     setDateFrom(range.from);
     setDateTo(range.to);
   }
 
   const activePreset = PERIOD_PRESETS.find(([preset]) => {
-    const range = presetRange(preset);
+    const range = presetRange(preset, periodTimezone);
     return range.from === dateFrom && range.to === dateTo;
   })?.[0];
 
@@ -107,7 +109,9 @@ export default function ShopSessionsPage() {
       `/api/sessions/shop-list${query ? `?${query}` : ""}`,
     )
       .then((data) => {
-        if (!cancelled) setResult({ key: queryKey, data, error: null });
+        if (cancelled) return;
+        setResult({ key: queryKey, data, error: null });
+        if (data?.roomTimezone !== undefined) setRoomTimezone(data.roomTimezone ?? null);
       })
       .catch((error: unknown) => {
         if (!cancelled) setResult({ key: queryKey, data: null, error: error instanceof Error ? error.message : "読み込みに失敗しました" });
@@ -141,7 +145,7 @@ export default function ShopSessionsPage() {
             </Select>
           </div>
           <fieldset className="min-w-0">
-            <legend className="mb-1 text-[12px] font-bold text-[color:var(--ink-3)]">期間（セッションの開始日）</legend>
+            <legend className="mb-1 text-[12px] font-bold text-[color:var(--ink-3)]">期間（セッションの開始日・店舗の現地時刻）</legend>
             <div className="mb-2 flex flex-wrap gap-2">
               {PERIOD_PRESETS.map(([preset, label]) => (
                 <Button
@@ -209,7 +213,7 @@ export default function ShopSessionsPage() {
             <TR>
               <TH><span className="relative top-0.5">プレイヤー</span></TH>
               <TH><span className="relative top-0.5">レート</span></TH>
-              <TH><span className="relative top-0.5">開始</span></TH>
+              <TH title="店舗の現地時刻"><span className="relative top-0.5">開始（現地時刻）</span></TH>
               <TH><span className="relative top-0.5">合計時間（稼働 / 休憩）</span></TH>
               <TH><span className="relative top-0.5">ステータス</span></TH>
               <TH className="text-right"><span className="relative top-0.5">操作</span></TH>
@@ -224,7 +228,7 @@ export default function ShopSessionsPage() {
                   <div className="text-[11px] text-[color:var(--ink-4)]">{s.playerRealName}</div>
                 </TD>
                 <TD>{s.currentRateLabel ?? "-"}</TD>
-                <TD>{formatJst(s.startedAt)}</TD>
+                <TD>{formatStoreDateTimeYmd(s.startedAt, roomTimezone)}</TD>
                 <TD className="tabular-nums">
                   {formatMinutes(s.totalPlayMinutes ?? 0)} / {formatMinutes(s.totalBreakMinutes ?? 0)}
                 </TD>
@@ -232,7 +236,7 @@ export default function ShopSessionsPage() {
                   <StatusTag tone={statusTone[s.status] ?? "neutral"}>{statusLabel[s.status] ?? s.status}</StatusTag>
                   {s.endRequestAt && (
                     <div className="mt-1 text-[10px] font-bold text-[#D97706]">
-                      時刻修正依頼: {formatJst(s.endRequestAt)}
+                      時刻修正依頼: {formatStoreDateTimeYmd(s.endRequestAt, roomTimezone)}
                     </div>
                   )}
                 </TD>

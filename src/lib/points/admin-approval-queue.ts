@@ -2,7 +2,7 @@ import type { AdminSessionBuyin } from "@/lib/actions/sessions";
 import type { AdminPointEntry, AdminPointPage, AdminPointPageParams } from "./admin-point-page";
 
 export type AdminApprovalEntry = Pick<AdminPointEntry,
-  "id" | "playerName" | "playerEmail" | "roomName" | "sessionId" |
+  "id" | "playerName" | "playerEmail" | "roomName" | "roomTimezone" | "sessionId" |
   "sessionStartedAt" | "sessionEndedAt" | "sessionPlayMinutes" |
   "entryType" | "pointsDelta" | "status" | "note" | "createdAt"
 > & {
@@ -38,6 +38,7 @@ export async function loadAdminApprovalQueue(
       playerName: row.player.screenName,
       playerEmail: row.player.email,
       roomName: row.roomName,
+      roomTimezone: row.timezone,
       sessionId: null,
       sessionStartedAt: row.startedAt,
       sessionEndedAt: null,

@@ -12,18 +12,7 @@ import { PageContainer, PageHeader } from "@/components/ui/page";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { DataTable, EmptyRow, TBody, TD, TH, THead, TR } from "@/components/ui/table";
-
-function formatJst(iso: string) {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return "-";
-  const jst = new Date(date.getTime() + 9 * 60 * 60 * 1000);
-  const year = jst.getUTCFullYear();
-  const month = String(jst.getUTCMonth() + 1).padStart(2, "0");
-  const day = String(jst.getUTCDate()).padStart(2, "0");
-  const hour = String(jst.getUTCHours()).padStart(2, "0");
-  const minute = String(jst.getUTCMinutes()).padStart(2, "0");
-  return `${year}/${month}/${day} ${hour}:${minute}`;
-}
+import { formatStoreDateTimeYmd } from "@/lib/time/store-time";
 
 function actorLabel(type: string) {
   if (type === "admin") return "管理者";
@@ -150,7 +139,7 @@ export default function AdminMovementsPage() {
           <DataTable>
             <THead>
               <TR>
-                <TH>日時</TH>
+                <TH>日時<span className="block text-[10px] font-normal text-[var(--admin-text-muted)]">店舗の現地時刻</span></TH>
                 <TH>プレイヤー</TH>
                 <TH>店舗（ルーム）</TH>
                 <TH>移動元（テーブル / レート）</TH>
@@ -165,7 +154,7 @@ export default function AdminMovementsPage() {
               {pageData.items.map((movement) => (
                 <TR key={movement.event.id}>
                   <TD className="text-[12px]">
-                    {formatJst(movement.event.occurredAt)}
+                    {formatStoreDateTimeYmd(movement.event.occurredAt, movement.roomTimezone)}
                   </TD>
                   <TD className="font-bold text-[color:var(--ink-1)]">
                     {movement.player.screenName} ({movement.player.realNameAlpha})

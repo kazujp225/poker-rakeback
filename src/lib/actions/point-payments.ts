@@ -16,6 +16,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import { actionErrorMessage, AppError } from "@/lib/errors";
 import { assertPointBalanceRange } from "@/lib/points/balance-limits";
 import { dateKey, zonedMidnightUtc } from "@/lib/time/zoned-date";
+import { storeDayRange, uniqueTimezones } from "@/lib/time/store-day";
 import { recordTermsConsent } from "@/lib/terms/consent";
 import { POINT_EXCHANGE_CONSENT_KEY, POINT_EXCHANGE_CONSENT_TEXT } from "@/lib/terms/banana-point";
 
@@ -289,7 +290,7 @@ export async function getPlayerWallet() {
         pointsUsed: true,
         status: true,
         purchasedAt: true,
-        room: { select: { id: true, name: true } },
+        room: { select: { id: true, name: true, country: { select: { timezone: true } } } },
         paymentToken: { select: { shortCode: true } },
         ledger: {
           where: { entryType: "purchase" },
@@ -1684,6 +1685,11 @@ export async function voidPointPurchase(
 export async function getShopRecentPurchases() {
   try {
     const { staff } = await requireActiveShopStaff();
+    // 会計の日時は店舗の国の時刻で表示するため、自店舗のタイムゾーンも返す。
+    const roomPromise = db.pokerRoom.findUnique({
+      where: { id: staff.roomId },
+      select: { country: { select: { timezone: true } } },
+    });
     const purchases = await db.pointPurchase.findMany({
       // 申請中（管理者の承認待ち）は店舗の会計ではないので出さない。
       where: { roomId: staff.roomId, status: { not: "requested" } },
@@ -1701,7 +1707,8 @@ export async function getShopRecentPurchases() {
         player: { select: { screenName: true } },
       },
     });
-    return { success: true as const, data: purchases };
+    const room = await roomPromise;
+    return { success: true as const, data: purchases, roomTimezone: room?.country?.timezone ?? null };
   } catch (error) {
     return {
       success: false as const,
@@ -1721,14 +1728,31 @@ const TODAY_PURCHASE_LIMIT = 2000;
  */
 export async function getAdminTodayPurchases() {
   await requireAdmin();
-  const today = dateKey(Date.now(), JST_TIMEZONE);
+  const now = Date.now();
+  // 「本日」は店舗の国の現地日付。店舗のタイムゾーンごとにその国の本日の範囲を取る。
+  const countries = await db.country.findMany({
+    select: { timezone: true },
+    distinct: ["timezone"],
+  });
+  const timezones = uniqueTimezones(countries.map((country) => country.timezone));
+  const today = dateKey(now, JST_TIMEZONE);
   const from = new Date(zonedMidnightUtc(today, JST_TIMEZONE));
   const to = new Date(zonedMidnightUtc(today, JST_TIMEZONE) + 24 * 60 * 60 * 1000);
 
   return db.pointPurchase.findMany({
     where: {
       status: "completed",
-      purchasedAt: { gte: from, lt: to },
+      ...(timezones.length === 0
+        ? { purchasedAt: { gte: from, lt: to } }
+        : {
+            OR: timezones.map((timezone) => {
+              const range = storeDayRange(now, timezone);
+              return {
+                room: { country: { timezone } },
+                purchasedAt: { gte: range.start, lt: range.end },
+              };
+            }),
+          }),
     },
     orderBy: [{ purchasedAt: "desc" }, { id: "desc" }],
     take: TODAY_PURCHASE_LIMIT,
@@ -1742,7 +1766,8 @@ export async function getAdminTodayPurchases() {
       voidedAt: true,
       voidReason: true,
       player: { select: { id: true, screenName: true, email: true } },
-      room: { select: { id: true, name: true } },
+      // 日時は店舗の国の現地時刻で表示する。
+      room: { select: { id: true, name: true, country: { select: { timezone: true } } } },
     },
   });
 }
@@ -1762,7 +1787,8 @@ export async function getAdminPurchaseHistory() {
       voidedAt: true,
       voidReason: true,
       player: { select: { id: true, screenName: true, email: true } },
-      room: { select: { id: true, name: true } },
+      // 日時は店舗の国の現地時刻で表示する。
+      room: { select: { id: true, name: true, country: { select: { timezone: true } } } },
       paymentToken: { select: { shortCode: true } },
       ledger: {
         where: { entryType: "purchase" },
@@ -1790,7 +1816,8 @@ export async function getAdminPendingPointRequests() {
       pointsUsed: true,
       purchasedAt: true,
       player: { select: { id: true, screenName: true, email: true } },
-      room: { select: { id: true, name: true } },
+      // 日時は店舗の国の現地時刻で表示する。
+      room: { select: { id: true, name: true, country: { select: { timezone: true } } } },
       paymentToken: { select: { shortCode: true } },
     },
   });

@@ -11,6 +11,7 @@ import {
 import type { ActionResult } from "./types"
 import { z } from "zod"
 import { MAX_VISIT_DAYS, isRealVisitDate as isRealDate } from "@/lib/promo/visit-schedule"
+import { visitCountryToday } from "@/lib/promo/application-period"
 
 const updateMyScheduleSchema = z.object({
   applicationId: z.string().min(1),
@@ -29,7 +30,12 @@ export async function updateMyPromoApplicationSchedule(
   if (parsed.data.visitEndDate <= parsed.data.visitStartDate) {
     return { success: false, error: "終了日は開始日より後にしてください" }
   }
-  const today = new Date().toISOString().slice(0, 10)
+  // 訪問期間は訪問国の暦日。「今日」も申込の訪問国の日付で判定する。
+  const application = await db.promoApplication.findFirst({
+    where: { id: parsed.data.applicationId, playerId: player.id },
+    select: { country: { select: { timezone: true } } },
+  })
+  const today = visitCountryToday(application?.country?.timezone)
   if (parsed.data.visitStartDate < today) {
     return { success: false, error: "開始日は今日以降を指定してください" }
   }

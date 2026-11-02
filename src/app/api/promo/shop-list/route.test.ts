@@ -71,7 +71,7 @@ function row(overrides: Record<string, unknown> = {}) {
 beforeEach(() => {
   vi.clearAllMocks()
   requireShopStaffMock.mockResolvedValue(staff)
-  roomFindFirstMock.mockResolvedValue({ countryId: "country-own" })
+  roomFindFirstMock.mockResolvedValue({ countryId: "country-own", country: { timezone: "Asia/Manila" } })
   roomFindManyMock.mockResolvedValue([])
   countryFindManyMock.mockResolvedValue([{ id: "country-own", name: "Japan" }])
   applicationFindManyMock.mockResolvedValue([row()])
@@ -154,13 +154,15 @@ describe("GET /api/promo/shop-list scope boundary", () => {
       }),
     ])
     const response = await GET()
-    const payload = await response.json() as { records: Array<{ id: string }> }
+    const payload = await response.json() as { records: Array<{ id: string }>; roomTimezone: string | null }
 
     expect(roomFindFirstMock).toHaveBeenCalledWith({
       where: { id: "room-own", status: "active" },
-      select: { countryId: true },
+      select: { countryId: true, country: { select: { timezone: true } } },
     })
     expect(payload.records.map((record) => record.id)).toEqual(["application-1", "application-2"])
+    // 日時表示に使う店舗タイムゾーンは、ログイン中の店舗からサーバー側で決める。
+    expect(payload.roomTimezone).toBe("Asia/Manila")
   })
 
   test.each(["pending", "rejected"])("DBが%s rowを返してもPIIとURLを返さない", async (adminStatus) => {

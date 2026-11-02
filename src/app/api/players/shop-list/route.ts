@@ -14,7 +14,7 @@ export async function GET(request: NextRequest) {
 
     const room = await db.pokerRoom.findFirst({
       where: { id: roomId, status: "active" },
-      select: { id: true, name: true, countryId: true },
+      select: { id: true, name: true, countryId: true, country: { select: { timezone: true } } },
     });
     if (!room) {
       // 店舗が無効化されているのに0件として見せない。
@@ -87,7 +87,9 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({
       // 画面側が seed から国を引かなくて済むよう、自店舗の情報を返す。
-      room,
+      room: { id: room.id, name: room.name, countryId: room.countryId },
+      // 日時は店舗の国の時刻で表示する（日本時間固定にしない）。
+      roomTimezone: room.country?.timezone ?? null,
       players: players.map((p) => ({
         ...p,
         lastActiveAt: p.lastActiveAt?.toISOString() ?? null,

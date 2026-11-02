@@ -12,6 +12,7 @@ import { StatusTag, type StatusTone } from "@/components/ui/status-tag";
 import { toast } from "@/components/ui/toaster";
 import { useI18n } from "@/lib/i18n";
 import { formatLedgerNoteForDisplay } from "@/lib/points/ledger-note";
+import { FALLBACK_TIMEZONE, localParts } from "@/lib/time/zoned-date";
 
 type PlayerDetail = {
   id: string;
@@ -29,6 +30,7 @@ type SessionDetail = {
   playerId: string;
   player: PlayerDetail;
   roomName: string;
+  roomTimezone?: string | null;
   status: string;
   startedAt: string;
   endedAt: string | null;
@@ -121,19 +123,14 @@ const playerStatusLabel: Record<string, string> = {
   deleted: "削除済み",
 };
 
-function formatDateTime(value: string | null): string {
+// 店舗スタッフは店舗の国にいるため、日本時間ではなく店舗の国の時刻で表示する。
+function formatDateTime(value: string | null, timezone: string | null | undefined): string {
   if (!value) return "-";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "-";
-  return new Intl.DateTimeFormat("ja-JP", {
-    timeZone: "Asia/Tokyo",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-  }).format(date);
+  const ms = new Date(value).getTime();
+  if (Number.isNaN(ms)) return "-";
+  const p = localParts(ms, timezone || FALLBACK_TIMEZONE);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${p.year}/${pad(p.month)}/${pad(p.day)} ${pad(p.hour)}:${pad(p.minute)}:${pad(p.second)}`;
 }
 
 function formatMinutes(minutes: number): string {
@@ -159,7 +156,7 @@ const ledgerStatus: Record<string, { label: string; tone: StatusTone }> = {
   rejected: { label: "却下", tone: "neutral" },
 };
 
-function LedgerRows({ items, history = false }: { items: PointLedgerItem[]; history?: boolean }) {
+function LedgerRows({ items, history = false, timezone }: { items: PointLedgerItem[]; history?: boolean; timezone: string | null | undefined }) {
   const { locale } = useI18n();
   return (
     <div className="space-y-2">
@@ -174,7 +171,7 @@ function LedgerRows({ items, history = false }: { items: PointLedgerItem[]; hist
               <div className="text-[13px] font-bold text-[color:var(--ink-1)]">
                 {item.entryType === "grant" ? (history ? "稼働付与" : "通常プレイ稼働付与") : item.entryType === "grant_bonus" ? "達成ボーナス" : item.entryType === "point2_activate" ? "P2ポイント確定" : item.entryType === "adjust" ? "ポイント調整" : item.entryType}
               </div>
-              <div className="text-[11px] text-[color:var(--ink-4)]">{formatDateTime(item.createdAt)} {formatLedgerNoteForDisplay(item.note) !== "-" ? `／ ${formatLedgerNoteForDisplay(item.note)}` : ""}</div>
+              <div className="text-[11px] text-[color:var(--ink-4)]">{formatDateTime(item.createdAt, timezone)} {formatLedgerNoteForDisplay(item.note) !== "-" ? `／ ${formatLedgerNoteForDisplay(item.note)}` : ""}</div>
             </div>
             <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
               <span className={`shrink-0 whitespace-nowrap text-[15px] font-bold tabular-nums ${item.pointsDelta < 0 ? "text-[color:var(--danger-ink)]" : "text-[color:var(--info-ink)]"}`}>
@@ -273,6 +270,7 @@ export default function ShopSessionDetailPage({
 
   const { session, events } = data;
   const isActive = session.status === "active" || session.status === "on_break";
+  const tz = session.roomTimezone ?? null;
 
   return (
     <PageContainer>
@@ -307,7 +305,7 @@ export default function ShopSessionDetailPage({
             </StatusTag>
           </div>
           <p className="mt-3 text-[12px] text-[color:var(--ink-3)]">
-            最終更新: {formatDateTime(session.updatedAt)}
+            最終更新: {formatDateTime(session.updatedAt, tz)}
           </p>
         </Card>
         <Card className="border-[color:var(--line)] !p-4">
@@ -335,11 +333,12 @@ export default function ShopSessionDetailPage({
       </div>
 
       <Card className="mb-4 border-[color:var(--line)]">
-        <h2 className="mb-3 text-[16px] font-bold text-[color:var(--ink-1)]">稼働情報</h2>
+        <h2 className="mb-1 text-[16px] font-bold text-[color:var(--ink-1)]">稼働情報</h2>
+        <p className="mb-3 text-[11px] text-[color:var(--ink-4)]">日時はすべて店舗の現地時刻です</p>
         <dl className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           <DetailItem label="店舗" value={session.roomName} />
-          <DetailItem label="開始日時" value={formatDateTime(session.startedAt)} />
-          <DetailItem label="終了日時" value={formatDateTime(session.endedAt)} />
+          <DetailItem label="開始日時" value={formatDateTime(session.startedAt, tz)} />
+          <DetailItem label="終了日時" value={formatDateTime(session.endedAt, tz)} />
           <DetailItem
             label="終了処理者"
             value={session.endedByActorType ? (actorLabel[session.endedByActorType] ?? session.endedByActorType) : "-"}
@@ -387,7 +386,7 @@ export default function ShopSessionDetailPage({
                   {eventLabel[event.eventType] ?? event.eventType}
                 </span>
                 <time className="text-[12px] tabular-nums text-[color:var(--ink-3)]">
-                  {formatDateTime(event.occurredAt)}
+                  {formatDateTime(event.occurredAt, tz)}
                 </time>
               </div>
               <p className="mt-1 break-words text-[12px] leading-5 text-[color:var(--ink-3)]">
@@ -401,7 +400,7 @@ export default function ShopSessionDetailPage({
               </p>
               <p className="mt-0.5 text-[11px] text-[color:var(--ink-4)]">
                 操作者: {actorLabel[event.performedByActorType] ?? event.performedByActorType}
-                {event.editedAt ? ` ／ 編集済み ${formatDateTime(event.editedAt)}` : ""}
+                {event.editedAt ? ` ／ 編集済み ${formatDateTime(event.editedAt, tz)}` : ""}
               </p>
             </li>
           ))}
@@ -414,7 +413,7 @@ export default function ShopSessionDetailPage({
         {!data?.sessionLedger || data.sessionLedger.length === 0 ? (
           <p className="text-[13px] text-[color:var(--ink-4)]">このセッションに紐づくポイント付与データはありません。</p>
         ) : (
-          <LedgerRows items={data.sessionLedger} />
+          <LedgerRows items={data.sessionLedger} timezone={tz} />
         )}
       </Card>
 
@@ -424,7 +423,7 @@ export default function ShopSessionDetailPage({
         {!data?.playerPointHistory || data.playerPointHistory.length === 0 ? (
           <p className="text-[13px] text-[color:var(--ink-4)]">過去のポイント付与履歴はありません。</p>
         ) : (
-          <LedgerRows items={data.playerPointHistory} history />
+          <LedgerRows items={data.playerPointHistory} history timezone={tz} />
         )}
       </Card>
 

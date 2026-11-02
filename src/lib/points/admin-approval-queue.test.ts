@@ -86,3 +86,15 @@ test.each(["confirmed", "all"] as const)("%sには台帳が作られない0pt承
   expect(result.items.map((row) => row.sourceId)).toEqual(["zero-approved"]);
   expect(result.items[0]).toMatchObject({ status: "approved", pointsDelta: 0, pointsUnavailable: false });
 });
+
+test("各行に店舗のタイムゾーンを持たせ、稼働の時刻を店舗の現地時刻で表示できる", async () => {
+  const manilaBuyin = { ...buyin("manila", 999), timezone: "Asia/Manila" };
+  const manilaLedger = { ...ledger(0), roomTimezone: "Asia/Manila" };
+  const result = await loadAdminApprovalQueue(
+    { filter: "pending", page: 1, pageSize: 10 }, [manilaBuyin], loader([manilaLedger]),
+  );
+  expect(result.items.map((row) => [row.id, row.roomTimezone])).toEqual([
+    ["ledger:grant-0", "Asia/Manila"],
+    ["buyin:manila", "Asia/Manila"],
+  ]);
+});

@@ -5,6 +5,8 @@ import { db } from "@/lib/db";
 import { apiErrorResponse } from "@/lib/api/error-response";
 import { getPointRuleTargetRoomIds } from "@/lib/points/rule-targets";
 import { getPointRuleTargetRateLabels } from "@/lib/points/rule-rates";
+import { visitCountryToday } from "@/lib/promo/application-period";
+import { addDays } from "@/lib/time/zoned-date";
 
 export const dynamic = "force-dynamic";
 
@@ -12,20 +14,26 @@ export async function GET(req: NextRequest) {
   try {
     const user = await requirePlayer();
     const promotionId = req.nextUrl.searchParams.get("promotionId");
-    const today = new Date().toISOString().slice(0, 10);
-    const [reusable, apps, allocations] = await Promise.all([
+    // 訪問期間は訪問国の暦日。DB では全タイムゾーンを含む広めの範囲（UTC の前日以降）で絞り、
+    // 各申込の訪問国の「今日」で最終判定する。
+    const earliestToday = addDays(new Date().toISOString().slice(0, 10), -1);
+    const [reusableCandidates, apps, allocations] = await Promise.all([
       // 申込フォーム用: 別の特典で提出済みの書類（訪問期間がまだ終わっていない直近の申込）。
       promotionId
-        ? db.promoApplication.findFirst({
+        ? db.promoApplication.findMany({
             where: {
               playerId: user.id,
               adminStatus: { in: ["pending", "approved"] },
-              visitEndDate: { gte: today },
+              visitEndDate: { gte: earliestToday },
             },
-            select: { id: true, countryId: true, visitStartDate: true, visitEndDate: true },
+            select: {
+              id: true, countryId: true, visitStartDate: true, visitEndDate: true,
+              country: { select: { timezone: true } },
+            },
             orderBy: { createdAt: "desc" },
+            take: 20,
           })
-        : null,
+        : [],
       db.promoApplication.findMany({
         where: {
           playerId: user.id,
@@ -35,6 +43,7 @@ export async function GET(req: NextRequest) {
           OR: [{ promotionId: null }, { promotion: { status: "active" } }],
         },
         include: {
+          country: { select: { timezone: true } },
           promotion: {
             select: {
               id: true,
@@ -81,6 +90,18 @@ export async function GET(req: NextRequest) {
         },
       }),
     ]);
+
+    const reusableSource = reusableCandidates.find(
+      (candidate) => candidate.visitEndDate >= visitCountryToday(candidate.country?.timezone),
+    );
+    const reusable = reusableSource
+      ? {
+          id: reusableSource.id,
+          countryId: reusableSource.countryId,
+          visitStartDate: reusableSource.visitStartDate,
+          visitEndDate: reusableSource.visitEndDate,
+        }
+      : null;
 
     const missionByPromotionId = new Map<
       string,
@@ -136,6 +157,8 @@ export async function GET(req: NextRequest) {
             .map((roomId) => roomNames.get(roomId) ?? roomId)
             .join("、") || (app.promotion ? "会場未設定" : null),
       countryId: app.countryId,
+      // 訪問国のタイムゾーン。訪問期間と「今日」の比較に使う。
+      countryTimezone: app.country?.timezone ?? null,
       // プロモの対象店舗（稼働開始で店舗を自動選択するために使う）
       targetAllRooms: app.promotion?.targetAllRooms ?? false,
       targetRoomIds: app.promotion?.targetAllRooms ? [] : (app.promotion?.targetRoomIds ?? []),

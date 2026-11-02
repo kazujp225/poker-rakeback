@@ -307,3 +307,31 @@ test("期間中の承認済み申込や審査中の申込があるときは、�
   expect(txMock.promoApplication.updateMany).not.toHaveBeenCalled()
   expect(txMock.promoApplication.create).not.toHaveBeenCalled()
 })
+
+// 15:30 UTC は日本では翌日 00:30、マニラではまだ当日 23:30。訪問期間は訪問国の暦日で扱う。
+test("今日は日本時間ではなく訪問国の日付で判定し、マニラ訪問なら当日開始を受け付ける", async () => {
+  vi.setSystemTime(new Date("2026-09-30T15:30:00.000Z"))
+  dbMock.country.findFirst.mockResolvedValue({ id: "ph", timezone: "Asia/Manila" })
+  dbMock.contentItem.findFirst.mockResolvedValue(noDocumentsPromo)
+  const fields = { ...reentryFields, countryId: "ph", visitStartDate: "2026-09-30", visitEndDate: "2026-10-03" }
+  expect((await submit(fields)).status).toBe(200)
+  expect(dbMock.country.findFirst).toHaveBeenCalledWith({ where: { id: "ph", status: "active" }, select: { id: true, timezone: true } })
+  expect(dbMock.promoApplication.findFirst).toHaveBeenCalledWith(expect.objectContaining({
+    where: expect.objectContaining({
+      OR: [{ adminStatus: "pending" }, { adminStatus: "approved", visitEndDate: { gte: "2026-09-30" } }],
+    }),
+  }))
+  expect(txMock.promoApplication.updateMany).toHaveBeenCalledWith(expect.objectContaining({
+    where: expect.objectContaining({ visitEndDate: { lt: "2026-09-30" } }),
+  }))
+})
+
+test("日本訪問なら同じ時刻ではもう翌日なので、前日開始は受け付けない", async () => {
+  vi.setSystemTime(new Date("2026-09-30T15:30:00.000Z"))
+  dbMock.country.findFirst.mockResolvedValue({ id: "jp", timezone: "Asia/Tokyo" })
+  dbMock.contentItem.findFirst.mockResolvedValue(noDocumentsPromo)
+  const response = await submit({ ...reentryFields, countryId: "jp", visitStartDate: "2026-09-30", visitEndDate: "2026-10-03" })
+  expect(response.status).toBe(400)
+  expect(await response.json()).toEqual({ error: "訪問予定日は今日以降を指定してください" })
+  expect(txMock.promoApplication.create).not.toHaveBeenCalled()
+})

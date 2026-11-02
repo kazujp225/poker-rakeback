@@ -29,7 +29,7 @@ export async function GET(req: NextRequest) {
             status: true,
           },
         },
-        room: { select: { name: true } },
+        room: { select: { name: true, country: { select: { timezone: true } } } },
         currentTable: { select: { name: true } },
         events: {
           orderBy: [{ occurredAt: "asc" }, { createdAt: "asc" }],
@@ -128,6 +128,8 @@ export async function GET(req: NextRequest) {
           dateOfBirth: toDateOnlyString(session.player.dateOfBirth),
         },
         roomName: session.room.name,
+        // 画面は日時を店舗の国の時刻で表示する。
+        roomTimezone: session.room.country?.timezone ?? null,
         status: session.status,
         startedAt: session.startedAt.toISOString(),
         endedAt: session.endedAt?.toISOString() ?? null,

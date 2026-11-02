@@ -10,7 +10,7 @@ import { DataTable, EmptyRow, TBody, TD, TH, THead, TR } from "@/components/ui/t
 import { ConfirmModal } from "@/components/ui/modal";
 import { toast } from "@/components/ui/toaster";
 import { cn } from "@/lib/cn";
-import { formatJst } from "@/lib/time/format";
+import { formatStoreDateTimeYmd } from "@/lib/time/store-time";
 import { MAX_BULK_APPROVAL } from "@/lib/points/approval-limits";
 import {
   getPendingPoints,
@@ -45,6 +45,7 @@ export default function ShopPointApprovalsPage() {
   const [pendingEntries, setPendingEntries] = useState<PendingEntry[]>([]);
   const [historyEntries, setHistoryEntries] = useState<HistoryEntry[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [roomTimezone, setRoomTimezone] = useState<string | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [bulkAction, setBulkAction] = useState<null | "approve" | "reject">(null);
@@ -52,9 +53,10 @@ export default function ShopPointApprovalsPage() {
   const loadAllData = useCallback(async () => {
     setIsLoading(true);
     try {
-      const { pending, history } = await getShopPointApprovalsData(roomId);
+      const { pending, history, roomTimezone: timezone } = await getShopPointApprovalsData(roomId);
       setPendingEntries(pending);
       setHistoryEntries(history);
+      setRoomTimezone(timezone);
     } catch (error) {
       toast("申請情報の取得に失敗しました", "danger");
     } finally {
@@ -232,7 +234,7 @@ export default function ShopPointApprovalsPage() {
                 <TH>種別</TH>
                 <TH className="text-right">ポイント</TH>
                 <TH>関連セッション</TH>
-                <TH>発生</TH>
+                <TH title="店舗の現地時刻">発生（現地時刻）</TH>
                 {/* 既定の status 12% / action 14% では英語ラベルが折り返すため、この表だけ広げる。 */}
                 <TH style={{ width: "15%" }}>ステータス</TH>
                 <TH className="text-right" style={{ width: "18%" }}>操作</TH>
@@ -264,7 +266,7 @@ export default function ShopPointApprovalsPage() {
                       +{e.pointsDelta.toLocaleString()}
                     </TD>
                     <TD className="text-[12px] text-[color:var(--ink-4)]">{e.relatedSessionId ?? "-"}</TD>
-                    <TD>{formatJst(new Date(e.createdAt).toISOString())}</TD>
+                    <TD>{formatStoreDateTimeYmd(e.createdAt, roomTimezone)}</TD>
                     <TD>
                       {/* w-max: 折り返し時にバッジの背景だけがセル幅いっぱいに伸びるのを防ぐ */}
                       <StatusTag tone="warning" className="w-max">承認待ち</StatusTag>
@@ -298,7 +300,7 @@ export default function ShopPointApprovalsPage() {
               <TH>種別</TH>
               <TH className="text-right">ポイント</TH>
               <TH>備考 / 理由</TH>
-              <TH>日時</TH>
+              <TH title="店舗の現地時刻">日時（現地時刻）</TH>
               <TH>ステータス</TH>
             </TR>
           </THead>
@@ -316,7 +318,7 @@ export default function ShopPointApprovalsPage() {
                     +{e.pointsDelta.toLocaleString()} pt
                   </TD>
                   <TD className="text-[12px] text-[color:var(--ink-3)]">{formatLedgerNoteForDisplay(e.note)}</TD>
-                  <TD className="text-[12px] tabular-nums">{formatJst(new Date(e.createdAt).toISOString())}</TD>
+                  <TD className="text-[12px] tabular-nums">{formatStoreDateTimeYmd(e.createdAt, roomTimezone)}</TD>
                   <TD>
                     {e.status === "applied" ? (
                       <StatusTag tone="success">反映・承認済み</StatusTag>

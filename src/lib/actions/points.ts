@@ -87,10 +87,14 @@ export async function getPointHistory(
     take: limit,
     include: {
       relatedSession: {
-        select: { id: true, roomId: true, startedAt: true },
+        // 店舗に紐づく履歴は、その店舗の国の時刻で表示するためにタイムゾーンも返す。
+        select: { id: true, roomId: true, startedAt: true, room: { select: { country: { select: { timezone: true } } } } },
       },
       relatedRule: {
         select: { id: true, type: true, campaignId: true },
+      },
+      relatedPurchase: {
+        select: { room: { select: { country: { select: { timezone: true } } } } },
       },
     },
   })
@@ -120,7 +124,7 @@ export async function getAdminPointEntries(
                       startedAt: true,
                       endedAt: true,
                       totalPlayMinutes: true,
-                      room: { select: { name: true } },
+                      room: { select: { name: true, country: { select: { timezone: true } } } },
                     },
                   },
                 },
@@ -131,6 +135,7 @@ export async function getAdminPointEntries(
                 playerName: entry.player.screenName,
                 playerEmail: entry.player.email,
                 roomName: entry.relatedSession?.room?.name ?? null,
+                roomTimezone: entry.relatedSession?.room?.country?.timezone ?? null,
                 sessionId: entry.relatedSession?.id ?? null,
                 sessionStartedAt: entry.relatedSession?.startedAt.toISOString() ?? null,
                 sessionEndedAt: entry.relatedSession?.endedAt?.toISOString() ?? null,
@@ -154,10 +159,19 @@ export async function getAdminPointEntries(
 export async function getAdminPointSummary(): Promise<AdminPointSummary> {
   await requireAdmin()
 
-  return loadAdminPointSummary(new Date(), {
-    countPendingEntries: (args) => db.pointLedgerEntry.count(args),
-    aggregateTodayPendingPoints: (args) => db.pointLedgerEntry.aggregate(args),
+  // 「本日付与予定」は稼働の店舗の国の現地日付で数える。
+  const countries = await db.country.findMany({
+    select: { timezone: true },
+    distinct: ["timezone"],
   })
+  return loadAdminPointSummary(
+    new Date(),
+    {
+      countPendingEntries: (args) => db.pointLedgerEntry.count(args),
+      aggregateTodayPendingPoints: (args) => db.pointLedgerEntry.aggregate(args),
+    },
+    countries.map((country) => country.timezone),
+  )
 }
 
 // 後方互換 — shop側の getPendingPoints はそのまま残す

@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { Input, Textarea } from "@/components/ui/input";
 import { toast } from "@/components/ui/toaster";
+import { formatStoreDateTimeYmd } from "@/lib/time/store-time";
 import {
   approvePointRequest,
   getAdminPendingPointRequests,
@@ -41,15 +42,9 @@ function statusTag(purchase: Purchase) {
   return <StatusTag tone="neutral">{purchase.fromRequest ? "却下・取消" : "取消"}</StatusTag>;
 }
 
-function formatDate(value: string | Date) {
-  return new Intl.DateTimeFormat("ja-JP", {
-    timeZone: "Asia/Tokyo",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(new Date(value));
+// 決済は店舗で行うため、日時は店舗の国の現地時刻で表示する。
+function formatDate(value: string | Date, timezone: string | null | undefined) {
+  return formatStoreDateTimeYmd(value, timezone);
 }
 
 export default function AdminPointPurchasesPage() {
@@ -220,7 +215,7 @@ export default function AdminPointPurchasesPage() {
                       {`${request.player.screenName} ・ ${request.room.name}`}
                     </p>
                     <p className="mt-0.5 text-[11px] text-[color:var(--ink-4)]">
-                      {`申請 ${formatDate(request.purchasedAt)} ・ 取引ID ${request.paymentToken.shortCode}`}
+                      {`申請 ${formatDate(request.purchasedAt, request.room.country.timezone)} ・ 取引ID ${request.paymentToken.shortCode}`}
                     </p>
                   </div>
                   <p className="shrink-0 text-[18px] font-bold tabular-nums text-[color:var(--ink-1)]">
@@ -270,7 +265,7 @@ export default function AdminPointPurchasesPage() {
       <DataTable paginated>
         <THead>
           <TR>
-            <TH>日時</TH>
+            <TH>日時（店舗の現地時刻）</TH>
             <TH>店舗</TH>
             <TH>プレイヤー</TH>
             <TH>商品</TH>
@@ -290,7 +285,7 @@ export default function AdminPointPurchasesPage() {
             visiblePurchases.map((purchase) => (
               <TR key={purchase.id}>
                 <TD className="whitespace-nowrap text-[12px]">
-                  {formatDate(purchase.purchasedAt)}
+                  {formatDate(purchase.purchasedAt, purchase.room.country.timezone)}
                   <div className="mt-0.5 font-mono text-[11px] tabular-nums text-[color:var(--ink-4)]">
                     {`取引ID ${purchase.paymentToken.shortCode}`}
                   </div>

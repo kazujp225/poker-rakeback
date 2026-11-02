@@ -14,7 +14,7 @@ import { Modal } from "@/components/ui/modal";
 import { StatusTag } from "@/components/ui/status-tag";
 import { DataTable, EmptyRow, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { toast } from "@/components/ui/toaster";
-import { formatJst } from "@/lib/time/format";
+import { formatStoreDateTimeYmd } from "@/lib/time/store-time";
 
 type ActiveSession = Awaited<ReturnType<typeof getAdminActiveSessions>>[number];
 
@@ -155,7 +155,7 @@ export default function AdminActiveSessionsPage() {
               <TH>席</TH>
               <TH>レート</TH>
               <TH>状態</TH>
-              <TH>開始時刻</TH>
+              <TH>開始時刻<span className="block text-[10px] font-normal text-[var(--admin-text-muted)]">店舗の現地時刻</span></TH>
               {/* 既定の default 列だと 76px まで潰れて経過時間が3行に折り返す */}
               <TH column="datetime">経過時間</TH>
               <TH className="text-right">操作</TH>
@@ -196,7 +196,7 @@ export default function AdminActiveSessionsPage() {
                     {session.status === "active" ? "稼働中" : "休憩中"}
                   </StatusTag>
                 </TD>
-                <TD className="whitespace-nowrap">{formatJst(session.startedAt)}</TD>
+                <TD className="whitespace-nowrap">{formatStoreDateTimeYmd(session.startedAt, session.roomTimezone)}</TD>
                 <TD className="whitespace-nowrap font-bold tabular-nums text-[color:var(--ink-1)]">
                   {formatElapsed(session.startedAt, now)}
                 </TD>
@@ -241,8 +241,9 @@ export default function AdminActiveSessionsPage() {
                 {target.seatNo ? ` / 席 #${target.seatNo}` : ""}
               </div>
               <div className="mt-1 text-[12px]">
-                開始 {formatJst(target.startedAt)}（{formatElapsed(target.startedAt, now)}経過）
+                開始 {formatStoreDateTimeYmd(target.startedAt, target.roomTimezone)}（{formatElapsed(target.startedAt, now)}経過）
               </div>
+              <div className="mt-1 text-[11px] text-[color:var(--ink-4)]">時刻は店舗の現地時刻です</div>
             </div>
 
             <Alert tone="danger">

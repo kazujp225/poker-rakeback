@@ -104,3 +104,31 @@ test("一括審査の26件要求は更新前に拒否する", async () => {
   await expect(reviewVisitExtensions({ requestIds: Array.from({ length: 26 }, (_, index) => String(index)), decision: "approved" })).rejects.toThrow();
   expect(mocks.transaction).not.toHaveBeenCalled();
 });
+
+// 15:30 UTC は日本では 10/24 00:30、マニラではまだ 10/23 23:30。
+// 訪問期間は訪問国の暦日なので、マニラ訪問なら最終日当日として延長を受け付ける。
+test("延長の「今日」は日本時間ではなく申込の訪問国の日付で判定する", async () => {
+  vi.setSystemTime(new Date("2026-10-23T15:30:00Z"));
+  mocks.findApplication.mockResolvedValue({ ...application, country: { timezone: "Asia/Manila" } });
+  expect(await requestMyVisitExtension({ applicationId: "app-1", requestedEndDate: "2026-11-01" })).toEqual({ success: true, data: undefined });
+  expect(mocks.findApplication).toHaveBeenCalledWith(expect.objectContaining({ include: expect.objectContaining({ country: { select: { timezone: true } } }) }));
+
+  mocks.create.mockClear();
+  mocks.findApplication.mockResolvedValue({ ...application, country: { timezone: "Asia/Tokyo" } });
+  expect(await requestMyVisitExtension({ applicationId: "app-1", requestedEndDate: "2026-11-01" })).toEqual({ success: false, error: "訪問期間が終了する前に延長を申請してください" });
+  expect(mocks.create).not.toHaveBeenCalled();
+});
+
+test("延長の承認も訪問国の日付で今日を判定する", async () => {
+  // 10/31 15:30 UTC: 日本は 11/01、マニラはまだ 10/31。延長後の終了日 10/31 はマニラでは今日。
+  vi.setSystemTime(new Date("2026-10-31T15:30:00Z"));
+  const manilaRequest = { ...request, requestedEndDate: "2026-10-31", promoApplication: { ...application, country: { timezone: "Asia/Manila" } } };
+  mocks.findRequest.mockImplementation(async (args) => args.select ? { promoApplicationId: "app-1" } : manilaRequest);
+  expect(await reviewVisitExtension({ requestId: "request-1", decision: "approved" })).toEqual({ success: true, data: undefined });
+
+  mocks.updateApplication.mockClear();
+  const tokyoRequest = { ...manilaRequest, promoApplication: { ...application, country: { timezone: "Asia/Tokyo" } } };
+  mocks.findRequest.mockImplementation(async (args) => args.select ? { promoApplicationId: "app-1" } : tokyoRequest);
+  expect((await reviewVisitExtension({ requestId: "request-1", decision: "approved" })).success).toBe(false);
+  expect(mocks.updateApplication).not.toHaveBeenCalled();
+});

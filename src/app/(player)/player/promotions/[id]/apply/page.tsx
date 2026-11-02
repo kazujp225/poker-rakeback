@@ -12,7 +12,7 @@ import { validateImageFile } from "@/lib/utils/file-validation";
 import { zAlphaUpper, zIsoDate } from "@/lib/validations/common";
 import { KeyConsentChecklist, SingleConsentCheckbox, allKeyItemsChecked } from "@/components/terms/consent-checklist";
 import { PROMO_CONSENT_KEY, PROMO_CONSENT_TEXT } from "@/lib/terms/banana-point";
-import { isPromoApplicationPeriodOver } from "@/lib/promo/application-period";
+import { isPromoApplicationPeriodOver, visitCountryToday } from "@/lib/promo/application-period";
 
 type ExistingApplication = {
   id: string;
@@ -21,6 +21,7 @@ type ExistingApplication = {
   visitStartDate: string;
   visitEndDate: string;
   adminStatus: "pending" | "approved";
+  countryTimezone?: string | null;
 };
 
 // 別の特典の申込で提出済みの書類。同じ訪問国なら、画像を出し直さずに使い回せる。
@@ -72,7 +73,7 @@ export default function PromotionApplyPage({
   // 実在チェックで 400「訪問予定国が見つかりません」になる。逆に管理画面から
   // 追加した国(cuid採番)は選択肢に出てこない。
   const [countries, setCountries] = useState<
-    Array<{ id: string; name: string; status: string }>
+    Array<{ id: string; name: string; status: string; timezone?: string }>
   >([]);
   const [realName, setRealName] = useState("");
   const [visitStart, setVisitStart] = useState("");
@@ -140,7 +141,8 @@ export default function PromotionApplyPage({
         setPromotion(promoData?.kind === "promo" ? promoData : null);
         // 訪問期間が終わった承認済みの申込は「申込済み」画面を出さず、再申込フォームを出す。
         const latest = applicationData?.application ?? null;
-        setExisting(latest && !isPromoApplicationPeriodOver(latest) ? latest : null);
+        // 訪問期間は訪問国の暦日なので、申込の訪問国の「今日」で期間終了を判定する。
+        setExisting(latest && !isPromoApplicationPeriodOver(latest, visitCountryToday(latest.countryTimezone)) ? latest : null);
         setReusable(applicationData?.reusableDocuments ?? null);
       })
       .catch((error: unknown) => {
@@ -165,6 +167,9 @@ export default function PromotionApplyPage({
     const firstCountryId = countries.find((country) => country.status === "active")?.id;
     setCountryId(firstTargetCountryId ?? inferredCountryId ?? firstCountryId ?? "");
   }, [countries, countryId, promotion, state.rooms]);
+
+  // 訪問期間は訪問国の暦日。開始日の下限は選択中の訪問国の「今日」（サーバー側も同じ基準で確認する）。
+  const visitToday = visitCountryToday(countries.find((country) => country.id === countryId)?.timezone);
 
   // 提出済みの書類は、同じ訪問国の申込でだけ使い回せる（サーバー側でも同じ条件で確認する）。
   const reuse = reuseDocuments && reusable?.countryId === countryId ? reusable : null;
@@ -245,8 +250,7 @@ export default function PromotionApplyPage({
       setSubmitError("終了日は開始日より後にしてください");
       return;
     }
-    const today = new Date().toISOString().slice(0, 10);
-    if (visitStart < today) {
+    if (visitStart < visitToday) {
       setSubmitError("訪問予定日は今日以降を指定してください");
       return;
     }
@@ -464,7 +468,7 @@ export default function PromotionApplyPage({
             </label>
             <input
               type="date"
-              min={new Date().toISOString().slice(0, 10)}
+              min={visitToday}
               className={inputCls}
               id="promo-entry-start"
               value={visitStart}
@@ -477,7 +481,7 @@ export default function PromotionApplyPage({
             </label>
             <input
               type="date"
-              min={visitStart || new Date().toISOString().slice(0, 10)}
+              min={visitStart || visitToday}
               className={inputCls}
               id="promo-entry-end"
               value={visitEnd}

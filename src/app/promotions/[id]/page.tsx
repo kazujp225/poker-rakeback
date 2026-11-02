@@ -21,7 +21,7 @@ import type { PlayerPlayTimeSummary, PlayTimePromoSummary } from "@/lib/sessions
 import { LineContactCta } from "@/components/line-contact-cta";
 import { LoadErrorBanner } from "@/components/ui/load-error-banner";
 import { PromoRichText } from "@/components/promotions/promo-rich-text";
-import { isPromoApplicationPeriodOver } from "@/lib/promo/application-period";
+import { isPromoApplicationPeriodOver, visitCountryToday } from "@/lib/promo/application-period";
 
 type MetaRow = { label: string; value: string };
 type PromotionApplicationStatus = "pending" | "approved" | null;
@@ -37,6 +37,7 @@ type PromotionApplication = {
   visitEndDate: string;
   adminStatus: PromotionApplicationStatus;
   mission: PromotionMission | null;
+  countryTimezone?: string | null;
 };
 
 function getKindConfig(kind: Promotion["kind"]) {
@@ -412,7 +413,10 @@ export default function PromotionDetailPage({
   const ctaHref =
     item.kind === "promo" ? getPromoCtaHref(isPlayerLoggedIn, id) : "#";
   // 訪問期間が終わった承認済みの申込は「申込済み」とみなさず、再エントリーできるようにする。
-  const applicationPeriodOver = application ? isPromoApplicationPeriodOver(application) : false;
+  // 訪問期間は訪問国の暦日なので、申込の訪問国の「今日」で判定する。
+  const applicationPeriodOver = application
+    ? isPromoApplicationPeriodOver(application, visitCountryToday(application.countryTimezone))
+    : false;
   const hasAppliedPromotion =
     (applicationStatus === "pending" || applicationStatus === "approved") && !applicationPeriodOver;
   const playTime = application

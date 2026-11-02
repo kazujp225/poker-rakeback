@@ -26,6 +26,8 @@ import { toast } from "@/components/ui/toaster";
 import { DataTable, EmptyRow, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { MAX_BULK_APPROVAL } from "@/lib/points/approval-limits";
 import { formatLedgerNoteForDisplay } from "@/lib/points/ledger-note";
+import { formatStoreDateTimeYmd } from "@/lib/time/store-time";
+import { dateKey, FALLBACK_TIMEZONE } from "@/lib/time/zoned-date";
 
 type FilterKey = AdminPointFilter;
 
@@ -43,19 +45,6 @@ const EMPTY_PAGE: AdminApprovalPage = {
   total: 0,
   totalPages: 1,
 };
-
-function formatJst(iso: string) {
-  if (!iso) return "-";
-  const dateObj = new Date(iso);
-  if (isNaN(dateObj.getTime())) return "-";
-  const jst = new Date(dateObj.getTime() + 9 * 60 * 60 * 1000);
-  const yyyy = jst.getUTCFullYear();
-  const mm = String(jst.getUTCMonth() + 1).padStart(2, "0");
-  const dd = String(jst.getUTCDate()).padStart(2, "0");
-  const hh = String(jst.getUTCHours()).padStart(2, "0");
-  const min = String(jst.getUTCMinutes()).padStart(2, "0");
-  return `${yyyy}/${mm}/${dd} ${hh}:${min}`;
-}
 
 function entryTypeLabel(t: string) {
   if (t === "buyin") return "バイイン申請";
@@ -75,6 +64,7 @@ function summarizeApprovedPlaytime(entries: AdminApprovalEntry[]) {
   const bySession = new Map<string, {
     sessionId: string;
     startedAt: string;
+    timezone: string | null;
     playMinutes: number;
     points: number;
   }>();
@@ -84,6 +74,7 @@ function summarizeApprovedPlaytime(entries: AdminApprovalEntry[]) {
     const current = bySession.get(entry.sessionId) ?? {
       sessionId: entry.sessionId,
       startedAt: entry.sessionStartedAt,
+      timezone: entry.roomTimezone ?? null,
       playMinutes: entry.sessionPlayMinutes ?? 0,
       points: 0,
     };
@@ -94,7 +85,8 @@ function summarizeApprovedPlaytime(entries: AdminApprovalEntry[]) {
   const monthly = new Map<string, { minutes: number; points: number; sessions: number }>();
   const daily = new Map<string, { minutes: number; points: number; sessions: number }>();
   for (const row of bySession.values()) {
-    const day = row.startedAt.slice(0, 10);
+    // 稼働日は店舗の国の現地日付で数える。
+    const day = dateKey(new Date(row.startedAt).getTime(), row.timezone || FALLBACK_TIMEZONE);
     const month = day.slice(0, 7);
     for (const [key, target] of [[month, monthly], [day, daily]] as const) {
       const value = target.get(key) ?? { minutes: 0, points: 0, sessions: 0 };
@@ -439,7 +431,7 @@ export default function AdminPointApprovalsPage() {
                   <TD>
                     <div className="text-[15px] font-bold text-[color:var(--ink-1)]">{e.playerName}</div>
                     <div className="mt-1 break-all text-[12px] text-[var(--admin-text-muted)]">{e.playerEmail}</div>
-                    <div className="mt-3 text-[12px] tabular-nums text-[var(--admin-text-muted)]">受付 {formatJst(e.createdAt)}</div>
+                    <div className="mt-3 text-[12px] tabular-nums text-[var(--admin-text-muted)]">受付 {formatStoreDateTimeYmd(e.createdAt, e.roomTimezone)}</div>
                   </TD>
                   <TD>
                     <div className="font-bold text-[color:var(--ink-1)]">{e.roomName ?? "店舗の指定なし"}</div>
@@ -449,10 +441,11 @@ export default function AdminPointApprovalsPage() {
                     )}
                     <details className="mt-2 text-[12px]">
                       <summary className="w-fit cursor-pointer rounded py-2 font-bold text-[color:var(--ink-2)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]">申請の詳細</summary>
+                      {e.roomTimezone && <p className="mt-1 text-[11px] text-[var(--admin-text-muted)]">時刻は店舗の現地時刻です</p>}
                       <dl className="mt-1 space-y-3 border-l-2 border-[color:var(--line-strong)] pl-3 text-left leading-relaxed">
                         <div><dt className="font-bold text-[color:var(--ink-1)]">備考</dt><dd className="mt-1">{formatLedgerNoteForDisplay(e.note)}</dd></div>
-                        <div><dt className="font-bold text-[color:var(--ink-1)]">稼働開始</dt><dd className="tabular-nums">{e.sessionStartedAt ? formatJst(e.sessionStartedAt) : "-"}</dd></div>
-                        <div><dt className="font-bold text-[color:var(--ink-1)]">稼働終了</dt><dd className="tabular-nums">{e.sessionEndedAt ? formatJst(e.sessionEndedAt) : "-"}</dd></div>
+                        <div><dt className="font-bold text-[color:var(--ink-1)]">稼働開始</dt><dd className="tabular-nums">{formatStoreDateTimeYmd(e.sessionStartedAt, e.roomTimezone)}</dd></div>
+                        <div><dt className="font-bold text-[color:var(--ink-1)]">稼働終了</dt><dd className="tabular-nums">{formatStoreDateTimeYmd(e.sessionEndedAt, e.roomTimezone)}</dd></div>
                         <div><dt className="font-bold text-[color:var(--ink-1)]">実稼働</dt><dd>{e.sessionPlayMinutes === null ? "-" : formatMinutes(e.sessionPlayMinutes)}</dd></div>
                       </dl>
                     </details>
@@ -582,7 +575,7 @@ export default function AdminPointApprovalsPage() {
             >
               <SectionHeader
                 title="承認済み稼働・付与ポイント集計"
-                description="表示中の確定データをセッション単位で重複除外し、月別・日別に集計します"
+                description="表示中の確定データをセッション単位で重複除外し、月別・日別に集計します（日付は店舗の現地日付）"
               />
               <div className="grid gap-4 lg:grid-cols-2">
                 <DataTable aria-label="承認済み稼働の月別集計">
