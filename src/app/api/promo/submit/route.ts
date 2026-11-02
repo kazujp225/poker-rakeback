@@ -13,6 +13,8 @@ import {
 } from "@/lib/supabase-storage";
 import { nanoid } from "nanoid";
 import { PROMO_APPLICATION_ENDED, visitCountryToday } from "@/lib/promo/application-period";
+import { addDays } from "@/lib/time/zoned-date";
+import { MAX_VISIT_DAYS } from "@/lib/promo/visit-schedule";
 import { uploadWithCleanup } from "@/lib/storage/upload-with-cleanup";
 import { zPassportName, zIsoDate } from "@/lib/validations/common";
 import {
@@ -130,9 +132,17 @@ export async function POST(req: NextRequest) {
     }
     const todayString = await visitToday();
     // 書類を使い回す時は、元の申込の期間（渡航中で開始日が過去のこともある）をそのまま使う。
-    if (!reuseSource && visitStartDate < todayString) {
+    // 管理者の代理申請は、すでに始まった代行稼働を対象に含められるよう過去の開始日も受け付ける
+    // （訪問国の今日から最大 MAX_VISIT_DAYS 日前まで）。
+    if (!reuseSource && !isProxy && visitStartDate < todayString) {
       return NextResponse.json(
         { error: "訪問予定日は今日以降を指定してください" },
+        { status: 400 },
+      );
+    }
+    if (!reuseSource && isProxy && visitStartDate < addDays(todayString, -MAX_VISIT_DAYS)) {
+      return NextResponse.json(
+        { error: `代理申請の訪問開始日は${MAX_VISIT_DAYS}日前以降を指定してください` },
         { status: 400 },
       );
     }
