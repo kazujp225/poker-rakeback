@@ -95,3 +95,32 @@ test("他のプレイヤーの稼働は変更できない", async () => {
   expect(result).toEqual({ success: false, error: "他のプレイヤーのセッションは操作できません" })
   expect(txMock.session.updateMany).not.toHaveBeenCalled()
 })
+
+test("金額0で登録されたレートのテーブルへも変更できる（開始できたレートで変更だけ止めない）", async () => {
+  txMock.pokerTable.findFirst.mockResolvedValue({
+    id: "table-2", seatCount: 9, rateOption: rate("50/100", 0), rateOptions: [rate("50/100", 0)],
+  })
+
+  const result = await changeSeat({
+    sessionId: "session-1", tableId: "table-2", seatNo: 3,
+    rateLabel: "50/100", rateAmountMinor: 0, currencyCode: "PHP",
+  })
+
+  expect(result).toEqual({ success: true, data: undefined })
+  expect(txMock.rateOption.findFirst).toHaveBeenCalledWith(expect.objectContaining({
+    where: expect.objectContaining({ label: "50/100", amountMinor: 0, currencyCode: "PHP" }),
+  }))
+})
+
+test("入力の形が不正なときは、どの項目かをログに残して止める", async () => {
+  const result = await changeSeat({
+    sessionId: "session-1", tableId: "table-2", seatNo: 0,
+    rateLabel: "50/100", rateAmountMinor: 100, currencyCode: "PHP",
+  })
+
+  expect(result).toEqual({ success: false, error: "入力内容を確認してください" })
+  expect(console.error).toHaveBeenCalledWith("[sessions.changeSeat] invalid input", expect.objectContaining({
+    issues: [expect.stringContaining("seatNo")],
+  }))
+  expect(dbMock.$transaction).not.toHaveBeenCalled()
+})
