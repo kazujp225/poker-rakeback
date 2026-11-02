@@ -335,3 +335,45 @@ test("日本訪問なら同じ時刻ではもう翌日なので、前日開始�
   expect(await response.json()).toEqual({ error: "訪問予定日は今日以降を指定してください" })
   expect(txMock.promoApplication.create).not.toHaveBeenCalled()
 })
+
+const newFields = { promotionId: "promo-2", realName: "KONDO KATSUYUKI", countryId: "taiwan", consents: allKeyConsents }
+
+function mockNoDocumentPromotion() {
+  dbMock.contentItem.findFirst.mockResolvedValue({ id: "promo-2", targetAllRooms: true, targetRoomIds: [], requiresPassport: false, requiresFlightTicket: false })
+  dbMock.promoApplication.findFirst.mockResolvedValue(null)
+}
+
+test("管理者の代理申請は、すでに始まった代行稼働を含められるよう過去の開始日を受け付ける", async () => {
+  requireRoleMock.mockResolvedValue({ id: "admin-1", role: "admin" })
+  dbMock.player.findFirst.mockResolvedValue({ id: "player-1" })
+  mockNoDocumentPromotion()
+
+  const response = await submit({ ...newFields, playerId: "player-1", proxyConfirmed: "true", visitStartDate: "2026-09-28", visitEndDate: "2026-10-05" })
+
+  expect(response.status).toBe(200)
+  expect(txMock.promoApplication.create).toHaveBeenCalledWith(expect.objectContaining({
+    data: expect.objectContaining({ playerId: "player-1", visitStartDate: "2026-09-28", visitEndDate: "2026-10-05" }),
+  }))
+})
+
+test("代理申請でも、訪問国の今日から90日より前の開始日は受け付けない", async () => {
+  requireRoleMock.mockResolvedValue({ id: "admin-1", role: "admin" })
+  dbMock.player.findFirst.mockResolvedValue({ id: "player-1" })
+  mockNoDocumentPromotion()
+
+  const response = await submit({ ...newFields, playerId: "player-1", proxyConfirmed: "true", visitStartDate: "2026-07-01", visitEndDate: "2026-07-10" })
+
+  expect(response.status).toBe(400)
+  expect(await response.json()).toEqual({ error: "代理申請の訪問開始日は90日前以降を指定してください" })
+  expect(txMock.promoApplication.create).not.toHaveBeenCalled()
+})
+
+test("プレイヤー本人の申込は、これまでどおり過去の開始日を受け付けない", async () => {
+  mockNoDocumentPromotion()
+
+  const response = await submit({ ...newFields, visitStartDate: "2026-09-28", visitEndDate: "2026-10-05" })
+
+  expect(response.status).toBe(400)
+  expect(await response.json()).toEqual({ error: "訪問予定日は今日以降を指定してください" })
+  expect(txMock.promoApplication.create).not.toHaveBeenCalled()
+})

@@ -9,7 +9,7 @@ import { useI18n } from "@/lib/i18n";
 import { OFFICIAL_LINE_URL } from "@/lib/line";
 import { useMockStore } from "@/lib/mock-store/provider";
 import { getActiveSessionOfPlayer, getRoomById } from "@/lib/mock-store/selectors";
-import { formatJst } from "@/lib/time/format";
+import { formatJst , withJstLabel } from "@/lib/time/format";
 import { BORDER, DARK, INK, PINK, SURFACE_MUTED, headingEn, ACCENT } from "@/lib/theme";
 
 type PlayerPointsSummary = Awaited<ReturnType<typeof getPlayerPointsSummary>>;
@@ -446,7 +446,7 @@ export function PlayerAccountOverview() {
           <div className="text-[10px] font-black tracking-[0.14em]" style={{ color: PINK }}>
             {t("last_active").toUpperCase()}
           </div>
-          <p className="mt-2 text-[18px] font-black">{formatJst(player.lastActiveAt)}</p>
+          <p className="mt-2 text-[18px] font-black">{withJstLabel(formatJst(player.lastActiveAt))}</p>
         </div>
       </section>
 

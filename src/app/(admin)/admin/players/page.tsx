@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { StatusTag } from "@/components/ui/status-tag";
 import { DataTable, EmptyRow, TBody, TD, TH, THead, TR } from "@/components/ui/table";
-import { formatJst } from "@/lib/time/format";
+import { formatJst , withJstLabel } from "@/lib/time/format";
 import { fetchJson } from "@/lib/api/fetch-json";
 import { LoadErrorBanner } from "@/components/ui/load-error-banner";
 import { createManagedPlayer } from "@/lib/actions/admin-players";
@@ -242,7 +242,7 @@ export default function AdminPlayersPage() {
                 </TD>
                 <TD className="tabular-nums">{`${p.exchangeHistoryCount}件`}</TD>
                 <TD className="tabular-nums">{`${p.promoHistoryCount}件`}</TD>
-                <TD className="text-[12px]">{formatJst(p.lastActiveAt ?? undefined)}</TD>
+                <TD className="text-[12px]">{withJstLabel(formatJst(p.lastActiveAt ?? undefined))}</TD>
                 <TD className="text-right">
                   <Link
                     href={`/admin/players/${p.id}`}

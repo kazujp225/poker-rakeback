@@ -1,5 +1,6 @@
 "use client";
 
+import { FALLBACK_TIMEZONE, dateKey as zonedDateKey } from "@/lib/time/zoned-date";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { PageContainer, PageHeader, SectionHeader } from "@/components/ui/page";
@@ -10,7 +11,7 @@ import { formatLedgerNoteForDisplay } from "@/lib/points/ledger-note";
 import { StageTag } from "@/components/ui/stage-tag";
 import { StatusTag } from "@/components/ui/status-tag";
 import { toast } from "@/components/ui/toaster";
-import { formatJst, formatJstDate } from "@/lib/time/format";
+import { formatJst, formatJstDate , withJstLabel } from "@/lib/time/format";
 import { formatStoreDateTimeYmd } from "@/lib/time/store-time";
 import { isStoreToday } from "@/lib/time/store-day";
 import type { RegistrationStage } from "@/lib/mock-store/types";
@@ -77,6 +78,8 @@ type PromoRow = {
   promotionVenue?: string;
   visitStartDate: string;
   visitEndDate: string;
+  // 訪問国のタイムゾーン。利用中・利用予定・終了は訪問国の今日で判定する。
+  countryTimezone?: string | null;
   adminStatus: "pending" | "approved" | "rejected" | "ended";
   createdAt: string;
   player: {
@@ -241,22 +244,26 @@ function dateKey(value: string) {
   return value.slice(0, 10).replace(/\//g, "-");
 }
 
-function jstTodayKey(timestamp: number) {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone: "Asia/Tokyo",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).formatToParts(new Date(timestamp));
-  const values = Object.fromEntries(
-    parts.filter((part) => part.type !== "literal").map((part) => [part.type, part.value]),
-  );
-  return `${values.year}-${values.month}-${values.day}`;
+// 「今日」は申込ごとに訪問国の暦日で決める（日本時間で区切ると、マニラの 23:00〜24:00 に1日早く切り替わる）。
+type TodayKeyOf = (row: PromoRow) => string;
+
+function visitTodayKeyFor(timestamp: number): TodayKeyOf {
+  const cache = new Map<string, string>();
+  return (row) => {
+    const zone = row.countryTimezone || FALLBACK_TIMEZONE;
+    let key = cache.get(zone);
+    if (!key) {
+      key = zonedDateKey(timestamp, zone);
+      cache.set(zone, key);
+    }
+    return key;
+  };
 }
 
-function promoVisitPhase(row: PromoRow, todayKey: string): PromoVisitPhase {
+function promoVisitPhase(row: PromoRow, todayKeyOf: TodayKeyOf): PromoVisitPhase {
   if (row.adminStatus === "pending") return "pending";
   if (row.adminStatus === "rejected") return "rejected";
+  const todayKey = todayKeyOf(row);
   if (dateKey(row.visitStartDate) > todayKey) return "upcoming";
   if (dateKey(row.visitEndDate) < todayKey) return "completed";
   return "current";
@@ -270,7 +277,7 @@ function summarizePromotion(
   content: PromotionContentRow | null,
   key: string,
   applications: PromoRow[],
-  todayKey: string,
+  todayKey: TodayKeyOf,
 ): PromotionSummary {
   const rowsInPhase = (phase: PromoVisitPhase) =>
     applications.filter((application) => promoVisitPhase(application, todayKey) === phase);
@@ -299,7 +306,7 @@ function summarizePromotion(
 function buildPromotionSummaries(
   contents: PromotionContentRow[],
   applications: PromoRow[],
-  todayKey: string,
+  todayKey: TodayKeyOf,
 ) {
   const knownPromotionIds = new Set(contents.map((content) => content.id));
   const summaries = contents.map((content) =>
@@ -464,7 +471,7 @@ export default function AdminDashboardPage() {
   // 届いたソースから順に描画する（全ソースの完了を待たない）。
   const sourcePending = (key: DashboardSourceKey) =>
     initialLoading && !loadedSources.includes(key);
-  const todayKey = jstTodayKey(now);
+  const todayKey = visitTodayKeyFor(now);
   const promotionSummaries = buildPromotionSummaries(
     promotionContents,
     promos,
@@ -1104,7 +1111,7 @@ function promotionFilterCount(
   return promotion.rejectedCount;
 }
 
-function promoVisitPhaseTag(row: PromoRow, todayKey: string) {
+function promoVisitPhaseTag(row: PromoRow, todayKey: TodayKeyOf) {
   const phase = promoVisitPhase(row, todayKey);
   if (phase === "pending") return <StatusTag tone="warning">承認待ち</StatusTag>;
   if (phase === "rejected") return <StatusTag tone="danger">却下</StatusTag>;
@@ -1121,7 +1128,7 @@ function PromotionParticipantList({
   onApprove,
 }: {
   promotion: PromotionSummary;
-  todayKey: string;
+  todayKey: TodayKeyOf;
   filter: PromoParticipantFilter;
   onFilterChange: (filter: PromoParticipantFilter) => void;
   onApprove: (row: PromoRow) => void;
@@ -1337,7 +1344,7 @@ function DashboardDetail({
                 </TD>
                 <TD className="tabular-nums">{`${player.exchangeHistoryCount}件`}</TD>
                 <TD className="tabular-nums">{`${player.promoHistoryCount}件`}</TD>
-                <TD className="whitespace-nowrap text-[12px]">{formatJst(player.lastActiveAt ?? undefined)}</TD>
+                <TD className="whitespace-nowrap text-[12px]">{withJstLabel(formatJst(player.lastActiveAt ?? undefined))}</TD>
                 <TD className="text-right">
                   <PlayerDetailLink playerId={player.id} />
                 </TD>

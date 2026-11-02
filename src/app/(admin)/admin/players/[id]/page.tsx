@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { FieldLabel, FormRow, Textarea, Input } from "@/components/ui/input";
 import { getCountryById } from "@/lib/mock-store/selectors";
-import { formatJst, formatJstDate } from "@/lib/time/format";
+import { formatJst, formatJstDate , withJstLabel } from "@/lib/time/format";
 import { formatStoreDateTimeYmd, toStoreDateTimeInput } from "@/lib/time/store-time";
 import { FALLBACK_TIMEZONE } from "@/lib/time/zoned-date";
 import { parseStoreEndTime } from "@/lib/sessions/scheduled-end";
@@ -106,6 +106,7 @@ type PointPurchaseRow = {
   note?: string | null;
   id: string;
   roomName: string;
+  roomTimezone?: string | null;
   productName: string;
   productCategory: string;
   pointsUsed: number;
@@ -558,7 +559,7 @@ export default function AdminPlayerDetailPage({
           <div>
             <dt className="text-[11px] font-bold text-[color:var(--ink-4)]">最終利用日</dt>
             <dd className="mt-1 font-bold text-[color:var(--ink-1)]">
-              {formatJst(player.lastActiveAt ?? undefined)}
+              {withJstLabel(formatJst(player.lastActiveAt ?? undefined))}
             </dd>
           </div>
           {/* アンケート回答（好み・プレイ傾向） */}
@@ -618,7 +619,7 @@ export default function AdminPlayerDetailPage({
         </Card>
         <Card>
           <p className="text-[12px] text-[color:var(--ink-4)] mb-1">最終利用日</p>
-          <p className="text-[14px] font-bold">{formatJst(player.lastActiveAt ?? undefined)}</p>
+          <p className="text-[14px] font-bold">{withJstLabel(formatJst(player.lastActiveAt ?? undefined))}</p>
         </Card>
       </div>
 
@@ -915,7 +916,7 @@ export default function AdminPlayerDetailPage({
 
       <SectionHeader
         title="ポイント決済履歴"
-        description="店舗でのポイント決済と、管理者による付与・減算を確認できます"
+        description="店舗でのポイント決済と、管理者による付与・減算を確認できます。利用日時は店舗の現地時刻です（管理者の付与・減算は日本時間）"
       />
       <div className="mb-8">
         <DataTable paginated>
@@ -935,7 +936,7 @@ export default function AdminPlayerDetailPage({
             )}
             {pointHistory.map((purchase) => (
               <TR key={purchase.id}>
-                <TD className="text-[12px] whitespace-nowrap">{formatJst(purchase.purchasedAt)}</TD>
+                <TD className="text-[12px] whitespace-nowrap">{purchase.roomTimezone ? formatStoreDateTimeYmd(purchase.purchasedAt, purchase.roomTimezone) : `${formatJst(purchase.purchasedAt)}（日本時間）`}</TD>
                 <TD className="font-bold text-[color:var(--ink-1)]">{purchase.roomName}</TD>
                 <TD>{purchase.productName}</TD>
                 <TD className="text-right tabular-nums font-bold">

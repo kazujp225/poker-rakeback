@@ -27,6 +27,7 @@ export async function GET(request: NextRequest) {
         take: MAX_PAGE_SIZE,
         include: {
           player: { select: { screenName: true, realNameAlpha: true, email: true } },
+          country: { select: { timezone: true } },
           promotion: {
             select: {
               title: true,
@@ -92,6 +93,8 @@ export async function GET(request: NextRequest) {
         ? venueLabel(r.promotion.targetAllRooms, r.promotion.targetRoomIds)
         : "会場未設定",
       countryId: r.countryId,
+      // 訪問期間は訪問国の暦日。「利用中・利用予定・終了」の判定に使う。
+      countryTimezone: r.country?.timezone ?? null,
       passportImageKey: r.passportImageKey,
       flightTicketImageKey: r.flightTicketImageKey,
       passportImageUrl:

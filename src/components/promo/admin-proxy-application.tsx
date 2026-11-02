@@ -80,7 +80,7 @@ export function AdminProxyApplication({ playerId, playerName, realName, onCreate
               {eligibleCountries.map((country) => <option key={country.id} value={country.id}>{country.name}</option>)}
             </Select>
           </FormRow>
-          <FormRow><FieldLabel htmlFor="proxy-start" required>訪問開始日</FieldLabel><Input id="proxy-start" name="visitStartDate" type="date" required /></FormRow>
+          <FormRow><FieldLabel htmlFor="proxy-start" required>訪問開始日</FieldLabel><Input id="proxy-start" name="visitStartDate" type="date" required /><p className="mt-1 text-[11px] text-[color:var(--ink-3)]">すでに代行で稼働した日も含められるよう、過去の日付も指定できます（90日前まで）。稼働は店舗の現地時刻で始めた日が対象です。</p></FormRow>
           <FormRow><FieldLabel htmlFor="proxy-end" required>訪問終了日</FieldLabel><Input id="proxy-end" name="visitEndDate" type="date" required /></FormRow>
           <FormRow><FieldLabel htmlFor="proxy-passport" required={selected?.requiresPassport !== false}>パスポート画像{selected?.requiresPassport === false ? "（任意）" : ""}</FieldLabel><Input id="proxy-passport" name="passport" type="file" accept="image/jpeg,image/png,image/webp" required={selected?.requiresPassport !== false} /></FormRow>
           <FormRow><FieldLabel htmlFor="proxy-flight" required={selected?.requiresFlightTicket !== false}>航空券画像{selected?.requiresFlightTicket === false ? "（任意）" : ""}</FieldLabel><Input id="proxy-flight" name="flight" type="file" accept="image/jpeg,image/png,image/webp" required={selected?.requiresFlightTicket !== false} /></FormRow>

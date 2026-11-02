@@ -35,3 +35,8 @@ export function formatJstDate(iso: string | undefined): string {
   const dd = String(jst.getUTCDate()).padStart(2, "0");
   return `${yyyy}/${mm}/${dd}`;
 }
+
+/** 店舗に紐づかない日時（最終利用日など）を日本時間で出すときに、そう分かるようにする。 */
+export function withJstLabel(formatted: string): string {
+  return formatted === "-" ? formatted : `${formatted}（日本時間）`;
+}

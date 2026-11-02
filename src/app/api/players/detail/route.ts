@@ -97,7 +97,7 @@ export async function GET(req: NextRequest) {
       db.pointPurchase.findMany({
         where: { playerId: id },
         include: {
-          room: { select: { name: true } },
+          room: { select: { name: true, country: { select: { timezone: true } } } },
         },
         orderBy: [{ purchasedAt: "desc" }, { id: "desc" }],
         take: PLAYER_DETAIL_PAGE_SIZE,
