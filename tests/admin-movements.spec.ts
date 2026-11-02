@@ -400,7 +400,7 @@ function deferred<T>() {
 }
 
 test.describe("ADM-MOVE-02 page states and request control", () => {
-  test("TC-ADM-MOVE-02-A: fixture presentation wires player, room, locations, actor, and JST", () => {
+  test("TC-ADM-MOVE-02-A: fixture presentation wires player, room, locations, actor, and store-local time", () => {
     const source = readFileSync(path.resolve(process.cwd(), PAGE_PATH), "utf8");
     for (const token of [
       "movement.player.screenName",
@@ -409,7 +409,7 @@ test.describe("ADM-MOVE-02 page states and request control", () => {
       "movement.from",
       "movement.to",
       "movement.actor.type",
-      "formatJst(movement.event.occurredAt)",
+      "formatStoreDateTimeYmd(movement.event.occurredAt, movement.roomTimezone)",
       '"不明"',
     ]) {
       expect(source).toContain(token);

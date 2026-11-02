@@ -13,10 +13,23 @@ import {
   getActiveSessionOfPlayer,
 } from "@/lib/mock-store/selectors";
 import type { Promotion } from "@/lib/mock-store/types";
+import { dateKey, FALLBACK_TIMEZONE, localParts } from "@/lib/time/zoned-date";
 
 /* ────────────────────────────────────────────────────────── */
 /*  Utility helpers                                           */
 /* ────────────────────────────────────────────────────────── */
+
+// 国（訪問国・店舗の国）のタイムゾーンでの「今日」の "YYYY-MM-DD"。
+function todayIn(timezone: string | null | undefined): string {
+  return dateKey(Date.now(), timezone || FALLBACK_TIMEZONE);
+}
+
+// 国の暦日（"YYYY-MM-DD"）どうしの日数差。端末の時刻ではなく、その国の「今日」から数える。
+function daysUntilInCountry(dateStr: string, timezone: string | null | undefined): number {
+  return Math.round(
+    (Date.parse(`${dateStr.slice(0, 10)}T00:00:00Z`) - Date.parse(`${todayIn(timezone)}T00:00:00Z`)) / 86_400_000,
+  );
+}
 
 function daysUntil(dateStr: string): number {
   const target = new Date(dateStr + "T00:00:00");
@@ -36,9 +49,10 @@ function formatDate(value: string | undefined): string {
   return value ? value.slice(0, 10).replace(/-/g, ".") : "";
 }
 
-function formatShortDate(iso: string): string {
-  const d = new Date(iso);
-  return `${d.getMonth() + 1}/${d.getDate()}`;
+// 稼働の日付は店舗の国の日付で表示する。
+function formatShortDate(iso: string, timezone: string | null | undefined): string {
+  const parts = localParts(new Date(iso).getTime(), timezone || FALLBACK_TIMEZONE);
+  return `${parts.month}/${parts.day}`;
 }
 
 /* ────────────────────────────────────────────────────────── */
@@ -647,6 +661,10 @@ function RecentActivityPanel({ playerId }: { playerId: string }) {
     const room = state.rooms.find((r) => r.id === roomId);
     return room?.name ?? roomId;
   };
+  const getRoomTimezone = (roomId: string): string | undefined => {
+    const room = state.rooms.find((r) => r.id === roomId);
+    return state.countries.find((c) => c.id === room?.countryId)?.timezone;
+  };
 
   return (
     <DashboardCard className="flex flex-col">
@@ -684,7 +702,7 @@ function RecentActivityPanel({ playerId }: { playerId: string }) {
                       className="text-[10px] tabular-nums"
                       style={{ color: "var(--pb-text-muted)" }}
                     >
-                      {formatShortDate(session.startedAt)}
+                      {formatShortDate(session.startedAt, getRoomTimezone(session.roomId))}
                     </time>
                     <span className="text-[10px]" style={{ color: "var(--pb-text-muted)" }}>
                       {session.id.slice(0, 8)}
@@ -833,9 +851,11 @@ function PlayerBottomCta() {
 
 function getEndDateWarning(
   endDate: string,
-  locale: string
+  locale: string,
+  timezone: string | null | undefined,
 ): { level: "danger" | "warning" | null; message: string } {
-  const days = daysUntil(endDate);
+  // 滞在終了日は訪問国の暦日なので、訪問国の「今日」から数える。
+  const days = daysUntilInCountry(endDate, timezone);
   if (days < -7) {
     const msg = `終了日から${Math.abs(days)}日経過 — 特典終了済み`;
     return { level: "danger", message: msg };
@@ -954,11 +974,11 @@ export default function PlayerHomePage() {
       if (!av || !av.endDate) return null;
       const isCurrentlyPlayingInCountry = activeCountryId === av.countryId;
       if (!isCurrentlyPlayingInCountry) return null;
-      const warn = getEndDateWarning(av.endDate, locale);
-      if (!warn || !warn.level) return null;
       const country = (state.countries ?? []).find(
         (c) => c && c.id === av.countryId
       );
+      const warn = getEndDateWarning(av.endDate, locale, country?.timezone);
+      if (!warn || !warn.level) return null;
       return {
         level: warn.level,
         message: `${country?.name ?? "登録国"}: ${warn.message}`,
@@ -969,19 +989,25 @@ export default function PlayerHomePage() {
     );
 
   // Next availability
-  const today = new Date().toISOString().slice(0, 10);
+  // 滞在予定は訪問国の暦日。訪問国の「今日」と比べる。
+  const countryTimezoneOf = (countryId: string | null | undefined) =>
+    (state.countries ?? []).find((c) => c && c.id === countryId)?.timezone;
   const nextAvailability =
     [...(state.availabilities ?? [])]
       .filter(
-        (av) => av && av.playerId === playerId && av.startDate >= today
+        (av) => av && av.playerId === playerId && av.startDate >= todayIn(countryTimezoneOf(av.countryId))
       )
       .sort((a, b) => a.startDate.localeCompare(b.startDate))[0] ?? null;
 
   // Monthly stats
-  const thisMonth = new Date().toISOString().slice(0, 7);
-  const monthSessions = state.sessions.filter(
-    (s) => s.playerId === playerId && s.startedAt?.slice(0, 7) === thisMonth
-  );
+  // 稼働の「今月」は、その稼働の店舗の国の暦月で判定する。
+  const now = Date.now();
+  const monthSessions = state.sessions.filter((s) => {
+    if (s.playerId !== playerId || !s.startedAt) return false;
+    const room = state.rooms.find((r) => r.id === s.roomId);
+    const timezone = countryTimezoneOf(room?.countryId) || FALLBACK_TIMEZONE;
+    return dateKey(new Date(s.startedAt).getTime(), timezone).slice(0, 7) === dateKey(now, timezone).slice(0, 7);
+  });
   const monthlyPlayMinutes = monthSessions.reduce(
     (sum, s) => sum + (s.totalPlayMinutes ?? 0),
     0

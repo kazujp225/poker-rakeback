@@ -11,6 +11,8 @@ import { StageTag } from "@/components/ui/stage-tag";
 import { StatusTag } from "@/components/ui/status-tag";
 import { toast } from "@/components/ui/toaster";
 import { formatJst, formatJstDate } from "@/lib/time/format";
+import { formatStoreDateTimeYmd } from "@/lib/time/store-time";
+import { isStoreToday } from "@/lib/time/store-day";
 import type { RegistrationStage } from "@/lib/mock-store/types";
 import { getAdminTodayPurchases } from "@/lib/actions/point-payments";
 import { approvePoints } from "@/lib/actions/points";
@@ -184,6 +186,10 @@ const DETAIL_SOURCE: Record<DetailKey, DashboardSourceKey> = {
   "session-corrections": "session-corrections",
   "today-purchases": "purchases",
 };
+
+// 稼働・会計の日時は、日本時間ではなく店舗の国の現地時刻で表示する。
+const STORE_TIME_NOTE = "日時は店舗の国の現地時刻です";
+const POINT_TIME_NOTE = "日時は店舗の国の現地時刻です（店舗のない明細は日本時間）";
 
 function toIso(value: string | Date): string {
   return value instanceof Date ? value.toISOString() : value;
@@ -467,12 +473,12 @@ export default function AdminDashboardPage() {
   const selectedPromotion = promotionSummaries.find(
     (promotion) => promotion.key === selectedPromotionKey,
   ) ?? null;
-  const todayJst = formatJstDate(new Date().toISOString());
+  // 「本日」は店舗の国の現地日付（店舗のない明細は日本時間）。サーバー側の集計と揃える。
   const todayPendingEntries = pendingPoints.filter(
-    (entry) => formatJstDate(entry.createdAt) === todayJst,
+    (entry) => isStoreToday(entry.createdAt, entry.roomTimezone, now),
   );
   const todayPendingPointTotal = pointSummary.todayPendingPoints;
-  // サーバー側で本日(JST)の完了分だけを取得している。
+  // サーバー側で、店舗の国ごとの本日の完了分だけを取得している。
   const todayPurchases = purchases;
   const todayPurchasePoints = todayPurchases.reduce(
     (sum, purchase) => sum + purchase.pointsUsed,
@@ -1345,6 +1351,7 @@ function DashboardDetail({
 
   if (detailKey === "running") {
     return (
+      <><p className="mb-3 text-[12px] text-[var(--admin-text-muted)]">{STORE_TIME_NOTE}</p>
       <DataTable paginated>
         <THead>
           <TR>
@@ -1387,7 +1394,7 @@ function DashboardDetail({
                   {session.status === "active" ? "稼働中" : "休憩中"}
                 </StatusTag>
               </TD>
-              <TD className="whitespace-nowrap">{formatJst(session.startedAt)}</TD>
+              <TD className="whitespace-nowrap">{formatStoreDateTimeYmd(session.startedAt, session.roomTimezone)}</TD>
               <TD className="whitespace-nowrap font-bold text-[color:var(--ink-1)]">
                 {formatElapsed(session.startedAt, now)}
               </TD>
@@ -1397,7 +1404,7 @@ function DashboardDetail({
             </TR>
           ))}
         </TBody>
-      </DataTable>
+      </DataTable></>
     );
   }
 
@@ -1412,6 +1419,7 @@ function DashboardDetail({
           {selectedCorrectionRows.length > 0 && <Button size="sm" variant="ghost" disabled={approvalDisabled} onClick={() => setSelectedCorrections(new Set())}>選択解除</Button>}
         </div>
       </div>
+      <p className="mb-3 text-[12px] text-[var(--admin-text-muted)]">{STORE_TIME_NOTE}</p>
       <DataTable paginated className="dashboard-session-correction-table">
         <THead>
           <TR>
@@ -1454,10 +1462,10 @@ function DashboardDetail({
                   {request.seatNo ? ` / 席 #${request.seatNo}` : ""}
                 </div>
               </TD>
-              <TD className="whitespace-nowrap">{formatJst(request.startedAt)}</TD>
+              <TD className="whitespace-nowrap">{formatStoreDateTimeYmd(request.startedAt, request.roomTimezone)}</TD>
               <TD>
                 <div className="whitespace-nowrap">
-                  終了 {request.currentEndedAt ? formatJst(request.currentEndedAt) : "-"}
+                  終了 {formatStoreDateTimeYmd(request.currentEndedAt, request.roomTimezone)}
                 </div>
                 <div className="mt-1 font-bold tabular-nums text-[color:var(--ink-1)]">
                   稼働 {formatPlayMinutes(request.currentPlayMinutes)}
@@ -1465,7 +1473,7 @@ function DashboardDetail({
               </TD>
               <TD>
                 <div className="whitespace-nowrap font-bold text-[color:var(--tone-warning-ink)]">
-                  終了 {formatJst(request.requestedEndedAt)}
+                  終了 {formatStoreDateTimeYmd(request.requestedEndedAt, request.roomTimezone)}
                 </div>
                 <div className="mt-1 font-bold tabular-nums text-[color:var(--ink-1)]">
                   稼働 {formatPlayMinutes(request.requestedPlayMinutes)}
@@ -1475,7 +1483,7 @@ function DashboardDetail({
                 </div>
               </TD>
               <TD>{request.reason}</TD>
-              <TD className="whitespace-nowrap">{formatJst(request.requestedAt)}</TD>
+              <TD className="whitespace-nowrap">{formatStoreDateTimeYmd(request.requestedAt, request.roomTimezone)}</TD>
               <TD className="text-right">
                 <div className="flex flex-col items-end gap-1">
                   <Link
@@ -1510,6 +1518,7 @@ function DashboardDetail({
 
   if (detailKey === "today-purchases") {
     return (
+      <><p className="mb-3 text-[12px] text-[var(--admin-text-muted)]">{STORE_TIME_NOTE}</p>
       <DataTable paginated>
         <THead>
           <TR>
@@ -1525,7 +1534,7 @@ function DashboardDetail({
           {todayPurchases.length === 0 && <EmptyRow colSpan={6}>本日のポイント利用はありません</EmptyRow>}
           {todayPurchases.map((purchase) => (
             <TR key={purchase.id}>
-              <TD className="whitespace-nowrap">{formatJst(toIso(purchase.purchasedAt))}</TD>
+              <TD className="whitespace-nowrap">{formatStoreDateTimeYmd(toIso(purchase.purchasedAt), purchase.room.country.timezone)}</TD>
               <TD>
                 <div className="font-bold text-[color:var(--ink-1)]">{purchase.player.screenName}</div>
                 <div className="text-[11px] text-[var(--admin-text-muted)]">{purchase.player.email}</div>
@@ -1544,7 +1553,7 @@ function DashboardDetail({
             </TR>
           ))}
         </TBody>
-      </DataTable>
+      </DataTable></>
     );
   }
 
@@ -1685,6 +1694,7 @@ function PointDetailTable({
         </div>}
       </div>
     )}
+    <p className="mb-3 text-[12px] text-[var(--admin-text-muted)]">{POINT_TIME_NOTE}</p>
     <DataTable
       paginated
       wideScrollable={showPromotionDetails}
@@ -1724,7 +1734,7 @@ function PointDetailTable({
             <TD className="whitespace-nowrap text-right font-bold tabular-nums text-[color:var(--ink-1)]">
               {buyin.points === null ? "設定を確認" : `${buyin.points.toLocaleString()}pt`}
             </TD>
-            <TD className="whitespace-nowrap">{formatJst(buyin.occurredAt)}</TD>
+            <TD className="whitespace-nowrap">{formatStoreDateTimeYmd(buyin.occurredAt, buyin.timezone)}</TD>
             <TD className="whitespace-nowrap">承認時</TD>
             <TD>{buyin.rateLabel ?? "-"}</TD>
             <TD className="text-right">
@@ -1771,8 +1781,8 @@ function PointDetailTable({
                 )}
               </TD>
             )}
-            <TD className="whitespace-nowrap">{formatJst(entry.createdAt)}</TD>
-            <TD className="whitespace-nowrap">{formatJst(entry.effectiveAt)}</TD>
+            <TD className="whitespace-nowrap">{formatStoreDateTimeYmd(entry.createdAt, entry.roomTimezone)}</TD>
+            <TD className="whitespace-nowrap">{formatStoreDateTimeYmd(entry.effectiveAt, entry.roomTimezone)}</TD>
             <TD className="min-w-[180px]">{formatLedgerNoteForDisplay(entry.note)}</TD>
             <TD className="text-right">
               <div className="flex items-center justify-end gap-2">

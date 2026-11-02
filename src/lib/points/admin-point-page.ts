@@ -2,6 +2,7 @@ import {
   calculateAvailableBalance,
   type BalanceEntry,
 } from "./balance-calculation";
+import { storeDayRange, uniqueTimezones } from "@/lib/time/store-day";
 
 export type AdminPointFilter = "pending" | "confirmed" | "rejected" | "all";
 export type AdminPointPageSize = 10 | 25 | 50 | 100;
@@ -17,6 +18,8 @@ export type AdminPointEntry = {
   playerName: string;
   playerEmail: string | null;
   roomName: string | null;
+  /** 稼働の店舗の国のタイムゾーン（IANA）。稼働の時刻は店舗の現地時刻で表示する。 */
+  roomTimezone?: string | null;
   sessionId: string | null;
   sessionStartedAt: string | null;
   sessionEndedAt: string | null;
@@ -104,11 +107,21 @@ export type AdminPointSummaryQueries = {
     where: {
       status: "pending";
       entryType: { in: string[] };
-      createdAt: { gte: Date; lt: Date };
-    };
+    } & (
+      | { createdAt: { gte: Date; lt: Date } }
+      | { OR: AdminPointTodayWindow[] }
+    );
     _sum: { pointsDelta: true };
   }): Promise<{ _sum: { pointsDelta: number | null } }>;
 };
+
+/** 店舗の国ごとの「本日」。稼働に紐づかない付与は日本時間の本日で数える。 */
+export type AdminPointTodayWindow =
+  | {
+      relatedSession: { room: { country: { timezone: string } } };
+      createdAt: { gte: Date; lt: Date };
+    }
+  | { relatedSessionId: null; createdAt: { gte: Date; lt: Date } };
 
 const FILTERS: AdminPointFilter[] = [
   "pending",
@@ -243,12 +256,34 @@ export function getJstDayRange(now: Date): { start: Date; end: Date } {
   };
 }
 
+/**
+ * storeTimezones を渡すと、「本日」を店舗の国の現地日付で数える
+ * （稼働の店舗のタイムゾーンごとにその国の本日の範囲を取る）。
+ * 渡さない場合は従来どおり日本時間の本日。
+ */
 export async function loadAdminPointSummary(
   now: Date,
   queries: AdminPointSummaryQueries,
+  storeTimezones?: string[],
 ): Promise<AdminPointSummary> {
   const entryType = { in: [...GRANT_ENTRY_TYPES] };
   const { start, end } = getJstDayRange(now);
+  const timezones = uniqueTimezones(storeTimezones ?? []);
+  const todayFilter =
+    timezones.length === 0
+      ? { createdAt: { gte: start, lt: end } }
+      : {
+          OR: [
+            ...timezones.map((timezone): AdminPointTodayWindow => {
+              const range = storeDayRange(now, timezone);
+              return {
+                relatedSession: { room: { country: { timezone } } },
+                createdAt: { gte: range.start, lt: range.end },
+              };
+            }),
+            { relatedSessionId: null, createdAt: { gte: start, lt: end } },
+          ],
+        };
   const [pendingCount, today] = await Promise.all([
     queries.countPendingEntries({
       where: { status: "pending", entryType },
@@ -257,7 +292,7 @@ export async function loadAdminPointSummary(
       where: {
         status: "pending",
         entryType,
-        createdAt: { gte: start, lt: end },
+        ...todayFilter,
       },
       _sum: { pointsDelta: true },
     }),

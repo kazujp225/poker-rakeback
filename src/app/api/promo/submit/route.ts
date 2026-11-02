@@ -12,7 +12,7 @@ import {
   removeStorageObjects,
 } from "@/lib/supabase-storage";
 import { nanoid } from "nanoid";
-import { PROMO_APPLICATION_ENDED } from "@/lib/promo/application-period";
+import { PROMO_APPLICATION_ENDED, visitCountryToday } from "@/lib/promo/application-period";
 import { uploadWithCleanup } from "@/lib/storage/upload-with-cleanup";
 import { zPassportName, zIsoDate } from "@/lib/validations/common";
 import {
@@ -60,7 +60,22 @@ export async function POST(req: NextRequest) {
     const passportFile = formData.get("passport");
     const flightFile = formData.get("flight");
     const reuseApplicationId = formData.get("reuseApplicationId");
-    const todayString = new Date().toISOString().slice(0, 10);
+    // 訪問期間は訪問国の暦日。「今日」も訪問国のタイムゾーンで決める（日本時間・UTC ではない）。
+    // 訪問国の取得は入力検証の後（書類の使い回しは元の申込を探す前）に1回だけ行う。
+    let country: { id: string; timezone: string } | null | undefined;
+    const loadVisitCountry = async () => {
+      if (country === undefined) {
+        country =
+          typeof countryId === "string" && countryId.trim() && countryId.length <= 128
+            ? await db.country.findFirst({
+                where: { id: countryId, status: "active" },
+                select: { id: true, timezone: true },
+              })
+            : null;
+      }
+      return country;
+    };
+    const visitToday = async () => visitCountryToday((await loadVisitCountry())?.timezone);
 
     // 同じ渡航（同じ訪問国・同じ期間）で別の特典に申し込む時は、提出済みの書類を使い回せる。
     // 使い回せるのは本人の、審査中か承認済みで、訪問期間がまだ終わっていない申込だけ。
@@ -73,7 +88,7 @@ export async function POST(req: NextRequest) {
               playerId,
               countryId: typeof countryId === "string" ? countryId : "",
               adminStatus: { in: ["pending", "approved"] },
-              visitEndDate: { gte: todayString },
+              visitEndDate: { gte: await visitToday() },
             },
             select: { passportImageKey: true, flightTicketImageKey: true, visitStartDate: true, visitEndDate: true },
           })
@@ -113,6 +128,7 @@ export async function POST(req: NextRequest) {
         { status: 400 },
       );
     }
+    const todayString = await visitToday();
     // 書類を使い回す時は、元の申込の期間（渡航中で開始日が過去のこともある）をそのまま使う。
     if (!reuseSource && visitStartDate < todayString) {
       return NextResponse.json(
@@ -122,10 +138,6 @@ export async function POST(req: NextRequest) {
     }
     const today = new Date();
     today.setHours(0, 0, 0, 0);
-    const country = await db.country.findFirst({
-      where: { id: countryId, status: "active" },
-      select: { id: true },
-    });
     if (!country) {
       return NextResponse.json({ error: "訪問予定国が見つかりません" }, { status: 400 });
     }

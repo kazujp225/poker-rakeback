@@ -7,6 +7,7 @@ import { toast } from "@/components/ui/toaster";
 import { validateImageFile } from "@/lib/utils/file-validation";
 import { zAlphaUpper, zIsoDate } from "@/lib/validations/common";
 import type { Player, PromoApplication } from "@/lib/mock-store/types";
+import { visitCountryToday } from "@/lib/promo/application-period";
 
 type DbApplication = {
   id: string;
@@ -95,7 +96,8 @@ export function Tier2Card({
       toast("終了日は開始日より後にしてください", "danger");
       return;
     }
-    const today = new Date().toISOString().slice(0, 10);
+    // 訪問期間は訪問国の暦日。「今日」も選択中の訪問国の日付で判定する。
+    const today = visitCountryToday(state.countries.find((c) => c.id === countryId)?.timezone);
     if (visitStart < today) {
       toast("訪問予定日は今日以降を指定してください", "danger");
       return;

@@ -32,3 +32,12 @@ export function toStoreDateTimeInput(value: Date | string | number, timezone: st
   const parts = localParts(new Date(value).getTime(), timezone || FALLBACK_TIMEZONE)
   return `${parts.year}-${pad(parts.month)}-${pad(parts.day)}T${pad(parts.hour)}:${pad(parts.minute)}`
 }
+
+/** 店舗の国の日時を "YYYY/MM/DD HH:mm" で返す（管理・店舗の一覧用）。 */
+export function formatStoreDateTimeYmd(value: Date | string | number | null | undefined, timezone: string | null | undefined): string {
+  if (value === null || value === undefined || value === "") return "-"
+  const ms = toMs(value)
+  if (ms === null) return "-"
+  const parts = localParts(ms, timezone || FALLBACK_TIMEZONE)
+  return `${parts.year}/${pad(parts.month)}/${pad(parts.day)} ${pad(parts.hour)}:${pad(parts.minute)}`
+}

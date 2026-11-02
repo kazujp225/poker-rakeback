@@ -29,6 +29,8 @@ export type MovementItem = {
     email: string;
   };
   room: { id: string; name: string };
+  /** 店舗の国のタイムゾーン（IANA）。日時は店舗の現地時刻で表示する。 */
+  roomTimezone: string | null;
   from: MovementLocation | null;
   to: MovementLocation;
   actor: { type: string; id: string };
@@ -62,7 +64,7 @@ export type MovementTransferRow = {
       realNameAlpha: string;
       email: string;
     };
-    room: { id: string; name: string };
+    room: { id: string; name: string; country?: { timezone: string } | null };
   };
 };
 
@@ -134,7 +136,7 @@ const transferSelect = {
           email: true,
         },
       },
-      room: { select: { id: true, name: true } },
+      room: { select: { id: true, name: true, country: { select: { timezone: true } } } },
     },
   },
 };
@@ -253,7 +255,8 @@ export async function loadMovementPage(
       },
       session: { id: row.session.id },
       player: row.session.player,
-      room: row.session.room,
+      room: { id: row.session.room.id, name: row.session.room.name },
+      roomTimezone: row.session.room.country?.timezone ?? null,
       from: prior ? location(prior, tableNames) : null,
       to: location(row, tableNames),
       actor: {

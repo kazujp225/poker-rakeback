@@ -13,6 +13,8 @@ import {
   type ShopBillingSummary,
 } from "@/lib/actions/sessions";
 import { LoadErrorBanner } from "@/components/ui/load-error-banner";
+import { getShopStoreTimezone } from "@/lib/actions/shop-store-timezone";
+import { storeMonthRange, storeToday } from "@/lib/time/store-month-range";
 
 type RateBucket = {
   rateLabel: string;
@@ -29,20 +31,6 @@ type PlayerBilling = {
 
 type Period = "this_month" | "last_month" | "custom";
 
-function startOfMonth(d: Date): Date {
-  return new Date(d.getFullYear(), d.getMonth(), 1);
-}
-function startOfNextMonth(d: Date): Date {
-  return new Date(d.getFullYear(), d.getMonth() + 1, 1);
-}
-
-function dateInputValue(d: Date): string {
-  const year = d.getFullYear();
-  const month = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
-}
-
 function nextCalendarDay(value: string): string {
   const date = new Date(`${value}T00:00:00Z`);
   date.setUTCDate(date.getUTCDate() + 1);
@@ -57,19 +45,15 @@ function customRangeError(from: string, to: string): string | null {
   return null;
 }
 
+// 月の範囲は端末の時刻ではなく、店舗の国の暦日で決める（サーバーも店舗の国の暦日で集計する）。
 function getPeriodRange(
   period: Period,
   customFrom: string,
-  customTo: string
+  customTo: string,
+  timezone: string | null,
 ): { from: string; to: string; inclusiveTo: string } | null {
-  const now = new Date();
-  if (period === "this_month") {
-    return { from: dateInputValue(startOfMonth(now)), to: dateInputValue(startOfNextMonth(now)), inclusiveTo: dateInputValue(new Date(now.getFullYear(), now.getMonth() + 1, 0)) };
-  }
-  if (period === "last_month") {
-    const lm = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-    return { from: dateInputValue(lm), to: dateInputValue(startOfMonth(now)), inclusiveTo: dateInputValue(new Date(now.getFullYear(), now.getMonth(), 0)) };
-  }
+  if (period === "this_month") return storeMonthRange(Date.now(), timezone);
+  if (period === "last_month") return storeMonthRange(Date.now(), timezone, -1);
   if (customRangeError(customFrom, customTo)) return null;
   return { from: customFrom, to: nextCalendarDay(customTo), inclusiveTo: customTo };
 }
@@ -85,8 +69,10 @@ export default function ShopBillingPage() {
   const isShopStaff = sessionData?.user?.role === "shop_staff";
   const roomId = sessionData?.user?.scopeId ?? "";
   const [period, setPeriod] = useState<Period>("this_month");
-  const [customFrom, setCustomFrom] = useState(() => dateInputValue(startOfMonth(new Date())));
-  const [customTo, setCustomTo] = useState(() => dateInputValue(new Date()));
+  // 店舗の国のタイムゾーン。読み込むまで期間を確定しない（undefined = 未取得）。
+  const [roomTimezone, setRoomTimezone] = useState<string | null | undefined>(undefined);
+  const [customFrom, setCustomFrom] = useState("");
+  const [customTo, setCustomTo] = useState("");
   const [retry, setRetry] = useState(0);
   const [result, setResult] = useState<{
     key: string;
@@ -94,12 +80,29 @@ export default function ShopBillingPage() {
     error: string | null;
   } | null>(null);
 
+  useEffect(() => {
+    if (status !== "authenticated" || !isShopStaff) return;
+    let cancelled = false;
+    getShopStoreTimezone()
+      .catch(() => null)
+      .then((timezone) => {
+        if (cancelled) return;
+        setRoomTimezone(timezone);
+        // カスタム期間の初期値も店舗の国の「今月1日〜今日」にする。
+        const today = storeToday(Date.now(), timezone);
+        setCustomFrom((value) => value || `${today.slice(0, 8)}01`);
+        setCustomTo((value) => value || today);
+      });
+    return () => { cancelled = true; };
+  }, [status, isShopStaff, roomId]);
+
+  const timezoneReady = roomTimezone !== undefined;
   const range = useMemo(
-    () => getPeriodRange(period, customFrom, customTo),
-    [period, customFrom, customTo]
+    () => (timezoneReady ? getPeriodRange(period, customFrom, customTo, roomTimezone ?? null) : null),
+    [timezoneReady, period, customFrom, customTo, roomTimezone]
   );
 
-  const inputError = period === "custom" ? customRangeError(customFrom, customTo) : null;
+  const inputError = period === "custom" && timezoneReady ? customRangeError(customFrom, customTo) : null;
   const from = range?.from;
   const to = range?.to;
   const queryKey = status === "authenticated" && isShopStaff && roomId && from && to
@@ -122,7 +125,7 @@ export default function ShopBillingPage() {
   const currentResult = queryKey && result?.key === queryKey ? result : null;
   const summary = currentResult?.summary;
   const loadError = currentResult?.error;
-  const loading = Boolean(queryKey && !currentResult);
+  const loading = Boolean(queryKey && !currentResult) || (isShopStaff && !timezoneReady);
 
   const currencyCode = summary?.currencyCode ?? undefined;
   const billingRows: PlayerBilling[] = summary?.rows ?? [];
@@ -180,7 +183,7 @@ export default function ShopBillingPage() {
             </div>
           )}
           {range && <div className="break-words text-[12px] leading-5 text-[color:var(--ink-3)] md:ml-auto md:text-right">
-            集計範囲: {range.from.replaceAll("-", "/")} 〜 {range.inclusiveTo.replaceAll("-", "/")}
+            集計範囲: {range.from.replaceAll("-", "/")} 〜 {range.inclusiveTo.replaceAll("-", "/")}（店舗の現地時刻）
           </div>}
         </div>
       </Card>

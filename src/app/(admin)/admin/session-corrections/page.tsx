@@ -7,7 +7,7 @@ import {
   getPendingSessionCorrectionRequests,
   type AdminSessionCorrectionRequest,
 } from "@/lib/actions/sessions";
-import { formatJst } from "@/lib/time/format";
+import { formatStoreDateTimeYmd } from "@/lib/time/store-time";
 import { PageContainer, PageHeader, SectionHeader } from "@/components/ui/page";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
@@ -189,10 +189,10 @@ export default function AdminSessionCorrectionsPage() {
                   onChange={() => setSelected(allChecked ? new Set() : new Set(requests.slice(0, MAX_BULK_APPROVAL).map((request) => request.id)))} /></TH>
                 <TH>プレイヤー</TH>
                 <TH>店舗・テーブル</TH>
-                <TH column="datetime">現在の記録</TH>
-                <TH column="datetime">申請内容</TH>
+                <TH column="datetime">現在の記録<span className="block text-[10px] font-normal text-[var(--admin-text-muted)]">店舗の現地時刻</span></TH>
+                <TH column="datetime">申請内容<span className="block text-[10px] font-normal text-[var(--admin-text-muted)]">店舗の現地時刻</span></TH>
                 <TH>稼働時間差</TH>
-                <TH column="wide">申請理由・日時</TH>
+                <TH column="wide">申請理由・日時<span className="block text-[10px] font-normal text-[var(--admin-text-muted)]">店舗の現地時刻</span></TH>
                 <TH>ステータス</TH>
                 <TH className="text-right min-w-[180px]">操作</TH>
               </TR>
@@ -221,9 +221,9 @@ export default function AdminSessionCorrectionsPage() {
                     </div>
                   </TD>
                   <TD>
-                    <div className="whitespace-nowrap">開始 {formatJst(request.startedAt)}</div>
+                    <div className="whitespace-nowrap">開始 {formatStoreDateTimeYmd(request.startedAt, request.roomTimezone)}</div>
                     <div className="mt-1 whitespace-nowrap">
-                      終了 {request.currentEndedAt ? formatJst(request.currentEndedAt) : "-"}
+                      終了 {formatStoreDateTimeYmd(request.currentEndedAt, request.roomTimezone)}
                     </div>
                     <div className="mt-1 font-bold tabular-nums text-[color:var(--ink-1)]">
                       稼働 {formatDuration(request.currentPlayMinutes)}
@@ -231,10 +231,10 @@ export default function AdminSessionCorrectionsPage() {
                   </TD>
                   <TD>
                     <div className="whitespace-nowrap font-bold text-[color:var(--tone-warning-ink)]">
-                      開始 {formatJst(request.requestedStartedAt)}
+                      開始 {formatStoreDateTimeYmd(request.requestedStartedAt, request.roomTimezone)}
                     </div>
                     <div className="mt-1 whitespace-nowrap font-bold text-[color:var(--tone-warning-ink)]">
-                      終了 {formatJst(request.requestedEndedAt)}
+                      終了 {formatStoreDateTimeYmd(request.requestedEndedAt, request.roomTimezone)}
                     </div>
                     <div className="mt-1 font-bold tabular-nums text-[color:var(--ink-1)]">
                       稼働 {formatDuration(request.requestedPlayMinutes)}
@@ -248,7 +248,7 @@ export default function AdminSessionCorrectionsPage() {
                       {request.reason}
                     </p>
                     <div className="mt-1 whitespace-nowrap text-[11px] text-[var(--admin-text-muted)]">
-                      {formatJst(request.requestedAt)}
+                      {formatStoreDateTimeYmd(request.requestedAt, request.roomTimezone)}
                     </div>
                   </TD>
                   <TD><StatusTag tone="warning">承認待ち</StatusTag></TD>
@@ -317,10 +317,10 @@ export default function AdminSessionCorrectionsPage() {
               <div className="rounded-[3px] border border-[color:var(--surface-5)] p-4">
                 <div className="text-[11px] font-bold text-[var(--admin-text-muted)]">現在の記録</div>
                 <div className="mt-2 text-[color:var(--ink-1)]">
-                  開始 {formatJst(approveTarget.startedAt)}
+                  開始 {formatStoreDateTimeYmd(approveTarget.startedAt, approveTarget.roomTimezone)}
                 </div>
                 <div className="mt-2 text-[color:var(--ink-1)]">
-                  終了 {approveTarget.currentEndedAt ? formatJst(approveTarget.currentEndedAt) : "-"}
+                  終了 {formatStoreDateTimeYmd(approveTarget.currentEndedAt, approveTarget.roomTimezone)}
                 </div>
                 <div className="mt-2 text-lg font-bold tabular-nums text-[color:var(--ink-1)]">
                   稼働 {formatDuration(approveTarget.currentPlayMinutes)}
@@ -332,10 +332,10 @@ export default function AdminSessionCorrectionsPage() {
               <div className="rounded-[8px] border border-[color:var(--accent)] bg-[color:color-mix(in_srgb,var(--accent)_4%,transparent)] p-4">
                 <div className="text-[11px] font-bold text-[var(--admin-accent-text)]">承認後</div>
                 <div className="mt-2 font-bold text-[color:var(--tone-warning-ink)]">
-                  開始 {formatJst(approveTarget.requestedStartedAt)}
+                  開始 {formatStoreDateTimeYmd(approveTarget.requestedStartedAt, approveTarget.roomTimezone)}
                 </div>
                 <div className="mt-2 font-bold text-[color:var(--tone-warning-ink)]">
-                  終了 {formatJst(approveTarget.requestedEndedAt)}
+                  終了 {formatStoreDateTimeYmd(approveTarget.requestedEndedAt, approveTarget.roomTimezone)}
                 </div>
                 <div className="mt-2 text-lg font-bold tabular-nums text-[color:var(--ink-1)]">
                   稼働 {formatDuration(approveTarget.requestedPlayMinutes)}
@@ -345,6 +345,8 @@ export default function AdminSessionCorrectionsPage() {
                 </div>
               </div>
             </div>
+
+            <p className="-mt-3 text-[11px] text-[var(--admin-text-muted)]">時刻は店舗の現地時刻です</p>
 
             <div className="rounded-[3px] bg-[color:var(--surface-4)] p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">

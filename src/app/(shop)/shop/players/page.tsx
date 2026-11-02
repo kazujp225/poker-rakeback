@@ -15,7 +15,7 @@ import { Modal } from "@/components/ui/modal";
 import { PlayerPlayTimeSummary } from "@/components/player/player-play-time-summary";
 import { ShopPlayerDocuments } from "@/components/promo/shop-player-documents";
 import { getRoomById } from "@/lib/mock-store/selectors";
-import { formatJst } from "@/lib/time/format";
+import { formatStoreDateTimeYmd } from "@/lib/time/store-time";
 import type { RegistrationStage } from "@/lib/mock-store/types";
 
 const stageTone: Record<RegistrationStage, "neutral" | "info" | "success" | "warning"> = {
@@ -57,12 +57,14 @@ export default function ShopPlayersPage() {
   const [detailPlayer, setDetailPlayer] = useState<PlayerRow | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [roomTimezone, setRoomTimezone] = useState<string | null>(null);
 
   const fetchData = useCallback(() => {
     setLoading(true);
     setLoadError(null);
     type ShopListPage = {
       room?: { id: string; name: string; countryId: string };
+      roomTimezone?: string | null;
       players?: typeof dbPlayers;
       playerCards?: typeof playerCards;
       nextCursor?: string | null;
@@ -86,6 +88,7 @@ export default function ShopPlayersPage() {
       .then((pages) => {
         setDbPlayers(pages.flatMap((page) => page?.players ?? []));
         setPlayerCards(pages.flatMap((page) => page?.playerCards ?? []));
+        setRoomTimezone(pages[0]?.roomTimezone ?? null);
       })
       .catch((error: unknown) => {
         setLoadError(error instanceof Error ? error.message : "読み込みに失敗しました");
@@ -144,7 +147,7 @@ export default function ShopPlayersPage() {
               <TH>メールアドレス</TH>
               <TH>プレイヤーズカード</TH>
               <TH>登録ステージ</TH>
-              <TH>最終活動</TH>
+              <TH title="店舗の現地時刻">最終活動（現地時刻）</TH>
               <TH className="text-right">操作</TH>
             </TR>
           </THead>
@@ -175,7 +178,7 @@ export default function ShopPlayersPage() {
                       {stageLabel[stage] ?? stage}
                     </StatusTag>
                   </TD>
-                  <TD>{p.lastActiveAt ? formatJst(p.lastActiveAt) : "-"}</TD>
+                  <TD>{formatStoreDateTimeYmd(p.lastActiveAt, roomTimezone)}</TD>
                   <TD className="text-right">
                     <Button size="sm" variant="secondary" onClick={() => setDetailPlayer(p)}>
                       詳細を見る

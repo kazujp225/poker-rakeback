@@ -13,6 +13,9 @@ import { Modal } from "@/components/ui/modal";
 import { FieldLabel, FormRow, Textarea, Input } from "@/components/ui/input";
 import { getCountryById } from "@/lib/mock-store/selectors";
 import { formatJst, formatJstDate } from "@/lib/time/format";
+import { formatStoreDateTimeYmd, toStoreDateTimeInput } from "@/lib/time/store-time";
+import { FALLBACK_TIMEZONE } from "@/lib/time/zoned-date";
+import { parseStoreEndTime } from "@/lib/sessions/scheduled-end";
 import type { RegistrationStage } from "@/lib/mock-store/types";
 import { approvePromoApplication, rejectPromoApplication } from "@/lib/actions/promo-applications";
 import { PromoApplicationDocuments } from "@/components/promo/application-documents";
@@ -71,6 +74,8 @@ type PromoRow = {
 type SessionRow = {
   id: string;
   roomName: string;
+  // 稼働の時刻は店舗の国の現地時刻で表示・入力する。
+  roomTimezone?: string | null;
   status: string;
   currentRateLabel: string | null;
   currentRateAmountMinor: number | null;
@@ -82,18 +87,6 @@ type SessionRow = {
   endRequestAt: string | null;
 };
 
-// ISO → datetime-local の value（"YYYY-MM-DDTHH:mm"）。ローカル時刻ベースで扱う
-function isoToLocalInput(iso: string): string {
-  if (!iso) return "";
-  const d = new Date(iso);
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
-
-function localInputToIso(v: string): string {
-  // "YYYY-MM-DDTHH:mm" を new Date() で解釈（ローカル扱い）→ ISO
-  return new Date(v).toISOString();
-}
 type LedgerRow = { id: string; entryType: string; pointsDelta: number; balanceAfter: number; status: string; createdAt: string };
 
 type ExchangeRequestRow = {
@@ -235,8 +228,10 @@ export default function AdminPlayerDetailPage({
 
   const openLogEdit = (s: SessionRow) => {
     setEditingSession(s);
-    setStartedAtInput(isoToLocalInput(s.startedAt));
-    setEndedAtInput(s.endRequestAt ? isoToLocalInput(s.endRequestAt) : s.endedAt ? isoToLocalInput(s.endedAt) : "");
+    // 管理者の端末の時刻ではなく、店舗の国の現地時刻で入力してもらう。
+    setStartedAtInput(toStoreDateTimeInput(s.startedAt, s.roomTimezone));
+    const end = s.endRequestAt ?? s.endedAt;
+    setEndedAtInput(end ? toStoreDateTimeInput(end, s.roomTimezone) : "");
     setRateLabelInput(s.currentRateLabel ?? "");
     setRateAmountInput(s.currentRateAmountMinor ?? 0);
     setCurrencyCodeInput(s.currentCurrencyCode ?? "PHP");
@@ -247,8 +242,15 @@ export default function AdminPlayerDetailPage({
 
   const handleSaveLog = () => {
     if (!editingSession) return;
-    const startIso = localInputToIso(startedAtInput);
-    const endIso = endedAtInput ? localInputToIso(endedAtInput) : new Date().toISOString();
+    const timezone = editingSession.roomTimezone || FALLBACK_TIMEZONE;
+    const start = parseStoreEndTime(startedAtInput, timezone);
+    const end = endedAtInput ? parseStoreEndTime(endedAtInput, timezone) : new Date();
+    if (!start || !end) {
+      alert("開始・終了日時を確認してください");
+      return;
+    }
+    const startIso = start.toISOString();
+    const endIso = end.toISOString();
 
     startTransition(async () => {
       const res = await updateSessionLog({
@@ -805,7 +807,7 @@ export default function AdminPlayerDetailPage({
       )}
 
       {/* Sessions */}
-      <SectionHeader title="稼働セッション" />
+      <SectionHeader title="稼働セッション" description="開始・終了は店舗の国の現地時刻です" />
       <div className="mb-8">
         <DataTable>
           <THead>
@@ -823,13 +825,13 @@ export default function AdminPlayerDetailPage({
                   {s.status === "force_closed" && <StatusTag tone="danger">強制終了</StatusTag>}
                   {s.endRequestAt && (
                     <div className="mt-1 text-[10px] font-bold text-[#D97706]">
-                      時刻修正依頼: {formatJst(s.endRequestAt)}
+                      時刻修正依頼: {formatStoreDateTimeYmd(s.endRequestAt, s.roomTimezone)}
                     </div>
                   )}
                 </TD>
                 <TD className="hidden sm:table-cell">{s.currentRateLabel ?? "-"}</TD>
-                <TD>{formatJst(s.startedAt)}</TD>
-                <TD className="hidden sm:table-cell">{s.endedAt ? formatJst(s.endedAt) : "-"}</TD>
+                <TD>{formatStoreDateTimeYmd(s.startedAt, s.roomTimezone)}</TD>
+                <TD className="hidden sm:table-cell">{formatStoreDateTimeYmd(s.endedAt, s.roomTimezone)}</TD>
                 <TD className="text-right tabular-nums">{s.totalPlayMinutes ?? "-"}</TD>
                 <TD className="text-right">
                   {(!["active", "on_break"].includes(s.status) || s.endRequestAt) && (
@@ -1041,7 +1043,7 @@ export default function AdminPlayerDetailPage({
         }
       >
         <FormRow>
-          <FieldLabel required>開始日時</FieldLabel>
+          <FieldLabel required>開始日時（店舗の現地時刻）</FieldLabel>
           <Input
             type="datetime-local"
             value={startedAtInput}
@@ -1050,7 +1052,7 @@ export default function AdminPlayerDetailPage({
           />
         </FormRow>
         <FormRow>
-          <FieldLabel required>終了日時</FieldLabel>
+          <FieldLabel required>終了日時（店舗の現地時刻）</FieldLabel>
           <Input
             type="datetime-local"
             value={endedAtInput}

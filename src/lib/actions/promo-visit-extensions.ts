@@ -4,7 +4,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { requireAdmin, requirePlayer } from "@/lib/auth/require-role";
 import { AppError, actionErrorMessage } from "@/lib/errors";
-import { dateKey, FALLBACK_TIMEZONE } from "@/lib/time/zoned-date";
+import { visitCountryToday } from "@/lib/promo/application-period";
 import { isRealVisitDate, validateVisitExtension } from "@/lib/promo/visit-schedule";
 import type { ActionResult } from "./types";
 import { MAX_BULK_APPROVAL } from "@/lib/points/approval-limits";
@@ -29,10 +29,11 @@ export async function requestMyVisitExtension(input: z.infer<typeof requestSchem
       await tx.$queryRaw`SELECT id FROM promo_applications WHERE id = ${parsed.data.applicationId} AND "playerId" = ${player.id} FOR UPDATE`;
       const app = await tx.promoApplication.findFirst({
         where: { id: parsed.data.applicationId, playerId: player.id, adminStatus: "approved" },
-        include: { promotion: { select: { status: true } } },
+        include: { promotion: { select: { status: true } }, country: { select: { timezone: true } } },
       });
       if (!app || (app.promotion && app.promotion.status !== "active")) throw new AppError("延長できる特典申込が見つかりません");
-      const today = dateKey(Date.now(), FALLBACK_TIMEZONE);
+      // 訪問期間は訪問国の暦日。「今日」も訪問国の日付で判定する。
+      const today = visitCountryToday(app.country?.timezone);
       if (app.visitEndDate < today) throw new AppError("訪問期間が終了する前に延長を申請してください");
       const error = validateVisitExtension(app.visitStartDate, app.visitEndDate, parsed.data.requestedEndDate, today);
       if (error) throw new AppError(error);
@@ -101,14 +102,14 @@ export async function reviewVisitExtension(input: z.infer<typeof reviewSchema>):
       await tx.$queryRaw`SELECT id FROM promo_applications WHERE id = ${initial.promoApplicationId} FOR UPDATE`;
       const request = await tx.promoVisitExtensionRequest.findUnique({
         where: { id: parsed.data.requestId },
-        include: { promoApplication: { include: { promotion: { select: { status: true } } } } },
+        include: { promoApplication: { include: { promotion: { select: { status: true } }, country: { select: { timezone: true } } } } },
       });
       if (!request || request.status !== "pending") throw new AppError("この延長申請はすでに処理済みです");
       if (parsed.data.decision === "approved") {
         const app = request.promoApplication;
         if (app.adminStatus !== "approved" || (app.promotion && app.promotion.status !== "active")) throw new AppError("現在この特典の訪問予定は延長できません");
         if (app.visitEndDate !== request.originalEndDate) throw new AppError("訪問予定が変更されています。延長申請を確認してください");
-        const error = validateVisitExtension(app.visitStartDate, app.visitEndDate, request.requestedEndDate, dateKey(Date.now(), FALLBACK_TIMEZONE));
+        const error = validateVisitExtension(app.visitStartDate, app.visitEndDate, request.requestedEndDate, visitCountryToday(app.country?.timezone));
         if (error) throw new AppError(error);
         const updated = await tx.promoApplication.updateMany({
           where: { id: app.id, adminStatus: "approved", visitEndDate: request.originalEndDate },

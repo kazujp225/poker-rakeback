@@ -10,6 +10,7 @@ import { LineContactCta } from "@/components/line-contact-cta";
 import { LoadErrorBanner } from "@/components/ui/load-error-banner";
 import { formatLedgerNoteForDisplay } from "@/lib/points/ledger-note";
 import { manualPointHistoryLabel } from "@/lib/points/history-label";
+import { formatStoreDateTimeYmd } from "@/lib/time/store-time";
 
 type PointsSummary = NonNullable<Awaited<ReturnType<typeof getPlayerPointsSummary>>>;
 type PointHistory = Awaited<ReturnType<typeof getPointHistory>>;
@@ -40,6 +41,7 @@ function isBonus(entryType: string) {
   return entryType === "grant_bonus";
 }
 
+// 店舗に紐づかない日時（ポイントの有効期限など）は日本時間で表示し、「日本時間」と明記する。
 function formatJst(d: Date | string | null) {
   if (!d) return "-";
   const dateObj = new Date(d);
@@ -51,6 +53,13 @@ function formatJst(d: Date | string | null) {
   const hh = String(jst.getUTCHours()).padStart(2, "0");
   const min = String(jst.getUTCMinutes()).padStart(2, "0");
   return `${yyyy}/${mm}/${dd} ${hh}:${min}`;
+}
+
+// 稼働・店舗サービス利用に紐づく履歴は、その店舗の国の時刻で表示する。
+function ledgerEntryTimezone(entry: PointHistory[number]): string | null {
+  return entry.relatedSession?.room?.country?.timezone
+    ?? entry.relatedPurchase?.room?.country?.timezone
+    ?? null;
 }
 
 // ─── ポイントカード ───────────────────────────────────────────────────────────
@@ -292,7 +301,7 @@ export default function PointsPage() {
               </p>
               {summary?.expiresAt && (
                 <p className="text-[11px] mt-3" style={{ opacity: 0.7 }}>
-                  有効期限: {formatJst(summary.expiresAt)}
+                  有効期限: {formatJst(summary.expiresAt)}（日本時間）
                 </p>
               )}
             </div>
@@ -411,7 +420,9 @@ export default function PointsPage() {
                           className="mt-1 text-[11px] tabular-nums"
                           style={{ opacity: 0.7 }}
                         >
-                          {formatJst(e.createdAt)}
+                          {ledgerEntryTimezone(e)
+                            ? formatStoreDateTimeYmd(e.createdAt, ledgerEntryTimezone(e))
+                            : `${formatJst(e.createdAt)}（日本時間）`}
                         </p>
                       </div>
                       <span

@@ -9,7 +9,7 @@ import { StatusTag } from "@/components/ui/status-tag";
 import { LoadErrorBanner } from "@/components/ui/load-error-banner";
 import { SeatMap } from "@/components/ui/seat-map";
 import { fetchJson } from "@/lib/api/fetch-json";
-import { formatJst } from "@/lib/time/format";
+import { formatStoreDateTimeYmd } from "@/lib/time/store-time";
 import {
   startSession,
   pauseSession,
@@ -191,7 +191,8 @@ export function AdminSessionControl({ playerId }: { playerId: string }) {
             </span>
           </div>
           <p className="text-[12px] text-[color:var(--ink-4)]">
-            開始: {formatJst(new Date(active.startedAt).toISOString())}
+            開始: {formatStoreDateTimeYmd(active.startedAt, active.room?.country?.timezone)}
+            <span className="ml-2 text-[11px]">店舗の現地時刻</span>
           </p>
           <div className="flex flex-wrap gap-2">
             {active.status === "on_break" ? (

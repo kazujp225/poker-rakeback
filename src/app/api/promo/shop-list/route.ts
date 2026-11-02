@@ -20,7 +20,7 @@ export async function GET() {
 
     const room = await db.pokerRoom.findFirst({
       where: { id: roomId, status: "active" },
-      select: { countryId: true },
+      select: { countryId: true, country: { select: { timezone: true } } },
     });
     if (!room) {
       // 店舗が無効化されているのに0件として見せない。
@@ -162,7 +162,11 @@ export async function GET() {
       },
     }));
 
-    return NextResponse.json({ records }, { headers: PRIVATE_HEADERS });
+    // 日時は店舗の国の時刻で表示するため、自店舗のタイムゾーンを返す。
+    return NextResponse.json(
+      { records, roomTimezone: room.country?.timezone ?? null },
+      { headers: PRIVATE_HEADERS },
+    );
   } catch (error) {
     const response = apiErrorResponse("api/promo/shop-list", error);
     response.headers.set("Cache-Control", "private, no-store");

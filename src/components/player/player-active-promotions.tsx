@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import type { PlayerPlayTimeSummary, PlayTimePromoSummary } from "@/lib/sessions/play-time-summary";
 import { BORDER, INK, PINK, SURFACE_MUTED, DARK, ACCENT } from "@/lib/theme";
+import { visitCountryToday } from "@/lib/promo/application-period";
 
 type PromotionMission = {
   totalPoints: number;
@@ -25,21 +26,21 @@ type ActivePromotionApplication = {
   visitEndDate: string;
   adminStatus: "pending" | "approved";
   mission: PromotionMission | null;
+  countryTimezone?: string | null;
 };
 
-function daysRemaining(endDate: string) {
-  const end = new Date(`${endDate}T00:00:00`);
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  return Math.ceil((end.getTime() - today.getTime()) / 86_400_000);
+// 訪問期間は訪問国の暦日。端末の時刻ではなく、訪問国の「今日」と比べる。
+function daysBetween(from: string, to: string) {
+  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
 }
 
-function isWithinVisitPeriod(startDate: string, endDate: string) {
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const start = new Date(`${startDate}T00:00:00`);
-  const end = new Date(`${endDate}T00:00:00`);
-  return start <= today && today <= end;
+function daysRemaining(application: Pick<ActivePromotionApplication, "visitEndDate" | "countryTimezone">) {
+  return daysBetween(visitCountryToday(application.countryTimezone), application.visitEndDate);
+}
+
+function isWithinVisitPeriod(application: Pick<ActivePromotionApplication, "visitStartDate" | "visitEndDate" | "countryTimezone">) {
+  const today = visitCountryToday(application.countryTimezone);
+  return application.visitStartDate <= today && today <= application.visitEndDate;
 }
 
 function formatDuration(value: number) {
@@ -72,11 +73,11 @@ export function PlayerActivePromotions() {
           .filter(
             (application) =>
               application.adminStatus === "approved" &&
-              isWithinVisitPeriod(application.visitStartDate, application.visitEndDate),
+              isWithinVisitPeriod(application),
           )
           .sort(
             (a, b) =>
-              daysRemaining(a.visitEndDate) - daysRemaining(b.visitEndDate),
+              daysRemaining(a) - daysRemaining(b),
           );
         setApplications(active);
 
@@ -133,7 +134,7 @@ export function PlayerActivePromotions() {
 
       <div className="divide-y" style={{ borderColor: BORDER }}>
         {applications.map((application) => {
-          const remaining = daysRemaining(application.visitEndDate);
+          const remaining = daysRemaining(application);
           const progress = progressByApplicationId[application.id];
           const isPlaying = progress?.includesActive ?? false;
           const mission = application.mission;

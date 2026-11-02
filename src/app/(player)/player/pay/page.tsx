@@ -12,6 +12,7 @@ import {
 import { toast } from "@/components/ui/toaster";
 import { groupStoreProducts, productsForCountry } from "@/lib/store-products/group";
 import { BORDER, INK, PINK, SURFACE_MUTED, headingEn, DARK, ACCENT } from "@/lib/theme";
+import { formatStoreDateTimeYmd } from "@/lib/time/store-time";
 import { ApprovedNotice, LineButton, UseServiceSheet, formatUseId, type ServiceProduct } from "./use-service-sheet";
 
 type Wallet = {
@@ -46,6 +47,7 @@ type Wallet = {
     room: {
       id: string;
       name: string;
+      country?: { timezone: string } | null;
     };
   }[];
 };
@@ -87,17 +89,6 @@ function formatShortCode(value: string): string {
   return compact.length === 8
     ? `${compact.slice(0, 4)} ${compact.slice(4)}`
     : compact;
-}
-
-function formatJst(value: string | Date): string {
-  return new Intl.DateTimeFormat("ja-JP", {
-    timeZone: "Asia/Tokyo",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(new Date(value));
 }
 
 function LoadingView() {
@@ -803,7 +794,8 @@ export default function PlayerPayPage() {
                     </div>
                     <p className="mt-0.5 text-[11px] opacity-70">
                       {purchase.room.name} ・{" "}
-                      {formatJst(purchase.purchasedAt)}
+                      {/* 利用日時は利用した店舗の国の時刻で表示する */}
+                      {formatStoreDateTimeYmd(purchase.purchasedAt, purchase.room.country?.timezone)}
                     </p>
                     {voided && purchase.fromRequest ? (
                       <p className="mt-0.5 text-[11px] opacity-70">ポイントは返却されました</p>

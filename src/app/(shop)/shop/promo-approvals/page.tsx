@@ -8,7 +8,8 @@ import { fetchJson } from "@/lib/api/fetch-json";
 import { LoadErrorBanner } from "@/components/ui/load-error-banner";
 import { Modal } from "@/components/ui/modal";
 import { DataTable, EmptyRow, TBody, TD, TH, THead, TR } from "@/components/ui/table";
-import { formatJst, formatJstDate } from "@/lib/time/format";
+import { formatJstDate } from "@/lib/time/format";
+import { formatStoreDateTimeYmd } from "@/lib/time/store-time";
 import { DateRange } from "@/components/ui/date-range";
 import {
   DocumentPreviewModal,
@@ -49,12 +50,15 @@ export default function ShopPromoApprovalsPage() {
   const [documentPreview, setDocumentPreview] = useState<PromoDocumentPreview | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+  // 日時は店舗の国の時刻で表示する。API がログイン中の店舗から決めて返す。
+  const [roomTimezone, setRoomTimezone] = useState<string | null>(null);
 
   const fetchData = useCallback(() => {
     setLoading(true);
     setLoadError(null);
-    fetchJson<{ records?: Array<Record<string, unknown>> }>("/api/promo/shop-list")
+    fetchJson<{ records?: Array<Record<string, unknown>>; roomTimezone?: string | null }>("/api/promo/shop-list")
       .then((data) => {
+        setRoomTimezone(data?.roomTimezone ?? null);
         if (data?.records) {
           setRows(data.records.map((r: Record<string, unknown>) => {
             const app = r.application as Record<string, unknown>;
@@ -119,7 +123,7 @@ export default function ShopPromoApprovalsPage() {
               <TH>訪問予定</TH>
               <TH>提出書類</TH>
               <TH>ステータス</TH>
-              <TH>管理者承認日時</TH>
+              <TH title="店舗の現地時刻">管理者承認日時（現地時刻）</TH>
               <TH className="text-right">詳細</TH>
             </TR>
           </THead>
@@ -165,7 +169,7 @@ export default function ShopPromoApprovalsPage() {
                 <TD>
                   <StatusTag tone="success">管理者承認済</StatusTag>
                 </TD>
-                <TD className="text-[12px]">{formatJst(row.approvedAt)}</TD>
+                <TD className="text-[12px]">{formatStoreDateTimeYmd(row.approvedAt, roomTimezone)}</TD>
                 <TD className="text-right">
                   <Button size="sm" variant="secondary" onClick={() => setDetailTarget(row)}>
                     詳細を見る
@@ -215,10 +219,10 @@ export default function ShopPromoApprovalsPage() {
                   ],
                   ["プレイヤーID", detailTarget.playerId],
                   ["アカウント状態", PLAYER_STATUS_LABEL[detailTarget.playerStatus] ?? detailTarget.playerStatus],
-                  ["登録日時", formatJst(detailTarget.playerCreatedAt)],
-                  ["最終利用日時", detailTarget.playerLastActiveAt ? formatJst(detailTarget.playerLastActiveAt) : "-"],
-                  ["申込日時", formatJst(detailTarget.appliedAt)],
-                  ["管理者承認日時", formatJst(detailTarget.approvedAt)],
+                  ["登録日時", formatStoreDateTimeYmd(detailTarget.playerCreatedAt, roomTimezone)],
+                  ["最終利用日時", formatStoreDateTimeYmd(detailTarget.playerLastActiveAt, roomTimezone)],
+                  ["申込日時", formatStoreDateTimeYmd(detailTarget.appliedAt, roomTimezone)],
+                  ["管理者承認日時", formatStoreDateTimeYmd(detailTarget.approvedAt, roomTimezone)],
                 ].map(([label, value]) => (
                   <div key={label}>
                     <dt className="text-[10px] font-bold text-[color:var(--ink-4)]">{label}</dt>

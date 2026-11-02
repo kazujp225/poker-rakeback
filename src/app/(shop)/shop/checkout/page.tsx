@@ -19,6 +19,7 @@ import {
   voidPointPurchase,
 } from "@/lib/actions/point-payments";
 import { getStoreProducts } from "@/lib/actions/store-products";
+import { formatStoreDateTimeYmd } from "@/lib/time/store-time";
 
 type CheckoutStage = "scan" | "player" | "product" | "confirm" | "success";
 type PlayerPayment = Extract<
@@ -66,16 +67,9 @@ function categoryTone(category: string): "info" | "success" | "neutral" {
   return "neutral";
 }
 
-function formatDateTime(value: string | Date): string {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "-";
-  return new Intl.DateTimeFormat("ja-JP", {
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(date);
+// 端末の時刻設定に左右されないよう、店舗の国の時刻で表示する。
+function formatDateTime(value: string | Date, timezone: string | null): string {
+  return formatStoreDateTimeYmd(value, timezone);
 }
 
 function normalizePaymentCodeInput(value: string): string {
@@ -92,6 +86,7 @@ export default function ShopCheckoutPage() {
   const [player, setPlayer] = useState<PlayerPayment | null>(null);
   const [products, setProducts] = useState<StoreProduct[]>([]);
   const [recentPurchases, setRecentPurchases] = useState<RecentPurchase[]>([]);
+  const [roomTimezone, setRoomTimezone] = useState<string | null>(null);
   const [selectedProduct, setSelectedProduct] = useState<StoreProduct | null>(null);
   const [idempotencyKey, setIdempotencyKey] = useState("");
   // 要見積りの商品で、プレイヤーと決めた見積り額（pt）。
@@ -122,6 +117,7 @@ export default function ShopCheckoutPage() {
       setProducts(productRows);
       if (purchaseResult.success) {
         setRecentPurchases(purchaseResult.data);
+        setRoomTimezone(purchaseResult.roomTimezone);
       } else {
         setRecentPurchases([]);
         toast(purchaseResult.error, "danger");
@@ -453,6 +449,7 @@ export default function ShopCheckoutPage() {
 
             <RecentPurchases
               purchases={recentPurchases}
+              timezone={roomTimezone}
               isLoading={isLoadingShopData}
               onVoid={(purchase) => {
                 setVoidTarget(purchase);
@@ -480,7 +477,7 @@ export default function ShopCheckoutPage() {
               </p>
             </div>
             <p className="mt-3 text-[11px] text-[color:var(--ink-4)]">
-              QR有効期限: {formatDateTime(player.expiresAt)}
+              QR有効期限: {formatDateTime(player.expiresAt, roomTimezone)}
             </p>
           </Card>
 
@@ -802,7 +799,7 @@ export default function ShopCheckoutPage() {
             </dl>
 
             <p className="mt-4 text-[11px] text-[color:var(--ink-4)]">
-              {formatDateTime(receipt.purchasedAt)}
+              {formatDateTime(receipt.purchasedAt, roomTimezone)}
             </p>
             <p className="mt-1 break-all text-[10px] text-[color:var(--line-strong)]">
               決済ID: {receipt.purchaseId}
@@ -972,10 +969,12 @@ function CompactPlayerCard({
 
 function RecentPurchases({
   purchases,
+  timezone,
   isLoading,
   onVoid,
 }: {
   purchases: RecentPurchase[];
+  timezone: string | null;
   isLoading: boolean;
   onVoid: (purchase: RecentPurchase) => void;
 }) {
@@ -1004,7 +1003,7 @@ function RecentPurchases({
                 </p>
                 <p className="mt-0.5 truncate text-[11px] text-[color:var(--ink-3)]">
                   <span data-no-translate>{purchase.player.screenName}</span> ·{" "}
-                  {formatDateTime(purchase.purchasedAt)}
+                  {formatDateTime(purchase.purchasedAt, timezone)}
                 </p>
               </div>
               <div className="ml-auto shrink-0 text-right">
