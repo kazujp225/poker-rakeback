@@ -940,9 +940,12 @@ const seatChangeSchema = z.object({
   sessionId: z.string().min(1),
   tableId: z.string().min(1),
   seatNo: zSeatNo,
-  rateLabel: z.string().optional(),
-  rateAmountMinor: z.number().int().positive().optional(),
-  currencyCode: z.string().length(3).optional(),
+  // レートの中身はこの後 DB の登録内容と完全一致で照合する。ここで金額0や通貨表記を弾くと、
+  // 開始はできた（開始は DB のレートをそのまま使う）レートへ戻す・移る変更だけが
+  // 「入力内容を確認してください」で止まるため、形だけを確かめる。
+  rateLabel: z.string().min(1).max(100).optional(),
+  rateAmountMinor: z.number().int().nonnegative().optional(),
+  currencyCode: z.string().min(1).max(10).optional(),
 }).refine(
   (value) => {
     const supplied = [
@@ -961,6 +964,11 @@ export async function changeSeat(
   const user = await requireAuth()
   const parsed = seatChangeSchema.safeParse(input)
   if (!parsed.success) {
+    // どの項目で止まったかをログに残す（値そのものは出さない）。
+    console.error("[sessions.changeSeat] invalid input", {
+      actorId: user.id,
+      issues: parsed.error.issues.map((issue) => `${issue.path.join(".") || "(root)"}: ${issue.code}`),
+    })
     return { success: false, error: "入力内容を確認してください" }
   }
 
