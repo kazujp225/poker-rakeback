@@ -135,6 +135,46 @@ test("統合レポートは特典名・付与方式・変更レートを保ち�
   expect(mocks.ledgerGroupBy).not.toHaveBeenCalled()
 })
 
+test("店舗の全特典シートは、選んだ特典の行だけを出し、取消済みは読まない", async () => {
+  const titles = [
+    ["guide", "Poker Bananaポイントサービスのご案内"],
+    ["common", "フィリピン3店舗共通｜1時間100ポイント"],
+    ["house", "【マニラ】対象3店舗｜シェアハウス1泊無料特典"],
+    ["friends", "海外友達紹介｜紹介1人につき最大2,500ポイント"],
+    ["prime", "Prime Poker Club Manila｜プレイ時間ポイントバック"],
+  ] as const
+  const promos = titles.map(([id, title]) => ({
+    ...promoRow,
+    id: `promo-${id}`,
+    title,
+    targetRoomIds: ["room-a"],
+    promoApplications: [{ id: `app-${id}`, playerId: "kenya", visitStartDate: "2026-11-01", visitEndDate: "2026-11-05" }],
+  }))
+  mocks.contentFindMany.mockResolvedValue(promos)
+  mocks.contentFindUnique.mockImplementation(async ({ where }: { where: { id: string } }) => promos.find((promo) => promo.id === where.id))
+  mocks.sessionFindMany.mockResolvedValue([
+    sessionRecord({
+      id: "selected",
+      playerId: "kenya",
+      promoApplicationId: "app-guide",
+      startedAt: new Date("2026-11-03T09:01:00Z"),
+      endedAt: new Date("2026-11-03T12:18:00Z"),
+      player: { realNameAlpha: "KENYA NAKAMURA", screenName: "KENYA" },
+      room: { name: "PrimePokerClub", country: { timezone: "Asia/Manila" } },
+      events: [{ eventType: "start", occurredAt: new Date("2026-11-03T09:01:00Z"), rateLabel: "50/100" }],
+      ledger: [],
+    }),
+  ])
+
+  const result = await getShopCombinedPromoReportData()
+
+  expect(result.records.map((record) => record.promoTitle)).toEqual(["Poker Bananaポイントサービスのご案内"])
+  expect(result.records[0]).toMatchObject({ name: "KENYA NAKAMURA", startTime: "17:01", endTime: "20:18", rateLabel: "50/100" })
+  for (const [query] of mocks.sessionFindMany.mock.calls) {
+    expect(query.where.status).toEqual({ in: ["completed", "force_closed"] })
+  }
+})
+
 test("統合レポートに対象特典がなければ空、取得失敗時は部分的な成功を返さない", async () => {
   mocks.contentFindMany.mockResolvedValue([])
   await expect(getShopCombinedPromoReportData()).resolves.toEqual({ roomName: "Room A", records: [] })
