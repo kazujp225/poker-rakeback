@@ -32,6 +32,7 @@ import { AppError, userFacingMessage } from "@/lib/errors"
 import { PLAYER_BACKDATE_LIMIT_MINUTES, sessionUsedSeatSince } from "@/lib/sessions/start-backdate"
 
 import { achievementIdempotencyKey, ledgerMarker, appendLedgerAuditNote, parseAchievementProvenanceHeader, eligibleSessionPromotions, applySessionPoints } from "@/lib/sessions/settlement"
+import { sessionLocalDays, visitOverlapsSession } from "@/lib/promo/visit-overlap"
 import { SCHEDULED_END_EVENT, scheduledEnd, boundedEndTime, validateScheduledEnd } from "@/lib/sessions/scheduled-end"
 
 import { finishDueSession } from "@/lib/sessions/auto-end"
@@ -2276,8 +2277,9 @@ export async function updateSessionLog(
 
         // ポイント付与判定(applySessionPoints)と同じ店舗ローカル日付基準で比較する。
         // UTC日付のままだと店舗ローカルの日付境界を跨ぐ時間帯で対象プロモ申込を取りこぼす。
-        const originalSessionDate = dateKey(session.startedAt.getTime(), sessionRoomTimezone)
-        const proposedSessionDate = dateKey(new Date(startedAt).getTime(), sessionRoomTimezone)
+        // 訪問期間に「少しでもかかる」稼働が対象なので、修正前後の開始日〜終了日で影響する申込を探す。
+        const originalSessionDays = sessionLocalDays(session.startedAt, session.endedAt, sessionRoomTimezone)
+        const proposedSessionDays = sessionLocalDays(new Date(startedAt), new Date(endedAt), sessionRoomTimezone)
         const playerApplications = await tx.promoApplication.findMany({
           where: { playerId: session.playerId },
           select: {
@@ -2293,10 +2295,8 @@ export async function updateSessionLog(
         const affectedApplicationIds = new Set(
           playerApplications
             .filter((application: any) =>
-              [originalSessionDate, proposedSessionDate].some(
-                (date) =>
-                  application.visitStartDate <= date &&
-                  application.visitEndDate >= date,
+              [originalSessionDays, proposedSessionDays].some(
+                (days) => visitOverlapsSession(application, days),
               ),
             )
             .map((application: any) => application.id),

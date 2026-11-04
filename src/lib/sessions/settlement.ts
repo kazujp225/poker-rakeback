@@ -4,9 +4,10 @@ import { calculatePlayerBalance, lockPlayerBalance } from "@/lib/points/balance"
 import { calculateRatePlaySegments, dropLeadingPlayMinutes, minutesAtRates, reconcileRatePlaySegments, selectRateScopedRule } from "@/lib/points/rate-segments"
 import { getPointRuleTargetRateLabels } from "@/lib/points/rule-rates"
 import { earnedAchievementRewards } from "@/lib/points/campaign-rule-simulator"
-import { addDays, addMonths, dateKey, zonedMidnightUtc, FALLBACK_TIMEZONE } from "@/lib/time/zoned-date"
+import { addDays, addMonths, zonedMidnightUtc, FALLBACK_TIMEZONE } from "@/lib/time/zoned-date"
 import { AppError } from "@/lib/errors"
 import { PROMO_APPLICATION_APPROVED_STATUSES } from "@/lib/promo/application-period"
+import { periodOverlapsSession, sessionLocalDays } from "@/lib/promo/visit-overlap"
 
 // Internal settlement shared by authenticated actions and the server timer.
 // This is deliberately not a Server Action module.
@@ -170,22 +171,25 @@ export async function eligibleSessionPromotions(
   playerId: string,
   session: {
     startedAt: Date
+    // 終了済みの稼働なら終了時刻。訪問期間・キャンペーン期間に「少しでもかかるか」の判定に使う。
+    endedAt?: Date | null
     roomId: string
     room: { countryId: string; country?: { timezone: string } | null }
   },
 ) {
-  // 2. この稼働日に有効な、承認済みプロモ申込だけをロードする。
+  // 2. この稼働にかかる、承認済みプロモ申込だけをロードする。
   // 店舗や従来の共通キャンペーンだけを根拠にポイントを付与しない。
   // プロモ・キャンペーンの期間判定は店舗ローカル日付で行う（UTC固定にしない）。
+  // 稼働の開始日〜終了日が期間に1日でも重なれば対象（前夜に始めて開始日にまたぐ稼働も含める）。
   const roomTimezone = session.room?.country?.timezone ?? FALLBACK_TIMEZONE
-  const sessionDate = dateKey(session.startedAt.getTime(), roomTimezone)
+  const { startDay, endDay } = sessionLocalDays(session.startedAt, session.endedAt, roomTimezone)
   const promoApplications = await tx.promoApplication.findMany({
     where: {
       playerId,
       adminStatus: { in: PROMO_APPLICATION_APPROVED_STATUSES },
       promotionId: { not: null },
-      visitStartDate: { lte: sessionDate },
-      visitEndDate: { gte: sessionDate },
+      visitStartDate: { lte: endDay },
+      visitEndDate: { gte: startDay },
     },
     include: {
       promotion: {
@@ -218,7 +222,7 @@ export async function eligibleSessionPromotions(
           ? application.countryId === session.room.countryId
           : promotion?.targetRoomIds.includes(session.roomId))
       const appliesToDate =
-        campaign && campaign.startDate <= sessionDate && campaign.endDate >= sessionDate
+        campaign && periodOverlapsSession({ start: campaign.startDate, end: campaign.endDate }, { startDay, endDay })
       if (
         promotion?.kind === "promo" &&
         promotion.status === "active" &&
@@ -468,7 +472,9 @@ export async function applySessionPoints(
       where: {
         playerId,
         status: { in: ["completed", "force_closed"] },
-        startedAt: { gte: visitStart, lte: visitEnd },
+        // 訪問期間に少しでもかかる稼働（前夜に始めて開始日にまたぐ稼働も含める）。
+        startedAt: { lte: visitEnd },
+        endedAt: { gte: visitStart },
         ...(promotion.targetAllRooms
           ? { room: { is: { countryId: application.countryId } } }
           : { roomId: { in: promotion.targetRoomIds } }),

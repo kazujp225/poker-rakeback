@@ -8,7 +8,8 @@ import { z } from "zod"
 import { Prisma } from "@/generated/prisma/client"
 import type { ActionResult } from "./types"
 import { FALLBACK_SECTION_KEY } from "@/lib/content-sections"
-import { dateKey, FALLBACK_TIMEZONE, localParts } from "@/lib/time/zoned-date"
+import { addDays, FALLBACK_TIMEZONE, localParts } from "@/lib/time/zoned-date"
+import { sessionLocalDays, visitOverlapsSession } from "@/lib/promo/visit-overlap"
 import { articlePlacement, FEATURED_NEWS_KEY, TOP_ARTICLE_PLACEMENTS } from "@/lib/news"
 import { calculateRatePlaySegments, reconcileRatePlaySegments } from "@/lib/points/rate-segments"
 import { PROMO_APPLICATION_APPROVED_STATUSES } from "@/lib/promo/application-period"
@@ -887,8 +888,10 @@ async function buildPromoReport(
   if (visitStartDates.length === 0 || visitEndDates.length === 0) {
     return { records: [], playerSummaries: [] }
   }
-  const rangeStart = new Date(`${visitStartDates[0]}T00:00:00.000Z`)
-  const rangeEnd = new Date(`${visitEndDates[visitEndDates.length - 1]}T23:59:59.999Z`)
+  // 訪問開始日の前夜に始めて開始日にまたぐ稼働も対象にするため、取得範囲は前後に余裕を取り、
+  // 下で店舗の現地日付により絞る。
+  const rangeStart = new Date(`${addDays(visitStartDates[0], -2)}T00:00:00.000Z`)
+  const rangeEnd = new Date(`${addDays(visitEndDates[visitEndDates.length - 1], 1)}T23:59:59.999Z`)
 
   const candidateSessions = await db.session.findMany({
     where: {
@@ -926,13 +929,12 @@ async function buildPromoReport(
     orderBy: { startedAt: "asc" },
   })
 
-  // 申込ごとの訪問期間に収まるセッションだけを採用する（店舗ローカルの暦日で判定。ポイント付与エンジンと同じ基準）。
+  // 申込ごとの訪問期間に少しでもかかるセッションを採用する
+  // （店舗ローカルの暦日で、開始日〜終了日が訪問期間と重なるか。ポイント付与エンジンと同じ基準）。
   const sessions = candidateSessions.filter((session) => {
-    const roomTimezone = session.room?.country?.timezone ?? FALLBACK_TIMEZONE
-    const sessionDate = dateKey(session.startedAt.getTime(), roomTimezone)
+    const days = sessionLocalDays(session.startedAt, session.endedAt, session.room?.country?.timezone)
     return applicationsByPlayer.get(session.playerId)?.some(
-      (application) =>
-        application.visitStartDate <= sessionDate && application.visitEndDate >= sessionDate,
+      (application) => visitOverlapsSession(application, days),
     )
   })
 
