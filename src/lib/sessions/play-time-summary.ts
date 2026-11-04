@@ -87,6 +87,7 @@ type WeightedInterval = {
 };
 
 import { addDays, dateKey, localParts, zonedMidnightUtc } from "@/lib/time/zoned-date";
+import { sessionLocalDays, visitOverlapsSession } from "@/lib/promo/visit-overlap";
 
 function isActiveStatus(status: string) {
   return status === "active" || status === "on_break";
@@ -236,13 +237,19 @@ export function buildPlayerPlayTimeSummary({
         const room = roomById.get(session.roomId);
         if (!room || !isRoomEligible(application, room)) continue;
 
-        const promoStartMs = zonedMidnightUtc(application.visitStartDate, room.timezone);
-        const promoEndMs = zonedMidnightUtc(addDays(application.visitEndDate, 1), room.timezone);
+        // 訪問期間に少しでもかかる稼働は、稼働全体を数える（ポイント付与・稼働レポートと同じ基準）。
+        // 例: 訪問期間 11/02〜 で、前夜 11/01 23:16 に始めて 11/02 02:28 に終えた稼働は全時間が対象。
+        const days = sessionLocalDays(
+          session.startedAt,
+          isActiveStatus(session.status) ? nowMs : session.endedAt,
+          room.timezone,
+        );
+        if (!visitOverlapsSession(application, days)) continue;
         const intervals = intervalsBySession.get(session.id) ?? [];
 
         for (const interval of intervals) {
-          let cursor = Math.max(interval.startMs, promoStartMs);
-          const clippedEnd = Math.min(interval.endMs, promoEndMs);
+          let cursor = interval.startMs;
+          const clippedEnd = interval.endMs;
           while (cursor < clippedEnd) {
             const localDate = dateKey(cursor, room.timezone);
             const nextDayMs = zonedMidnightUtc(addDays(localDate, 1), room.timezone);

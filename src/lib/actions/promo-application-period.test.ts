@@ -56,14 +56,14 @@ test("開始日を過去にずらせて、変更内容と理由を記録する",
   })
 })
 
-test("新たに対象になった稼働は、店舗の現地日付で判定して返す（マニラ 11/01 23:16 開始は 11/01 扱い）", async () => {
+test("新たに対象になった稼働は、店舗の現地日付で訪問期間にかかるかで判定して返す", async () => {
   txMock.session.findMany.mockResolvedValue([
-    // 2026-11-01 23:16 Manila（UTC 15:16）: 新しく 11/01 が入ったので対象
-    { id: "s-night", startedAt: new Date("2026-11-01T15:16:00Z"), endedAt: new Date("2026-11-01T18:28:00Z"), room: manila },
-    // 2026-11-02 23:26 Manila: 元の期間内なので対象外（もともと集計済み）
-    { id: "s-in-old", startedAt: new Date("2026-11-02T15:26:00Z"), endedAt: new Date("2026-11-02T16:59:00Z"), room: manila },
-    // 2026-10-31 23:30 Manila（UTC 15:30）: 新しい期間より前なので対象外
-    { id: "s-before", startedAt: new Date("2026-10-31T15:30:00Z"), endedAt: new Date("2026-10-31T17:00:00Z"), room: manila },
+    // 2026-11-01 18:00〜20:00 Manila: 新しく 11/01 が入ったので対象
+    { id: "s-evening", startedAt: new Date("2026-11-01T10:00:00Z"), endedAt: new Date("2026-11-01T12:00:00Z"), room: manila },
+    // 2026-11-01 23:16〜11/02 02:28 Manila: 元の期間（11/02〜）にもかかるので、もともと対象（新規ではない）
+    { id: "s-overnight", startedAt: new Date("2026-11-01T15:16:00Z"), endedAt: new Date("2026-11-01T18:28:00Z"), room: manila },
+    // 2026-10-31 20:00〜22:00 Manila: 新しい期間より前なので対象外
+    { id: "s-before", startedAt: new Date("2026-10-31T12:00:00Z"), endedAt: new Date("2026-10-31T14:00:00Z"), room: manila },
   ])
 
   const result = await updatePromoApplicationVisitPeriod(input)
@@ -74,11 +74,11 @@ test("新たに対象になった稼働は、店舗の現地日付で判定し�
       visitStartDate: "2026-11-01",
       visitEndDate: "2026-11-05",
       newlyCoveredSessions: [{
-        id: "s-night",
+        id: "s-evening",
         roomName: "PrimePokerClub",
         roomTimezone: "Asia/Manila",
-        startedAt: "2026-11-01T15:16:00.000Z",
-        endedAt: "2026-11-01T18:28:00.000Z",
+        startedAt: "2026-11-01T10:00:00.000Z",
+        endedAt: "2026-11-01T12:00:00.000Z",
       }],
     },
   })

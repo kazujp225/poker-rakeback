@@ -4,7 +4,7 @@ import { db } from "@/lib/db";
 import { promoApplicationScopeWhere } from "@/lib/promo/shop-scope";
 import { buildPlayerPlayTimeSummary } from "@/lib/sessions/play-time-summary";
 import { selectRateScopedRule } from "@/lib/points/rate-segments";
-import { dateKey } from "@/lib/time/zoned-date";
+import { sessionLocalDays, periodOverlapsSession, visitOverlapsSession } from "@/lib/promo/visit-overlap";
 import { PROMO_APPLICATION_APPROVED_STATUSES } from "@/lib/promo/application-period";
 
 // 集計対象は直近90日・最大50セッション。ポーリング経路のため上限を設ける。
@@ -261,13 +261,14 @@ export async function GET(request: NextRequest) {
     });
 
     // 稼働中のセッションについて、各特典が実際にポイント付与の対象かを付ける。
-    // 判定は稼働終了時の付与（sessions.ts の eligibleSessionPromotions）と同じ条件:
-    // 公開中の特典・有効なキャンペーン・店舗の現地日付が訪問期間とキャンペーン期間の内側・対象店舗。
+    // 判定は稼働終了時の付与（settlement.ts の eligibleSessionPromotions）と同じ条件:
+    // 公開中の特典・有効なキャンペーン・稼働の現地日付が訪問期間とキャンペーン期間にかかる・対象店舗。
     const activeSession = scopedSessions.find(
       (session) => session.status === "active" || session.status === "on_break",
     );
     if (activeSession) {
-      const sessionDate = dateKey(activeSession.startedAt.getTime(), activeSession.room.country.timezone);
+      // 稼働中は「開始日〜今日」が訪問期間・キャンペーン期間にかかるかで判定する（終了時の付与と同じ基準）。
+      const activeDays = sessionLocalDays(activeSession.startedAt, new Date(), activeSession.room.country.timezone);
       const applicationById = new Map(applications.map((application) => [application.id, application]));
       for (const promo of summary.promotions) {
         const application = applicationById.get(promo.applicationId);
@@ -278,8 +279,8 @@ export async function GET(request: NextRequest) {
           promotion.kind === "promo" &&
           promotion.status === "active" &&
           campaign.status === "active" &&
-          campaign.startDate <= sessionDate && campaign.endDate >= sessionDate &&
-          application.visitStartDate <= sessionDate && application.visitEndDate >= sessionDate &&
+          periodOverlapsSession({ start: campaign.startDate, end: campaign.endDate }, activeDays) &&
+          visitOverlapsSession(application, activeDays) &&
           (promotion.targetAllRooms
             ? application.countryId === activeSession.room.countryId
             : promotion.targetRoomIds.includes(activeSession.roomId)),

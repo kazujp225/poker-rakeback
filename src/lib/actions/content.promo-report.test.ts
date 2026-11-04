@@ -66,8 +66,8 @@ describe("getPromoReportData bounded fetch", () => {
         take: 5000,
         where: expect.objectContaining({
           startedAt: {
-            gte: new Date("2026-08-20T00:00:00.000Z"),
-            lte: new Date("2026-09-10T23:59:59.999Z"),
+            gte: new Date("2026-08-18T00:00:00.000Z"),
+            lte: new Date("2026-09-11T23:59:59.999Z"),
           },
           playerId: { in: ["player-1", "player-2"] },
         }),
@@ -125,5 +125,38 @@ describe("getPromoReportData 達成ボーナスの二重加算防止", () => {
         }),
       }),
     )
+  })
+  test("訪問開始日の前夜に始めて開始日にまたぐ稼働もレポートに載せる（マニラ 11/01 23:16〜11/02 02:28）", async () => {
+    contentFindUniqueMock.mockResolvedValue({
+      id: "promo-1",
+      targetAllRooms: true,
+      targetRoomIds: [],
+      pointCampaign: { rules: [] },
+      promoApplications: [
+        { playerId: "kondo", visitStartDate: "2026-11-02", visitEndDate: "2026-11-05" },
+      ],
+    })
+    const base = {
+      player: { id: "kondo", realNameAlpha: "KONDO KATSUYUKI", screenName: "KONDO" },
+      room: { name: "PrimePokerClub", country: { timezone: "Asia/Manila" } },
+      ledger: [],
+      events: [],
+      _count: { buyins: 0 },
+    }
+    sessionFindManyMock.mockResolvedValue([
+      // 前夜 11/01 23:16 開始 → 11/02 02:28 終了（訪問期間にかかる）
+      { ...base, id: "s-overnight", playerId: "kondo", startedAt: new Date("2026-11-01T15:16:00Z"), endedAt: new Date("2026-11-01T18:28:00Z"), totalPlayMinutes: 192 },
+      // 11/02 23:26 開始（訪問期間内）
+      { ...base, id: "s-in", playerId: "kondo", startedAt: new Date("2026-11-02T15:26:00Z"), endedAt: new Date("2026-11-02T16:59:00Z"), totalPlayMinutes: 93 },
+      // 11/01 18:00〜20:00（訪問期間にかからない）
+      { ...base, id: "s-before", playerId: "kondo", startedAt: new Date("2026-11-01T10:00:00Z"), endedAt: new Date("2026-11-01T12:00:00Z"), totalPlayMinutes: 120 },
+    ])
+
+    const report = await getPromoReportData("promo-1")
+
+    expect(report.records.map((record) => `${record.date} ${record.startTime}-${record.endTime}`)).toEqual([
+      "11/01 23:16-02:28",
+      "11/02 23:26-00:59",
+    ])
   })
 })

@@ -5,7 +5,8 @@ import { db } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth/require-role";
 import { AppError, actionErrorMessage } from "@/lib/errors";
 import { MAX_VISIT_DAYS, isRealVisitDate } from "@/lib/promo/visit-schedule";
-import { addDays, dateKey, FALLBACK_TIMEZONE } from "@/lib/time/zoned-date";
+import { addDays } from "@/lib/time/zoned-date";
+import { sessionLocalDays, visitOverlapsSession } from "@/lib/promo/visit-overlap";
 import type { ActionResult } from "./types";
 
 // 管理者が特典申込の訪問期間を変更する。本人の日程変更（今日以降のみ）や延長申請（終了日のみ）と違い、
@@ -89,14 +90,14 @@ export async function updatePromoApplicationVisitPeriod(
         },
       });
 
-      // 新しい期間に入り、元の期間には入っていなかった終了済みの稼働（店舗の現地日付で判定）。
-      // UTC の前後1日まで広く取り、店舗の暦日で絞る。
+      // 新しい期間にかかり、元の期間にはかかっていなかった終了済みの稼働（店舗の現地日付で判定）。
+      // 前夜に始めて開始日にまたぐ稼働も含めるため、UTC で前2日・後1日まで広く取り、店舗の暦日で絞る。
       const candidates = await tx.session.findMany({
         where: {
           playerId: application.playerId,
           status: { in: ["completed", "force_closed"] },
           startedAt: {
-            gte: new Date(`${addDays(visitStartDate, -1)}T00:00:00.000Z`),
+            gte: new Date(`${addDays(visitStartDate, -2)}T00:00:00.000Z`),
             lt: new Date(`${addDays(visitEndDate, 2)}T00:00:00.000Z`),
           },
         },
@@ -111,9 +112,9 @@ export async function updatePromoApplicationVisitPeriod(
       });
       const newlyCoveredSessions = candidates
         .filter((session) => {
-          const day = dateKey(session.startedAt.getTime(), session.room.country?.timezone ?? FALLBACK_TIMEZONE);
-          const inNew = visitStartDate <= day && day <= visitEndDate;
-          const inOld = application.visitStartDate <= day && day <= application.visitEndDate;
+          const days = sessionLocalDays(session.startedAt, session.endedAt, session.room.country?.timezone);
+          const inNew = visitOverlapsSession({ visitStartDate, visitEndDate }, days);
+          const inOld = visitOverlapsSession(application, days);
           return inNew && !inOld;
         })
         .map((session) => ({
