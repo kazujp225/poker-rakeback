@@ -80,6 +80,7 @@ const statusLabel: Record<string, string> = {
   on_break: "休憩中",
   completed: "完了",
   force_closed: "強制終了",
+  voided: "取消",
 };
 
 const statusTone: Record<string, StatusTone> = {
@@ -98,6 +99,8 @@ const eventLabel: Record<string, string> = {
   transfer: "テーブル移動",
   end: "終了",
   force_end: "強制終了",
+  void: "取消",
+  promo_assign: "計上する特典を指定",
   end_request: "開始・休憩・終了時刻修正依頼",
   end_request_approved: "時刻修正承認",
   seat_conflict_report: "席の重複報告",

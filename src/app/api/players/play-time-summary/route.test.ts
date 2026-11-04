@@ -447,4 +447,34 @@ describe("GET /api/players/play-time-summary 稼働中の特典", () => {
       { applicationId: "buyin-only", activeGrant: { eligible: true, continuousParams: null } },
     ])
   })
+
+  test("稼働中に選んだ特典以外は、付与対象にしない", async () => {
+    dbMock.session.findMany.mockResolvedValue([{
+      ...ownRoomSession,
+      status: "active",
+      promoApplicationId: "masters",
+      startedAt: new Date("2026-09-30T10:45:00.000Z"),
+      endedAt: null,
+      currentRateLabel: "50/100",
+    }])
+    dbMock.promoApplication.findMany.mockResolvedValue([
+      application("masters", "active", [
+        { id: "rule-50-100", type: "continuous", targetRateLabels: ["50/100"], params: tiers(50) },
+      ]),
+      application("buyin-only", "active", [
+        { id: "rule-buyin", type: "per_buyin", targetRateLabels: ["50/100"], params: { pointsPerBuyin: 200 } },
+      ]),
+    ])
+    buildSummaryMock.mockReturnValue({
+      playerId: "player-1",
+      promotions: [{ applicationId: "masters" }, { applicationId: "buyin-only" }],
+    })
+
+    const body = await (await GET(makeRequest("player-1"))).json()
+
+    expect(body.promotions).toEqual([
+      { applicationId: "masters", activeGrant: { eligible: true, continuousParams: tiers(50) } },
+      { applicationId: "buyin-only", activeGrant: { eligible: false, continuousParams: null } },
+    ])
+  })
 })

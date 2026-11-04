@@ -54,7 +54,7 @@ export default function ShopReportsPage() {
       backHref="/shop/more"
       showRoomFilter={false}
       showPromoColumn
-      description={`${report.roomName || "自店舗"}の全特典の稼働をまとめて表示します。同じ稼働が複数の特典に該当する場合は、特典ごとに表示します。`}
+      description={`${report.roomName || "自店舗"}の全特典の稼働をまとめて表示します。特典を指定した稼働はその特典だけに出ます。指定の無い過去の稼働は、期間が重なる特典ごとに出ます。`}
     />
   );
 }

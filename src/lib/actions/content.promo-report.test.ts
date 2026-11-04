@@ -159,4 +159,77 @@ describe("getPromoReportData 達成ボーナスの二重加算防止", () => {
       "11/02 23:26-00:59",
     ])
   })
+
+  test("特典を指定した稼働は、別の特典レポートに出さない", async () => {
+    contentFindUniqueMock.mockResolvedValue({
+      id: "promo-house",
+      targetAllRooms: true,
+      targetRoomIds: [],
+      pointCampaign: { rules: [] },
+      promoApplications: [
+        { id: "house", playerId: "kenya", visitStartDate: "2026-11-01", visitEndDate: "2026-11-05" },
+      ],
+    })
+    const base = {
+      playerId: "kenya",
+      player: { id: "kenya", realNameAlpha: "KENYA NAKAMURA", screenName: "KENYA" },
+      room: { name: "PrimePokerClub", country: { timezone: "Asia/Manila" } },
+      ledger: [],
+      events: [],
+      _count: { buyins: 0 },
+      startedAt: new Date("2026-11-03T09:01:00Z"),
+      endedAt: new Date("2026-11-03T12:18:00Z"),
+      totalPlayMinutes: 197,
+    }
+    sessionFindManyMock.mockResolvedValue([
+      { ...base, id: "selected-other", promoApplicationId: "banana" },
+      { ...base, id: "selected-this", promoApplicationId: "house" },
+      { ...base, id: "legacy", promoApplicationId: null },
+    ])
+
+    const report = await getPromoReportData("promo-house")
+
+    expect(report.records.map((record) => record.name)).toHaveLength(2)
+    expect(sessionFindManyMock).toHaveBeenCalled()
+    expect(report.playerSummaries[0]?.hours).toBeGreaterThan(0)
+  })
+
+  test("ルールの無い特典に、他特典の付与メモと点数を載せない", async () => {
+    contentFindUniqueMock.mockResolvedValue({
+      id: "promo-banana",
+      targetAllRooms: true,
+      targetRoomIds: [],
+      pointCampaign: { rules: [] },
+      promoApplications: [
+        { id: "banana", playerId: "kenya", visitStartDate: "2026-11-01", visitEndDate: "2026-11-05" },
+      ],
+    })
+    sessionFindManyMock.mockResolvedValue([
+      {
+        id: "legacy",
+        playerId: "kenya",
+        promoApplicationId: null,
+        startedAt: new Date("2026-11-03T09:01:00Z"),
+        endedAt: new Date("2026-11-03T10:01:00Z"),
+        totalPlayMinutes: 60,
+        player: { id: "kenya", realNameAlpha: "KENYA NAKAMURA", screenName: "KENYA" },
+        room: { name: "PrimePokerClub", country: { timezone: "Asia/Manila" } },
+        ledger: [{ pointsDelta: 9999, note: "会員限定特典「フィリピン3店舗共通」の稼働ポイント", status: "pending" }],
+        events: [],
+        _count: { buyins: 0 },
+      },
+    ])
+
+    await getPromoReportData("promo-banana")
+
+    expect(sessionFindManyMock).toHaveBeenCalledWith(expect.objectContaining({
+      include: expect.objectContaining({
+        ledger: expect.objectContaining({
+          where: expect.objectContaining({
+            relatedRuleId: { in: ["__no_promo_rule__"] },
+          }),
+        }),
+      }),
+    }))
+  })
 })

@@ -296,6 +296,7 @@ export async function startSession(
 
   try {
     const session = await db.$transaction(async (tx) => {
+      let selectedPromoApplicationId: string | null = null
       await lockRoomSeating(tx, roomId)
       const [activePlayer, activeAdmin] = await Promise.all([
         tx.player.findFirst({
@@ -328,6 +329,7 @@ export async function startSession(
       const overlapping = await tx.session.findFirst({
         where: {
           playerId,
+          status: { not: "voided" },
           endedAt: { gt: effectiveStartedAt },
         },
         select: { id: true },
@@ -411,6 +413,17 @@ export async function startSession(
         if (!approvedForThisRoom) {
           throw new AppError("この店舗で管理者承認済みの特典申込がありません。特典申込を送信し承認を受けてください。")
         }
+        if (parsed.data.promoApplicationId) {
+          const chosen = approvals.find((approval) =>
+            approval.promotion?.targetAllRooms
+              ? approval.countryId === table.room.countryId
+              : approval.promotion?.targetRoomIds.includes(roomId),
+          )
+          if (!chosen) {
+            throw new AppError("この店舗で管理者承認済みの特典申込がありません。特典申込を送信し承認を受けてください。")
+          }
+          selectedPromoApplicationId = chosen.id
+        }
         const timed = approvals.some(approval => {
           const applies = approval.promotion?.targetAllRooms
             ? approval.countryId === table.room.countryId
@@ -425,6 +438,26 @@ export async function startSession(
           const error = validateScheduledEnd(scheduledEndAt, effectiveStartedAt, serverNow)
           if (error) throw new AppError(error)
         }
+      }
+      if (user.role === "admin" && parsed.data.promoApplicationId) {
+        const applications = await tx.promoApplication.findMany({
+          where: {
+            id: parsed.data.promoApplicationId,
+            playerId,
+            adminStatus: { in: PROMO_APPLICATION_APPROVED_STATUSES },
+          },
+          include: {
+            promotion: { select: { status: true, targetAllRooms: true, targetRoomIds: true } },
+          },
+        })
+        const chosen = applications.find((approval) =>
+          approval.promotion?.status === "active" &&
+          (approval.promotion.targetAllRooms
+            ? approval.countryId === table.room.countryId
+            : approval.promotion.targetRoomIds.includes(roomId)),
+        )
+        if (!chosen) throw new AppError("選択した特典ではこの店舗の稼働を開始できません")
+        selectedPromoApplicationId = chosen.id
       }
       if (seatNo > table.seatCount) {
         throw new AppError("選択した席番号がテーブルの席数を超えています")
@@ -451,6 +484,7 @@ export async function startSession(
             // テーブルはルームに属するので、ルームで絞って既存の索引を使う。
             roomId,
             playerId: { not: playerId },
+            status: { not: "voided" },
             OR: [{ endedAt: null }, { endedAt: { gt: effectiveStartedAt } }],
             events: { some: { tableId } },
           },
@@ -481,6 +515,7 @@ export async function startSession(
           currentRateAmountMinor: rateAmountMinor,
           currentCurrencyCode: currencyCode,
           currentSeatNo: seatNo,
+          promoApplicationId: selectedPromoApplicationId,
         },
       })
 
@@ -519,7 +554,12 @@ export async function startSession(
         const grants = await buyinGrants(tx, {
           playerId,
           rateLabel,
-          session: { startedAt: effectiveStartedAt, roomId, room: table.room },
+          session: {
+            startedAt: effectiveStartedAt,
+            roomId,
+            room: table.room,
+            promoApplicationId: selectedPromoApplicationId,
+          },
         })
         startsWithBuyin = grants.length > 0
       } catch {
@@ -2210,6 +2250,9 @@ export async function updateSessionLog(
       if (!session || session.playerId !== sessionSnapshot.playerId) {
         throw new AppError("セッションの最新状態を確認できません")
       }
+      if (session.status === "voided") {
+        throw new AppError("取り消した稼働は編集できません")
+      }
       await assertSessionAccess(tx, user, session)
       const sessionRoomTimezone = session.room?.country?.timezone ?? FALLBACK_TIMEZONE
 
@@ -2361,6 +2404,21 @@ export async function updateSessionLog(
             )
           }
           if (entry.status === "pending") {
+            const pinnedApplicationId = session.promoApplicationId
+            if (pinnedApplicationId) {
+              const forSelectedPromo = provenance.applicationId === pinnedApplicationId
+              const fromThisSession = provenance.sessionId === sessionId
+              // この稼働が他特典に作った保留、または選んだ特典の保留だけ却下して作り直す。
+              // 別稼働・別特典の保留は、選択を狭めても落とさない。
+              if (forSelectedPromo || fromThisSession) {
+                pendingAchievementCredits.push(entry)
+              } else if (!affectedApplicationIds.has(provenance.applicationId)) {
+                throw new AppError(
+                  "現在設定だけでは影響範囲を限定できない保留中達成報酬があるため自動再計算できません",
+                )
+              }
+              continue
+            }
             if (!affectedApplicationIds.has(provenance.applicationId)) {
               throw new AppError(
                 "現在設定だけでは影響範囲を限定できない保留中達成報酬があるため自動再計算できません",
@@ -2582,6 +2640,222 @@ export async function updateSessionLog(
   } catch (e) {
     console.error("[sessions.updateSessionLog]", e)
     return { success: false, error: userFacingMessage(e, "再計算に失敗しました") }
+  }
+}
+
+const sessionCreditEntryTypes = ["grant", "grant_bonus", "point2_activate"] as const
+
+async function rejectPendingEntries(
+  tx: Prisma.TransactionClient,
+  entries: Array<{ id: string; note: string | null; entryType: string }>,
+  auditLine: string,
+  user: SessionActor,
+  now: Date,
+) {
+  let rejected = 0
+  for (const entry of entries) {
+    if (!sessionCreditEntryTypes.includes(entry.entryType as (typeof sessionCreditEntryTypes)[number])) continue
+    const updated = await tx.pointLedgerEntry.updateMany({
+      where: { id: entry.id, status: "pending", entryType: entry.entryType },
+      data: {
+        status: "rejected",
+        approvedByActorType: user.role,
+        approvedByActorId: user.id,
+        approvedAt: now,
+        note: appendLedgerAuditNote(entry.note, auditLine),
+      },
+    })
+    rejected += updated.count
+  }
+  return rejected
+}
+
+const voidSessionSchema = z.object({
+  sessionId: z.string().trim().min(1).max(191),
+  reason: z.string().trim().min(1).max(500),
+})
+
+/**
+ * 誤った稼働を残したまま無効にする。行は消さない。
+ * 保留中の付与は却下する。承認済み・適用済みの付与は残高を動かさず残す。
+ */
+export async function voidSession(
+  input: z.infer<typeof voidSessionSchema>,
+): Promise<ActionResult<{ rejectedPending: number; keptConfirmed: number }>> {
+  const user = await requireAuth()
+  if (user.role !== "admin") {
+    return { success: false, error: "稼働を取り消せるのは管理者のみです" }
+  }
+  const parsed = voidSessionSchema.safeParse(input)
+  if (!parsed.success) return { success: false, error: "入力内容を確認してください" }
+  const { sessionId, reason } = parsed.data
+
+  try {
+    const result = await db.$transaction(async (tx) => {
+      const snapshot = await tx.session.findUnique({ where: { id: sessionId }, select: { id: true, playerId: true } })
+      if (!snapshot) throw new AppError("セッションが見つかりません")
+      await lockPlayerBalance(tx, snapshot.playerId)
+      await tx.$queryRaw`SELECT "id" FROM "sessions" WHERE "id" = ${sessionId} FOR UPDATE`
+      const session = await tx.session.findUnique({ where: { id: sessionId } })
+      if (!session || session.playerId !== snapshot.playerId) throw new AppError("セッションが見つかりません")
+      if (session.status === "voided") throw new AppError("この稼働はすでに取り消されています")
+
+      const now = new Date()
+      const closed = await tx.session.updateMany({
+        where: { id: sessionId, status: { not: "voided" } },
+        data: {
+          status: "voided",
+          endedAt: session.endedAt ?? now,
+          currentTableId: null,
+          currentSeatNo: null,
+          endedByActorType: "admin",
+          endedByActorId: user.id,
+        },
+      })
+      if (closed.count !== 1) throw new AppError("この稼働はすでに取り消されています")
+
+      await tx.sessionEvent.create({
+        data: {
+          sessionId,
+          eventType: "void",
+          occurredAt: now,
+          performedByActorType: "admin",
+          performedByActorId: user.id,
+          note: reason,
+        },
+      })
+
+      const linked = await tx.pointLedgerEntry.findMany({
+        where: {
+          relatedSessionId: sessionId,
+          entryType: { in: [...sessionCreditEntryTypes] },
+          status: { in: ["pending", "approved", "applied"] },
+        },
+        select: { id: true, note: true, entryType: true, status: true },
+      })
+      const keptConfirmed = linked.filter((entry) => entry.status === "approved" || entry.status === "applied").length
+      const rejectedPending = await rejectPendingEntries(
+        tx,
+        linked.filter((entry) => entry.status === "pending"),
+        `${ledgerMarker("session-void", sessionId)} ${ledgerMarker("actor", `admin:${user.id}`)}`,
+        user,
+        now,
+      )
+      return { rejectedPending, keptConfirmed }
+    })
+    return { success: true, data: result }
+  } catch (e) {
+    console.error("[sessions.voidSession]", e)
+    return { success: false, error: userFacingMessage(e, "稼働の取り消しに失敗しました") }
+  }
+}
+
+const assignSessionPromoSchema = z.object({
+  sessionId: z.string().trim().min(1).max(191),
+  promoApplicationId: z.string().trim().min(1).max(191),
+})
+
+/**
+ * 既存稼働を1つの特典申込に固定する。未指定の稼働が複数の特典レポートに出ているときの整理用。
+ * 他特典向けの保留付与は却下する。確定済みの付与は残す。
+ */
+export async function assignSessionPromo(
+  input: z.infer<typeof assignSessionPromoSchema>,
+): Promise<ActionResult<{ rejectedPending: number; keptConfirmed: number; countedOnPromo: boolean }>> {
+  const user = await requireAuth()
+  if (user.role !== "admin") {
+    return { success: false, error: "稼働の特典を指定できるのは管理者のみです" }
+  }
+  const parsed = assignSessionPromoSchema.safeParse(input)
+  if (!parsed.success) return { success: false, error: "入力内容を確認してください" }
+  const { sessionId, promoApplicationId } = parsed.data
+
+  try {
+    const result = await db.$transaction(async (tx) => {
+      const snapshot = await tx.session.findUnique({ where: { id: sessionId }, select: { id: true, playerId: true } })
+      if (!snapshot) throw new AppError("セッションが見つかりません")
+      await lockPlayerBalance(tx, snapshot.playerId)
+      await tx.$queryRaw`SELECT "id" FROM "sessions" WHERE "id" = ${sessionId} FOR UPDATE`
+      const session = await tx.session.findUnique({
+        where: { id: sessionId },
+        include: { room: { select: { countryId: true, country: { select: { timezone: true } } } } },
+      })
+      if (!session || session.playerId !== snapshot.playerId) throw new AppError("セッションが見つかりません")
+      if (session.status === "voided") throw new AppError("取り消した稼働の特典は変更できません")
+
+      const application = await tx.promoApplication.findFirst({
+        where: {
+          id: promoApplicationId,
+          playerId: session.playerId,
+          adminStatus: { in: PROMO_APPLICATION_APPROVED_STATUSES },
+        },
+        include: {
+          promotion: { select: { id: true, targetAllRooms: true, targetRoomIds: true } },
+        },
+      })
+      if (!application?.promotion) throw new AppError("承認済みの特典申込を選んでください")
+
+      const now = new Date()
+      const saved = await tx.session.updateMany({
+        where: { id: sessionId, status: { not: "voided" } },
+        data: { promoApplicationId: application.id },
+      })
+      if (saved.count !== 1) throw new AppError("稼働の状態が変わったため、指定できませんでした")
+
+      await tx.sessionEvent.create({
+        data: {
+          sessionId,
+          eventType: "promo_assign",
+          occurredAt: now,
+          performedByActorType: "admin",
+          performedByActorId: user.id,
+          note: `特典申込 ${application.id} だけに計上`,
+        },
+      })
+
+      const appliesToRoom = application.promotion.targetAllRooms
+        ? application.countryId === session.room.countryId
+        : application.promotion.targetRoomIds.includes(session.roomId)
+      const days = sessionLocalDays(session.startedAt, session.endedAt, session.room.country?.timezone)
+      const countedOnPromo = appliesToRoom && visitOverlapsSession(application, days)
+
+      const linked = await tx.pointLedgerEntry.findMany({
+        where: {
+          relatedSessionId: sessionId,
+          entryType: { in: ["grant", "grant_bonus"] },
+          status: { in: ["pending", "approved", "applied"] },
+        },
+        select: { id: true, note: true, entryType: true, status: true, relatedRuleId: true },
+      })
+      const ruleIds = linked.flatMap((entry) => entry.relatedRuleId ? [entry.relatedRuleId] : [])
+      const rules = ruleIds.length
+        ? await tx.pointRule.findMany({
+            where: { id: { in: ruleIds } },
+            select: { id: true, campaign: { select: { promotionId: true } } },
+          })
+        : []
+      const promotionIdByRule = new Map(rules.map((rule) => [rule.id, rule.campaign.promotionId]))
+      const otherPromo = linked.filter((entry) => {
+        const provenance = parseAchievementProvenanceHeader(entry.note)
+        if (provenance) return provenance.applicationId !== application.id
+        if (!entry.relatedRuleId) return false
+        const promotionId = promotionIdByRule.get(entry.relatedRuleId)
+        return Boolean(promotionId && promotionId !== application.promotionId)
+      })
+      const keptConfirmed = otherPromo.filter((entry) => entry.status === "approved" || entry.status === "applied").length
+      const rejectedPending = await rejectPendingEntries(
+        tx,
+        otherPromo.filter((entry) => entry.status === "pending"),
+        `${ledgerMarker("session-promo", sessionId)} ${ledgerMarker("actor", `admin:${user.id}`)}`,
+        user,
+        now,
+      )
+      return { rejectedPending, keptConfirmed, countedOnPromo }
+    })
+    return { success: true, data: result }
+  } catch (e) {
+    console.error("[sessions.assignSessionPromo]", e)
+    return { success: false, error: userFacingMessage(e, "稼働の特典指定に失敗しました") }
   }
 }
 

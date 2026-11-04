@@ -34,7 +34,7 @@ const statusTone: Record<string, "info" | "warning" | "success" | "danger"> = {
   active: "info", on_break: "warning", completed: "success", force_closed: "danger",
 };
 const statusLabel: Record<string, string> = {
-  active: "稼働中", on_break: "休憩中", completed: "完了", force_closed: "強制終了",
+  active: "稼働中", on_break: "休憩中", completed: "完了", force_closed: "強制終了", voided: "取消",
 };
 
 type PeriodPreset = "all" | "this_month" | "last_month";
@@ -142,6 +142,7 @@ export default function ShopSessionsPage() {
               <option value="on_break">休憩中</option>
               <option value="completed">完了</option>
               <option value="force_closed">強制終了</option>
+              <option value="voided">取消</option>
             </Select>
           </div>
           <fieldset className="min-w-0">

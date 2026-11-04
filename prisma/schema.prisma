@@ -211,7 +211,7 @@ model Session {
   id                     String    @id @default(cuid())
   playerId               String
   roomId                 String
-  status                 String    @default("active") // active | on_break | completed | force_closed
+  status                 String    @default("active") // active | on_break | completed | force_closed | voided
   startedAt              DateTime
   endedAt                DateTime?
   totalPlayMinutes       Int?
@@ -223,15 +223,18 @@ model Session {
   currentRateAmountMinor Int?
   currentCurrencyCode    String?   @db.VarChar(3)
   currentSeatNo          Int?
+  // 開始時に選んだ特典申込。NULL は選択を保存していなかった既存稼働。
+  promoApplicationId     String?
   createdAt              DateTime  @default(now())
   updatedAt              DateTime  @updatedAt
 
-  player       Player             @relation(fields: [playerId], references: [id])
-  room         PokerRoom          @relation(fields: [roomId], references: [id])
-  currentTable PokerTable?        @relation("CurrentTable", fields: [currentTableId], references: [id])
-  buyins       SessionBuyin[]
-  events       SessionEvent[]
-  ledger       PointLedgerEntry[]
+  player           Player             @relation(fields: [playerId], references: [id])
+  room             PokerRoom          @relation(fields: [roomId], references: [id])
+  currentTable     PokerTable?        @relation("CurrentTable", fields: [currentTableId], references: [id])
+  promoApplication PromoApplication?  @relation(fields: [promoApplicationId], references: [id], onDelete: SetNull)
+  buyins           SessionBuyin[]
+  events           SessionEvent[]
+  ledger           PointLedgerEntry[]
 
   // NOTE: 部分ユニークインデックスはPrismaで直接表現不可。
   // prisma/migrations/20260718090000_enforce_active_session_uniqueness/migration.sql が正本。
@@ -242,6 +245,7 @@ model Session {
   @@index([playerId, status])
   @@index([status, startedAt])
   @@index([roomId, startedAt(sort: Desc)])
+  @@index([promoApplicationId])
   @@map("sessions")
 }
 
@@ -469,6 +473,7 @@ model PromoApplication {
   shopApprovals ShopApproval[]
   visitExtensionRequests PromoVisitExtensionRequest[]
   periodChanges PromoApplicationPeriodChange[]
+  sessions      Session[]
 
   @@index([playerId, adminStatus])
   @@index([playerId, promotionId, adminStatus])

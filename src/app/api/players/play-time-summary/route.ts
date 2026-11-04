@@ -5,6 +5,7 @@ import { promoApplicationScopeWhere } from "@/lib/promo/shop-scope";
 import { buildPlayerPlayTimeSummary } from "@/lib/sessions/play-time-summary";
 import { selectRateScopedRule } from "@/lib/points/rate-segments";
 import { sessionLocalDays, periodOverlapsSession, visitOverlapsSession } from "@/lib/promo/visit-overlap";
+import { sessionCountsTowardApplication } from "@/lib/sessions/selected-promo";
 import { PROMO_APPLICATION_APPROVED_STATUSES } from "@/lib/promo/application-period";
 
 // 集計対象は直近90日・最大50セッション。ポーリング経路のため上限を設ける。
@@ -145,6 +146,7 @@ export async function GET(request: NextRequest) {
           endedAt: true,
           totalPlayMinutes: true,
           currentRateLabel: true,
+          promoApplicationId: true,
           room: {
             select: {
               id: true,
@@ -253,6 +255,7 @@ export async function GET(request: NextRequest) {
         endedAt: session.endedAt,
         totalPlayMinutes: session.totalPlayMinutes,
         currentRateLabel: session.currentRateLabel,
+        promoApplicationId: session.promoApplicationId,
         events: session.events,
       })),
       rooms: Array.from(rooms.values()),
@@ -276,6 +279,7 @@ export async function GET(request: NextRequest) {
         const campaign = promotion?.pointCampaign;
         const eligible = Boolean(
           application && promotion && campaign &&
+          sessionCountsTowardApplication(activeSession.promoApplicationId, promo.applicationId) &&
           promotion.kind === "promo" &&
           promotion.status === "active" &&
           campaign.status === "active" &&

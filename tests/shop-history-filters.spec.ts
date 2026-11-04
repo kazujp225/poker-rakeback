@@ -22,7 +22,8 @@ async function fixture() {
   const playerId = `qa-history-${randomUUID()}`
   await queryE2eDatabase('INSERT INTO players (id, email, "screenName", "realNameAlpha", "passwordHash", "updatedAt") SELECT $1,$2,$3,$4,"passwordHash",NOW() FROM players WHERE id=$5', [playerId,e2eEmail(playerId),"QA history","QA PLAYER",E2E_IDS.player[0]])
   const rows = []
-  for (const startedAt of ["2024-02-28T14:59:59.999Z","2024-02-28T15:00:00Z","2024-02-29T14:59:59.999Z","2024-02-29T15:00:00Z"]) {
+  // QA店舗は Asia/Manila（UTC+8、通年）。現地0時は 16:00 UTC。15:00 UTC は日本の日付境界なので、ここでは前日になる。
+  for (const startedAt of ["2024-02-28T15:59:59.999Z","2024-02-28T16:00:00.000Z","2024-02-29T15:59:59.999Z","2024-02-29T16:00:00.000Z"]) {
     const id=randomUUID(), label=`QA hist ${randomUUID().slice(0,8)}`
     await queryE2eDatabase('INSERT INTO sessions (id,"playerId","roomId",status,"startedAt","endedAt","currentRateLabel","totalPlayMinutes","updatedAt") VALUES ($1,$2,$3,$4,$5,$5,$6,0,NOW())', [id,playerId,"qa-e2e-room","completed",startedAt,label])
     rows.push({id,label})

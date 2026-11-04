@@ -6,7 +6,7 @@ import { isRealIsoDate } from "@/lib/validations/date-range";
 import { FALLBACK_TIMEZONE, addDays, zonedMidnightUtc } from "@/lib/time/zoned-date";
 
 const PAGE_SIZE = 100;
-const ALLOWED_STATUSES = ["active", "on_break", "completed", "force_closed"] as const;
+const ALLOWED_STATUSES = ["active", "on_break", "completed", "force_closed", "voided"] as const;
 
 // "YYYY-MM-DD" を店舗の国の暦日として解釈する（日本時間固定にしない）。
 // 終了日はその日の店舗ローカル 23:59:59.999 まで含める。

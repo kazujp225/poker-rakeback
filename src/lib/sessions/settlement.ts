@@ -4,6 +4,7 @@ import { calculatePlayerBalance, lockPlayerBalance } from "@/lib/points/balance"
 import { calculateRatePlaySegments, dropLeadingPlayMinutes, minutesAtRates, reconcileRatePlaySegments, selectRateScopedRule } from "@/lib/points/rate-segments"
 import { getPointRuleTargetRateLabels } from "@/lib/points/rule-rates"
 import { earnedAchievementRewards } from "@/lib/points/campaign-rule-simulator"
+import { sessionCountsTowardApplication } from "@/lib/sessions/selected-promo"
 import { addDays, addMonths, zonedMidnightUtc, FALLBACK_TIMEZONE } from "@/lib/time/zoned-date"
 import { AppError } from "@/lib/errors"
 import { PROMO_APPLICATION_APPROVED_STATUSES } from "@/lib/promo/application-period"
@@ -175,6 +176,8 @@ export async function eligibleSessionPromotions(
     endedAt?: Date | null
     roomId: string
     room: { countryId: string; country?: { timezone: string } | null }
+    // 開始時に選んだ特典。未指定（既存稼働）のときは重なる承認済み特典すべて。
+    promoApplicationId?: string | null
   },
 ) {
   // 2. この稼働にかかる、承認済みプロモ申込だけをロードする。
@@ -190,6 +193,8 @@ export async function eligibleSessionPromotions(
       promotionId: { not: null },
       visitStartDate: { lte: endDay },
       visitEndDate: { gte: startDay },
+      // 選択がある稼働は、その申込以外へ付与しない。未指定は従来どおり全件。
+      ...(session.promoApplicationId ? { id: session.promoApplicationId } : {}),
     },
     include: {
       promotion: {
@@ -495,6 +500,7 @@ export async function applySessionPoints(
             rateLabel: true,
           },
         },
+        promoApplicationId: true,
       },
     })
     const applicationSessionsWithRateSegments = sessionsInApplication.map(
@@ -515,6 +521,10 @@ export async function applySessionPoints(
     )
     const totalApplicationPlayMinutes = applicationSessionsWithRateSegments.reduce(
       (sum: number, applicationSession: any) => {
+        // 他の特典を選んだ稼働は、この申込の達成時間に足さない。未指定の既存稼働は足す。
+        if (!sessionCountsTowardApplication(applicationSession.promoApplicationId, application.id)) {
+          return sum
+        }
         const targetRateLabels = getPointRuleTargetRateLabels(rule)
         if (targetRateLabels.length === 0) {
           return sum + applicationSession.authoritativeMinutes

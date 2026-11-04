@@ -10,7 +10,7 @@ import { DataTable, EmptyRow, TBody, TD, TH, THead, TR } from "@/components/ui/t
 import { StageTag } from "@/components/ui/stage-tag";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
-import { FieldLabel, FormRow, Textarea, Input } from "@/components/ui/input";
+import { FieldLabel, FormRow, Textarea, Input, Select } from "@/components/ui/input";
 import { getCountryById } from "@/lib/mock-store/selectors";
 import { formatJst, formatJstDate , withJstLabel } from "@/lib/time/format";
 import { formatStoreDateTimeYmd, toStoreDateTimeInput } from "@/lib/time/store-time";
@@ -20,7 +20,7 @@ import type { RegistrationStage } from "@/lib/mock-store/types";
 import { approvePromoApplication, rejectPromoApplication } from "@/lib/actions/promo-applications";
 import { PromoApplicationDocuments } from "@/components/promo/application-documents";
 import { grantPointsToPlayer } from "@/lib/actions/grant-points";
-import { updateSessionLog } from "@/lib/actions/sessions";
+import { assignSessionPromo, updateSessionLog, voidSession } from "@/lib/actions/sessions";
 import { AdminSessionControl } from "./admin-session-control";
 import { AdminPointUse } from "./admin-point-use";
 import { registerPlayerCard } from "@/lib/actions/player-cards";
@@ -85,6 +85,8 @@ type SessionRow = {
   endedAt: string | null;
   totalPlayMinutes: number | null;
   totalBreakMinutes: number | null;
+  promoApplicationId?: string | null;
+  promoTitle?: string | null;
   endRequestAt: string | null;
 };
 
@@ -227,6 +229,11 @@ export default function AdminPlayerDetailPage({
   const [currencyCodeInput, setCurrencyCodeInput] = useState("PHP");
   const [playMinInput, setPlayMinInput] = useState(0);
   const [breakMinInput, setBreakMinInput] = useState(0);
+  const [voidTarget, setVoidTarget] = useState<SessionRow | null>(null);
+  const [voidReason, setVoidReason] = useState("");
+  const [assignTarget, setAssignTarget] = useState<SessionRow | null>(null);
+  const [assignApplicationId, setAssignApplicationId] = useState("");
+  const [sessionNotice, setSessionNotice] = useState<string | null>(null);
 
   const openLogEdit = (s: SessionRow) => {
     setEditingSession(s);
@@ -336,6 +343,57 @@ export default function AdminPlayerDetailPage({
       } else {
         alert(res.error || "更新に失敗しました");
       }
+    });
+  };
+
+  const assignablePromos = promos.filter(
+    (promo) => promo.adminStatus === "approved" || promo.adminStatus === "ended",
+  );
+
+  const sessionResultMessage = (
+    action: string,
+    data: { rejectedPending: number; keptConfirmed: number; countedOnPromo?: boolean },
+  ) => {
+    const kept = data.keptConfirmed > 0
+      ? `確定済みの付与 ${data.keptConfirmed} 件はそのまま残しています。取り消す場合はポイントの減算で調整してください。`
+      : "確定済みの付与はありません。";
+    const coverage = data.countedOnPromo === false
+      ? "指定した特典の訪問期間または対象店舗に含まれないため、特典レポートには出ません。"
+      : "";
+    return `${action}保留中の付与 ${data.rejectedPending} 件を却下しました。${kept}${coverage}`;
+  };
+
+  const handleVoidSession = () => {
+    if (!voidTarget || !voidReason.trim()) return;
+    const target = voidTarget;
+    startTransition(async () => {
+      const res = await voidSession({ sessionId: target.id, reason: voidReason.trim() });
+      if (!res.success) {
+        alert(res.error || "取り消しに失敗しました");
+        return;
+      }
+      setVoidTarget(null);
+      setVoidReason("");
+      setSessionNotice(sessionResultMessage("稼働を取り消しました。", res.data));
+      fetchData();
+    });
+  };
+
+  const handleAssignPromo = () => {
+    if (!assignTarget || !assignApplicationId) return;
+    const target = assignTarget;
+    startTransition(async () => {
+      const res = await assignSessionPromo({
+        sessionId: target.id,
+        promoApplicationId: assignApplicationId,
+      });
+      if (!res.success) {
+        alert(res.error || "特典の指定に失敗しました");
+        return;
+      }
+      setAssignTarget(null);
+      setSessionNotice(sessionResultMessage("この特典だけに計上するよう変更しました。", res.data));
+      fetchData();
     });
   };
 
@@ -804,7 +862,10 @@ export default function AdminPlayerDetailPage({
 
       {/* 管理者による稼働代行操作 */}
       <div className="mb-8">
-        <AdminSessionControl playerId={id} />
+        <AdminSessionControl
+          playerId={id}
+          promos={assignablePromos.map((promo) => ({ id: promo.id, promotionTitle: promo.promotionTitle }))}
+        />
       </div>
 
       {/* 代行プレイヤーのポイントを管理者が使う */}
@@ -822,6 +883,11 @@ export default function AdminPlayerDetailPage({
       {/* Sessions */}
       <SectionHeader title="稼働セッション" description="開始・終了は店舗の国の現地時刻です" />
       <div className="mb-8">
+        {sessionNotice && (
+          <div className="mb-3 rounded-md bg-[color:var(--tone-info-bg)] px-3 py-2 text-[12px] text-[color:var(--info-ink)]">
+            {sessionNotice}
+          </div>
+        )}
         <DataTable>
           <THead>
             <TR><TH>店舗</TH><TH>ステータス</TH><TH className="hidden sm:table-cell">レート</TH><TH>開始</TH><TH className="hidden sm:table-cell">終了</TH><TH className="text-right">稼働(分)</TH><TH className="text-right">操作</TH></TR>
@@ -830,12 +896,16 @@ export default function AdminPlayerDetailPage({
             {sessions.length === 0 && <EmptyRow colSpan={7} />}
             {sessions.map((s) => (
               <TR key={s.id}>
-                <TD>{s.roomName}</TD>
+                <TD>
+                  {s.roomName}
+                  <div className="text-[10px] text-[color:var(--ink-4)]">{s.promoTitle || "特典未指定"}</div>
+                </TD>
                 <TD>
                   {s.status === "active" && <StatusTag tone="info">稼働中</StatusTag>}
                   {s.status === "on_break" && <StatusTag tone="warning">休憩中</StatusTag>}
                   {s.status === "completed" && <StatusTag tone="success">完了</StatusTag>}
                   {s.status === "force_closed" && <StatusTag tone="danger">強制終了</StatusTag>}
+                  {s.status === "voided" && <StatusTag tone="neutral">取消</StatusTag>}
                   {s.endRequestAt && (
                     <div className="mt-1 text-[10px] font-bold text-[#D97706]">
                       時刻修正依頼: {formatStoreDateTimeYmd(s.endRequestAt, s.roomTimezone)}
@@ -847,11 +917,30 @@ export default function AdminPlayerDetailPage({
                 <TD className="hidden sm:table-cell">{formatStoreDateTimeYmd(s.endedAt, s.roomTimezone)}</TD>
                 <TD className="text-right tabular-nums">{s.totalPlayMinutes ?? "-"}</TD>
                 <TD className="text-right">
-                  {(!["active", "on_break"].includes(s.status) || s.endRequestAt) && (
-                    <Button size="sm" onClick={() => openLogEdit(s)}>
-                      編集
-                    </Button>
-                  )}
+                  <div className="flex flex-wrap justify-end gap-1">
+                    {s.status !== "voided" && (!["active", "on_break"].includes(s.status) || s.endRequestAt) && (
+                      <Button size="sm" onClick={() => openLogEdit(s)}>
+                        編集
+                      </Button>
+                    )}
+                    {s.status !== "voided" && (
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => {
+                          setAssignTarget(s);
+                          setAssignApplicationId(s.promoApplicationId ?? assignablePromos[0]?.id ?? "");
+                        }}
+                      >
+                        特典を指定
+                      </Button>
+                    )}
+                    {s.status !== "voided" && (
+                      <Button size="sm" variant="danger" onClick={() => { setVoidTarget(s); setVoidReason(""); }}>
+                        取り消し
+                      </Button>
+                    )}
+                  </div>
                 </TD>
               </TR>
             ))}
@@ -1040,6 +1129,55 @@ export default function AdminPlayerDetailPage({
         onConfirm={(reason) => rejectPromoTarget && handleRejectPromo(rejectPromoTarget, reason)}
         isPending={isPending}
       />
+
+      <Modal
+        open={voidTarget !== null}
+        onClose={() => setVoidTarget(null)}
+        title="稼働を取り消しますか？"
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setVoidTarget(null)}>キャンセル</Button>
+            <Button variant="danger" disabled={isPending || !voidReason.trim()} onClick={handleVoidSession}>
+              {isPending ? "処理中..." : "取り消す"}
+            </Button>
+          </>
+        }
+      >
+        <p className="mb-3 text-[12px] text-[color:var(--ink-3)]">
+          この稼働は特典レポートと今後のポイント計算から外れます。保留中の付与は却下します。承認済み・適用済みの付与は残ります。行自体は削除しません。
+        </p>
+        <FormRow>
+          <FieldLabel required>取り消し理由</FieldLabel>
+          <Textarea value={voidReason} onChange={(event) => setVoidReason(event.target.value)} maxLength={500} />
+        </FormRow>
+      </Modal>
+
+      <Modal
+        open={assignTarget !== null}
+        onClose={() => setAssignTarget(null)}
+        title="この稼働を1つの特典だけに計上"
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setAssignTarget(null)}>キャンセル</Button>
+            <Button disabled={isPending || !assignApplicationId} onClick={handleAssignPromo}>
+              {isPending ? "処理中..." : "この特典だけにする"}
+            </Button>
+          </>
+        }
+      >
+        <p className="mb-3 text-[12px] text-[color:var(--ink-3)]">
+          特典を指定していなかった稼働は、期間が重なる特典すべてのレポートに出ます。ここで1つに固定すると、他の特典レポートからは外れます。他特典向けの保留付与は却下し、確定済みの付与は残します。
+        </p>
+        <FormRow>
+          <FieldLabel required>特典</FieldLabel>
+          <Select value={assignApplicationId} onChange={(event) => setAssignApplicationId(event.target.value)}>
+            <option value="">選択してください</option>
+            {assignablePromos.map((promo) => (
+              <option key={promo.id} value={promo.id}>{promo.promotionTitle}</option>
+            ))}
+          </Select>
+        </FormRow>
+      </Modal>
 
       {/* ─── セッションログ編集モーダル ────────────────────────────────── */}
       <Modal

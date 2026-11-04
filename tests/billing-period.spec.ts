@@ -40,7 +40,7 @@ test("@smoke 請求期間の逆転・未入力と取得障害を表示し、閏�
   await dates.nth(0).fill("")
   await expect(page.getByRole("alert").filter({ hasText: "開始日と終了日を入力してください" })).toBeVisible()
   await dates.nth(0).fill("2024-02-29")
-  await expect(page.getByText("集計範囲: 2024/02/29 〜 2024/02/29", { exact: true })).toBeVisible()
+  await expect(page.getByText("集計範囲: 2024/02/29 〜 2024/02/29（店舗の現地時刻）", { exact: true })).toBeVisible()
   const playerRow = page.getByRole("row").filter({ hasText: playerName })
   await expect(playerRow.getByText("300 PHP", { exact: true })).toBeVisible()
   await expect(invalid).toHaveCount(0)

@@ -49,6 +49,24 @@ test("キャンペーン期間に全くかからない稼働は対象にしな�
   expect(eligible).toEqual([])
 })
 
+test("特典を指定した稼働は、その申込だけを付与対象として読む", async () => {
+  const tx = txWith([application, { ...application, id: "app-2", promotion: { ...application.promotion, id: "promo-2", title: "別特典" } }])
+
+  await eligibleSessionPromotions(tx as never, "kenya", { ...overnight, promoApplicationId: "app-1" })
+
+  expect(tx.promoApplication.findMany).toHaveBeenCalledWith(expect.objectContaining({
+    where: expect.objectContaining({ id: "app-1" }),
+  }))
+})
+
+test("特典未指定の既存稼働は、重なる申込をすべて読む", async () => {
+  const tx = txWith([])
+
+  await eligibleSessionPromotions(tx as never, "kenya", overnight)
+
+  expect(tx.promoApplication.findMany.mock.calls[0][0].where).not.toHaveProperty("id")
+})
+
 test("終了時刻が無い（稼働中・バイイン判定）ときは開始日だけで判定する（従来どおり）", async () => {
   const tx = txWith([])
 

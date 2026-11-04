@@ -5,6 +5,7 @@ import { db } from "@/lib/db"
 import { requireAdmin, requireShopStaff } from "@/lib/auth/require-role"
 import { revalidatePath } from "next/cache"
 import { z } from "zod"
+import { sessionCountsTowardApplication } from "@/lib/sessions/selected-promo"
 import { Prisma } from "@/generated/prisma/client"
 import type { ActionResult } from "./types"
 import { FALLBACK_SECTION_KEY } from "@/lib/content-sections"
@@ -868,7 +869,7 @@ async function buildPromoReport(
 
   const applicationsByPlayer = new Map<
     string,
-    Array<{ visitStartDate: string; visitEndDate: string }>
+    Array<{ id: string; visitStartDate: string; visitEndDate: string }>
   >()
   for (const application of promo.promoApplications) {
     const rows = applicationsByPlayer.get(application.playerId) ?? []
@@ -919,7 +920,8 @@ async function buildPromoReport(
       _count: { select: { buyins: { where: { status: "approved" } } } },
       ledger: {
         where: {
-          ...(ruleIds.length ? { relatedRuleId: { in: ruleIds } } : {}),
+          // ルールが無い特典に、他特典の付与行（別の特典名のメモ）を載せない。
+          relatedRuleId: { in: ruleIds.length > 0 ? ruleIds : ["__no_promo_rule__"] },
           entryType: { in: ["grant", "grant_bonus", "point2_activate"] },
           status: { in: ["applied", "pending"] },
         },
@@ -934,7 +936,9 @@ async function buildPromoReport(
   const sessions = candidateSessions.filter((session) => {
     const days = sessionLocalDays(session.startedAt, session.endedAt, session.room?.country?.timezone)
     return applicationsByPlayer.get(session.playerId)?.some(
-      (application) => visitOverlapsSession(application, days),
+      (application) =>
+        sessionCountsTowardApplication(session.promoApplicationId, application.id) &&
+        visitOverlapsSession(application, days),
     )
   })
 

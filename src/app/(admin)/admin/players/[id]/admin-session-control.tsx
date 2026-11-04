@@ -30,7 +30,13 @@ type SeatInfo = { seatNo: number; status: "active" | "on_break" | "empty"; playe
  * 稼働アクション（開始/中断/再開/終了）は既存のサーバーアクションを playerId 指定で流用する。
  * 管理者は promo 承認ゲートの対象外のため、任意のアクティブ店舗で開始できる。
  */
-export function AdminSessionControl({ playerId }: { playerId: string }) {
+export function AdminSessionControl({
+  playerId,
+  promos = [],
+}: {
+  playerId: string;
+  promos?: { id: string; promotionTitle: string }[];
+}) {
   const [active, setActive] = useState<ActiveSession>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -45,6 +51,7 @@ export function AdminSessionControl({ playerId }: { playerId: string }) {
   const [seatNo, setSeatNo] = useState<number | null>(null);
   // 選択中ルームの占有席（他プレイヤーが着席中の席を座席図に表示する）
   const [occupied, setOccupied] = useState<{ tableId: string; seatNo: number; status: "active" | "on_break"; playerName: string }[]>([]);
+  const [promoApplicationId, setPromoApplicationId] = useState("");
 
   const loadActive = useCallback(() => {
     setLoading(true);
@@ -130,6 +137,10 @@ export function AdminSessionControl({ playerId }: { playerId: string }) {
       setMessage("店舗・テーブル・席を選択してください");
       return;
     }
+    if (promos.length > 0 && !promoApplicationId) {
+      setMessage("計上する特典を選択してください");
+      return;
+    }
     runAction(
       () =>
         startSession({
@@ -138,6 +149,7 @@ export function AdminSessionControl({ playerId }: { playerId: string }) {
           seatNo,
           startedAt: new Date().toISOString(),
           playerId,
+          ...(promoApplicationId ? { promoApplicationId } : {}),
         }),
       "稼働を開始しました",
     );
@@ -225,6 +237,17 @@ export function AdminSessionControl({ playerId }: { playerId: string }) {
           <p className="text-[12px] text-[color:var(--ink-4)]">
             現在アクティブな稼働はありません。店舗とテーブル・席を選んで稼働を開始できます。
           </p>
+          {promos.length > 0 && (
+            <FormRow>
+              <FieldLabel required>特典</FieldLabel>
+              <Select data-testid="admin-session-promo" value={promoApplicationId} onChange={(event) => setPromoApplicationId(event.target.value)}>
+                <option value="">選択してください</option>
+                {promos.map((promo) => (
+                  <option key={promo.id} value={promo.id}>{promo.promotionTitle}</option>
+                ))}
+              </Select>
+            </FormRow>
+          )}
           <FormRow>
             <FieldLabel required>店舗</FieldLabel>
             <Select data-testid="admin-session-room" value={roomId} onChange={(e) => setRoomId(e.target.value)}>

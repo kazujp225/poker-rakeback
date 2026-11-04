@@ -311,6 +311,7 @@ describe("startSession backdate guards", () => {
     expect(txMock.session.findFirst).toHaveBeenCalledWith({
       where: {
         playerId: "player-1",
+        status: { not: "voided" },
         endedAt: { gt: serverNow },
       },
       select: { id: true },
@@ -397,6 +398,7 @@ describe("startSession player backdate (startedMinutesAgo)", () => {
       where: {
         roomId: "room-1",
         playerId: { not: "player-1" },
+        status: { not: "voided" },
         OR: [{ endedAt: null }, { endedAt: { gt: minutesBefore(20) } }],
         events: { some: { tableId: "table-1" } },
       },
@@ -436,7 +438,7 @@ describe("startSession player backdate (startedMinutesAgo)", () => {
     await startSession({ ...baseInput, startedMinutesAgo: 30 })
 
     expect(txMock.session.findFirst).toHaveBeenCalledWith({
-      where: { playerId: "player-1", endedAt: { gt: minutesBefore(30) } },
+      where: { playerId: "player-1", status: { not: "voided" }, endedAt: { gt: minutesBefore(30) } },
       select: { id: true },
     })
   })
@@ -532,5 +534,27 @@ describe("startSession の1回目のバイイン", () => {
     await startSession(baseInput)
     expect(txMock.session.create).toHaveBeenCalled()
     expect(txMock.sessionBuyin.create).not.toHaveBeenCalled()
+  })
+})
+
+describe("startSession 特典の保存", () => {
+  test("選んだ特典申込を稼働に保存する", async () => {
+    await startSession({ ...baseInput, promoApplicationId: "app-1" })
+
+    expect(txMock.session.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ promoApplicationId: "app-1" }),
+      }),
+    )
+  })
+
+  test("特典を選ばない開始は未指定のまま残す", async () => {
+    await startSession(baseInput)
+
+    expect(txMock.session.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ promoApplicationId: null }),
+      }),
+    )
   })
 })
