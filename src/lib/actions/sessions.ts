@@ -33,6 +33,8 @@ import { PLAYER_BACKDATE_LIMIT_MINUTES, sessionUsedSeatSince } from "@/lib/sessi
 
 import { achievementIdempotencyKey, ledgerMarker, appendLedgerAuditNote, parseAchievementProvenanceHeader, eligibleSessionPromotions, applySessionPoints } from "@/lib/sessions/settlement"
 import { sessionLocalDays, visitOverlapsSession } from "@/lib/promo/visit-overlap"
+import { sessionVisibleOnApplication } from "@/lib/sessions/selected-promo"
+import { classifySessionGrant, planPromoRowRemoval } from "@/lib/sessions/promo-row-removal"
 import { SCHEDULED_END_EVENT, scheduledEnd, boundedEndTime, validateScheduledEnd } from "@/lib/sessions/scheduled-end"
 
 import { finishDueSession } from "@/lib/sessions/auto-end"
@@ -2706,8 +2708,6 @@ export async function voidSession(
         data: {
           status: "voided",
           endedAt: session.endedAt ?? now,
-          currentTableId: null,
-          currentSeatNo: null,
           endedByActorType: "admin",
           endedByActorId: user.id,
         },
@@ -2750,9 +2750,284 @@ export async function voidSession(
   }
 }
 
+async function reverseAppliedGrants(
+  tx: Prisma.TransactionClient,
+  entries: Array<{ id: string; playerId: string; pointsDelta: number }>,
+  sessionId: string,
+  user: SessionActor,
+  now: Date,
+  kind: "promo-row" | "session-void",
+) {
+  if (entries.length === 0) return
+  let balance = await calculatePlayerBalance(tx, entries[0].playerId, now)
+  for (const entry of entries) {
+    balance -= entry.pointsDelta
+    assertPointBalanceRange(balance)
+    const idempotencyKey = `sys:${kind}:${sessionId}:${entry.id}`
+    await tx.pointLedgerEntry.createMany({
+      data: [{
+        playerId: entry.playerId,
+        entryType: "adjust",
+        pointsDelta: -entry.pointsDelta,
+        balanceAfter: balance,
+        relatedSessionId: sessionId,
+        idempotencyKey,
+        status: "applied",
+        approvedByActorType: user.role,
+        approvedByActorId: user.id,
+        approvedAt: now,
+        createdByActorType: user.role,
+        createdByActorId: user.id,
+        effectiveAt: now,
+        note: [
+          ledgerMarker(kind, sessionId),
+          ledgerMarker("original-entry", entry.id),
+          ledgerMarker("actor", `${user.role}:${user.id}`),
+          ledgerMarker("balance-after", String(balance)),
+        ].join(" "),
+      }],
+      skipDuplicates: true,
+    })
+  }
+}
+
+const promoRowSchema = z.object({
+  sessionId: z.string().trim().min(1).max(191),
+  promotionId: z.string().trim().min(1).max(191),
+})
+
+type PromoRowPlan = {
+  promotionId: string
+  promoTitle: string
+  willVoid: boolean
+  pendingPoints: number
+  confirmedPoints: number
+  unlinkedKeptPoints: number
+  rejectIds: string[]
+  reverseIds: string[]
+  matchingApplicationIds: string[]
+}
+
+async function loadPromoRowPlan(
+  tx: Prisma.TransactionClient,
+  sessionId: string,
+  promotionId: string,
+): Promise<{ playerId: string; roomId: string; status: string; plan: PromoRowPlan; grants: Array<{ id: string; playerId: string; pointsDelta: number; status: string; note: string | null; entryType: string }> }> {
+  const session = await tx.session.findUnique({
+    where: { id: sessionId },
+    include: { room: { select: { country: { select: { timezone: true } } } } },
+  })
+  if (!session) throw new AppError("セッションが見つかりません")
+  if (session.status === "voided") throw new AppError("取り消した稼働です")
+  const [applications, exclusions, grants] = await Promise.all([
+    tx.promoApplication.findMany({
+      where: {
+        playerId: session.playerId,
+        adminStatus: { in: PROMO_APPLICATION_APPROVED_STATUSES },
+        promotionId: { not: null },
+      },
+      include: { promotion: { select: { id: true, title: true, targetAllRooms: true, targetRoomIds: true } } },
+    }),
+    tx.sessionPromoExclusion.findMany({ where: { sessionId }, select: { promoApplicationId: true } }),
+    tx.pointLedgerEntry.findMany({
+      where: {
+        relatedSessionId: sessionId,
+        entryType: { in: ["grant", "grant_bonus", "point2_activate"] },
+        status: { in: ["pending", "approved", "applied"] },
+      },
+      select: { id: true, playerId: true, pointsDelta: true, status: true, note: true, entryType: true, relatedRuleId: true },
+    }),
+  ])
+  const ruleIds = grants.flatMap((entry) => entry.relatedRuleId ? [entry.relatedRuleId] : [])
+  const rules = ruleIds.length
+    ? await tx.pointRule.findMany({
+      where: { id: { in: ruleIds } },
+      select: { id: true, campaign: { select: { promotionId: true } } },
+    })
+    : []
+  const promotionIdByRule = new Map(rules.map((rule) => [rule.id, rule.campaign.promotionId]))
+  const excluded = new Set(exclusions.map((row) => row.promoApplicationId))
+  const days = sessionLocalDays(session.startedAt, session.endedAt, session.room.country?.timezone)
+  const visible = applications.filter((application) => {
+    const promotion = application.promotion
+    if (!promotion) return false
+    const inRoom = promotion.targetAllRooms || promotion.targetRoomIds.includes(session.roomId)
+    return inRoom
+      && visitOverlapsSession(application, days)
+      && sessionVisibleOnApplication(session.promoApplicationId, application.id, excluded)
+  })
+  const matching = visible.filter((application) => application.promotionId === promotionId)
+  if (matching.length === 0) throw new AppError("この稼働はこの特典の対象ではありません")
+  const targetApplicationIds = new Set(matching.map((application) => application.id))
+  const classified = grants.map((entry) => ({
+    id: entry.id,
+    status: entry.status,
+    pointsDelta: entry.pointsDelta,
+    link: classifySessionGrant({
+      note: entry.note,
+      relatedRuleId: entry.relatedRuleId,
+      rulePromotionId: entry.relatedRuleId ? promotionIdByRule.get(entry.relatedRuleId) : null,
+      targetPromotionId: promotionId,
+      targetApplicationIds,
+      applicationIdFromNote: parseAchievementProvenanceHeader(entry.note)?.applicationId ?? null,
+    }),
+  }))
+  const decision = planPromoRowRemoval({
+    pinnedApplicationId: session.promoApplicationId,
+    matchingApplicationIds: matching.map((application) => application.id),
+    remainingApplicationIds: visible.filter((application) => application.promotionId !== promotionId).map((application) => application.id),
+    grants: classified,
+  })
+  return {
+    playerId: session.playerId,
+    roomId: session.roomId,
+    status: session.status,
+    grants,
+    plan: {
+      promotionId,
+      promoTitle: matching[0].promotion?.title ?? "特典",
+      willVoid: decision.voidSession,
+      pendingPoints: decision.pendingPoints,
+      confirmedPoints: decision.confirmedPoints,
+      unlinkedKeptPoints: decision.unlinkedKeptPoints,
+      rejectIds: decision.rejectIds,
+      reverseIds: decision.reverseIds,
+      matchingApplicationIds: matching.map((application) => application.id),
+    },
+  }
+}
+
+export async function previewRemoveSessionFromPromo(
+  input: z.infer<typeof promoRowSchema>,
+): Promise<ActionResult<Omit<PromoRowPlan, "rejectIds" | "reverseIds" | "matchingApplicationIds">>> {
+  const user = await requireAuth()
+  if (user.role !== "admin") return { success: false, error: "稼働の特典行を削除できるのは管理者のみです" }
+  const parsed = promoRowSchema.safeParse(input)
+  if (!parsed.success) return { success: false, error: "入力内容を確認してください" }
+  try {
+    const loaded = await db.$transaction((tx) => loadPromoRowPlan(tx, parsed.data.sessionId, parsed.data.promotionId))
+    const { rejectIds: _rejectIds, reverseIds: _reverseIds, matchingApplicationIds: _matching, ...plan } = loaded.plan
+    return { success: true, data: plan }
+  } catch (e) {
+    return { success: false, error: userFacingMessage(e, "削除内容を確認できませんでした") }
+  }
+}
+
+export async function listSessionPromoRows(sessionId: string): Promise<ActionResult<Array<Omit<PromoRowPlan, "rejectIds" | "reverseIds" | "matchingApplicationIds">>>> {
+  const user = await requireAuth()
+  if (user.role !== "admin") return { success: false, error: "稼働の特典行を削除できるのは管理者のみです" }
+  if (!sessionId.trim()) return { success: false, error: "入力内容を確認してください" }
+  try {
+    const rows = await db.$transaction(async (tx) => {
+      const session = await tx.session.findUnique({ where: { id: sessionId }, select: { playerId: true } })
+      if (!session) throw new AppError("セッションが見つかりません")
+      const applications = await tx.promoApplication.findMany({
+        where: { playerId: session.playerId, promotionId: { not: null } },
+        select: { promotionId: true },
+        distinct: ["promotionId"],
+      })
+      const listed = []
+      for (const application of applications) {
+        if (!application.promotionId) continue
+        try {
+          const loaded = await loadPromoRowPlan(tx, sessionId, application.promotionId)
+          const { rejectIds: _a, reverseIds: _b, matchingApplicationIds: _c, ...plan } = loaded.plan
+          listed.push(plan)
+        } catch (error) {
+          if (!(error instanceof AppError) || error.message !== "この稼働はこの特典の対象ではありません") throw error
+        }
+      }
+      return listed
+    })
+    return { success: true, data: rows }
+  } catch (e) {
+    return { success: false, error: userFacingMessage(e, "特典の行を確認できませんでした") }
+  }
+}
+
+/** レポートの1行（この稼働×この特典）だけを外す。最後の特典、または固定済みの特典なら稼働全体を取り消す。 */
+export async function removeSessionFromPromo(
+  input: z.infer<typeof promoRowSchema>,
+): Promise<ActionResult<{ voided: boolean; reversedPoints: number; rejectedPending: number }>> {
+  const user = await requireAuth()
+  if (user.role !== "admin") return { success: false, error: "稼働の特典行を削除できるのは管理者のみです" }
+  const parsed = promoRowSchema.safeParse(input)
+  if (!parsed.success) return { success: false, error: "入力内容を確認してください" }
+  try {
+    const result = await db.$transaction(async (tx) => {
+      const snapshot = await tx.session.findUnique({ where: { id: parsed.data.sessionId }, select: { playerId: true } })
+      if (!snapshot) throw new AppError("セッションが見つかりません")
+      await lockPlayerBalance(tx, snapshot.playerId)
+      await tx.$queryRaw`SELECT "id" FROM "sessions" WHERE "id" = ${parsed.data.sessionId} FOR UPDATE`
+      const loaded = await loadPromoRowPlan(tx, parsed.data.sessionId, parsed.data.promotionId)
+      const now = new Date()
+      const byId = new Map(loaded.grants.map((entry) => [entry.id, entry]))
+      if (loaded.plan.willVoid) {
+        const closed = await tx.session.updateMany({
+          where: { id: parsed.data.sessionId, status: { not: "voided" } },
+          data: { status: "voided", endedByActorType: "admin", endedByActorId: user.id },
+        })
+        if (closed.count !== 1) throw new AppError("稼働の状態が変わったため、削除できませんでした")
+        const current = await tx.session.findUnique({ where: { id: parsed.data.sessionId }, select: { endedAt: true } })
+        if (!current?.endedAt) {
+          await tx.session.update({ where: { id: parsed.data.sessionId }, data: { endedAt: now } })
+        }
+      } else {
+        await tx.sessionPromoExclusion.createMany({
+          data: loaded.plan.matchingApplicationIds.map((promoApplicationId) => ({
+            sessionId: parsed.data.sessionId,
+            promoApplicationId,
+            excludedByAdminId: user.id,
+          })),
+          skipDuplicates: true,
+        })
+      }
+      await tx.sessionEvent.create({
+        data: {
+          sessionId: parsed.data.sessionId,
+          eventType: loaded.plan.willVoid ? "void" : "promo_exclude",
+          occurredAt: now,
+          performedByActorType: "admin",
+          performedByActorId: user.id,
+          note: loaded.plan.willVoid
+            ? `最後の特典「${loaded.plan.promoTitle}」を削除したため稼働を取り消しました`
+            : `特典「${loaded.plan.promoTitle}」の行を削除`,
+        },
+      })
+      const rejectedPending = await rejectPendingEntries(
+        tx,
+        loaded.plan.rejectIds.flatMap((id) => {
+          const entry = byId.get(id)
+          return entry ? [{ id: entry.id, note: entry.note, entryType: entry.entryType }] : []
+        }),
+        `${ledgerMarker(loaded.plan.willVoid ? "session-void" : "promo-row", parsed.data.sessionId)} ${ledgerMarker("actor", `admin:${user.id}`)}`,
+        user,
+        now,
+      )
+      await reverseAppliedGrants(
+        tx,
+        loaded.plan.reverseIds.flatMap((id) => {
+          const entry = byId.get(id)
+          return entry ? [entry] : []
+        }),
+        parsed.data.sessionId,
+        user,
+        now,
+        loaded.plan.willVoid ? "session-void" : "promo-row",
+      )
+      return { voided: loaded.plan.willVoid, reversedPoints: loaded.plan.confirmedPoints, rejectedPending }
+    })
+    return { success: true, data: result }
+  } catch (e) {
+    console.error("[sessions.removeSessionFromPromo]", e)
+    return { success: false, error: userFacingMessage(e, "特典の行を削除できませんでした") }
+  }
+}
+
 const assignSessionPromoSchema = z.object({
   sessionId: z.string().trim().min(1).max(191),
   promoApplicationId: z.string().trim().min(1).max(191),
+  reverseOtherConfirmed: z.boolean().optional(),
 })
 
 /**
@@ -2825,7 +3100,7 @@ export async function assignSessionPromo(
           entryType: { in: ["grant", "grant_bonus"] },
           status: { in: ["pending", "approved", "applied"] },
         },
-        select: { id: true, note: true, entryType: true, status: true, relatedRuleId: true },
+        select: { id: true, playerId: true, pointsDelta: true, note: true, entryType: true, status: true, relatedRuleId: true },
       })
       const ruleIds = linked.flatMap((entry) => entry.relatedRuleId ? [entry.relatedRuleId] : [])
       const rules = ruleIds.length
@@ -2842,7 +3117,11 @@ export async function assignSessionPromo(
         const promotionId = promotionIdByRule.get(entry.relatedRuleId)
         return Boolean(promotionId && promotionId !== application.promotionId)
       })
-      const keptConfirmed = otherPromo.filter((entry) => entry.status === "approved" || entry.status === "applied").length
+      const confirmedOther = otherPromo.filter((entry) => entry.status === "approved" || entry.status === "applied")
+      const keptConfirmed = parsed.data.reverseOtherConfirmed ? 0 : confirmedOther.length
+      if (parsed.data.reverseOtherConfirmed) {
+        await reverseAppliedGrants(tx, confirmedOther, sessionId, user, now, "promo-row")
+      }
       const rejectedPending = await rejectPendingEntries(
         tx,
         otherPromo.filter((entry) => entry.status === "pending"),

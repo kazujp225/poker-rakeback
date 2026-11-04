@@ -50,6 +50,7 @@ export async function GET(req: NextRequest) {
         where: { playerId: id },
         include: {
           room: { select: { name: true, country: { select: { timezone: true } } } },
+          currentTable: { select: { name: true } },
           promoApplication: { select: { promotion: { select: { title: true } } } },
           events: {
             where: { eventType: "end_request" },
@@ -169,6 +170,8 @@ export async function GET(req: NextRequest) {
         endedAt: serialize(s.endedAt),
         totalPlayMinutes: s.totalPlayMinutes,
         totalBreakMinutes: s.totalBreakMinutes,
+        tableName: s.currentTable?.name ?? null,
+        seatNo: s.currentSeatNo,
         promoApplicationId: s.promoApplicationId,
         promoTitle: s.promoApplication?.promotion?.title ?? null,
         endRequestAt: s.events[0]?.occurredAt?.toISOString() ?? null,

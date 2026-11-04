@@ -20,7 +20,7 @@ import type { RegistrationStage } from "@/lib/mock-store/types";
 import { approvePromoApplication, rejectPromoApplication } from "@/lib/actions/promo-applications";
 import { PromoApplicationDocuments } from "@/components/promo/application-documents";
 import { grantPointsToPlayer } from "@/lib/actions/grant-points";
-import { assignSessionPromo, updateSessionLog, voidSession } from "@/lib/actions/sessions";
+import { assignSessionPromo, listSessionPromoRows, previewRemoveSessionFromPromo, removeSessionFromPromo, updateSessionLog, voidSession } from "@/lib/actions/sessions";
 import { AdminSessionControl } from "./admin-session-control";
 import { AdminPointUse } from "./admin-point-use";
 import { registerPlayerCard } from "@/lib/actions/player-cards";
@@ -87,6 +87,8 @@ type SessionRow = {
   totalBreakMinutes: number | null;
   promoApplicationId?: string | null;
   promoTitle?: string | null;
+  tableName?: string | null;
+  seatNo?: number | null;
   endRequestAt: string | null;
 };
 
@@ -233,7 +235,11 @@ export default function AdminPlayerDetailPage({
   const [voidReason, setVoidReason] = useState("");
   const [assignTarget, setAssignTarget] = useState<SessionRow | null>(null);
   const [assignApplicationId, setAssignApplicationId] = useState("");
+  const [reverseOtherConfirmed, setReverseOtherConfirmed] = useState(false);
   const [sessionNotice, setSessionNotice] = useState<string | null>(null);
+  const [promoRows, setPromoRows] = useState<Array<{ promotionId: string; promoTitle: string; willVoid: boolean; pendingPoints: number; confirmedPoints: number; unlinkedKeptPoints: number }>>([]);
+  const [promoRowSession, setPromoRowSession] = useState<SessionRow | null>(null);
+  const [promoRowTarget, setPromoRowTarget] = useState<(typeof promoRows)[number] | null>(null);
 
   const openLogEdit = (s: SessionRow) => {
     setEditingSession(s);
@@ -386,6 +392,7 @@ export default function AdminPlayerDetailPage({
       const res = await assignSessionPromo({
         sessionId: target.id,
         promoApplicationId: assignApplicationId,
+        reverseOtherConfirmed,
       });
       if (!res.success) {
         alert(res.error || "特典の指定に失敗しました");
@@ -890,10 +897,10 @@ export default function AdminPlayerDetailPage({
         )}
         <DataTable>
           <THead>
-            <TR><TH>店舗</TH><TH>ステータス</TH><TH className="hidden sm:table-cell">レート</TH><TH>開始</TH><TH className="hidden sm:table-cell">終了</TH><TH className="text-right">稼働(分)</TH><TH className="text-right">操作</TH></TR>
+            <TR><TH>店舗</TH><TH>ステータス</TH><TH className="hidden sm:table-cell">レート</TH><TH>テーブル</TH><TH className="text-right">席</TH><TH>開始</TH><TH className="hidden sm:table-cell">終了</TH><TH className="text-right">稼働(分)</TH><TH className="text-right">操作</TH></TR>
           </THead>
           <TBody>
-            {sessions.length === 0 && <EmptyRow colSpan={7} />}
+            {sessions.length === 0 && <EmptyRow colSpan={9} />}
             {sessions.map((s) => (
               <TR key={s.id}>
                 <TD>
@@ -913,6 +920,8 @@ export default function AdminPlayerDetailPage({
                   )}
                 </TD>
                 <TD className="hidden sm:table-cell">{s.currentRateLabel ?? "-"}</TD>
+                <TD>{s.tableName || "-"}</TD>
+                <TD className="text-right tabular-nums">{s.seatNo ?? "-"}</TD>
                 <TD>{formatStoreDateTimeYmd(s.startedAt, s.roomTimezone)}</TD>
                 <TD className="hidden sm:table-cell">{formatStoreDateTimeYmd(s.endedAt, s.roomTimezone)}</TD>
                 <TD className="text-right tabular-nums">{s.totalPlayMinutes ?? "-"}</TD>
@@ -938,6 +947,22 @@ export default function AdminPlayerDetailPage({
                     {s.status !== "voided" && (
                       <Button size="sm" variant="danger" onClick={() => { setVoidTarget(s); setVoidReason(""); }}>
                         取り消し
+                      </Button>
+                    )}
+                    {s.status !== "voided" && (
+                      <Button size="sm" variant="danger" onClick={() => {
+                        setPromoRowSession(s);
+                        setPromoRows([]);
+                        void listSessionPromoRows(s.id).then((result) => {
+                          if (!result.success) {
+                            alert(result.error);
+                            setPromoRowSession(null);
+                            return;
+                          }
+                          setPromoRows(result.data);
+                        });
+                      }}>
+                        行を削除
                       </Button>
                     )}
                   </div>
@@ -1166,10 +1191,14 @@ export default function AdminPlayerDetailPage({
         }
       >
         <p className="mb-3 text-[12px] text-[color:var(--ink-3)]">
-          特典を指定していなかった稼働は、期間が重なる特典すべてのレポートに出ます。ここで1つに固定すると、他の特典レポートからは外れます。他特典向けの保留付与は却下し、確定済みの付与は残します。
+          特典を指定していなかった稼働は、期間が重なる特典すべてのレポートに出ます。ここで1つに固定すると、他の特典レポートからは外れます。他特典向けの保留付与は却下します。下のチェックを入れると、確定済みのポイントも残高から戻します。
         </p>
         <FormRow>
           <FieldLabel required>特典</FieldLabel>
+          <label className="mb-3 flex items-start gap-2 text-[12px] text-[color:var(--ink-2)]">
+            <input type="checkbox" checked={reverseOtherConfirmed} onChange={(event) => setReverseOtherConfirmed(event.target.checked)} />
+            他の特典で確定済みのポイントも残高から戻す
+          </label>
           <Select value={assignApplicationId} onChange={(event) => setAssignApplicationId(event.target.value)}>
             <option value="">選択してください</option>
             {assignablePromos.map((promo) => (
@@ -1177,6 +1206,59 @@ export default function AdminPlayerDetailPage({
             ))}
           </Select>
         </FormRow>
+      </Modal>
+
+      <Modal
+        open={promoRowSession !== null}
+        onClose={() => { setPromoRowSession(null); setPromoRowTarget(null); }}
+        title="特典の行を削除"
+        footer={
+          promoRowTarget ? (
+            <>
+              <Button variant="ghost" onClick={() => setPromoRowTarget(null)}>戻る</Button>
+              <Button variant="danger" disabled={isPending} onClick={() => {
+                if (!promoRowSession) return;
+                startTransition(async () => {
+                  const result = await removeSessionFromPromo({ sessionId: promoRowSession.id, promotionId: promoRowTarget.promotionId });
+                  if (!result.success) {
+                    alert(result.error);
+                    return;
+                  }
+                  setPromoRowSession(null);
+                  setPromoRowTarget(null);
+                  setSessionNotice(result.data.voided
+                    ? `稼働を取り消しました。確定ポイント ${result.data.reversedPoints.toLocaleString()} pt を戻しました。`
+                    : `この特典の行を削除しました。確定ポイント ${result.data.reversedPoints.toLocaleString()} pt を戻しました。`);
+                  fetchData();
+                });
+              }}>{isPending ? "削除中..." : "削除する"}</Button>
+            </>
+          ) : (
+            <Button variant="ghost" onClick={() => setPromoRowSession(null)}>閉じる</Button>
+          )
+        }
+      >
+        {promoRowTarget ? (
+          <div className="space-y-2 text-[13px] leading-6">
+            <p>「{promoRowTarget.promoTitle}」からこの稼働を外します。{promoRowTarget.willVoid ? "これが最後の特典なので、稼働全体を取り消します。" : "他の特典の行は残します。"}</p>
+            <p>戻す確定ポイント: {promoRowTarget.confirmedPoints.toLocaleString()} pt</p>
+            <p>却下する保留ポイント: {promoRowTarget.pendingPoints.toLocaleString()} pt</p>
+            {!promoRowTarget.willVoid && promoRowTarget.unlinkedKeptPoints > 0 && (
+              <p className="text-[12px] text-[color:var(--ink-3)]">特典が分からない付与 {promoRowTarget.unlinkedKeptPoints.toLocaleString()} pt は残します。</p>
+            )}
+          </div>
+        ) : promoRows.length === 0 ? (
+          <p className="text-[13px]">この稼働が載っている特典はありません。</p>
+        ) : (
+          <div className="space-y-2">
+            {promoRows.map((row) => (
+              <div key={row.promotionId} className="flex items-center justify-between gap-3">
+                <span className="text-[13px]">{row.promoTitle}</span>
+                <Button size="sm" variant="danger" onClick={() => setPromoRowTarget(row)}>削除</Button>
+              </div>
+            ))}
+          </div>
+        )}
       </Modal>
 
       {/* ─── セッションログ編集モーダル ────────────────────────────────── */}

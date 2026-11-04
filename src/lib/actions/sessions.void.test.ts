@@ -68,7 +68,7 @@ test("取り消しは稼働を残し、保留の付与だけ却下する", async
     data: { rejectedPending: 1, keptConfirmed: 1 },
   })
   expect(tx.session.updateMany).toHaveBeenCalledWith(expect.objectContaining({
-    data: expect.objectContaining({ status: "voided", currentTableId: null, currentSeatNo: null }),
+    data: expect.objectContaining({ status: "voided" }),
   }))
   expect(tx.pointLedgerEntry.updateMany).toHaveBeenCalledTimes(1)
   expect(tx.pointLedgerEntry.updateMany).toHaveBeenCalledWith(expect.objectContaining({

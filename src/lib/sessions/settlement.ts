@@ -4,7 +4,7 @@ import { calculatePlayerBalance, lockPlayerBalance } from "@/lib/points/balance"
 import { calculateRatePlaySegments, dropLeadingPlayMinutes, minutesAtRates, reconcileRatePlaySegments, selectRateScopedRule } from "@/lib/points/rate-segments"
 import { getPointRuleTargetRateLabels } from "@/lib/points/rule-rates"
 import { earnedAchievementRewards } from "@/lib/points/campaign-rule-simulator"
-import { sessionCountsTowardApplication } from "@/lib/sessions/selected-promo"
+import { sessionVisibleOnApplication } from "@/lib/sessions/selected-promo"
 import { addDays, addMonths, zonedMidnightUtc, FALLBACK_TIMEZONE } from "@/lib/time/zoned-date"
 import { AppError } from "@/lib/errors"
 import { PROMO_APPLICATION_APPROVED_STATUSES } from "@/lib/promo/application-period"
@@ -178,6 +178,7 @@ export async function eligibleSessionPromotions(
     room: { countryId: string; country?: { timezone: string } | null }
     // 開始時に選んだ特典。未指定（既存稼働）のときは重なる承認済み特典すべて。
     promoApplicationId?: string | null
+    id?: string
   },
 ) {
   // 2. この稼働にかかる、承認済みプロモ申込だけをロードする。
@@ -218,6 +219,9 @@ export async function eligibleSessionPromotions(
     },
     orderBy: [{ createdAt: "asc" }, { id: "asc" }],
   })
+  const excluded = session.id
+    ? (await excludedApplicationIds(tx, [session.id])).get(session.id)
+    : undefined
   return Array.from(
     promoApplications.reduce((byPromotion: Map<string, any>, application: any) => {
       const promotion = application.promotion
@@ -234,6 +238,7 @@ export async function eligibleSessionPromotions(
         campaign?.status === "active" &&
         appliesToRoom &&
         appliesToDate &&
+        sessionVisibleOnApplication(session.promoApplicationId, application.id, excluded) &&
         !byPromotion.has(promotion.id)
       ) {
         byPromotion.set(promotion.id, { application, promotion, campaign })
@@ -241,6 +246,27 @@ export async function eligibleSessionPromotions(
       return byPromotion
     }, new Map<string, any>()).values(),
   )
+}
+
+export async function excludedApplicationIds(
+  client: { sessionPromoExclusion?: { findMany: (args: {
+    where: { sessionId: string | { in: string[] }; promoApplicationId?: string }
+    select: { sessionId: true; promoApplicationId: true }
+  }) => Promise<Array<{ sessionId: string; promoApplicationId: string }>> } },
+  sessionIds: string[],
+) {
+  const bySession = new Map<string, Set<string>>()
+  if (sessionIds.length === 0 || !client.sessionPromoExclusion?.findMany) return bySession
+  const rows = await client.sessionPromoExclusion.findMany({
+    where: { sessionId: sessionIds.length === 1 ? sessionIds[0] : { in: sessionIds } },
+    select: { sessionId: true, promoApplicationId: true },
+  })
+  for (const row of rows) {
+    const ids = bySession.get(row.sessionId) ?? new Set<string>()
+    ids.add(row.promoApplicationId)
+    bySession.set(row.sessionId, ids)
+  }
+  return bySession
 }
 
 export async function applySessionPoints(
@@ -485,6 +511,7 @@ export async function applySessionPoints(
           : { roomId: { in: promotion.targetRoomIds } }),
       },
       select: {
+        id: true,
         roomId: true,
         endedAt: true,
         totalPlayMinutes: true,
@@ -503,11 +530,16 @@ export async function applySessionPoints(
         promoApplicationId: true,
       },
     })
+    const exclusionMap = await excludedApplicationIds(
+      tx,
+      sessionsInApplication.map((row: { id: string }) => row.id),
+    )
     const applicationSessionsWithRateSegments = sessionsInApplication.map(
       (applicationSession: any) => {
         const authoritativeMinutes = applicationSession.totalPlayMinutes ?? 0
         return {
           ...applicationSession,
+          excludedApplicationIds: exclusionMap.get(applicationSession.id),
           authoritativeMinutes,
           rateSegments: reconcileRatePlaySegments(
             calculateRatePlaySegments(
@@ -522,7 +554,11 @@ export async function applySessionPoints(
     const totalApplicationPlayMinutes = applicationSessionsWithRateSegments.reduce(
       (sum: number, applicationSession: any) => {
         // 他の特典を選んだ稼働は、この申込の達成時間に足さない。未指定の既存稼働は足す。
-        if (!sessionCountsTowardApplication(applicationSession.promoApplicationId, application.id)) {
+        if (!sessionVisibleOnApplication(
+          applicationSession.promoApplicationId,
+          application.id,
+          applicationSession.excludedApplicationIds,
+        )) {
           return sum
         }
         const targetRateLabels = getPointRuleTargetRateLabels(rule)

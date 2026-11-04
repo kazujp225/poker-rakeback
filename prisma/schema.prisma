@@ -235,6 +235,7 @@ model Session {
   buyins           SessionBuyin[]
   events           SessionEvent[]
   ledger           PointLedgerEntry[]
+  promoExclusions  SessionPromoExclusion[]
 
   // NOTE: 部分ユニークインデックスはPrismaで直接表現不可。
   // prisma/migrations/20260718090000_enforce_active_session_uniqueness/migration.sql が正本。
@@ -247,6 +248,22 @@ model Session {
   @@index([roomId, startedAt(sort: Desc)])
   @@index([promoApplicationId])
   @@map("sessions")
+}
+
+// 管理者が「この稼働をこの特典のレポートから外す」と決めた記録。誰がいつ外したかを残す。
+model SessionPromoExclusion {
+  id                 String   @id @default(cuid())
+  sessionId          String
+  promoApplicationId String
+  excludedByAdminId  String
+  createdAt          DateTime @default(now())
+
+  session          Session          @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  promoApplication PromoApplication @relation(fields: [promoApplicationId], references: [id], onDelete: Cascade)
+
+  @@unique([sessionId, promoApplicationId])
+  @@index([sessionId])
+  @@map("session_promo_exclusions")
 }
 
 model SessionBuyin {
@@ -474,6 +491,7 @@ model PromoApplication {
   visitExtensionRequests PromoVisitExtensionRequest[]
   periodChanges PromoApplicationPeriodChange[]
   sessions      Session[]
+  promoExclusions SessionPromoExclusion[]
 
   @@index([playerId, adminStatus])
   @@index([playerId, promotionId, adminStatus])

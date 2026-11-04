@@ -21,6 +21,7 @@ export type PlayTimeSession = {
   currentRateLabel?: string | null;
   // 開始時に選んだ特典。未指定の既存稼働は、重なる申込すべてに計上する。
   promoApplicationId?: string | null;
+  excludedApplicationIds?: Iterable<string> | null;
   events: PlayTimeEvent[];
 };
 
@@ -90,7 +91,7 @@ type WeightedInterval = {
 
 import { addDays, dateKey, localParts, zonedMidnightUtc } from "@/lib/time/zoned-date";
 import { sessionLocalDays, visitOverlapsSession } from "@/lib/promo/visit-overlap";
-import { sessionCountsTowardApplication } from "@/lib/sessions/selected-promo";
+import { sessionVisibleOnApplication } from "@/lib/sessions/selected-promo";
 
 function isActiveStatus(status: string) {
   return status === "active" || status === "on_break";
@@ -241,7 +242,7 @@ export function buildPlayerPlayTimeSummary({
         // 全期間の合計は特典の選択で割らない。特典ごとの行だけ、選んだ申込に限る。
         if (
           application.id !== overallApplication.id &&
-          !sessionCountsTowardApplication(session.promoApplicationId, application.id)
+          !sessionVisibleOnApplication(session.promoApplicationId, application.id, session.excludedApplicationIds)
         ) continue;
         const room = roomById.get(session.roomId);
         if (!room || !isRoomEligible(application, room)) continue;

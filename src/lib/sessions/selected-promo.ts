@@ -13,3 +13,17 @@ export function sessionCountsTowardApplication(
   if (!selectedApplicationId) return true
   return selectedApplicationId === applicationId
 }
+
+/** 選択と、管理者が外した申込の両方を見る。除外が無ければ従来の判定だけ。 */
+export function sessionVisibleOnApplication(
+  selectedApplicationId: string | null | undefined,
+  applicationId: string | null | undefined,
+  excludedApplicationIds?: Iterable<string> | null,
+): boolean {
+  if (!sessionCountsTowardApplication(selectedApplicationId, applicationId)) return false
+  if (!applicationId || !excludedApplicationIds) return true
+  for (const excludedId of excludedApplicationIds) {
+    if (excludedId === applicationId) return false
+  }
+  return true
+}

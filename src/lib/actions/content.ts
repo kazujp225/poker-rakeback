@@ -5,7 +5,8 @@ import { db } from "@/lib/db"
 import { requireAdmin, requireShopStaff } from "@/lib/auth/require-role"
 import { revalidatePath } from "next/cache"
 import { z } from "zod"
-import { sessionCountsTowardApplication } from "@/lib/sessions/selected-promo"
+import { sessionVisibleOnApplication } from "@/lib/sessions/selected-promo"
+import { excludedApplicationIds } from "@/lib/sessions/settlement"
 import { Prisma } from "@/generated/prisma/client"
 import type { ActionResult } from "./types"
 import { FALLBACK_SECTION_KEY } from "@/lib/content-sections"
@@ -786,6 +787,9 @@ export type PromoReportRecord = {
   roomName: string
   rateLabel: string
   note: string | null
+  sessionId: string
+  tableName: string | null
+  seatNo: number | null
 }
 
 export type PromoPlayerSummary = {
@@ -913,6 +917,7 @@ async function buildPromoReport(
         },
       },
       room: { select: { name: true, country: { select: { timezone: true } } } },
+      currentTable: { select: { name: true } },
       events: {
         select: { eventType: true, occurredAt: true, rateLabel: true },
         orderBy: [{ occurredAt: "asc" }, { createdAt: "asc" }],
@@ -933,11 +938,12 @@ async function buildPromoReport(
 
   // 申込ごとの訪問期間に少しでもかかるセッションを採用する
   // （店舗ローカルの暦日で、開始日〜終了日が訪問期間と重なるか。ポイント付与エンジンと同じ基準）。
+  const exclusions = await excludedApplicationIds(db, candidateSessions.map((session) => session.id))
   const sessions = candidateSessions.filter((session) => {
     const days = sessionLocalDays(session.startedAt, session.endedAt, session.room?.country?.timezone)
     return applicationsByPlayer.get(session.playerId)?.some(
       (application) =>
-        sessionCountsTowardApplication(session.promoApplicationId, application.id) &&
+        sessionVisibleOnApplication(session.promoApplicationId, application.id, exclusions.get(session.id)) &&
         visitOverlapsSession(application, days),
     )
   })
@@ -982,6 +988,9 @@ async function buildPromoReport(
       roomName: s.room.name,
       rateLabel,
       note,
+      sessionId: s.id,
+      tableName: s.currentTable?.name ?? null,
+      seatNo: s.currentSeatNo ?? null,
     }
   })
 

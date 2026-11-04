@@ -148,6 +148,7 @@ export default function SessionIndexPage() {
               <dl className="mt-4 flex flex-wrap gap-x-6 gap-y-3 text-[13px]">
                 <div><dt className="text-[color:var(--ink-3)]">開始日時</dt><dd className="mt-1 font-bold tabular-nums">{formatStoreDateTime(active.startedAt, active.room?.country?.timezone)}</dd></div>
                 <div><dt className="text-[color:var(--ink-3)]">レート</dt><dd className="mt-1 font-bold">{active.currentRateLabel || "-"}</dd></div>
+                <div><dt className="text-[color:var(--ink-3)]">テーブル</dt><dd className="mt-1 font-bold">{active.currentTable?.name ?? "-"}</dd></div>
                 <div><dt className="text-[color:var(--ink-3)]">{t("seat")}</dt><dd className="mt-1 font-bold">#{active.currentSeatNo}</dd></div>
               </dl>
             </div>
@@ -210,7 +211,7 @@ export default function SessionIndexPage() {
                 )}
               </div>
               <div className="mt-4 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                <div className="min-w-0"><h3 className="text-[18px] font-bold leading-6">{s.room?.name}</h3><p className="mt-2 text-[13px] text-[color:var(--ink-3)]">レート {s.currentRateLabel ?? "-"}</p></div>
+                <div className="min-w-0"><h3 className="text-[18px] font-bold leading-6">{s.room?.name}</h3><p className="mt-2 text-[13px] text-[color:var(--ink-3)]">レート {s.currentRateLabel ?? "-"} / テーブル {s.currentTable?.name ?? "-"} / 席 {s.currentSeatNo ?? "-"}</p></div>
                 <dl className="flex shrink-0 gap-6 rounded-lg bg-[color:var(--surface-2)] px-4 py-3 sm:min-w-[260px]">
                   <div><dt className="text-[11px] text-[color:var(--ink-3)]">稼働時間</dt><dd className="mt-1 text-[20px] font-black tabular-nums">{formatMinutes(s.totalPlayMinutes ?? 0)}</dd></div>
                   <div><dt className="text-[11px] text-[color:var(--ink-3)]">休憩時間</dt><dd className="mt-1 text-[15px] font-bold tabular-nums">{formatMinutes(s.totalBreakMinutes ?? 0)}</dd></div>
