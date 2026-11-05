@@ -175,7 +175,7 @@ export function PromoReportView({
   const displayDate = (record: ReportRecord) => showPromoColumn ? `${record.month.slice(0, 4)}/${record.date}` : record.date;
   const latestRecord = [...filteredRecords].sort((a, b) => b.month.localeCompare(a.month) || b.date.localeCompare(a.date))[0];
   const latestRecordDate = latestRecord ? displayDate(latestRecord) : "";
-  const hoursLabel = showPromoColumn ? "延べ稼働時間" : "プレイ時間";
+  const hoursLabel = "プレイ時間";
   const detailHeaders = ["日付", ...(showPromoColumn ? ["特典"] : []), "名前", "開始時間", "終了時間", "レート", "テーブル", "席", `${hoursLabel}(h)`, "報酬", "店舗・備考", "承認済みバイイン数", ...(onDeleteRow ? ["操作"] : [])];
   const summaryHeaders = ["日付", "名前", `${hoursLabel}(h)`, "合計報酬(pt)"];
   const playerHeaders = ["名前", `${hoursLabel}(h)`, "合計報酬(pt)"];
@@ -414,7 +414,7 @@ export function PromoReportView({
         </div>
       </div>
 
-      {showPromoColumn && <p className="mb-4 text-[12px] text-[color:var(--ink-3)]">延べ稼働時間は、特典ごとの稼働時間の合計です。</p>}
+      {showPromoColumn && <p className="mb-4 text-[12px] text-[color:var(--ink-3)]">1回の稼働は1行で数えます（複数の特典にかかる稼働も重ねて数えません）。</p>}
       {filteredRecords.length === 0 && viewMode !== "standard" && <p role="status" className="mb-4 text-[13px] text-[color:var(--ink-3)]">該当する稼働データはありません</p>}
       {viewMode === "standard" ? (
         /* 通常テーブル表示 */
@@ -497,7 +497,7 @@ export function PromoReportView({
               <THead>
                 <TR>
                   <TH>プレイヤー名</TH>
-                  <TH className="w-20 text-right">{showPromoColumn ? "延べ稼働時間" : "合計時間"}</TH>
+                  <TH className="w-20 text-right">合計時間</TH>
                   <TH className="w-24 text-right">合計報酬(pt)</TH>
                 </TR>
               </THead>
