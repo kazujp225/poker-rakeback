@@ -6,6 +6,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { getShopCombinedPromoReportData, type ShopCombinedPromoReportResponse } from "@/lib/actions/content";
 import { PromoReportView, REWARD_PER_HOUR, type ReportRecord } from "@/components/reports/promo-report-view";
+import { mergeShopReportRecordsBySession } from "@/lib/reports/merge-shop-records";
 
 /** 自店舗の全特典を1つの稼働レポートで表示する。 */
 export default function ShopReportsPage() {
@@ -39,11 +40,11 @@ export default function ShopReportsPage() {
     );
   }
 
-  const records: ReportRecord[] = report.records.map((record) => ({
+  // 付与ポイントは特典ごとの方式で出してから、同じ稼働の行を1行にまとめる（特典名は「／」で並べ、ポイントは合計）。
+  const records: ReportRecord[] = mergeShopReportRecordsBySession(report.records.map((record) => ({
     ...record,
     reward: record.pointGrantType === "per_buyin" ? record.reward : Math.floor(record.playTime) * REWARD_PER_HOUR,
-    note: record.note || undefined,
-  }));
+  }))).map((record) => ({ ...record, note: record.note || undefined }));
 
   return (
     <PromoReportView
@@ -54,7 +55,7 @@ export default function ShopReportsPage() {
       backHref="/shop/more"
       showRoomFilter={false}
       showPromoColumn
-      description={`${report.roomName || "自店舗"}の全特典の稼働をまとめて表示します。特典を指定した稼働はその特典だけに出ます。指定の無い過去の稼働は、期間が重なる特典ごとに出ます。`}
+      description={`${report.roomName || "自店舗"}の全特典の稼働をまとめて表示します。1回の稼働は1行で、複数の特典にかかる過去の稼働は特典名を「／」で並べます。`}
     />
   );
 }
