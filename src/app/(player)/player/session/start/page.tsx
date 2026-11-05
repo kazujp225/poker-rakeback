@@ -238,6 +238,18 @@ export default function SessionStartPage() {
   const endTimeInput = hasValidEndTime && endDate ? `${endDate}T${endHour.padStart(2, "0")}:${endMinute.padStart(2, "0")}` : "";
   const scheduledEndAt = timedCash ? parseStoreEndTime(endTimeInput, roomTimezone) : null;
   const endTimePassed = scheduledEndAt !== null && scheduledEndAt.getTime() <= Date.now();
+  // 入力欄の見本（placeholder）を入力済みと見間違えて開始できないことがあったため、足りない欄を名指しで示す。
+  const endTimeHint = !endHour && !endMinute
+    ? "終了する「時」と「分」を入力してください"
+    : !endHour
+      ? "「時」が未入力です（例：夜9時なら 21）"
+      : !endMinute
+        ? "「分」が未入力です（ちょうどなら 0）"
+        : !/^(?:[01]?\d|2[0-3])$/.test(endHour)
+          ? "「時」は 0〜23 で入力してください"
+          : !/^[0-5]?\d$/.test(endMinute)
+            ? "「分」は 0〜59 で入力してください"
+            : "終了する時・分を確認してください";
   const selectedTableSeats = selectedTable
     ? Array.from({ length: selectedTable.seatCount }, (_, index) => {
         const occupied = occupiedSeats.find(
@@ -725,7 +737,7 @@ export default function SessionStartPage() {
                 時（0〜23）
                 <input id="session-end-hour" type="text" inputMode="numeric" autoComplete="off" maxLength={2} required
                   className={inputCls + " mt-1 text-center text-[28px] font-bold tabular-nums"}
-                  placeholder="21" value={endHour} onChange={event => setEndHour(event.target.value.replace(/[^0-9]/g, ""))}
+                  placeholder="--" value={endHour} onChange={event => setEndHour(event.target.value.replace(/[^0-9]/g, ""))}
                   disabled={isSubmitting || startCheckRequired} aria-describedby="session-end-help" />
               </label>
               <span className="pb-3 text-[28px] font-bold" aria-hidden="true">:</span>
@@ -733,7 +745,7 @@ export default function SessionStartPage() {
                 分（0〜59）
                 <input id="session-end-minute" type="text" inputMode="numeric" autoComplete="off" maxLength={2} required
                   className={inputCls + " mt-1 text-center text-[28px] font-bold tabular-nums"}
-                  placeholder="00" value={endMinute} onChange={event => setEndMinute(event.target.value.replace(/[^0-9]/g, ""))}
+                  placeholder="--" value={endMinute} onChange={event => setEndMinute(event.target.value.replace(/[^0-9]/g, ""))}
                   disabled={isSubmitting || startCheckRequired} aria-describedby="session-end-help" />
               </label>
             </div>
@@ -741,7 +753,7 @@ export default function SessionStartPage() {
               {scheduledEndAt ? <>
                 <p className="text-[18px] font-bold tabular-nums">{endDate.slice(5).replace("-", "/")} {endHour.padStart(2, "0")}:{endMinute.padStart(2, "0")}</p>
                 <p className="mt-1 text-[12px]">{endTimePassed ? "この時刻は過ぎています。日付または時刻を変更してください。" : "この時刻に自動終了します"}</p>
-              </> : <p className="text-[12px] text-[color:var(--ink-2)]">終了する時・分を入力してください</p>}
+              </> : <p className="text-[13px] font-bold" style={{ color: PINK }}>{endTimeHint}</p>}
             </div>
             <p id="session-end-help" className="mt-3 text-[11px] text-[color:var(--ink-2)]">
               例：夜9時30分なら「21：30」。日付をまたぐ場合は「明日」を選択してください。休憩中や画面を閉じても自動終了します（開始から24時間以内）。
