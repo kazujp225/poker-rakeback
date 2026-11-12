@@ -107,11 +107,11 @@ describe("I-05 migration history", () => {
     expect(migrations).toContain(newsNavigationSeedName)
     expect(migrations).toContain(managedPlayersName)
     expect(migrations).toContain("20261019090000_promo_visit_extensions")
-    expect(migrations.at(-1)).toBe("20261104150000_session_promo_exclusion")
+    expect(migrations.at(-1)).toBe("20261112090000_community_link")
     expect(readProjectFile("prisma/migrations/migration_lock.toml")).toBe(
       'provider = "postgresql"\n',
     )
-    expect(loadVerifiedMigrationHistory(resolve(projectRoot, "prisma/migrations"))).toHaveLength(70)
+    expect(loadVerifiedMigrationHistory(resolve(projectRoot, "prisma/migrations"))).toHaveLength(71)
   })
 
   test("baselineはpre-first schemaの再現物としてhash固定する", () => {

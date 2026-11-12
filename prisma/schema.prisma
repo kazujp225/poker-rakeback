@@ -97,6 +97,9 @@ model RateOption {
 
 model Player {
   id                String    @id @default(cuid())
+  // 人が読み書きできる会員番号（PB-000123）。採番はDBのシーケンスが正本で、アプリからは書き換えない。
+  // 形式の CHECK と採番の DEFAULT は 20261112090000_community_link のSQLが正本。
+  memberNumber      String    @unique @default(dbgenerated("('PB-'::text || lpad((nextval('player_member_number_seq'::regclass))::text, 6, '0'::text))"))
   // 本人登録型(self)はメール必須。管理者作成の代行型(managed)はメール/パスワード未設定を許容する。
   // NULL は複数許容されるため @unique は本人登録型の重複防止として引き続き機能する。
   email             String?   @unique
@@ -127,6 +130,8 @@ model Player {
   termsConsents      TermsConsent[]
   // 管理者だけが読み書きするメモ。本人・店舗向けの取得に混ざらないよう別テーブルに置く。
   adminNote          PlayerAdminNote?
+  communityLinks     CommunityLink[]
+  communityLinkCode  CommunityLinkCode?
 
   // オンボーディングのアンケート回答（バイイン帯・よく行く地域）。
   onboardingAnswers Json?
@@ -134,6 +139,50 @@ model Player {
   @@index([createdAt(sort: Desc)])
   @@index([status, lastActiveAt(sort: Desc)])
   @@map("players")
+}
+
+// コミュニティサイトの会員との紐づけ。解除しても行は消さず、履歴として残す。
+// active* は紐づけ中だけ値を持つ。1会員に1コミュニティ会員、1コミュニティ会員に1会員を一意制約で保証する。
+model CommunityLink {
+  id                    String    @id @default(cuid())
+  playerId              String
+  communityUserId       String    @db.VarChar(128)
+  activePlayerId        String?   @unique
+  activeCommunityUserId String?   @unique @db.VarChar(128)
+  linkedAt              DateTime  @default(now())
+  unlinkedAt            DateTime?
+  unlinkedBy            String?   @db.VarChar(16) // player | community
+
+  player Player @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  @@index([playerId, linkedAt(sort: Desc)])
+  @@index([communityUserId, linkedAt(sort: Desc)])
+  @@map("community_links")
+}
+
+// マイページで発行する紐づけ用の確認コード（1会員1行）。生のコードは保存せず SHA-256 だけを持つ。
+// 使用・失効後は codeHash を NULL に戻す。発行回数の制限もこの行で数える。
+model CommunityLinkCode {
+  playerId        String    @id
+  codeHash        String?   @unique @db.Char(64)
+  expiresAt       DateTime?
+  windowStartedAt DateTime
+  issueCount      Int       @default(0)
+  updatedAt       DateTime  @default(now()) @updatedAt
+
+  player Player @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  @@map("community_link_codes")
+}
+
+// コミュニティ連携APIの利用回数（APIキーごとの固定ウィンドウ）。
+model CommunityApiRateLimit {
+  keyHash         String   @id @db.Char(64)
+  windowStartedAt DateTime
+  requestCount    Int      @default(0)
+  updatedAt       DateTime @default(now()) @updatedAt
+
+  @@map("community_api_rate_limits")
 }
 
 model AuthEmailAttempt {

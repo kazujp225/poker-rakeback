@@ -35,3 +35,6 @@ services:
         sync: false
       - key: SUPABASE_SERVICE_ROLE_KEY
         sync: false
+      # コミュニティ連携API（docs/community-api.md）のAPIキー。未設定ならAPIは503で閉じたままになる。
+      - key: COMMUNITY_API_KEYS
+        sync: false

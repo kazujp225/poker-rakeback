@@ -8,6 +8,7 @@ import { useMockStore } from "@/lib/mock-store/provider";
 import { BORDER, INK, PINK } from "@/lib/theme";
 import { PlayerPlayTimeSummary } from "@/components/player/player-play-time-summary";
 import { PlayerFavoritePromotions } from "@/components/player/player-favorite-promotions";
+import { PlayerCommunityLink } from "@/components/player/player-community-link";
 
 export default function ProfilePage() {
   const { state } = useMockStore();
@@ -125,6 +126,8 @@ export default function ProfilePage() {
                   : "訪問予定を見る"}
         </Link>
       </div>
+
+      <PlayerCommunityLink />
 
       </div>
 

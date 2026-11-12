@@ -103,6 +103,7 @@ npm run dev
 | `AUTH_URL` | アプリURL (`http://localhost:3000`)。メール認証リンクの戻り先にも使用（`NEXTAUTH_URL` も利用可） |
 | `AUTH_ALLOWED_ORIGINS` | 任意。追加でアクセスを許可するURLをカンマ区切りで指定。本番はHTTPSのみ、パス・ワイルドカード不可。ログインへの誘導とメールの戻り先は引き続き `AUTH_URL` を使用する。 |
 | `ALLOW_DEMO_AUTH` | 非本番環境でのみ有効。`true` のときだけ固定デモアカウント（パスワード検証なし）でログインできる。本番（`NODE_ENV=production`）では値に関わらず常に無効 |
+| `COMMUNITY_API_KEYS` | コミュニティ連携APIのAPIキー（32文字以上、カンマ区切りで複数可）。未設定ならAPIは503で閉じたまま。仕様は [docs/community-api.md](docs/community-api.md) |
 | `NEXT_PUBLIC_SUPABASE_URL` | Supabase プロジェクトURL |
 | `SUPABASE_SERVICE_ROLE_KEY` | Supabase Service Role キー（メール認証・画像ストレージ用） |
 
