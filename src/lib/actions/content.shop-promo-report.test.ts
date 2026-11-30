@@ -124,7 +124,7 @@ test("統合レポートは特典名・付与方式・変更レートを保ち�
   const result = await getShopCombinedPromoReportData()
   expect(result.roomName).toBe("Room A")
   expect(result.records).toHaveLength(2)
-  expect(result.records[0]).toMatchObject({ promoId: "promo-1", promoTitle: "会員限定特典", pointGrantType: null, rateLabel: "1/2 → 2/5" })
+  expect(result.records[0]).toMatchObject({ promoId: "promo-1", promoTitle: "会員限定特典", pointGrantType: null, rateLabel: "1/2 12:00-13:00 (1.00h) → 2/5 13:00-15:00 (2.00h)" })
   expect(result.records[1]).toMatchObject({ promoId: "promo-2", promoTitle: "バイイン特典", pointGrantType: "per_buyin", reward: 125 })
   expect(mocks.contentFindMany).toHaveBeenCalledWith(expect.objectContaining({ where: {
     kind: "promo", OR: [{ targetAllRooms: true }, { targetRoomIds: { has: "room-a" } }],
@@ -199,5 +199,5 @@ test("休憩中だけのレートを表示せず、履歴不足を開始時の�
     sessionRecord({ id: "session-3", events: [], currentRateLabel: null }),
   ])
   const result = await getShopPromoReportData("promo-1")
-  expect(result?.records.map((record) => record.rateLabel)).toEqual(["1/2 → 2/5", "10/20（最終記録）", "未記録"])
+  expect(result?.records.map((record) => record.rateLabel)).toEqual(["1/2 12:00-13:00 (1.00h) → 2/5 14:00-15:00 (1.00h)", "10/20（最終記録）", "未記録"])
 })
