@@ -13,7 +13,7 @@ import { FALLBACK_SECTION_KEY } from "@/lib/content-sections"
 import { addDays, FALLBACK_TIMEZONE, localParts } from "@/lib/time/zoned-date"
 import { sessionLocalDays, visitOverlapsSession } from "@/lib/promo/visit-overlap"
 import { articlePlacement, FEATURED_NEWS_KEY, TOP_ARTICLE_PLACEMENTS } from "@/lib/news"
-import { calculateRatePlaySegments, reconcileRatePlaySegments } from "@/lib/points/rate-segments"
+import { calculateRatePlayPeriods, calculateRatePlaySegments, reconcileRatePlaySegments } from "@/lib/points/rate-segments"
 import { PROMO_APPLICATION_APPROVED_STATUSES } from "@/lib/promo/application-period"
 
 // ---------------------------------------------------------------------------
@@ -972,9 +972,19 @@ async function buildPromoReport(
       s.totalPlayMinutes ?? 0,
     )
     const hasStart = events.some((event) => event.eventType === "start")
-    const rateLabel = hasStart
-      ? segments.map((segment) => segment.rateLabel ?? "未記録").join(" → ") || events.find((event) => event.eventType === "start")?.rateLabel || "未記録"
-      : s.currentRateLabel ? `${s.currentRateLabel}（最終記録）` : "未記録"
+    // 途中でレートを変えた稼働は、レートごとに「何時から何時まで・何時間」打ったかを並べる。
+    const clock = (ms: number) => {
+      const parts = localParts(ms, roomTimezone)
+      return `${pad2(parts.hour)}:${pad2(parts.minute)}`
+    }
+    const periods = hasStart ? calculateRatePlayPeriods(timeline, effectiveEndAt) : []
+    const rateLabel = !hasStart
+      ? s.currentRateLabel ? `${s.currentRateLabel}（最終記録）` : "未記録"
+      : periods.length > 1
+        ? periods
+          .map((period) => `${period.rateLabel ?? "未記録"} ${clock(period.startMs)}-${clock(period.endMs)} (${(period.minutes / 60).toFixed(2)}h)`)
+          .join(" → ")
+        : segments.map((segment) => segment.rateLabel ?? "未記録").join(" → ") || events.find((event) => event.eventType === "start")?.rateLabel || "未記録"
 
     return {
       date: `${pad2(started.month)}/${pad2(started.day)}`,

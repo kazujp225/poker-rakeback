@@ -45,7 +45,12 @@ type ReportCell = {
   isTotal?: boolean;
   isClickable?: boolean;
   isSubHeaderDate?: boolean;
+  /** 管理画面で書かれた特典名など。UI 文言向けの訳（{value} 入り）を当てない。 */
+  isContent?: boolean;
 };
+
+/** レート変更のある稼働は「レート 時刻-時刻 (時間)」を「 → 」でつないで届くので、画面ではレートごとに改行する。 */
+const rateLines = (label: string | undefined) => (label ?? "未記録").split(" → ").join("\n");
 
 /**
  * 会員限定特典の稼働レポート（標準テーブル・プロモ別シート・プレイヤー別シート・CSV）。
@@ -181,17 +186,17 @@ export function PromoReportView({
   const playerHeaders = ["名前", `${hoursLabel}(h)`, "合計報酬(pt)"];
   const spreadsheetCols = Array.from({ length: detailHeaders.length + summaryHeaders.length + 1 }, (_, index) => index === 0 ? "" : String.fromCharCode(64 + index));
   const playerSheetCols = spreadsheetCols.slice(1, (selectedPlayerForDetail ? detailHeaders.length : playerHeaders.length) + 1);
-  const detailWidths = ["w-28", ...(showPromoColumn ? ["w-72"] : []), "w-40", "w-24", "w-24", "w-48", "w-28", "w-16", "w-32", "w-36", "w-64", "w-32", ...(onDeleteRow ? ["w-24"] : [])];
+  const detailWidths = ["w-28", ...(showPromoColumn ? ["w-72"] : []), "w-40", "w-24", "w-24", "w-56", "w-28", "w-16", "w-32", "w-36", "w-64", "w-32", ...(onDeleteRow ? ["w-24"] : [])];
 
   const recordCell = (record: ReportRecord | undefined, index: number): ReportCell => {
     if (!record) return { text: "", isHeader: false };
     const cells: ReportCell[] = [
       { text: displayDate(record), isHeader: false, isMono: true },
-      ...(showPromoColumn ? [{ text: record.promoTitle ?? "", isHeader: false }] : []),
+      ...(showPromoColumn ? [{ text: record.promoTitle ?? "", isHeader: false, isContent: true }] : []),
       { text: record.name, isHeader: false, isBold: true },
       { text: record.startTime, isHeader: false, align: "center", isMono: true },
       { text: record.endTime, isHeader: false, align: "center", isMono: true },
-      { text: record.rateLabel ?? "未記録", isHeader: false },
+      { text: rateLines(record.rateLabel), isHeader: false },
       { text: record.tableName ?? "", isHeader: false },
       { text: record.seatNo == null ? "" : String(record.seatNo), isHeader: false, align: "right", isMono: true },
       { text: record.playTime.toFixed(2), isHeader: false, align: "right", isMono: true },
@@ -241,7 +246,7 @@ export function PromoReportView({
     <PageContainer>
       <div className="flex flex-col md:flex-row justify-between md:items-center gap-4 mb-6">
         <PageHeader
-          title={<>{title}{" - 稼働レポート"}</>}
+          title={<><span data-i18n-content>{title}</span>{" - 稼働レポート"}</>}
           description={description}
         />
         <div className="flex flex-wrap items-center gap-2">
@@ -300,7 +305,7 @@ export function PromoReportView({
               handlePlayerDetailClose();
             }}>
               <option value="all">全特典</option>
-              {promoOptions.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+              {promoOptions.map(([id, name]) => <option key={id} value={id} data-i18n-content>{name}</option>)}
             </Select>
           </div>
         )}
@@ -344,7 +349,7 @@ export function PromoReportView({
           >
             <option value="all">全期間</option>
             {months.map((m) => (
-              <option key={m} value={m}>{m.replace("-", "年")}月</option>
+              <option key={m} value={m}>{m.replace("-", "/")}</option>
             ))}
           </Select>
         </div>
@@ -377,7 +382,7 @@ export function PromoReportView({
             <Select id="download-from" value={downloadFrom} onChange={(e) => setDownloadFrom(e.target.value)}>
               <option value="all">最初から</option>
               {[...months].reverse().map((m) => (
-                <option key={m} value={m}>{m.replace("-", "年")}月</option>
+                <option key={m} value={m}>{m.replace("-", "/")}</option>
               ))}
             </Select>
           </div>
@@ -388,7 +393,7 @@ export function PromoReportView({
             <Select id="download-to" value={downloadTo} onChange={(e) => setDownloadTo(e.target.value)}>
               <option value="all">最後まで</option>
               {[...months].reverse().map((m) => (
-                <option key={m} value={m}>{m.replace("-", "年")}月</option>
+                <option key={m} value={m}>{m.replace("-", "/")}</option>
               ))}
             </Select>
           </div>
@@ -453,11 +458,11 @@ export function PromoReportView({
                     filteredRecords.map((r, i) => (
                       <TR key={i} className={r.note === "注目" ? "bg-[#ff007f]/5" : ""}>
                         <TD className="font-mono text-[12px]">{displayDate(r)}</TD>
-                        {showPromoColumn && <TD className="text-[12px]">{r.promoTitle}</TD>}
+                        {showPromoColumn && <TD className="text-[12px]" data-i18n-content>{r.promoTitle}</TD>}
                         <TD className="font-bold text-[13px]">{r.name}</TD>
                         <TD className="text-center font-mono text-[12px]">{r.startTime}</TD>
                         <TD className="text-center font-mono text-[12px]">{r.endTime}</TD>
-                        <TD className="text-[12px]">{r.rateLabel ?? "未記録"}</TD>
+                        <TD className="whitespace-pre-line text-[12px]">{rateLines(r.rateLabel)}</TD>
                         <TD className="text-[12px]">{r.tableName || "-"}</TD>
                         <TD className="text-right tabular-nums">{r.seatNo ?? "-"}</TD>
                         <TD className="text-right font-mono text-[13px]">{r.playTime.toFixed(2)}h</TD>
@@ -573,7 +578,7 @@ export function PromoReportView({
                               else setActiveCell({ row: rowNum, col: cellColIndex })
                             }}
                           >
-                            <span className="block break-words" title={cell.text}>{cell.text}</span>
+                            <span className="block whitespace-pre-line break-words" title={cell.isContent ? undefined : cell.text} data-i18n-content={cell.isContent || undefined}>{cell.text}</span>
                             {isActive && <div className="absolute w-1.5 h-1.5 bg-[#ff007f] -right-[3.5px] -bottom-[3.5px] border border-white cursor-crosshair z-20" />}
                           </td>
                         );
@@ -667,7 +672,7 @@ export function PromoReportView({
                                   {cell.text}
                                 </button>
                               ) : (
-                                <span className="block break-words" title={cell.text}>{cell.text}</span>
+                                <span className="block whitespace-pre-line break-words" title={cell.isContent ? undefined : cell.text} data-i18n-content={cell.isContent || undefined}>{cell.text}</span>
                               )}
                               {isActive && <div className="absolute w-1.5 h-1.5 bg-[#ff007f] -right-[3.5px] -bottom-[3.5px] border border-white cursor-crosshair z-20" />}
                             </td>

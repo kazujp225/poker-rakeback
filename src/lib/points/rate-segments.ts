@@ -60,8 +60,49 @@ export function calculateRatePlaySegments(
   events: RateTimelineEvent[],
   endTime: Date,
 ): RatePlaySegment[] {
+  const segments: RatePlaySegment[] = [];
+  forEachRatePlayInterval(events, endTime, (rateLabel, fromMs, toMs) => {
+    appendSegment(segments, rateLabel, (toMs - fromMs) / (60 * 1000));
+  });
+  return segments;
+}
+
+export type RatePlayPeriod = RatePlaySegment & {
+  /** そのレートで最初にプレイした時刻と最後にプレイした時刻（間の休憩は含む）。 */
+  startMs: number;
+  endMs: number;
+};
+
+/**
+ * レートごとの「何時から何時まで・何分プレイしたか」を返す（レポート表示用）。
+ * 連続した同じレートは休憩をはさんでも1つにまとめ、minutes は休憩を除いたプレイ時間。
+ */
+export function calculateRatePlayPeriods(
+  events: RateTimelineEvent[],
+  endTime: Date,
+): RatePlayPeriod[] {
+  const periods: RatePlayPeriod[] = [];
+  forEachRatePlayInterval(events, endTime, (rateLabel, fromMs, toMs) => {
+    const minutes = (toMs - fromMs) / (60 * 1000);
+    if (!Number.isFinite(minutes) || minutes <= EPSILON_MINUTES) return;
+    const previous = periods.at(-1);
+    if (previous && previous.rateLabel === rateLabel) {
+      previous.minutes += minutes;
+      previous.endMs = toMs;
+      return;
+    }
+    periods.push({ rateLabel, minutes, startMs: fromMs, endMs: toMs });
+  });
+  return periods;
+}
+
+function forEachRatePlayInterval(
+  events: RateTimelineEvent[],
+  endTime: Date,
+  onPlay: (rateLabel: string | null, fromMs: number, toMs: number) => void,
+): void {
   const endMs = endTime.getTime();
-  if (!Number.isFinite(endMs)) return [];
+  if (!Number.isFinite(endMs)) return;
 
   const ordered = events
     .map((event, index) => ({ event, index }))
@@ -73,7 +114,6 @@ export function calculateRatePlaySegments(
         left.index - right.index,
     );
 
-  const segments: RatePlaySegment[] = [];
   let cursorMs: number | null = null;
   let currentRate: string | null = null;
   let hasStarted = false;
@@ -82,11 +122,7 @@ export function calculateRatePlaySegments(
 
   const recordUntil = (nextMs: number) => {
     if (cursorMs !== null && isPlaying && nextMs > cursorMs) {
-      appendSegment(
-        segments,
-        currentRate,
-        (nextMs - cursorMs) / (60 * 1000),
-      );
+      onPlay(currentRate, cursorMs, nextMs);
     }
     cursorMs = nextMs;
   };
@@ -137,7 +173,6 @@ export function calculateRatePlaySegments(
   }
 
   if (cursorMs !== null && !hasEnded) recordUntil(endMs);
-  return segments;
 }
 
 /**

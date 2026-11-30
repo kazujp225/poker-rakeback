@@ -52,9 +52,18 @@ export function compileTranslator(locale: Locale, generated: TranslationMap, tru
   const fragments: FragmentTranslation[] = [];
   for (const [source, target] of exact) {
     if (source.includes("{value}")) {
-      const parts = source.split("{value}").map(escapeRegExp);
+      const parts = source.split("{value}");
+      // 「{value}時間」「{value}分」「{value}日」の {value} は数値だけに当てる。
+      // 何でも拾うと、特典名「フィリピン4店舗共通｜1時間100ポイント」が「{value}時間{value}」に当たり、
+      // 「…｜1시간 100ポイント」のように名前の途中だけ訳されてしまう。
+      const body = parts.map((part, index) => {
+        const literal = escapeRegExp(part);
+        if (index === parts.length - 1) return literal;
+        const capture = /^(?:時間|分|日)/.test(parts[index + 1]) ? "(\\s*[-+]?[\\d.,]+\\s*)" : "(.*?)";
+        return `${literal}${capture}`;
+      }).join("");
       patterns.push({
-        regex: new RegExp(`^${parts.join("(.*?)")}$`, "s"),
+        regex: new RegExp(`^${body}$`, "s"),
         target,
         literalLength: source.replaceAll("{value}", "").length,
       });
